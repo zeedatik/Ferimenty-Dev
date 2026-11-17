@@ -1,0 +1,5 @@
+# Material de referencia y trabajo local (no se versiona)
+_referencia/
+_trabajo/
+*.zip
+.DS_Store
