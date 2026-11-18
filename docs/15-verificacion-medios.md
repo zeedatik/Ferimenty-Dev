@@ -65,7 +65,15 @@ La CLI terminó con código 0 en 2508.39 s. N9 fija un mínimo de 15 escenas y e
 | Memoria | `/usr/bin/time -lp` reportó 765 673 472 bytes RSS máximo y 20 399 296 bytes de huella máxima. Picos muestreados de 3 110 048 KiB RSS para `llama-server` y 656 576 KiB para el grupo Brave. Ollama reportó hasta 3 233 074 380 bytes de memoria GPU del modelo. Memoria libre del sistema observada de 12 % a 64 %. |
 | Evidencia | `real-run.log`, `real-run.json`, `real-processes-by-group.jsonl`, `real-memory-pressure.log` y `real-render.json`. SHA-256 del MP4 `eb64f8a257840656642c083db8fd7be25a0e0c36ac7e63d02365bdc7cbb3437f`. |
 
-Queda en ejecución la repetición del ensamblado vía MCP sobre una copia de este proyecto. La autorización original del guion y las escenas provienen de la corrida CLI.
+### Segundo ensamblado por MCP con Ollama como cliente
+
+El 18 de noviembre se inició el binario integrado v3 con `ferimenty mcp-stdio --profile dev-mac --data-dir <copia-N10>`. Un cliente local leyó el esquema de `assemble_video` mediante `tools/list` y lo pasó como función a `POST /api/chat` de Ollama. Se usó `qwen3:4b-instruct-2507-q4_K_M`, `think=false` y `keep_alive=0`. El cliente descargó el modelo antes de ejecutar la llamada MCP emitida por Ollama.
+
+```json
+{"name":"assemble_video","arguments":{"project_id":"0677da4d-682d-4bf1-a6ec-2ce40f22057d","subtitles":"karaoke"}}
+```
+
+`get_job` devolvió `succeeded` para `619e7ec0-8595-4848-a188-c50ecaab0e21`. `resources/read` en `ferimenty://projects/0677da4d-682d-4bf1-a6ec-2ce40f22057d/video` devolvió `renders/video_v2.mp4`. `python3 scripts/verify-render.py <copia-N10> --real --min-scenes 12` pasó. Las versiones v1 y v2 tienen el mismo SHA-256. `mcp-real-rpc.jsonl`, `mcp-real-summary.json` y `mcp-real-render.json` contienen las llamadas, el recurso devuelto y las comprobaciones. Este ensayo vuelve a ensamblar a partir de la voz y las escenas de N10; queda pendiente la reautoría completa del guion y las escenas con las herramientas de MCP.
 
 ## Recursos y adaptadores que condicionan el empaquetado
 
