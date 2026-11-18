@@ -133,7 +133,7 @@ fn sample_project() -> Project {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 2);
+    assert_eq!(CONTRACT_VERSION, 3);
 }
 
 #[test]
