@@ -26,4 +26,4 @@ cargo build --locked --release -p ferimenty
 target/release/ferimenty serve --profile dev-mac --front-dir front
 ```
 
-El perfil usa Ollama y sus modelos configurados, `say`, un navegador Chromium y ffmpeg con libass. Desde el repositorio, la [guía MCP](mcp-local.md) explica los transportes locales y la configuración del cliente. Revisa el [registro de continuidad](continuidad.md) antes de iniciar la siguiente fase de empaquetado.
+El perfil usa Ollama y sus modelos configurados, `say`, un navegador Chromium y ffmpeg con libass. Desde el repositorio, la [guía MCP](../deploy/mcp/README.md) explica los transportes locales y la configuración del cliente. Revisa el [registro de continuidad](continuidad.md) antes de iniciar la siguiente fase de empaquetado.

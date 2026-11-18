@@ -17,6 +17,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 | Rutas y reloj de ffmpeg | `204668a` corrige rutas relativas y escape. `e656d2d` conserva el reloj al concatenar clips AAC. N9 confirmó 20 escenas, 78.533333 s de MP4 frente a 78.518250 s de WAV, ausencia de negro y subtítulos en tres muestras. `8632280` añade los verificadores reproducibles de medios y recursos. |
 | HTTP N5 y front N6 | `7f79660` y `13d4a38` añaden API local, SSE con cursor y rangos para medios. Pasó el conjunto de rutas y errores, reanudación SSE y descargas parciales. `b0f2aa6` verifica 12 capturas en Brave contra el servidor, a 390, 1100 y 1280 px. `a5fe2a2` documenta y muestra las herramientas activas del perfil. Capturas en la ejecución local de `scripts/e2e.sh --profile fake --ui`. |
 | MCP N7 y contrato v3 | `3844005` aporta 24 herramientas, siete prompts, recursos de mentoría, stdio y HTTP streamable. La prueba moderna validó una spec inválida y su corrección, 20 escenas y la exportación. También pasó stdio legado. MCP Inspector 2.15.0 listó 24 herramientas con el protocolo 2026-07-28. `9e97d57` monta MCP en el mismo servidor que HTTP y comparte la validación completa de escenas. [Contrato v3](contratos/CAMBIO-3.md). |
+| Casos de prueba y compatibilidad | `6a8285a` y `0028dc1` verifican las rutas y errores HTTP sobre el contrato v3. `6fe989e` amplía la cobertura a 24 herramientas y guarda la [guía MCP](../deploy/mcp/README.md). El binario v3 leyó un proyecto SQLite creado en v2 con JSON idéntico. MCP HTTP integrado superó autenticación, validación de origen/host y ensamble con 20 beats. |
 | Pipeline reproducible | `c5593ff` verifica que HTTP y MCP producen el mismo guion, estado, número de escenas y tamaño del MP4 con fakes. `654735d` añade al mismo script los perfiles de medios y real con salida de verificación, logs y muestras de memoria. |
 
 ## Comandos
@@ -34,6 +35,6 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 ## Estado y pendientes
 
 - N8 se verifica con `scripts/ci.sh`, incluida la comparación HTTP y MCP. Consulta aquí su resultado registrado antes de avanzar el historial local.
-- N10 mide una corrida completa con Ollama y voz real. La prueba registra ahorro de memoria por separación de inferencia y captura, calidad de escenas y salida MP4. La primera ejecución usa el perfil `dev-mac`.
+- [N10 por CLI](15-verificacion-medios.md#n10-con-ollama-y-voz-real) pasó con Ollama y voz real: 13 escenas, 92.31 % válidas al primer intento, MP4 de 87.4 s y cero solapes muestreados entre el navegador del pipeline y Ollama. Consulta el informe para la comparación de tiempos y las pruebas por MCP.
 - La interfaz de proyecto debe ofrecer la selección entre rápido y razonado desde el flujo normal. El adaptador ya verifica el presupuesto del mismo modelo por separado.
 - Consulta [distribución](distribucion.md) para saber qué falta para entregar Docker en VPS y una aplicación instalable en Mac, y [el plan de construcción](14-plan-construccion-nucleo.md) para los criterios de salida.

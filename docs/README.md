@@ -2,7 +2,7 @@
 
 Ferimenty genera videos de historias con IA local. El núcleo implementado usa Rust hexagonal, SQLite y un front HTML/CSS/JS. El diseño de la web para VPS añade MongoDB y un reverse proxy con TLS.
 
-Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), los [destinos de distribución](distribucion.md) y la [guía MCP](mcp-local.md).
+Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), los [destinos de distribución](distribucion.md) y la [guía MCP](../deploy/mcp/README.md).
 
 ## Estado de la documentación
 
@@ -21,7 +21,8 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Hecho |
 | 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Hecho; pendiente prueba auditiva (aplicado a 04/05) |
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
-| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N7 implementados. El núcleo abre el front local y ofrece [MCP para Claude Desktop y clientes locales](mcp-local.md). Contrato Rust v3. |
+| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N7 implementados. El núcleo abre el front local y ofrece [MCP para Claude Desktop y clientes locales](../deploy/mcp/README.md). Contrato Rust v3. |
+| 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9 y corrida CLI N10 verificados. |
 
 ## Decisiones tomadas
 
