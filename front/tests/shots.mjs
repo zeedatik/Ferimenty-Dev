@@ -101,7 +101,7 @@ const idPorNombre = async (nombre, base = BASE) => (await (await fetch(base + "/
 async function verificarReal(b) {
   const proyecto = encodeURIComponent(PROYECTO_REAL);
   await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelector('.project') && !document.querySelector('.skeleton')");
-  ok(await b.evaluar("document.querySelector('#salud .tools') !== null"), "estado del sistema visible");
+  ok(await b.evaluar("document.querySelector('#salud .tools')?.textContent.includes('fuera de este perfil')"), "las herramientas simuladas figuran fuera del perfil");
   await enTodosLosAnchos(b, "02-nuevo", `${BASE}/`, "document.querySelector('#btn-nuevo')", async () => {
     await b.clic("#btn-nuevo");
     await b.esperar("document.querySelector('#f-tonos input') && document.querySelector('#f-voz option')");

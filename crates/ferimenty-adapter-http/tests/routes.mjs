@@ -52,6 +52,11 @@ for (const [path, field] of Object.entries({
   assert.ok(field in await json(`/api/${path}`));
 }
 
+const health = await json("/api/salud");
+assert.deepEqual(await json("/api/sistema"), health);
+assert.match(health.adapters.llm, /^fake:/);
+assert.deepEqual(health.tools, { chromium: false, ffmpeg: false, ollama: false });
+
 assert.ok((await json("/api/proyectos")).some((p) => p.id === id));
 const project = await json(projectPath);
 assert.equal((await json(projectPath + "/estado")).estado, "ENSAMBLADO");

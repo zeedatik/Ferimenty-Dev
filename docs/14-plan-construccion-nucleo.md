@@ -487,7 +487,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 
 | Método y ruta | Cuerpo -> respuesta | Notas |
 |---|---|---|
-| `GET /api/salud` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:false}}` | badge del front y `doctor` |
+| `GET /api/salud`, `GET /api/sistema` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:true}}` | `tools` indica qué herramientas usa el perfil activo. La respuesta indica que el servidor está disponible. |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}]}` | |

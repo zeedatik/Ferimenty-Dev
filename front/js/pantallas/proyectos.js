@@ -64,10 +64,10 @@ async function cargar() {
   }
 }
 
-const INSTALAR = {
-  ffmpeg: ["ffmpeg", "brew install ffmpeg"],
-  chromium: ["Chromium (captura de escenas)", "scripts/install-tools.sh"],
-  ollama: ["Ollama (modelo de lenguaje)", "brew install ollama"],
+const HERRAMIENTAS = {
+  ffmpeg: "ffmpeg",
+  chromium: "Chromium (captura de escenas)",
+  ollama: "Ollama (modelo de lenguaje)",
 };
 const ADAPTADORES = { llm: "Modelo de lenguaje", tts: "Voz", align: "Tiempos de subtítulos", capture: "Captura de escenas", assembler: "Ensamblado de video" };
 
@@ -76,17 +76,12 @@ async function cargarSalud() {
   try {
     const s = await api.salud();
     const tools = Object.entries(s.tools || {});
-    const faltan = tools.filter(([, ok]) => !ok);
     reemplazar(cont,
       h("p", { class: "status-line" }, icono(s.status === "ok" ? "hecha" : "error"), h("span", null, s.status === "ok" ? "El servidor responde" : "El servidor tiene problemas"), h("span", { class: "text-soft" }, ` · versión ${s.version}`)),
       h("dl", { class: "facts" }, ...Object.entries(s.adapters || {}).flatMap(([k, v]) => [h("dt", null, ADAPTADORES[k] || k), h("dd", null, v)])),
-      h("h3", { class: "subhead" }, "Herramientas"),
-      h("ul", { class: "tools", role: "list" }, tools.map(([k, ok]) => {
-        const [nombre, cmd] = INSTALAR[k] || [k, null];
-        return h("li", { class: "tool" }, icono(ok ? "hecha" : "error"), h("span", null, `${nombre}: ${ok ? "disponible" : "falta"}`),
-          !ok && cmd ? h("span", { class: "text-small text-soft" }, " · instálala con ", h("code", null, cmd)) : null);
-      })),
-      faltan.length ? h("p", { class: "text-small text-soft" }, "Sin estas herramientas algunas etapas no podrán ejecutarse.") : null);
+      h("h3", { class: "subhead" }, "Herramientas del perfil"),
+      h("ul", { class: "tools", role: "list" }, tools.map(([k, activo]) =>
+        h("li", { class: "tool" }, h("span", null, `${HERRAMIENTAS[k] || k}: ${activo ? "en uso" : "fuera de este perfil"}`)))));
   } catch (e) {
     reemplazar(cont, aviso("error", mensajeError(e), boton("Reintentar", { clase: "button--quiet", onclick: cargarSalud })));
   } finally {
