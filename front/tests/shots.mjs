@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8799";
 const BASE_VACIO = process.env.BASE_VACIO || "";
+const PROYECTO_REAL = process.env.FERIMENTY_UI_PROJECT;
 const OUT = process.env.OUT || "front/tests/out";
 const BRAVE = process.env.BROWSER || "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
 const ANCHOS = [390, 1100, 1280];
@@ -97,8 +98,22 @@ async function enTodosLosAnchos(b, nombre, url, listo, antes) {
 const idPorNombre = async (nombre, base = BASE) => (await (await fetch(base + "/api/proyectos")).json()).find((p) => p.nombre.includes(nombre))?.id;
 
 // ---------------------------------------------------------------- escenarios
-const b = await lanzar();
-try {
+async function verificarReal(b) {
+  const proyecto = encodeURIComponent(PROYECTO_REAL);
+  await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelector('.project') && !document.querySelector('.skeleton')");
+  ok(await b.evaluar("document.querySelector('#salud .tools') !== null"), "estado del sistema visible");
+  await enTodosLosAnchos(b, "02-nuevo", `${BASE}/`, "document.querySelector('#btn-nuevo')", async () => {
+    await b.clic("#btn-nuevo");
+    await b.esperar("document.querySelector('#f-tonos input') && document.querySelector('#f-voz option')");
+  });
+  await enTodosLosAnchos(b, "03-proyecto-video", `${BASE}/proyecto.html?id=${proyecto}`, "document.querySelectorAll('.stage--hecha').length === 5 && document.querySelector('a[download]')");
+  await b.esperar("document.querySelector('video')?.readyState >= 1");
+  ok(true, "MP4 servido por Ferimenty");
+  await enTodosLosAnchos(b, "04-editor", `${BASE}/editor.html?id=${proyecto}`, "document.querySelector('.thumb') && document.querySelector('.viewer img')?.naturalWidth > 0 && document.querySelector('#spec-json')");
+  ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
+}
+
+async function verificarMocks(b) {
   console.log("Lista de proyectos");
   await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelectorAll('.project').length >= 3 && !document.querySelector('.skeleton')");
   ok(await b.evaluar("document.querySelector('#salud .tools') !== null"), "estado del sistema visible");
@@ -226,6 +241,12 @@ try {
     await enTodosLosAnchos(b, "10-vacio", `${BASE_VACIO}/`, "document.querySelector('.empty')");
   }
   ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
+}
+
+const b = await lanzar();
+try {
+  if (PROYECTO_REAL) await verificarReal(b);
+  else await verificarMocks(b);
 } catch (e) {
   fallos.push("excepcion: " + e.message);
   console.log("EXCEPCION:", e.message, "\nconsola:", b.consola.slice(0, 5));
