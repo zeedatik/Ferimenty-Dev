@@ -1,0 +1,35 @@
+# Ferimenty.app para Apple Silicon
+
+El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front estático. Al abrir desde Finder, el lanzador inicia el servidor en un puerto disponible de `127.0.0.1` y abre el navegador de sistema. Usa el menú Ferimenty para volver a abrir la interfaz, ver el registro o detener el servidor.
+
+## Construcción local
+
+Desde la raíz del repositorio en una Mac Apple Silicon con herramientas de línea de comandos de Xcode y Rust:
+
+```sh
+deploy/macos/build-app.sh
+open target/macos/Ferimenty.app
+```
+
+El script compila el binario Rust en modo release. Para elegir ubicación usa `--out /ruta/Ferimenty.app`. `--bin /ruta/ferimenty` reutiliza un binario arm64 ya compilado. El paquete resultante se guarda fuera del historial Git. Para distribuirlo públicamente quedan pendientes la firma Developer ID, la notarización y el formato de descarga.
+
+## Requisitos de ejecución
+
+- macOS 14 o posterior en Apple Silicon.
+- Ollama accesible en el puerto local 11434 y el modelo `qwen3:4b-instruct-2507-q4_K_M`. Abre Ollama y descarga el modelo si aún falta. El modo razonado requiere también `qwen3:4b-thinking-2507-q4_K_M`.
+- Brave, Chrome o Chromium para las escenas. Puedes indicar otro binario con `FERIMENTY_CHROMIUM` al lanzar desde Terminal.
+- ffmpeg con libass y ffprobe. En Homebrew, el paquete es `ffmpeg-full`. La voz usa `say` y `afconvert` de macOS.
+
+El lanzador usa el perfil `dev-mac`, guarda SQLite, PNG, WAV y MP4 en `~/Library/Application Support/Ferimenty/` y mantiene el último registro en `launcher.log`. El diagnóstico previo informa de herramientas o modelos que requiere el perfil activo.
+
+```sh
+target/macos/Ferimenty.app/Contents/MacOS/Ferimenty --check
+deploy/macos/smoke-app.sh target/macos/Ferimenty.app
+deploy/macos/smoke-app.sh target/macos/Ferimenty.app --render
+```
+
+El smoke crea datos temporales. Prueba arranque, front, cierre y que un proyecto se recupera tras reiniciar. Con `--render` usa Brave/Chromium y ffmpeg reales con guion y voz simulados. Valida el MP4 mediante [el verificador de medios](../../scripts/verify-render.py).
+
+El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para conectarlo desde otro cliente, usa la ruta absoluta a `Ferimenty.app/Contents/Resources/ferimenty` siguiendo [la guía MCP](../mcp/README.md). Ejecuta el cliente MCP y el panel en carpetas de datos distintas si van a funcionar simultáneamente como procesos separados.
+
+El [plan de distribución](../../docs/distribucion.md) explica cómo se aprovecha la memoria unificada de Apple Silicon y el objetivo independiente de Linux.

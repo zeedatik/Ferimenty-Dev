@@ -5,7 +5,7 @@ Ferimenty tendrá dos entregas sobre el mismo núcleo Rust. La web para un solo 
 | Destino | Piezas disponibles | Trabajo para la entrega |
 | --- | --- | --- |
 | Web en Docker y VPS | El binario Rust sirve la API, SSE, el front y los archivos del proyecto. Están disponibles los adaptadores de Ollama, TTS HTTP, Chromium y ffmpeg. | Empaquetar imagen y Compose, crear perfil Linux con TTS real, fijar navegador/modelos, configurar volúmenes y ejecutar el pipeline en Linux sin GPU dedicada. La publicación web requiere proxy TLS, comunicación interna cifrada y las capas web acordadas. |
-| Aplicación para Apple Silicon | El binario se compila de forma nativa en arm64. El perfil `dev-mac` selecciona Ollama, voz `say`, Chromium y ffmpeg. La UI abre en loopback y el MCP por stdio sirve a clientes externos. | Empaquetar aplicación instalable y sus recursos, resolver la carpeta persistente del usuario, ofrecer diagnóstico de dependencias y verificar instalación, arranque, cierre y actualización. La distribución pública incluye firma y notarización. |
+| Aplicación para Apple Silicon | El [bundle local arm64](../deploy/macos/README.md) usa el perfil `dev-mac`, diagnostica las dependencias, guarda proyectos en Application Support y abre el front en el navegador de sistema. El MCP por stdio se ejecuta mediante el binario incluido. | La distribución pública incluye firma y notarización. Pendientes el formato de descarga y la prueba de actualización de un paquete instalado. |
 
 ## Apple Silicon y memoria
 
@@ -15,11 +15,13 @@ La CPU y la GPU integrada de Apple Silicon usan el mismo conjunto de memoria. Ol
 
 ## Docker y VPS
 
-El único contenido versionado en `deploy/` son los perfiles TOML. El [Dockerfile ilustrativo](14-plan-construccion-nucleo.md#53-dockerfile-multi-arch-para-la-vps-solo-definir-no-se-construye-en-el-núcleo) orienta el empaquetado. Antes de convertirlo en una imagen ejecutable se debe resolver el acceso desde el proxy al listener de Ferimenty en una red privada, alinear el arranque con los flags reales `--profile`, `--data-dir` y `--front-dir`, y verificar la salud con el endpoint disponible. El código local actual limita el listener a loopback.
+La configuración de Docker y el perfil Linux deben incorporarse al repositorio. El [Dockerfile ilustrativo](14-plan-construccion-nucleo.md#53-dockerfile-multi-arch-para-la-vps-solo-definir-no-se-construye-en-el-núcleo) orienta el empaquetado. Antes de convertirlo en una imagen ejecutable se debe resolver el acceso desde el proxy al listener de Ferimenty en una red privada, alinear el arranque con los flags reales `--profile`, `--data-dir` y `--front-dir`, y verificar la salud con el endpoint disponible. El código local actual limita el listener a loopback.
 
 La primera prueba de empaquetado debe generar y descargar un MP4 dentro de Docker usando un volumen persistente. Para una versión pública se necesitan las capas de [arquitectura web](04-arquitectura.md) y [seguridad](06-plan-de-seguridad.md), además de medir latencia, RAM y concurrencia en el VPS con [el plan de benchmarks](08-plan-de-benchmarks.md).
 
-## Ejecución desde el repositorio en Mac
+## Construcción y ejecución en Mac
+
+`deploy/macos/build-app.sh` compila y construye `target/macos/Ferimenty.app`. El [manual del bundle](../deploy/macos/README.md) describe el arranque, el diagnóstico, los datos y el smoke. Para desarrollo, el mismo núcleo se ejecuta desde la raíz del repositorio.
 
 ```sh
 cargo build --locked --release -p ferimenty

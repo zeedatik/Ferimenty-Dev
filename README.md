@@ -12,5 +12,6 @@ Abre `http://127.0.0.1:8787`. El perfil `fake` usa adaptadores deterministas y g
 
 - [Registro de continuidad](docs/continuidad.md)
 - [Distribución web y aplicación para Mac](docs/distribucion.md)
+- [Construcción y arranque de Ferimenty.app](deploy/macos/README.md)
 - [Configuración de Claude Desktop y otros clientes MCP](deploy/mcp/README.md)
 - [Índice de arquitectura, construcción y decisiones](docs/README.md)
