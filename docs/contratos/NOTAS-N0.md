@@ -23,3 +23,6 @@ Fecha: 2026-11-17. Slice A. Aquí se documentan las ambigüedades de docs/14 y l
 - §0 nombra `mcp-stdio`; §3.9 y el encargo `mcp`. Resuelto con alias.
 - §3.1 `Beat.escena`/`audio` en español pero `SceneSpec` en inglés: se respeta tal cual (la API mezcla a propósito).
 - §4.2 N0 exige tag `contract-v1` y `CONTRACT_VERSION=1` (`ferimenty_domain::CONTRACT_VERSION`).
+
+## Ajustes posteriores
+- Testkit: se permiten `chrono`, `serde_json` y `sha2` solo a `ferimenty-testkit` (tabla `EXTERNAL` de `arch.rs` y tabla 1.1 de docs/14). Justificacion: `Clock` usa `DateTime<Utc>`, `CaptureResult` lleva `serde_json::Value` y `put_bytes` devuelve sha256.

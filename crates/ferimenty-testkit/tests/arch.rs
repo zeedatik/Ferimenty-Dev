@@ -101,7 +101,15 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-testkit",
-        &["tokio", "async-trait", "image", "tempfile"],
+        &[
+            "tokio",
+            "async-trait",
+            "image",
+            "tempfile",
+            "chrono",
+            "serde_json",
+            "sha2",
+        ],
     ),
     ("ferimenty-config", &["serde", "toml", "thiserror"]),
     (
