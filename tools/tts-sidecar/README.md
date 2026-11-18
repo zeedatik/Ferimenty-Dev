@@ -1,0 +1,80 @@
+# tts-sidecar: contrato HTTP del TTS local
+
+Esqueleto del servicio que `ferimenty-adapter-tts-http` consume (docs/14 §6.4, capa 2). **Aquí no hay modelo**:
+el TTS ligero con clonación de voz (Pocket TTS, Kokoro-ONNX, Chatterbox...) llegará después y solo tiene que
+cumplir este contrato. Escucha **solo en `127.0.0.1`** (nunca en `0.0.0.0`); el núcleo no autentica porque es local.
+
+Cliente: `HttpTts::new(HttpTtsConfig::new("http://127.0.0.1:8765"))` (`model_label` entra en `version()`
+y, por tanto, en el `audio_input_hash`: cambia la etiqueta al cambiar de modelo o de pesos).
+
+## `POST /synthesize`
+
+Petición (`Content-Type: application/json`, UTF-8):
+
+```json
+{
+  "text": "El hábito dibuja el camino sin que lo notes.",
+  "language": "es",
+  "voice": { "kind": "builtin", "id": "ana" }
+}
+```
+
+`voice` es una de estas formas (mapa de `domain::VoiceRef`):
+
+| `kind` | Campos | Significado |
+|---|---|---|
+| `builtin` | `id` | Voz incluida con el sidecar (la que devuelve `/voices`). `"default"` = la del idioma. |
+| `sample` | `path` | Ruta de una muestra de referencia (clonación). El sidecar es local y comparte disco; la ruta llega tal cual la guarda el proyecto. La capa de consentimiento (fuera del núcleo) decide cuándo se usa. |
+
+Respuesta `200`: cuerpo **WAV** (`Content-Type: audio/wav`), PCM, mono, cualquier frecuencia (el cliente mide
+la duración real en el archivo y la devuelve; no confía en cabeceras). Texto vacío no se envía: el cliente
+escribe 1.5 s de silencio por su cuenta.
+
+Errores: `4xx` (petición inválida, voz desconocida, muestra ilegible) = no reintentable; `429` y `5xx` = el
+cliente los marca reintentables; cuerpo de error en texto o JSON corto (se recortan 200 caracteres en el mensaje).
+Una respuesta `200` que no sea un WAV válido es un error no reintentable.
+
+## `GET /voices`
+
+```json
+{ "voices": [ { "id": "ana", "nombre": "Ana", "idioma": "es-MX", "tipo": "builtin" } ] }
+```
+
+`tipo`: `builtin` (o `sample` si el sidecar guarda voces clonadas). Debe haber al menos una voz.
+
+## Esqueleto mínimo (Python, sin modelo; para pruebas manuales)
+
+```python
+# python3 server.py  -> http://127.0.0.1:8765 ; devuelve un tono de 1 s por cada petición
+import io, json, math, struct, wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+def tone(seconds=1.0, rate=22050):
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i * 0.05))) for i in range(int(rate * seconds))))
+    return buf.getvalue()
+
+class H(BaseHTTPRequestHandler):
+    def _send(self, code, body, ctype):
+        self.send_response(code); self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        if self.path == "/voices":
+            self._send(200, json.dumps({"voices": [{"id": "demo", "nombre": "Demo", "idioma": "es", "tipo": "builtin"}]}).encode(), "application/json")
+        else:
+            self._send(404, b"not found", "text/plain")
+    def do_POST(self):
+        if self.path != "/synthesize":
+            return self._send(404, b"not found", "text/plain")
+        req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self._send(200, tone(max(0.5, len(req["text"].split()) / 2.7)), "audio/wav")
+
+HTTPServer(("127.0.0.1", 8765), H).serve_forever()
+```
+
+## Pendiente (fuera de este slice)
+
+- Modelo real con clonación a partir de `sample` y validación de consentimiento (docs/12, docs/09).
+- Variante en proceso con ONNX si supera la A/B de docs/12 §6.

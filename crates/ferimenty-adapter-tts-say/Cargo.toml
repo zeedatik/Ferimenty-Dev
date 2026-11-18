@@ -10,3 +10,9 @@ workspace = true
 [dependencies]
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+ferimenty-testkit.workspace = true
+tokio.workspace = true
