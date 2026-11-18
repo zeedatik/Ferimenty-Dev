@@ -1,0 +1,221 @@
+//! Construcción del `RenderPlan` a partir de los beats con audio y escena.
+
+use crate::captions::{CaptionStyle, build_groups, generate_ass};
+use crate::fx::ClipFx;
+use crate::parts::split_parts;
+use crate::timing::{snap_frames, timing_warnings};
+use ferimenty_domain::{AlignedWord, Aspect, PlanClip, RenderPlan};
+use std::path::PathBuf;
+
+pub struct BeatInput {
+    pub beat_id: String,
+    pub png: PathBuf,
+    pub wav: PathBuf,
+    pub png_sha256: String,
+    pub wav_sha256: String,
+    pub audio_duration_s: f32,
+    /// Palabras alineadas, tiempos locales al beat.
+    pub words: Vec<AlignedWord>,
+    pub fx: ClipFx,
+}
+
+pub struct PlanInput {
+    pub aspect: Aspect,
+    pub fps: u32,
+    pub beats: Vec<BeatInput>,
+    pub incluir_subtitulos: bool,
+    pub partes_video: u32,
+    pub caption_style: CaptionStyle,
+    /// Dónde escribirá el llamador el `.ass` (se refleja en `RenderPlan.ass_path`).
+    pub ass_path: PathBuf,
+    pub fonts_dir: Option<PathBuf>,
+}
+
+pub struct BuiltPlan {
+    pub plan: RenderPlan,
+    /// Contenido del `.ass` que el llamador debe escribir en `plan.ass_path`.
+    pub ass: Option<String>,
+    pub warnings: Vec<String>,
+    pub total_frames: u64,
+}
+
+fn key_part(s: &str) -> String {
+    s.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(16)
+        .collect()
+}
+
+pub fn build_plan(input: PlanInput) -> BuiltPlan {
+    let fps = input.fps.max(1);
+    let (w, h) = input.aspect.size();
+    let secs: Vec<f32> = input.beats.iter().map(|b| b.audio_duration_s).collect();
+    let frames = snap_frames(&secs, fps);
+    let ids: Vec<String> = input.beats.iter().map(|b| b.beat_id.clone()).collect();
+    let warnings = timing_warnings(&ids, &secs);
+
+    let clips: Vec<PlanClip> = input
+        .beats
+        .iter()
+        .zip(&frames)
+        .map(|(b, &f)| PlanClip {
+            beat_id: b.beat_id.clone(),
+            png: b.png.clone(),
+            wav: b.wav.clone(),
+            duration_s: (f64::from(f) / f64::from(fps)) as f32,
+            camera_move: b.fx.encode(),
+            camera_amount: b.fx.amount,
+            // legible y sin hash propio: render-plan no depende de sha2
+            cache_key: format!(
+                "{}-{}-{}-{w}x{h}-{fps}-{f}",
+                key_part(&b.png_sha256),
+                key_part(&b.wav_sha256),
+                b.fx.encode().replace(['|', '=', ','], "_")
+            ),
+        })
+        .collect();
+
+    let ass = if input.incluir_subtitulos && input.beats.iter().any(|b| !b.words.is_empty()) {
+        let mut offset = 0.0f64;
+        let mut spans = Vec::new();
+        for (b, &f) in input.beats.iter().zip(&frames) {
+            let dur = f64::from(f) / f64::from(fps);
+            spans.push((offset, dur, b.words.as_slice()));
+            offset += dur;
+        }
+        let groups = build_groups(&spans, input.caption_style.max_words);
+        Some(generate_ass(
+            &groups,
+            (w, h),
+            input.aspect,
+            &input.caption_style,
+        ))
+    } else {
+        None
+    };
+
+    let plan = RenderPlan {
+        aspect: input.aspect,
+        fps,
+        clips,
+        ass_path: ass.as_ref().map(|_| input.ass_path.clone()),
+        fonts_dir: input.fonts_dir,
+        parts: split_parts(&frames, input.partes_video),
+    };
+    BuiltPlan {
+        total_frames: frames.iter().map(|&f| u64::from(f)).sum(),
+        plan,
+        ass,
+        warnings,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::captions::count_events;
+
+    fn beat(id: &str, dur: f32, text: &str) -> BeatInput {
+        let ws: Vec<&str> = text.split_whitespace().collect();
+        let step = dur / ws.len().max(1) as f32;
+        BeatInput {
+            beat_id: id.into(),
+            png: format!("/p/{id}.png").into(),
+            wav: format!("/p/{id}.wav").into(),
+            png_sha256: format!("ab12{id}").repeat(8),
+            wav_sha256: format!("cd34{id}").repeat(8),
+            audio_duration_s: dur,
+            words: ws
+                .iter()
+                .enumerate()
+                .map(|(i, t)| AlignedWord {
+                    texto: (*t).into(),
+                    inicio_seg: i as f32 * step,
+                    fin_seg: (i + 1) as f32 * step,
+                })
+                .collect(),
+            fx: ClipFx::default(),
+        }
+    }
+
+    fn input(beats: Vec<BeatInput>, parts: u32) -> PlanInput {
+        PlanInput {
+            aspect: Aspect::Vertical,
+            fps: 30,
+            beats,
+            incluir_subtitulos: true,
+            partes_video: parts,
+            caption_style: CaptionStyle::default(),
+            ass_path: "/p/captions.ass".into(),
+            fonts_dir: None,
+        }
+    }
+
+    #[test]
+    fn total_duration_is_sum_of_audios_within_one_frame() {
+        let durs = [3.337f32, 4.02, 2.711, 5.5, 3.1];
+        let beats = durs
+            .iter()
+            .enumerate()
+            .map(|(i, d)| beat(&format!("b{i}"), *d, "uno dos tres cuatro cinco seis siete"))
+            .collect();
+        let built = build_plan(input(beats, 1));
+        let total: f64 = built
+            .plan
+            .clips
+            .iter()
+            .map(|c| f64::from(c.duration_s))
+            .sum();
+        let exact: f64 = durs.iter().map(|&d| f64::from(d)).sum();
+        assert!((total - exact).abs() <= 1.0 / 30.0, "{total} vs {exact}");
+        assert_eq!(
+            built.total_frames as f64 / 30.0,
+            (built.total_frames as f64) / 30.0
+        );
+    }
+
+    #[test]
+    fn plan_has_ass_parts_and_keys() {
+        let beats = vec![
+            beat("a", 3.0, "hola mundo cruel hoy"),
+            beat("b", 3.0, "adiós"),
+            beat("c", 3.0, "x y z"),
+        ];
+        let built = build_plan(input(beats, 2));
+        assert_eq!(
+            built.plan.ass_path.as_deref(),
+            Some(std::path::Path::new("/p/captions.ass"))
+        );
+        assert!(count_events(built.ass.as_deref().unwrap()) >= 8);
+        assert_eq!(built.plan.parts.len(), 2);
+        let keys: std::collections::BTreeSet<_> = built
+            .plan
+            .clips
+            .iter()
+            .map(|c| c.cache_key.clone())
+            .collect();
+        assert_eq!(keys.len(), 3, "claves de caché distintas entre sí");
+        assert!(built.plan.clips[0].cache_key.contains("1080x1920-30-90"));
+    }
+
+    #[test]
+    fn no_subtitles_when_disabled_or_no_words() {
+        let mut i = input(vec![beat("a", 2.0, "hola mundo")], 1);
+        i.incluir_subtitulos = false;
+        let b = build_plan(i);
+        assert!(b.ass.is_none() && b.plan.ass_path.is_none());
+        let b = build_plan(input(vec![beat("a", 2.0, "")], 1));
+        assert!(b.ass.is_none());
+    }
+
+    #[test]
+    fn snapshot_plan_json() {
+        let beats = vec![beat("b1", 1.0, "hola mundo")];
+        let built = build_plan(input(beats, 1));
+        let j = serde_json::to_string(&built.plan).unwrap();
+        assert_eq!(
+            j,
+            r#"{"aspect":"9:16","fps":30,"clips":[{"beat_id":"b1","png":"/p/b1.png","wav":"/p/b1.wav","duration_s":1.0,"camera_move":"none","camera_amount":1,"cache_key":"ab12b1ab12b1ab12-cd34b1cd34b1cd34-none-1080x1920-30-30"}],"ass_path":"/p/captions.ass","fonts_dir":null,"parts":[[0]]}"#
+        );
+    }
+}

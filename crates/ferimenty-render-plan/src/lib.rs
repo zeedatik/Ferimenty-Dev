@@ -1,1 +1,26 @@
-//! ferimenty-render-plan: vacío en N0 (docs/14 §4.2); lo rellena su slice propietario.
+//! ferimenty-render-plan: lógica pura del ensamblado (docs/14 §2, §4.2 N2b, §6.3).
+//!
+//! Sin procesos, red ni reloj: calcula tiempos por beat (frames enteros), agrupa subtítulos,
+//! genera el `.ass`, construye el `RenderPlan` y los argv de ffmpeg/ffprobe. El adaptador
+//! `adapter-ffmpeg` solo los ejecuta.
+
+pub mod argv;
+pub mod captions;
+pub mod fx;
+pub mod parts;
+pub mod plan;
+pub mod probe;
+pub mod timing;
+
+pub use argv::{
+    ClipJob, SubtitleFilter, assemble_argv, clip_argv, concat_list_text, ffprobe_argv,
+    silence_argv, subtitles_filter,
+};
+pub use captions::{
+    CaptionGroup, CaptionStyle, build_groups, count_events, generate_ass, group_words, slice_ass,
+};
+pub use fx::ClipFx;
+pub use parts::split_parts;
+pub use plan::{BeatInput, BuiltPlan, PlanInput, build_plan};
+pub use probe::{count_black_intervals, parse_ffprobe};
+pub use timing::{DEFAULT_FPS, frames_for, snap_frames, timing_warnings};

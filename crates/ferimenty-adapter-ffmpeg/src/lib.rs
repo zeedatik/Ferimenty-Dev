@@ -1,1 +1,468 @@
-//! ferimenty-adapter-ffmpeg: vacío en N0 (docs/14 §4.2); lo rellena su slice propietario.
+//! Adaptador del puerto `VideoAssembler` que ejecuta ffmpeg/ffprobe por CLI (docs/14 §6.3).
+//!
+//! `argv` explícito (nunca por shell); el plan y los argv los calcula `ferimenty-render-plan`.
+//! Requiere un ffmpeg con libass (filtro `subtitles`): se verifica al construir.
+
+use async_trait::async_trait;
+use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo};
+use ferimenty_ports::{AssembleRequest, AssembleResult, ProgressSink, VideoAssembler};
+use ferimenty_render_plan as rp;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::process::Command;
+
+pub const HOMEBREW_FFMPEG: &str = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg";
+
+fn ext(msg: impl Into<String>) -> FerimentyError {
+    FerimentyError::External {
+        service: "ffmpeg".into(),
+        message: msg.into(),
+        retryable: false,
+    }
+}
+
+fn io_err(e: std::io::Error) -> FerimentyError {
+    FerimentyError::Internal(e.to_string())
+}
+
+/// Configuración: ruta del binario (opcional) y de ffprobe (opcional).
+#[derive(Clone, Debug, Default)]
+pub struct FfmpegConfig {
+    pub ffmpeg: Option<PathBuf>,
+    pub ffprobe: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FfmpegAssembler {
+    ffmpeg: PathBuf,
+    ffprobe: PathBuf,
+}
+
+/// `true` si el binario lista el filtro `subtitles` (libass).
+fn has_libass(bin: &Path) -> bool {
+    std::process::Command::new(bin)
+        .args(["-hide_banner", "-filters"])
+        .stdin(Stdio::null())
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .any(|l| l.split_whitespace().nth(1) == Some("subtitles"))
+        })
+        .unwrap_or(false)
+}
+
+fn in_path(name: &str) -> Option<PathBuf> {
+    std::env::var_os("PATH")?
+        .to_str()?
+        .split(':')
+        .map(|d| Path::new(d).join(name))
+        .find(|p| p.is_file())
+}
+
+impl FfmpegAssembler {
+    /// Busca ffmpeg (configurado, `PATH`, Homebrew `ffmpeg-full`) y exige libass.
+    pub fn new(cfg: FfmpegConfig) -> Result<Self, FerimentyError> {
+        let ffmpeg = match cfg.ffmpeg {
+            Some(p) => {
+                if !p.is_file() {
+                    return Err(FerimentyError::ToolMissing(format!(
+                        "ffmpeg no existe en {}",
+                        p.display()
+                    )));
+                }
+                if !has_libass(&p) {
+                    return Err(no_libass(&[p]));
+                }
+                p
+            }
+            None => {
+                let cands: Vec<PathBuf> = [in_path("ffmpeg"), Some(PathBuf::from(HOMEBREW_FFMPEG))]
+                    .into_iter()
+                    .flatten()
+                    .filter(|p| p.is_file())
+                    .collect();
+                if cands.is_empty() {
+                    return Err(FerimentyError::ToolMissing(
+                        "ffmpeg no encontrado (ni en PATH ni en /opt/homebrew/opt/ffmpeg-full/bin); instala `brew install ffmpeg-full` o configura la ruta".into(),
+                    ));
+                }
+                cands
+                    .iter()
+                    .find(|p| has_libass(p))
+                    .cloned()
+                    .ok_or_else(|| no_libass(&cands))?
+            }
+        };
+        let ffprobe = cfg
+            .ffprobe
+            .or_else(|| {
+                ffmpeg
+                    .parent()
+                    .map(|d| d.join("ffprobe"))
+                    .filter(|p| p.is_file())
+            })
+            .or_else(|| in_path("ffprobe"))
+            .ok_or_else(|| {
+                FerimentyError::ToolMissing(
+                    "ffprobe no encontrado junto a ffmpeg ni en PATH".into(),
+                )
+            })?;
+        Ok(Self { ffmpeg, ffprobe })
+    }
+
+    pub fn ffmpeg_path(&self) -> &Path {
+        &self.ffmpeg
+    }
+}
+
+fn no_libass(tried: &[PathBuf]) -> FerimentyError {
+    FerimentyError::ToolMissing(format!(
+        "este ffmpeg no tiene libass (filtro `subtitles` ausente en `ffmpeg -filters`): {}. Instala uno con libass (`brew install ffmpeg-full`) o configura su ruta",
+        tried
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ))
+}
+
+struct Output {
+    stdout: String,
+    stderr: String,
+}
+
+/// Ejecuta un proceso con argv explícito; cancelable (mata el proceso al soltar).
+async fn run(
+    bin: &Path,
+    args: &[String],
+    cwd: Option<&Path>,
+    cancel: Option<&CancelToken>,
+) -> Result<Output, FerimentyError> {
+    let mut cmd = Command::new(bin);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    if let Some(c) = cwd {
+        cmd.current_dir(c);
+    }
+    let child = cmd.spawn().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            FerimentyError::ToolMissing(bin.display().to_string())
+        } else {
+            io_err(e)
+        }
+    })?;
+    let mut wait = Box::pin(child.wait_with_output());
+    let out = loop {
+        tokio::select! {
+            r = &mut wait => break r.map_err(io_err)?,
+            _ = tokio::time::sleep(Duration::from_millis(50)) => {
+                if cancel.is_some_and(CancelToken::is_cancelled) {
+                    return Err(FerimentyError::Cancelled); // `wait` se suelta: kill_on_drop
+                }
+            }
+        }
+    };
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    if !out.status.success() {
+        let tail: String = stderr
+            .chars()
+            .rev()
+            .take(1500)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        return Err(ext(format!(
+            "{} falló ({}): {tail}",
+            bin.display(),
+            out.status
+        )));
+    }
+    Ok(Output {
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr,
+    })
+}
+
+fn sanitize_name(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+#[async_trait]
+impl VideoAssembler for FfmpegAssembler {
+    async fn assemble(
+        &self,
+        req: AssembleRequest,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<AssembleResult, FerimentyError> {
+        if cancel.is_cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        let plan = &req.plan;
+        if plan.clips.is_empty() {
+            return Err(FerimentyError::Internal("plan sin clips".into()));
+        }
+        let fps = plan.fps.max(1);
+        let canvas = plan.aspect.size();
+        let out_dir = req
+            .out_mp4
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let stem = req
+            .out_mp4
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "video".into());
+        tokio::fs::create_dir_all(&out_dir).await.map_err(io_err)?;
+        let cache_dir = out_dir.join(".clips");
+        let work = out_dir.join(format!(".work-{}", sanitize_name(&stem)));
+        let _ = tokio::fs::remove_dir_all(&work).await;
+        tokio::fs::create_dir_all(&cache_dir)
+            .await
+            .map_err(io_err)?;
+        tokio::fs::create_dir_all(&work).await.map_err(io_err)?;
+
+        let result = self
+            .assemble_inner(
+                &req, progress, cancel, fps, canvas, &cache_dir, &work, &stem,
+            )
+            .await;
+        let _ = tokio::fs::remove_dir_all(&work).await;
+        result
+    }
+
+    async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError> {
+        if let Some(d) = out_wav.parent() {
+            tokio::fs::create_dir_all(d).await.map_err(io_err)?;
+        }
+        run(
+            &self.ffmpeg,
+            &rp::silence_argv(out_wav, seconds),
+            None,
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError> {
+        if !media.exists() {
+            return Err(FerimentyError::NotFound(media.display().to_string()));
+        }
+        let o = run(&self.ffprobe, &rp::ffprobe_argv(media), None, None).await?;
+        rp::parse_ffprobe(&o.stdout).map_err(ext)
+    }
+}
+
+impl FfmpegAssembler {
+    #[allow(clippy::too_many_arguments)]
+    async fn assemble_inner(
+        &self,
+        req: &AssembleRequest,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+        fps: u32,
+        canvas: (u32, u32),
+        cache_dir: &Path,
+        work: &Path,
+        stem: &str,
+    ) -> Result<AssembleResult, FerimentyError> {
+        let plan = &req.plan;
+        let parts: Vec<Vec<usize>> = if plan.parts.is_empty() {
+            vec![(0..plan.clips.len()).collect()]
+        } else {
+            plan.parts.clone()
+        };
+        let total = (plan.clips.len() + parts.len()) as u32;
+        let mut step = 0u32;
+
+        // 1) un clip por beat (reutilizando los ya renderizados con la misma clave)
+        let mut clip_paths: Vec<PathBuf> = Vec::with_capacity(plan.clips.len());
+        let mut frames: Vec<u32> = Vec::with_capacity(plan.clips.len());
+        for c in &plan.clips {
+            if cancel.is_cancelled() {
+                return Err(FerimentyError::Cancelled);
+            }
+            let f = rp::frames_for(c.duration_s, fps);
+            frames.push(f);
+            let cached = cache_dir.join(format!(
+                "{}-{}x{}-{fps}-{f}.mp4",
+                sanitize_name(&c.cache_key),
+                canvas.0,
+                canvas.1
+            ));
+            if !cached.is_file() {
+                let fx = rp::ClipFx::decode(&c.camera_move, c.camera_amount);
+                let tmp = cached.with_extension("part.mp4");
+                let argv = rp::clip_argv(&rp::ClipJob {
+                    png: &c.png,
+                    wav: &c.wav,
+                    frames: f,
+                    fps,
+                    canvas,
+                    fx: &fx,
+                    out: &tmp,
+                });
+                run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
+                tokio::fs::rename(&tmp, &cached).await.map_err(io_err)?;
+            }
+            clip_paths.push(cached);
+            step += 1;
+            progress.emit(step, total, &format!("clip {}", c.beat_id));
+        }
+
+        // 2) por parte: concat + subtítulos quemados en una sola pasada final
+        let ass_text = match &plan.ass_path {
+            Some(p) => Some(
+                tokio::fs::read_to_string(p)
+                    .await
+                    .map_err(|e| ext(format!("no se pudo leer {}: {e}", p.display())))?,
+            ),
+            None => None,
+        };
+        let fonts = plan
+            .fonts_dir
+            .as_ref()
+            .map(|d| d.to_string_lossy().into_owned());
+        let mut outputs: Vec<PathBuf> = vec![];
+        let mut offset = 0u64; // frames
+        for (pi, idxs) in parts.iter().enumerate() {
+            if cancel.is_cancelled() {
+                return Err(FerimentyError::Cancelled);
+            }
+            let out = if parts.len() == 1 {
+                req.out_mp4.clone()
+            } else {
+                req.out_mp4
+                    .with_file_name(format!("{stem}_p{}.mp4", pi + 1))
+            };
+            let refs: Vec<&Path> = idxs.iter().map(|&i| clip_paths[i].as_path()).collect();
+            let list_name = format!("list_p{}.txt", pi + 1);
+            tokio::fs::write(work.join(&list_name), rp::concat_list_text(&refs))
+                .await
+                .map_err(io_err)?;
+            let part_frames: u64 = idxs.iter().map(|&i| u64::from(frames[i])).sum();
+            let subs = match &ass_text {
+                Some(t) => {
+                    let (s, e) = (
+                        offset as f64 / f64::from(fps),
+                        (offset + part_frames) as f64 / f64::from(fps),
+                    );
+                    let name = format!("captions_p{}.ass", pi + 1);
+                    let body = if parts.len() == 1 {
+                        t.clone()
+                    } else {
+                        rp::slice_ass(t, s, e)
+                    };
+                    tokio::fs::write(work.join(&name), body)
+                        .await
+                        .map_err(io_err)?;
+                    Some(rp::SubtitleFilter {
+                        ass: name,
+                        fonts_dir: fonts.clone(),
+                    })
+                }
+                None => None,
+            };
+            offset += part_frames;
+            let tmp = work.join(format!("out_p{}.mp4", pi + 1));
+            let argv = rp::assemble_argv(Path::new(&list_name), subs.as_ref(), &tmp);
+            run(&self.ffmpeg, &argv, Some(work), Some(cancel)).await?;
+            tokio::fs::rename(&tmp, &out)
+                .await
+                .or_else(|_| std::fs::copy(&tmp, &out).map(|_| ()))
+                .map_err(io_err)?;
+            outputs.push(out);
+            step += 1;
+            progress.emit(step, total, &format!("parte {}/{}", pi + 1, parts.len()));
+        }
+
+        // 3) verificación y reporte
+        let mut duration = 0.0f32;
+        let mut audio_present = true;
+        let mut black = 0usize;
+        for o in &outputs {
+            let m = self.probe(o).await?;
+            duration += m.duration_s;
+            audio_present &= m.has_audio && m.has_video;
+            let bd = ["-hide_banner", "-nostdin", "-i"]
+                .map(String::from)
+                .into_iter()
+                .chain([o.to_string_lossy().into_owned()])
+                .chain(
+                    [
+                        "-vf",
+                        "blackdetect=d=0.5:pic_th=0.98",
+                        "-an",
+                        "-f",
+                        "null",
+                        "-",
+                    ]
+                    .map(String::from),
+                )
+                .collect::<Vec<_>>();
+            black += rp::count_black_intervals(
+                &run(&self.ffmpeg, &bd, None, Some(cancel)).await?.stderr,
+            );
+        }
+        let events = ass_text.as_deref().map_or(0, rp::count_events);
+        Ok(AssembleResult {
+            duration_s: duration,
+            parts: outputs,
+            report: serde_json::json!({
+                "audio_present": audio_present,
+                "words_in_subtitles_pct": if plan.ass_path.is_none() { serde_json::Value::Null } else { serde_json::json!(if events > 0 { 100.0 } else { 0.0 }) },
+                "subtitle_events": events,
+                "black_frames": black,
+            }),
+        })
+    }
+}
+
+#[cfg(test)]
+mod unit {
+    use super::*;
+
+    #[test]
+    fn missing_configured_binary_is_tool_missing() {
+        let e = FfmpegAssembler::new(FfmpegConfig {
+            ffmpeg: Some("/no/existe/ffmpeg".into()),
+            ffprobe: None,
+        })
+        .unwrap_err();
+        assert!(matches!(e, FerimentyError::ToolMissing(m) if m.contains("/no/existe")));
+    }
+
+    #[test]
+    fn binary_without_libass_gives_clear_error() {
+        // `/usr/bin/true` existe pero no lista filtros
+        if Path::new("/usr/bin/true").is_file() {
+            let e = FfmpegAssembler::new(FfmpegConfig {
+                ffmpeg: Some("/usr/bin/true".into()),
+                ffprobe: None,
+            })
+            .unwrap_err();
+            assert!(matches!(e, FerimentyError::ToolMissing(m) if m.contains("libass")));
+        }
+    }
+
+    #[test]
+    fn sanitize() {
+        assert_eq!(sanitize_name("a/b c|d"), "a_b_c_d");
+    }
+}
