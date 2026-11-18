@@ -1,4 +1,8 @@
 # Perfil de prueba rápida con voz y medios Linux. No carga Ollama.
+[server]
+bind = "0.0.0.0:8787"
+container_network = true
+
 [data]
 dir = "/data"
 

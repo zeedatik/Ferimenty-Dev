@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
-FROM rust:1.99.1-bookworm AS builder
+FROM rust:1.99.1-slim-bookworm AS builder
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential cmake pkg-config \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates crates
@@ -10,7 +13,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -m 0755 target/release/ferimenty /usr/local/bin/ferimenty \
     && cargo clean
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates chromium curl ffmpeg fonts-liberation fonts-noto-core procps \
     && rm -rf /var/lib/apt/lists/* \
@@ -18,6 +21,8 @@ RUN apt-get update \
     && useradd --uid 10001 --gid 10001 --no-create-home ferimenty \
     && install -d -o 10001 -g 10001 /data \
     && ffmpeg -hide_banner -filters | grep -qw subtitles
+
+FROM runtime AS app
 COPY --from=builder /usr/local/bin/ferimenty /usr/local/bin/ferimenty
 WORKDIR /opt/ferimenty
 COPY front front
