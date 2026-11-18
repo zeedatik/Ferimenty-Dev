@@ -2,7 +2,7 @@
 //! cobertura) y `RuleSegmenter` es el respaldo (docs/14 §2).
 
 use crate::core::{Ctx, Outcome};
-use crate::llm::{parse_segmentation, segmenter_user, system_prompt};
+use crate::llm::{Generation, parse_segmentation, segmenter_user, system_prompt};
 use crate::segmenter::RuleSegmenter;
 use crate::stages::{issue, validation};
 use crate::tags;
@@ -33,14 +33,12 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     let guard = inner.gate(tags::LLM).await?;
     let sys = system_prompt("segmentador");
     let user = segmenter_user(p, &script);
-    let r = inner
+    let r = ctx
         .ask(
             &ctx.cancel,
-            LlmRole::Segmenter,
+            Generation::fast(LlmRole::Segmenter, 6144, 0.3),
             &sys,
             &user,
-            6144,
-            0.3,
             |c| parse_segmentation(c, nodos, &script),
         )
         .await;

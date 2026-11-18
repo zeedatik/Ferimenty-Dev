@@ -4,21 +4,30 @@
 
 use crate::core::{Ctx, Outcome};
 use crate::llm::{
-    critic_user, parse_critic, parse_script, rewrite_user, system_prompt, writer_user,
+    Generation, critic_user, parse_critic, parse_script, rewrite_user, system_prompt, writer_user,
 };
 use crate::tags;
 use ferimenty_domain::logic::validate::script_approved;
 use ferimenty_domain::{
-    CancelToken, CriticFeedback, EventKind, FerimentyError, PipelineState, Project, ScriptVersion,
-    Stage,
+    CancelToken, CriticFeedback, EventKind, FerimentyError, PipelineState, Project, ScriptMode,
+    ScriptVersion, Stage,
 };
-use ferimenty_ports::LlmRole;
+use ferimenty_ports::{LlmRole, Thinking};
 use serde_json::json;
 
 pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, FerimentyError> {
+    let thinking = match p.ajustes.modo_guion {
+        ScriptMode::Fast => Thinking::Off,
+        ScriptMode::Thinking => Thinking::Budget {
+            max_tokens: ctx.inner.cfg.script_thinking_budget_tokens.filter(|n| *n > 0)
+                .ok_or_else(|| FerimentyError::ToolMissing(
+                    "El modo thinking requiere un perfil con modelo de razonamiento y presupuesto positivo en [llm].".into()
+                ))?,
+        },
+    };
     let guard = ctx.inner.gate(tags::LLM).await?;
     let before = p.guion.versiones.len();
-    let r = iterate(ctx, p).await;
+    let r = iterate(ctx, p, thinking).await;
     ctx.inner.unload_llm().await;
     drop(guard);
     let had_new = p.guion.versiones.len() > before;
@@ -56,8 +65,15 @@ fn push_version(p: &mut Project, ctx: &Ctx, version: u32, texto: String) {
 }
 
 /// `Ok(true)` = cancelado.
-async fn iterate(ctx: &Ctx, p: &mut Project) -> Result<bool, FerimentyError> {
-    let inner = &ctx.inner;
+async fn iterate(ctx: &Ctx, p: &mut Project, thinking: Thinking) -> Result<bool, FerimentyError> {
+    let writer = Generation {
+        thinking,
+        ..Generation::fast(LlmRole::ScriptWriter, 4096, 0.8)
+    };
+    let critic = Generation {
+        thinking,
+        ..Generation::fast(LlmRole::Critic, 512, 0.2)
+    };
     let max_iter = p.ajustes.max_iteraciones_guion.max(1);
     let umbral = p.ajustes.umbral_aprobacion_guion;
     let (sys_w, sys_c) = (system_prompt("escritor"), system_prompt("critico"));
@@ -71,16 +87,8 @@ async fn iterate(ctx: &Ctx, p: &mut Project) -> Result<bool, FerimentyError> {
         None,
     )
     .await;
-    let mut texto = match inner
-        .ask(
-            &ctx.cancel,
-            LlmRole::ScriptWriter,
-            &sys_w,
-            &writer_user(p),
-            4096,
-            0.8,
-            parse_script,
-        )
+    let mut texto = match ctx
+        .ask(&ctx.cancel, writer, &sys_w, &writer_user(p), parse_script)
         .await
     {
         Ok(t) => t,
@@ -108,14 +116,12 @@ async fn iterate(ctx: &Ctx, p: &mut Project) -> Result<bool, FerimentyError> {
         } else {
             ctx.cancel.clone()
         };
-        let (score, comentarios) = match inner
+        let (score, comentarios) = match ctx
             .ask(
                 &critic_cancel,
-                LlmRole::Critic,
+                critic,
                 &sys_c,
                 &critic_user(p, &texto),
-                512,
-                0.2,
                 parse_critic,
             )
             .await
@@ -173,14 +179,12 @@ async fn iterate(ctx: &Ctx, p: &mut Project) -> Result<bool, FerimentyError> {
             None,
         )
         .await;
-        match inner
+        match ctx
             .ask(
                 &ctx.cancel,
-                LlmRole::ScriptWriter,
+                writer,
                 &sys_w,
                 &rewrite_user(p, &texto, &fb),
-                4096,
-                0.8,
                 parse_script,
             )
             .await

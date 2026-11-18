@@ -622,9 +622,11 @@ dependencies = [
  "ferimenty-render-plan",
  "ferimenty-scene",
  "ferimenty-testkit",
+ "serde_json",
  "tempfile",
  "tokio",
  "tracing-subscriber",
+ "wiremock",
 ]
 
 [[package]]

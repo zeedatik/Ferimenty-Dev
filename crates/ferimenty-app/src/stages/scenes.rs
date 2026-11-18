@@ -7,7 +7,7 @@
 //! fase de captura (puerta `chromium`) -> (si hay correcciones) otra ronda.
 
 use crate::core::{Ctx, Inner, Outcome};
-use crate::llm::system_prompt;
+use crate::llm::{Generation, system_prompt};
 use crate::stages::{issue, validation};
 use crate::tags;
 use ferimenty_domain::logic::hash::{png_is_stale, scene_input_hash};
@@ -307,7 +307,9 @@ async fn author(
                 author_user(&beat, tokens, style, &w.issues),
             ),
         };
-        let resp = inner.chat(&ctx.cancel, role, sys, user, 2048, 0.3).await?;
+        let resp = inner
+            .chat(&ctx.cancel, Generation::fast(role, 2048, 0.3), sys, user)
+            .await?;
         w.attempts += 1;
         let parsed = if resp.truncated {
             Err("la respuesta se cortó por el tope de tokens".to_string())

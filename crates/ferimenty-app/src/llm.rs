@@ -2,7 +2,7 @@
 //! reintento con el error como feedback (docs/14 §2). Las escenas tienen su propio bucle
 //! (`stages::scenes`).
 
-use crate::core::Inner;
+use crate::core::{Ctx, Inner};
 use crate::segmenter::SegmentProposal;
 use ferimenty_domain::logic::catalog;
 use ferimenty_domain::logic::llm_text::{clean_script_text, extract_json, strip_sound_annotations};
@@ -10,7 +10,7 @@ use ferimenty_domain::logic::timeline::{count_words, estimate_duration_seg};
 use ferimenty_domain::logic::validate::validate_segmentation;
 use ferimenty_domain::{
     Beat, BeatId, BeatType, CancelToken, Character, CriticFeedback, Emotion, FerimentyError, Phase,
-    Project,
+    Project, Stage,
 };
 use ferimenty_playbook::{AssetCatalog, asset_str};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmRole, Thinking};
@@ -188,15 +188,32 @@ pub(crate) fn parse_segmentation(
     Ok(SegmentProposal { personajes, beats })
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Generation {
+    pub role: LlmRole,
+    pub max_tokens: u32,
+    pub temperature: f32,
+    pub thinking: Thinking,
+}
+
+impl Generation {
+    pub(crate) fn fast(role: LlmRole, max_tokens: u32, temperature: f32) -> Self {
+        Self {
+            role,
+            max_tokens,
+            temperature,
+            thinking: Thinking::Off,
+        }
+    }
+}
+
 impl Inner {
     pub(crate) async fn chat(
         &self,
         cancel: &CancelToken,
-        role: LlmRole,
+        generation: Generation,
         system: &str,
         user: String,
-        max_tokens: u32,
-        temperature: f32,
     ) -> Result<ChatResponse, FerimentyError> {
         if cancel.is_cancelled() {
             return Err(FerimentyError::Cancelled);
@@ -205,45 +222,43 @@ impl Inner {
             .llm
             .chat(
                 ChatRequest {
-                    role,
+                    role: generation.role,
                     system: system.to_string(),
                     user,
                     json_schema: None,
-                    temperature,
-                    max_tokens,
-                    thinking: Thinking::Off,
+                    temperature: generation.temperature,
+                    max_tokens: generation.max_tokens,
+                    thinking: generation.thinking,
                     stream_to: None,
                 },
                 cancel,
             )
             .await
     }
+}
 
+impl Ctx {
     /// Pregunta al LLM y parsea la respuesta; si es inválida (o truncada) reintenta devolviéndole el
     /// error como feedback, hasta `llm_max_retries` veces. Devuelve `LlmOutput` al agotarse.
     pub(crate) async fn ask<T>(
         &self,
         cancel: &CancelToken,
-        role: LlmRole,
+        generation: Generation,
         system: &str,
         user: &str,
-        max_tokens: u32,
-        temperature: f32,
         parse: impl Fn(&str) -> Result<T, String>,
     ) -> Result<T, FerimentyError> {
         let mut prompt = user.to_string();
         let mut last = String::new();
-        for attempt in 1..=self.cfg.llm_max_retries.max(1) {
+        for attempt in 1..=self.inner.cfg.llm_max_retries.max(1) {
             let resp = self
-                .chat(
-                    cancel,
-                    role,
-                    system,
-                    prompt.clone(),
-                    max_tokens,
-                    temperature,
-                )
+                .inner
+                .chat(cancel, generation, system, prompt.clone())
                 .await?;
+            if resp.thinking_truncated && matches!(generation.thinking, Thinking::Budget { .. }) {
+                self.warn(Stage::Script, "thinking_budget_reached",
+                    "Se alcanzó el tope de razonamiento. El mismo modelo continuó con la respuesta.").await;
+            }
             let parsed = if resp.truncated {
                 Err("la respuesta se cortó por el tope de tokens; responde más corto".to_string())
             } else {
@@ -252,7 +267,7 @@ impl Inner {
             match parsed {
                 Ok(t) => return Ok(t),
                 Err(msg) => {
-                    tracing::debug!(?role, attempt, %msg, "salida del LLM inválida; reintento con feedback");
+                    tracing::debug!(role = ?generation.role, attempt, %msg, "salida del LLM inválida; reintento con feedback");
                     prompt = format!(
                         "{user}\n\nTU RESPUESTA ANTERIOR FUE INVÁLIDA: {msg}\nCorrígela y responde de nuevo respetando exactamente el formato pedido."
                     );

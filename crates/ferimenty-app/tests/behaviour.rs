@@ -7,7 +7,7 @@ use ferimenty_app::{RuleSegmenter, SemaphoreGate};
 use ferimenty_domain::logic::hash::{audio_is_stale, png_is_stale};
 use ferimenty_domain::{
     BeatId, BeatType, Emotion, FerimentyError, JobStatus, Phase, PipelineState, SceneOrigin,
-    SceneStatus, Stage, StageRunState,
+    SceneStatus, ScriptMode, Stage, StageRunState,
 };
 use ferimenty_ports::*;
 use ferimenty_scene::COMPILER_VERSION;
@@ -38,6 +38,38 @@ fn scene_json_b01(edit: impl FnOnce(&mut serde_json::Value)) -> String {
     .unwrap();
     edit(&mut v);
     v.to_string()
+}
+
+#[tokio::test]
+async fn project_mode_limits_thinking_to_writer_and_critic() {
+    let h = harness(Opts::default());
+    let fast = new_project(&h.app, 8).await;
+    run_stage_ok(&h.app, &fast, Stage::Script).await;
+    let fast_calls = h.llm_unloads.0.inner.calls();
+    assert_eq!(fast_calls.len(), 2);
+    assert!(fast_calls.iter().all(|call| call.thinking == Thinking::Off));
+
+    let mut request = create_req(8);
+    request.ajustes.modo_guion = ScriptMode::Thinking;
+    let thinking = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &thinking, PipelineState::ImagenesListas).await;
+    let calls = h.llm_unloads.0.inner.calls();
+    let calls = &calls[fast_calls.len()..];
+    for role in [
+        LlmRole::ScriptWriter,
+        LlmRole::Critic,
+        LlmRole::Segmenter,
+        LlmRole::SceneAuthor,
+    ] {
+        assert!(calls.iter().any(|call| call.role == role), "falta {role:?}");
+    }
+    for call in calls {
+        let expected = match call.role {
+            LlmRole::ScriptWriter | LlmRole::Critic => Thinking::Budget { max_tokens: 2048 },
+            _ => Thinking::Off,
+        };
+        assert_eq!(call.thinking, expected, "{:?}", call.role);
+    }
 }
 
 // ------------------------------------------------------------------ 409 y cancelación

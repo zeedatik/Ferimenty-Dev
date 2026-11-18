@@ -56,6 +56,9 @@ pub struct ProjectSettings {
     pub umbral_aprobacion_guion: f32,
     /// def. 5 (1..=15)
     pub max_iteraciones_guion: u32,
+    /// Modo del LLM interno al escribir y evaluar el guion.
+    #[serde(default)]
+    pub modo_guion: ScriptMode,
     /// Slugs del catálogo.
     pub tonos_guion: Vec<String>,
     pub restricciones_guion_catalogo: Vec<String>,
@@ -77,6 +80,7 @@ impl Default for ProjectSettings {
             nodos_objetivo: 20,
             umbral_aprobacion_guion: 8.0,
             max_iteraciones_guion: 5,
+            modo_guion: ScriptMode::Fast,
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
             restricciones_guion: String::new(),
@@ -87,6 +91,14 @@ impl Default for ProjectSettings {
             modo_imagen: ImageMode::Spec,
         }
     }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum ScriptMode {
+    #[default]
+    Fast,
+    Thinking,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

@@ -67,6 +67,7 @@ function pintarCabecera() {
     a.estilo.preset + " · " + a.estilo.aspecto,
     `${a.nodos_objetivo} momentos clave`,
     "voz " + nombreVoz(a.voz),
+    a.modo_guion === "thinking" ? "guion con razonamiento" : "guion rápido",
     "umbral " + String(a.umbral_aprobacion_guion).replace(".", ","),
   ];
   const info = infoEstado(proyecto.estado);

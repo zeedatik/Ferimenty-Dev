@@ -1,9 +1,10 @@
 //! Binario `ferimenty`: raíz de composición y CLI (docs/14 §1).
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
 use ferimenty_adapter_mcp::{McpServer, serve_stdio};
+use ferimenty_domain::ScriptMode;
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
@@ -17,6 +18,21 @@ mod serve;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum ScriptModeArg {
+    Fast,
+    Thinking,
+}
+
+impl From<ScriptModeArg> for ScriptMode {
+    fn from(mode: ScriptModeArg) -> Self {
+        match mode {
+            ScriptModeArg::Fast => Self::Fast,
+            ScriptModeArg::Thinking => Self::Thinking,
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -66,6 +82,9 @@ enum Command {
         /// Nodos (escenas) objetivo; por defecto ~1 por cada 3 s.
         #[arg(long)]
         nodes: Option<u32>,
+        /// Modo del guion: rápido o razonamiento acotado con un perfil que lo habilite.
+        #[arg(long, value_enum, default_value = "fast")]
+        script_mode: ScriptModeArg,
         /// Aprueba el guion automáticamente aunque el score no alcance el umbral.
         #[arg(long)]
         force_approve: bool,
@@ -124,6 +143,7 @@ async fn main() -> std::process::ExitCode {
             prompt,
             seconds,
             nodes,
+            script_mode,
             force_approve,
         } => {
             let Some(prompt) = prompt else {
@@ -142,6 +162,7 @@ async fn main() -> std::process::ExitCode {
                 seconds: seconds as f32,
                 force_approve,
                 nodes,
+                script_mode: script_mode.into(),
             };
             match run(&built, opts).await {
                 Ok(r) => {
@@ -170,6 +191,23 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn run_parses_the_script_mode() {
+        for (args, expected) in [
+            (vec!["ferimenty", "run"], ScriptMode::Fast),
+            (
+                vec!["ferimenty", "run", "--script-mode", "thinking"],
+                ScriptMode::Thinking,
+            ),
+        ] {
+            let Command::Run { script_mode, .. } = Cli::try_parse_from(args).unwrap().command
+            else {
+                panic!("se esperaba el subcomando run");
+            };
+            assert_eq!(ScriptMode::from(script_mode), expected);
+        }
     }
 
     #[test]

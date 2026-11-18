@@ -26,6 +26,8 @@ El perfil `fake` completa el flujo con adaptadores deterministas y genera archiv
 3. Genera voz y prepara una escena por vez. `submit_scene_spec` con `level: "full"` aplica autofix, valida el render y guarda el PNG listo para ensamblar. Con `level: "schema"` prepara la captura con `capture_scene_png`. Si recibes `isError: true`, corrige el campo que señala `path` usando `hint` y `fix` cuando estén presentes.
 4. Ensambla el video. Cuando una herramienta devuelve `job_id`, consulta `get_job` hasta que el trabajo termine. Lee el recurso `ferimenty://projects/{project_id}/video` o copia los archivos a una carpeta nueva de `data/exports/` con `export_project`.
 
+Al crear un proyecto, `script_mode: "thinking"` activa razonamiento acotado para el guion y su evaluación cuando Ferimenty genera el texto con `run_stage` o `run_all`. El perfil debe ofrecer un modelo de razonamiento. Por defecto se usa `script_mode: "fast"`. El campo no interviene en `write_script`, que guarda el contenido enviado por el cliente. [Detalles del modo de guion](contratos/CAMBIO-4.md).
+
 `expected_version` usa la versión del proyecto de `get_project_status`. `create_project` reconoce un `client_request_id` repetido con los mismos argumentos durante la vida de ese proceso. `read_script` devuelve el texto persistido organizado por párrafos.
 
 ## HTTP streamable local

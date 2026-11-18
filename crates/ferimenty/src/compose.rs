@@ -78,6 +78,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
     )?);
     let artifacts = Arc::new(FsArtifactStore::new(data_dir.join("proyectos")));
 
+    let mut app_cfg = AppConfig::default();
     let llm: Arc<dyn LlmBackend> = match cfg.llm.adapter.as_str() {
         "ollama" => {
             let mut c = OllamaConfig::default();
@@ -104,6 +105,11 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             if let Some(v) = &l.keep_alive {
                 c.keep_alive = v.clone();
             }
+            app_cfg.script_thinking_budget_tokens = c
+                .thinking_model
+                .as_deref()
+                .filter(|model| !model.trim().is_empty())
+                .map(|_| c.thinking_budget_tokens);
             Arc::new(OllamaBackend::new(c)?)
         }
         _ => Arc::new(FakeLlm::new()),
@@ -134,7 +140,6 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         Arc::new(FakeAssembler::new())
     };
 
-    let mut app_cfg = AppConfig::default();
     app_cfg
         .labels
         .insert("align".into(), cfg.align.adapter.clone());

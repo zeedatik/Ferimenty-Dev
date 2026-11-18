@@ -19,7 +19,7 @@
 | 6 | **Captura PNG: Chromium headless por línea de comandos** (`--screenshot`, `--dump-dom`), no CDP/crate, con `chrome-headless-shell` fijado para pruebas doradas y Brave como alternativa de desarrollo (sección 6.2). | Cero dependencias Rust, determinista, trivial de aislar; CDP (`chromiumoxide`) queda como plan B detrás del mismo puerto. |
 | 7 | **TTS real inicial: `say` de macOS** (voz en español preinstalada) + `ffmpeg` para WAV; Pocket TTS y sidecars después (sección 6.4). Alineación inicial: **proporcional** por caracteres. | Hay que poder producir un MP4 real hoy, sin descargar modelos de voz ni caber en 8 GB junto al LLM. |
 | 8 | Todo se prueba primero con **adaptadores FAKE deterministas**; los reales se activan por perfil de configuración. | Mac de 8 GB: un solo modelo pesado a la vez (`ResourceGate`). |
-| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0, 2 en N2, 3 en N7); cambios según la sección 4.4. | Permite trabajo paralelo sin pisarse. |
+| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0, 2 en N2, 3 en N7, 4 al añadir la elección del modo de guion); cambios según la sección 4.4. | Permite trabajo paralelo sin pisarse. |
 
 ---
 
@@ -492,7 +492,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}]}` | |
 | `GET /api/proyectos` | `[{id,nombre,estado,actualizado_en}]` | orden `actualizado_en` desc |
-| `POST /api/proyectos` | `CrearProyectoRequest` -> `{id, estado}` | campos del original + `estilo_preset` (def. `simple-eficaz`), `aspecto`, `voz`, `incluir_subtitulos` y `partes_video` **sí se envían** |
+| `POST /api/proyectos` | `CrearProyectoRequest` -> `{id, estado}` | campos del original + `estilo_preset` (def. `simple-eficaz`), `aspecto`, `voz`, `incluir_subtitulos` y `partes_video` **sí se envían**. `ajustes.modo_guion` es opcional (`fast\|thinking`, por defecto `fast`). |
 | `GET/PATCH/DELETE /api/proyectos/{id}` | `Project` completo / parche / `{ok:true}` | `PATCH` acepta `If-Match: <version>`; `409` si hay etapa |
 | `GET /api/proyectos/{id}/estado` | `PipelineStatus` (ver abajo) | vista de estado del pipeline |
 | `GET /api/proyectos/{id}/eventos` | **SSE** (`text/event-stream`), `Last-Event-ID`, `: heartbeat` cada 15 s | sin compresión ni búfer |
@@ -541,7 +541,7 @@ Servidor `ferimenty`, sin estado de conexión (todo por `project_id`/`scene_id`/
 
 | Herramienta | Entrada | Salida | Caso de uso |
 |---|---|---|---|
-| `create_project` | `{title, topic?, tone?, target_seconds, aspect, style_preset?, language?, client_request_id?}` | `{project_id, state, state_version, next_steps[]}` | `ProjectService::create` |
+| `create_project` | `{title, topic?, tone?, target_seconds, aspect, style_preset?, language?, script_mode?, client_request_id?}` | `{project_id, state, state_version, next_steps[]}` | `ProjectService::create` |
 | `list_projects` | `{}` | `{projects:[{project_id,title,state,updated_at}]}` | `list` |
 | `get_project_status` | `{project_id}` | `PipelineStatus` (3.8) + `next_steps` | `status` |
 | `delete_project` | `{project_id, confirm:true}` | `{ok}` | `delete` (destructiva) |
@@ -757,7 +757,7 @@ Restricción: Mac M1 de 8 GB (~5-6 GB utilizables por procesos de usuario). **Pr
 ### 6.1 LLM: Ollama por HTTP
 
 - Cliente `reqwest` a `POST /api/chat` con `stream:true` (NDJSON, cancelable al soltar la conexión), `format: <JSON Schema>` para salida estructurada (guion es texto libre; crítico, segmentador y escena usan `format`), `options{num_ctx, num_predict, temperature, top_p}`, `keep_alive` (`"0"` tras la etapa; `"5m"` dentro de una etapa) y `POST /api/generate {keep_alive:0}` en `unload()`.
-- Modelos: **`qwen3:4b-instruct-2507-q4_K_M`** (sin razonamiento; rápido; por defecto para los cinco roles) y **`qwen3:4b-thinking-2507-q4_K_M`** (razonamiento) solo para `ScriptWriter`/`Critic` si el usuario lo pide: `think:true`, `num_predict` = tope duro (`thinking_budget_tokens` 2048 + respuesta); si se agota el tope (`truncated`), se **reintenta con el instruct** y se registra `Warning`. No se combina thinking con `format` (inestable): el thinking escribe texto libre y un segundo paso instruct lo estructura.
+- Modelos: **`qwen3:4b-instruct-2507-q4_K_M`** (sin razonamiento; rápido; por defecto para los cinco roles) y **`qwen3:4b-thinking-2507-q4_K_M`** (razonamiento) solo para `ScriptWriter`/`Critic` si el usuario lo pide: `think:true`, `num_predict` = tope duro (`thinking_budget_tokens` 2048 + respuesta); al alcanzar el presupuesto, Ollama cierra el bloque de razonamiento y el mismo modelo continúa con lo ya razonado para producir la respuesta final. La aplicación registra `thinking_budget_reached` sin publicar el razonamiento. El usuario lo elige al crear el proyecto. El modo predeterminado sigue siendo `fast`. Ver [contrato y verificación del modo de guion](contratos/CAMBIO-4.md).
 - Temperaturas (doc 02 §6.4): 0.2-0.4 estructura; 0.7 solo guion. Prefijo constante (estilo + plantillas) para aprovechar el caché de prompt de Ollama. Una escena por llamada.
 - TwIL-8B (doc 03) **no cabe** en 8 GB junto a Chromium: se difiere; el `ModelProfile` (id, modelo, plantilla, `thinking`, licencia) ya permite añadirlo sin cambiar contratos.
 - Pruebas sin instalar nada: `FakeLlm`; con `wiremock` el adaptador se prueba sin Ollama.

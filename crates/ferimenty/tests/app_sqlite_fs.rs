@@ -35,6 +35,7 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
             prompt: "El sistema inmune".into(),
             seconds: 30.0,
             force_approve: true,
+            script_mode: Default::default(),
             nodes: None,
         },
     )

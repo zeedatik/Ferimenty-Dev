@@ -435,6 +435,7 @@ where
         let title: String = arg(args, "title")?;
         let mut settings = ProjectSettings::default();
         settings.estilo.aspecto = arg(args, "aspect")?;
+        settings.modo_guion = arg::<Option<ScriptMode>>(args, "script_mode")?.unwrap_or_default();
         if let Some(style) = args["style_preset"].as_str() {
             settings.estilo.preset = style.into();
         }

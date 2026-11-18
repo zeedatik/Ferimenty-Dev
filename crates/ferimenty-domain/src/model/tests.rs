@@ -132,8 +132,20 @@ fn sample_project() -> Project {
 }
 
 #[test]
+fn project_settings_without_script_mode_default_to_fast() {
+    let mut stored = serde_json::to_value(ProjectSettings::default()).unwrap();
+    stored.as_object_mut().unwrap().remove("modo_guion");
+    let legacy: ProjectSettings = serde_json::from_value(stored.clone()).unwrap();
+    assert_eq!(legacy.modo_guion, ScriptMode::Fast);
+
+    stored["modo_guion"] = serde_json::json!("thinking");
+    let opted_in: ProjectSettings = serde_json::from_value(stored).unwrap();
+    assert_eq!(opted_in.modo_guion, ScriptMode::Thinking);
+}
+
+#[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 3);
+    assert_eq!(CONTRACT_VERSION, 4);
 }
 
 #[test]

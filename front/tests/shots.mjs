@@ -105,6 +105,7 @@ async function verificarReal(b) {
   await enTodosLosAnchos(b, "02-nuevo", `${BASE}/`, "document.querySelector('#btn-nuevo')", async () => {
     await b.clic("#btn-nuevo");
     await b.esperar("document.querySelector('#f-tonos input') && document.querySelector('#f-voz option')");
+    ok(await b.evaluar("document.querySelector('#f-modo-guion').value === 'fast'"), "el modo rápido es el predeterminado");
   });
   await enTodosLosAnchos(b, "03-proyecto-video", `${BASE}/proyecto.html?id=${proyecto}`, "document.querySelectorAll('.stage--hecha').length === 5 && document.querySelector('a[download]')");
   await b.esperar("document.querySelector('video')?.readyState >= 1");
@@ -130,13 +131,15 @@ async function verificarMocks(b) {
   await b.clic("#btn-crear");
   await b.esperar("document.querySelector('#nuevo-errores [role=alert]')");
   ok(true, "campos vacios muestran el resumen de errores");
-  await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Proyecto de prueba e2e'; document.querySelector('#f-prompt').value = 'Una idea de prueba.'; document.querySelector('input[name=tono][value=humor]').click(); })()`);
+  await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Proyecto de prueba e2e'; document.querySelector('#f-prompt').value = 'Una idea de prueba.'; document.querySelector('input[name=tono][value=humor]').click(); document.querySelector('#f-modo-guion').value = 'thinking'; })()`);
   await b.clic("#btn-crear");
   await b.esperar("location.pathname === '/proyecto.html'");
   ok(true, "crear proyecto redirige a la pantalla del proyecto");
   const nuevoId = new URL(await b.evaluar("location.href")).searchParams.get("id");
   const creado = await (await fetch(`${BASE}/api/proyectos/${nuevoId}`)).json();
   ok(creado.ajustes.incluir_subtitulos === true && creado.ajustes.partes_video === 1 && creado.ajustes.tonos_guion.includes("humor") && creado.ajustes.voz.builtin, "el alta envia subtitulos, partes, voz y tonos");
+
+  ok(creado.ajustes.modo_guion === "thinking", "el alta conserva la selección del modo de guion");
 
   console.log("Proyecto con video (estado ENSAMBLADO)");
   const idVideo = await idPorNombre("La casa del lago");

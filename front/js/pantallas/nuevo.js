@@ -63,6 +63,7 @@ function cuerpo() {
       nodos_objetivo: num("#f-nodos"),
       umbral_aprobacion_guion: num("#f-umbral"),
       max_iteraciones_guion: num("#f-iter"),
+      modo_guion: $("#f-modo-guion").value,
       tonos_guion: marcados("tono"),
       restricciones_guion_catalogo: marcados("restriccion"),
       restricciones_guion: $("#f-restr-libre").value.trim(),

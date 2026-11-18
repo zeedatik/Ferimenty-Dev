@@ -44,6 +44,8 @@ pub struct AppConfig {
     pub scene_capture_rounds: u32,
     /// Reintentos con feedback ante salida inválida del LLM (guion, crítico, segmentador).
     pub llm_max_retries: u32,
+    /// Tope de razonamiento por petición de escritor o crítico. None si el perfil no lo ofrece.
+    pub script_thinking_budget_tokens: Option<u32>,
     pub version: String,
     /// Etiquetas para `GET /api/salud`: `align`, `assembler`, ... (por defecto genéricas).
     pub labels: BTreeMap<String, String>,
@@ -58,6 +60,7 @@ impl Default for AppConfig {
             scene_max_attempts: 3,
             scene_capture_rounds: 2,
             llm_max_retries: 3,
+            script_thinking_budget_tokens: Some(2048),
             version: env!("CARGO_PKG_VERSION").to_string(),
             labels: BTreeMap::new(),
             tools: BTreeMap::new(),

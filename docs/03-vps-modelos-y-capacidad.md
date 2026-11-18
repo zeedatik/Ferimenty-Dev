@@ -25,7 +25,7 @@ Conclusión: el cuello de botella sigue siendo la **decodificación del LLM de c
 ### 2.1 LLM de guion (decidido)
 
 - **Qwen3-4B-Instruct-2507 Q4_K_M** (modo rápido, ~2.5 GB, Apache 2.0 [C]).
-- **Qwen3-4B-Thinking-2507 Q4_K_M** con tope de razonamiento (`num_predict` total ~2.5k y corte del stream al superar ~1k tokens de `thinking`, relanzando en modo rápido). Solo bajo petición y con prioridad baja en la cola.
+- **Qwen3-4B-Thinking-2507 Q4_K_M** con tope de razonamiento (`num_predict` total ~2.5k y corte del stream al superar ~1k tokens de `thinking`, cerrando el razonamiento parcial y continuando la respuesta con el mismo modelo). Solo bajo petición. La prioridad baja es parte del diseño de cola del VPS. El núcleo local usa el presupuesto de su perfil. [Modo de guion en el núcleo](contratos/CAMBIO-4.md).
 - Salida con JSON Schema / gramática GBNF (llama.cpp) para el guion y la lista de momentos clave.
 
 ### 2.2 LLM de código: dos perfiles tras un mismo puerto (`CodeGenerator`)
