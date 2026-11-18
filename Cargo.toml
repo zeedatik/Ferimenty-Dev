@@ -1,0 +1,82 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Versiones fijadas en N0 (verificadas con `cargo add` el 2026-11-17).
+# Solo el slice A edita esta tabla (docs/14 §4.4).
+[workspace.dependencies]
+# -- crates internos --
+ferimenty-domain = { path = "crates/ferimenty-domain" }
+ferimenty-ports = { path = "crates/ferimenty-ports" }
+ferimenty-playbook = { path = "crates/ferimenty-playbook" }
+ferimenty-scene = { path = "crates/ferimenty-scene" }
+ferimenty-render-plan = { path = "crates/ferimenty-render-plan" }
+ferimenty-app = { path = "crates/ferimenty-app" }
+ferimenty-testkit = { path = "crates/ferimenty-testkit" }
+ferimenty-config = { path = "crates/ferimenty-config" }
+ferimenty-adapter-sqlite = { path = "crates/ferimenty-adapter-sqlite" }
+ferimenty-adapter-fs = { path = "crates/ferimenty-adapter-fs" }
+ferimenty-adapter-llm-ollama = { path = "crates/ferimenty-adapter-llm-ollama" }
+ferimenty-adapter-capture-chromium = { path = "crates/ferimenty-adapter-capture-chromium" }
+ferimenty-adapter-ffmpeg = { path = "crates/ferimenty-adapter-ffmpeg" }
+ferimenty-adapter-tts-say = { path = "crates/ferimenty-adapter-tts-say" }
+ferimenty-adapter-tts-http = { path = "crates/ferimenty-adapter-tts-http" }
+ferimenty-adapter-align-proportional = { path = "crates/ferimenty-adapter-align-proportional" }
+ferimenty-adapter-http = { path = "crates/ferimenty-adapter-http" }
+ferimenty-adapter-mcp = { path = "crates/ferimenty-adapter-mcp" }
+
+# -- dominio / serde --
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
+sha2 = "0.11.1"
+hex = "0.4.3"
+regex = "1.13.1"
+toml = "1.2.1"
+schemars = "1.2.3"
+
+# -- async --
+async-trait = "0.1.92"
+futures-core = "0.3.34"
+futures = "0.3.34"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "fs", "io-util", "signal"] }
+tokio-util = "0.7.20"
+tokio-stream = "0.1.19"
+
+# -- contenido / escenas --
+include_dir = "0.7.4"
+jsonschema = { version = "0.61.2", default-features = false }
+quick-xml = "0.42.0"
+minijinja = "3.1.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+
+# -- adaptadores --
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "rustls"] }
+axum = "0.8.9"
+tower-http = { version = "0.7.1", features = ["fs"] }
+rmcp = "3.11.0"
+
+# -- bin / observabilidad --
+clap = { version = "4.6.8", features = ["derive"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+# -- pruebas --
+tempfile = "3.27.0"
+proptest = "1.12.0"
+insta = { version = "1.49.0", features = ["json"] }
+wiremock = "0.6.5"
+tower = "0.5.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

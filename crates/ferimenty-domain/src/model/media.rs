@@ -1,0 +1,67 @@
+//! Tipos de apoyo de los puertos salientes que deben vivir en el dominio (los `ports` solo
+//! dependen de `domain`; ver docs/contratos/NOTAS-N0.md).
+
+use super::Aspect;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct BackendInfo {
+    pub adapter: String,
+    pub model: String,
+    pub license: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct VoiceInfo {
+    pub id: String,
+    pub nombre: String,
+    pub idioma: String,
+    /// "builtin"
+    pub tipo: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct MediaInfo {
+    pub duration_s: f32,
+    pub has_audio: bool,
+    pub has_video: bool,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct RenderFile {
+    pub nombre: String,
+    pub url: String,
+    pub bytes: u64,
+    pub creado_en: DateTime<Utc>,
+}
+
+/// Plan de ensamblado con rutas absolutas ya resueltas. Lo CALCULA `render-plan` (slice D)
+/// y lo CONSUME `VideoAssembler`; el tipo vive aquí para que `ports` no dependa de `render-plan`.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct RenderPlan {
+    pub aspect: Aspect,
+    pub fps: u32,
+    pub clips: Vec<PlanClip>,
+    /// Archivo `.ass` ya escrito (si `incluir_subtitulos`).
+    pub ass_path: Option<PathBuf>,
+    pub fonts_dir: Option<PathBuf>,
+    /// Índices de `clips` por parte de video.
+    pub parts: Vec<Vec<usize>>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct PlanClip {
+    pub beat_id: String,
+    pub png: PathBuf,
+    pub wav: PathBuf,
+    pub duration_s: f32,
+    /// `camera.move` en kebab-case ("none", "push-in", ...).
+    pub camera_move: String,
+    pub camera_amount: u8,
+    /// H(png.sha256, wav.sha256, camera): clave de reutilización de clips.
+    pub cache_key: String,
+}

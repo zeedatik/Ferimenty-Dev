@@ -3,3 +3,7 @@ _referencia/
 _trabajo/
 *.zip
 .DS_Store
+target/
+data/
+tools/browsers/
+tools/models/

@@ -1,0 +1,15 @@
+[package]
+name = "ferimenty-playbook"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferimenty-domain.workspace = true
+include_dir.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

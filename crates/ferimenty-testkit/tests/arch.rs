@@ -1,0 +1,375 @@
+//! Test de arquitectura (docs/14 §1.2 regla 5): lee `cargo metadata` y falla ante cualquier arista
+//! fuera de la tabla 1.1 o ante dependencias externas no permitidas. Propietario: slice A.
+//!
+//! Para añadir una arista o dependencia: proceso de cambio de contrato (docs/14 §4.4) y editar
+//! las tablas `INTERNAL` / `EXTERNAL` de este archivo.
+
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::process::Command;
+
+/// Aristas internas permitidas (columna "Dependencias internas permitidas" de la tabla 1.1).
+const INTERNAL: &[(&str, &[&str])] = &[
+    ("ferimenty-domain", &[]),
+    ("ferimenty-ports", &["domain"]),
+    ("ferimenty-playbook", &["domain"]),
+    ("ferimenty-scene", &["domain", "playbook"]),
+    ("ferimenty-render-plan", &["domain"]),
+    (
+        "ferimenty-app",
+        &["domain", "ports", "playbook", "scene", "render-plan"],
+    ),
+    (
+        "ferimenty-testkit",
+        &["domain", "ports", "playbook", "scene"],
+    ),
+    ("ferimenty-config", &[]),
+    ("ferimenty-adapter-sqlite", &["domain", "ports"]),
+    ("ferimenty-adapter-fs", &["domain", "ports"]),
+    ("ferimenty-adapter-llm-ollama", &["domain", "ports"]),
+    ("ferimenty-adapter-capture-chromium", &["domain", "ports"]),
+    (
+        "ferimenty-adapter-ffmpeg",
+        &["domain", "ports", "render-plan"],
+    ),
+    ("ferimenty-adapter-tts-say", &["domain", "ports"]),
+    ("ferimenty-adapter-tts-http", &["domain", "ports"]),
+    ("ferimenty-adapter-align-proportional", &["domain", "ports"]),
+    ("ferimenty-adapter-http", &["domain", "ports"]),
+    ("ferimenty-adapter-mcp", &["domain", "ports", "playbook"]),
+    (
+        "ferimenty",
+        &[
+            "domain",
+            "ports",
+            "playbook",
+            "scene",
+            "render-plan",
+            "app",
+            "config",
+            "adapter-sqlite",
+            "adapter-fs",
+            "adapter-llm-ollama",
+            "adapter-capture-chromium",
+            "adapter-ffmpeg",
+            "adapter-tts-say",
+            "adapter-tts-http",
+            "adapter-align-proportional",
+            "adapter-http",
+            "adapter-mcp",
+        ],
+    ),
+];
+
+/// Externas permitidas por crate (columna "Externas permitidas" de la tabla 1.1).
+const EXTERNAL: &[(&str, &[&str])] = &[
+    (
+        "ferimenty-domain",
+        &[
+            "serde",
+            "serde_json",
+            "thiserror",
+            "chrono",
+            "sha2",
+            "hex",
+            "regex",
+        ],
+    ),
+    (
+        "ferimenty-ports",
+        &["async-trait", "serde", "serde_json", "futures-core"],
+    ),
+    (
+        "ferimenty-playbook",
+        &["include_dir", "serde", "serde_json"],
+    ),
+    (
+        "ferimenty-scene",
+        &[
+            "jsonschema",
+            "quick-xml",
+            "minijinja",
+            "regex",
+            "sha2",
+            "serde_json",
+        ],
+    ),
+    ("ferimenty-render-plan", &["serde_json"]),
+    (
+        "ferimenty-app",
+        &["tokio", "tokio-util", "async-trait", "tracing", "futures"],
+    ),
+    (
+        "ferimenty-testkit",
+        &["tokio", "async-trait", "image", "tempfile"],
+    ),
+    ("ferimenty-config", &["serde", "toml", "thiserror"]),
+    (
+        "ferimenty-adapter-sqlite",
+        &["rusqlite", "tokio", "serde_json", "async-trait"],
+    ),
+    ("ferimenty-adapter-fs", &["tokio", "sha2", "async-trait"]),
+    (
+        "ferimenty-adapter-llm-ollama",
+        &["reqwest", "tokio", "serde_json", "futures", "async-trait"],
+    ),
+    (
+        "ferimenty-adapter-capture-chromium",
+        &["tokio", "image", "serde_json", "tempfile", "async-trait"],
+    ),
+    (
+        "ferimenty-adapter-ffmpeg",
+        &["tokio", "serde_json", "async-trait"],
+    ),
+    ("ferimenty-adapter-tts-say", &["tokio", "async-trait"]),
+    (
+        "ferimenty-adapter-tts-http",
+        &["reqwest", "tokio", "async-trait"],
+    ),
+    ("ferimenty-adapter-align-proportional", &["async-trait"]),
+    (
+        "ferimenty-adapter-http",
+        &[
+            "axum",
+            "tower-http",
+            "tokio",
+            "tokio-stream",
+            "serde",
+            "serde_json",
+        ],
+    ),
+    (
+        "ferimenty-adapter-mcp",
+        &["rmcp", "schemars", "tokio", "serde_json"],
+    ),
+    ("ferimenty", &["clap", "tokio", "tracing-subscriber"]),
+];
+
+/// Externas extra permitidas SOLO como dev-dependencies de cualquier crate (docs/14 §5.1).
+const DEV_EXTRA: &[&str] = &[
+    "proptest",
+    "insta",
+    "wiremock",
+    "tower",
+    "tempfile",
+    "tokio",
+    "serde_json",
+    "futures",
+    "jsonschema",
+    "image",
+    "async-trait",
+    "serde",
+];
+
+/// Reglas 1.2.1: el dominio y los crates puros no pueden arrastrar estas dependencias, ni siquiera
+/// transitivas.
+const PURE_CRATES: &[&str] = &[
+    "ferimenty-domain",
+    "ferimenty-scene",
+    "ferimenty-render-plan",
+    "ferimenty-playbook",
+];
+const FORBIDDEN_TRANSITIVE: &[&str] = &[
+    "tokio",
+    "reqwest",
+    "rusqlite",
+    "hyper",
+    "mio",
+    "async-std",
+    "openssl",
+    "native-tls",
+];
+
+struct Pkg {
+    name: String,
+    /// (nombre, kind) con kind = None (normal) | "dev" | "build"
+    deps: Vec<(String, Option<String>)>,
+}
+
+fn metadata() -> (Vec<Pkg>, Value) {
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let root = std::path::Path::new(&manifest).join("../..");
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let out = Command::new(cargo)
+        .args(["metadata", "--format-version", "1", "--locked"])
+        .current_dir(root)
+        .output()
+        .expect("cargo metadata");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let meta: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let members: BTreeSet<String> = meta["workspace_members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m.as_str().unwrap().to_string())
+        .collect();
+    let pkgs = meta["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| members.contains(p["id"].as_str().unwrap()))
+        .map(|p| Pkg {
+            name: p["name"].as_str().unwrap().to_string(),
+            deps: p["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| {
+                    (
+                        d["name"].as_str().unwrap().to_string(),
+                        d["kind"].as_str().map(String::from),
+                    )
+                })
+                .collect(),
+        })
+        .collect();
+    (pkgs, meta)
+}
+
+fn table(
+    t: &[(&'static str, &'static [&'static str])],
+) -> BTreeMap<&'static str, &'static [&'static str]> {
+    t.iter().copied().collect()
+}
+
+#[test]
+fn workspace_has_exactly_the_documented_crates() {
+    let (pkgs, _) = metadata();
+    let found: BTreeSet<_> = pkgs.iter().map(|p| p.name.as_str()).collect();
+    let expected: BTreeSet<_> = INTERNAL.iter().map(|(n, _)| *n).collect();
+    assert_eq!(found, expected, "el workspace no coincide con docs/14 §1");
+}
+
+#[test]
+fn internal_edges_follow_table_1_1() {
+    let (pkgs, _) = metadata();
+    let allowed = table(INTERNAL);
+    let mut violations = Vec::new();
+    for p in &pkgs {
+        let ok = allowed[p.name.as_str()];
+        for (dep, _kind) in &p.deps {
+            if let Some(short) = dep.strip_prefix("ferimenty-")
+                && !ok.contains(&short)
+            {
+                violations.push(format!("{} -> {} (no permitida)", p.name, dep));
+            }
+        }
+    }
+    assert!(
+        violations.is_empty(),
+        "aristas prohibidas:\n{}",
+        violations.join("\n")
+    );
+}
+
+#[test]
+fn external_dependencies_follow_table_1_1() {
+    let (pkgs, _) = metadata();
+    let allowed = table(EXTERNAL);
+    let mut violations = Vec::new();
+    for p in &pkgs {
+        let ok = allowed[p.name.as_str()];
+        for (dep, kind) in &p.deps {
+            if dep.starts_with("ferimenty") {
+                continue;
+            }
+            let dev = kind.as_deref() == Some("dev");
+            if !ok.contains(&dep.as_str()) && !(dev && DEV_EXTRA.contains(&dep.as_str())) {
+                violations.push(format!(
+                    "{} -> {dep} (externa no permitida; ver docs/14 §1.1 y §4.4)",
+                    p.name
+                ));
+            }
+        }
+    }
+    assert!(
+        violations.is_empty(),
+        "externas prohibidas:\n{}",
+        violations.join("\n")
+    );
+}
+
+#[test]
+fn adapters_never_depend_on_app_or_other_adapters() {
+    let (pkgs, _) = metadata();
+    for p in pkgs
+        .iter()
+        .filter(|p| p.name.starts_with("ferimenty-adapter-"))
+    {
+        for (dep, _) in &p.deps {
+            assert!(
+                dep != "ferimenty-app" && !dep.starts_with("ferimenty-adapter-"),
+                "{} no puede depender de {dep}",
+                p.name
+            );
+        }
+    }
+    let app = pkgs.iter().find(|p| p.name == "ferimenty-app").unwrap();
+    assert!(
+        app.deps
+            .iter()
+            .all(|(d, _)| !d.starts_with("ferimenty-adapter-")),
+        "app no conoce adaptadores"
+    );
+}
+
+/// `cargo tree`-equivalente: cierre transitivo de dependencias NORMALES (no dev) de los crates puros.
+#[test]
+fn pure_crates_have_no_io_runtime_transitively() {
+    let (_, meta) = metadata();
+    let nodes: BTreeMap<String, &Value> = meta["resolve"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| (n["id"].as_str().unwrap().to_string(), n))
+        .collect();
+    let name_of: BTreeMap<String, String> = meta["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["id"].as_str().unwrap().to_string(),
+                p["name"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let id_of = |name: &str| {
+        name_of
+            .iter()
+            .find(|(_, n)| n.as_str() == name)
+            .map(|(i, _)| i.clone())
+            .unwrap()
+    };
+
+    for pure in PURE_CRATES {
+        let mut seen = BTreeSet::new();
+        let mut stack = vec![id_of(pure)];
+        while let Some(id) = stack.pop() {
+            if !seen.insert(id.clone()) {
+                continue;
+            }
+            for d in nodes[&id]["deps"].as_array().unwrap() {
+                let normal = d["dep_kinds"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|k| k["kind"].is_null());
+                if normal {
+                    stack.push(d["pkg"].as_str().unwrap().to_string());
+                }
+            }
+        }
+        for id in &seen {
+            let n = &name_of[id];
+            assert!(
+                !FORBIDDEN_TRANSITIVE.contains(&n.as_str()),
+                "{pure} arrastra la dependencia prohibida `{n}` (regla 1.2.1)"
+            );
+        }
+    }
+}

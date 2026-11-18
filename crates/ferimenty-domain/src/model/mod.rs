@@ -1,0 +1,26 @@
+//! Tipos de dominio (docs/14 §3.1). Propiedad: slice A.
+
+pub mod beat;
+pub mod ids;
+pub mod job;
+pub mod media;
+pub mod project;
+pub mod report;
+pub mod runtime;
+pub mod scene;
+pub mod script;
+pub mod status;
+
+pub use beat::*;
+pub use ids::*;
+pub use job::*;
+pub use media::*;
+pub use project::*;
+pub use report::*;
+pub use runtime::*;
+pub use scene::*;
+pub use script::*;
+pub use status::*;
+
+#[cfg(test)]
+mod tests;

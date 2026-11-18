@@ -1,0 +1,545 @@
+//! Round-trip serde de todos los tipos del contrato y de los JSON de ejemplo de docs/14.
+
+use super::*;
+use crate::{CONTRACT_VERSION, EventKind, FerimentyError, NewEvent, ProgressEvent};
+use chrono::{DateTime, TimeZone, Utc};
+use serde::{Serialize, de::DeserializeOwned};
+use std::fmt::Debug;
+
+fn ts() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 11, 17, 20, 15, 3).unwrap()
+}
+
+/// valor -> JSON -> valor, e igualdad estructural.
+fn rt<T: Serialize + DeserializeOwned + PartialEq + Debug>(v: &T) -> String {
+    let s = serde_json::to_string(v).unwrap();
+    let back: T = serde_json::from_str(&s).unwrap();
+    assert_eq!(&back, v, "round-trip de valor falló: {s}");
+    s
+}
+
+/// JSON de ejemplo -> tipo -> JSON; debe ser equivalente al original (sin perder ni inventar campos).
+fn rt_json<T: Serialize + DeserializeOwned + PartialEq + Debug>(raw: &str) -> T {
+    let original: serde_json::Value = serde_json::from_str(raw).unwrap();
+    let typed: T = serde_json::from_str(raw).unwrap();
+    let s = serde_json::to_string(&typed).unwrap();
+    let again: serde_json::Value = serde_json::from_str(&s).unwrap();
+    assert_eq!(
+        again, original,
+        "el JSON de ejemplo no sobrevive al round-trip"
+    );
+    let back: T = serde_json::from_str(&s).unwrap();
+    assert_eq!(back, typed);
+    typed
+}
+
+fn sample_spec() -> SceneSpec {
+    rt_json(include_str!("fixtures/scene_spec_duo.json"))
+}
+
+fn sample_beat() -> Beat {
+    Beat {
+        id: BeatId::new("b07"),
+        texto_narracion: "La primera vez que entra en contacto con un virus nuevo.".into(),
+        concepto: "primer contacto".into(),
+        tipo: BeatType::Duo,
+        emocion: Emotion::Tension,
+        fase: Phase::Mecanismo,
+        personajes_presentes: vec!["cuerpo".into(), "defensa".into()],
+        duracion_estimada_seg: 3.9,
+        audio: Some(AudioArtifact {
+            ruta: "audio/b07.wav".into(),
+            duracion_real_seg: 4.1,
+            sha256: "ab".repeat(32),
+            input_hash: "cd".repeat(32),
+            palabras: vec![AlignedWord {
+                texto: "La".into(),
+                inicio_seg: 0.0,
+                fin_seg: 0.25,
+            }],
+        }),
+        escena: Some(SceneState {
+            spec: sample_spec(),
+            spec_hash: "ef".repeat(32),
+            origen: SceneOrigin::ClienteMcp,
+            intentos: 2,
+            estado: SceneStatus::ConAdvertencias,
+            informe: Some(sample_report()),
+            png: Some(PngArtifact {
+                ruta: "png/s07.png".into(),
+                ancho: 1080,
+                alto: 1920,
+                sha256: "01".repeat(32),
+                input_hash: "23".repeat(32),
+            }),
+        }),
+    }
+}
+
+fn sample_issue() -> ValidationIssue {
+    rt_json(include_str!("fixtures/validation_issue.json"))
+}
+
+fn sample_report() -> ValidationReport {
+    ValidationReport {
+        ok: false,
+        errors: vec![sample_issue()],
+        warnings: vec![ValidationIssue {
+            code: "low_contrast".into(),
+            path: "/bg/token".into(),
+            message: "contraste bajo".into(),
+            hint: None,
+            fix: None,
+        }],
+        metrics: serde_json::json!({"overflow_px": 12, "ratio": 3.2}),
+        auto_fixes: vec!["title.text recortado".into()],
+    }
+}
+
+fn sample_project() -> Project {
+    Project {
+        id: ProjectId::new("3f2c0a64-0000-4000-8000-000000000001"),
+        nombre: "Sistema inmune".into(),
+        prompt_inicial: "Cómo defiende el cuerpo".into(),
+        duracion_objetivo_seg: 60.0,
+        estado: PipelineState::Segmentado,
+        version: 12,
+        ajustes: ProjectSettings::default(),
+        guion: Script {
+            versiones: vec![ScriptVersion {
+                version: 1,
+                texto: "Hola.".into(),
+                feedback: Some(CriticFeedback {
+                    score: 8.5,
+                    comentarios: "bien".into(),
+                    aprobado: true,
+                }),
+                creado_en: ts(),
+            }],
+            aprobado_por_usuario: true,
+            version_aprobada: Some(1),
+        },
+        personajes: vec![Character {
+            nombre: "cuerpo".into(),
+            descripcion: "bola amable".into(),
+            symbol_id: "ball".into(),
+        }],
+        beats: vec![sample_beat()],
+        siguiente_beat: 8,
+        creado_en: ts(),
+        actualizado_en: ts(),
+    }
+}
+
+#[test]
+fn contract_version_is_one() {
+    assert_eq!(CONTRACT_VERSION, 1);
+}
+
+#[test]
+fn ids_and_scene_id() {
+    assert_eq!(BeatId::new("b07").scene_id(), "s07");
+    assert_eq!(BeatId::from_counter(7).as_str(), "b07");
+    assert_eq!(rt(&ProjectId::new("x")), "\"x\"");
+    rt(&JobId::new("j"));
+}
+
+#[test]
+fn pipeline_state_names_are_exact() {
+    use PipelineState::*;
+    let all = [
+        (Borrador, "BORRADOR"),
+        (GuionGenerado, "GUION_GENERADO"),
+        (GuionAprobado, "GUION_APROBADO"),
+        (Segmentado, "SEGMENTADO"),
+        (AudioListo, "AUDIO_LISTO"),
+        (ImagenesListas, "IMAGENES_LISTAS"),
+        (Ensamblado, "ENSAMBLADO"),
+        (Editado, "EDITADO"),
+    ];
+    for (st, name) in all {
+        assert_eq!(rt(&st), format!("\"{name}\""));
+    }
+    for (st, name) in [
+        (Stage::Script, "script"),
+        (Stage::Segment, "segment"),
+        (Stage::Voice, "voice"),
+        (Stage::Scenes, "scenes"),
+        (Stage::Assemble, "assemble"),
+    ] {
+        assert_eq!(rt(&st), format!("\"{name}\""));
+    }
+}
+
+#[test]
+fn settings_defaults_and_enums() {
+    let s = ProjectSettings::default();
+    assert_eq!(s.nodos_objetivo, 20);
+    assert_eq!(s.umbral_aprobacion_guion, 8.0);
+    assert_eq!(s.max_iteraciones_guion, 5);
+    assert!(s.incluir_subtitulos);
+    assert_eq!(s.partes_video, 1);
+    assert_eq!(s.estilo.preset, "simple-eficaz");
+    rt(&s);
+    assert_eq!(rt(&Aspect::Vertical), "\"9:16\"");
+    assert_eq!(rt(&Aspect::Horizontal), "\"16:9\"");
+    assert_eq!(Aspect::Vertical.size(), (1080, 1920));
+    assert_eq!(
+        rt(&VoiceRef::Builtin("Monica".into())),
+        "{\"builtin\":\"Monica\"}"
+    );
+    rt(&VoiceRef::Sample("voces/a.wav".into()));
+    for m in [
+        ImageMode::Spec,
+        ImageMode::SpecConFragmentoSvg,
+        ImageMode::HtmlExperimental,
+    ] {
+        rt(&m);
+    }
+}
+
+#[test]
+fn project_roundtrip() {
+    rt(&sample_project());
+    rt(&ProjectSummary {
+        id: ProjectId::new("p"),
+        nombre: "n".into(),
+        estado: PipelineState::Borrador,
+        actualizado_en: ts(),
+    });
+}
+
+#[test]
+fn beat_enums_roundtrip() {
+    for t in [
+        BeatType::Title,
+        BeatType::Solo,
+        BeatType::Duo,
+        BeatType::Prop,
+        BeatType::Compare,
+        BeatType::Thought,
+        BeatType::Alert,
+        BeatType::Stat,
+        BeatType::Quote,
+        BeatType::List,
+        BeatType::Cta,
+    ] {
+        rt(&t);
+    }
+    for e in [
+        Emotion::Neutral,
+        Emotion::Tension,
+        Emotion::Humor,
+        Emotion::Revelation,
+        Emotion::Calm,
+    ] {
+        rt(&e);
+    }
+    for p in [
+        Phase::Gancho,
+        Phase::Concepto,
+        Phase::Mecanismo,
+        Phase::Ejemplo,
+        Phase::Peligro,
+        Phase::Cierre,
+    ] {
+        rt(&p);
+    }
+    assert_eq!(rt(&SceneOrigin::ClienteMcp), "\"cliente_mcp\"");
+    assert_eq!(rt(&SceneStatus::ConAdvertencias), "\"con_advertencias\"");
+    rt(&sample_beat());
+}
+
+#[test]
+fn scene_spec_examples_roundtrip() {
+    let duo = sample_spec();
+    assert_eq!(duo.template, Template::DuoDialogue);
+    assert_eq!(duo.camera.movement, CameraMove::PushIn);
+    assert!(duo.fragment.is_none());
+    let frag: SceneSpec = rt_json(include_str!("fixtures/scene_spec_fragment.json"));
+    assert_eq!(frag.fragment.as_ref().unwrap().slot, "prop-1");
+}
+
+#[test]
+fn scene_spec_rejects_unknown_fields() {
+    let mut v: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/scene_spec_duo.json")).unwrap();
+    v["sfx"] = serde_json::json!([]);
+    assert!(serde_json::from_value::<SceneSpec>(v).is_err());
+}
+
+#[test]
+fn scene_enums_roundtrip() {
+    for t in [
+        Template::TitleInfographic,
+        Template::SoloReaction,
+        Template::DuoDialogue,
+        Template::PropFocus,
+        Template::ScaleCompare,
+        Template::ThoughtMemory,
+        Template::AlertScene,
+        Template::QuoteCard,
+        Template::CtaEnd,
+        Template::SceneVector,
+    ] {
+        rt(&t);
+    }
+    assert_eq!(rt(&Template::TitleInfographic), "\"title-infographic\"");
+    for m in [
+        CameraMove::None,
+        CameraMove::PushIn,
+        CameraMove::PullOut,
+        CameraMove::PanLeft,
+        CameraMove::PanRight,
+        CameraMove::DriftUp,
+        CameraMove::DriftDown,
+        CameraMove::ShakeSoft,
+    ] {
+        rt(&m);
+    }
+    for a in [
+        CameraAnchor::Center,
+        CameraAnchor::Focus,
+        CameraAnchor::Top,
+        CameraAnchor::Bottom,
+    ] {
+        rt(&a);
+    }
+    for k in [
+        TransitionKind::Cut,
+        TransitionKind::Fade,
+        TransitionKind::Dip,
+        TransitionKind::Whip,
+    ] {
+        rt(&k);
+    }
+}
+
+#[test]
+fn errors_roundtrip_and_codes() {
+    let all = vec![
+        (FerimentyError::NotFound("p".into()), "NOT_FOUND"),
+        (
+            FerimentyError::InvalidTransition {
+                from: PipelineState::Borrador,
+                to: PipelineState::Ensamblado,
+            },
+            "INVALID_TRANSITION",
+        ),
+        (FerimentyError::StageRunning("p".into()), "STAGE_RUNNING"),
+        (
+            FerimentyError::Conflict {
+                expected: 1,
+                actual: 2,
+            },
+            "CONFLICT",
+        ),
+        (
+            FerimentyError::Validation(sample_report()),
+            "SCHEMA_INVALID",
+        ),
+        (FerimentyError::ResourceBusy("llm".into()), "RESOURCE_BUSY"),
+        (FerimentyError::Cancelled, "CANCELLED"),
+        (
+            FerimentyError::External {
+                service: "ollama".into(),
+                message: "x".into(),
+                retryable: true,
+            },
+            "EXTERNAL",
+        ),
+        (FerimentyError::LlmOutput("json".into()), "LLM_OUTPUT"),
+        (FerimentyError::ToolMissing("ffmpeg".into()), "TOOL_MISSING"),
+        (FerimentyError::PathDenied("../x".into()), "PATH_DENIED"),
+        (FerimentyError::Internal("bug".into()), "INTERNAL"),
+    ];
+    for (e, code) in all {
+        assert_eq!(e.code(), code);
+        assert!(!e.to_string().is_empty());
+        rt(&e);
+    }
+}
+
+#[test]
+fn report_and_issue_roundtrip() {
+    rt(&sample_report());
+    rt(&ValidationReport::default());
+}
+
+#[test]
+fn progress_event_example_roundtrip() {
+    let ev: ProgressEvent = rt_json(include_str!("fixtures/progress_event.json"));
+    assert_eq!(ev.seq, 42);
+    assert!(matches!(
+        ev.kind,
+        EventKind::Progress {
+            step: 7,
+            total: 20,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn every_event_kind_roundtrips() {
+    let b = BeatId::new("b07");
+    let kinds = vec![
+        EventKind::StageQueued {
+            stage: Stage::Voice,
+        },
+        EventKind::StageStarted {
+            stage: Stage::Voice,
+        },
+        EventKind::Progress {
+            stage: Stage::Scenes,
+            step: 1,
+            total: 2,
+            percent: 0.0,
+            message: "m".into(),
+            beat_id: Some(b.clone()),
+            tok_s: Some(12.5),
+        },
+        EventKind::Warning {
+            stage: Stage::Voice,
+            code: "duration_drift".into(),
+            message: "m".into(),
+        },
+        EventKind::SceneReady {
+            beat_id: b.clone(),
+            spec_hash: "h".into(),
+            origin: SceneOrigin::Llm,
+            attempts: 1,
+        },
+        EventKind::SceneFallback {
+            beat_id: b.clone(),
+            reason: "r".into(),
+        },
+        EventKind::SceneStale { beat_id: b },
+        EventKind::ScriptVersion {
+            version: 2,
+            score: Some(8.0),
+        },
+        EventKind::StageCompleted {
+            stage: Stage::Assemble,
+        },
+        EventKind::StageFailed {
+            stage: Stage::Assemble,
+            code: "EXTERNAL".into(),
+            message: "m".into(),
+        },
+        EventKind::StageCanceled {
+            stage: Stage::Script,
+        },
+        EventKind::StateChanged {
+            from: PipelineState::Borrador,
+            to: PipelineState::GuionGenerado,
+        },
+    ];
+    for kind in kinds {
+        let ev = ProgressEvent {
+            seq: 1,
+            project_id: ProjectId::new("p"),
+            ts: ts(),
+            job_id: None,
+            kind: kind.clone(),
+        };
+        rt(&ev);
+        rt(&kind);
+        rt(&NewEvent {
+            project_id: ProjectId::new("p"),
+            job_id: Some(JobId::new("j")),
+            kind,
+        });
+    }
+}
+
+#[test]
+fn pipeline_status_example_roundtrip() {
+    let st: PipelineStatus = rt_json(include_str!("fixtures/pipeline_status.json"));
+    assert_eq!(st.estado, PipelineState::Segmentado);
+    assert_eq!(st.etapas.len(), 5);
+    assert_eq!(st.etapas[2].estado, StageRunState::EnCurso);
+    rt(&StaleMark {
+        stage: Stage::Voice,
+        beat_id: Some("b01".into()),
+        artifact: "audio".into(),
+    });
+}
+
+#[test]
+fn job_and_media_roundtrip() {
+    rt(&Job {
+        id: JobId::new("j"),
+        project_id: ProjectId::new("p"),
+        stage: Some(Stage::Voice),
+        status: JobStatus::Succeeded,
+        percent: 100.0,
+        message: "ok".into(),
+        result: Some(serde_json::json!({"x": 1})),
+        error: Some(JobError {
+            code: "EXTERNAL".into(),
+            message: "m".into(),
+        }),
+        creado_en: ts(),
+        iniciado_en: Some(ts()),
+        terminado_en: None,
+    });
+    for s in [
+        JobStatus::Queued,
+        JobStatus::Running,
+        JobStatus::Failed,
+        JobStatus::Canceled,
+        JobStatus::Interrupted,
+    ] {
+        rt(&s);
+    }
+    rt(&BackendInfo {
+        adapter: "ollama".into(),
+        model: "qwen3".into(),
+        license: "Apache-2.0".into(),
+    });
+    rt(&VoiceInfo {
+        id: "Monica".into(),
+        nombre: "Mónica".into(),
+        idioma: "es".into(),
+        tipo: "builtin".into(),
+    });
+    rt(&MediaInfo {
+        duration_s: 1.5,
+        has_audio: true,
+        has_video: true,
+        width: Some(1080),
+        height: Some(1920),
+    });
+    rt(&RenderFile {
+        nombre: "video_v1.mp4".into(),
+        url: "/media/x".into(),
+        bytes: 10,
+        creado_en: ts(),
+    });
+    rt(&RenderPlan {
+        aspect: Aspect::Vertical,
+        fps: 30,
+        clips: vec![PlanClip {
+            beat_id: "b01".into(),
+            png: "/a/s01.png".into(),
+            wav: "/a/b01.wav".into(),
+            duration_s: 3.0,
+            camera_move: "none".into(),
+            camera_amount: 1,
+            cache_key: "k".into(),
+        }],
+        ass_path: Some("/a/captions.ass".into()),
+        fonts_dir: None,
+        parts: vec![vec![0]],
+    });
+}
+
+#[test]
+fn cancel_token_clones_share_state() {
+    let t = CancelToken::new();
+    let u = t.clone();
+    assert!(!u.is_cancelled());
+    t.cancel();
+    assert!(u.is_cancelled());
+}

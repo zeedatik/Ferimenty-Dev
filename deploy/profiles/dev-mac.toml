@@ -1,0 +1,39 @@
+# Perfil real en la Mac de 8 GB (docs/14 §3.10).
+[server]
+bind = "127.0.0.1:8787"
+
+[data]
+dir = "./data"
+
+[llm]
+adapter = "ollama"
+base_url = "http://127.0.0.1:11434"
+writer_model = "qwen3:4b-instruct-2507-q4_K_M"
+planner_model = "qwen3:4b-instruct-2507-q4_K_M"
+scene_model = "qwen3:4b-instruct-2507-q4_K_M"
+thinking_model = "qwen3:4b-thinking-2507-q4_K_M"   # opcional, solo ScriptWriter/Critic
+num_ctx = 8192
+thinking_budget_tokens = 2048
+keep_alive = "0"                                   # descargar tras cada etapa (8 GB)
+
+[tts]
+adapter = "say"
+voice = "Monica"
+
+[align]
+adapter = "proportional"
+
+[capture]
+adapter = "chromium"
+binary = "auto"   # tools/browsers/chrome-headless-shell, luego Brave, luego Chrome
+
+[assembler]
+adapter = "ffmpeg"
+binary = "ffmpeg"
+
+[resources]
+heavy_slots = 1
+
+[mcp]
+stdio = true
+http = false

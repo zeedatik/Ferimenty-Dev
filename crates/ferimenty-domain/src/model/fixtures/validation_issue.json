@@ -1,0 +1,1 @@
+{"code":"text_overflow","path":"/title/text","message":"título de 11 palabras (máx. 7)","hint":"title.text a <= 5 palabras","fix":{"path":"/title/text","value":"PRIMER CONTACTO CON UN VIRUS"}}

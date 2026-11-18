@@ -1,0 +1,21 @@
+# Perfil de CI y desarrollo sin dependencias externas (docs/14 §3.10).
+[server]
+bind = "127.0.0.1:8787"
+
+[data]
+dir = "./data"
+
+[llm]
+adapter = "fake"
+
+[tts]
+adapter = "fake"
+
+[align]
+adapter = "proportional"
+
+[capture]
+adapter = "fake"
+
+[assembler]
+adapter = "fake"

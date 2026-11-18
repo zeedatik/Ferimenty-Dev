@@ -1,0 +1,268 @@
+//! Puertos salientes (docs/14 §3.5). Se usan como `Arc<dyn X>`.
+
+use async_trait::async_trait;
+use ferimenty_domain::{
+    AlignedWord, BackendInfo, CancelToken, FerimentyError, Job, JobId, MediaInfo, NewEvent,
+    ProgressEvent, Project, ProjectId, ProjectSummary, RenderFile, RenderPlan, ValidationIssue,
+    VoiceInfo, VoiceRef,
+};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+// ---------- LLM ----------
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum LlmRole {
+    ScriptWriter,
+    Critic,
+    Segmenter,
+    SceneAuthor,
+    SceneFixer,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum Thinking {
+    Off,
+    Budget { max_tokens: u32 },
+}
+
+#[derive(Clone)]
+pub struct ChatRequest {
+    /// Permite al `FakeLlm` responder por rol.
+    pub role: LlmRole,
+    pub system: String,
+    pub user: String,
+    /// Salida estructurada (Ollama `format`).
+    pub json_schema: Option<serde_json::Value>,
+    pub temperature: f32,
+    pub max_tokens: u32,
+    pub thinking: Thinking,
+    /// Para progreso en vivo (tok/s).
+    pub stream_to: Option<Arc<dyn TokenSink>>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct ChatResponse {
+    pub content: String,
+    pub thinking: Option<String>,
+    pub tokens_in: u32,
+    pub tokens_out: u32,
+    pub truncated: bool,
+}
+
+#[async_trait]
+pub trait LlmBackend: Send + Sync {
+    async fn chat(
+        &self,
+        req: ChatRequest,
+        cancel: &CancelToken,
+    ) -> Result<ChatResponse, FerimentyError>;
+    /// Ollama: `keep_alive: 0`.
+    async fn unload(&self) -> Result<(), FerimentyError>;
+    /// `{adapter, model, license}`.
+    fn describe(&self) -> BackendInfo;
+}
+
+// ---------- Voz y tiempos ----------
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct SpeechRequest {
+    pub text: String,
+    pub voice: VoiceRef,
+    pub language: String,
+    /// Ya resuelta por `app`.
+    pub out_wav: PathBuf,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SpeechResult {
+    pub duration_s: f32,
+    pub sample_rate: u32,
+}
+
+#[async_trait]
+pub trait SpeechSynthesizer: Send + Sync {
+    /// Texto vacío -> silencio de 1.5 s.
+    async fn synthesize(
+        &self,
+        req: SpeechRequest,
+        cancel: &CancelToken,
+    ) -> Result<SpeechResult, FerimentyError>;
+    async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError>;
+    /// Entra en `audio_input_hash`.
+    fn version(&self) -> String;
+}
+
+#[async_trait]
+pub trait SubtitleAligner: Send + Sync {
+    async fn align(
+        &self,
+        wav: &Path,
+        text: &str,
+        language: &str,
+        duration_s: f32,
+    ) -> Result<Vec<AlignedWord>, FerimentyError>;
+}
+
+// ---------- Escenas y video ----------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptureLevel {
+    Dom,
+    DomAndPixels,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct CaptureRequest {
+    pub html: String,
+    pub assets_dir: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    /// 1 | 2
+    pub scale: u32,
+    pub out_png: PathBuf,
+    pub level: CaptureLevel,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct CaptureResult {
+    pub dom_metrics: serde_json::Value,
+    pub pixel_metrics: serde_json::Value,
+    pub issues: Vec<ValidationIssue>,
+    pub sha256: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[async_trait]
+pub trait SceneCapturer: Send + Sync {
+    async fn capture(
+        &self,
+        req: CaptureRequest,
+        cancel: &CancelToken,
+    ) -> Result<CaptureResult, FerimentyError>;
+    fn version(&self) -> String;
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct AssembleRequest {
+    /// De `render-plan`; rutas absolutas ya resueltas.
+    pub plan: RenderPlan,
+    pub out_mp4: PathBuf,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct AssembleResult {
+    pub duration_s: f32,
+    pub parts: Vec<PathBuf>,
+    /// `audio_present`, `words_in_subtitles_pct`, `black_frames`.
+    pub report: serde_json::Value,
+}
+
+#[async_trait]
+pub trait VideoAssembler: Send + Sync {
+    async fn assemble(
+        &self,
+        req: AssembleRequest,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<AssembleResult, FerimentyError>;
+    async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError>;
+    /// ffprobe.
+    async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError>;
+}
+
+// ---------- Persistencia ----------
+
+#[async_trait]
+pub trait ProjectRepository: Send + Sync {
+    async fn create(&self, p: &Project) -> Result<(), FerimentyError>;
+    async fn get(&self, id: &ProjectId) -> Result<Project, FerimentyError>;
+    /// Orden `actualizado_en` desc.
+    async fn list(&self) -> Result<Vec<ProjectSummary>, FerimentyError>;
+    /// `Conflict` si `expected_version` no coincide; devuelve la nueva versión.
+    async fn save(&self, p: &Project, expected_version: u64) -> Result<u64, FerimentyError>;
+    async fn delete(&self, id: &ProjectId) -> Result<(), FerimentyError>;
+}
+
+#[async_trait]
+pub trait ArtifactStore: Send + Sync {
+    /// Rechaza ".." y absolutas (`PathDenied`); crea carpetas.
+    async fn resolve(&self, id: &ProjectId, rel: &str) -> Result<PathBuf, FerimentyError>;
+    /// Escritura atómica (tmp + rename); devuelve el sha256 hex.
+    async fn put_bytes(
+        &self,
+        id: &ProjectId,
+        rel: &str,
+        bytes: &[u8],
+    ) -> Result<String, FerimentyError>;
+    async fn exists(&self, id: &ProjectId, rel: &str) -> bool;
+    async fn remove_project(&self, id: &ProjectId) -> Result<(), FerimentyError>;
+    /// mtime desc.
+    async fn list_renders(&self, id: &ProjectId) -> Result<Vec<RenderFile>, FerimentyError>;
+}
+
+#[async_trait]
+pub trait JobRepository: Send + Sync {
+    async fn upsert(&self, j: &Job) -> Result<(), FerimentyError>;
+    async fn get(&self, id: &JobId) -> Result<Job, FerimentyError>;
+    async fn list_by_project(&self, id: &ProjectId, limit: u32)
+    -> Result<Vec<Job>, FerimentyError>;
+    async fn mark_interrupted_on_boot(&self) -> Result<u32, FerimentyError>;
+}
+
+#[async_trait]
+pub trait EventStore: Send + Sync {
+    /// Devuelve el `seq` asignado (monótono por proyecto).
+    async fn append(&self, e: NewEvent) -> Result<u64, FerimentyError>;
+    async fn since(
+        &self,
+        id: &ProjectId,
+        after_seq: u64,
+        limit: u32,
+    ) -> Result<Vec<ProgressEvent>, FerimentyError>;
+    async fn last_seq(&self, id: &ProjectId) -> u64;
+}
+
+// ---------- Recursos ----------
+
+/// Se libera al caer. El adaptador de la puerta decide qué hacer (p. ej. `unload()` del LLM).
+pub struct GateGuard {
+    pub tag: String,
+    release: Option<Box<dyn FnOnce() + Send + Sync>>,
+}
+
+impl GateGuard {
+    pub fn new(tag: impl Into<String>, release: impl FnOnce() + Send + Sync + 'static) -> Self {
+        Self {
+            tag: tag.into(),
+            release: Some(Box::new(release)),
+        }
+    }
+}
+
+impl Drop for GateGuard {
+    fn drop(&mut self) {
+        if let Some(f) = self.release.take() {
+            f();
+        }
+    }
+}
+
+#[async_trait]
+pub trait ResourceGate: Send + Sync {
+    /// `ResourceBusy` si no hay hueco.
+    async fn try_acquire(&self, tag: &str) -> Result<GateGuard, FerimentyError>;
+}
+
+pub trait ProgressSink: Send + Sync {
+    fn emit(&self, step: u32, total: u32, message: &str);
+}
+
+pub trait TokenSink: Send + Sync {
+    fn on_tokens(&self, delta: &str, total_out: u32);
+}

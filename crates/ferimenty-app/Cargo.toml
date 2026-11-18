@@ -1,0 +1,15 @@
+[package]
+name = "ferimenty-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferimenty-domain.workspace = true
+ferimenty-ports.workspace = true
+ferimenty-playbook.workspace = true
+ferimenty-scene.workspace = true
+ferimenty-render-plan.workspace = true

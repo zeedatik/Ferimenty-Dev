@@ -1,0 +1,14 @@
+{
+  "estado": "SEGMENTADO",
+  "version": 12,
+  "etapas": [
+    {"etapa":"script","estado":"hecha","obsoleta":false},
+    {"etapa":"segment","estado":"hecha","obsoleta":false,"detalle":"20 nodos"},
+    {"etapa":"voice","estado":"en_curso","obsoleta":false,"progreso":{"paso":7,"total":20}},
+    {"etapa":"scenes","estado":"pendiente","obsoleta":false},
+    {"etapa":"assemble","estado":"pendiente","obsoleta":false}
+  ],
+  "nodos": [{"id":"b01","audio":"lista","escena":"capturada","obsoleto":false,"errores":0}],
+  "job_activo": {"id":"a9d1...","etapa":"voice","iniciado_en":"2026-11-17T20:14:50Z"},
+  "siguientes_pasos": ["Esperar a que termine la voz", "Luego POST /etapas/imagenes"]
+}

@@ -1,0 +1,64 @@
+use crate::model::{PipelineState, ValidationReport};
+use serde::{Deserialize, Serialize};
+
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum FerimentyError {
+    #[error("proyecto no encontrado: {0}")]
+    NotFound(String),
+    #[error("transición no permitida: {from:?} -> {to:?}")]
+    InvalidTransition {
+        from: PipelineState,
+        to: PipelineState,
+    },
+    /// HTTP 409
+    #[error("etapa en curso en el proyecto {0}")]
+    StageRunning(String),
+    /// HTTP 409
+    #[error("versión desactualizada: esperada {expected}, actual {actual}")]
+    Conflict { expected: u64, actual: u64 },
+    /// HTTP 400/422; MCP: `isError` con cuerpo.
+    #[error("validación: {0}")]
+    Validation(ValidationReport),
+    /// HTTP 409
+    #[error("recurso pesado ocupado: {0}")]
+    ResourceBusy(String),
+    /// No es un fallo.
+    #[error("operación cancelada")]
+    Cancelled,
+    #[error("dependencia externa: {service}: {message}")]
+    External {
+        service: String,
+        message: String,
+        retryable: bool,
+    },
+    /// Reintentable con feedback.
+    #[error("salida del LLM inválida: {0}")]
+    LlmOutput(String),
+    /// ffmpeg, chromium...
+    #[error("herramienta ausente: {0}")]
+    ToolMissing(String),
+    #[error("ruta no permitida: {0}")]
+    PathDenied(String),
+    #[error("interno: {0}")]
+    Internal(String),
+}
+
+impl FerimentyError {
+    /// Código estable para HTTP (`problem+json`) y MCP.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NotFound(_) => "NOT_FOUND",
+            Self::InvalidTransition { .. } => "INVALID_TRANSITION",
+            Self::StageRunning(_) => "STAGE_RUNNING",
+            Self::Conflict { .. } => "CONFLICT",
+            Self::Validation(_) => "SCHEMA_INVALID",
+            Self::ResourceBusy(_) => "RESOURCE_BUSY",
+            Self::Cancelled => "CANCELLED",
+            Self::External { .. } => "EXTERNAL",
+            Self::LlmOutput(_) => "LLM_OUTPUT",
+            Self::ToolMissing(_) => "TOOL_MISSING",
+            Self::PathDenied(_) => "PATH_DENIED",
+            Self::Internal(_) => "INTERNAL",
+        }
+    }
+}

@@ -19,6 +19,7 @@ Ferimenty (antes StoryForge) genera videos de historias con IA local. Backend y 
 | 11 | [Modo local y MCP](11-modo-local-y-mcp.md) | Hecho |
 | 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Hecho; pendiente prueba auditiva (aplicado a 04/05) |
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
+| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | En curso: N0 hecho (2026-11-17), contrato v1 |
 
 ## Decisiones tomadas
 

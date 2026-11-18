@@ -1,0 +1,234 @@
+//! Configuración tipada y perfiles (docs/14 §3.10). Mínimo de N0: estructuras TOML + validación.
+//! Las variables `FERIMENTY_*` y la carga de perfiles por nombre se amplían en N5/N8 (slice A).
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+#[derive(thiserror::Error, Debug)]
+pub enum ConfigError {
+    #[error("no se pudo leer {path}: {source}")]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("TOML inválido: {0}")]
+    Parse(#[from] toml::de::Error),
+    #[error("configuración inválida: {0}")]
+    Invalid(String),
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    #[serde(default)]
+    pub server: ServerConfig,
+    #[serde(default)]
+    pub data: DataConfig,
+    pub llm: LlmConfig,
+    pub tts: TtsConfig,
+    pub align: AlignConfig,
+    pub capture: CaptureConfig,
+    pub assembler: AssemblerConfig,
+    #[serde(default)]
+    pub resources: ResourcesConfig,
+    #[serde(default)]
+    pub mcp: McpConfig,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ServerConfig {
+    pub bind: String,
+}
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            bind: "127.0.0.1:8787".into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct DataConfig {
+    pub dir: PathBuf,
+}
+impl Default for DataConfig {
+    fn default() -> Self {
+        Self {
+            dir: "./data".into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct LlmConfig {
+    /// "fake" | "ollama"
+    pub adapter: String,
+    #[serde(default)]
+    pub base_url: Option<String>,
+    #[serde(default)]
+    pub writer_model: Option<String>,
+    #[serde(default)]
+    pub planner_model: Option<String>,
+    #[serde(default)]
+    pub scene_model: Option<String>,
+    #[serde(default)]
+    pub thinking_model: Option<String>,
+    #[serde(default)]
+    pub num_ctx: Option<u32>,
+    #[serde(default)]
+    pub thinking_budget_tokens: Option<u32>,
+    #[serde(default)]
+    pub keep_alive: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct TtsConfig {
+    /// "fake" | "say" | "http"
+    pub adapter: String,
+    #[serde(default)]
+    pub voice: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct AlignConfig {
+    /// "proportional"
+    pub adapter: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureConfig {
+    /// "fake" | "chromium"
+    pub adapter: String,
+    #[serde(default)]
+    pub binary: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct AssemblerConfig {
+    /// "fake" | "ffmpeg"
+    pub adapter: String,
+    #[serde(default)]
+    pub binary: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ResourcesConfig {
+    pub heavy_slots: u32,
+}
+impl Default for ResourcesConfig {
+    fn default() -> Self {
+        Self { heavy_slots: 1 }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct McpConfig {
+    pub stdio: bool,
+    pub http: bool,
+}
+impl Default for McpConfig {
+    fn default() -> Self {
+        Self {
+            stdio: true,
+            http: false,
+        }
+    }
+}
+
+impl Config {
+    pub fn from_toml_str(s: &str) -> Result<Self, ConfigError> {
+        let cfg: Config = toml::from_str(s)?;
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    pub fn from_file(path: &Path) -> Result<Self, ConfigError> {
+        let s = std::fs::read_to_string(path).map_err(|source| ConfigError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Self::from_toml_str(&s)
+    }
+
+    /// *Fail fast*: valores que ningún adaptador sabría interpretar.
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        fn one_of(sec: &str, v: &str, ok: &[&str]) -> Result<(), ConfigError> {
+            if ok.contains(&v) {
+                Ok(())
+            } else {
+                Err(ConfigError::Invalid(format!(
+                    "[{sec}] adapter \"{v}\" no es uno de {ok:?}"
+                )))
+            }
+        }
+        one_of("llm", &self.llm.adapter, &["fake", "ollama"])?;
+        one_of("tts", &self.tts.adapter, &["fake", "say", "http"])?;
+        one_of("align", &self.align.adapter, &["proportional"])?;
+        one_of("capture", &self.capture.adapter, &["fake", "chromium"])?;
+        one_of("assembler", &self.assembler.adapter, &["fake", "ffmpeg"])?;
+        if self.resources.heavy_slots == 0 {
+            return Err(ConfigError::Invalid(
+                "[resources] heavy_slots debe ser >= 1".into(),
+            ));
+        }
+        if self.llm.adapter == "ollama" && self.llm.base_url.is_none() {
+            return Err(ConfigError::Invalid("[llm] ollama exige base_url".into()));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FAKE: &str = include_str!("../../../deploy/profiles/fake.toml");
+    const DEV_MAC: &str = include_str!("../../../deploy/profiles/dev-mac.toml");
+
+    #[test]
+    fn fake_profile_parses() {
+        let c = Config::from_toml_str(FAKE).unwrap();
+        assert_eq!(c.server.bind, "127.0.0.1:8787");
+        assert_eq!(c.llm.adapter, "fake");
+        assert_eq!(c.align.adapter, "proportional");
+        assert_eq!(c.resources.heavy_slots, 1);
+    }
+
+    #[test]
+    fn dev_mac_profile_parses() {
+        let c = Config::from_toml_str(DEV_MAC).unwrap();
+        assert_eq!(
+            c.llm.writer_model.as_deref(),
+            Some("qwen3:4b-instruct-2507-q4_K_M")
+        );
+        assert_eq!(c.llm.num_ctx, Some(8192));
+        assert_eq!(c.llm.keep_alive.as_deref(), Some("0"));
+        assert_eq!(c.tts.voice.as_deref(), Some("Monica"));
+        assert!(c.mcp.stdio && !c.mcp.http);
+    }
+
+    #[test]
+    fn roundtrip_toml() {
+        for src in [FAKE, DEV_MAC] {
+            let c = Config::from_toml_str(src).unwrap();
+            let s = toml::to_string(&c).unwrap();
+            assert_eq!(Config::from_toml_str(&s).unwrap(), c);
+        }
+    }
+
+    #[test]
+    fn fail_fast() {
+        let bad = FAKE.replace("adapter = \"fake\"\n\n[tts]", "adapter = \"nope\"\n\n[tts]");
+        assert!(Config::from_toml_str(&bad).is_err());
+        assert!(Config::from_toml_str("[llm]\nadapter=\"fake\"").is_err());
+    }
+}

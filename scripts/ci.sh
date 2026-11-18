@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# CI local de Ferimenty (docs/14 §5.2). Corre en la Mac y luego en cualquier CI.
+# Memoria limitada (8 GB): JOBS controla el paralelismo de cargo (por defecto 4).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
+JOBS="${JOBS:-4}"
+
+step() { printf '\n==> %s\n' "$*"; }
+
+step "cargo fmt --check"
+cargo fmt --all -- --check
+
+step "cargo clippy (-D warnings)"
+cargo clippy -j "$JOBS" --workspace --all-targets -- -D warnings
+
+step "cargo test --workspace (perfil fake: sin herramientas externas)"
+cargo test -j "$JOBS" --workspace
+
+step "cargo deny check"
+if cargo deny --version >/dev/null 2>&1; then
+  cargo deny check
+else
+  echo "AVISO: cargo-deny no está instalado; se omite. Instálalo con: brew install cargo-deny" >&2
+  [ "${REQUIRE_DENY:-0}" = "1" ] && exit 1
+fi
+
+step "arquitectura (aristas de dependencia)"
+cargo test -j "$JOBS" -p ferimenty-testkit --test arch
+
+if [ -x scripts/e2e.sh ]; then
+  step "e2e (perfil fake)"
+  scripts/e2e.sh --profile fake
+else
+  echo "(scripts/e2e.sh aún no existe: llega en N5/N8)"
+fi
+
+# Opcionales: FERIMENTY_IT_MEDIA=1 cargo test --workspace -- --ignored ; FERIMENTY_IT_OLLAMA=1 ...
+printf '\nci.sh OK\n'
