@@ -12,6 +12,14 @@ ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
 ferimenty-playbook.workspace = true
 ferimenty-scene.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+image.workspace = true
+tempfile.workspace = true
+# Pendiente de A: añadir chrono, serde_json y sha2 a la tabla EXTERNAL de arch.rs (testkit).
+chrono.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

@@ -1,0 +1,123 @@
+//! `FakeAssembler`: escribe un MP4 placeholder (1 s, `assets/placeholder.mp4`).
+
+use crate::audio::{wav_info, write_silence_wav};
+use async_trait::async_trait;
+use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo};
+use ferimenty_ports::{AssembleRequest, AssembleResult, ProgressSink, VideoAssembler};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+pub const PLACEHOLDER_MP4: &[u8] = include_bytes!("../assets/placeholder.mp4");
+
+#[derive(Default)]
+pub struct FakeAssembler {
+    durations: Mutex<HashMap<PathBuf, f32>>,
+}
+
+impl FakeAssembler {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+fn io_err(e: std::io::Error) -> FerimentyError {
+    FerimentyError::Internal(e.to_string())
+}
+
+#[async_trait]
+impl VideoAssembler for FakeAssembler {
+    async fn assemble(
+        &self,
+        req: AssembleRequest,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<AssembleResult, FerimentyError> {
+        let total = req.plan.clips.len().max(1) as u32;
+        let mut duration = 0.0f32;
+        for (i, c) in req.plan.clips.iter().enumerate() {
+            if cancel.is_cancelled() {
+                return Err(FerimentyError::Cancelled);
+            }
+            duration += c.duration_s;
+            progress.emit(i as u32 + 1, total, &format!("clip {}", c.beat_id));
+        }
+        if cancel.is_cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        if let Some(parent) = req.out_mp4.parent() {
+            std::fs::create_dir_all(parent).map_err(io_err)?;
+        }
+        let mut parts = Vec::new();
+        let mut durs = self.durations.lock().unwrap();
+        if req.plan.parts.len() > 1 {
+            let stem = req
+                .out_mp4
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            for (i, idxs) in req.plan.parts.iter().enumerate() {
+                let p = req.out_mp4.with_file_name(format!("{stem}_p{}.mp4", i + 1));
+                std::fs::write(&p, PLACEHOLDER_MP4).map_err(io_err)?;
+                let d = idxs
+                    .iter()
+                    .filter_map(|&k| req.plan.clips.get(k))
+                    .map(|c| c.duration_s)
+                    .sum();
+                durs.insert(p.clone(), d);
+                parts.push(p);
+            }
+        } else {
+            std::fs::write(&req.out_mp4, PLACEHOLDER_MP4).map_err(io_err)?;
+            durs.insert(req.out_mp4.clone(), duration);
+            parts.push(req.out_mp4.clone());
+        }
+        Ok(AssembleResult {
+            duration_s: duration,
+            parts,
+            report: serde_json::json!({
+                "audio_present": true,
+                "words_in_subtitles_pct": 100.0,
+                "black_frames": 0
+            }),
+        })
+    }
+
+    async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError> {
+        write_silence_wav(out_wav, seconds)
+    }
+
+    async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError> {
+        if !media.exists() {
+            return Err(FerimentyError::NotFound(media.display().to_string()));
+        }
+        match media.extension().and_then(|e| e.to_str()) {
+            Some("wav") => {
+                let (d, _) = wav_info(media)?;
+                Ok(MediaInfo {
+                    duration_s: d,
+                    has_audio: true,
+                    has_video: false,
+                    width: None,
+                    height: None,
+                })
+            }
+            _ => {
+                let d = self
+                    .durations
+                    .lock()
+                    .unwrap()
+                    .get(media)
+                    .copied()
+                    .unwrap_or(1.0);
+                Ok(MediaInfo {
+                    duration_s: d,
+                    has_audio: true,
+                    has_video: true,
+                    width: Some(64),
+                    height: Some(64),
+                })
+            }
+        }
+    }
+}
