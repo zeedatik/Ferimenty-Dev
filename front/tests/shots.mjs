@@ -1,0 +1,237 @@
+// Pruebas de interfaz con Brave headless (CDP, sin dependencias): capturas a 390, 1100 y 1280 px,
+// comprobacion de desborde horizontal, errores de consola/CSP y flujos clave contra los mocks.
+// Uso: BASE=http://127.0.0.1:8799 BASE_VACIO=http://127.0.0.1:8798 OUT=front/tests/out node front/tests/shots.mjs
+import { spawn } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const BASE = process.env.BASE || "http://127.0.0.1:8799";
+const BASE_VACIO = process.env.BASE_VACIO || "";
+const OUT = process.env.OUT || "front/tests/out";
+const BRAVE = process.env.BROWSER || "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
+const ANCHOS = [390, 1100, 1280];
+mkdirSync(OUT, { recursive: true });
+
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+const fallos = [];
+const ok = (cond, msg) => { if (!cond) { fallos.push(msg); console.log("  FALLO:", msg); } else console.log("  ok:", msg); };
+
+// ---------------------------------------------------------------- CDP minimo
+async function lanzar() {
+  const dir = mkdtempSync(join(tmpdir(), "fer-brave-"));
+  const proc = spawn(BRAVE, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--disable-gpu", "--hide-scrollbars", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  const f = join(dir, "DevToolsActivePort");
+  for (let i = 0; i < 100 && !existsSync(f); i++) await dormir(100);
+  if (!existsSync(f)) throw new Error("Brave no arranco");
+  const [puerto] = readFileSync(f, "utf8").split("\n");
+  const v = await (await fetch(`http://127.0.0.1:${puerto}/json/version`)).json();
+  const ws = new WebSocket(v.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  let n = 0; const pend = new Map(); const oyentes = [];
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { const { r, j } = pend.get(d.id); pend.delete(d.id); d.error ? j(new Error(d.error.message)) : r(d.result); } else oyentes.forEach((o) => o(d)); };
+  const send = (method, params = {}, sessionId) => new Promise((r, j) => { const id = ++n; pend.set(id, { r, j }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  const s = (m, p) => send(m, p, sessionId);
+  const consola = [];
+  oyentes.push((d) => {
+    if (d.sessionId !== sessionId) return;
+    if (d.method === "Runtime.exceptionThrown") consola.push("excepcion: " + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
+    if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") consola.push("console.error: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
+    if (d.method === "Log.entryAdded" && d.params.entry.level === "error") consola.push("log: " + d.params.entry.text + " " + (d.params.entry.url || ""));
+  });
+  await s("Page.enable"); await s("Runtime.enable"); await s("Log.enable");
+  const evaluar = async (expr) => { const r = await s("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+  return {
+    s, evaluar, consola,
+    async ancho(w, h = 900) { await s("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }); },
+    async ir(url) { await s("Page.navigate", { url }); await dormir(300); await this.esperar("document.readyState === 'complete'"); },
+    async esperar(expr, ms = 8000) { const t = Date.now(); while (Date.now() - t < ms) { try { if (await evaluar(expr)) return true; } catch { /* aun cargando */ } await dormir(100); } throw new Error("tiempo agotado esperando: " + expr); },
+    async clic(sel) { await evaluar(`document.querySelector(${JSON.stringify(sel)}).click()`); },
+    async foto(nombre) {
+      const m = await s("Page.getLayoutMetrics");
+      const alto = Math.ceil(m.cssContentSize.height), ancho = Math.ceil(m.cssContentSize.width);
+      const { data } = await s("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: ancho, height: Math.min(alto, 6000), scale: 1 } });
+      writeFileSync(join(OUT, nombre + ".png"), Buffer.from(data, "base64"));
+    },
+    cerrar() { try { ws.close(); } catch {} proc.kill(); },
+  };
+}
+
+// Desborde horizontal: ancho del documento y elementos cuyo borde derecho sale de la ventana
+// (se ignoran los que viven dentro de un contenedor con scroll propio, p. ej. la tira del editor).
+const JS_DESBORDE = `(() => {
+  const W = document.documentElement.clientWidth;
+  const doc = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+  const malos = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.right <= W + 1) continue;
+    let p = el.parentElement, dentro = false;
+    while (p && p !== document.body) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') { dentro = true; break; } p = p.parentElement; }
+    if (!dentro) malos.push(el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''));
+  }
+  return { W, doc, malos: malos.slice(0, 5) };
+})()`;
+
+async function revisar(b, nombre) {
+  const r = await b.evaluar(JS_DESBORDE);
+  ok(r.doc <= r.W && r.malos.length === 0, `${nombre}: sin desborde horizontal (documento ${r.doc}px / ventana ${r.W}px${r.malos.length ? ", sospechosos: " + r.malos.join(" ") : ""})`);
+  const peque = await b.evaluar(`(() => { let n = 0; for (const el of document.querySelectorAll('body *')) { if (!el.childNodes.length) continue; const t = [...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim()); if (t && parseFloat(getComputedStyle(el).fontSize) < 14.9) n++; } return n; })()`);
+  ok(peque === 0, `${nombre}: ningun texto menor de 15 px (${peque})`);
+}
+
+async function enTodosLosAnchos(b, nombre, url, listo, antes) {
+  for (const w of ANCHOS) {
+    await b.ancho(w);
+    await b.ir(url);
+    await b.esperar(listo);
+    if (antes) await antes();
+    await dormir(250);
+    await b.foto(`${nombre}-${w}`);
+    await revisar(b, `${nombre} @${w}`);
+  }
+}
+
+const idPorNombre = async (nombre, base = BASE) => (await (await fetch(base + "/api/proyectos")).json()).find((p) => p.nombre.includes(nombre))?.id;
+
+// ---------------------------------------------------------------- escenarios
+const b = await lanzar();
+try {
+  console.log("Lista de proyectos");
+  await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelectorAll('.project').length >= 3 && !document.querySelector('.skeleton')");
+  ok(await b.evaluar("document.querySelector('#salud .tools') !== null"), "estado del sistema visible");
+
+  console.log("Nuevo proyecto (dialogo)");
+  await enTodosLosAnchos(b, "02-nuevo", `${BASE}/`, "document.querySelector('#btn-nuevo')", async () => {
+    await b.clic("#btn-nuevo");
+    await b.esperar("document.querySelectorAll('#f-tonos input').length > 0");
+  });
+
+  console.log("Validacion y alta");
+  await b.ancho(1100); await b.ir(`${BASE}/`);
+  await b.clic("#btn-nuevo"); await b.esperar("document.querySelectorAll('#f-tonos input').length > 0");
+  await b.clic("#btn-crear");
+  await b.esperar("document.querySelector('#nuevo-errores [role=alert]')");
+  ok(true, "campos vacios muestran el resumen de errores");
+  await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Proyecto de prueba e2e'; document.querySelector('#f-prompt').value = 'Una idea de prueba.'; document.querySelector('input[name=tono][value=humor]').click(); })()`);
+  await b.clic("#btn-crear");
+  await b.esperar("location.pathname === '/proyecto.html'");
+  ok(true, "crear proyecto redirige a la pantalla del proyecto");
+  const nuevoId = new URL(await b.evaluar("location.href")).searchParams.get("id");
+  const creado = await (await fetch(`${BASE}/api/proyectos/${nuevoId}`)).json();
+  ok(creado.ajustes.incluir_subtitulos === true && creado.ajustes.partes_video === 1 && creado.ajustes.tonos_guion.includes("humor") && creado.ajustes.voz.builtin, "el alta envia subtitulos, partes, voz y tonos");
+
+  console.log("Proyecto con video (estado ENSAMBLADO)");
+  const idVideo = await idPorNombre("La casa del lago");
+  await enTodosLosAnchos(b, "03-proyecto-video", `${BASE}/proyecto.html?id=${idVideo}`, "document.querySelectorAll('.stage').length === 5 && document.querySelector('.png-grid img')");
+  ok(await b.evaluar("document.querySelector('video') && document.querySelector('a[download]')"), "video y descargas MP4/PNG presentes");
+
+  console.log("Guion por aprobar");
+  const idGuion = await idPorNombre("sistema inmune");
+  await enTodosLosAnchos(b, "04-proyecto-guion", `${BASE}/proyecto.html?id=${idGuion}`, "document.querySelector('.carousel')");
+  await b.ancho(1100); await b.ir(`${BASE}/proyecto.html?id=${idGuion}`); await b.esperar("document.querySelector('.carousel')");
+  await b.clic("[data-prev]");
+  await b.esperar("document.querySelector('.carousel__title').textContent.includes('Versión 1 de 2')");
+  ok(await b.evaluar("document.querySelector('.notice--warn') !== null"), "version bajo el umbral muestra aviso");
+  await b.clic("[data-next]");
+  await b.clic(".carousel .row .button");
+  await b.esperar("document.querySelector('dialog[open]')");
+  ok(true, "aprobar por debajo del umbral pide confirmacion");
+  await b.foto("04b-confirmar-aprobacion");
+  await b.evaluar("document.querySelector('dialog button[value=ok]').click()");
+  await b.esperar("document.querySelector('.stage[data-etapa=script] .stage__status').textContent === 'Hecha' && document.querySelector('.stage[data-etapa=segment] .stage__actions .button:not([disabled])')");
+  ok(true, "aprobar el guion habilita la segmentacion");
+
+  console.log("Pipeline en vivo por SSE (segmentar -> voz)");
+  await b.ancho(1100);
+  await b.clic(".stage[data-etapa=segment] .stage__actions .button");
+  await b.esperar("!document.querySelector('#panel').hidden && document.querySelector('#log').children.length > 2");
+  ok(await b.evaluar("document.querySelector('#conexion').textContent.includes('En vivo')"), "indicador de conexion en vivo (SSE)");
+  await b.esperar("document.querySelector('.stage[data-etapa=segment] .stage__status').textContent === 'Hecha'", 15000);
+  await b.clic(".stage[data-etapa=voice] .stage__actions .button");
+  await b.esperar("document.querySelector('.stage[data-etapa=voice] progress')");
+  await dormir(500);
+  await b.foto("05-pipeline-en-curso-1100");
+  await b.ancho(390); await dormir(300); await b.foto("05-pipeline-en-curso-390"); await revisar(b, "pipeline en curso @390");
+  await b.ancho(1100);
+  await b.esperar("document.querySelector('.stage[data-etapa=voice] .stage__status').textContent === 'Hecha'", 20000);
+
+  console.log("Re-adjuntar al recargar con trabajo en curso");
+  await b.clic(".stage[data-etapa=scenes] .stage__actions .button");
+  await b.esperar("document.querySelector('.stage[data-etapa=scenes] progress')");
+  await b.ir(`${BASE}/proyecto.html?id=${idGuion}`);
+  await b.esperar("document.querySelector('.stage[data-etapa=scenes] progress') && document.querySelector('#log').children.length > 3");
+  ok(true, "tras recargar se re-adjunta (barra y registro restaurados)");
+  await b.esperar("document.querySelector('.stage[data-etapa=scenes] .stage__status').textContent === 'Hecha'", 20000);
+
+  console.log("Error de etapa");
+  const idErr = await idPorNombre("falla la voz");
+  await b.ancho(1100); await b.ir(`${BASE}/proyecto.html?id=${idErr}`); await b.esperar("document.querySelectorAll('.stage').length === 5");
+  await b.clic(".stage[data-etapa=voice] .stage__actions .button");
+  await b.esperar("document.querySelector('.stage--fallida')", 15000);
+  ok(await b.evaluar("document.querySelector('.stage--fallida .stage__error').textContent.length > 10"), "la etapa fallida muestra el motivo y Reintentar");
+  await dormir(300); await b.foto("06-etapa-con-error-1100");
+  await b.ancho(390); await dormir(300); await b.foto("06-etapa-con-error-390"); await revisar(b, "etapa con error @390");
+
+  ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP hasta aqui" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
+  b.consola.length = 0;
+  console.log("Respaldo por polling (SSE caido)");
+  await fetch(`${BASE}/__mock/sse?off=1`);
+  const idPoll = await idPorNombre("Cuento del zorro");
+  await b.ancho(1100); await b.ir(`${BASE}/proyecto.html?id=${idPoll}`); await b.esperar("document.querySelectorAll('.stage').length === 5");
+  await b.clic(".stage[data-etapa=script] .stage__actions .button");
+  await b.esperar("document.querySelector('#conexion').textContent.includes('consultando')", 20000);
+  ok(true, "tras 3 fallos de SSE pasa a sondeo");
+  await b.esperar("document.querySelector('.stage[data-etapa=script] .stage__status').textContent === 'Hecha'", 20000);
+  ok(true, "el sondeo lleva el progreso hasta el final");
+  await b.foto("07-sondeo-1100");
+  await fetch(`${BASE}/__mock/sse?off=0`);
+  b.consola.length = 0; // los 503 del SSE apagado son esperados
+
+  console.log("Editor de escenas");
+  await enTodosLosAnchos(b, "08-editor", `${BASE}/editor.html?id=${idVideo}#b03`, "document.querySelectorAll('.thumb').length === 8 && document.querySelector('.viewer img') && document.querySelector('#spec-json')");
+  await b.ancho(1100); await b.ir(`${BASE}/editor.html?id=${idVideo}#b03`); await b.esperar("document.querySelector('.viewer img')");
+  await b.evaluar("document.querySelector('#narracion').value = 'La piel es una barrera muy eficaz contra los microbios.'");
+  await b.clic(".scene-card__text .button");
+  await b.esperar("document.querySelector('.stale-tag')");
+  ok(true, "editar la narracion marca voz/escena como obsoletas");
+  await b.esperar("document.querySelector('.thumb[aria-current=true]').dataset.id === 'b04'");
+  ok(true, "autoavance a la siguiente escena");
+  await b.ir(`${BASE}/editor.html?id=${idVideo}#b03`); await b.esperar("document.querySelector('#spec-json')");
+  await b.evaluar("(() => { const a = document.querySelector('#spec-json'); const o = JSON.parse(a.value); o.title.text = 'UN TITULO MUY LARGO QUE SUPERA EL LIMITE DE PALABRAS PERMITIDO'; a.value = JSON.stringify(o); })()");
+  await b.clic("#spec .row .button:nth-child(1)");
+  await b.esperar("document.querySelector('.issue--error')");
+  ok(true, "validar muestra errores con sugerencia (hint) y correccion");
+  await b.foto("09-editor-validacion-1100");
+  await b.clic(".issue--error .button");
+  await b.clic("#spec .row .button:nth-child(2)");
+  await b.esperar("document.querySelector('#spec .status-line')");
+  ok(true, "aplicar la correccion y capturar funciona");
+  const deshab = await b.evaluar("(() => { document.querySelector('.scene-card__visual .button').click(); return [...document.querySelectorAll('.scene-card .button')].filter((x) => x.disabled).length; })()");
+  ok(deshab >= 4, `regenerar escena deshabilita los controles mientras corre (${deshab} botones)`);
+  await b.esperar("!document.querySelector('.scene-card__visual [role=status]')", 15000);
+  ok(true, "la regeneracion termina y se actualiza la escena");
+
+  console.log("Teclado y foco");
+  await b.ir(`${BASE}/`);
+  await b.esperar("document.querySelector('.project')");
+  await b.s("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await b.s("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  ok(await b.evaluar("document.activeElement.classList.contains('skip-link')"), "el primer Tab lleva al enlace 'Saltar al contenido'");
+
+  if (BASE_VACIO) {
+    console.log("Estados vacio");
+    await enTodosLosAnchos(b, "10-vacio", `${BASE_VACIO}/`, "document.querySelector('.empty')");
+  }
+  ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
+} catch (e) {
+  fallos.push("excepcion: " + e.message);
+  console.log("EXCEPCION:", e.message, "\nconsola:", b.consola.slice(0, 5));
+  try { await b.foto("zz-fallo"); } catch {}
+} finally {
+  b.cerrar();
+}
+console.log(fallos.length ? `\n${fallos.length} fallo(s)` : "\nTodo correcto");
+process.exit(fallos.length ? 1 : 0);

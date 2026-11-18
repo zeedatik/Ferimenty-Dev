@@ -1,0 +1,104 @@
+// Dialogo "Nuevo proyecto": carga los catalogos y envia TODOS los campos al crear.
+import * as api from "../nucleo/api.js";
+import { $, h, reemplazar, aviso } from "../nucleo/dom.js";
+import { mensajeError } from "../nucleo/errores.js";
+
+const dlg = $("#dlg-nuevo");
+const form = $("#form-nuevo");
+let catalogosCargados = false;
+
+function casilla(nombre, valor, texto, descripcion) {
+  return h("label", { class: "choice" },
+    h("input", { type: "checkbox", name: nombre, value: valor }),
+    h("span", null, h("span", { class: "choice__label" }, texto), descripcion ? h("span", { class: "choice__help" }, descripcion) : null));
+}
+const legible = (slug) => slug.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+async function cargarCatalogos() {
+  if (catalogosCargados) return;
+  const [estilos, tonos, restr, voces] = await Promise.all([api.presetsEstilo(), api.tonosGuion(), api.restriccionesGuion(), api.voces()]);
+  reemplazar($("#f-estilo"), ...estilos.presets.map((p) => h("option", { value: p.id }, p.nombre)));
+  reemplazar($("#f-voz"), ...voces.voces.map((v) => h("option", { value: v.id }, `${v.nombre} (${v.idioma})`)));
+  reemplazar($("#f-tonos"), ...Object.entries(tonos.tonos).map(([k, d]) => casilla("tono", k, legible(k), d)));
+  reemplazar($("#f-restricciones"), ...Object.entries(restr.restricciones).map(([k, d]) => casilla("restriccion", k, legible(k), d)));
+  catalogosCargados = true;
+}
+
+const num = (sel) => Number($(sel).value);
+const marcados = (nombre) => Array.from(form.querySelectorAll(`input[name=${nombre}]:checked`)).map((i) => i.value);
+
+/** Valida en cliente (ayuda); el servidor manda. Devuelve lista de {campo, mensaje}. */
+function validar() {
+  const errs = [];
+  if (!$("#f-nombre").value.trim()) errs.push({ campo: "#f-nombre", mensaje: "Escribe un nombre para el proyecto." });
+  const idea = $("#f-prompt").value.trim();
+  if (!idea) errs.push({ campo: "#f-prompt", mensaje: "Cuenta de qué trata el video." });
+  const dur = num("#f-min") * 60 + num("#f-seg");
+  if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: "La duración debe estar entre 30 s y 10 min." });
+  const n = num("#f-nodos"); if (!(n >= 8 && n <= 60)) errs.push({ campo: "#f-nodos", mensaje: "Los momentos clave van de 8 a 60." });
+  const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: "El umbral va de 5 a 10." });
+  const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: "Las reescrituras van de 1 a 15." });
+  const pt = num("#f-partes"); if (!(pt >= 1 && pt <= 10)) errs.push({ campo: "#f-partes", mensaje: "Las partes van de 1 a 10." });
+  return errs;
+}
+
+function pintarErrores(errs) {
+  const cont = $("#nuevo-errores");
+  form.querySelectorAll("[aria-invalid]").forEach((e) => e.removeAttribute("aria-invalid"));
+  if (!errs.length) return reemplazar(cont);
+  errs.forEach((e) => $(e.campo)?.setAttribute("aria-invalid", "true"));
+  reemplazar(cont, h("div", { class: "notice notice--error", role: "alert" },
+    h("div", null, h("p", { class: "notice__title" }, "Revisa estos campos"),
+      h("ul", null, errs.map((e) => h("li", null, h("a", { href: e.campo, onclick: (ev) => { ev.preventDefault(); $(e.campo).focus(); } }, e.mensaje)))))));
+  cont.focus();
+}
+
+function cuerpo() {
+  return {
+    nombre: $("#f-nombre").value.trim(),
+    prompt_inicial: $("#f-prompt").value.trim(),
+    duracion_objetivo_seg: num("#f-min") * 60 + num("#f-seg"),
+    ajustes: {
+      estilo: { preset: $("#f-estilo").value, aspecto: form.querySelector("input[name=aspecto]:checked").value, acento: null },
+      nodos_objetivo: num("#f-nodos"),
+      umbral_aprobacion_guion: num("#f-umbral"),
+      max_iteraciones_guion: num("#f-iter"),
+      tonos_guion: marcados("tono"),
+      restricciones_guion_catalogo: marcados("restriccion"),
+      restricciones_guion: $("#f-restr-libre").value.trim(),
+      incluir_subtitulos: $("#f-subs").checked,
+      partes_video: num("#f-partes"),
+      voz: { builtin: $("#f-voz").value },
+      idioma: "es",
+      modo_imagen: "spec",
+    },
+  };
+}
+
+export function iniciarNuevo() {
+  $("#btn-nuevo").addEventListener("click", async () => {
+    reemplazar($("#nuevo-errores"));
+    dlg.showModal();
+    try { await cargarCatalogos(); }
+    catch (e) { reemplazar($("#nuevo-errores"), aviso("error", mensajeError(e))); }
+  });
+  $("#btn-cancelar-nuevo").addEventListener("click", () => dlg.close());
+  $("#f-prompt").addEventListener("input", (e) => { $("#f-prompt-cuenta").textContent = String(e.target.value.length); });
+  dlg.addEventListener("close", () => $("#btn-nuevo").focus());
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const errs = validar();
+    pintarErrores(errs);
+    if (errs.length) return;
+    const btn = $("#btn-crear");
+    btn.disabled = true; btn.textContent = "Creando...";
+    try {
+      const r = await api.crearProyecto(cuerpo());
+      location.href = `/proyecto.html?id=${encodeURIComponent(r.id)}`;
+    } catch (e) {
+      const detalle = e.status === 400 || e.status === 422 ? "El servidor rechazó algún dato. Revísalos e inténtalo de nuevo." : mensajeError(e);
+      reemplazar($("#nuevo-errores"), aviso("error", detalle));
+      btn.disabled = false; btn.textContent = "Crear y abrir";
+    }
+  });
+}

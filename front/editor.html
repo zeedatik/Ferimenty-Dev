@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editor de escenas · Ferimenty</title>
+  <meta name="description" content="Editor de timeline y regeneración de escenas de un proyecto de Ferimenty.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/pantallas/editor.js"></script>
+</head>
+<body class="">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="container site-header__row">
+      <a class="wordmark" href="/" aria-label="Ferimenty, ir a proyectos">Ferimenty</a>
+      <nav aria-label="Principal"><a class="nav-link" href="/">Proyectos</a></nav>
+    </div>
+  </header>
+  <main id="contenido" class="container page">
+    <p class="crumb"><a id="volver" class="text-link" href="/"><svg class="icon icon--flip" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#flecha"/></svg><span>Proyecto</span></a></p>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title" id="titulo">Editor de escenas</h1>
+        <p id="subtitulo" class="text-soft"></p>
+      </div>
+      <div class="stack stack--end">
+        <button type="button" id="btn-renderizar" class="button">Renderizar de nuevo</button>
+        <p id="estado-render" class="text-small text-soft" role="status"></p>
+      </div>
+    </div>
+    <div id="avisos"></div>
+
+    <section aria-labelledby="h-tira" class="section section--tight">
+      <h2 id="h-tira" class="sr-only">Escenas del proyecto</h2>
+      <ul id="tira" class="strip" role="list" aria-busy="true"></ul>
+    </section>
+
+    <section aria-labelledby="h-nodo" class="section section--tight">
+      <h2 id="h-nodo" class="sr-only">Escena seleccionada</h2>
+      <div id="nodo"></div>
+    </section>
+
+    <details class="shortcuts">
+      <summary>Atajos de teclado</summary>
+      <ul>
+        <li><kbd>[</kbd> y <kbd>]</kbd>: escena anterior y siguiente.</li>
+        <li>En la tira: flechas izquierda y derecha, y <kbd>Inicio</kbd> o <kbd>Fin</kbd>.</li>
+        <li><kbd>Ctrl</kbd> + <kbd>Intro</kbd> dentro de la narración: guardar.</li>
+      </ul>
+    </details>
+  </main>
+  <footer class="site-footer">
+    <div class="container site-footer__row">
+      <p class="text-small text-soft">Ferimenty es un producto de Zeedatik.<br>&copy; 2026 Zeedatik. Todos los derechos reservados.</p>
+      <img class="site-footer__logo" src="/assets/logos/Zeedatik-logo-claro.svg" alt="Zeedatik" width="120" height="42">
+    </div>
+  </footer>
+  <div id="anuncios" class="sr-only" role="status" aria-live="polite"></div>
+  <noscript><p class="container">Ferimenty necesita JavaScript para funcionar.</p></noscript>
+</body>
+</html>
