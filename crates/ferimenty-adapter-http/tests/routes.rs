@@ -107,6 +107,9 @@ impl PipelineService for Mock {
     async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError> {
         self.project(id).map(|_| ())
     }
+    async fn cancel_job(&self, _: &JobId) -> Result<(), FerimentyError> {
+        self.check()
+    }
     async fn approve_script(
         &self,
         id: &ProjectId,
@@ -191,6 +194,22 @@ impl SceneEditService for Mock {
             png: None,
         })
     }
+    async fn submit_scene_spec_with_level(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        spec: Value,
+        level: ValidateLevel,
+        expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        let mut submitted = self
+            .submit_scene_spec(id, beat, spec, expected_version)
+            .await?;
+        if level == ValidateLevel::Full {
+            submitted.png = Some(self.capture_scene(id, beat, 1).await?);
+        }
+        Ok(submitted)
+    }
     async fn validate_scene(
         &self,
         id: &ProjectId,
@@ -210,6 +229,14 @@ impl SceneEditService for Mock {
             json!({"ruta":"png/s01.png","ancho":1080,"alto":1920,"sha256":"a","input_hash":"b"}),
         )
         .unwrap())
+    }
+    async fn capture_scene_with_report(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        scale: u32,
+    ) -> Result<(PngArtifact, ValidationReport), FerimentyError> {
+        Ok((self.capture_scene(id, beat, scale).await?, report(true)))
     }
     async fn regenerate_scene(
         &self,
