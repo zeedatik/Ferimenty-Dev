@@ -1,0 +1,120 @@
+// Unico modulo que habla con el servidor. Cada ruta replica docs/14 §3.8.
+// `tests/contract.mjs` comprueba que cada llamada a req(...) coincide con esa tabla.
+
+export const ETAPAS = ["guion", "segmentar", "audio", "imagenes", "ensamblar"];
+export const REABRIR_DESDE = ["script", "segment", "voice", "scenes"];
+export const TIPOS_MEDIA = ["png", "audio", "renders"];
+
+export class ApiError extends Error {
+  constructor(status, code, details) {
+    super(code);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+const enc = encodeURIComponent;
+
+async function req(method, path, { body, headers, query = "" } = {}) {
+  const init = { method, headers: { Accept: "application/json", ...(headers || {}) } };
+  if (body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  let resp;
+  try {
+    resp = await fetch(path + query, init);
+  } catch (e) {
+    throw new ApiError(0, "RED", null);
+  }
+  const texto = await resp.text();
+  let datos = null;
+  if (texto) {
+    try {
+      datos = JSON.parse(texto);
+    } catch (e) {
+      datos = null;
+    }
+  }
+  if (!resp.ok) {
+    throw new ApiError(resp.status, (datos && datos.code) || "HTTP_" + resp.status, datos && datos.details);
+  }
+  return datos;
+}
+
+// ---- catalogos y salud ----
+export const salud = () => req("GET", "/api/salud");
+export const presetsEstilo = () => req("GET", "/api/presets-estilo");
+export const tonosGuion = () => req("GET", "/api/tonos-guion");
+export const restriccionesGuion = () => req("GET", "/api/restricciones-guion");
+export const voces = () => req("GET", "/api/voces");
+
+// ---- proyectos ----
+export const listarProyectos = () => req("GET", "/api/proyectos");
+export const crearProyecto = (cuerpo) => req("POST", "/api/proyectos", { body: cuerpo });
+export const obtenerProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}`);
+export const actualizarProyecto = (id, parche, version) =>
+  req("PATCH", `/api/proyectos/${enc(id)}`, {
+    body: parche,
+    headers: version == null ? {} : { "If-Match": String(version) },
+  });
+export const borrarProyecto = (id) => req("DELETE", `/api/proyectos/${enc(id)}`);
+export const estadoProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}/estado`);
+export const progreso = (id, despues) =>
+  req("GET", `/api/proyectos/${enc(id)}/progreso?despues=${Number(despues) || 0}`);
+export const renders = (id) => req("GET", `/api/proyectos/${enc(id)}/renders`);
+
+/** URL del flujo SSE (la abre sse.js con EventSource). */
+export const eventosUrl = (id) => `/api/proyectos/${enc(id)}/eventos`;
+
+// ---- etapas del pipeline ----
+export function lanzarEtapa(id, etapa) {
+  if (!ETAPAS.includes(etapa)) throw new Error("etapa desconocida: " + etapa);
+  return req("POST", `/api/proyectos/${enc(id)}/etapas/${etapa}`, { body: {} });
+}
+export const correrAutomatico = (id, forzarAprobacion = false) =>
+  req("POST", `/api/proyectos/${enc(id)}/correr-automatico`, { body: { force_approve: forzarAprobacion } });
+export const cancelar = (id) => req("POST", `/api/proyectos/${enc(id)}/cancelar`, { body: {} });
+export const aprobarGuion = (id, version) =>
+  req("POST", `/api/proyectos/${enc(id)}/guion/aprobar`, { body: { version } });
+export const reabrir = (id, desde) => {
+  if (!REABRIR_DESDE.includes(desde)) throw new Error("etapa desconocida: " + desde);
+  return req("POST", `/api/proyectos/${enc(id)}/reabrir`, { body: { desde } });
+};
+
+// ---- nodos (momentos clave) ----
+export const editarNodo = (id, nodo, parche) =>
+  req("PATCH", `/api/proyectos/${enc(id)}/nodos/${enc(nodo)}`, { body: parche });
+export const agregarNodo = (id, cuerpo) => req("POST", `/api/proyectos/${enc(id)}/nodos`, { body: cuerpo });
+export const borrarNodo = (id, nodo) => req("DELETE", `/api/proyectos/${enc(id)}/nodos/${enc(nodo)}`);
+export const reordenarNodos = (id, orden) =>
+  req("POST", `/api/proyectos/${enc(id)}/nodos/reordenar`, { body: { orden } });
+export const regenerarImagen = (id, nodo, modo) =>
+  req("POST", `/api/proyectos/${enc(id)}/nodos/${enc(nodo)}/regenerar-imagen`, {
+    body: modo ? { modo } : {},
+  });
+export const regenerarAudio = (id, nodo) =>
+  req("POST", `/api/proyectos/${enc(id)}/nodos/${enc(nodo)}/regenerar-audio`, { body: {} });
+
+// ---- escenas ----
+export const listarEscenas = (id) => req("GET", `/api/proyectos/${enc(id)}/escenas`);
+export const obtenerEscena = (id, nodo) => req("GET", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}`);
+export const guardarSpec = (id, nodo, spec, completo = false) =>
+  req("PUT", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/spec`, {
+    body: spec,
+    query: completo ? "?nivel=completo" : "",
+  });
+export const validarEscena = (id, nodo, nivel) =>
+  req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/validar`, { body: { nivel } });
+
+// ---- trabajos ----
+export const obtenerTrabajo = (jobId) => req("GET", `/api/trabajos/${enc(jobId)}`);
+
+// ---- medios (URL para <img>, <audio>, <video>, <a download>) ----
+export function mediaUrl(id, tipo, archivo, version) {
+  if (!TIPOS_MEDIA.includes(tipo)) throw new Error("tipo de medio desconocido: " + tipo);
+  const q = version ? `?t=${enc(version)}` : "";
+  return `/media/proyectos/${enc(id)}/${tipo}/${enc(archivo)}${q}`;
+}

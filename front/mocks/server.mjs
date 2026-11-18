@@ -1,0 +1,451 @@
+// Servidor de mocks de Ferimenty: sirve front/ y simula la API de docs/14 §3.8 (incluido SSE).
+// Sin dependencias. Uso: node front/mocks/server.mjs [--port 8787] [--vacio] [--rapido]
+//   MOCK_SPEED=0.2 acelera los pasos; --vacio arranca sin proyectos.
+//   GET /__mock/sse?off=1 hace que /eventos falle (prueba del respaldo por polling); off=0 lo restaura.
+import { createServer } from "node:http";
+import { readFileSync, existsSync, statSync, readdirSync, createReadStream } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { deflateSync } from "node:zlib";
+import { dirname, join, extname, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const FRONT = join(AQUI, "..");
+const DATA = join(AQUI, "data");
+const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1] ?? true; };
+const PORT = Number(arg("--port") || process.env.PORT || 8787);
+const VACIO = process.argv.includes("--vacio");
+const SPEED = Number(process.env.MOCK_SPEED || (process.argv.includes("--rapido") ? 0.15 : 1));
+const paso = (ms) => new Promise((r) => setTimeout(r, ms * SPEED));
+const json = (f) => JSON.parse(readFileSync(join(DATA, f), "utf8"));
+const ahora = () => new Date().toISOString();
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+
+const ORDEN = ["BORRADOR", "GUION_GENERADO", "GUION_APROBADO", "SEGMENTADO", "AUDIO_LISTO", "IMAGENES_LISTAS", "ENSAMBLADO", "EDITADO"];
+const REQ = { script: ["BORRADOR", "GUION_GENERADO"], segment: ["GUION_APROBADO"], voice: ["SEGMENTADO"], scenes: ["AUDIO_LISTO"], assemble: ["IMAGENES_LISTAS", "ENSAMBLADO", "EDITADO"] };
+const RUTA = { guion: "script", segmentar: "segment", audio: "voice", imagenes: "scenes", ensamblar: "assemble" };
+const ETAPAS = ["script", "segment", "voice", "scenes", "assemble"];
+const TEMPLATES = ["title-infographic", "solo-reaction", "duo-dialogue", "prop-focus", "scale-compare", "thought-memory", "alert-scene", "quote-card", "cta-end", "scene-vector"];
+
+// ---------------- estado en memoria ----------------
+const proyectos = new Map();
+const trabajos = new Map();
+let sseApagado = false;
+
+function cargarSemillas() {
+  if (VACIO) return;
+  for (const f of readdirSync(DATA).filter((n) => n.startsWith("proyecto-"))) {
+    const p = json(f);
+    const min = p._minutos_atras ?? 60;
+    p.actualizado_en = new Date(Date.now() - min * 60000).toISOString();
+    p._ev = []; p._seq = 0; p._stale = { audio: new Set(), escena: new Set() }; p._activo = null; p._cancelar = false; p._subs = new Set();
+    p._renders = (p._renders || []).map((n, i) => ({ nombre: n, bytes: 180000 + i * 40000, creado_en: new Date(Date.now() - (min - i) * 60000).toISOString() }));
+    proyectos.set(p.id, p);
+  }
+}
+cargarSemillas();
+
+class HttpError extends Error { constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; } }
+const problema = (res, e) => {
+  const status = e.status || 500;
+  const cuerpo = { code: e.code || "INTERNAL", message: e.message, details: e.details ?? null };
+  res.writeHead(status, { "Content-Type": "application/problem+json" });
+  res.end(JSON.stringify(cuerpo));
+};
+const ok = (res, datos, status = 200) => { res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(datos)); };
+const publico = (p) => { const { _ev, _seq, _stale, _activo, _cancelar, _subs, _renders, _fallo, _minutos_atras, ...r } = p; return r; };
+const get = (id) => { const p = proyectos.get(id); if (!p) throw new HttpError(404, "NOT_FOUND", "proyecto no encontrado"); return p; };
+const beat = (p, id) => { const b = p.beats.find((x) => x.id === id); if (!b) throw new HttpError(404, "NOT_FOUND", "nodo no encontrado"); return b; };
+const tocar = (p) => { p.version += 1; p.actualizado_en = ahora(); };
+
+function emitir(p, tipo, datos = {}) {
+  const ev = { seq: ++p._seq, project_id: p.id, ts: ahora(), job_id: p._activo?.id ?? null, type: tipo, ...datos };
+  p._ev.push(ev);
+  for (const s of p._subs) escribirEvento(s, ev);
+  return ev;
+}
+const escribirEvento = (res, ev) => res.write(`id: ${ev.seq}\nevent: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
+
+function cambiarEstado(p, a) { const de = p.estado; p.estado = a; emitir(p, "state_changed", { from: de, to: a }); tocar(p); }
+
+// ---------------- pipeline simulado ----------------
+const BEATS_PLANTILLA = () => json("proyecto-video.json").beats;
+
+function lanzar(p, stage, fn, { esperaEstado = true } = {}) {
+  if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso en el proyecto");
+  if (esperaEstado && stage && !REQ[stage].includes(p.estado)) throw new HttpError(409, "INVALID_TRANSITION", `transición no permitida desde ${p.estado}`);
+  const job = { id: randomUUID(), project_id: p.id, stage, status: "queued", percent: 0, message: "", result: null, error: null, creado_en: ahora(), iniciado_en: null, terminado_en: null };
+  trabajos.set(job.id, job);
+  p._activo = job; p._cancelar = false; p._fallo = null;
+  setTimeout(async () => {
+    job.status = "running"; job.iniciado_en = ahora();
+    try { await fn(job); if (job.status === "running") job.status = "succeeded"; }
+    catch (e) {
+      if (e === "CANCELADO") { job.status = "canceled"; emitir(p, "stage_canceled", { stage: job.stage ?? "script" }); }
+      else { job.status = "failed"; job.error = { code: e.code || "INTERNAL", message: e.message || String(e) }; p._fallo = { etapa: job.stage, ...job.error }; emitir(p, "stage_failed", { stage: job.stage ?? "script", code: job.error.code, message: job.error.message }); }
+    }
+    job.terminado_en = ahora(); p._activo = null; tocar(p);
+  }, 20);
+  emitir(p, "stage_queued", { stage: stage ?? "script" });
+  return job;
+}
+
+async function ciclo(p, job, stage, total, mensaje, trabajo, ms = 650) {
+  emitir(p, "stage_started", { stage });
+  for (let i = 1; i <= total; i++) {
+    if (p._cancelar) throw "CANCELADO";
+    if (/falla/i.test(p.nombre) && i === 2 && stage === "voice") throw Object.assign(new Error("ffmpeg no encontrado"), { code: "TOOL_MISSING" });
+    const bid = p.beats[i - 1]?.id ?? null;
+    const percent = (100 * (i - 1)) / total;
+    job.percent = percent; job.message = mensaje(i);
+    emitir(p, "progress", { stage, step: i, total, percent, message: mensaje(i), beat_id: stage === "script" || stage === "segment" || stage === "assemble" ? null : bid, tok_s: stage === "script" ? 18.5 : null });
+    await paso(ms);
+    trabajo?.(i);
+  }
+  job.percent = 100;
+}
+
+const ETAPA_IMPL = {
+  async script(p, job) {
+    const n = p.guion.versiones.length + 1;
+    await ciclo(p, job, "script", 3, (i) => ["escribiendo el guion", "evaluando con el crítico", "reescribiendo según los comentarios"][i - 1], null, 800);
+    const textos = json("proyecto-guion.json").guion.versiones.map((v) => v.texto);
+    const score = [6.3, 7.5, 8.4][Math.min(n - 1, 2)];
+    const texto = textos[Math.min(n - 1, 1)] || textos[0];
+    p.guion.versiones.push({ version: n, texto, feedback: { score, comentarios: score >= p.ajustes.umbral_aprobacion_guion ? "Buen ritmo y cierre claro." : "Falta un ejemplo cotidiano y el cierre es abrupto.", aprobado: score >= p.ajustes.umbral_aprobacion_guion }, creado_en: ahora() });
+    emitir(p, "script_version", { version: n, score });
+    if (p.estado !== "GUION_GENERADO") cambiarEstado(p, "GUION_GENERADO");
+    emitir(p, "stage_completed", { stage: "script" });
+  },
+  async segment(p, job) {
+    const plantilla = BEATS_PLANTILLA().slice(0, Math.max(3, Math.min(8, p.ajustes.nodos_objetivo)));
+    await ciclo(p, job, "segment", 3, (i) => ["leyendo el guion", "proponiendo momentos clave", "validando cobertura"][i - 1], null, 600);
+    p.beats = plantilla.map((b) => ({ ...b, audio: null, escena: null }));
+    p.personajes = json("proyecto-video.json").personajes;
+    p.siguiente_beat = p.beats.length + 1;
+    cambiarEstado(p, "SEGMENTADO");
+    emitir(p, "stage_completed", { stage: "segment" });
+  },
+  async voice(p, job) {
+    const dur = (b, i) => +(b.duracion_estimada_seg + ((i * 3) % 4) / 10).toFixed(1);
+    await ciclo(p, job, "voice", p.beats.length, (i) => `voz del momento ${p.beats[i - 1].id}`, (i) => {
+      const b = p.beats[i - 1]; const d = dur(b, i);
+      b.audio = { ruta: `audio/${b.id}.wav`, duracion_real_seg: d, sha256: sha("a" + b.id + Date.now()), input_hash: sha(b.texto_narracion).slice(0, 16), palabras: [] };
+      p._stale.audio.delete(b.id);
+      if (i === 3) emitir(p, "warning", { stage: "voice", code: "duration_drift", message: `${b.id}: la voz dura ${d} s y se esperaban ${b.duracion_estimada_seg} s` });
+    }, 500);
+    cambiarEstado(p, "AUDIO_LISTO");
+    emitir(p, "stage_completed", { stage: "voice" });
+  },
+  async scenes(p, job) {
+    await ciclo(p, job, "scenes", p.beats.length, (i) => `escena ${p.beats[i - 1].id}: capturando PNG`, (i) => {
+      const b = p.beats[i - 1]; const plantilla = BEATS_PLANTILLA()[(i - 1) % 8];
+      b.escena = { ...plantilla.escena, spec: { ...plantilla.escena.spec, scene_id: "s" + b.id.slice(1), beat_id: b.id }, spec_hash: sha(b.id + b.texto_narracion).slice(0, 16), png: { ...plantilla.escena.png, ruta: `png/${b.id}.png`, sha256: sha("p" + b.id + Date.now()) } };
+      p._stale.escena.delete(b.id);
+      emitir(p, b.escena.estado === "respaldo" ? "scene_fallback" : "scene_ready", b.escena.estado === "respaldo" ? { beat_id: b.id, reason: "3 intentos sin pasar la validación" } : { beat_id: b.id, spec_hash: b.escena.spec_hash, origin: b.escena.origen, attempts: b.escena.intentos });
+    }, 450);
+    cambiarEstado(p, "IMAGENES_LISTAS");
+    emitir(p, "stage_completed", { stage: "scenes" });
+  },
+  async assemble(p, job) {
+    await ciclo(p, job, "assemble", 4, (i) => ["preparando clips", "uniendo voz y escenas", "quemando subtítulos", "codificando MP4"][i - 1], null, 700);
+    const n = p._renders.length + 1;
+    p._renders.push({ nombre: `video_v${n}.mp4`, bytes: 200000 + n * 30000, creado_en: ahora() });
+    p._stale.audio.clear(); p._stale.escena.clear();
+    cambiarEstado(p, "ENSAMBLADO");
+    emitir(p, "stage_completed", { stage: "assemble" });
+  },
+};
+
+async function correrTodo(p, job, forzar) {
+  if (p.estado === "BORRADOR") await ETAPA_IMPL.script(p, job);
+  if (p.estado === "GUION_GENERADO") {
+    const v = p.guion.versiones.at(-1);
+    if (v.feedback.score < p.ajustes.umbral_aprobacion_guion && !forzar) { return; }
+    aprobar(p, v.version);
+  }
+  for (const [e, desde] of [["segment", "GUION_APROBADO"], ["voice", "SEGMENTADO"], ["scenes", "AUDIO_LISTO"], ["assemble", "IMAGENES_LISTAS"]]) {
+    if (p.estado === desde) await ETAPA_IMPL[e](p, job);
+  }
+}
+
+function aprobar(p, version) {
+  if (p.estado !== "GUION_GENERADO") throw new HttpError(409, "INVALID_TRANSITION", "transición no permitida");
+  if (!p.guion.versiones.some((v) => v.version === version)) throw new HttpError(400, "SCHEMA_INVALID", "versión inexistente");
+  p.guion.aprobado_por_usuario = true; p.guion.version_aprobada = version;
+  cambiarEstado(p, "GUION_APROBADO");
+}
+
+function regenerarNodo(p, b, que) {
+  const job = lanzar(p, null, async (j) => {
+    emitir(p, "stage_started", { stage: que === "audio" ? "voice" : "scenes" });
+    for (let i = 1; i <= 2; i++) {
+      if (p._cancelar) throw "CANCELADO";
+      emitir(p, "progress", { stage: que === "audio" ? "voice" : "scenes", step: i, total: 2, percent: (100 * (i - 1)) / 2, message: `${que === "audio" ? "voz" : "escena"} ${b.id}: ${i === 1 ? "generando" : "capturando"}`, beat_id: b.id, tok_s: null });
+      await paso(700);
+    }
+    if (que === "audio") { b.audio = { ...(b.audio || {}), ruta: `audio/${b.id}.wav`, duracion_real_seg: b.duracion_estimada_seg, sha256: sha(b.id + Date.now()), input_hash: sha(b.texto_narracion).slice(0, 16), palabras: [] }; p._stale.audio.delete(b.id); }
+    else {
+      const base = b.escena || BEATS_PLANTILLA()[0].escena;
+      b.escena = { ...base, spec_hash: sha(b.id + Date.now()).slice(0, 16), intentos: (base.intentos || 0) + 1, estado: "capturada", png: { ...base.png, ruta: `png/${b.id}.png`, sha256: sha("p" + b.id + Date.now()) } };
+      p._stale.escena.delete(b.id);
+      emitir(p, "scene_ready", { beat_id: b.id, spec_hash: b.escena.spec_hash, origin: "llm", attempts: b.escena.intentos });
+    }
+    emitir(p, "stage_completed", { stage: que === "audio" ? "voice" : "scenes" });
+  }, { esperaEstado: false });
+  return job;
+}
+
+// ---------------- vistas derivadas ----------------
+function estadoPipeline(p) {
+  const idx = ORDEN.indexOf(p.estado);
+  const hecha = { script: idx >= 2, segment: idx >= 3, voice: idx >= 4, scenes: idx >= 5, assemble: idx >= 6 };
+  const act = p._activo;
+  let primeraPendiente = true;
+  const etapas = ETAPAS.map((e) => {
+    const obsoleta = (e === "voice" && p._stale.audio.size > 0) || (e === "scenes" && p._stale.escena.size > 0) || (e === "assemble" && p.estado === "EDITADO");
+    let estado;
+    if (act && act.stage === e) estado = "en_curso";
+    else if (p._fallo && p._fallo.etapa === e) estado = "fallida";
+    else if (hecha[e] || (e === "script" && idx >= 1)) estado = "hecha";
+    else { estado = primeraPendiente ? "pendiente" : "bloqueada"; }
+    if (estado !== "hecha" && !(act && act.stage === e)) primeraPendiente = false;
+    const r = { etapa: e, estado, obsoleta };
+    if (e === "segment" && p.beats.length) r.detalle = `${p.beats.length} nodos`;
+    if (e === "script" && p.guion.versiones.length) { const v = p.guion.versiones.at(-1); r.detalle = `v${v.version} · score ${v.feedback.score}`; }
+    if (estado === "en_curso") { const u = [...p._ev].reverse().find((x) => x.type === "progress"); if (u) r.progreso = { paso: u.step, total: u.total }; }
+    if (estado === "fallida") r.detalle = p._fallo.message;
+    return r;
+  });
+  const sig = [];
+  if (act) sig.push("Espera a que termine el trabajo en curso");
+  else if (p.estado === "BORRADOR") sig.push("Genera el guion");
+  else if (p.estado === "GUION_GENERADO") sig.push("Revisa el guion y apruébalo");
+  else if (p.estado === "GUION_APROBADO") sig.push("Segmenta el guion en momentos clave");
+  else if (p.estado === "SEGMENTADO") sig.push("Genera la voz");
+  else if (p.estado === "AUDIO_LISTO") sig.push("Genera las escenas");
+  else if (p.estado === "IMAGENES_LISTAS") sig.push("Renderiza el video");
+  return {
+    estado: p.estado, version: p.version, etapas,
+    nodos: p.beats.map((b) => ({ id: b.id, audio: !b.audio ? "pendiente" : p._stale.audio.has(b.id) ? "obsoleta" : "lista", escena: b.escena ? b.escena.estado : "pendiente", obsoleto: p._stale.audio.has(b.id) || p._stale.escena.has(b.id), errores: b.escena?.informe?.errors?.length ?? 0 })),
+    job_activo: act ? { id: act.id, etapa: act.stage ?? "script", iniciado_en: act.iniciado_en ?? act.creado_en } : null,
+    siguientes_pasos: sig,
+  };
+}
+
+function validarSpec(spec, completo) {
+  const errors = []; const warnings = []; const fixes = [];
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) errors.push({ code: "schema", path: "", message: "la spec debe ser un objeto JSON", hint: "envía un objeto con template y title", fix: null });
+  else {
+    if (!TEMPLATES.includes(spec.template)) errors.push({ code: "schema", path: "/template", message: `plantilla desconocida: ${spec.template}`, hint: `usa una de: ${TEMPLATES.join(", ")}`, fix: { path: "/template", value: "title-infographic" } });
+    const t = spec.title?.text;
+    if (typeof t !== "string" || !t) errors.push({ code: "schema", path: "/title/text", message: "falta el título", hint: "title.text es obligatorio", fix: null });
+    else {
+      const w = t.trim().split(/\s+/).length;
+      if (t.length > 64 || w > 7) { const corto = t.trim().split(/\s+/).slice(0, 5).join(" "); errors.push({ code: "text_overflow", path: "/title/text", message: `título de ${w} palabras (máx. 7)`, hint: "title.text a <= 5 palabras", fix: { path: "/title/text", value: corto } }); }
+      else if (w > 5) warnings.push({ code: "unreadable_at_576", path: "/title/text", message: "un título de más de 5 palabras se lee mal en miniatura", hint: "acórtalo", fix: null });
+    }
+    if (Array.isArray(spec.cast) && spec.cast.length > 2) errors.push({ code: "too_many_cast", path: "/cast", message: "máximo 2 personajes", hint: "cast <= 2", fix: null });
+  }
+  return { ok: errors.length === 0, errors, warnings, metrics: completo ? { captured: errors.length === 0 } : {}, auto_fixes: fixes };
+}
+
+// ---------------- PNG / WAV generados ----------------
+const crcTabla = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTabla[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function chunk(tipo, datos) { const l = Buffer.alloc(4); l.writeUInt32BE(datos.length); const td = Buffer.concat([Buffer.from(tipo), datos]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([l, td, c]); }
+function png(w, h, pintar) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  const px = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = c[0]; raw[o + 1] = c[1]; raw[o + 2] = c[2]; };
+  pintar({ px, w, h, rect(x0, y0, x1, y1, c) { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px(x, y, c); }, disco(cx, cy, r, c) { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) px(x, y, c); } });
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+const cachePng = new Map();
+function pngEscena(idNodo, hash) {
+  const clave = idNodo + hash; if (cachePng.has(clave)) return cachePng.get(clave);
+  const n = parseInt(idNodo.replace(/\D/g, ""), 10) || 1;
+  const fondo = n % 2 ? [74, 28, 40] : [30, 32, 38];
+  const buf = png(270, 480, ({ w, h, rect, disco }) => {
+    rect(0, 0, w, h, fondo);
+    rect(24, 40, w - 24, 52, [248, 246, 239]); rect(24, 64, w - 24 - (n * 17) % 90, 74, [248, 246, 239]);
+    disco(90, 250, 26, [248, 246, 239]); rect(86, 276, 94, 360, [248, 246, 239]); rect(54, 300, 126, 306, [248, 246, 239]);
+    rect(86, 360, 70, 360 + 2, [248, 246, 239]);
+    if (n % 3 !== 0) { disco(190, 290, 16, [201, 204, 212]); rect(187, 306, 194, 360, [201, 204, 212]); }
+    rect(24, 420, 24 + 20 * (1 + (n % 5)), 428, [201, 204, 212]);
+  });
+  cachePng.set(clave, buf); return buf;
+}
+function wav(seg) {
+  const sr = 8000, n = Math.round(sr * seg), b = Buffer.alloc(44 + n);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40); b.fill(128, 44);
+  return b;
+}
+let muestraMp4 = null;
+function mp4() {
+  if (muestraMp4 !== null) return muestraMp4;
+  const out = join(tmpdir(), "ferimenty-mock-muestra.mp4");
+  if (!existsSync(out)) spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x1e2026:s=270x480:d=3:r=15", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", out]);
+  muestraMp4 = existsSync(out) ? out : "";
+  return muestraMp4;
+}
+
+// ---------------- HTTP ----------------
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
+
+function estatico(req, res, ruta) {
+  if (ruta === "/") ruta = "/index.html";
+  const rel = normalize(decodeURIComponent(ruta)).replace(/^([/\\])+/, "");
+  const permitido = /^(index\.html|proyecto\.html|editor\.html|css\/|js\/|assets\/)/.test(rel.split(sep).join("/"));
+  const f = join(FRONT, rel);
+  if (!permitido || !f.startsWith(FRONT) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("No encontrado"); }
+  res.writeHead(200, { "Content-Type": MIME[extname(f)] || "application/octet-stream", "Cache-Control": "no-store", "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff" });
+  createReadStream(f).pipe(res);
+}
+
+function enviarRango(req, res, buf, tipo, nombre) {
+  const total = buf.length; const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
+  const cab = { "Content-Type": tipo, "Accept-Ranges": "bytes", "Cache-Control": "no-store", ...(nombre ? { "Content-Disposition": `attachment; filename="${nombre}"` } : {}) };
+  if (m && (m[1] || m[2])) { const ini = m[1] ? +m[1] : total - +m[2]; const fin = m[1] && m[2] ? Math.min(+m[2], total - 1) : total - 1; res.writeHead(206, { ...cab, "Content-Range": `bytes ${ini}-${fin}/${total}`, "Content-Length": fin - ini + 1 }); return res.end(buf.subarray(ini, fin + 1)); }
+  res.writeHead(200, { ...cab, "Content-Length": total }); res.end(buf);
+}
+
+function media(req, res, partes, query) {
+  const [, , id, tipo, archivo] = partes; // ["", "media"?...]
+  const p = get(id); const nombre = decodeURIComponent(archivo || "");
+  if (tipo === "png") { const b = p.beats.find((x) => nombre === x.id + ".png"); if (!b?.escena) throw new HttpError(404, "NOT_FOUND", "sin imagen"); return enviarRango(req, res, pngEscena(b.id, b.escena.png.sha256), "image/png", query.get("descargar") ? nombre : null); }
+  if (tipo === "audio") { const b = p.beats.find((x) => nombre === x.id + ".wav"); if (!b?.audio) throw new HttpError(404, "NOT_FOUND", "sin audio"); return enviarRango(req, res, wav(Math.max(1, b.audio.duracion_real_seg)), "audio/wav"); }
+  if (tipo === "renders") { if (!p._renders.some((r) => r.nombre === nombre)) throw new HttpError(404, "NOT_FOUND", "sin render"); const f = mp4(); if (!f) throw new HttpError(404, "NOT_FOUND", "sin ffmpeg para generar la muestra"); return enviarRango(req, res, readFileSync(f), "video/mp4", query.get("descargar") ? nombre : null); }
+  throw new HttpError(404, "NOT_FOUND", "tipo de medio desconocido");
+}
+
+async function cuerpo(req) { const trozos = []; for await (const t of req) trozos.push(t); if (!trozos.length) return {}; try { return JSON.parse(Buffer.concat(trozos).toString("utf8")); } catch { throw new HttpError(400, "SCHEMA_INVALID", "JSON inválido"); } }
+
+async function api(req, res, url) {
+  const m = req.method; const s = url.pathname.split("/").filter(Boolean); // ["api","proyectos",id,...]
+  const q = url.searchParams;
+  if (s[1] === "salud") return ok(res, json("salud.json"));
+  if (s[1] === "presets-estilo") return ok(res, json("presets-estilo.json"));
+  if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
+  if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));
+  if (s[1] === "voces") return ok(res, json("voces.json"));
+  if (s[1] === "trabajos" && m === "GET") { const j = trabajos.get(s[2]); if (!j) throw new HttpError(404, "NOT_FOUND", "trabajo no encontrado"); return ok(res, j); }
+  if (s[1] !== "proyectos") throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
+
+  if (s.length === 2) {
+    if (m === "GET") return ok(res, [...proyectos.values()].sort((a, b) => b.actualizado_en.localeCompare(a.actualizado_en)).map((p) => ({ id: p.id, nombre: p.nombre, estado: p.estado, actualizado_en: p.actualizado_en })));
+    if (m === "POST") {
+      const c = await cuerpo(req);
+      if (!c.nombre || !String(c.nombre).trim()) throw new HttpError(400, "SCHEMA_INVALID", "falta el nombre", { campo: "nombre" });
+      if (!c.prompt_inicial || String(c.prompt_inicial).length > 2000) throw new HttpError(400, "SCHEMA_INVALID", "idea ausente o demasiado larga", { campo: "prompt_inicial" });
+      const d = Number(c.duracion_objetivo_seg); if (!(d >= 30 && d <= 600)) throw new HttpError(400, "SCHEMA_INVALID", "duración fuera de 30..600 s", { campo: "duracion_objetivo_seg" });
+      const p = { id: randomUUID(), nombre: c.nombre.trim(), prompt_inicial: c.prompt_inicial, duracion_objetivo_seg: d, estado: "BORRADOR", version: 1, ajustes: { ...json("proyecto-borrador.json").ajustes, ...(c.ajustes || {}) }, guion: { versiones: [], aprobado_por_usuario: false, version_aprobada: null }, personajes: [], beats: [], siguiente_beat: 1, creado_en: ahora(), actualizado_en: ahora(), _ev: [], _seq: 0, _stale: { audio: new Set(), escena: new Set() }, _activo: null, _cancelar: false, _subs: new Set(), _renders: [] };
+      proyectos.set(p.id, p); return ok(res, { id: p.id, estado: p.estado }, 201);
+    }
+  }
+  const p = get(s[2]); const sub = s[3];
+  if (!sub) {
+    if (m === "GET") return ok(res, publico(p));
+    if (m === "DELETE") { if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso"); proyectos.delete(p.id); return ok(res, { ok: true }); }
+    if (m === "PATCH") {
+      const c = await cuerpo(req); const im = req.headers["if-match"];
+      if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");
+      if (im && Number(im) !== p.version) throw new HttpError(409, "CONFLICT", "versión desactualizada", { expected: Number(im), actual: p.version });
+      for (const k of ["nombre", "prompt_inicial", "duracion_objetivo_seg"]) if (c[k] !== undefined) p[k] = c[k];
+      if (c.ajustes) p.ajustes = { ...p.ajustes, ...c.ajustes };
+      tocar(p); return ok(res, publico(p));
+    }
+  }
+  if (sub === "estado" && m === "GET") return ok(res, estadoPipeline(p));
+  if (sub === "eventos" && m === "GET") {
+    if (sseApagado) throw new HttpError(503, "EXTERNAL", "SSE desactivado por el mock");
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    const ult = Number(req.headers["last-event-id"] || 0);
+    res.write(": conectado\n\n"); p._ev.filter((e) => e.seq > ult).forEach((e) => escribirEvento(res, e));
+    p._subs.add(res); const hb = setInterval(() => res.write(": heartbeat\n\n"), 15000);
+    req.on("close", () => { clearInterval(hb); p._subs.delete(res); });
+    return;
+  }
+  if (sub === "progreso" && m === "GET") {
+    const d = Number(q.get("despues") || 0); const ev = p._ev.filter((e) => e.seq > d);
+    const ult = [...p._ev].reverse().find((e) => e.type === "progress");
+    return ok(res, { corriendo: !!p._activo, eventos: ev, error: p._fallo?.message ?? null, porcentaje: p._activo ? ult?.percent ?? 0 : null });
+  }
+  if (sub === "renders" && m === "GET") return ok(res, [...p._renders].reverse().map((r) => ({ nombre: r.nombre, url: `/media/proyectos/${p.id}/renders/${r.nombre}`, bytes: r.bytes, creado_en: r.creado_en })));
+  if (sub === "etapas" && m === "POST") {
+    const etapa = RUTA[s[4]]; if (!etapa) throw new HttpError(404, "NOT_FOUND", "etapa desconocida");
+    const job = lanzar(p, etapa, (j) => ETAPA_IMPL[etapa](p, j));
+    return ok(res, { lanzado: true, job_id: job.id }, 202);
+  }
+  if (sub === "correr-automatico" && m === "POST") {
+    const c = await cuerpo(req);
+    if (p.estado !== "BORRADOR" && p.estado !== "GUION_GENERADO" && ORDEN.indexOf(p.estado) >= 6) throw new HttpError(409, "INVALID_TRANSITION", "ya está listo");
+    const job = lanzar(p, null, (j) => correrTodo(p, j, !!c.force_approve), { esperaEstado: false });
+    return ok(res, { lanzado: true, job_id: job.id }, 202);
+  }
+  if (sub === "cancelar" && m === "POST") { p._cancelar = true; return ok(res, { ok: true }); }
+  if (sub === "guion" && s[4] === "aprobar" && m === "POST") { const c = await cuerpo(req); aprobar(p, c.version); return ok(res, { estado: p.estado }); }
+  if (sub === "reabrir" && m === "POST") {
+    const c = await cuerpo(req); const destino = { script: "GUION_GENERADO", segment: "GUION_APROBADO", voice: "SEGMENTADO", scenes: "AUDIO_LISTO" }[c.desde];
+    if (!destino) throw new HttpError(400, "SCHEMA_INVALID", "etapa desconocida");
+    if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");
+    const obs = p.beats.map((b) => ({ stage: c.desde === "voice" ? "voice" : "scenes", beat_id: b.id, artifact: c.desde === "voice" ? "audio" : "png" }));
+    if (ORDEN.indexOf(p.estado) > ORDEN.indexOf(destino)) cambiarEstado(p, destino);
+    if (c.desde === "voice") p.beats.forEach((b) => p._stale.audio.add(b.id)); if (c.desde === "scenes") p.beats.forEach((b) => p._stale.escena.add(b.id));
+    if (c.desde === "script") { p.guion.aprobado_por_usuario = false; p.guion.version_aprobada = null; }
+    return ok(res, { obsoletos: obs });
+  }
+  if (sub === "nodos") {
+    if (s.length === 4 && m === "POST") {
+      const c = await cuerpo(req); if (!c.texto_narracion) throw new HttpError(400, "SCHEMA_INVALID", "falta texto_narracion");
+      const id = "b" + String(p.siguiente_beat++).padStart(2, "0");
+      const nb = { id, texto_narracion: c.texto_narracion, concepto: c.concepto || "Nuevo momento", tipo: "solo", emocion: "neutral", fase: "concepto", personajes_presentes: [], duracion_estimada_seg: +(c.texto_narracion.split(/\s+/).length / 2.7).toFixed(1), audio: null, escena: null };
+      const i = c.despues_de ? p.beats.findIndex((b) => b.id === c.despues_de) : -1; p.beats.splice(i < 0 ? p.beats.length : i + 1, 0, nb); tocar(p); return ok(res, { id }, 201);
+    }
+    if (s[4] === "reordenar" && m === "POST") {
+      const c = await cuerpo(req); const a = [...(c.orden || [])].sort().join(), b2 = p.beats.map((b) => b.id).sort().join();
+      if (a !== b2) throw new HttpError(400, "SCHEMA_INVALID", "el orden no es una permutación exacta");
+      p.beats = c.orden.map((id) => beat(p, id)); tocar(p); return ok(res, { ok: true });
+    }
+    const b = beat(p, s[4]);
+    if (s.length === 5 && m === "PATCH") {
+      const c = await cuerpo(req);
+      if (c.texto_narracion !== undefined && c.texto_narracion !== b.texto_narracion) { b.texto_narracion = c.texto_narracion; b.duracion_estimada_seg = +(c.texto_narracion.split(/\s+/).length / 2.7).toFixed(1); if (b.audio) p._stale.audio.add(b.id); if (b.escena) p._stale.escena.add(b.id); emitir(p, "scene_stale", { beat_id: b.id }); }
+      if (c.concepto !== undefined) b.concepto = c.concepto;
+      tocar(p); return ok(res, { ok: true });
+    }
+    if (s.length === 5 && m === "DELETE") { p.beats = p.beats.filter((x) => x.id !== b.id); tocar(p); return ok(res, { ok: true }); }
+    if (s[5] === "regenerar-imagen" && m === "POST") { await cuerpo(req); const j = regenerarNodo(p, b, "imagen"); return ok(res, { lanzado: true, job_id: j.id }, 202); }
+    if (s[5] === "regenerar-audio" && m === "POST") { const j = regenerarNodo(p, b, "audio"); return ok(res, { lanzado: true, job_id: j.id }, 202); }
+  }
+  if (sub === "escenas") {
+    if (s.length === 4 && m === "GET") return ok(res, p.beats.map((b) => ({ scene_id: "s" + b.id.slice(1), beat_id: b.id, estado: b.escena?.estado ?? null, obsoleta: p._stale.escena.has(b.id), spec_hash: b.escena?.spec_hash ?? null, png_hash: b.escena?.png?.sha256 ?? null })));
+    const b = beat(p, s[4]);
+    if (s.length === 5 && m === "GET") return ok(res, b);
+    if (s[5] === "spec" && m === "PUT") {
+      const spec = await cuerpo(req); const rep = validarSpec(spec, q.get("nivel") === "completo");
+      if (!rep.ok) return ok(res, { ok: false, validation: rep, spec_hash: null, auto_fixes_applied: [], png: null });
+      const h = sha(JSON.stringify(spec)).slice(0, 16); let pngArt = b.escena?.png ?? null;
+      b.escena = { spec, spec_hash: h, origen: "manual", intentos: b.escena?.intentos ?? 0, estado: q.get("nivel") === "completo" ? "capturada" : "valida", informe: rep, png: pngArt };
+      if (q.get("nivel") === "completo") { pngArt = { ruta: `png/${b.id}.png`, ancho: 1080, alto: 1920, sha256: sha("p" + h), input_hash: h }; b.escena.png = pngArt; p._stale.escena.delete(b.id); emitir(p, "scene_ready", { beat_id: b.id, spec_hash: h, origin: "manual", attempts: 0 }); }
+      tocar(p); return ok(res, { ok: true, validation: rep, spec_hash: h, auto_fixes_applied: [], png: pngArt });
+    }
+    if (s[5] === "validar" && m === "POST") { const c = await cuerpo(req); return ok(res, validarSpec(b.escena?.spec, c.nivel === "completo")); }
+  }
+  throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  try {
+    if (url.pathname === "/__mock/sse") { sseApagado = url.searchParams.get("off") === "1"; return ok(res, { sseApagado }); }
+    if (url.pathname.startsWith("/api/")) return await api(req, res, url);
+    if (url.pathname.startsWith("/media/proyectos/")) return media(req, res, url.pathname.split("/").slice(1), url.searchParams);
+    if (req.method !== "GET") throw new HttpError(405, "INTERNAL", "método no permitido");
+    return estatico(req, res, url.pathname);
+  } catch (e) { if (!res.headersSent) problema(res, e instanceof HttpError ? e : new HttpError(500, "INTERNAL", String(e.message))); else res.end(); }
+}).listen(PORT, "127.0.0.1", () => console.log(`Mocks de Ferimenty en http://127.0.0.1:${PORT}  (velocidad x${SPEED}${VACIO ? ", sin proyectos" : ""})`));

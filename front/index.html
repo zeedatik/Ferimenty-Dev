@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proyectos · Ferimenty</title>
+  <meta name="description" content="Lista de proyectos de Ferimenty.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/pantallas/proyectos.js"></script>
+</head>
+<body class="">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="container site-header__row">
+      <a class="wordmark" href="/" aria-label="Ferimenty, ir a proyectos">Ferimenty</a>
+      <nav aria-label="Principal"><a class="nav-link" href="/" aria-current="page">Proyectos</a></nav>
+    </div>
+  </header>
+  <main id="contenido" class="container page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Tus proyectos</h1>
+        <p class="text-soft">Cada proyecto convierte una idea en un guion, una voz, escenas en PNG y un video.</p>
+      </div>
+      <button type="button" id="btn-nuevo" class="button">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
+        <span>Nuevo proyecto</span>
+      </button>
+    </div>
+    <div id="aviso-lista"></div>
+    <section aria-labelledby="h-lista" class="section">
+      <h2 id="h-lista" class="section-title">Proyectos</h2>
+      <div id="lista" aria-busy="true"></div>
+    </section>
+    <section aria-labelledby="h-sistema" class="section" id="sistema">
+      <h2 id="h-sistema" class="section-title">Estado del sistema</h2>
+      <div id="salud" aria-busy="true"></div>
+    </section>
+  </main>
+
+  <dialog id="dlg-nuevo" class="dialog dialog--wide" aria-labelledby="dlg-nuevo-titulo">
+    <form id="form-nuevo" class="dialog__body form" novalidate>
+      <h2 id="dlg-nuevo-titulo" class="dialog__title">Nuevo proyecto</h2>
+      <div id="nuevo-errores" tabindex="-1"></div>
+
+      <div class="field">
+        <label for="f-nombre">Nombre</label>
+        <input id="f-nombre" name="nombre" type="text" maxlength="120" required autocomplete="off" aria-describedby="f-nombre-ayuda">
+        <p id="f-nombre-ayuda" class="field__help">Como lo verás en la lista.</p>
+      </div>
+      <div class="field">
+        <label for="f-prompt">Tu idea</label>
+        <textarea id="f-prompt" name="prompt_inicial" rows="4" maxlength="2000" required aria-describedby="f-prompt-ayuda"></textarea>
+        <p id="f-prompt-ayuda" class="field__help"><span id="f-prompt-cuenta">0</span> / 2000 · Cuenta de qué trata el video y a quién va dirigido.</p>
+      </div>
+
+      <fieldset class="field field--inline">
+        <legend>Duración objetivo</legend>
+        <div class="row">
+          <div><label for="f-min">Minutos</label><input id="f-min" type="number" min="0" max="10" value="1" inputmode="numeric"></div>
+          <div><label for="f-seg">Segundos</label><input id="f-seg" type="number" min="0" max="59" value="0" inputmode="numeric"></div>
+        </div>
+        <p class="field__help">Entre 30 s y 10 min.</p>
+      </fieldset>
+
+      <div class="field">
+        <label for="f-estilo">Estilo visual</label>
+        <select id="f-estilo" name="estilo"></select>
+      </div>
+      <fieldset class="field">
+        <legend>Formato</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="aspecto" value="9:16" checked><span>Vertical 9:16</span></label>
+          <label class="choice"><input type="radio" name="aspecto" value="16:9"><span>Horizontal 16:9</span></label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="f-voz">Voz</label>
+        <select id="f-voz" name="voz"></select>
+      </div>
+
+      <fieldset class="field" aria-describedby="tonos-ayuda">
+        <legend>Tono del guion</legend>
+        <p id="tonos-ayuda" class="field__help">Puedes elegir varios.</p>
+        <div id="f-tonos" class="choices choices--stack"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Restricciones del guion</legend>
+        <div id="f-restricciones" class="choices choices--stack"></div>
+      </fieldset>
+      <div class="field">
+        <label for="f-restr-libre">Otras restricciones <span class="text-soft">(opcional)</span></label>
+        <textarea id="f-restr-libre" rows="2" maxlength="500"></textarea>
+      </div>
+      <label class="choice"><input type="checkbox" id="f-subs" checked><span>Incluir subtítulos en el video</span></label>
+
+      <details class="advanced">
+        <summary>Ajustes avanzados</summary>
+        <div class="advanced__body">
+          <div class="field"><label for="f-nodos">Momentos clave aproximados (8 a 60)</label><input id="f-nodos" type="number" min="8" max="60" value="20" inputmode="numeric"></div>
+          <div class="field"><label for="f-umbral">Umbral de aprobación del crítico (5 a 10)</label><input id="f-umbral" type="number" min="5" max="10" step="0.1" value="8" inputmode="decimal"></div>
+          <div class="field"><label for="f-iter">Reescrituras máximas del guion (1 a 15)</label><input id="f-iter" type="number" min="1" max="15" value="5" inputmode="numeric"></div>
+          <div class="field"><label for="f-partes">Partes del video (1 a 10)</label><input id="f-partes" type="number" min="1" max="10" value="1" inputmode="numeric"></div>
+        </div>
+      </details>
+
+      <div class="row dialog__actions">
+        <button type="submit" class="button" id="btn-crear">Crear y abrir</button>
+        <button type="button" class="button button--quiet" id="btn-cancelar-nuevo">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+  <footer class="site-footer">
+    <div class="container site-footer__row">
+      <p class="text-small text-soft">Ferimenty es un producto de Zeedatik.<br>&copy; 2026 Zeedatik. Todos los derechos reservados.</p>
+      <img class="site-footer__logo" src="/assets/logos/Zeedatik-logo-claro.svg" alt="Zeedatik" width="120" height="42">
+    </div>
+  </footer>
+  <div id="anuncios" class="sr-only" role="status" aria-live="polite"></div>
+  <noscript><p class="container">Ferimenty necesita JavaScript para funcionar.</p></noscript>
+</body>
+</html>
