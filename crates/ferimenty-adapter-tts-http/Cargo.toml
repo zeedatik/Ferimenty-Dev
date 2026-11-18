@@ -12,6 +12,7 @@ ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
 async-trait.workspace = true
 reqwest.workspace = true
+serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]

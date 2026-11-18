@@ -6,13 +6,12 @@
 //! - `GET /voices` -> `{"voices":[{"id","nombre","idioma","tipo"}]}`.
 //!
 //! La duración se **mide** en el WAV recibido. Texto vacío: silencio de 1.5 s sin llamar al
-//! sidecar. Sin `serde*` (tabla 1.1): el JSON de salida se escribe a mano y el de `/voices` se
-//! lee con un tokenizador mínimo (si A añade `serde_json` a este adaptador se puede simplificar).
+//! sidecar. El JSON se construye y lee con `serde_json`.
 
 use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError, VoiceInfo, VoiceRef};
 use ferimenty_ports::{SpeechRequest, SpeechResult, SpeechSynthesizer};
-use std::collections::HashMap;
+use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;
 
@@ -60,117 +59,38 @@ fn net(e: reqwest::Error) -> FerimentyError {
     external(e.to_string(), e.is_connect() || e.is_timeout())
 }
 
-/// Escapa una cadena como literal JSON.
-pub fn json_str(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
-
+/// Cuerpo JSON de `POST /synthesize`.
 pub fn request_body(req: &SpeechRequest) -> String {
     let voice = match &req.voice {
-        VoiceRef::Builtin(id) => format!("{{\"kind\":\"builtin\",\"id\":{}}}", json_str(id)),
-        VoiceRef::Sample(p) => format!("{{\"kind\":\"sample\",\"path\":{}}}", json_str(p)),
+        VoiceRef::Builtin(id) => json!({"kind": "builtin", "id": id}),
+        VoiceRef::Sample(p) => json!({"kind": "sample", "path": p}),
     };
-    format!(
-        "{{\"text\":{},\"language\":{},\"voice\":{voice}}}",
-        json_str(&req.text),
-        json_str(&req.language)
-    )
+    json!({"text": req.text, "language": req.language, "voice": voice}).to_string()
 }
 
-enum Tok {
-    Str(String),
-    P(char),
-}
-
-fn tokenize(s: &str) -> Vec<Tok> {
-    let mut out = Vec::new();
-    let mut it = s.chars().peekable();
-    while let Some(c) = it.next() {
-        match c {
-            '"' => {
-                let mut v = String::new();
-                while let Some(c) = it.next() {
-                    match c {
-                        '"' => break,
-                        '\\' => match it.next() {
-                            Some('n') => v.push('\n'),
-                            Some('t') => v.push('\t'),
-                            Some('r') => v.push('\r'),
-                            Some('u') => {
-                                let h: String = (0..4).filter_map(|_| it.next()).collect();
-                                if let Some(ch) =
-                                    u32::from_str_radix(&h, 16).ok().and_then(char::from_u32)
-                                {
-                                    v.push(ch);
-                                }
-                            }
-                            Some(o) => v.push(o),
-                            None => break,
-                        },
-                        c => v.push(c),
-                    }
-                }
-                out.push(Tok::Str(v));
-            }
-            '{' | '}' | '[' | ']' | ':' | ',' => out.push(Tok::P(c)),
-            _ => {}
-        }
-    }
-    out
-}
-
-/// Pares `clave: "valor"` de cada objeto de nivel más interno (`{"voices":[{...}]}` o `[{...}]`).
+/// Voces de `{"voices":[{...}]}` o `[{...}]`; ignora entradas sin `id` y JSON inválido.
 pub fn parse_voices(json: &str) -> Vec<VoiceInfo> {
-    let toks = tokenize(json);
-    let mut objs: Vec<HashMap<String, String>> = Vec::new();
-    let mut stack: Vec<HashMap<String, String>> = Vec::new();
-    let mut i = 0;
-    while i < toks.len() {
-        match &toks[i] {
-            Tok::P('{') => stack.push(HashMap::new()),
-            Tok::P('}') => {
-                if let Some(o) = stack.pop() {
-                    // solo objetos "hoja" (con `id`); el contenedor raíz no tiene `id`
-                    if o.contains_key("id") {
-                        objs.push(o);
-                    }
-                }
-            }
-            Tok::Str(k) => {
-                if let (Some(Tok::P(':')), Some(Tok::Str(v))) = (toks.get(i + 1), toks.get(i + 2))
-                    && let Some(top) = stack.last_mut()
-                {
-                    top.insert(k.clone(), v.clone());
-                    i += 2;
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    objs.into_iter()
-        .map(|o| {
-            let id = o["id"].clone();
-            VoiceInfo {
-                nombre: o.get("nombre").cloned().unwrap_or_else(|| id.clone()),
-                idioma: o.get("idioma").cloned().unwrap_or_default(),
-                tipo: o.get("tipo").cloned().unwrap_or_else(|| "builtin".into()),
+    let Ok(v) = serde_json::from_str::<Value>(json) else {
+        return Vec::new();
+    };
+    let list = match &v {
+        Value::Array(a) => a.as_slice(),
+        Value::Object(o) => o
+            .get("voices")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice),
+        _ => &[],
+    };
+    let field = |o: &Value, k: &str| o.get(k).and_then(Value::as_str).map(str::to_owned);
+    list.iter()
+        .filter_map(|o| {
+            let id = field(o, "id")?;
+            Some(VoiceInfo {
+                nombre: field(o, "nombre").unwrap_or_else(|| id.clone()),
+                idioma: field(o, "idioma").unwrap_or_default(),
+                tipo: field(o, "tipo").unwrap_or_else(|| "builtin".into()),
                 id,
-            }
+            })
         })
         .collect()
 }
@@ -345,11 +265,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn escapes_json() {
-        assert_eq!(json_str("a\"b\\c\n\u{1}é"), "\"a\\\"b\\\\c\\n\\u0001é\"");
-    }
-
-    #[test]
     fn parses_voices_in_both_shapes() {
         let a = r#"{"voices":[{"id":"v1","nombre":"Uno \"x\"","idioma":"es-MX","tipo":"builtin"},{"id":"v2"}]}"#;
         let v = parse_voices(a);
@@ -368,9 +283,10 @@ mod tests {
             language: "es".into(),
             out_wav: "x.wav".into(),
         };
+        let got: Value = serde_json::from_str(&request_body(&r)).unwrap();
         assert_eq!(
-            request_body(&r),
-            r#"{"text":"hola","language":"es","voice":{"kind":"sample","path":"voces/a.wav"}}"#
+            got,
+            json!({"text":"hola","language":"es","voice":{"kind":"sample","path":"voces/a.wav"}})
         );
     }
 }

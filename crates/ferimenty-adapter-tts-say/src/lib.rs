@@ -149,30 +149,6 @@ pub fn write_silence_wav(path: &Path, seconds: f32) -> Result<(), FerimentyError
     write_atomic(path, &b)
 }
 
-/// Directorio temporal propio (el adaptador no puede depender de `tempfile`); se borra al soltarlo.
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new() -> Result<Self, FerimentyError> {
-        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("ferimenty-say-{}-{nanos}-{n}", std::process::id()));
-        std::fs::create_dir_all(&dir).map_err(io)?;
-        Ok(Self(dir))
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), FerimentyError> {
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p).map_err(io)?;
@@ -263,9 +239,12 @@ impl SpeechSynthesizer for SayTts {
         }
         let voice = self.pick_voice(&req.voice, &req.language).await?;
         let timeout = self.cfg.base_timeout + Duration::from_secs((req.text.len() / 12) as u64);
-        let work = TempDir::new()?;
-        let aiff = work.0.join("x.aiff");
-        let wav = work.0.join("x.wav");
+        let work = tempfile::Builder::new()
+            .prefix("ferimenty-say-")
+            .tempdir()
+            .map_err(io)?;
+        let aiff = work.path().join("x.aiff");
+        let wav = work.path().join("x.wav");
 
         let mut say = Command::new(&self.cfg.say)
             .args(["-v", &voice, "-o"])
@@ -350,8 +329,8 @@ mod tests {
 
     #[test]
     fn silence_wav_has_exact_duration() {
-        let d = TempDir::new().unwrap();
-        let p = d.0.join("a/s.wav");
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a/s.wav");
         write_silence_wav(&p, 1.5).unwrap();
         let (dur, rate) = wav_info(&p).unwrap();
         assert!((dur - 1.5).abs() < 1e-3);

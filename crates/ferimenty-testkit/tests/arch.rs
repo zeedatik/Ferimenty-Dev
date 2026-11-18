@@ -97,7 +97,14 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-render-plan", &["serde_json"]),
     (
         "ferimenty-app",
-        &["tokio", "tokio-util", "async-trait", "tracing", "futures"],
+        &[
+            "tokio",
+            "tokio-util",
+            "async-trait",
+            "tracing",
+            "futures",
+            "serde_json",
+        ],
     ),
     (
         "ferimenty-testkit",
@@ -123,16 +130,23 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-adapter-capture-chromium",
-        &["tokio", "image", "serde_json", "tempfile", "async-trait"],
+        &[
+            "tokio",
+            "image",
+            "serde_json",
+            "tempfile",
+            "sha2",
+            "async-trait",
+        ],
     ),
     (
         "ferimenty-adapter-ffmpeg",
         &["tokio", "serde_json", "async-trait"],
     ),
-    ("ferimenty-adapter-tts-say", &["tokio", "async-trait"]),
+    ("ferimenty-adapter-tts-say", &["tokio", "tempfile", "async-trait"]),
     (
         "ferimenty-adapter-tts-http",
-        &["reqwest", "tokio", "async-trait"],
+        &["reqwest", "tokio", "serde_json", "async-trait"],
     ),
     ("ferimenty-adapter-align-proportional", &["async-trait"]),
     (
