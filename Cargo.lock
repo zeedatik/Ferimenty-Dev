@@ -363,8 +363,12 @@ dependencies = [
 name = "ferimenty-adapter-align-proportional"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "ferimenty-domain",
  "ferimenty-ports",
+ "ferimenty-testkit",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -379,9 +383,14 @@ dependencies = [
 name = "ferimenty-adapter-ffmpeg"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "ferimenty-domain",
  "ferimenty-ports",
  "ferimenty-render-plan",
+ "ferimenty-testkit",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

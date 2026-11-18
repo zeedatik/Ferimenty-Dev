@@ -11,3 +11,10 @@ workspace = true
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
 ferimenty-render-plan.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+ferimenty-testkit.workspace = true
+tempfile.workspace = true

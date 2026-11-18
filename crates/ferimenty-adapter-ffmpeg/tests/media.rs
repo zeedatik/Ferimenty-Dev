@@ -1,0 +1,301 @@
+//! Pruebas con ffmpeg real: `FERIMENTY_IT_MEDIA=1 cargo test -p ferimenty-adapter-ffmpeg -- --ignored`.
+
+use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
+use ferimenty_domain::{AlignedWord, Aspect, CameraMove, CancelToken, TransitionKind};
+use ferimenty_ports::{AssembleRequest, ProgressSink, VideoAssembler};
+use ferimenty_render_plan::{BeatInput, CaptionStyle, ClipFx, PlanInput, build_plan};
+use ferimenty_testkit::conformance::{assembler as suite, block_on};
+use std::path::Path;
+use std::process::Command;
+use std::sync::Mutex;
+
+fn enabled() -> bool {
+    std::env::var("FERIMENTY_IT_MEDIA").is_ok_and(|v| v == "1")
+}
+
+fn asm() -> FfmpegAssembler {
+    FfmpegAssembler::new(FfmpegConfig::default()).expect("ffmpeg con libass")
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn conformance_silence() {
+    if enabled() {
+        block_on(async { suite::silence_writes_probeable_wav(&asm()).await });
+    }
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn conformance_assemble() {
+    if enabled() {
+        block_on(async { suite::assemble_writes_mp4_and_reports_duration(&asm()).await });
+    }
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn conformance_cancelled() {
+    if enabled() {
+        block_on(async { suite::assemble_cancelled_returns_cancelled(&asm()).await });
+    }
+}
+
+#[derive(Default)]
+struct Rec(Mutex<Vec<(u32, u32)>>);
+impl ProgressSink for Rec {
+    fn emit(&self, step: u32, total: u32, _m: &str) {
+        self.0.lock().unwrap().push((step, total));
+    }
+}
+
+fn ff(a: &FfmpegAssembler, args: &[&str]) -> String {
+    let o = Command::new(a.ffmpeg_path())
+        .args(["-y", "-hide_banner", "-loglevel", "error"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+fn frame_md5(a: &FfmpegAssembler, mp4: &Path, t: &str) -> String {
+    ff(
+        a,
+        &[
+            "-ss",
+            t,
+            "-i",
+            mp4.to_str().unwrap(),
+            "-frames:v",
+            "1",
+            "-f",
+            "md5",
+            "-",
+        ],
+    )
+}
+
+fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: ClipFx) -> BeatInput {
+    let png = dir.join(format!("s{i}.png"));
+    let colour = ["0x2b6cb0", "0x2f855a", "0x9b2c2c"][i % 3];
+    ff(
+        a,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            &format!("color=c={colour}:s=1080x1920"),
+            "-frames:v",
+            "1",
+            png.to_str().unwrap(),
+        ],
+    );
+    let wav = dir.join(format!("b{i}.wav"));
+    ff(
+        a,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            &format!("sine=f={}:d={dur}:r=24000", 330 + i * 110),
+            "-ac",
+            "1",
+            wav.to_str().unwrap(),
+        ],
+    );
+    let ws: Vec<&str> = text.split_whitespace().collect();
+    let step = dur / ws.len() as f32;
+    BeatInput {
+        beat_id: format!("b{i}"),
+        png,
+        wav,
+        png_sha256: format!("png{i}"),
+        wav_sha256: format!("wav{i}"),
+        audio_duration_s: dur,
+        words: ws
+            .iter()
+            .enumerate()
+            .map(|(k, t)| AlignedWord {
+                texto: (*t).into(),
+                inicio_seg: k as f32 * step,
+                fin_seg: (k + 1) as f32 * step,
+            })
+            .collect(),
+        fx,
+    }
+}
+
+fn input(a: &FfmpegAssembler, dir: &Path, parts: u32, subs: bool) -> (PlanInput, f32) {
+    let durs = [2.04f32, 1.5, 2.7];
+    let fxs = [
+        ClipFx {
+            movement: CameraMove::PushIn,
+            amount: 2,
+            transition: TransitionKind::Cut,
+            focus: (0.5, 0.55),
+        },
+        ClipFx {
+            movement: CameraMove::PanLeft,
+            amount: 1,
+            transition: TransitionKind::Fade,
+            focus: (0.5, 0.5),
+        },
+        ClipFx {
+            movement: CameraMove::None,
+            amount: 1,
+            transition: TransitionKind::Whip,
+            focus: (0.5, 0.5),
+        },
+    ];
+    let texts = [
+        "El hábito dibuja el camino sin que lo notes",
+        "cada día suma",
+        "y al final todo cambia para siempre",
+    ];
+    let beats = (0..3)
+        .map(|i| beat(a, dir, i, durs[i], texts[i], fxs[i]))
+        .collect();
+    (
+        PlanInput {
+            aspect: Aspect::Vertical,
+            fps: 30,
+            beats,
+            incluir_subtitulos: subs,
+            partes_video: parts,
+            caption_style: CaptionStyle::default(),
+            ass_path: dir.join("captions.ass"),
+            fonts_dir: None,
+        },
+        durs.iter().sum(),
+    )
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn three_png_three_wav_to_mp4_with_burned_subtitles() {
+    if !enabled() {
+        return;
+    }
+    block_on(async {
+        let a = asm();
+        let dir = tempfile::tempdir().unwrap();
+        let (inp, sum) = input(&a, dir.path(), 1, true);
+        let built = build_plan(inp);
+        std::fs::write(
+            built.plan.ass_path.as_ref().unwrap(),
+            built.ass.as_ref().unwrap(),
+        )
+        .unwrap();
+        let out = dir.path().join("renders/video_v1.mp4");
+        let rec = Rec::default();
+        let r = a
+            .assemble(
+                AssembleRequest {
+                    plan: built.plan.clone(),
+                    out_mp4: out.clone(),
+                },
+                &rec,
+                &CancelToken::new(),
+            )
+            .await
+            .unwrap();
+
+        let m = a.probe(&out).await.unwrap();
+        println!("probe: {m:?} | esperado {sum}s | reporte {}", r.report);
+        assert!(
+            (m.duration_s - sum).abs() <= 1.0 / 30.0 + 0.02,
+            "{} vs {sum}",
+            m.duration_s
+        );
+        assert!(m.has_video && m.has_audio, "{m:?}");
+        assert_eq!((m.width, m.height), (Some(1080), Some(1920)));
+        assert_eq!(r.report["audio_present"], true);
+        assert!(r.report["subtitle_events"].as_u64().unwrap() >= 15);
+        assert_eq!(rec.0.lock().unwrap().last().copied(), Some((4, 4)));
+
+        // subtítulos quemados: el mismo plan sin .ass da un fotograma distinto
+        let mut plain = built.plan.clone();
+        plain.ass_path = None;
+        let out2 = dir.path().join("plain/video.mp4");
+        a.assemble(
+            AssembleRequest {
+                plan: plain,
+                out_mp4: out2.clone(),
+            },
+            &Rec::default(),
+            &CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_ne!(
+            frame_md5(&a, &out, "0.8"),
+            frame_md5(&a, &out2, "0.8"),
+            "el .ass no se quemó"
+        );
+        assert_eq!(frame_md5(&a, &out2, "0.8"), frame_md5(&a, &out2, "0.8"));
+    });
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn parts_split_and_clip_cache_reuse() {
+    if !enabled() {
+        return;
+    }
+    block_on(async {
+        let a = asm();
+        let dir = tempfile::tempdir().unwrap();
+        let (inp, sum) = input(&a, dir.path(), 2, true);
+        let built = build_plan(inp);
+        std::fs::write(
+            built.plan.ass_path.as_ref().unwrap(),
+            built.ass.as_ref().unwrap(),
+        )
+        .unwrap();
+        let out = dir.path().join("r/video_v2.mp4");
+        let r = a
+            .assemble(
+                AssembleRequest {
+                    plan: built.plan.clone(),
+                    out_mp4: out.clone(),
+                },
+                &Rec::default(),
+                &CancelToken::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.parts.len(), 2);
+        assert!(
+            (r.duration_s - sum).abs() <= 2.0 / 30.0 + 0.04,
+            "{} vs {sum}",
+            r.duration_s
+        );
+        for p in &r.parts {
+            assert!(a.probe(p).await.unwrap().has_audio);
+        }
+        // segunda pasada: los clips salen de la caché (mismas claves)
+        let cached: Vec<_> = std::fs::read_dir(dir.path().join("r/.clips"))
+            .unwrap()
+            .collect();
+        assert_eq!(cached.len(), 3);
+        let t = std::time::Instant::now();
+        a.assemble(
+            AssembleRequest {
+                plan: built.plan,
+                out_mp4: dir.path().join("r/video_v3.mp4"),
+            },
+            &Rec::default(),
+            &CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        println!("segunda pasada (clips en caché): {:?}", t.elapsed());
+        assert_eq!(
+            std::fs::read_dir(dir.path().join("r/.clips"))
+                .unwrap()
+                .count(),
+            3
+        );
+    });
+}
