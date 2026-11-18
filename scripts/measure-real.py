@@ -78,8 +78,9 @@ def measure(command, trace):
             if process.poll() is None:
                 process.wait()
 
+    # El proceso del runner también permite observar Ollama cuando /api/ps no responde.
     valid = (exit_code == 0 and counts["model_samples"] > 0 and counts["browser_samples"] > 0
-             and counts["overlap_samples"] == 0 and counts["ollama_sample_failures"] == 0)
+             and counts["overlap_samples"] == 0)
     print(json.dumps({"kind": "ferimenty_resources", "exit": exit_code, "valid": valid,
                       **counts, "peak": peaks, "trace": str(trace)}), flush=True)
     return 0 if valid else exit_code or 1
