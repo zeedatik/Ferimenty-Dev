@@ -34,7 +34,7 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 
 ## Estado y pendientes
 
-- N8 se verifica con `scripts/ci.sh`, incluida la comparación HTTP y MCP. Consulta aquí su resultado registrado antes de avanzar el historial local.
-- [N10 por CLI](15-verificacion-medios.md#n10-con-ollama-y-voz-real) pasó con Ollama y voz real: 13 escenas, 92.31 % válidas al primer intento, MP4 de 87.4 s y cero solapes muestreados entre el navegador del pipeline y Ollama. Consulta el informe para la comparación de tiempos y las pruebas por MCP.
+- N8 pasó `scripts/ci.sh` con formato, Clippy estricto, pruebas Rust, licencias, arquitectura y el recorrido HTTP/MCP. Los dos transportes coincidieron en el guion, el estado `ENSAMBLADO`, los 20 nodos y el resultado MP4.
+- [N10 por CLI](15-verificacion-medios.md#n10-con-ollama-y-voz-real) pasó con Ollama y voz real: 13 escenas, 92.31 % válidas al primer intento, MP4 de 87.4 s y cero solapes muestreados entre el navegador del pipeline y Ollama. Un cliente Ollama solicitó por MCP el ensamblado de los mismos recursos y obtuvo un segundo MP4 con idéntico SHA-256. Queda pendiente repetir por MCP la autoría real completa.
 - La interfaz de proyecto debe ofrecer la selección entre rápido y razonado desde el flujo normal. El adaptador ya verifica el presupuesto del mismo modelo por separado.
 - Consulta [distribución](distribucion.md) para saber qué falta para entregar Docker en VPS y una aplicación instalable en Mac, y [el plan de construcción](14-plan-construccion-nucleo.md) para los criterios de salida.
