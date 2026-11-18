@@ -84,7 +84,7 @@ ferimenty/
 | `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait` |
 | `ferimenty-adapter-align-proportional` | Salida | `SubtitleAligner` por reparto proporcional a caracteres | `domain`, `ports` | `async-trait` |
 | `ferimenty-adapter-http` | Entrada | API REST, SSE, `/media`, servir `front/` | `domain`, `ports` | `axum`, `tower-http`, `tokio`, `tokio-stream`, `serde`, `serde_json` |
-| `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `schemars`, `tokio`, `serde_json` |
+| `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `axum`, `tokio`, `serde`, `serde_json`, `jsonschema`, `image`, `base64`, `getrandom`, `hex`, `subtle`, `tempfile` |
 | `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTP/MCP, CLI | todos (incl. `testkit` como dependencia normal, para el perfil `fake`) | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
 
 ### 1.2 Reglas de dependencia (comprobables)

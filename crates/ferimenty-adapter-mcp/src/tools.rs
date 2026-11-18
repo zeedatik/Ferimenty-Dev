@@ -1,0 +1,746 @@
+//! Traducción de argumentos MCP a los puertos de entrada y proyección de sus resultados.
+
+use crate::{McpServer, failure, invalid, success};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use ferimenty_domain::*;
+use ferimenty_ports::*;
+use rmcp::model::{CallToolResult, ContentBlock};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use std::io::Cursor;
+use std::path::PathBuf;
+
+#[derive(Deserialize)]
+struct McpBeat {
+    beat_id: Option<BeatId>,
+    narration: String,
+    concept: String,
+    #[serde(rename = "type")]
+    kind: BeatType,
+    emotion: Emotion,
+    phase: Phase,
+    #[serde(default)]
+    characters: Vec<String>,
+}
+
+impl From<McpBeat> for BeatInput {
+    fn from(beat: McpBeat) -> Self {
+        Self {
+            beat_id: beat.beat_id,
+            texto_narracion: beat.narration,
+            concepto: beat.concept,
+            tipo: beat.kind,
+            emocion: beat.emotion,
+            fase: beat.phase,
+            personajes_presentes: beat.characters,
+        }
+    }
+}
+
+fn arg<T: DeserializeOwned>(args: &Value, key: &str) -> Result<T, FerimentyError> {
+    serde_json::from_value(args[key].clone()).map_err(|_| {
+        invalid(
+            "schema",
+            &format!("/{key}"),
+            "Argumento inválido.",
+            "Consulta inputSchema de la herramienta.",
+        )
+    })
+}
+
+pub(crate) fn beat_id(scene: &str) -> Result<BeatId, FerimentyError> {
+    scene
+        .strip_prefix('s')
+        .filter(|s| !s.is_empty() && s.len() <= 10 && s.bytes().all(|b| b.is_ascii_digit()))
+        .map(|s| BeatId::new(format!("b{s}")))
+        .ok_or_else(|| {
+            invalid(
+                "scene_id",
+                "/scene_id",
+                "Identificador de escena inválido.",
+                "Usa el scene_id de list_scenes.",
+            )
+        })
+}
+
+pub(crate) fn scene_uri(id: &ProjectId, beat: &BeatId, resource: &str) -> String {
+    format!(
+        "ferimenty://projects/{id}/scenes/{}/{resource}",
+        beat.scene_id()
+    )
+}
+
+fn check_spec(args: &Value, beat: &BeatId) -> Result<(), FerimentyError> {
+    let spec = &args["spec"];
+    if spec.to_string().len() > 32 * 1024 {
+        return Err(invalid(
+            "spec_limit",
+            "/spec",
+            "La spec supera 32 KiB.",
+            "Simplifica la escena o usa una plantilla.",
+        ));
+    }
+    if spec["scene_id"]
+        .as_str()
+        .is_some_and(|id| id != beat.scene_id())
+    {
+        return Err(invalid(
+            "bad_scene",
+            "/spec/scene_id",
+            "scene_id debe coincidir con la escena solicitada.",
+            "Usa el scene_id de list_scenes en la spec.",
+        ));
+    }
+    Ok(())
+}
+
+fn stage_job(job: JobId) -> Value {
+    json!({"job_id":job, "status":"queued", "next_steps":["Consulta get_job hasta que termine."]})
+}
+
+pub(crate) fn script_view(
+    project: &Project,
+    version: Option<u32>,
+) -> Result<Value, FerimentyError> {
+    let script = &project.guion;
+    let selected = match version {
+        Some(v) => script.versiones.iter().find(|item| item.version == v),
+        None => script.versiones.last(),
+    }
+    .ok_or_else(|| FerimentyError::NotFound("versión de guion".into()))?;
+    let paragraphs: Vec<_> = selected
+        .texto
+        .split("\n\n")
+        .map(|text| json!({"text":text}))
+        .collect();
+    Ok(
+        json!({"script_version": selected.version, "paragraphs": paragraphs,
+        "approved": script.aprobado_por_usuario && script.version_aprobada == Some(selected.version)}),
+    )
+}
+
+pub(crate) fn status_view(status: PipelineStatus) -> Value {
+    use PipelineState::*;
+    let next = if let Some(job) = &status.job_activo {
+        vec![format!(
+            "Consulta get_job con job_id {} y espera que termine.",
+            job.id
+        )]
+    } else {
+        let step = match status.estado {
+            Borrador => "Escribe el guion con write_script o ejecuta run_stage con stage=script.",
+            GuionGenerado => "Lee read_script y solicita revisión humana antes de approve_script.",
+            GuionAprobado => {
+                "Entrega los beats con define_beats o ejecuta run_stage con stage=segment."
+            }
+            Segmentado => {
+                "Lanza generate_voice y espera el trabajo. Usa list_scenes y submit_scene_spec con level=full para preparar los PNG."
+            }
+            AudioListo => {
+                "Consulta list_scenes. Prepara los PNG con submit_scene_spec y level=full o ejecuta run_stage con stage=scenes."
+            }
+            ImagenesListas => "Ejecuta assemble_video y espera el trabajo.",
+            Ensamblado | Editado => {
+                "Revisa el video e invoca export_project para copiar los artefactos."
+            }
+        };
+        vec![step.into()]
+    };
+    let mut body = json!(status);
+    body["next_steps"] = json!(next);
+    body
+}
+
+pub(crate) fn scene_state(beat: &Beat) -> Result<&SceneState, FerimentyError> {
+    beat.escena
+        .as_ref()
+        .ok_or_else(|| FerimentyError::NotFound("escena guardada".into()))
+}
+
+fn captured_png(beat: &Beat) -> Result<&PngArtifact, FerimentyError> {
+    scene_state(beat)?
+        .png
+        .as_ref()
+        .ok_or_else(|| FerimentyError::NotFound("PNG capturado".into()))
+}
+
+impl<T> McpServer<T>
+where
+    T: ProjectService + PipelineService + SceneEditService + CatalogService,
+{
+    pub(crate) async fn run_tool(
+        &self,
+        name: &str,
+        args: &Value,
+    ) -> Result<CallToolResult, FerimentyError> {
+        let project = || arg::<ProjectId>(args, "project_id");
+        let scene = || {
+            args["scene_id"]
+                .as_str()
+                .map(beat_id)
+                .transpose()?
+                .ok_or_else(|| FerimentyError::Internal("falta scene_id validado".into()))
+        };
+        let (body, summary) = match name {
+            "create_project" => (
+                self.create_project(args).await?,
+                "Proyecto creado o recuperado.",
+            ),
+            "list_projects" => {
+                let projects: Vec<_> = self.app.list().await?.into_iter().map(|p| json!({
+                    "project_id": p.id, "title":p.nombre, "state":p.estado, "updated_at":p.actualizado_en,
+                })).collect();
+                (json!({"projects":projects}), "Lista de proyectos.")
+            }
+            "get_project_status" => (
+                status_view(self.app.status(&project()?).await?),
+                "Estado y próximos pasos.",
+            ),
+            "delete_project" => {
+                let id = project()?;
+                let mut requests = self.create_requests.lock().await;
+                self.app.delete(&id).await?;
+                requests.retain(|_, (_, response)| {
+                    response["project_id"].as_str() != Some(id.as_str())
+                });
+                (json!({"ok":true}), "Proyecto eliminado.")
+            }
+            "reopen_from" => {
+                let id = project()?;
+                let marks = self.app.reopen_from(&id, arg(args, "stage")?).await?;
+                let status = status_view(self.app.status(&id).await?);
+                (
+                    json!({"invalidated":marks,"state":status["estado"],"next_steps":status["next_steps"]}),
+                    "Etapa reabierta.",
+                )
+            }
+            "run_stage" => (
+                stage_job(self.app.run_stage(&project()?, arg(args, "stage")?).await?),
+                "Etapa encolada.",
+            ),
+            "run_all" => (
+                stage_job(
+                    self.app
+                        .run_all(
+                            &project()?,
+                            args["force_approve"].as_bool().unwrap_or(false),
+                        )
+                        .await?,
+                ),
+                "Pipeline encolado.",
+            ),
+            "get_job" => {
+                let job = self.app.get_job(&arg(args, "job_id")?).await?;
+                (
+                    json!({"job_id":job.id, "project_id":job.project_id, "status":job.status,
+                    "progress":{"stage":job.stage,"pct":job.percent,"message":job.message},
+                    "result":job.result,"error":job.error}),
+                    "Estado del trabajo.",
+                )
+            }
+            "cancel_job" => {
+                self.app.cancel_job(&arg(args, "job_id")?).await?;
+                (json!({"ok":true}), "Solicitud de cancelación procesada.")
+            }
+            "write_script" => return self.write_script(&project()?, args).await,
+            "read_script" => {
+                let p = self.app.get(&project()?).await?;
+                (
+                    script_view(&p, arg(args, "version")?)?,
+                    "Versión del guion.",
+                )
+            }
+            "approve_script" => {
+                let state = self
+                    .app
+                    .approve_script(&project()?, arg(args, "script_version")?)
+                    .await?;
+                (
+                    json!({"state":state,"next_steps":["Entrega los beats con define_beats."]}),
+                    "Guion aprobado.",
+                )
+            }
+            "define_beats" => {
+                let id = project()?;
+                let beats: Vec<McpBeat> = arg(args, "beats")?;
+                let report = self
+                    .app
+                    .submit_beats(
+                        &id,
+                        beats.into_iter().map(Into::into).collect(),
+                        arg(args, "expected_version")?,
+                    )
+                    .await?;
+                if !report.ok {
+                    return Ok(failure(
+                        json!({"ok":false,"report":report,"errors":report.errors}),
+                        "Corrige los beats indicados.",
+                    ));
+                }
+                (
+                    json!({"ok":true,"report":report,"next_steps":["Usa list_scenes para conocer los scene_id."]}),
+                    "Beats guardados.",
+                )
+            }
+            "list_scene_templates" => (
+                json!({"templates":self.app.templates(args["style_preset"].as_str()).await}),
+                "Plantillas disponibles.",
+            ),
+            "submit_scene_spec" => return self.submit_spec(&project()?, &scene()?, args).await,
+            "validate_scene" => {
+                let report = self
+                    .app
+                    .validate_scene(&project()?, &scene()?, arg(args, "level")?)
+                    .await?;
+                if !report.ok {
+                    return Ok(failure(
+                        json!(report),
+                        "Corrige la escena según los errores de validación.",
+                    ));
+                }
+                (json!(report), "Escena válida.")
+            }
+            "capture_scene_png" => {
+                let id = project()?;
+                let beat = scene()?;
+                let scale = arg::<Option<u32>>(args, "scale")?.unwrap_or(1);
+                let (png, report) = self
+                    .app
+                    .capture_scene_with_report(&id, &beat, scale)
+                    .await?;
+                if !report.ok {
+                    return Ok(failure(
+                        json!(report),
+                        "Corrige la escena antes de capturar.",
+                    ));
+                }
+                (
+                    json!({"ok":true,"png_resource": scene_uri(&id,&beat,if scale==1 { "png" } else { "png/2" }),
+                    "width":png.ancho,"height":png.alto,"sha256":png.sha256,"metrics":report.metrics}),
+                    "PNG capturado.",
+                )
+            }
+            "get_scene_preview" => {
+                let id = project()?;
+                let beat = scene()?;
+                let max_px = arg::<Option<u32>>(args, "max_px")?.unwrap_or(768);
+                return self.preview(&id, &beat, max_px).await;
+            }
+            "regenerate_scene" => {
+                let id = project()?;
+                let beat = scene()?;
+                let mode = match args["mode"].as_str() {
+                    Some("llm") if args.get("spec").is_none() => RegenMode::Llm,
+                    Some("template") if args.get("spec").is_none() => RegenMode::Template,
+                    Some("apply_spec") if args.get("spec").is_some() => {
+                        check_spec(args, &beat)?;
+                        RegenMode::ApplySpec(args["spec"].clone())
+                    }
+                    _ => {
+                        return Err(invalid(
+                            "schema",
+                            "/spec",
+                            "spec es obligatoria para apply_spec y se omite en los otros modos.",
+                            "Elige llm, template o apply_spec con su spec.",
+                        ));
+                    }
+                };
+                (
+                    stage_job(self.app.regenerate_scene(&id, &beat, mode).await?),
+                    "Regeneración encolada.",
+                )
+            }
+            "list_scenes" => {
+                let scenes: Vec<_> = self.app.list_scenes(&project()?).await?.into_iter().map(|s| json!({
+                    "scene_id":s.scene_id,"beat_id":s.beat_id,"status":s.estado,"stale":s.obsoleta,
+                    "spec_hash":s.spec_hash,"png_hash":s.png_hash,
+                })).collect();
+                (json!(scenes), "Lista de escenas.")
+            }
+            "list_voices" => {
+                let voices: Vec<_> = self
+                    .app
+                    .voices()
+                    .await?
+                    .into_iter()
+                    .map(|v| {
+                        json!({
+                            "voice_id":v.id,"name":v.nombre,"language":v.idioma,
+                        })
+                    })
+                    .collect();
+                (json!(voices), "Voces disponibles.")
+            }
+            "generate_voice" => {
+                let id = project()?;
+                if let Some(voice) = args["voice_id"].as_str() {
+                    if !self.app.voices().await?.iter().any(|v| v.id == voice) {
+                        return Err(invalid(
+                            "voice_unknown",
+                            "/voice_id",
+                            "Voz desconocida.",
+                            "Selecciona una voz de list_voices.",
+                        ));
+                    }
+                    let p = self.app.get(&id).await?;
+                    let mut settings = p.ajustes;
+                    let selected = VoiceRef::Builtin(voice.into());
+                    if settings.voz != selected {
+                        settings.voz = selected;
+                        self.save_settings(&id, settings, p.version).await?;
+                    }
+                }
+                (
+                    stage_job(self.app.run_stage(&id, Stage::Voice).await?),
+                    "Síntesis de voz encolada.",
+                )
+            }
+            "assemble_video" => {
+                let id = project()?;
+                if args.get("subtitles").is_some() || args.get("parts").is_some() {
+                    let p = self.app.get(&id).await?;
+                    let mut settings = p.ajustes.clone();
+                    if let Some(subs) = args["subtitles"].as_str() {
+                        settings.incluir_subtitulos = subs == "karaoke";
+                    }
+                    if let Some(parts) = arg(args, "parts")? {
+                        settings.partes_video = parts;
+                    }
+                    if settings != p.ajustes {
+                        self.save_settings(&id, settings, p.version).await?;
+                    }
+                }
+                (
+                    stage_job(self.app.run_stage(&id, Stage::Assemble).await?),
+                    "Ensamblado encolado.",
+                )
+            }
+            "export_project" => {
+                let include = args["include"].as_str().unwrap_or_default();
+                (
+                    json!({"path":self.export_project(&project()?, include).await?}),
+                    "Archivos exportados.",
+                )
+            }
+            _ => {
+                return Err(FerimentyError::Internal(
+                    "herramienta sin implementación".into(),
+                ));
+            }
+        };
+        Ok(success(body, summary))
+    }
+
+    async fn create_project(&self, args: &Value) -> Result<Value, FerimentyError> {
+        let title: String = arg(args, "title")?;
+        let mut settings = ProjectSettings::default();
+        settings.estilo.aspecto = arg(args, "aspect")?;
+        if let Some(style) = args["style_preset"].as_str() {
+            settings.estilo.preset = style.into();
+        }
+        if let Some(language) = args["language"].as_str() {
+            settings.idioma = language.into();
+        }
+        if let Some(tone) = args["tone"].as_str() {
+            settings.tonos_guion.push(tone.into());
+        }
+
+        let request = CreateProject {
+            prompt_inicial: arg::<Option<String>>(args, "topic")?.unwrap_or_else(|| title.clone()),
+            nombre: title,
+            duracion_objetivo_seg: arg(args, "target_seconds")?,
+            ajustes: settings,
+        };
+        let key = args["client_request_id"].as_str();
+        let mut requests = match key {
+            Some(_) => Some(self.create_requests.lock().await),
+            None => None,
+        };
+        if let Some((prior, response)) = requests
+            .as_ref()
+            .and_then(|cache| cache.get(key.unwrap_or_default()))
+        {
+            if prior != &request {
+                return Err(invalid(
+                    "client_request_conflict",
+                    "/client_request_id",
+                    "El identificador ya se usó con otros parámetros.",
+                    "Reenvía los argumentos originales o usa un identificador nuevo.",
+                ));
+            }
+            return Ok(response.clone());
+        }
+        let p = self.app.create(request.clone()).await?;
+        let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,
+            "next_steps":["Lee ferimenty://playbook/e1 y escribe el guion con write_script."]});
+        if let (Some(requests), Some(key)) = (requests.as_mut(), key) {
+            requests.insert(key.into(), (request, response.clone()));
+        }
+        Ok(response)
+    }
+
+    async fn write_script(
+        &self,
+        id: &ProjectId,
+        args: &Value,
+    ) -> Result<CallToolResult, FerimentyError> {
+        let paragraphs: Vec<ScriptParagraph> = arg(args, "paragraphs")?;
+        if paragraphs
+            .iter()
+            .map(|p| p.text.chars().count())
+            .sum::<usize>()
+            > 8000
+        {
+            return Err(invalid(
+                "script_limit",
+                "/paragraphs",
+                "El guion supera 8000 caracteres.",
+                "Recorta la narración.",
+            ));
+        }
+        let report = self
+            .app
+            .submit_script(id, paragraphs, arg(args, "expected_version")?)
+            .await?;
+        let mut body = json!({"ok":report.ok,"script_version":report.script_version,"report":{
+            "words":report.words,"est_seconds":report.est_seconds,"errors":report.errors,"warnings":report.warnings,
+        }});
+        if !report.ok {
+            body["errors"] = json!(report.errors);
+            return Ok(failure(body, "Corrige el guion según el informe."));
+        }
+        body["next_steps"] =
+            json!(["Revisa el guion con el usuario y usa approve_script con script_version."]);
+        Ok(success(body, "Guion guardado."))
+    }
+
+    async fn submit_spec(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        args: &Value,
+    ) -> Result<CallToolResult, FerimentyError> {
+        check_spec(args, beat)?;
+        let level = arg::<Option<ValidateLevel>>(args, "level")?.unwrap_or(ValidateLevel::Schema);
+        let report = self
+            .app
+            .submit_scene_spec_with_level(
+                id,
+                beat,
+                args["spec"].clone(),
+                level,
+                arg(args, "expected_version")?,
+            )
+            .await?;
+        let stage =
+            if level == ValidateLevel::Full && report.validation.metrics.get("dom").is_some() {
+                "full"
+            } else {
+                "schema"
+            };
+        let mut validation = json!(report.validation);
+        validation["stage"] = json!(stage);
+        let mut body = json!({"ok":report.ok,"validation":validation,"spec_hash":report.spec_hash,
+            "auto_fixes_applied":report.auto_fixes_applied});
+        if !report.ok {
+            body["errors"] = validation["errors"].clone();
+            return Ok(failure(body, "Corrige la escena y vuelve a enviarla."));
+        }
+        if report.png.is_some() {
+            body["png_resource"] = json!(scene_uri(id, beat, "png"));
+        } else {
+            body["next_steps"] = json!(["Usa capture_scene_png para preparar el PNG de ensamble."]);
+        }
+        Ok(success(body, "Escena guardada."))
+    }
+
+    async fn save_settings(
+        &self,
+        id: &ProjectId,
+        settings: ProjectSettings,
+        version: u64,
+    ) -> Result<(), FerimentyError> {
+        self.app
+            .update(
+                id,
+                ProjectPatch {
+                    ajustes: Some(settings),
+                    ..Default::default()
+                },
+                Some(version),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub(crate) async fn artifact_path(
+        &self,
+        id: &ProjectId,
+        relative: &str,
+    ) -> Result<PathBuf, FerimentyError> {
+        let path = self.artifacts.resolve(id, relative).await?;
+        let path = tokio::fs::canonicalize(path)
+            .await
+            .map_err(|_| FerimentyError::NotFound("archivo del proyecto".into()))?;
+        let root = tokio::fs::canonicalize(&self.data_dir)
+            .await
+            .map_err(fs_error)?
+            .join("proyectos")
+            .join(id.as_str());
+        if !path.starts_with(root) {
+            return Err(FerimentyError::PathDenied(
+                "artefacto fuera del proyecto".into(),
+            ));
+        }
+        if !tokio::fs::metadata(&path)
+            .await
+            .map_err(fs_error)?
+            .is_file()
+        {
+            return Err(FerimentyError::PathDenied("artefacto no regular".into()));
+        }
+        Ok(path)
+    }
+
+    pub(crate) async fn png_bytes(
+        &self,
+        id: &ProjectId,
+        relative: &str,
+    ) -> Result<Vec<u8>, FerimentyError> {
+        use tokio::io::AsyncReadExt;
+        const MAX_PNG: u64 = 64 * 1024 * 1024;
+        let path = self.artifact_path(id, relative).await?;
+        let file = tokio::fs::File::open(path).await.map_err(fs_error)?;
+        let mut buffer = Vec::new();
+        file.take(MAX_PNG + 1)
+            .read_to_end(&mut buffer)
+            .await
+            .map_err(fs_error)?;
+        if buffer.len() as u64 > MAX_PNG {
+            return Err(FerimentyError::PathDenied(
+                "PNG supera el límite de lectura".into(),
+            ));
+        }
+        Ok(buffer)
+    }
+
+    async fn preview(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        max_px: u32,
+    ) -> Result<CallToolResult, FerimentyError> {
+        let stored = self.app.get_scene(id, beat).await?;
+        let png = captured_png(&stored)?;
+        let bytes = self.png_bytes(id, &png.ruta).await?;
+        let (width, height, png) = tokio::task::spawn_blocking(move || {
+            let mut decoder =
+                image::ImageReader::with_format(Cursor::new(bytes), image::ImageFormat::Png);
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(3840);
+            limits.max_image_height = Some(3840);
+            decoder.limits(limits);
+            let image = decoder
+                .decode()
+                .map_err(|e| FerimentyError::Internal(e.to_string()))?;
+            let thumbnail = image.thumbnail(max_px, max_px);
+            let mut buffer = Cursor::new(Vec::new());
+            thumbnail
+                .write_to(&mut buffer, image::ImageFormat::Png)
+                .map_err(|e| FerimentyError::Internal(e.to_string()))?;
+            Ok::<_, FerimentyError>((
+                thumbnail.width(),
+                thumbnail.height(),
+                STANDARD.encode(buffer.into_inner()),
+            ))
+        })
+        .await
+        .map_err(|e| FerimentyError::Internal(e.to_string()))??;
+        let mut result = success(
+            json!({"width":width,"height":height,"png_resource":scene_uri(id, beat, "png")}),
+            "Vista previa PNG.",
+        );
+        result.content.push(ContentBlock::image(png, "image/png"));
+        Ok(result)
+    }
+
+    async fn export_project(
+        &self,
+        id: &ProjectId,
+        include: &str,
+    ) -> Result<PathBuf, FerimentyError> {
+        let project = self.app.get(id).await?;
+        let mut files = Vec::new();
+        if matches!(include, "png" | "all") {
+            for beat in &project.beats {
+                if let Ok(png) = captured_png(beat) {
+                    let path = self.artifact_path(id, &png.ruta).await?;
+                    files.push((path, format!("{}.png", beat.id.scene_id())));
+                }
+            }
+        }
+        if matches!(include, "mp4" | "all") {
+            for render in self.artifacts.list_renders(id).await? {
+                if safe_filename(&render.nombre, ".mp4") {
+                    let path = self
+                        .artifact_path(id, &format!("renders/{}", render.nombre))
+                        .await?;
+                    files.push((path, render.nombre));
+                }
+            }
+        }
+        if files.is_empty() {
+            return Err(FerimentyError::NotFound("artefactos para exportar".into()));
+        }
+        let data_root = tokio::fs::canonicalize(&self.data_dir)
+            .await
+            .map_err(fs_error)?;
+        let root = data_root.join("exports");
+        tokio::fs::create_dir_all(&root).await.map_err(fs_error)?;
+        if tokio::fs::canonicalize(&root).await.map_err(fs_error)? != root {
+            return Err(FerimentyError::PathDenied(
+                "carpeta de exportación fuera de data".into(),
+            ));
+        }
+        let directory = tempfile::Builder::new()
+            .prefix("proyecto-")
+            .tempdir_in(root)
+            .map_err(fs_error)?;
+        for (source, name) in files {
+            if !safe_filename(&name, ".png") && !safe_filename(&name, ".mp4") {
+                return Err(FerimentyError::PathDenied(
+                    "nombre de artefacto inválido".into(),
+                ));
+            }
+            tokio::fs::copy(source, directory.path().join(name))
+                .await
+                .map_err(fs_error)?;
+        }
+        Ok(directory.keep())
+    }
+
+    pub(crate) async fn latest_video(&self, id: &ProjectId) -> Result<PathBuf, FerimentyError> {
+        let render = self
+            .artifacts
+            .list_renders(id)
+            .await?
+            .into_iter()
+            .find(|r| safe_filename(&r.nombre, ".mp4"))
+            .ok_or_else(|| FerimentyError::NotFound("video ensamblado".into()))?;
+        self.artifact_path(id, &format!("renders/{}", render.nombre))
+            .await
+    }
+}
+
+fn safe_filename(name: &str, extension: &str) -> bool {
+    name.strip_suffix(extension).is_some_and(|stem| {
+        !stem.is_empty()
+            && stem
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+    })
+}
+
+fn fs_error(error: std::io::Error) -> FerimentyError {
+    FerimentyError::Internal(error.to_string())
+}

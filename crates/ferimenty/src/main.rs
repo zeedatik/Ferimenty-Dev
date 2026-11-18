@@ -4,7 +4,9 @@
 use clap::{Parser, Subcommand};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
+use ferimenty_adapter_mcp::{McpServer, serve_stdio};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -31,8 +33,12 @@ enum Command {
     /// Servidor MCP por stdio, para Claude Desktop (N7).
     #[command(alias = "mcp-stdio")]
     Mcp {
-        #[arg(long, default_value = "deploy/profiles/fake.toml")]
-        profile: PathBuf,
+        /// Perfil embebido (fake, media, dev-mac) o archivo de configuración TOML.
+        #[arg(long, default_value = "fake")]
+        profile: String,
+        /// Carpeta de datos (por defecto, la indicada en el perfil).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
     },
     /// Ejecuta el pipeline completo desde la línea de comandos (N3/N8).
     Run {
@@ -77,7 +83,25 @@ async fn main() -> std::process::ExitCode {
             std::process::ExitCode::SUCCESS
         }
         Command::Serve { .. } => not_implemented("serve", "N5"),
-        Command::Mcp { .. } => not_implemented("mcp", "N7"),
+        Command::Mcp { profile, data_dir } => {
+            let built = match load_profile(&profile)
+                .and_then(|config| build(&config, data_dir.as_deref()))
+            {
+                Ok(built) => built,
+                Err(error) => {
+                    eprintln!("ferimenty mcp: {error}");
+                    return std::process::ExitCode::FAILURE;
+                }
+            };
+            let server = McpServer::new(Arc::new(built.app), built.artifacts, built.data_dir);
+            match serve_stdio(server).await {
+                Ok(()) => std::process::ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("ferimenty mcp: {error}");
+                    std::process::ExitCode::FAILURE
+                }
+            }
+        }
         Command::Run {
             profile,
             data_dir,

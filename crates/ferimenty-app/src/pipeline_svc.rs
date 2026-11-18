@@ -46,6 +46,16 @@ impl PipelineService for App {
         Ok(())
     }
 
+    async fn cancel_job(&self, id: &JobId) -> Result<(), FerimentyError> {
+        let job = self.inner.d.jobs.get(id).await?;
+        if let Some(running) = self.inner.running_of(&job.project_id)
+            && running.active.lock().unwrap().id == *id
+        {
+            running.cancel.cancel();
+        }
+        Ok(())
+    }
+
     async fn approve_script(
         &self,
         id: &ProjectId,

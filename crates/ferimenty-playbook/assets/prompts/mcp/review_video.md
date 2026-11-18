@@ -1,0 +1,1 @@
+Lee los recursos del proyecto, el vídeo y E7. Revisa el resultado de assemble_video con get_job. Comprueba duración, pista de voz, cobertura de subtítulos y ausencia de cuadros negros inesperados. Usa list_scenes y get_scene_preview para localizar escenas que necesiten corrección y propón cambios al usuario.

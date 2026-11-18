@@ -1,0 +1,1 @@
+Identifica el beat con list_scenes. Elige una plantilla de list_scene_templates y lee su ficha, E3 y un ejemplo válido. Conserva los identificadores, el estilo y la proporción del proyecto. Envía submit_scene_spec con level=full y revisa get_scene_preview.

@@ -49,7 +49,60 @@ fn need_beats(p: &Project) -> Result<(), FerimentyError> {
     Ok(())
 }
 
+fn add_capture_diagnostics(report: &mut ValidationReport, capture: &CaptureResult) {
+    report.errors.extend(capture.issues.clone());
+    report.ok = report.errors.is_empty();
+    report.metrics = json!({"dom":capture.dom_metrics, "pixels":capture.pixel_metrics});
+}
+
+fn make_png(p: &Project, spec_hash: &str, ruta: String, capture: CaptureResult) -> PngArtifact {
+    PngArtifact {
+        ruta,
+        ancho: capture.width,
+        alto: capture.height,
+        sha256: capture.sha256,
+        input_hash: scene_input_hash(spec_hash, &p.ajustes, COMPILER_VERSION),
+    }
+}
+
+pub(crate) fn scenes_ready(p: &Project) -> bool {
+    !p.beats.is_empty()
+        && p.beats.iter().all(|b| {
+            b.escena.as_ref().is_some_and(|e| e.png.is_some())
+                && !png_is_stale(b, &p.ajustes, COMPILER_VERSION)
+        })
+}
+
+fn promote_complete_scenes(p: &mut Project) -> bool {
+    if p.estado == PipelineState::AudioListo && scenes_ready(p) {
+        p.estado = PipelineState::ImagenesListas;
+        true
+    } else {
+        false
+    }
+}
+
 impl App {
+    async fn emit_scenes_ready(&self, id: &ProjectId) {
+        self.inner
+            .bus
+            .emit(
+                id,
+                None,
+                EventKind::StateChanged {
+                    from: PipelineState::AudioListo,
+                    to: PipelineState::ImagenesListas,
+                },
+            )
+            .await;
+    }
+
+    async fn remove_capture(&self, id: &ProjectId, rel: &str) {
+        if let Ok(path) = self.inner.path(id, rel).await {
+            let _ = tokio::fs::remove_file(path).await;
+        }
+    }
+
     /// Lee, aplica `f`, guarda y emite los eventos que `f` pida. Bloqueado mientras corra un job.
     async fn edit<R>(
         &self,
@@ -132,12 +185,23 @@ impl SceneEditService for App {
         find(&p, beat).cloned()
     }
 
-    /// Valida + autofix. No captura (el trait no lleva `level`): usa `capture_scene` después.
     async fn submit_scene_spec(
         &self,
         id: &ProjectId,
         beat: &BeatId,
         spec: serde_json::Value,
+        expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        self.submit_scene_spec_with_level(id, beat, spec, ValidateLevel::Schema, expected_version)
+            .await
+    }
+
+    async fn submit_scene_spec_with_level(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        spec: serde_json::Value,
+        level: ValidateLevel,
         expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError> {
         let inner = &self.inner;
@@ -204,8 +268,48 @@ impl SceneEditService for App {
             informe: Some(report.clone()),
             png: prev_png,
         });
-        inner.save(&mut p).await?;
-        if had_png {
+        let mut new_png = None;
+        if level == ValidateLevel::Full {
+            let rel = format!("png/{}-{}.png", beat.scene_id(), inner.d.ids.new_id());
+            let cap = self.capture_beat(&p, &p.beats[i], 1, &rel).await;
+            let cap = match cap {
+                Ok(capture) => capture,
+                Err(err) => {
+                    self.remove_capture(id, &rel).await;
+                    return Err(err);
+                }
+            };
+            add_capture_diagnostics(&mut report, &cap);
+            if !report.ok {
+                self.remove_capture(id, &rel).await;
+                return Ok(SceneSubmitReport {
+                    ok: false,
+                    validation: report,
+                    spec_hash: None,
+                    auto_fixes_applied: fixes,
+                    png: None,
+                });
+            }
+            let png = make_png(&p, &sh, rel, cap);
+            let scene = p.beats[i].escena.as_mut().expect("escena recién validada");
+            scene.png = Some(png.clone());
+            scene.informe = Some(report.clone());
+            if scene.estado == SceneStatus::Valida {
+                scene.estado = SceneStatus::Capturada;
+            }
+            new_png = Some(png);
+        }
+        let ready = promote_complete_scenes(&mut p);
+        if let Err(err) = inner.save(&mut p).await {
+            if let Some(png) = &new_png {
+                self.remove_capture(id, &png.ruta).await;
+            }
+            return Err(err);
+        }
+        if ready {
+            self.emit_scenes_ready(id).await;
+        }
+        if had_png && new_png.is_none() {
             inner
                 .bus
                 .emit(
@@ -222,7 +326,7 @@ impl SceneEditService for App {
             validation: report,
             spec_hash: Some(sh),
             auto_fixes_applied: fixes,
-            png: None,
+            png: new_png,
         })
     }
 
@@ -242,11 +346,7 @@ impl SceneEditService for App {
         if level == ValidateLevel::Full && report.ok {
             let rel = format!("tmp/validate_{}.png", b.id.scene_id());
             let cap = self.capture_beat(&p, b, 1, &rel).await?;
-            for i in cap.issues {
-                report.errors.push(i);
-            }
-            report.ok = report.errors.is_empty();
-            report.metrics = json!({ "dom": cap.dom_metrics, "pixels": cap.pixel_metrics });
+            add_capture_diagnostics(&mut report, &cap);
         }
         Ok(report)
     }
@@ -257,6 +357,17 @@ impl SceneEditService for App {
         beat: &BeatId,
         scale: u32,
     ) -> Result<PngArtifact, FerimentyError> {
+        self.capture_scene_with_report(id, beat, scale)
+            .await
+            .map(|(png, _)| png)
+    }
+
+    async fn capture_scene_with_report(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        scale: u32,
+    ) -> Result<(PngArtifact, ValidationReport), FerimentyError> {
         let inner = &self.inner;
         if !(1..=2).contains(&scale) {
             return Err(validation(vec![issue(
@@ -276,18 +387,10 @@ impl SceneEditService for App {
             format!("png/{sid}@{scale}x.png")
         };
         let cap = self.capture_beat(&p, &p.beats[i], scale, &rel).await?;
-        let sh = p.beats[i]
-            .escena
-            .as_ref()
-            .map(|e| e.spec_hash.clone())
-            .unwrap_or_default();
-        let png = PngArtifact {
-            ruta: rel,
-            ancho: cap.width,
-            alto: cap.height,
-            sha256: cap.sha256,
-            input_hash: scene_input_hash(&sh, &p.ajustes, COMPILER_VERSION),
-        };
+        let scene = p.beats[i].escena.as_ref().expect("escena capturada");
+        let mut report = scene.informe.clone().unwrap_or_default();
+        add_capture_diagnostics(&mut report, &cap);
+        let png = make_png(&p, &scene.spec_hash, rel, cap);
         if scale == 1 {
             if let Some(e) = p.beats[i].escena.as_mut() {
                 e.png = Some(png.clone());
@@ -298,9 +401,13 @@ impl SceneEditService for App {
                     e.estado = SceneStatus::Capturada;
                 }
             }
+            let ready = promote_complete_scenes(&mut p);
             inner.save(&mut p).await?;
+            if ready {
+                self.emit_scenes_ready(id).await;
+            }
         }
-        Ok(png)
+        Ok((png, report))
     }
 
     async fn regenerate_scene(

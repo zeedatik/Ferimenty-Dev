@@ -11,3 +11,18 @@ workspace = true
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
 ferimenty-playbook.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-io", "transport-streamable-http-server"] }
+tokio.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+jsonschema.workspace = true
+axum.workspace = true
+image.workspace = true
+hex.workspace = true
+base64 = "0.22.1"
+getrandom = "0.4.3"
+subtle = "2.6.1"
+tempfile.workspace = true
+
+[dev-dependencies]
+tower.workspace = true

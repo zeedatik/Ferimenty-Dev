@@ -166,7 +166,20 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-adapter-mcp",
-        &["rmcp", "schemars", "tokio", "serde_json"],
+        &[
+            "rmcp",
+            "tokio",
+            "serde",
+            "serde_json",
+            "axum",
+            "jsonschema",
+            "image",
+            "hex",
+            "base64",
+            "getrandom",
+            "subtle",
+            "tempfile",
+        ],
     ),
     (
         "ferimenty",
