@@ -1,0 +1,5 @@
+# Notas del adaptador Ollama
+
+- Thinking = budget forcing con el MISMO modelo (nunca instruct de respaldo). Al llegar al tope de razonamiento se corta el stream, se recorta a la última oración/línea completa y se llama a `/api/generate` con `raw:true`, prompt ChatML a mano (`...<|im_start|>assistant\n<think>\n{parcial}\n\n(aviso de tiempo agotado)\n</think>\n\n`) y `format` si hay schema. Verificado con una prueba real: `raw` + `format` funciona con qwen3:4b-thinking-2507 (JSON válido). Sin schema, el primer paso corre sin `format` (inestable con thinking).
+- Contrato: `ChatResponse` no tiene campos para `thinking_truncated` ni tokens de razonamiento. NO se cambió el contrato; se expone `OllamaBackend::chat_detailed` -> `ChatDetail { response, thinking_truncated, thinking_tokens }` (tokens aprox.: 1 fragmento NDJSON = 1 token). El razonamiento (parcial) viaja en `ChatResponse::thinking`. Si `app` quiere esto vía el puerto, A debe ampliar `ChatResponse` (CAMBIO §4.4).
+- Dependencia de dev: `ferimenty-testkit` en `[dev-dependencies]` choca con `arch.rs` (aristas dev); A debe permitirlo.
