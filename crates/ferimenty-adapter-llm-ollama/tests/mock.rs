@@ -233,79 +233,105 @@ async fn thinking_uses_think_model_with_hard_cap_and_returns_reasoning() {
     assert!(!out.truncated);
 }
 
+fn gen_chunk(t: &str) -> Value {
+    json!({"model": "m", "response": t, "done": false})
+}
+
 #[tokio::test]
-async fn thinking_budget_exhausted_retries_with_instruct() {
+async fn thinking_budget_forcing_same_model_with_partial_reasoning() {
+    let schema = json!({"type": "object", "properties": {"score": {"type": "number"}}});
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/api/chat"))
         .and(body_partial_json(
-            json!({"model": "qwen3:4b-thinking-2507-q4_K_M"}),
+            json!({"model": "qwen3:4b-thinking-2507-q4_K_M", "think": true}),
         ))
         .respond_with(ndjson(&[
-            think_chunk("a"),
-            think_chunk("b"),
-            think_chunk("c"),
-            think_chunk("d"),
+            think_chunk("Primero esto. "),
+            think_chunk("Luego aquello. "),
+            think_chunk("Y entonc"),
+            think_chunk("es nunca llega"),
             done("length", 30, 4),
         ]))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/chat"))
-        .and(body_partial_json(
-            json!({"model": "qwen3:4b-instruct-2507-q4_K_M"}),
-        ))
-        .respond_with(ndjson(&[chunk("Plan B."), done("stop", 30, 3)]))
+        .and(path("/api/generate"))
+        .and(body_partial_json(json!({
+            "model": "qwen3:4b-thinking-2507-q4_K_M",
+            "raw": true,
+            "format": schema.clone(),
+            "options": {"num_predict": 256}
+        })))
+        .respond_with(ndjson(&[
+            gen_chunk("{\"score\":"),
+            gen_chunk("8}"),
+            json!({"response": "", "done": true, "done_reason": "stop", "prompt_eval_count": 50, "eval_count": 5}),
+        ]))
         .expect(1)
         .mount(&server)
         .await;
     let mut r = req(LlmRole::Critic);
     r.thinking = Thinking::Budget { max_tokens: 2 };
+    r.json_schema = Some(schema);
     let out = backend(&server, true)
-        .chat(r, &CancelToken::new())
+        .chat_detailed(r, &CancelToken::new())
         .await
         .unwrap();
-    assert_eq!(out.content, "Plan B.");
-    assert_eq!(out.thinking.as_deref(), Some("abc"));
-    assert_eq!(out.tokens_out, 6);
+    assert!(out.thinking_truncated);
+    assert_eq!(out.thinking_tokens, 3);
+    assert_eq!(out.response.content, "{\"score\":8}");
+    // Razonamiento conservado hasta la última oración completa.
+    assert_eq!(
+        out.response.thinking.as_deref(),
+        Some("Primero esto. Luego aquello.")
+    );
+    assert_eq!(out.response.tokens_in, 50);
+    // Nunca se llamó al instruct: todas las peticiones fueron al modelo thinking.
+    let reqs = server.received_requests().await.unwrap();
+    assert_eq!(reqs.len(), 2);
+    let gen_body: Value = serde_json::from_slice(&reqs[1].body).unwrap();
+    assert_eq!(gen_body["model"], "qwen3:4b-thinking-2507-q4_K_M");
+    let prompt = gen_body["prompt"].as_str().unwrap();
+    assert!(prompt.starts_with("<|im_start|>system\nEres un asistente.<|im_end|>\n<|im_start|>user\nHola<|im_end|>\n<|im_start|>assistant\n<think>\nPrimero esto. Luego aquello."));
+    assert!(prompt.ends_with("\n</think>\n\n"));
+    assert_eq!(prompt.matches("<think>").count(), 1);
+    assert_eq!(prompt.matches("</think>").count(), 1);
+    assert!(!prompt.contains("entonc"));
 }
 
 #[tokio::test]
-async fn thinking_with_schema_adds_structuring_pass_with_format() {
-    let schema = json!({"type": "object"});
+async fn thinking_hard_cap_without_answer_also_forces_answer() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/api/chat"))
-        .and(body_partial_json(
-            json!({"model": "qwen3:4b-thinking-2507-q4_K_M"}),
-        ))
         .respond_with(ndjson(&[
-            think_chunk("hmm"),
-            chunk("borrador libre"),
-            done("stop", 10, 5),
+            think_chunk("Idea uno.\nIdea dos a med"),
+            done("length", 9, 1),
         ]))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/chat"))
-        .and(body_partial_json(
-            json!({"model": "qwen3:4b-instruct-2507-q4_K_M", "format": schema.clone()}),
-        ))
-        .respond_with(ndjson(&[chunk("{}"), done("stop", 20, 1)]))
+        .and(path("/api/generate"))
+        .and(body_partial_json(json!({"raw": true})))
+        .respond_with(ndjson(&[
+            gen_chunk("Guion."),
+            json!({"response": "", "done": true, "done_reason": "stop", "eval_count": 2}),
+        ]))
         .expect(1)
         .mount(&server)
         .await;
-    let mut r = req(LlmRole::Critic);
+    let mut r = req(LlmRole::ScriptWriter);
     r.thinking = Thinking::Budget { max_tokens: 100 };
-    r.json_schema = Some(schema);
     let out = backend(&server, true)
-        .chat(r, &CancelToken::new())
+        .chat_detailed(r, &CancelToken::new())
         .await
         .unwrap();
-    assert_eq!(out.content, "{}");
-    assert_eq!((out.tokens_in, out.tokens_out), (30, 6));
+    assert!(out.thinking_truncated);
+    assert_eq!(out.response.content, "Guion.");
+    assert_eq!(out.response.thinking.as_deref(), Some("Idea uno."));
 }
 
 #[tokio::test]
@@ -467,6 +493,53 @@ async fn real_ollama_instruct_smoke() {
         out.content
     );
     let v: Value = serde_json::from_str(out.content.trim()).expect("JSON válido");
+    assert!(v["score"].is_number());
+    b.unload().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requiere Ollama real y el modelo thinking"]
+async fn real_ollama_thinking_budget_forcing() {
+    if std::env::var("FERIMENTY_IT_OLLAMA").as_deref() != Ok("1") {
+        return;
+    }
+    let b = OllamaBackend::new(OllamaConfig::fast().with_thinking()).unwrap();
+    let schema = json!({
+        "type": "object",
+        "properties": {"score": {"type": "number"}, "comentarios": {"type": "string"}, "aprobado": {"type": "boolean"}},
+        "required": ["score", "comentarios", "aprobado"]
+    });
+    let mut r = req(LlmRole::Critic);
+    r.system = "Eres un crítico de guiones. Responde SOLO en JSON.".into();
+    r.user = "Evalúa este guion: Imagina que cada mañana empieza con una decisión pequeña. Esa decisión se repite cientos de veces y dibuja tu camino. Empieza hoy con un solo paso.".into();
+    r.json_schema = Some(schema);
+    r.max_tokens = 300;
+    r.temperature = 0.3;
+    r.thinking = Thinking::Budget { max_tokens: 300 };
+    let t = Instant::now();
+    let out = b.chat_detailed(r, &CancelToken::new()).await.unwrap();
+    let secs = t.elapsed().as_secs_f32();
+    let total = out.response.tokens_out;
+    eprintln!(
+        "REAL-THINK: thinking_truncated={} thinking_tokens~{} tokens_out={total} en {secs:.1}s ({:.1} tok/s incl. carga) truncated={}\nRAZONAMIENTO(fin): ...{}\nCONTENIDO: {}",
+        out.thinking_truncated,
+        out.thinking_tokens,
+        total as f32 / secs,
+        out.response.truncated,
+        out.response
+            .thinking
+            .as_deref()
+            .unwrap_or("")
+            .chars()
+            .rev()
+            .take(200)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect::<String>(),
+        out.response.content
+    );
+    let v: Value = serde_json::from_str(out.response.content.trim()).expect("JSON válido");
     assert!(v["score"].is_number());
     b.unload().await.unwrap();
 }

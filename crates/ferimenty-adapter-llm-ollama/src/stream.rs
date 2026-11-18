@@ -61,6 +61,9 @@ pub(crate) struct Streamed {
     pub tokens_in: u32,
     pub tokens_out: u32,
     pub done_reason: Option<String>,
+    /// El razonamiento se cortó por el tope (sin respuesta todavía).
+    pub thinking_cut: bool,
+    pub thinking_chunks: u32,
 }
 
 impl Streamed {
@@ -125,8 +128,9 @@ pub(crate) async fn read_stream(
                 && chunks_think > b
             {
                 // Razonamiento agotado sin respuesta: se suelta la conexión.
-                out.done_reason = Some("length".into());
-                out.tokens_out = out.tokens_out.max(chunks_think);
+                out.thinking_cut = true;
+                out.thinking_chunks = chunks_think;
+                out.tokens_out = chunks_think;
                 return Ok(out);
             }
         }
@@ -143,6 +147,14 @@ pub(crate) async fn read_stream(
     }
     if !done {
         return Err(external("el stream terminó sin `done`".into(), true));
+    }
+    out.thinking_chunks = chunks_think;
+    // Tope duro alcanzado todavía razonando: tampoco hay respuesta que devolver.
+    if think_budget.is_some()
+        && out.content.trim().is_empty()
+        && out.done_reason.as_deref() == Some("length")
+    {
+        out.thinking_cut = true;
     }
     if out.tokens_out == 0 {
         out.tokens_out = chunks_out + chunks_think;
@@ -171,7 +183,10 @@ fn apply_line(
         out.thinking.push_str(t);
         *chunks_think += 1;
     }
-    if let Some(c) = v["message"]["content"].as_str().filter(|c| !c.is_empty()) {
+    let piece = v["message"]["content"]
+        .as_str()
+        .or_else(|| v["response"].as_str());
+    if let Some(c) = piece.filter(|c| !c.is_empty()) {
         out.content.push_str(c);
         *chunks_out += 1;
         if let Some(s) = sink {
@@ -186,4 +201,14 @@ fn apply_line(
         return Ok(true);
     }
     Ok(false)
+}
+
+/// Recorta el razonamiento a la última oración o línea completa y quita marcas `<think>`.
+pub(crate) fn trim_reasoning(s: &str) -> String {
+    let clean = s.replace("<think>", "").replace("</think>", "");
+    let clean = clean.trim();
+    match clean.rfind(['\n', '.', '!', '?']) {
+        Some(i) => clean[..=i].trim_end().to_string(),
+        None => clean.to_string(),
+    }
 }

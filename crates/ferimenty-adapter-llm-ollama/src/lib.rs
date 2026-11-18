@@ -3,10 +3,13 @@
 //! - `POST /api/chat` con `stream:true` (NDJSON), cancelable: al cancelar se suelta la conexión y
 //!   se devuelve `Cancelled` en menos de ~100 ms aunque el servidor esté en silencio.
 //! - `format` = JSON Schema (salida estructurada) cuando `ChatRequest::json_schema` es `Some`.
-//! - `Thinking::Budget` usa el modelo de razonamiento con `think:true` y un tope duro de tokens. No
-//!   se combina con `format`: el razonamiento escribe texto libre y, si hay esquema, un segundo paso
-//!   con el modelo instruct lo estructura. Si el tope se agota sin respuesta, se reintenta con el
-//!   modelo instruct (el razonamiento parcial se devuelve en `ChatResponse::thinking`).
+//! - `Thinking::Budget` usa SIEMPRE el modelo de razonamiento (budget forcing, sin instruct de
+//!   respaldo): razona con `think:true` hasta el tope de tokens de razonamiento. Si el modelo termina
+//!   antes, flujo normal. Si llega al tope, se corta el stream, se conserva lo razonado (recortado a
+//!   la última oración/línea completa) y se hace una segunda llamada AL MISMO modelo por
+//!   `/api/generate` con `raw:true` y el prompt ChatML a mano, con el razonamiento parcial ya
+//!   inyectado como bloque `<think>...</think>` cerrado; esa llamada usa `format` si hay schema.
+//!   (El primer paso no lleva `format`: combinarlo con thinking es inestable.)
 //! - Tope de tokens (`num_predict`) agotado -> `truncated: true`.
 //! - `unload()` envía `keep_alive: 0` a `/api/generate` para liberar RAM (8 GB).
 
@@ -20,7 +23,7 @@ use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmBackend, LlmRole, Thinking, TokenSink};
 use serde_json::{Value, json};
 use std::sync::Arc;
-use stream::{Streamed, external, or_cancel};
+use stream::{Streamed, external, or_cancel, trim_reasoning};
 
 pub struct OllamaBackend {
     cfg: OllamaConfig,
@@ -37,6 +40,19 @@ struct Call<'a> {
     think: bool,
     /// Tope de tokens de razonamiento (solo con `think`).
     think_budget: Option<u32>,
+    /// `Some` = `/api/generate` con `raw:true` y este prompt ya construido.
+    raw_prompt: Option<&'a str>,
+}
+
+/// Resultado de `chat_detailed`: la respuesta del contrato más el detalle del razonamiento (el
+/// contrato `ChatResponse` no tiene campos para esto; ver NOTAS.md).
+#[derive(Debug, Clone)]
+pub struct ChatDetail {
+    pub response: ChatResponse,
+    /// Se alcanzó el tope de razonamiento y se forzó la respuesta con el razonamiento parcial.
+    pub thinking_truncated: bool,
+    /// Tokens de razonamiento consumidos (aprox.: un fragmento NDJSON = un token).
+    pub thinking_tokens: u32,
 }
 
 impl OllamaBackend {
@@ -65,21 +81,29 @@ impl OllamaBackend {
     }
 
     fn body(&self, c: &Call<'_>) -> Value {
-        let mut b = json!({
-            "model": c.model,
-            "messages": [
-                {"role": "system", "content": c.system},
-                {"role": "user", "content": c.user},
-            ],
-            "stream": true,
-            "keep_alive": self.cfg.keep_alive,
-            "options": {
-                "num_ctx": self.cfg.num_ctx,
-                "num_predict": c.num_predict,
-                "temperature": c.temperature,
-                "top_p": self.cfg.top_p,
-            },
+        let options = json!({
+            "num_ctx": self.cfg.num_ctx,
+            "num_predict": c.num_predict,
+            "temperature": c.temperature,
+            "top_p": self.cfg.top_p,
         });
+        let mut b = if let Some(p) = c.raw_prompt {
+            json!({
+                "model": c.model, "prompt": p, "raw": true, "stream": true,
+                "keep_alive": self.cfg.keep_alive, "options": options,
+            })
+        } else {
+            json!({
+                "model": c.model,
+                "messages": [
+                    {"role": "system", "content": c.system},
+                    {"role": "user", "content": c.user},
+                ],
+                "stream": true,
+                "keep_alive": self.cfg.keep_alive,
+                "options": options,
+            })
+        };
         if c.think {
             b["think"] = json!(true);
         }
@@ -97,7 +121,11 @@ impl OllamaBackend {
     ) -> Result<Streamed, FerimentyError> {
         let send = self
             .http
-            .post(self.url("/api/chat"))
+            .post(self.url(if c.raw_prompt.is_some() {
+                "/api/generate"
+            } else {
+                "/api/chat"
+            }))
             .json(&self.body(c))
             .send();
         let resp = or_cancel(send, cancel, self.cfg.idle_timeout)
@@ -148,7 +176,7 @@ impl OllamaBackend {
         budget: u32,
         thinking_model: &str,
         cancel: &CancelToken,
-    ) -> Result<ChatResponse, FerimentyError> {
+    ) -> Result<ChatDetail, FerimentyError> {
         let budget = budget.min(self.cfg.thinking_budget_tokens);
         let first = self
             .run(
@@ -161,57 +189,85 @@ impl OllamaBackend {
                     num_predict: budget.saturating_add(req.max_tokens),
                     think: true,
                     think_budget: Some(budget),
+                    raw_prompt: None,
                 },
                 req.stream_to.as_ref(),
                 cancel,
             )
             .await?;
-        // Razonamiento agotado sin respuesta: reintento con el instruct (sin thinking).
-        if first.content.trim().is_empty() {
-            let mut r = self.chat_plain(req, cancel).await?;
-            r.tokens_out = r.tokens_out.saturating_add(first.tokens_out);
-            r.tokens_in = r.tokens_in.saturating_add(first.tokens_in);
-            r.thinking = Some(first.thinking).filter(|t| !t.is_empty());
-            return Ok(r);
-        }
         let thinking = Some(first.thinking.clone()).filter(|t| !t.is_empty());
-        let Some(schema) = req.json_schema.as_ref() else {
-            return Ok(ChatResponse {
-                truncated: first.truncated(req.max_tokens.saturating_add(budget)),
-                content: first.content,
-                thinking,
-                tokens_in: first.tokens_in,
-                tokens_out: first.tokens_out,
+        if !first.thinking_cut {
+            // El modelo terminó de razonar antes del tope: flujo normal.
+            return Ok(ChatDetail {
+                thinking_tokens: first.thinking_chunks,
+                thinking_truncated: false,
+                response: ChatResponse {
+                    truncated: first.truncated(req.max_tokens.saturating_add(budget)),
+                    content: first.content,
+                    thinking,
+                    tokens_in: first.tokens_in,
+                    tokens_out: first.tokens_out,
+                },
             });
-        };
-        // Segundo paso: el instruct estructura el borrador libre con `format`.
-        let user = format!(
-            "{}\n\nBORRADOR (texto libre, ya razonado):\n{}\n\nEntrega el resultado final SOLO en el JSON del esquema.",
-            req.user, first.content
+        }
+        // Budget forcing: mismo modelo, razonamiento parcial inyectado como bloque cerrado.
+        let partial = trim_reasoning(&first.thinking);
+        let prompt = format!(
+            "<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n<think>\n{}\n\nTengo el tiempo de razonamiento agotado: debo dar ya la respuesta final con lo razonado.\n</think>\n\n",
+            req.system, req.user, partial
         );
         let second = self
             .run(
                 &Call {
-                    model: self.model_for(req.role),
+                    model: thinking_model,
                     system: &req.system,
-                    user: &user,
-                    schema: Some(schema),
-                    temperature: req.temperature.min(0.4),
+                    user: &req.user,
+                    schema: req.json_schema.as_ref(),
+                    temperature: req.temperature,
                     num_predict: req.max_tokens,
                     think: false,
                     think_budget: None,
+                    raw_prompt: Some(&prompt),
                 },
                 req.stream_to.as_ref(),
                 cancel,
             )
             .await?;
-        Ok(ChatResponse {
-            truncated: second.truncated(req.max_tokens),
-            content: second.content,
-            thinking,
-            tokens_in: first.tokens_in.saturating_add(second.tokens_in),
-            tokens_out: first.tokens_out.saturating_add(second.tokens_out),
+        Ok(ChatDetail {
+            thinking_tokens: first.thinking_chunks,
+            thinking_truncated: true,
+            response: ChatResponse {
+                truncated: second.truncated(req.max_tokens),
+                content: second.content,
+                thinking: Some(partial).filter(|t| !t.is_empty()),
+                tokens_in: first.tokens_in.saturating_add(second.tokens_in),
+                tokens_out: first.tokens_out.saturating_add(second.tokens_out),
+            },
         })
+    }
+
+    /// Como `chat`, más el detalle del razonamiento (`thinking_truncated`, `thinking_tokens`).
+    pub async fn chat_detailed(
+        &self,
+        req: ChatRequest,
+        cancel: &CancelToken,
+    ) -> Result<ChatDetail, FerimentyError> {
+        if cancel.is_cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        match (&req.thinking, &self.cfg.thinking_model) {
+            (Thinking::Budget { max_tokens }, Some(tm)) => {
+                self.chat_thinking(&req, *max_tokens, tm, cancel).await
+            }
+            _ => {
+                let response = self.chat_plain(&req, cancel).await?;
+                Ok(ChatDetail {
+                    response,
+                    thinking_truncated: false,
+                    thinking_tokens: 0,
+                })
+            }
+        }
     }
 
     async fn chat_plain(
@@ -230,6 +286,7 @@ impl OllamaBackend {
                     num_predict: req.max_tokens,
                     think: false,
                     think_budget: None,
+                    raw_prompt: None,
                 },
                 req.stream_to.as_ref(),
                 cancel,
@@ -252,15 +309,7 @@ impl LlmBackend for OllamaBackend {
         req: ChatRequest,
         cancel: &CancelToken,
     ) -> Result<ChatResponse, FerimentyError> {
-        if cancel.is_cancelled() {
-            return Err(FerimentyError::Cancelled);
-        }
-        match (&req.thinking, &self.cfg.thinking_model) {
-            (Thinking::Budget { max_tokens }, Some(tm)) => {
-                self.chat_thinking(&req, *max_tokens, tm, cancel).await
-            }
-            _ => self.chat_plain(&req, cancel).await,
-        }
+        Ok(self.chat_detailed(req, cancel).await?.response)
     }
 
     /// `keep_alive: 0` a cada modelo configurado. Si Ollama no responde no hay nada cargado: `Ok`.
