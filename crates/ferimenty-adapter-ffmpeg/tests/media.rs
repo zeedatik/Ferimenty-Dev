@@ -127,7 +127,7 @@ fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: Cli
 }
 
 fn input(a: &FfmpegAssembler, dir: &Path, parts: u32, subs: bool) -> (PlanInput, f32) {
-    let durs = [2.04f32, 1.5, 2.7];
+    let durs = [2.02f32, 1.5, 2.7];
     let fxs = [
         ClipFx {
             movement: CameraMove::PushIn,
@@ -204,7 +204,7 @@ fn three_png_three_wav_to_mp4_with_burned_subtitles() {
         let m = a.probe(&out).await.unwrap();
         println!("probe: {m:?} | esperado {sum}s | reporte {}", r.report);
         assert!(
-            (m.duration_s - sum).abs() <= 1.0 / 30.0 + 0.02,
+            (m.duration_s - sum).abs() <= 1.0 / 30.0 + f32::EPSILON,
             "{} vs {sum}",
             m.duration_s
         );
@@ -228,6 +228,8 @@ fn three_png_three_wav_to_mp4_with_burned_subtitles() {
         )
         .await
         .unwrap();
+        let plain_duration = a.probe(&out2).await.unwrap().duration_s;
+        assert!((plain_duration - sum).abs() <= 1.0 / 30.0 + f32::EPSILON);
         assert_ne!(
             frame_md5(&a, &out, "0.8"),
             frame_md5(&a, &out2, "0.8"),

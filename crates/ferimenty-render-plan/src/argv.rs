@@ -187,12 +187,14 @@ pub fn subtitles_filter(sf: &SubtitleFilter) -> String {
 /// Une los clips (lista `concat`) y, si hay subtítulos, los quema en UNA sola pasada final
 /// (`-crf 18`, `+faststart`); sin subtítulos solo copia flujos.
 pub fn assemble_argv(list: &Path, subs: Option<&SubtitleFilter>, out: &Path) -> Vec<String> {
+    // Conserva los PTS para que FFmpeg no retrase el video por el preroll del AAC.
     let mut a: Vec<String> = [
         "-y",
         "-hide_banner",
         "-loglevel",
         "error",
         "-nostdin",
+        "-copyts",
         "-f",
         "concat",
         "-safe",
@@ -358,7 +360,7 @@ fade=t=in:st=0:d=0.150,format=yuv420p"
         );
         assert_eq!(
             line(&assemble_argv(&list, None, &out)),
-            "-y -hide_banner -loglevel error -nostdin -f concat -safe 0 -i /w/list.txt -c copy -movflags +faststart /r/video_v1.mp4"
+            "-y -hide_banner -loglevel error -nostdin -copyts -f concat -safe 0 -i /w/list.txt -c copy -movflags +faststart /r/video_v1.mp4"
         );
         let sf = SubtitleFilter {
             ass: "captions.ass".into(),
@@ -366,7 +368,7 @@ fade=t=in:st=0:d=0.150,format=yuv420p"
         };
         assert_eq!(
             line(&assemble_argv(&list, Some(&sf), &out)),
-            "-y -hide_banner -loglevel error -nostdin -f concat -safe 0 -i /w/list.txt \
+            "-y -hide_banner -loglevel error -nostdin -copyts -f concat -safe 0 -i /w/list.txt \
 -vf subtitles=filename=captions.ass:fontsdir=/a b/fonts -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a copy \
 -movflags +faststart /r/video_v1.mp4"
         );
