@@ -454,3 +454,89 @@ fn build() -> Catalog {
     );
     catalog
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EXPECTED: [&str; 24] = [
+        "approve_script",
+        "assemble_video",
+        "cancel_job",
+        "capture_scene_png",
+        "create_project",
+        "define_beats",
+        "delete_project",
+        "export_project",
+        "generate_voice",
+        "get_job",
+        "get_project_status",
+        "get_scene_preview",
+        "list_projects",
+        "list_scene_templates",
+        "list_scenes",
+        "list_voices",
+        "read_script",
+        "regenerate_scene",
+        "reopen_from",
+        "run_all",
+        "run_stage",
+        "submit_scene_spec",
+        "validate_scene",
+        "write_script",
+    ];
+
+    #[test]
+    fn closed_list_of_24_tools() {
+        let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
+        assert_eq!(names, EXPECTED);
+        assert!(check("shell", &json!({})).is_none());
+    }
+
+    #[test]
+    fn every_tool_is_strict_and_annotated() {
+        for tool in tools() {
+            let schema = Value::Object((*tool.input_schema).clone());
+            assert_eq!(schema["additionalProperties"], false, "{}", tool.name);
+            assert_eq!(schema["$schema"], DRAFT, "{}", tool.name);
+            let a = serde_json::to_value(tool.annotations.as_ref().unwrap()).unwrap();
+            for hint in ["readOnlyHint", "destructiveHint", "idempotentHint"] {
+                assert!(a[hint].is_boolean(), "{} sin {hint}", tool.name);
+            }
+            // Un argumento desconocido siempre se rechaza con code=schema y path.
+            let mut args = serde_json::Map::new();
+            args.insert("zzz".into(), json!(1));
+            let err = check(&tool.name, &Value::Object(args))
+                .unwrap()
+                .unwrap_err();
+            assert!(err.iter().all(|e| e.code == "schema"), "{}", tool.name);
+            assert!(err.iter().any(|e| e.path == "/zzz"), "{}", tool.name);
+        }
+    }
+
+    #[test]
+    fn required_arguments_are_reported_with_path() {
+        let err = check("write_script", &json!({})).unwrap().unwrap_err();
+        let paths: Vec<_> = err.iter().map(|e| e.path.as_str()).collect();
+        assert!(paths.contains(&"/project_id") && paths.contains(&"/paragraphs"));
+        assert!(check("list_projects", &json!({})).unwrap().is_ok());
+        assert!(
+            check(
+                "delete_project",
+                &json!({"project_id":"p1","confirm":false})
+            )
+            .unwrap()
+            .is_err()
+        );
+        assert!(
+            check("run_stage", &json!({"project_id":"p1","stage":"voice"}))
+                .unwrap()
+                .is_ok()
+        );
+        assert!(
+            check("run_stage", &json!({"project_id":"p1","stage":"nope"}))
+                .unwrap()
+                .is_err()
+        );
+    }
+}

@@ -253,6 +253,31 @@ async function comparison() {
   };
 }
 
+async function remaining(project_id) {
+  const voices = await call('list_voices');
+  assert((voices.voices ?? voices).length > 0);
+  const templates = await call('list_scene_templates', {});
+  assert(templates.templates.length >= 10);
+  const schemaLevel = await call('validate_scene', { project_id, scene_id: 's01', level: 'schema' });
+  assert.equal(schemaLevel.ok, true);
+  const captured = await call('capture_scene_png', { project_id, scene_id: 's01' });
+  assert(captured.ok && captured.sha256);
+  const regen = await call('regenerate_scene', { project_id, scene_id: 's02', mode: 'template' });
+  await wait(regen.job_id);
+  const stage = await call('run_stage', { project_id, stage: 'assemble' });
+  assert(stage.job_id);
+  await wait(stage.job_id);
+  const cancel = await call('cancel_job', { job_id: stage.job_id });
+  assert.equal(typeof cancel.ok, 'boolean');
+  const reopened = await call('reopen_from', { project_id, stage: 'scenes' });
+  assert(Array.isArray(reopened.invalidated));
+  const refused = await tool('delete_project', { project_id, confirm: false }, true);
+  assert.equal(refused.structuredContent.errors[0].code, 'schema');
+  assert((await call('delete_project', { project_id, confirm: true })).ok);
+  const gone = await tool('get_project_status', { project_id }, true);
+  assert.equal(gone.structuredContent.errors[0].code, 'NOT_FOUND');
+}
+
 try {
   if (options.legacy) {
     const initialized = await rpc('initialize', { protocolVersion: protocol, clientInfo: info, capabilities: {} });
@@ -280,6 +305,7 @@ try {
   const { resources } = await rpc('resources/list');
   assert(resources.some(({ uri }) => uri === 'ferimenty://schemas/scene'));
   const manual_project_id = options['comparison-only'] ? null : await manual();
+  if (manual_project_id) await remaining(manual_project_id);
   const output = await comparison();
   console.log(JSON.stringify({ protocol, tool_count: tools.length, manual_project_id, ...output }));
 } finally {
