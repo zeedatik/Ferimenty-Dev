@@ -1,0 +1,372 @@
+use crate::{
+    HttpState,
+    problem::{Payload, Problem},
+};
+use axum::{
+    Json,
+    extract::{Path, Query, State, rejection::QueryRejection},
+    http::{HeaderMap, StatusCode, header},
+};
+use ferimenty_domain::{
+    Beat, BeatId, BeatType, Emotion, FerimentyError, Job, JobId, Phase, PipelineStatus, Project,
+    ProjectId, ProjectSummary, Stage, ValidationReport,
+};
+use ferimenty_ports::{
+    BeatInput, BeatPatch, CreateProject, HealthReport, ProjectPatch, RegenMode, SceneSubmitReport,
+    SceneSummary, ValidateLevel,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+pub async fn health(State(s): State<HttpState>) -> Json<HealthReport> {
+    Json(s.catalog.health().await)
+}
+
+pub async fn styles(State(s): State<HttpState>) -> Json<Value> {
+    Json(json!({"presets": s.catalog.styles().await}))
+}
+
+pub async fn tones(State(s): State<HttpState>) -> Json<Value> {
+    Json(json!({"tonos": s.catalog.tones().await}))
+}
+
+pub async fn restrictions(State(s): State<HttpState>) -> Json<Value> {
+    Json(json!({"restricciones": s.catalog.restrictions().await}))
+}
+
+pub async fn voices(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
+    Ok(Json(json!({"voces": s.catalog.voices().await?})))
+}
+
+pub async fn list_projects(
+    State(s): State<HttpState>,
+) -> Result<Json<Vec<ProjectSummary>>, Problem> {
+    Ok(Json(s.projects.list().await?))
+}
+
+pub async fn create_project(
+    State(s): State<HttpState>,
+    Payload(request): Payload<CreateProject>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let p = s.projects.create(request).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({"id": p.id, "estado": p.estado})),
+    ))
+}
+
+pub async fn get_project(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Project>, Problem> {
+    Ok(Json(s.projects.get(&id).await?))
+}
+
+pub async fn update_project(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    headers: HeaderMap,
+    Payload(patch): Payload<ProjectPatch>,
+) -> Result<Json<Project>, Problem> {
+    let version = if_match(&headers)?;
+    let p = s
+        .projects
+        .update(&id, patch, version)
+        .await
+        .map_err(|e| Problem::precondition(e, version.is_some()))?;
+    Ok(Json(p))
+}
+
+fn if_match(headers: &HeaderMap) -> Result<Option<u64>, Problem> {
+    headers
+        .get(header::IF_MATCH)
+        .map(|header| {
+            let value = header
+                .to_str()
+                .map_err(|_| Problem::bad_request("If-Match inválido"))?;
+            let value = value
+                .strip_prefix('"')
+                .and_then(|v| v.strip_suffix('"'))
+                .unwrap_or(value);
+            value
+                .parse()
+                .map_err(|_| Problem::bad_request("If-Match debe contener una versión numérica"))
+        })
+        .transpose()
+}
+
+pub async fn delete_project(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Value>, Problem> {
+    s.projects.delete(&id).await?;
+    Ok(ok())
+}
+
+pub async fn project_status(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<PipelineStatus>, Problem> {
+    Ok(Json(s.projects.status(&id).await?))
+}
+
+pub async fn run_stage(
+    State(s): State<HttpState>,
+    Path((id, stage)): Path<(ProjectId, String)>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let stage = match stage.as_str() {
+        "guion" => Stage::Script,
+        "segmentar" => Stage::Segment,
+        "audio" => Stage::Voice,
+        "imagenes" => Stage::Scenes,
+        "ensamblar" => Stage::Assemble,
+        _ => return Err(FerimentyError::NotFound(format!("etapa {stage}")).into()),
+    };
+    Ok(launch(s.pipeline.run_stage(&id, stage).await?))
+}
+
+#[derive(Deserialize)]
+pub struct RunAll {
+    #[serde(default)]
+    force_approve: bool,
+}
+
+pub async fn run_all(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(body): Payload<RunAll>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(launch(s.pipeline.run_all(&id, body.force_approve).await?))
+}
+
+pub async fn cancel(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Value>, Problem> {
+    s.pipeline.cancel(&id).await?;
+    Ok(ok())
+}
+
+#[derive(Deserialize)]
+pub struct Approval {
+    version: u32,
+}
+
+pub async fn approve(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(body): Payload<Approval>,
+) -> Result<Json<Value>, Problem> {
+    let estado = s.pipeline.approve_script(&id, body.version).await?;
+    Ok(Json(json!({"estado": estado})))
+}
+
+#[derive(Deserialize)]
+pub struct Reopen {
+    desde: Stage,
+}
+
+pub async fn reopen(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(body): Payload<Reopen>,
+) -> Result<Json<Value>, Problem> {
+    if body.desde == Stage::Assemble {
+        return Err(Problem::bad_request("No se puede reabrir desde assemble"));
+    }
+    let marks = s.pipeline.reopen_from(&id, body.desde).await?;
+    Ok(Json(json!({"obsoletos": marks})))
+}
+
+#[derive(Deserialize)]
+pub struct AddBeat {
+    texto_narracion: String,
+    concepto: Option<String>,
+    despues_de: Option<BeatId>,
+}
+
+pub async fn add_beat(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(body): Payload<AddBeat>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let beat = s
+        .scenes
+        .add_beat(
+            &id,
+            body.despues_de,
+            BeatInput {
+                beat_id: None,
+                texto_narracion: body.texto_narracion,
+                concepto: body.concepto.unwrap_or_else(|| "Nuevo momento".to_owned()),
+                tipo: BeatType::Solo,
+                emocion: Emotion::Neutral,
+                fase: Phase::Concepto,
+                personajes_presentes: Vec::new(),
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!({"id": beat}))))
+}
+
+pub async fn edit_beat(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<BeatPatch>,
+) -> Result<Json<Beat>, Problem> {
+    Ok(Json(s.scenes.edit_beat(&id, &beat, body).await?))
+}
+
+pub async fn delete_beat(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+) -> Result<Json<Value>, Problem> {
+    s.scenes.delete_beat(&id, &beat).await?;
+    Ok(ok())
+}
+
+#[derive(Deserialize)]
+pub struct Order {
+    orden: Vec<BeatId>,
+}
+
+pub async fn reorder_beats(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(body): Payload<Order>,
+) -> Result<Json<Value>, Problem> {
+    s.scenes
+        .reorder_beats(&id, body.orden)
+        .await
+        .map_err(|error| {
+            let mut problem = Problem::from(error);
+            if problem.status == StatusCode::UNPROCESSABLE_ENTITY {
+                problem.status = StatusCode::BAD_REQUEST;
+            }
+            problem
+        })?;
+    Ok(ok())
+}
+
+pub async fn list_scenes(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Vec<SceneSummary>>, Problem> {
+    Ok(Json(s.scenes.list_scenes(&id).await?))
+}
+
+pub async fn get_scene(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+) -> Result<Json<Beat>, Problem> {
+    Ok(Json(s.scenes.get_scene(&id, &beat).await?))
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+enum SceneLevel {
+    #[serde(rename = "esquema", alias = "schema")]
+    Schema,
+    #[serde(rename = "completo", alias = "full")]
+    Full,
+}
+
+#[derive(Deserialize)]
+pub struct SaveLevel {
+    nivel: Option<SceneLevel>,
+}
+
+pub async fn submit_spec(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    query: Result<Query<SaveLevel>, QueryRejection>,
+    headers: HeaderMap,
+    Payload(spec): Payload<Value>,
+) -> Result<Json<SceneSubmitReport>, Problem> {
+    let Query(level) = query.map_err(|e| Problem::bad_request(e.body_text()))?;
+    let version = if_match(&headers)?;
+    let mut report = s
+        .scenes
+        .submit_scene_spec(&id, &beat, spec, version)
+        .await
+        .map_err(|e| Problem::precondition(e, version.is_some()))?;
+    if report.ok && matches!(level.nivel, Some(SceneLevel::Full)) {
+        let full = s
+            .scenes
+            .validate_scene(&id, &beat, ValidateLevel::Full)
+            .await?;
+        report.ok = full.ok;
+        report.validation.errors.extend(full.errors);
+        report.validation.metrics = full.metrics;
+        report.validation.ok = full.ok;
+        if report.ok {
+            report.png = Some(s.scenes.capture_scene(&id, &beat, 1).await?);
+        }
+    }
+    Ok(Json(report))
+}
+
+#[derive(Deserialize)]
+pub struct Validation {
+    nivel: SceneLevel,
+}
+
+pub async fn validate_scene(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<Validation>,
+) -> Result<Json<ValidationReport>, Problem> {
+    let level = match body.nivel {
+        SceneLevel::Schema => ValidateLevel::Schema,
+        SceneLevel::Full => ValidateLevel::Full,
+    };
+    Ok(Json(s.scenes.validate_scene(&id, &beat, level).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SceneMode {
+    Llm,
+    Plantilla,
+}
+
+#[derive(Deserialize)]
+pub struct Regenerate {
+    modo: Option<SceneMode>,
+}
+
+pub async fn regenerate_scene(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<Regenerate>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let mode = match body.modo {
+        Some(SceneMode::Plantilla) => RegenMode::Template,
+        _ => RegenMode::Llm,
+    };
+    Ok(launch(s.scenes.regenerate_scene(&id, &beat, mode).await?))
+}
+
+pub async fn regenerate_voice(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(launch(s.scenes.regenerate_voice(&id, &beat).await?))
+}
+
+pub async fn get_job(
+    State(s): State<HttpState>,
+    Path(id): Path<JobId>,
+) -> Result<Json<Job>, Problem> {
+    Ok(Json(s.pipeline.get_job(&id).await?))
+}
+
+fn launch(job: JobId) -> (StatusCode, Json<Value>) {
+    (
+        StatusCode::ACCEPTED,
+        Json(json!({"lanzado": true, "job_id": job})),
+    )
+}
+
+fn ok() -> Json<Value> {
+    Json(json!({"ok": true}))
+}
