@@ -18,6 +18,13 @@ const { values: options } = parseArgs({
     'token-file': { type: 'string' },
     legacy: { type: 'boolean', default: false },
     'comparison-only': { type: 'boolean', default: false },
+    'ollama-tools': { type: 'boolean', default: false },
+    'ollama-url': { type: 'string', default: 'http://127.0.0.1:11434' },
+    'data-dir': { type: 'string' },
+    prompt: { type: 'string' },
+    seconds: { type: 'string', default: '60' },
+    nodes: { type: 'string', default: '12' },
+    'force-approve': { type: 'boolean', default: false },
   },
 });
 const protocol = options.legacy ? '2025-11-25' : '2026-07-28';
@@ -37,7 +44,8 @@ const expectedTools = [
 ];
 
 async function stdio() {
-  const directory = await mkdtemp(join(tmpdir(), 'ferimenty-mcp-'));
+  const provided = options['data-dir'];
+  const directory = provided ? resolve(provided) : await mkdtemp(join(tmpdir(), 'ferimenty-mcp-'));
   const child = spawn(resolve(options.bin), [
     'mcp-stdio', '--profile', options.profile, '--data-dir', directory,
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
@@ -70,7 +78,7 @@ async function stdio() {
         const [code] = await closed;
         assert.equal(code, 0);
       } finally {
-        await rm(directory, { force: true, recursive: true });
+        if (!provided) await rm(directory, { force: true, recursive: true });
       }
     },
   };
@@ -149,13 +157,22 @@ async function resource(path) {
   return contents[0];
 }
 
-async function wait(job_id) {
-  for (let attempt = 0; attempt < 900; attempt += 1) {
+async function wait(job_id, timeoutMs = 45_000, pollMs = 50) {
+  const deadline = performance.now() + timeoutMs;
+  let lastProgress;
+  while (performance.now() < deadline) {
     const job = await call('get_job', { job_id });
+    if (options['ollama-tools']) {
+      const progress = JSON.stringify({ kind: 'mcp_pipeline_progress', job_id,
+        status: job.status, progress: job.progress });
+      if (progress !== lastProgress) console.error(progress);
+      lastProgress = progress;
+    }
     if (job.status === 'succeeded') return job.result;
     assert(['queued', 'running'].includes(job.status), JSON.stringify(job));
-    await delay(50);
+    await delay(pollMs);
   }
+  if (options['ollama-tools']) await call('cancel_job', { job_id });
   throw new Error(`Tiempo agotado en trabajo ${job_id}`);
 }
 
@@ -234,6 +251,10 @@ async function manual() {
 async function comparison() {
   const { project_id } = await call('create_project', common);
   const job = await wait((await call('run_all', { project_id, force_approve: true })).job_id);
+  return completedProject(project_id, job);
+}
+
+async function completedProject(project_id, job) {
   const status = await call('get_project_status', { project_id });
   const script = await call('read_script', { project_id });
   const scenes = await listScenes(project_id);
@@ -251,6 +272,90 @@ async function comparison() {
     video_bytes: bytes,
     duration_s: job.duration_s,
   };
+}
+
+async function ollamaPipeline(tools) {
+  assert(options.prompt?.trim(), 'Usa --prompt para la prueba de Ollama');
+  assert(options['data-dir'] || options.url, 'Indica --data-dir para conservar los medios del smoke');
+  const ollama = new URL(options['ollama-url']);
+  assert(['http:', 'https:'].includes(ollama.protocol)
+    && ['127.0.0.1', 'localhost', '[::1]'].includes(ollama.hostname), 'Ollama debe escuchar en loopback');
+  const model = 'qwen3:4b-instruct-2507-q4_K_M';
+  const seconds = Number(options.seconds);
+  const nodes = Number(options.nodes);
+  assert(Number.isInteger(seconds) && seconds >= 30 && seconds <= 600, 'Duración fuera de 30–600 s');
+  assert(Number.isInteger(nodes) && nodes >= 8 && nodes <= 60, 'Nodos fuera de 8–60');
+
+  async function ollamaJson(path, payload) {
+    const response = await fetch(new URL(path, ollama), {
+      ...(payload ? {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      } : {}),
+      redirect: 'error',
+      signal: AbortSignal.timeout(payload ? 120_000 : 5_000),
+    });
+    assert(response.ok, 'Ollama ' + path + ' devolvió HTTP ' + response.status);
+    return response.json();
+  }
+
+  async function requestTool(name, expected) {
+    const tool = tools.find((item) => item.name === name);
+    assert(tool, 'Herramienta MCP ausente: ' + name);
+    const reply = await ollamaJson('/api/chat', {
+      model,
+      messages: [{
+        role: 'user',
+        content: 'Llama una sola vez a la función ' + name
+          + ' con exactamente estos argumentos JSON: ' + JSON.stringify(expected),
+      }],
+      tools: [{ type: 'function', function: {
+        name,
+        description: tool.description,
+        parameters: tool.inputSchema,
+      } }],
+      stream: false,
+      think: false,
+      keep_alive: 0,
+      options: { temperature: 0, num_predict: 768 },
+    });
+    const calls = reply.message?.tool_calls;
+    assert.equal(calls?.length, 1, 'Ollama no emitió una única tool_call para ' + name);
+    const chosen = calls[0].function;
+    assert.equal(chosen.name, name);
+    const args = typeof chosen.arguments === 'string' ? JSON.parse(chosen.arguments) : chosen.arguments;
+    assert.deepEqual(args, expected, 'Ollama cambió los argumentos de ' + name);
+    console.error(JSON.stringify({ kind: 'ollama_tool_call', model, name, arguments: args }));
+    return args;
+  }
+
+  async function waitForUnload() {
+    const timeout = performance.now() + 20_000;
+    while (performance.now() < timeout) {
+      const { models } = await ollamaJson('/api/ps');
+      assert(Array.isArray(models), 'Respuesta inválida de /api/ps');
+      if (!models.some((loaded) => loaded.name === model || loaded.model === model)) return;
+      await delay(250);
+    }
+    throw new Error('Ollama sigue teniendo cargado el modelo cliente; el pipeline no se inicia');
+  }
+
+  const create = await requestTool('create_project', {
+    title: 'Historia N10 por MCP',
+    topic: options.prompt,
+    target_seconds: seconds,
+    target_beats: nodes,
+    aspect: '9:16',
+  });
+  const { project_id, state } = await call('create_project', create);
+  assert.equal(state, 'BORRADOR');
+  const run = await requestTool('run_all', { project_id, force_approve: options['force-approve'] });
+  await waitForUnload();
+  const { job_id } = await call('run_all', run);
+  console.error(JSON.stringify({ kind: 'mcp_pipeline_started', project_id, job_id, client_model_unloaded: true }));
+  const job = await wait(job_id, 60 * 60 * 1000, 1000);
+  return { ollama_client_model: model, job_id, ...await completedProject(project_id, job) };
 }
 
 async function remaining(project_id) {
@@ -304,9 +409,9 @@ try {
   assert(mentor.messages.some(({ content }) => content.type === 'resource'));
   const { resources } = await rpc('resources/list');
   assert(resources.some(({ uri }) => uri === 'ferimenty://schemas/scene'));
-  const manual_project_id = options['comparison-only'] ? null : await manual();
+  const manual_project_id = options['comparison-only'] || options['ollama-tools'] ? null : await manual();
   if (manual_project_id) await remaining(manual_project_id);
-  const output = await comparison();
+  const output = options['ollama-tools'] ? await ollamaPipeline(tools) : await comparison();
   console.log(JSON.stringify({ protocol, tool_count: tools.length, manual_project_id, ...output }));
 } finally {
   await transport.close();

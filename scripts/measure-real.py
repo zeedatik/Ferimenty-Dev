@@ -31,9 +31,17 @@ def sample(timer_pid, browser_groups):
         pass
 
     rows = list(processes())
-    cli_pids = {pid for pid, parent, *_ in rows if parent == timer_pid}
-    for _, parent, group, _, command in rows:
-        if parent in cli_pids and "--headless=new" in command and "--remote-debugging-port=0" in command:
+    children = {}
+    for pid, parent, *_ in rows:
+        children.setdefault(parent, []).append(pid)
+    descendants = set()
+    pending = children.get(timer_pid, []).copy()
+    while pending:
+        pid = pending.pop()
+        descendants.add(pid)
+        pending.extend(children.get(pid, []))
+    for pid, _, group, _, command in rows:
+        if pid in descendants and "--headless=new" in command and "--remote-debugging-port=0" in command:
             browser_groups.add(group)
     for _, _, group, rss, command in rows:
         binary, _, arguments = command.partition(" ")
@@ -93,7 +101,7 @@ def main():
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
-        parser.error("se requiere el comando ferimenty run después de --")
+        parser.error("se requiere el comando a medir después de --")
     if sys.platform != "darwin":
         parser.error("la medición con /usr/bin/time -l requiere macOS")
     return measure(command, args.trace)

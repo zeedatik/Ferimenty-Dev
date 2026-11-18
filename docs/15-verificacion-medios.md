@@ -65,6 +65,20 @@ La CLI terminó con código 0 en 2508.39 s. N9 fija un mínimo de 15 escenas y e
 | Memoria | `/usr/bin/time -lp` reportó 765 673 472 bytes RSS máximo y 20 399 296 bytes de huella máxima. Picos muestreados de 3 110 048 KiB RSS para `llama-server` y 656 576 KiB para el grupo Brave. Ollama reportó hasta 3 233 074 380 bytes de memoria GPU del modelo. Memoria libre del sistema observada de 12 % a 64 %. |
 | Evidencia | `real-run.log`, `real-run.json`, `real-processes-by-group.jsonl`, `real-memory-pressure.log` y `real-render.json`. SHA-256 del MP4 `eb64f8a257840656642c083db8fd7be25a0e0c36ac7e63d02365bdc7cbb3437f`. |
 
+
+
+### Revisión visual de los PNG archivados
+
+Se revisaron los PNG originales del proyecto N10 y los campos `cast`, `props` y `warnings` de sus escenas en SQLite.
+
+| PNG | Cast / props | Imagen y validación |
+|---|---:|---|
+| `png/s10.png` | 0 / 0 | «ESTUDIAR NO BASTA», título sobre fondo. `title-infographic` emitió `template_mismatch` porque espera 1–2 personajes. |
+| `png/s11.png` | 0 / 0 | Tarjeta `quote-card` con comillas decorativas. El título «REPELE DIARIO PARA RECORDAR» requiere revisión editorial. La plantilla admite cero personajes. |
+| `png/s13.png` | 0 / 0 | «APRENDIZAJE EN RUTINA», título sobre fondo. `title-infographic` emitió el mismo `template_mismatch`. |
+
+La comprobación de fotogramas negros y el 92.31 % de escenas válidas permiten que el pipeline llegue al MP4. Las dos escenas con advertencia carecen de la ilustración que pide su plantilla.
+
 ### Segundo ensamblado por MCP con Ollama como cliente
 
 El 18 de noviembre se inició el binario integrado v3 con `ferimenty mcp-stdio --profile dev-mac --data-dir <copia-N10>`. Un cliente local leyó el esquema de `assemble_video` mediante `tools/list` y lo pasó como función a `POST /api/chat` de Ollama. Se usó `qwen3:4b-instruct-2507-q4_K_M`, `think=false` y `keep_alive=0`. El cliente descargó el modelo antes de ejecutar la llamada MCP emitida por Ollama.
@@ -74,6 +88,33 @@ El 18 de noviembre se inició el binario integrado v3 con `ferimenty mcp-stdio -
 ```
 
 `get_job` devolvió `succeeded` para `619e7ec0-8595-4848-a188-c50ecaab0e21`. `resources/read` en `ferimenty://projects/0677da4d-682d-4bf1-a6ec-2ce40f22057d/video` devolvió `renders/video_v2.mp4`. `python3 scripts/verify-render.py <copia-N10> --real --min-scenes 12` pasó. Las versiones v1 y v2 tienen el mismo SHA-256. `mcp-real-rpc.jsonl`, `mcp-real-summary.json` y `mcp-real-render.json` contienen las llamadas, el recurso devuelto y las comprobaciones. Este ensayo vuelve a ensamblar a partir de la voz y las escenas de N10; queda pendiente la reautoría completa del guion y las escenas con las herramientas de MCP.
+
+
+
+### Proyecto nuevo conducido por Ollama vía MCP
+
+```sh
+scripts/e2e.sh --profile real --mcp --seconds 60 --nodes 12 --force-approve
+```
+
+Ollama recibe los esquemas MCP de `create_project` y `run_all` y emite ambas llamadas. El cliente comprueba cada nombre y argumento. Antes de enviar `run_all`, confirma que Ollama descargó el modelo cliente. Ferimenty produce guion, beats, voz, escenas y MP4 con los adaptadores de `dev-mac`. El cliente obtiene el estado y el recurso de video mediante MCP. El verificador mide el MP4 y la calidad de escena del motor integrado. La medición registra memoria y solape entre Ollama y Chromium, incluido Chromium cuando Ferimenty es subproceso del cliente Node.
+
+La corrida acotada de control real usa los mínimos de proyecto y se registra por separado de la corrida de 12 escenas:
+
+```sh
+scripts/e2e.sh --profile real --mcp --seconds 30 --nodes 8 --force-approve
+```
+
+El seguimiento del trabajo tiene un límite de 60 minutos. Si se agota, el cliente solicita su cancelación. Se conservan `run.log` con las dos llamadas y los identificadores MCP, `resource-samples.jsonl`, `verification.json` si se llega a verificar y los archivos del proyecto. La prueba reproduce el control del ciclo completo con el motor integrado. La autoría externa del guion y las escenas mediante `write_script`, `define_beats` y `submit_scene_spec` solo se comprobó con fakes; sigue pendiente con un cliente real.
+
+La preparación del smoke se verifica con Ollama simulado y el pipeline fake. El mock exige `keep_alive: 0`, simula la descarga tras una primera observación de residencia y verifica que el cliente llega a `ENSAMBLADO` con un proyecto nuevo de ocho nodos.
+
+```sh
+cargo build --locked -p ferimenty
+node --test scripts/tests/mcp-ollama.mjs
+```
+
+Al preparar esta prueba aún no se había ejecutado desde proyecto nuevo con Ollama real. La referencia de 13 escenas por CLI tomó 2508.39 s con procesos concurrentes. Para el primer ensayo MCP real se reserva la Mac sin Docker, compilaciones ni otras corridas para poder interpretar la memoria y el solape.
 
 ## Recursos y adaptadores que condicionan el empaquetado
 

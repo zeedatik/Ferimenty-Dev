@@ -224,6 +224,7 @@ fn build() -> Catalog {
             ("aspect", choice(&["9:16", "16:9"])),
             ("style_preset", text(100)),
             ("language", text(35)),
+            ("target_beats", integer(8, 60)),
             (
                 "script_mode",
                 json!({"type":"string","enum":["fast","thinking"],"default":"fast",

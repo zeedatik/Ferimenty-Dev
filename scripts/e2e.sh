@@ -13,7 +13,8 @@ seconds=60
 nodes=""
 force_approve=false
 usage() {
-  echo "Uso: $0 [--profile fake|media|real] [--http | --ui] [--bin RUTA] [--out DIRECTORIO]"
+  echo "Uso: $0 [--profile fake|media|real] [--http | --ui | --mcp] [--bin RUTA] [--out DIRECTORIO]"
+  echo "--mcp usa Ollama como cliente del perfil real"
   echo "Para media/real: [--prompt TEXTO] [--seconds N] [--nodes N] [--force-approve]"
 }
 while [ "$#" -gt 0 ]; do
@@ -21,6 +22,7 @@ while [ "$#" -gt 0 ]; do
     --profile) profile="$2"; shift 2 ;;
     --http) mode=http; shift ;;
     --ui) mode=ui; shift ;;
+    --mcp) mode=mcp; shift ;;
     --bin) bin="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --prompt) prompt="$2"; shift 2 ;;
@@ -32,8 +34,12 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$profile" in fake | media | real) ;; *) usage >&2; exit 2 ;; esac
-if [ "$profile" != fake ] && [ "$mode" != all ]; then
+if [ "$profile" != fake ] && { [ "$mode" = http ] || [ "$mode" = ui ]; }; then
   echo "--http y --ui usan el perfil fake" >&2
+  exit 2
+fi
+if [ "$mode" = mcp ] && [ "$profile" != real ]; then
+  echo "--mcp usa el perfil real" >&2
   exit 2
 fi
 if [ "$profile" = fake ] && { [ -n "$prompt$nodes" ] || [ "$seconds" != 60 ] || "$force_approve"; }; then
@@ -71,7 +77,12 @@ if [ "$profile" != fake ]; then
   prompt="${prompt:-Explica en español cómo los hábitos cotidianos hacen duradero el aprendizaje. Usa un ejemplo concreto y cierra con una acción sencilla.}"
   args=(--profile "$runtime_profile" --data-dir "$data_dir" --prompt "$prompt" --seconds "$seconds" --nodes "$nodes")
   if "$force_approve"; then args+=(--force-approve); fi
-  "${measure[@]}" "$bin" run "${args[@]}" 2>&1 | tee "$out/run.log"
+  if [ "$mode" = mcp ]; then
+    command=(node scripts/mcp-smoke.mjs --ollama-tools --bin "$bin" "${args[@]}")
+  else
+    command=("$bin" run "${args[@]}")
+  fi
+  "${measure[@]}" "${command[@]}" 2>&1 | tee "$out/run.log"
   python3 scripts/verify-render.py "$data_dir" "${check_args[@]}" | tee "$out/verification.json"
   exit
 fi

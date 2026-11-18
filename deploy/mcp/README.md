@@ -26,7 +26,7 @@ El perfil `fake` completa el flujo con adaptadores deterministas y genera archiv
 3. Genera voz y prepara una escena por vez. `submit_scene_spec` con `level: "full"` aplica autofix, valida el render y guarda el PNG listo para ensamblar. Con `level: "schema"` prepara la captura con `capture_scene_png`. Si recibes `isError: true`, corrige el campo que señala `path` usando `hint` y `fix` cuando estén presentes.
 4. Ensambla el video. Cuando una herramienta devuelve `job_id`, consulta `get_job` hasta que el trabajo termine. Lee el recurso `ferimenty://projects/{project_id}/video` o copia los archivos a una carpeta nueva de `data/exports/` con `export_project`.
 
-Al crear un proyecto, `script_mode: "thinking"` activa razonamiento acotado para el guion y su evaluación cuando Ferimenty genera el texto con `run_stage` o `run_all`. El perfil debe ofrecer un modelo de razonamiento. Por defecto se usa `script_mode: "fast"`. El campo no interviene en `write_script`, que guarda el contenido enviado por el cliente. [Detalles del modo de guion](../../docs/contratos/CAMBIO-4.md).
+Al crear un proyecto, `target_beats` permite solicitar entre 8 y 60 escenas. El valor de la configuración por defecto es 20. `script_mode: "thinking"` activa razonamiento acotado para el guion y su evaluación cuando Ferimenty genera el texto con `run_stage` o `run_all`. El perfil debe ofrecer un modelo de razonamiento. Por defecto se usa `script_mode: "fast"`. El campo no interviene en `write_script`, que guarda el contenido enviado por el cliente. [Detalles del modo de guion](../../docs/contratos/CAMBIO-4.md).
 
 `expected_version` usa la versión del proyecto de `get_project_status`. `create_project` reconoce un `client_request_id` repetido con los mismos argumentos durante la vida de ese proceso. `read_script` devuelve el texto persistido organizado por párrafos.
 
@@ -52,3 +52,5 @@ node scripts/mcp-smoke.mjs --url http://127.0.0.1:8787/mcp --token-file data/mcp
 ```
 
 La prueba moderna usa `server/discover` y metadatos por petición de MCP 2026-07-28. La prueba `--legacy` usa `initialize` de MCP 2025-11-25. El flujo manual verifica una spec rechazada, una corrección, la vista previa y el ensamble. El segundo proyecto comprueba el pipeline automático con el mismo caso que el smoke HTTP de Ferimenty.
+
+El smoke opcional `scripts/e2e.sh --profile real --mcp` usa Ollama como cliente y los adaptadores reales de Mac. Arranca un proyecto nuevo y verifica el MP4 y los recursos. Consulta el [procedimiento y su alcance](../../docs/15-verificacion-medios.md#proyecto-nuevo-conducido-por-ollama-vía-mcp).
