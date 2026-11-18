@@ -1,10 +1,11 @@
-//! Binario `ferimenty`: raíz de composición + CLI (docs/14 §1). En N0 solo hay el esqueleto:
-//! los subcomandos compilan y avisan del hito que los implementa.
+//! Binario `ferimenty`: raíz de composición y CLI (docs/14 §1).
 
 use clap::{Parser, Subcommand};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
-use std::path::PathBuf;
+use std::{net::SocketAddr, path::PathBuf};
+
+mod serve;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -21,9 +22,18 @@ struct Cli {
 enum Command {
     /// Arranca la API HTTP + front (N5).
     Serve {
-        /// Archivo de perfil TOML (p. ej. deploy/profiles/fake.toml).
-        #[arg(long, default_value = "deploy/profiles/fake.toml")]
-        profile: PathBuf,
+        /// Perfil embebido (`fake`, `media`, `dev-mac`) o ruta a un TOML.
+        #[arg(long, default_value = "fake")]
+        profile: String,
+        /// Carpeta de datos (por defecto se usa la del perfil).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Dirección de loopback y puerto (por defecto se usan los del perfil).
+        #[arg(long)]
+        bind: Option<SocketAddr>,
+        /// Directorio de archivos estáticos.
+        #[arg(long, default_value = "front")]
+        front_dir: PathBuf,
         /// Expone también MCP por HTTP streamable en loopback (N7).
         #[arg(long)]
         mcp_http: bool,
@@ -76,7 +86,19 @@ async fn main() -> std::process::ExitCode {
             );
             std::process::ExitCode::SUCCESS
         }
-        Command::Serve { .. } => not_implemented("serve", "N5"),
+        Command::Serve {
+            profile,
+            data_dir,
+            bind,
+            front_dir,
+            mcp_http,
+        } => match serve::run(&profile, data_dir.as_deref(), &front_dir, bind, mcp_http).await {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("ferimenty serve: {e}");
+                std::process::ExitCode::FAILURE
+            }
+        },
         Command::Mcp { .. } => not_implemented("mcp", "N7"),
         Command::Run {
             profile,

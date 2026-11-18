@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# N8: API y MCP sobre adaptadores fake; --http o --ui permiten probar solo la parte web.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+profile=fake
+mode=all
+bin=""
+out=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --profile) profile="$2"; shift 2 ;;
+    --http) mode=http; shift ;;
+    --ui) mode=ui; shift ;;
+    --bin) bin="$2"; shift 2 ;;
+    --out) out="$2"; shift 2 ;;
+    *) echo "Uso: $0 [--profile fake] [--http | --ui] [--bin RUTA] [--out DIRECTORIO]" >&2; exit 2 ;;
+  esac
+done
+if [ "$profile" != fake ]; then
+  echo "N8 usa el perfil fake" >&2
+  exit 2
+fi
+if [ -z "$bin" ]; then
+  cargo build --locked -p ferimenty
+  bin="${CARGO_TARGET_DIR:-$root/target}/debug/ferimenty"
+fi
+[ -x "$bin" ] || { echo "Binario no encontrado: $bin" >&2; exit 2; }
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/ferimenty-e2e.XXXXXXXX")"
+server=""
+stream=""
+cleanup() {
+  if [ -n "$stream" ]; then kill "$stream" 2>/dev/null || true; fi
+  if [ -n "$server" ]; then
+    kill "$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
+  fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+fail() { echo "$*" >&2; cat "$work/server.log" >&2; exit 1; }
+
+"$bin" serve --profile "$profile" --data-dir "$work/data" --bind 127.0.0.1:0 \
+  --front-dir "$root/front" >"$work/server.log" 2>&1 &
+server=$!
+base=""
+for _ in $(seq 1 100); do
+  base="$(sed -n 's/^Ferimenty disponible en //p' "$work/server.log" | head -n 1)"
+  if [ -n "$base" ] && curl -fsS "$base/api/salud" > /dev/null; then break; fi
+  kill -0 "$server" 2>/dev/null || fail "El servidor no arrancó"
+  sleep 0.1
+done
+[ -n "$base" ] || fail "El servidor no anunció su puerto"
+
+body='{"nombre":"Historia de prueba E2E","prompt_inicial":"Una exploradora encuentra una brújula que señala recuerdos perdidos.","duracion_objetivo_seg":60}'
+json_field() { node -e 'const data = JSON.parse(require("node:fs").readFileSync(0, "utf8")); process.stdout.write(String(data[process.argv[1]] ?? ""))' "$1"; }
+id="$(curl -fsS -H 'Content-Type: application/json' -d "$body" "$base/api/proyectos" | json_field id)"
+[ -n "$id" ] || fail "No se creó el proyecto"
+project="$base/api/proyectos/$id"
+job="$(curl -fsS -H 'Content-Type: application/json' -d '{"force_approve":true}' "$project/correr-automatico" | json_field job_id)"
+[ -n "$job" ] || fail "El servidor no devolvió el trabajo"
+
+assemble_completed() {
+  awk '/^data: / && /"type":"stage_completed"/ && /"stage":"assemble"/ { found = 1 } END { exit !found }' "$work/events"
+}
+# Sigue el SSE en directo con curl y corta la conexión al recibir el evento terminal.
+curl -fsSN --max-time 120 "$project/eventos" > "$work/events" &
+stream=$!
+for _ in $(seq 1 1200); do
+  if assemble_completed; then break; fi
+  kill -0 "$stream" 2>/dev/null || break
+  sleep 0.1
+done
+kill "$stream" 2>/dev/null || true
+wait "$stream" 2>/dev/null || true
+stream=""
+assemble_completed || fail "SSE no notificó el ensamblado"
+for _ in $(seq 1 50); do
+  status="$(curl -fsS "$base/api/trabajos/$job" | json_field status)"
+  [ "$status" != failed ] || fail "Falló el ensamblado"
+  [ "$status" != succeeded ] || break
+  sleep 0.1
+done
+[ "$status" = succeeded ] || fail "El trabajo no terminó"
+
+curl -fsS "$project" > "$work/project.json"
+curl -fsS "$project/renders" > "$work/renders.json"
+render="$(node -e 'const r = require(process.argv[1]); if (r.length !== 1 || !r[0].url.endsWith(".mp4")) process.exit(1); process.stdout.write(r[0].url)' "$work/renders.json")"
+code="$(curl -fsS -r 0-15 -w '%{http_code}' -D "$work/range-headers" -o "$work/range" "$base$render")"
+[ "$code" = 206 ] && [ "$(wc -c < "$work/range")" -eq 16 ] \
+  && grep -iq '^content-range: bytes 0-15/' "$work/range-headers" || fail "El MP4 no se entregó por rango"
+
+# Identificadores y fechas varían. El resumen conserva los campos comparables entre transportes.
+node - "$work/project.json" "$work/renders.json" <<'JS'
+const project = require(process.argv[2]);
+const renders = require(process.argv[3]);
+const assert = require("node:assert/strict");
+assert.equal(project.estado, "ENSAMBLADO");
+assert.ok(project.beats.length > 0);
+assert.ok(project.beats.every((beat) => beat.audio && beat.escena?.png));
+console.log("HTTP", JSON.stringify({
+  estado: project.estado,
+  titulo: project.nombre,
+  prompt: project.prompt_inicial,
+  duracion_objetivo_seg: project.duracion_objetivo_seg,
+  beats: project.beats.length,
+  renders: renders.length,
+}));
+JS
+
+if [ "$mode" = ui ]; then
+  node front/tests/contract.mjs
+  BASE="$base" FERIMENTY_UI_PROJECT="$id" OUT="${out:-$root/front/tests/out}" node front/tests/shots.mjs
+elif [ "$mode" = all ]; then
+  node scripts/mcp-smoke.mjs --profile "$profile" --bin "$bin"
+fi
+node crates/ferimenty-adapter-http/tests/routes.mjs "$base" "$id"
