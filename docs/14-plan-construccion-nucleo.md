@@ -85,7 +85,7 @@ ferimenty/
 | `ferimenty-adapter-align-proportional` | Salida | `SubtitleAligner` por reparto proporcional a caracteres | `domain`, `ports` | `async-trait` |
 | `ferimenty-adapter-http` | Entrada | API REST, SSE, `/media`, servir `front/` | `domain`, `ports` | `axum`, `tower-http`, `tokio`, `tokio-stream`, `serde`, `serde_json` |
 | `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `schemars`, `tokio`, `serde_json` |
-| `ferimenty` (bin) | Composición | Lee config, construye adaptadores, los inyecta en `app`, arranca HTTP/MCP, CLI | todos | `clap`, `tokio`, `tracing-subscriber` |
+| `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTP/MCP, CLI | todos (incl. `testkit` como dependencia normal, para el perfil `fake`) | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
 
 ### 1.2 Reglas de dependencia (comprobables)
 
@@ -635,6 +635,8 @@ Nota: `playbook/src` es de C pero `playbook/assets/prompts` es de G; `lib.rs` us
 
 > **Estado: N0 hecho (2026-11-17)** - tag `contract-v1`, `CONTRACT_VERSION = 1`; decisiones y ambigüedades en `docs/contratos/NOTAS-N0.md`.
 > **Estado: N1, N2a, N2b, N2c y N2d hechos (2026-11-17)**, integrados en `main` - tag `contract-v2`, `CONTRACT_VERSION = 2` (`PlanClip.transition/focus`, `ChatResponse.thinking_*`; ver `docs/contratos/CAMBIO-1.md`).
+> **Estado: N3, N4 y N6 hechos (2026-11-17)**, integrados en `main`. N3: `ferimenty-app` (e2e con `Memory*` en `app` y con SQLite + FS en `crates/ferimenty/tests/app_sqlite_fs.rs`; `docs/contratos/CAMBIO-2.md` resuelto). N4: captura, TTS `say`/HTTP y ffmpeg reales (`FERIMENTY_IT_MEDIA=1`). N6: `front/` completo verificado **contra mocks** (`node front/tests/contract.mjs`); su comprobación contra el servidor real llega con N5/N8. Ya existe la raíz de composición (`crates/ferimenty`: perfiles `fake` y `media`, `SystemClock`, `RandomIdGen`) y `ferimenty run` mínimo (sin HTTP ni MCP: N5/N7).
+> **Nota N4 (desviación de 0 / decisión 6):** la captura usa **CDP mínimo** (el navegador se lanza con `--remote-debugging-port` y se habla por WebSocket/TCP) y no `--screenshot`, porque el CLI `--screenshot` se cuelga en Brave 157 de esta Mac. Los PNG salen deterministas con Brave. Para producción y dorados con hash exacto conviene fijar `chrome-headless-shell` (`tools/browsers/`), que el adaptador prefiere si existe.
 
 Un hito está **cerrado** cuando su criterio se cumple con el comando indicado en una máquina limpia (`git clone` + perfil indicado). El integrador (A) hace la integración en el orden listado. `cargo` implica `--workspace` salvo que se indique `-p`.
 

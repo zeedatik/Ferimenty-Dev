@@ -7,6 +7,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[lib]
+name = "ferimenty"
+path = "src/lib.rs"
+
 [dependencies]
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
@@ -15,6 +19,7 @@ ferimenty-scene.workspace = true
 ferimenty-render-plan.workspace = true
 ferimenty-app.workspace = true
 ferimenty-config.workspace = true
+ferimenty-testkit.workspace = true
 ferimenty-adapter-sqlite.workspace = true
 ferimenty-adapter-fs.workspace = true
 ferimenty-adapter-llm-ollama.workspace = true
@@ -25,9 +30,13 @@ ferimenty-adapter-tts-http.workspace = true
 ferimenty-adapter-align-proportional.workspace = true
 ferimenty-adapter-http.workspace = true
 ferimenty-adapter-mcp.workspace = true
+chrono.workspace = true
 clap.workspace = true
 tokio.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [[bin]]
 name = "ferimenty"

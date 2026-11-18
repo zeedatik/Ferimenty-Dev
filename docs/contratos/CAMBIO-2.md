@@ -1,6 +1,6 @@
 # CAMBIO-2: `ferimenty-app` necesita `serde_json` y tests de integración con SQLite/FS (propone F-app; decide y aplica A)
 
-Fecha: 2026-11-17. Estado: **PENDIENTE** (afecta a `arch.rs`, de A). Slice solicitante: F (app, hito N3).
+Fecha: 2026-11-17. Estado: **RESUELTO** (2026-11-17, integrado por A). Slice solicitante: F (app, hito N3).
 
 ## 1. `serde_json` como dependencia normal de `ferimenty-app`
 La tabla 1.1 de docs/14 (y `EXTERNAL` en `arch.rs`) lista para `app` solo `tokio, tokio-util, async-trait, tracing, futures`. Pero los puertos y el dominio exponen `serde_json::Value` en su API
@@ -50,3 +50,9 @@ Alternativa (si A prefiere tenerlo en `app`): permitir en `arch.rs` la arista de
 - `SceneSpec.duration` ("la fija la etapa de voz") NO se escribe: cambiaría `spec_hash` y volvería obsoleto el PNG al regenerar solo la voz.
 - `EDITADO` se decide al reensamblar: si el proyecto cambió de `version` desde el último ensamblado exitoso (se guarda `assembled_version` en `Job.result`).
 - `app` no incluye `Clock`/`IdGen` de sistema (necesitarían `chrono`/`uuid`); aporta `RandomIdGen` y `SequentialIdGen`, y la raíz de composición debe inyectar un `Clock` real.
+
+## 4. Resolución (A)
+- `serde_json` permitido a `ferimenty-app` en `arch.rs` y docs/14 §1.1. Mismo cambio para `sha2` y la feature `net` de tokio en `capture-chromium`, `serde_json` en `tts-http` y `tempfile` en `tts-say`; el código a mano de H (SHA-256, JSON y tokenizador de `/voices`, directorio temporal) se sustituyó por `sha2`, `serde_json` y `tempfile`.
+- El e2e con SQLite + FS vive en `crates/ferimenty/tests/app_sqlite_fs.rs` (vía la raíz de composición, perfil `fake`); no se añadió ninguna arista `app -> adapter`.
+- El binario añade `ferimenty-testkit` (dependencia normal, para el perfil `fake`) y `chrono` (el `SystemClock` real) a sus permitidas.
+- `SystemClock` e `IdGen` (`RandomIdGen` de `app`) se inyectan en `crates/ferimenty/src/compose.rs`.

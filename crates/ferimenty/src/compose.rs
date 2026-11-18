@@ -1,0 +1,174 @@
+//! Construcción de `App` a partir de `Config`: perfiles `fake`, `media`, `dev-mac` o un TOML propio.
+
+use chrono::{DateTime, Utc};
+use ferimenty_adapter_align_proportional::ProportionalAligner;
+use ferimenty_adapter_capture_chromium::{ChromiumCapturer, ChromiumConfig};
+use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
+use ferimenty_adapter_fs::FsArtifactStore;
+use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig};
+use ferimenty_adapter_sqlite::SqliteRepository;
+use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig};
+use ferimenty_adapter_tts_say::{SayConfig, SayTts};
+use ferimenty_app::{App, AppConfig, AppDeps, RandomIdGen, SemaphoreGate};
+use ferimenty_config::Config;
+use ferimenty_domain::{Clock, FerimentyError};
+use ferimenty_ports::{LlmBackend, SceneCapturer, SpeechSynthesizer, VideoAssembler};
+use ferimenty_testkit::{FakeAligner, FakeAssembler, FakeCapturer, FakeLlm, FakeTts};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+const PROFILE_FAKE: &str = include_str!("../../../deploy/profiles/fake.toml");
+const PROFILE_MEDIA: &str = include_str!("../../../deploy/profiles/media.toml");
+const PROFILE_DEV_MAC: &str = include_str!("../../../deploy/profiles/dev-mac.toml");
+
+/// Reloj real. `chrono` aquí no trae la feature `clock`, así que se parte de `SystemTime`.
+#[derive(Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> DateTime<Utc> {
+        let d = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        DateTime::from_timestamp(d.as_secs() as i64, d.subsec_nanos()).unwrap_or_default()
+    }
+}
+
+/// `App` ya compuesta, más lo que la entrada (CLI/HTTP) necesita conocer.
+pub struct Built {
+    pub app: App,
+    pub artifacts: Arc<FsArtifactStore>,
+    pub data_dir: PathBuf,
+    pub config: Config,
+}
+
+fn cfg_err(e: ferimenty_config::ConfigError) -> FerimentyError {
+    FerimentyError::Internal(format!("configuración: {e}"))
+}
+
+/// `fake`, `media` y `dev-mac` son perfiles embebidos; cualquier otro valor es una ruta a un TOML.
+pub fn load_profile(name_or_path: &str) -> Result<Config, FerimentyError> {
+    match name_or_path {
+        "fake" => Config::from_toml_str(PROFILE_FAKE),
+        "media" => Config::from_toml_str(PROFILE_MEDIA),
+        "dev-mac" => Config::from_toml_str(PROFILE_DEV_MAC),
+        p => Config::from_file(Path::new(p)),
+    }
+    .map_err(cfg_err)
+}
+
+fn opt_path(v: &Option<String>, auto: &[&str]) -> Option<PathBuf> {
+    v.as_deref()
+        .filter(|s| !auto.contains(s))
+        .map(PathBuf::from)
+}
+
+/// Construye los adaptadores del perfil. `data_dir` sustituye a `[data] dir` si se indica.
+pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyError> {
+    let data_dir = data_dir.map_or_else(|| cfg.data.dir.clone(), Path::to_path_buf);
+    // Rutas absolutas: ffmpeg resuelve las del archivo `concat` relativas a ese archivo.
+    let data_dir = std::path::absolute(&data_dir)
+        .map_err(|e| FerimentyError::Internal(format!("{}: {e}", data_dir.display())))?;
+    std::fs::create_dir_all(&data_dir)
+        .map_err(|e| FerimentyError::Internal(format!("{}: {e}", data_dir.display())))?;
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let db = Arc::new(SqliteRepository::open(
+        data_dir.join("ferimenty.db"),
+        clock.clone(),
+    )?);
+    let artifacts = Arc::new(FsArtifactStore::new(data_dir.join("proyectos")));
+
+    let llm: Arc<dyn LlmBackend> = match cfg.llm.adapter.as_str() {
+        "ollama" => {
+            let mut c = OllamaConfig::default();
+            let l = &cfg.llm;
+            if let Some(v) = &l.base_url {
+                c.base_url = v.clone();
+            }
+            if let Some(v) = &l.writer_model {
+                c.writer_model = v.clone();
+            }
+            if let Some(v) = &l.planner_model {
+                c.planner_model = v.clone();
+            }
+            if let Some(v) = &l.scene_model {
+                c.scene_model = v.clone();
+            }
+            c.thinking_model = l.thinking_model.clone();
+            if let Some(v) = l.num_ctx {
+                c.num_ctx = v;
+            }
+            if let Some(v) = l.thinking_budget_tokens {
+                c.thinking_budget_tokens = v;
+            }
+            if let Some(v) = &l.keep_alive {
+                c.keep_alive = v.clone();
+            }
+            Arc::new(OllamaBackend::new(c)?)
+        }
+        _ => Arc::new(FakeLlm::new()),
+    };
+    let tts: Arc<dyn SpeechSynthesizer> = match cfg.tts.adapter.as_str() {
+        "say" => Arc::new(SayTts::new(SayConfig::default())),
+        "http" => Arc::new(HttpTts::new(HttpTtsConfig::new(
+            cfg.tts.base_url.clone().unwrap_or_default(),
+        ))?),
+        _ => Arc::new(FakeTts::new()),
+    };
+    let real_capture = cfg.capture.adapter == "chromium";
+    let capturer: Arc<dyn SceneCapturer> = if real_capture {
+        Arc::new(ChromiumCapturer::new(ChromiumConfig {
+            binary: opt_path(&cfg.capture.binary, &["auto"]),
+            ..Default::default()
+        }))
+    } else {
+        Arc::new(FakeCapturer::new())
+    };
+    let real_ffmpeg = cfg.assembler.adapter == "ffmpeg";
+    let assembler: Arc<dyn VideoAssembler> = if real_ffmpeg {
+        Arc::new(FfmpegAssembler::new(FfmpegConfig {
+            ffmpeg: opt_path(&cfg.assembler.binary, &["auto", "ffmpeg"]),
+            ffprobe: None,
+        })?)
+    } else {
+        Arc::new(FakeAssembler::new())
+    };
+
+    let mut app_cfg = AppConfig::default();
+    app_cfg
+        .labels
+        .insert("align".into(), cfg.align.adapter.clone());
+    app_cfg
+        .labels
+        .insert("assembler".into(), cfg.assembler.adapter.clone());
+    app_cfg.tools.insert("ffmpeg".into(), real_ffmpeg);
+    app_cfg.tools.insert("chromium".into(), real_capture);
+    app_cfg
+        .tools
+        .insert("ollama".into(), cfg.llm.adapter == "ollama");
+
+    let deps = AppDeps {
+        llm,
+        tts,
+        aligner: if cfg.align.adapter == "proportional" {
+            Arc::new(ProportionalAligner)
+        } else {
+            Arc::new(FakeAligner)
+        },
+        capturer,
+        assembler,
+        repo: db.clone(),
+        jobs: db.clone(),
+        events: db,
+        artifacts: artifacts.clone(),
+        clock,
+        ids: Arc::new(RandomIdGen::default()),
+        gate: Arc::new(SemaphoreGate::new(cfg.resources.heavy_slots as usize)),
+    };
+    Ok(Built {
+        app: App::new(deps, app_cfg),
+        artifacts,
+        data_dir,
+        config: cfg.clone(),
+    })
+}

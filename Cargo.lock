@@ -499,6 +499,7 @@ dependencies = [
 name = "ferimenty"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "clap",
  "ferimenty-adapter-align-proportional",
  "ferimenty-adapter-capture-chromium",
@@ -517,6 +518,8 @@ dependencies = [
  "ferimenty-ports",
  "ferimenty-render-plan",
  "ferimenty-scene",
+ "ferimenty-testkit",
+ "tempfile",
  "tokio",
  "tracing-subscriber",
 ]

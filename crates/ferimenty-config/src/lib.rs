@@ -91,6 +91,9 @@ pub struct TtsConfig {
     pub adapter: String,
     #[serde(default)]
     pub voice: Option<String>,
+    /// Solo `http`: URL del sidecar, p. ej. `http://127.0.0.1:8765`.
+    #[serde(default)]
+    pub base_url: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -182,6 +185,9 @@ impl Config {
         }
         if self.llm.adapter == "ollama" && self.llm.base_url.is_none() {
             return Err(ConfigError::Invalid("[llm] ollama exige base_url".into()));
+        }
+        if self.tts.adapter == "http" && self.tts.base_url.is_none() {
+            return Err(ConfigError::Invalid("[tts] http exige base_url".into()));
         }
         Ok(())
     }

@@ -57,6 +57,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
             "adapter-align-proportional",
             "adapter-http",
             "adapter-mcp",
+            "testkit",
         ],
     ),
 ];
@@ -143,7 +144,10 @@ const EXTERNAL: &[(&str, &[&str])] = &[
         "ferimenty-adapter-ffmpeg",
         &["tokio", "serde_json", "async-trait"],
     ),
-    ("ferimenty-adapter-tts-say", &["tokio", "tempfile", "async-trait"]),
+    (
+        "ferimenty-adapter-tts-say",
+        &["tokio", "tempfile", "async-trait"],
+    ),
     (
         "ferimenty-adapter-tts-http",
         &["reqwest", "tokio", "serde_json", "async-trait"],
@@ -164,7 +168,10 @@ const EXTERNAL: &[(&str, &[&str])] = &[
         "ferimenty-adapter-mcp",
         &["rmcp", "schemars", "tokio", "serde_json"],
     ),
-    ("ferimenty", &["clap", "tokio", "tracing-subscriber"]),
+    (
+        "ferimenty",
+        &["clap", "tokio", "tracing-subscriber", "chrono"],
+    ),
 ];
 
 /// Crates que pueden depender de `ferimenty-testkit` SOLO como dev-dependency (suites de conformidad,

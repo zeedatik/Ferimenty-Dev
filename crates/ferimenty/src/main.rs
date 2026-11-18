@@ -2,6 +2,8 @@
 //! los subcomandos compilan y avisan del hito que los implementa.
 
 use clap::{Parser, Subcommand};
+use ferimenty::run::{RunOptions, run};
+use ferimenty::{build, load_profile};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
@@ -34,14 +36,21 @@ enum Command {
     },
     /// Ejecuta el pipeline completo desde la línea de comandos (N3/N8).
     Run {
-        #[arg(long, default_value = "deploy/profiles/fake.toml")]
-        profile: PathBuf,
+        /// Perfil embebido (`fake`, `media`, `dev-mac`) o ruta a un TOML.
+        #[arg(long, default_value = "fake")]
+        profile: String,
+        /// Carpeta de datos (por defecto la `[data] dir` del perfil).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
         /// Idea inicial del video.
         #[arg(long)]
         prompt: Option<String>,
         /// Duración objetivo en segundos.
         #[arg(long, default_value_t = 60)]
         seconds: u32,
+        /// Nodos (escenas) objetivo; por defecto ~1 por cada 3 s.
+        #[arg(long)]
+        nodes: Option<u32>,
         /// Aprueba el guion automáticamente aunque el score no alcance el umbral.
         #[arg(long)]
         force_approve: bool,
@@ -55,7 +64,7 @@ fn not_implemented(what: &str, milestone: &str) -> std::process::ExitCode {
     std::process::ExitCode::from(2)
 }
 
-#[tokio::main(flavor = "current_thread")]
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
     match cli.command {
@@ -69,7 +78,47 @@ async fn main() -> std::process::ExitCode {
         }
         Command::Serve { .. } => not_implemented("serve", "N5"),
         Command::Mcp { .. } => not_implemented("mcp", "N7"),
-        Command::Run { .. } => not_implemented("run", "N3/N8"),
+        Command::Run {
+            profile,
+            data_dir,
+            prompt,
+            seconds,
+            nodes,
+            force_approve,
+        } => {
+            let Some(prompt) = prompt else {
+                eprintln!("ferimenty run: falta --prompt");
+                return std::process::ExitCode::from(2);
+            };
+            let built = match load_profile(&profile).and_then(|c| build(&c, data_dir.as_deref())) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("ferimenty run: {e}");
+                    return std::process::ExitCode::FAILURE;
+                }
+            };
+            let opts = RunOptions {
+                prompt,
+                seconds: seconds as f32,
+                force_approve,
+                nodes,
+            };
+            match run(&built, opts).await {
+                Ok(r) => {
+                    println!("proyecto: {}", r.project);
+                    println!("estado: {:?}", r.state);
+                    match r.mp4 {
+                        Some(p) => println!("mp4: {}", p.display()),
+                        None => println!("mp4: (ninguno)"),
+                    }
+                    std::process::ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("ferimenty run: {e}");
+                    std::process::ExitCode::FAILURE
+                }
+            }
+        }
     }
 }
 
