@@ -1,0 +1,1 @@
+Lee el spec y el report de la escena. Corrige los campos de los errores siguiendo path, hint y fix. Confirma que el cambio conserva la intención del beat y reenvía submit_scene_spec con level=full y la version vigente de get_project_status (se envía como expected_version). Tras tres intentos sin mejora, usa regenerate_scene con mode=template y espera get_job.

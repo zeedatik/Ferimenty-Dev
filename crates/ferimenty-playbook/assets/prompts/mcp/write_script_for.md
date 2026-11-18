@@ -1,0 +1,1 @@
+Lee el proyecto y E1. Entrega el guion con write_script y project_id. Consulta schemas/script y ajusta los párrafos según el informe. Muestra el guion al usuario y espera su revisión antes de approve_script.

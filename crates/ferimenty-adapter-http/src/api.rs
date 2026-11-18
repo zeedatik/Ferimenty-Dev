@@ -270,6 +270,15 @@ enum SceneLevel {
     Full,
 }
 
+impl From<SceneLevel> for ValidateLevel {
+    fn from(level: SceneLevel) -> Self {
+        match level {
+            SceneLevel::Schema => Self::Schema,
+            SceneLevel::Full => Self::Full,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct SaveLevel {
     nivel: Option<SceneLevel>,
@@ -284,24 +293,12 @@ pub async fn submit_spec(
 ) -> Result<Json<SceneSubmitReport>, Problem> {
     let Query(level) = query.map_err(|e| Problem::bad_request(e.body_text()))?;
     let version = if_match(&headers)?;
-    let mut report = s
+    let level = level.nivel.map_or(ValidateLevel::Schema, Into::into);
+    let report = s
         .scenes
-        .submit_scene_spec(&id, &beat, spec, version)
+        .submit_scene_spec_with_level(&id, &beat, spec, level, version)
         .await
-        .map_err(|e| Problem::precondition(e, version.is_some()))?;
-    if report.ok && matches!(level.nivel, Some(SceneLevel::Full)) {
-        let full = s
-            .scenes
-            .validate_scene(&id, &beat, ValidateLevel::Full)
-            .await?;
-        report.ok = full.ok;
-        report.validation.errors.extend(full.errors);
-        report.validation.metrics = full.metrics;
-        report.validation.ok = full.ok;
-        if report.ok {
-            report.png = Some(s.scenes.capture_scene(&id, &beat, 1).await?);
-        }
-    }
+        .map_err(|error| Problem::precondition(error, version.is_some()))?;
     Ok(Json(report))
 }
 
@@ -315,11 +312,11 @@ pub async fn validate_scene(
     Path((id, beat)): Path<(ProjectId, BeatId)>,
     Payload(body): Payload<Validation>,
 ) -> Result<Json<ValidationReport>, Problem> {
-    let level = match body.nivel {
-        SceneLevel::Schema => ValidateLevel::Schema,
-        SceneLevel::Full => ValidateLevel::Full,
-    };
-    Ok(Json(s.scenes.validate_scene(&id, &beat, level).await?))
+    Ok(Json(
+        s.scenes
+            .validate_scene(&id, &beat, body.nivel.into())
+            .await?,
+    ))
 }
 
 #[derive(Deserialize)]

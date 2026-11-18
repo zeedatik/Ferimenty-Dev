@@ -1,1 +1,250 @@
-//! ferimenty-adapter-mcp: vacío en N0 (docs/14 §4.2); lo rellena su slice propietario.
+//! Servidor MCP local para los casos de uso de Ferimenty.
+
+mod resources;
+mod schema;
+mod tools;
+mod transport;
+
+pub use transport::{http_router, serve_stdio};
+
+use ferimenty_domain::{FerimentyError, ValidationIssue};
+use ferimenty_ports::{
+    ArtifactStore, CatalogService, CreateProject, PipelineService, ProjectService, SceneEditService,
+};
+use rmcp::model::*;
+use rmcp::service::{RequestContext, RoleServer};
+use rmcp::{ErrorData, ServerHandler};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::sync::Mutex;
+
+type CreateRequests = Arc<Mutex<BTreeMap<String, (CreateProject, Value)>>>;
+type Context = RequestContext<RoleServer>;
+
+const CACHE_PLAYBOOK_MS: u64 = 86_400_000;
+const CACHE_PROJECT_MS: u64 = 0;
+
+pub struct McpServer<T> {
+    app: Arc<T>,
+    artifacts: Arc<dyn ArtifactStore>,
+    data_dir: PathBuf,
+    create_requests: CreateRequests,
+}
+
+impl<T> McpServer<T> {
+    pub fn new(app: Arc<T>, artifacts: Arc<dyn ArtifactStore>, data_dir: PathBuf) -> Self {
+        Self {
+            app,
+            artifacts,
+            data_dir,
+            create_requests: Arc::default(),
+        }
+    }
+}
+
+impl<T> Clone for McpServer<T> {
+    fn clone(&self) -> Self {
+        Self {
+            app: self.app.clone(),
+            artifacts: self.artifacts.clone(),
+            data_dir: self.data_dir.clone(),
+            create_requests: self.create_requests.clone(),
+        }
+    }
+}
+
+impl<T> ServerHandler for McpServer<T>
+where
+    T: ProjectService + PipelineService + SceneEditService + CatalogService + 'static,
+{
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().enable_prompts().build())
+            .with_server_info(Implementation::new("ferimenty", env!("CARGO_PKG_VERSION")))
+            .with_instructions(
+                "Usa el prompt make_story_video para el flujo completo o small_model_mode para un modelo pequeño.                 Lee ferimenty://playbook/index y consulta get_project_status entre etapas.                 Solicita la revisión del usuario antes de approve_script o delete_project.                 Las etapas largas devuelven job_id: consulta get_job antes de continuar."
+            )
+    }
+
+    async fn list_tools(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: Context,
+    ) -> Result<ListToolsResult, ErrorData> {
+        Ok(ListToolsResult::with_all_items(schema::tools())
+            .with_ttl_ms(CACHE_PLAYBOOK_MS)
+            .with_cache_scope(CacheScope::Public))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: Context,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments = Value::Object(request.arguments.unwrap_or_default());
+        let mut result = match schema::check(&request.name, &arguments) {
+            None => return Err(ErrorData::invalid_params("Herramienta desconocida", None)),
+            Some(Err(errors)) => failure(
+                json!({"ok":false, "errors":errors}),
+                "Corrige los argumentos indicados.",
+            ),
+            Some(Ok(())) => match self.run_tool(&request.name, &arguments).await {
+                Ok(result) => result,
+                Err(error) => domain_error(error),
+            },
+        };
+        // Las revisiones con initialize solo admiten objetos en structuredContent.
+        if context
+            .protocol_version()
+            .is_none_or(|v| v.has_initialize())
+            && let Some(items) = result.structured_content.as_ref().filter(|v| v.is_array())
+        {
+            let key = if request.name == "list_scenes" {
+                "scenes"
+            } else {
+                "voices"
+            };
+            let body = json!({(key): items});
+            result.content[1] = ContentBlock::text(body.to_string());
+            result.structured_content = Some(body);
+        }
+        Ok(result.into())
+    }
+
+    async fn list_resources(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: Context,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        Ok(ListResourcesResult::with_all_items(resources::resources())
+            .with_ttl_ms(CACHE_PLAYBOOK_MS)
+            .with_cache_scope(CacheScope::Public))
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: Context,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        Ok(
+            ListResourceTemplatesResult::with_all_items(resources::templates())
+                .with_ttl_ms(CACHE_PLAYBOOK_MS)
+                .with_cache_scope(CacheScope::Public),
+        )
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _: Context,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        let uri = &request.uri;
+        let (content, ttl, scope) = if let Some(content) = resources::playbook_resource(uri) {
+            (content, CACHE_PLAYBOOK_MS, CacheScope::Public)
+        } else {
+            (
+                self.project_resource(uri).await.map_err(|e| {
+                    ErrorData::invalid_params(
+                        "Recurso no disponible",
+                        Some(domain_error(e).structured_content.unwrap_or_default()),
+                    )
+                })?,
+                CACHE_PROJECT_MS,
+                CacheScope::Private,
+            )
+        };
+        Ok(ReadResourceResult::new(vec![content])
+            .with_ttl_ms(ttl)
+            .with_cache_scope(scope)
+            .into())
+    }
+
+    async fn list_prompts(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: Context,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        Ok(ListPromptsResult::with_all_items(resources::prompts())
+            .with_ttl_ms(CACHE_PLAYBOOK_MS)
+            .with_cache_scope(CacheScope::Public))
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        _: Context,
+    ) -> Result<GetPromptResponse, ErrorData> {
+        resources::render_prompt(request).map(Into::into)
+    }
+}
+
+fn success(body: Value, summary: &str) -> CallToolResult {
+    let mut result = CallToolResult::structured(body);
+    result.content.insert(0, ContentBlock::text(summary));
+    result
+}
+
+fn failure(body: Value, summary: &str) -> CallToolResult {
+    let mut result = success(body, summary);
+    result.is_error = Some(true);
+    result
+}
+
+fn issue(code: &str, path: &str, message: &str, hint: &str) -> ValidationIssue {
+    ValidationIssue {
+        code: code.into(),
+        path: path.into(),
+        message: message.into(),
+        hint: Some(hint.into()),
+        fix: None,
+    }
+}
+
+fn invalid(code: &str, path: &str, message: &str, hint: &str) -> FerimentyError {
+    FerimentyError::Validation(ferimenty_domain::ValidationReport {
+        ok: false,
+        errors: vec![issue(code, path, message, hint)],
+        ..Default::default()
+    })
+}
+
+fn domain_error(error: FerimentyError) -> CallToolResult {
+    let (path, message, hint) = match &error {
+        FerimentyError::Validation(report) => {
+            return failure(
+                json!({"ok":false,"code":error.code(),"errors":report.errors,"warnings":report.warnings}),
+                "Corrige los errores de validación indicados.",
+            );
+        }
+        FerimentyError::Conflict { .. } => (
+            "/expected_version",
+            error.to_string(),
+            "Consulta get_project_status antes de reintentar.",
+        ),
+        FerimentyError::InvalidTransition { .. } => (
+            "/stage",
+            error.to_string(),
+            "Consulta los next_steps de get_project_status.",
+        ),
+        FerimentyError::StageRunning(_) | FerimentyError::ResourceBusy(_) => (
+            "",
+            error.to_string(),
+            "Consulta get_project_status y espera a que termine el trabajo.",
+        ),
+        FerimentyError::Internal(_) | FerimentyError::PathDenied(_) => (
+            "",
+            "El adaptador no pudo completar la operación.".into(),
+            "Revisa los datos locales del proyecto.",
+        ),
+        _ => (
+            "",
+            error.to_string(),
+            "Comprueba los identificadores y consulta get_project_status.",
+        ),
+    };
+    failure(
+        json!({"ok":false,"code":error.code(),"errors":[issue(error.code(), path, &message, hint)]}),
+        "La operación requiere atención.",
+    )
+}

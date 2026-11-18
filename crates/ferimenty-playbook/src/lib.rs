@@ -61,6 +61,21 @@ pub fn anti_patterns() -> &'static str {
     asset_str("anti-patterns/anti-patterns.json").unwrap_or("[]")
 }
 
+/// Etapas E0–E7 del playbook canónico de escenas.
+pub fn stage_guide(stage: u8) -> Option<&'static str> {
+    const GUIDE: &str = include_str!("../../../docs/02-playbook-escenas-png.md");
+    if stage > 7 {
+        return None;
+    }
+    let (_, section) = GUIDE.split_once(&format!("### E{stage}. "))?;
+    let end = ["\n### ", "\n---"]
+        .iter()
+        .filter_map(|marker| section.find(marker))
+        .min()
+        .unwrap_or(section.len());
+    Some(section[..end].trim())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

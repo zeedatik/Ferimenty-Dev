@@ -3,7 +3,8 @@
 use clap::{Parser, Subcommand};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
-use std::{net::SocketAddr, path::PathBuf};
+use ferimenty_adapter_mcp::{McpServer, serve_stdio};
+use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
 
@@ -41,8 +42,12 @@ enum Command {
     /// Servidor MCP por stdio, para Claude Desktop (N7).
     #[command(alias = "mcp-stdio")]
     Mcp {
-        #[arg(long, default_value = "deploy/profiles/fake.toml")]
-        profile: PathBuf,
+        /// Perfil embebido (fake, media, dev-mac) o archivo de configuración TOML.
+        #[arg(long, default_value = "fake")]
+        profile: String,
+        /// Carpeta de datos (por defecto, la indicada en el perfil).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
     },
     /// Ejecuta el pipeline completo desde la línea de comandos (N3/N8).
     Run {
@@ -67,11 +72,6 @@ enum Command {
     },
     /// Imprime la versión del binario y del contrato.
     Version,
-}
-
-fn not_implemented(what: &str, milestone: &str) -> std::process::ExitCode {
-    eprintln!("ferimenty {what}: aún no implementado (hito {milestone}, docs/14 §4.2)");
-    std::process::ExitCode::from(2)
 }
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
@@ -99,7 +99,25 @@ async fn main() -> std::process::ExitCode {
                 std::process::ExitCode::FAILURE
             }
         },
-        Command::Mcp { .. } => not_implemented("mcp", "N7"),
+        Command::Mcp { profile, data_dir } => {
+            let built = match load_profile(&profile)
+                .and_then(|config| build(&config, data_dir.as_deref()))
+            {
+                Ok(built) => built,
+                Err(error) => {
+                    eprintln!("ferimenty mcp: {error}");
+                    return std::process::ExitCode::FAILURE;
+                }
+            };
+            let server = McpServer::new(Arc::new(built.app), built.artifacts, built.data_dir);
+            match serve_stdio(server).await {
+                Ok(()) => std::process::ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("ferimenty mcp: {error}");
+                    std::process::ExitCode::FAILURE
+                }
+            }
+        }
         Command::Run {
             profile,
             data_dir,
@@ -155,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_skeleton_subcommands() {
+    fn parses_subcommands() {
         for args in [
             vec!["ferimenty", "serve"],
             vec!["ferimenty", "serve", "--mcp-http"],

@@ -1,0 +1,456 @@
+//! Catálogo y validación de los argumentos de las herramientas.
+
+use ferimenty_domain::ValidationIssue;
+use ferimenty_playbook::SCENE_SCHEMA;
+use rmcp::model::{Tool, ToolAnnotations};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
+const STAGE: &[&str] = &["script", "segment", "voice", "scenes", "assemble"];
+const EMOTION: &[&str] = &["neutral", "tension", "humor", "revelation", "calm"];
+const PHASE: &[&str] = &[
+    "gancho",
+    "concepto",
+    "mecanismo",
+    "ejemplo",
+    "peligro",
+    "cierre",
+];
+const BEAT_TYPE: &[&str] = &[
+    "title", "solo", "duo", "prop", "compare", "thought", "alert", "stat", "quote", "list", "cta",
+];
+
+fn object(required: &[&str], properties: &[(&str, Value)]) -> Value {
+    let properties: Map<_, _> = properties
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.clone()))
+        .collect();
+    json!({"type": "object", "additionalProperties": false, "required": required, "properties": properties})
+}
+
+fn text(max: u32) -> Value {
+    json!({"type": "string", "minLength": 1, "maxLength": max})
+}
+
+fn integer(min: u64, max: u64) -> Value {
+    json!({"type": "integer", "minimum": min, "maximum": max})
+}
+
+fn choice(choices: &[&str]) -> Value {
+    json!({"type": "string", "enum": choices})
+}
+
+fn sequence(items: Value, max: u32) -> Value {
+    json!({"type": "array", "items": items, "minItems": 1, "maxItems": max})
+}
+
+fn script() -> Value {
+    sequence(
+        object(
+            &["text", "emotion", "phase"],
+            &[
+                ("text", text(8000)),
+                ("emotion", choice(EMOTION)),
+                ("phase", choice(PHASE)),
+                (
+                    "emphasis",
+                    json!({"type":"array", "items":text(120), "maxItems":60}),
+                ),
+            ],
+        ),
+        60,
+    )
+}
+
+fn beats() -> Value {
+    sequence(
+        object(
+            &["narration", "concept", "type", "emotion", "phase"],
+            &[
+                (
+                    "beat_id",
+                    json!({"type":"string", "pattern":"^b[0-9]{2,10}$"}),
+                ),
+                ("narration", text(8000)),
+                ("concept", text(500)),
+                ("type", choice(BEAT_TYPE)),
+                ("emotion", choice(EMOTION)),
+                ("phase", choice(PHASE)),
+                (
+                    "characters",
+                    json!({"type":"array", "items":text(80), "maxItems":60}),
+                ),
+            ],
+        ),
+        60,
+    )
+}
+
+pub(crate) fn document_schema(name: &str) -> Option<Value> {
+    let mut schema = match name {
+        "script" => object(&["paragraphs"], &[("paragraphs", script())]),
+        "beats" => object(&["beats"], &[("beats", beats())]),
+        _ => return None,
+    };
+    schema["$schema"] = json!(DRAFT);
+    Some(schema)
+}
+
+type Catalog = BTreeMap<&'static str, (Tool, jsonschema::Validator)>;
+static CATALOG: LazyLock<Catalog> = LazyLock::new(build);
+
+pub(crate) fn tools() -> Vec<Tool> {
+    CATALOG.values().map(|(tool, _)| tool.clone()).collect()
+}
+
+pub(crate) fn check(name: &str, arguments: &Value) -> Option<Result<(), Vec<ValidationIssue>>> {
+    let (_, validator) = CATALOG.get(name)?;
+    let issues: Vec<_> = validator
+        .iter_errors(arguments)
+        .take(12)
+        .map(|e| {
+            let mut path = e.instance_path().to_string();
+            use jsonschema::error::ValidationErrorKind;
+            let field = match e.kind() {
+                ValidationErrorKind::Required { property } => property.as_str(),
+                ValidationErrorKind::AdditionalProperties { unexpected } => {
+                    unexpected.first().map(String::as_str)
+                }
+                _ => None,
+            };
+            if let Some(field) = field {
+                path.push('/');
+                path.push_str(&field.replace('~', "~0").replace('/', "~1"));
+            }
+            ValidationIssue {
+                code: "schema".into(),
+                path,
+                message: format!("Argumento inválido ({})", e.schema_path()),
+                hint: Some(
+                    "Consulta inputSchema de esta herramienta y ajusta el argumento indicado."
+                        .into(),
+                ),
+                fix: None,
+            }
+        })
+        .collect();
+    Some(if issues.is_empty() {
+        Ok(())
+    } else {
+        Err(issues)
+    })
+}
+
+#[derive(Clone, Copy)]
+enum Effect {
+    Read,
+    Add,
+    Write,
+    RepeatableWrite,
+}
+
+fn build() -> Catalog {
+    use Effect::*;
+    let mut catalog = BTreeMap::new();
+    let mut add = |name,
+                   description,
+                   effect,
+                   project: bool,
+                   scene: bool,
+                   required: &[&str],
+                   props: &[(&str, Value)]| {
+        let mut required = required.to_vec();
+        let mut props = props.to_vec();
+        if project {
+            required.push("project_id");
+            props.push((
+                "project_id",
+                json!({"type":"string", "pattern":"^[a-zA-Z0-9_-]{1,100}$"}),
+            ));
+        }
+        if scene {
+            required.push("scene_id");
+            props.push((
+                "scene_id",
+                json!({"type":"string", "pattern":"^s[0-9]{1,10}$"}),
+            ));
+        }
+        let mut schema = object(&required, &props);
+        schema["$schema"] = json!(DRAFT);
+        let mut validation = schema.clone();
+        if schema["properties"].get("spec").is_some() {
+            let mut scene_schema: Value =
+                serde_json::from_str(SCENE_SCHEMA).expect("esquema de escena embebido");
+            for key in ["$schema", "$id", "$defs"] {
+                if let Some(value) = scene_schema.as_object_mut().unwrap().remove(key)
+                    && key == "$defs"
+                {
+                    schema[key] = value;
+                }
+            }
+            schema["properties"]["spec"] = scene_schema;
+            // App emite rutas, sugerencias y autofix del compilador para el documento de escena.
+            validation["properties"]["spec"] = json!(true);
+        }
+        let validator = jsonschema::validator_for(&validation).expect("esquema MCP válido");
+        let annotations = ToolAnnotations::new()
+            .read_only(matches!(effect, Read))
+            .destructive(matches!(effect, Write | RepeatableWrite))
+            .idempotent(matches!(effect, Read | RepeatableWrite))
+            .open_world(false);
+        let tool = Tool::new(name, description, schema.as_object().unwrap().clone())
+            .with_annotations(annotations);
+        catalog.insert(name, (tool, validator));
+    };
+    let version = || integer(1, u64::MAX);
+    let level = || choice(&["schema", "full"]);
+    add(
+        "create_project",
+        "Crea un proyecto local y devuelve su identificador y el siguiente paso.",
+        Add,
+        false,
+        false,
+        &["title", "target_seconds", "aspect"],
+        &[
+            ("title", text(300)),
+            ("topic", text(8000)),
+            ("tone", text(100)),
+            (
+                "target_seconds",
+                json!({"type":"number", "minimum":30, "maximum":600}),
+            ),
+            ("aspect", choice(&["9:16", "16:9"])),
+            ("style_preset", text(100)),
+            ("language", text(35)),
+            ("client_request_id", text(128)),
+        ],
+    );
+    add(
+        "list_projects",
+        "Lista proyectos locales.",
+        Read,
+        false,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "get_project_status",
+        "Consulta estado, obsolescencia, trabajo activo y próximos pasos.",
+        Read,
+        true,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "delete_project",
+        "Elimina un proyecto y sus archivos con confirmación explícita del usuario.",
+        RepeatableWrite,
+        true,
+        false,
+        &["confirm"],
+        &[("confirm", json!({"type":"boolean", "const":true}))],
+    );
+    for (name, description, effect) in [
+        (
+            "reopen_from",
+            "Reabre una etapa e invalida el material dependiente.",
+            RepeatableWrite,
+        ),
+        (
+            "run_stage",
+            "Lanza una etapa con los adaptadores de Ferimenty; para guion, segmentación y escenas usa su LLM.",
+            Write,
+        ),
+    ] {
+        add(
+            name,
+            description,
+            effect,
+            true,
+            false,
+            &["stage"],
+            &[("stage", choice(STAGE))],
+        );
+    }
+    add(
+        "run_all",
+        "Lanza el pipeline con los adaptadores de Ferimenty y devuelve un trabajo.",
+        Write,
+        true,
+        false,
+        &[],
+        &[("force_approve", json!({"type":"boolean", "default":false}))],
+    );
+    for (name, description, effect) in [
+        (
+            "get_job",
+            "Consulta progreso, estado y resultado de un trabajo.",
+            Read,
+        ),
+        (
+            "cancel_job",
+            "Solicita la cancelación cooperativa del trabajo indicado.",
+            RepeatableWrite,
+        ),
+    ] {
+        add(
+            name,
+            description,
+            effect,
+            false,
+            false,
+            &["job_id"],
+            &[("job_id", text(100))],
+        );
+    }
+    add(
+        "write_script",
+        "Guarda y valida un guion escrito por el cliente. Revisa el informe antes de aprobarlo.",
+        Write,
+        true,
+        false,
+        &["paragraphs"],
+        &[("paragraphs", script()), ("expected_version", version())],
+    );
+    add(
+        "read_script",
+        "Lee la última versión del guion o la versión indicada.",
+        Read,
+        true,
+        false,
+        &[],
+        &[("version", integer(1, u64::from(u32::MAX)))],
+    );
+    add(
+        "approve_script",
+        "Aprueba la versión revisada del guion.",
+        RepeatableWrite,
+        true,
+        false,
+        &["script_version"],
+        &[("script_version", integer(1, u64::from(u32::MAX)))],
+    );
+    add(
+        "define_beats",
+        "Entrega beats escritos por el cliente, en orden y con la narración aprobada.",
+        Write,
+        true,
+        false,
+        &["beats"],
+        &[("beats", beats()), ("expected_version", version())],
+    );
+    add(
+        "list_scene_templates",
+        "Lista plantillas compatibles con un preset de estilo.",
+        Read,
+        false,
+        false,
+        &[],
+        &[("style_preset", text(100))],
+    );
+    add(
+        "submit_scene_spec",
+        "Valida y guarda la SceneSpec del cliente. Usa full para validar el render y capturar el PNG.",
+        Write,
+        true,
+        true,
+        &["spec"],
+        &[
+            ("spec", json!({})),
+            ("level", level()),
+            ("expected_version", version()),
+        ],
+    );
+    add(
+        "validate_scene",
+        "Valida una escena guardada. full comprueba el render y sus métricas.",
+        Read,
+        true,
+        true,
+        &["level"],
+        &[("level", level())],
+    );
+    add(
+        "capture_scene_png",
+        "Captura la escena guardada; scale=1 guarda el PNG que utilizará el ensamble.",
+        Write,
+        true,
+        true,
+        &[],
+        &[("scale", integer(1, 2))],
+    );
+    add(
+        "get_scene_preview",
+        "Devuelve una vista previa PNG del artefacto capturado.",
+        Read,
+        true,
+        true,
+        &[],
+        &[("max_px", integer(1, 768))],
+    );
+    add(
+        "regenerate_scene",
+        "Regenera una escena con el LLM, una plantilla o la spec del cliente.",
+        Write,
+        true,
+        true,
+        &["mode"],
+        &[
+            ("mode", choice(&["llm", "template", "apply_spec"])),
+            ("spec", json!({})),
+        ],
+    );
+    add(
+        "list_scenes",
+        "Lista los identificadores de escena y el estado de sus artefactos.",
+        Read,
+        true,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "list_voices",
+        "Lista las voces instaladas disponibles en el adaptador.",
+        Read,
+        false,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "generate_voice",
+        "Lanza síntesis de voz y alineación. Consulta el trabajo con get_job.",
+        Write,
+        true,
+        false,
+        &[],
+        &[("voice_id", text(160))],
+    );
+    add(
+        "assemble_video",
+        "Ensambla los PNG y audios vigentes. Consulta el trabajo con get_job.",
+        Add,
+        true,
+        false,
+        &[],
+        &[
+            ("subtitles", choice(&["karaoke", "none"])),
+            ("parts", integer(1, 10)),
+        ],
+    );
+    add(
+        "export_project",
+        "Copia los PNG o MP4 disponibles a una carpeta nueva de exportación local.",
+        Add,
+        true,
+        false,
+        &["include"],
+        &[("include", choice(&["png", "mp4", "all"]))],
+    );
+    catalog
+}

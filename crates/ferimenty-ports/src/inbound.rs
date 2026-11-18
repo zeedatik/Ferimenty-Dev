@@ -35,6 +35,8 @@ pub trait PipelineService: Send + Sync {
     async fn run_stage(&self, id: &ProjectId, stage: Stage) -> Result<JobId, FerimentyError>;
     async fn run_all(&self, id: &ProjectId, force_approve: bool) -> Result<JobId, FerimentyError>;
     async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError>;
+    /// Cancela solo el trabajo indicado, incluso si el proyecto ya inició otro.
+    async fn cancel_job(&self, job: &JobId) -> Result<(), FerimentyError>;
     /// Síncrono. Checkpoint humano.
     async fn approve_script(
         &self,
@@ -66,12 +68,21 @@ pub trait PipelineService: Send + Sync {
 pub trait SceneEditService: Send + Sync {
     async fn list_scenes(&self, id: &ProjectId) -> Result<Vec<SceneSummary>, FerimentyError>;
     async fn get_scene(&self, id: &ProjectId, beat: &BeatId) -> Result<Beat, FerimentyError>;
-    /// Valida + autofix + (captura si `level = full`).
+    /// Valida y aplica autofix.
     async fn submit_scene_spec(
         &self,
         id: &ProjectId,
         beat: &BeatId,
         spec: serde_json::Value,
+        expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError>;
+    /// En nivel full valida el PNG antes de guardar el documento.
+    async fn submit_scene_spec_with_level(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        spec: serde_json::Value,
+        level: ValidateLevel,
         expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError>;
     async fn validate_scene(
@@ -86,6 +97,12 @@ pub trait SceneEditService: Send + Sync {
         beat: &BeatId,
         scale: u32,
     ) -> Result<PngArtifact, FerimentyError>;
+    async fn capture_scene_with_report(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        scale: u32,
+    ) -> Result<(PngArtifact, ValidationReport), FerimentyError>;
     async fn regenerate_scene(
         &self,
         id: &ProjectId,

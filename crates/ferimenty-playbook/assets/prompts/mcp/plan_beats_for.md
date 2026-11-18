@@ -1,0 +1,1 @@
+Lee E2, schemas/beats y el guion aprobado. Separa la narración en imágenes mentales consecutivas de 1.5 a 8 segundos. Conserva las palabras y su orden. Entrega los beats con define_beats. Revisa la cobertura y las causas de rechazo que devuelve su informe.

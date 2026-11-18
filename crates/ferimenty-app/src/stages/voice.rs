@@ -117,6 +117,9 @@ pub(crate) async fn run(
             ctx.warn(Stage::Voice, "duration_mismatch", w).await;
         }
         ctx.change_state(p, PipelineState::AudioListo).await?;
+        if crate::edit_svc::scenes_ready(p) {
+            ctx.change_state(p, PipelineState::ImagenesListas).await?;
+        }
         inner.save(p).await?;
     }
     Ok(Outcome::done(

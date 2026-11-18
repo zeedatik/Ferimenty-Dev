@@ -1,0 +1,287 @@
+#!/usr/bin/env node
+// N7 y N8. Ejecutar después de cargo build -p ferimenty.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+
+const { values: options } = parseArgs({
+  options: {
+    profile: { type: 'string', default: 'fake' },
+    bin: { type: 'string', default: 'target/debug/ferimenty' },
+    url: { type: 'string' },
+    'token-file': { type: 'string' },
+    legacy: { type: 'boolean', default: false },
+    'comparison-only': { type: 'boolean', default: false },
+  },
+});
+const protocol = options.legacy ? '2025-11-25' : '2026-07-28';
+const info = { name: 'ferimenty-smoke', version: '1.0.0' };
+const metadata = {
+  'io.modelcontextprotocol/protocolVersion': protocol,
+  'io.modelcontextprotocol/clientInfo': info,
+  'io.modelcontextprotocol/clientCapabilities': {},
+};
+
+const expectedTools = [
+  'approve_script', 'assemble_video', 'cancel_job', 'capture_scene_png', 'create_project',
+  'define_beats', 'delete_project', 'export_project', 'generate_voice', 'get_job',
+  'get_project_status', 'get_scene_preview', 'list_projects', 'list_scene_templates',
+  'list_scenes', 'list_voices', 'read_script', 'regenerate_scene', 'reopen_from', 'run_all',
+  'run_stage', 'submit_scene_spec', 'validate_scene', 'write_script',
+];
+
+async function stdio() {
+  const directory = await mkdtemp(join(tmpdir(), 'ferimenty-mcp-'));
+  const child = spawn(resolve(options.bin), [
+    'mcp-stdio', '--profile', options.profile, '--data-dir', directory,
+  ], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const closed = once(child, 'close');
+  // Observa los errores del proceso incluso si llegan entre dos peticiones.
+  closed.catch(() => {});
+  const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  return {
+    async exchange(request) {
+      child.stdin.write(`${JSON.stringify(request)}\n`);
+      if (!Object.hasOwn(request, 'id')) return;
+      const timeout = new AbortController();
+      try {
+        const line = await Promise.race([
+          replies.next(),
+          closed.then(([code]) => { throw new Error(`stdio terminó con ${code}`); }),
+          delay(60_000, undefined, { signal: timeout.signal }).then(() => {
+            throw new Error(`Tiempo agotado en ${request.method}`);
+          }),
+        ]);
+        assert(!line.done, `Sin respuesta para ${request.method}`);
+        return JSON.parse(line.value);
+      } finally {
+        timeout.abort();
+      }
+    },
+    async close() {
+      child.stdin.end();
+      try {
+        const [code] = await closed;
+        assert.equal(code, 0);
+      } finally {
+        await rm(directory, { force: true, recursive: true });
+      }
+    },
+  };
+}
+
+async function http() {
+  assert(options['token-file'], 'Usa --token-file con --url');
+  const token = (await readFile(options['token-file'], 'utf8')).trim();
+  const url = new URL(options.url);
+  assert(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Usa un servidor loopback');
+  const accept = 'application/json, text/event-stream';
+  const headers = { 'content-type': 'application/json', accept };
+  const post = (request, extra) => fetch(url, {
+    method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(request),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const probe = { jsonrpc: '2.0', id: 0, method: 'tools/list' };
+  const auth = { authorization: `Bearer ${token}` };
+  for (const [extra, status] of [
+    [{}, 401], [{ authorization: 'Bearer bad' }, 401],
+    [{ ...auth, origin: 'https://example.invalid' }, 403],
+  ]) {
+    const response = await post(probe, extra);
+    assert.equal(response.status, status, await response.text());
+  }
+  return {
+    async exchange(request) {
+      const extra = { ...auth, 'mcp-protocol-version': protocol, 'mcp-method': request.method };
+      if (request.params?.name && ['tools/call', 'prompts/get'].includes(request.method)) {
+        extra['mcp-name'] = request.params.name;
+      } else if (request.method === 'resources/read') {
+        extra['mcp-name'] = request.params.uri;
+      }
+      const reply = await post(request, extra);
+      const body = await reply.text();
+      assert(reply.ok, `HTTP ${reply.status} ${request.method}: ${body}`);
+      assert.equal(reply.headers.get('mcp-session-id'), null);
+      if (!Object.hasOwn(request, 'id')) return;
+      const payload = reply.headers.get('content-type')?.startsWith('text/event-stream')
+        ? body.split('\n').find((line) => line.startsWith('data: '))?.slice(6)
+        : body;
+      return JSON.parse(payload);
+    },
+    async close() {},
+  };
+}
+
+const transport = await (options.url ? http() : stdio());
+let requestId = 0;
+async function rpc(method, params = {}) {
+  const id = ++requestId;
+  const response = await transport.exchange({
+    jsonrpc: '2.0', id, method, params: options.legacy ? params : { ...params, _meta: metadata },
+  });
+  assert.equal(response.id, id);
+  assert(!response.error, `${method}: ${JSON.stringify(response.error)}`);
+  return response.result;
+}
+
+async function tool(name, args = {}, expectError = false) {
+  const result = await rpc('tools/call', { name, arguments: args });
+  assert.equal(result.isError, expectError, `${name}: ${JSON.stringify(result.structuredContent)}`);
+  assert(result.structuredContent && result.content[0]?.type === 'text');
+  return result;
+}
+
+const call = async (...args) => (await tool(...args)).structuredContent;
+const listScenes = async (project_id) => {
+  const result = await call('list_scenes', { project_id });
+  return result.scenes ?? result;
+};
+async function resource(path) {
+  const uri = `ferimenty://${path}`;
+  const { contents } = await rpc('resources/read', { uri });
+  assert.equal(contents[0]?.uri, uri);
+  return contents[0];
+}
+
+async function wait(job_id) {
+  for (let attempt = 0; attempt < 900; attempt += 1) {
+    const job = await call('get_job', { job_id });
+    if (job.status === 'succeeded') return job.result;
+    assert(['queued', 'running'].includes(job.status), JSON.stringify(job));
+    await delay(50);
+  }
+  throw new Error(`Tiempo agotado en trabajo ${job_id}`);
+}
+
+const common = {
+  title: 'Historia de prueba E2E',
+  topic: 'Una exploradora encuentra una brújula que señala recuerdos perdidos.',
+  target_seconds: 60,
+  aspect: '9:16',
+};
+const sentences = [
+  'Una exploradora encontró una brújula bajo el puente.',
+  'La aguja apuntaba lejos del norte cada noche.',
+  'Cerca del puerto señalaba la casa de su abuela.',
+  'La puerta guardaba una marca tallada en madera.',
+  'Al tocar la marca escuchó la risa de su abuela.',
+  'Siguió la aguja por un sendero de piedras.',
+  'El sendero terminaba junto a una plaza vacía.',
+  'Allí recordó una canción que cantaba de niña.',
+  'En el siguiente cruce la aguja empezó a temblar.',
+  'Sobre la arena encontró una pequeña caja azul.',
+  'La caja contenía unas fotografías sin una fecha.',
+  'En una imagen reconoció el rostro de su hermano.',
+  'La imagen le recordó un viaje antiguo en tren.',
+  'Quiso guardar aquel recuerdo y se sentó a escribir.',
+  'La aguja volvió a apuntar hacia la vieja estación.',
+  'Encontró allí un banco con sus iniciales grabadas.',
+  'Recordó entonces por qué había elegido ser exploradora.',
+  'Luego devolvió la brújula al lugar donde la encontró.',
+  'Otra persona pudo encontrarla al salir el sol.',
+  'La exploradora regresó con los recuerdos que había perdido.',
+];
+
+async function manual() {
+  const args = { ...common, client_request_id: `mcp-smoke-${Date.now()}` };
+  const { project_id, state_version, next_steps } = await call('create_project', args);
+  assert(next_steps.length);
+  assert.equal((await call('create_project', args)).project_id, project_id);
+  const phase = (i) => i === 0 ? 'gancho' : i === sentences.length - 1 ? 'cierre' : 'concepto';
+  const paragraphs = sentences.map((text, i) => ({ text, emotion: 'neutral', phase: phase(i) }));
+  const written = await call('write_script', { project_id, paragraphs, expected_version: state_version });
+  assert(written.ok && written.report.words > 100);
+  const approved = await call('approve_script', { project_id, script_version: written.script_version });
+  assert.equal(approved.state, 'GUION_APROBADO');
+  const beats = sentences.map((narration, i) => ({
+    narration, concept: 'La brújula y los recuerdos', type: 'title', emotion: 'neutral', phase: phase(i),
+  }));
+  assert((await call('define_beats', { project_id, beats })).ok);
+  const scenes = await listScenes(project_id);
+  assert.equal(scenes.length, sentences.length);
+  const example = JSON.parse((await resource('examples/scene/title')).text);
+  for (const [i, { scene_id, beat_id }] of scenes.entries()) {
+    const spec = { ...example, scene_id, beat_id, phase: phase(i),
+      title: { text: 'LA BRÚJULA DE LOS RECUERDOS', accent_word: 'BRÚJULA' } };
+    if (i === 0) {
+      const bad = await call('submit_scene_spec', {
+        project_id, scene_id, level: 'full', spec: { ...spec, template: 'inexistente' },
+      }, true);
+      assert.equal(bad.validation.stage, 'schema');
+      assert(bad.validation.errors.some((e) => e.path === '/template'
+        && typeof e.code === 'string' && typeof e.hint === 'string' && Object.hasOwn(e, 'fix')));
+    }
+    const corrected = await call('submit_scene_spec', { project_id, scene_id, level: 'full', spec });
+    assert(corrected.ok && corrected.png_resource);
+  }
+  const preview = await tool('get_scene_preview', { project_id, scene_id: 's01', max_px: 512 });
+  assert(preview.content.some((item) => item.type === 'image' && item.mimeType === 'image/png'));
+  assert.equal(Math.max(preview.structuredContent.width, preview.structuredContent.height), 512);
+  await wait((await call('generate_voice', { project_id })).job_id);
+  assert.equal((await call('get_project_status', { project_id })).estado, 'IMAGENES_LISTAS');
+  await wait((await call('assemble_video', { project_id })).job_id);
+  const exported = await call('export_project', { project_id, include: 'all' });
+  assert((await stat(join(exported.path, 'video_v1.mp4'))).size > 0);
+  return project_id;
+}
+
+async function comparison() {
+  const { project_id } = await call('create_project', common);
+  const job = await wait((await call('run_all', { project_id, force_approve: true })).job_id);
+  const status = await call('get_project_status', { project_id });
+  const script = await call('read_script', { project_id });
+  const scenes = await listScenes(project_id);
+  const video = JSON.parse((await resource(`projects/${project_id}/video`)).text);
+  assert.equal(status.estado, 'ENSAMBLADO');
+  assert(scenes.length && scenes.every((scene) => scene.png_hash && !scene.stale));
+  const bytes = (await stat(video.path)).size;
+  assert(bytes > 0);
+  return {
+    project_id,
+    state: status.estado,
+    beat_count: scenes.length,
+    script: script.paragraphs.map(({ text }) => text).join('\n\n'),
+    video: job.video,
+    video_bytes: bytes,
+    duration_s: job.duration_s,
+  };
+}
+
+try {
+  if (options.legacy) {
+    const initialized = await rpc('initialize', { protocolVersion: protocol, clientInfo: info, capabilities: {} });
+    assert.equal(initialized.protocolVersion, protocol);
+    await transport.exchange({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  } else {
+    const discovered = await rpc('server/discover');
+    assert(discovered.supportedVersions.includes(protocol));
+  }
+  const { tools } = await rpc('tools/list');
+  assert.deepEqual(tools.map(({ name }) => name), expectedTools);
+  for (const { inputSchema, annotations } of tools) {
+    assert.equal(inputSchema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+    assert.equal(inputSchema.additionalProperties, false);
+    for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint']) {
+      assert.equal(typeof annotations[hint], 'boolean');
+    }
+  }
+  const schemaError = await call('list_projects', { extra: true }, true);
+  assert.equal(schemaError.errors[0].code, 'schema');
+  const { prompts } = await rpc('prompts/list');
+  assert.equal(prompts.length, 7);
+  const mentor = await rpc('prompts/get', { name: 'small_model_mode' });
+  assert(mentor.messages.some(({ content }) => content.type === 'resource'));
+  const { resources } = await rpc('resources/list');
+  assert(resources.some(({ uri }) => uri === 'ferimenty://schemas/scene'));
+  const manual_project_id = options['comparison-only'] ? null : await manual();
+  const output = await comparison();
+  console.log(JSON.stringify({ protocol, tool_count: tools.length, manual_project_id, ...output }));
+} finally {
+  await transport.close();
+}
