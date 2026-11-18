@@ -1,0 +1,58 @@
+<symbol id="p-flor" viewBox="0 0 200 200">
+<path d="M100 100 L100 188" stroke="var(--ink)" stroke-width="11" stroke-linecap="round"/><path d="M100 100 L100 188" stroke="var(--tok-verde)" stroke-width="5" stroke-linecap="round"/><path d="M100 160 Q140 140 152 156 Q130 176 100 166 Z" fill="var(--tok-verde)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(0 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(72 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(144 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(216 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(288 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/>
+<circle cx="100" cy="88" r="17" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="p-campana" viewBox="0 0 200 200">
+<path d="M100 22 C60 22 52 60 50 100 C48 126 38 140 30 150 L170 150 C162 140 152 126 150 100 C148 60 140 22 100 22 Z" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+<ellipse cx="78" cy="70" rx="9" ry="22" transform="rotate(12 78 70)" fill="var(--tok-blanco)" opacity=".6"/><circle cx="100" cy="20" r="9" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="3.5"/><path d="M80 156 Q100 188 120 156 Z" fill="var(--tok-naranja)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+</symbol>
+<symbol id="p-alerta" viewBox="0 0 200 200">
+<path d="M100 18 L186 170 L14 170 Z" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/>
+<rect x="91" y="70" width="18" height="52" rx="9" fill="var(--ink)"/><circle cx="100" cy="144" r="10" fill="var(--ink)"/>
+</symbol>
+<symbol id="p-exclamacion" viewBox="0 0 200 200">
+<circle cx="100" cy="100" r="86" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="5"/>
+<rect x="87" y="42" width="26" height="70" rx="13" fill="var(--tok-blanco)"/><circle cx="100" cy="144" r="14" fill="var(--tok-blanco)"/>
+</symbol>
+<symbol id="p-interrogacion" viewBox="0 0 200 200">
+<circle cx="100" cy="100" r="86" fill="var(--tok-azul)" stroke="var(--ink)" stroke-width="5"/>
+<path d="M66 78 C66 48 134 48 134 80 C134 104 104 104 100 126" fill="none" stroke="var(--tok-blanco)" stroke-width="20" stroke-linecap="round"/><circle cx="100" cy="156" r="12" fill="var(--tok-blanco)"/>
+</symbol>
+<symbol id="p-nube" viewBox="0 0 200 200">
+<path d="M48 150 A32 32 0 0 1 52 88 A44 44 0 0 1 136 76 A36 36 0 0 1 152 150 Z" fill="var(--tok-gris)" stroke="var(--ink)" stroke-width="4.5" stroke-linejoin="round"/>
+<ellipse cx="84" cy="80" rx="16" ry="8" transform="rotate(-25 84 80)" fill="var(--tok-blanco)" opacity=".45"/>
+</symbol>
+<symbol id="p-lupa" viewBox="0 0 200 200">
+<path d="M126 126 L176 176" stroke="var(--ink)" stroke-width="26" stroke-linecap="round"/><path d="M126 126 L176 176" stroke="var(--tok-naranja)" stroke-width="14" stroke-linecap="round"/>
+<circle cx="84" cy="84" r="58" fill="var(--tok-celeste)" fill-opacity=".55" stroke="var(--ink)" stroke-width="9"/><path d="M52 70 Q60 52 78 48" fill="none" stroke="var(--tok-blanco)" stroke-width="7" stroke-linecap="round"/>
+</symbol>
+<symbol id="p-burbuja" viewBox="0 0 200 200">
+<circle cx="26" cy="176" r="9" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="3.5"/><circle cx="48" cy="150" r="14" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="3.5"/>
+<path d="M70 150 A34 34 0 0 1 62 88 A44 44 0 0 1 144 62 A40 40 0 0 1 176 130 A32 32 0 0 1 130 156 A34 34 0 0 1 70 150 Z" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="4.5" stroke-linejoin="round"/>
+</symbol>
+<symbol id="p-cruz" viewBox="0 0 200 200">
+<rect x="20" y="20" width="160" height="160" rx="30" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="5"/>
+<path d="M84 44 H116 V84 H156 V116 H116 V156 H84 V116 H44 V84 H84 Z" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+</symbol>
+<symbol id="p-reloj" viewBox="0 0 200 200">
+<circle cx="100" cy="100" r="82" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="7"/>
+<path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(0 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(30 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(60 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(90 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(120 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(150 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(180 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(210 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(240 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(270 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(300 100 100)"/><path d="M100 28 L100 40" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" transform="rotate(330 100 100)"/>
+<path d="M100 100 L100 56" stroke="var(--ink)" stroke-width="8" stroke-linecap="round"/><path d="M100 100 L132 118" stroke="var(--tok-rojo)" stroke-width="7" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="var(--ink)"/>
+</symbol>
+<symbol id="p-ventana" viewBox="0 0 200 200">
+<rect x="28" y="20" width="144" height="160" rx="10" fill="var(--tok-celeste)" stroke="var(--ink)" stroke-width="8"/>
+<path d="M100 20 V180 M28 100 H172" stroke="var(--ink)" stroke-width="7"/><circle cx="62" cy="58" r="14" fill="var(--tok-amarillo)"/><path d="M28 180 L28 150 Q60 130 100 150 L100 180 Z" fill="var(--tok-verde)" opacity=".8"/>
+</symbol>
+<symbol id="p-avion" viewBox="0 0 200 200">
+<path d="M20 112 Q40 84 100 84 L170 84 Q190 90 190 100 Q190 112 170 114 L100 116 Q40 126 20 112 Z" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M96 100 L62 40 L96 40 L132 100 Z" fill="var(--tok-gris)" stroke="var(--ink)" stroke-width="4.5" stroke-linejoin="round"/><path d="M96 112 L62 170 L96 170 L132 112 Z" fill="var(--tok-gris)" stroke="var(--ink)" stroke-width="4.5" stroke-linejoin="round"/><path d="M24 104 L12 76 L38 86 Z" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/><circle cx="154" cy="98" r="5" fill="var(--tok-celeste)" stroke="var(--ink)" stroke-width="2.5"/>
+</symbol>
+<symbol id="p-play" viewBox="0 0 200 200">
+<rect x="14" y="40" width="172" height="120" rx="34" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="5"/>
+<path d="M82 68 L136 100 L82 132 Z" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+</symbol>
+<symbol id="p-bombilla" viewBox="0 0 200 200">
+<path d="M100 20 C58 20 36 52 44 88 C48 108 66 118 70 138 L130 138 C134 118 152 108 156 88 C164 52 142 20 100 20 Z" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="4.5" stroke-linejoin="round"/>
+<rect x="72" y="142" width="56" height="14" rx="5" fill="var(--tok-gris)" stroke="var(--ink)" stroke-width="3.5"/><rect x="80" y="160" width="40" height="14" rx="6" fill="var(--tok-gris)" stroke="var(--ink)" stroke-width="3.5"/><path d="M84 60 Q72 74 80 92" fill="none" stroke="var(--tok-blanco)" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+</symbol>

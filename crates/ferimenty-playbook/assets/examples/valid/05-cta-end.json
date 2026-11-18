@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "scene_id": "s21",
+  "beat_id": "b21",
+  "est_duration": 3.6,
+  "duration": null,
+  "aspect": "9:16",
+  "template": "cta-end",
+  "style_ref": "simple-eficaz",
+  "phase": "cierre",
+  "bg": {
+    "token": "marino",
+    "vignette": 1
+  },
+  "title": {
+    "text": "VIDEO COMPLETO EN MI CANAL",
+    "accent_word": "COMPLETO"
+  },
+  "chip": "SIGUEME PARA MAS",
+  "cast": [
+    {
+      "id": "sabio",
+      "pose": "front",
+      "expression": "happy",
+      "slot": "left",
+      "scale": 1.0
+    }
+  ],
+  "props": [
+    {
+      "id": "play",
+      "slot": "right"
+    }
+  ],
+  "marks": [
+    "star"
+  ],
+  "hero": "cast.0",
+  "framing": {
+    "focus": {
+      "x": 0.5,
+      "y": 0.55
+    },
+    "safe_profile": "tiktok-9x16"
+  },
+  "camera": {
+    "move": "none",
+    "amount": 1,
+    "anchor": "center"
+  },
+  "transition_in": {
+    "kind": "fade"
+  },
+  "fragment": null,
+  "seed": 21
+}

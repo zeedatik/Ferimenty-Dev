@@ -1,0 +1,11 @@
+<symbol id="a-down" viewBox="0 0 200 200">
+<path d="M30 118 L18 152" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M30 118 L18 152" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M170 118 L182 152" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M170 118 L182 152" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+</symbol>
+<symbol id="a-up" viewBox="0 0 200 200">
+<path d="M26 100 L10 46" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M26 100 L10 46" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M174 100 L190 46" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M174 100 L190 46" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+</symbol>
+<symbol id="sh" viewBox="0 0 200 200">
+<ellipse cx="100" cy="100" rx="92" ry="22" fill="var(--ink)" opacity=".28"/>
+</symbol>

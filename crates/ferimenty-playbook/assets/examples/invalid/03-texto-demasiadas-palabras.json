@@ -1,0 +1,69 @@
+{
+  "description": "Titulo de 11 palabras (> 7): text_overflow.",
+  "style_acento": null,
+  "expect_code": "text_overflow",
+  "expect_path": "/title/text",
+  "spec": {
+    "schema_version": 1,
+    "scene_id": "s07",
+    "beat_id": "b07",
+    "est_duration": 3.9,
+    "duration": null,
+    "aspect": "9:16",
+    "template": "duo-dialogue",
+    "style_ref": "simple-eficaz",
+    "phase": "mecanismo",
+    "bg": {
+      "token": "granate",
+      "vignette": 1
+    },
+    "title": {
+      "text": "LA PRIMERA VEZ QUE EL POLEN ENTRA EN CONTACTO CON LA PIEL",
+      "accent_word": null
+    },
+    "chip": null,
+    "cast": [
+      {
+        "id": "cuerpo",
+        "pose": "front",
+        "expression": "worried",
+        "slot": "left",
+        "scale": 1.0
+      },
+      {
+        "id": "defensa",
+        "pose": "peek",
+        "expression": "suspicious",
+        "slot": "right",
+        "scale": 0.6
+      }
+    ],
+    "props": [
+      {
+        "id": "flor",
+        "slot": "above-left"
+      }
+    ],
+    "marks": [
+      "sweat"
+    ],
+    "hero": "cast.0",
+    "framing": {
+      "focus": {
+        "x": 0.5,
+        "y": 0.55
+      },
+      "safe_profile": "tiktok-9x16"
+    },
+    "camera": {
+      "move": "push-in",
+      "amount": 1,
+      "anchor": "focus"
+    },
+    "transition_in": {
+      "kind": "cut"
+    },
+    "fragment": null,
+    "seed": 7
+  }
+}

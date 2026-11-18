@@ -1,0 +1,51 @@
+{
+  "description": "Fragmento con href externo.",
+  "style_acento": null,
+  "expect_code": "fragment_rejected",
+  "expect_path": "/fragment/svg",
+  "spec": {
+    "schema_version": 1,
+    "scene_id": "s08",
+    "beat_id": "b08",
+    "est_duration": 3.0,
+    "duration": null,
+    "aspect": "9:16",
+    "template": "scene-vector",
+    "style_ref": "simple-eficaz",
+    "phase": "ejemplo",
+    "bg": {
+      "token": "granate",
+      "vignette": 1
+    },
+    "title": {
+      "text": "UNA ALARMA EN LA CELULA",
+      "accent_word": "ALARMA"
+    },
+    "chip": null,
+    "cast": [],
+    "props": [],
+    "marks": [],
+    "hero": "title",
+    "framing": {
+      "focus": {
+        "x": 0.5,
+        "y": 0.55
+      },
+      "safe_profile": "tiktok-9x16"
+    },
+    "camera": {
+      "move": "none",
+      "amount": 1,
+      "anchor": "center"
+    },
+    "transition_in": {
+      "kind": "fade"
+    },
+    "fragment": {
+      "slot": "prop-1",
+      "viewbox": "0 0 200 200",
+      "svg": "<g><use href=\"https://evil.example/x.svg#a\" x=\"0\" y=\"0\"/></g>"
+    },
+    "seed": 8
+  }
+}

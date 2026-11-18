@@ -1,0 +1,75 @@
+{
+  "description": "Acento amarillo sobre fondo blanco (contraste < 3:1).",
+  "style_acento": "amarillo",
+  "expect_code": "low_contrast",
+  "expect_path": "/title/accent_word",
+  "spec": {
+    "schema_version": 1,
+    "scene_id": "s01",
+    "beat_id": "b01",
+    "est_duration": 3.0,
+    "duration": null,
+    "aspect": "9:16",
+    "template": "title-infographic",
+    "style_ref": "simple-eficaz",
+    "phase": "gancho",
+    "bg": {
+      "token": "blanco",
+      "vignette": 1
+    },
+    "title": {
+      "text": "COSAS RARAS QUE TU CUERPO HACE",
+      "accent_word": "RARAS"
+    },
+    "chip": "PARA SALVARTE",
+    "cast": [
+      {
+        "id": "cuerpo",
+        "pose": "front",
+        "expression": "worried",
+        "slot": "grid-1",
+        "scale": 1.0
+      },
+      {
+        "id": "defensa",
+        "pose": "front",
+        "expression": "suspicious",
+        "slot": "grid-2",
+        "scale": 1.0
+      }
+    ],
+    "props": [
+      {
+        "id": "campana",
+        "slot": "grid-3"
+      },
+      {
+        "id": "flor",
+        "slot": "grid-4"
+      },
+      {
+        "id": "cruz",
+        "slot": "grid-5"
+      }
+    ],
+    "marks": [],
+    "hero": "title",
+    "framing": {
+      "focus": {
+        "x": 0.5,
+        "y": 0.55
+      },
+      "safe_profile": "tiktok-9x16"
+    },
+    "camera": {
+      "move": "none",
+      "amount": 1,
+      "anchor": "center"
+    },
+    "transition_in": {
+      "kind": "cut"
+    },
+    "fragment": null,
+    "seed": 1
+  }
+}

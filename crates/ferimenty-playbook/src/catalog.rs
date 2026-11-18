@@ -1,0 +1,182 @@
+//! Catálogo de símbolos y plantillas (`assets/symbols`, `assets/templates`).
+
+use crate::asset_str;
+use ferimenty_domain::Template;
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct CastDef {
+    /// Token del color de piel; el compilador define `--skin` y `--skin-d` (`<token>-d`).
+    pub skin: String,
+    pub label: String,
+    pub description: String,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct PropDef {
+    pub label: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub struct MarkDef {
+    /// Desplazamiento respecto al centro del personaje, en unidades de su tamaño.
+    pub dx: f32,
+    pub dy: f32,
+    pub size: f32,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct TitleBox {
+    pub y: f32,
+    pub size_max: f32,
+    pub max_lines: usize,
+}
+
+/// Geometría de una plantilla para un aspecto. Los slots son `[cx, cy, size]` con cx/cy como
+/// fracción del lienzo y `size` como fracción del ancho (9:16) o del alto (16:9).
+#[derive(Deserialize, Clone, Debug)]
+pub struct LayoutDef {
+    pub title: TitleBox,
+    pub chip_y: f32,
+    pub cast: BTreeMap<String, [f32; 3]>,
+    pub props: BTreeMap<String, [f32; 3]>,
+    pub fragment: [f32; 3],
+    #[serde(default)]
+    pub deco_geo: Option<[f32; 3]>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct TemplateDef {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub description: String,
+    pub phase_fit: Vec<String>,
+    pub emotion_fit: Vec<String>,
+    pub cast_min: usize,
+    pub cast_max: usize,
+    pub props_max: usize,
+    pub deco: Vec<String>,
+    pub requires_fragment: bool,
+    pub v: LayoutDef,
+    pub h: LayoutDef,
+}
+
+impl TemplateDef {
+    pub fn has_deco(&self, d: &str) -> bool {
+        self.deco.iter().any(|x| x == d)
+    }
+}
+
+#[derive(Deserialize)]
+struct RawCatalog {
+    files: Vec<String>,
+    cast: BTreeMap<String, CastDef>,
+    poses: Vec<String>,
+    expressions: Vec<String>,
+    props: BTreeMap<String, PropDef>,
+    marks: BTreeMap<String, MarkDef>,
+}
+
+/// Símbolos SVG y plantillas embebidos. Solo lectura, construido una vez.
+#[derive(Debug)]
+pub struct AssetCatalog {
+    pub cast: BTreeMap<String, CastDef>,
+    pub poses: Vec<String>,
+    pub expressions: Vec<String>,
+    pub props: BTreeMap<String, PropDef>,
+    pub marks: BTreeMap<String, MarkDef>,
+    pub templates: BTreeMap<String, TemplateDef>,
+    /// id DOM (`c-cuerpo`, `f-happy`, `p-flor`, `m-sweat`, `sh`, `a-up`...) -> `<symbol>` completo.
+    symbols: BTreeMap<String, String>,
+}
+
+static EMBEDDED: OnceLock<AssetCatalog> = OnceLock::new();
+
+fn split_symbols(svg: &str, out: &mut BTreeMap<String, String>) {
+    let mut rest = svg;
+    while let Some(i) = rest.find("<symbol ") {
+        let Some(j) = rest[i..].find("</symbol>") else {
+            break;
+        };
+        let block = &rest[i..i + j + "</symbol>".len()];
+        if let Some(id) = block
+            .split("id=\"")
+            .nth(1)
+            .and_then(|s| s.split('"').next())
+        {
+            out.insert(id.to_string(), block.to_string());
+        }
+        rest = &rest[i + j + "</symbol>".len()..];
+    }
+}
+
+impl AssetCatalog {
+    /// Catálogo embebido en el binario (`assets/`).
+    pub fn embedded() -> &'static AssetCatalog {
+        EMBEDDED.get_or_init(|| Self::build().expect("assets del playbook inválidos"))
+    }
+
+    fn build() -> Result<Self, String> {
+        let raw: RawCatalog = serde_json::from_str(
+            asset_str("symbols/catalog.json").ok_or("falta symbols/catalog.json")?,
+        )
+        .map_err(|e| format!("catalog.json: {e}"))?;
+        let mut symbols = BTreeMap::new();
+        for f in &raw.files {
+            let svg = asset_str(&format!("symbols/{f}")).ok_or(format!("falta symbols/{f}"))?;
+            split_symbols(svg, &mut symbols);
+        }
+        let mut templates = BTreeMap::new();
+        for file in crate::ASSETS
+            .get_dir("templates")
+            .ok_or("falta templates/")?
+            .files()
+        {
+            let t: TemplateDef = serde_json::from_str(file.contents_utf8().ok_or("utf8")?)
+                .map_err(|e| format!("{}: {e}", file.path().display()))?;
+            templates.insert(t.id.clone(), t);
+        }
+        Ok(Self {
+            cast: raw.cast,
+            poses: raw.poses,
+            expressions: raw.expressions,
+            props: raw.props,
+            marks: raw.marks,
+            templates,
+            symbols,
+        })
+    }
+
+    pub fn symbol(&self, dom_id: &str) -> Option<&str> {
+        self.symbols.get(dom_id).map(String::as_str)
+    }
+
+    pub fn symbol_count(&self) -> usize {
+        self.symbols.len()
+    }
+
+    pub fn template(&self, t: Template) -> &TemplateDef {
+        let id = serde_json::to_value(t)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default();
+        &self.templates[&id]
+    }
+
+    /// Resuelve un nombre usable en `<use href="#nombre">` de un fragmento (prop, marca o alias)
+    /// al id DOM del símbolo (`p-campana`, `m-sweat`).
+    pub fn resolve_ref(&self, name: &str) -> Option<String> {
+        for (id, p) in &self.props {
+            if id == name || p.aliases.iter().any(|a| a == name) {
+                return Some(format!("p-{id}"));
+            }
+        }
+        self.marks.contains_key(name).then(|| format!("m-{name}"))
+    }
+}

@@ -1,0 +1,230 @@
+//! `fallback_spec`: plantilla semilla con textos truncados (degradación elegante, docs/02 §6.5).
+
+use crate::layout;
+use ferimenty_domain::{
+    Aspect, Background, Beat, BeatType, Camera, CameraAnchor, CameraMove, CastMember, Emotion,
+    Phase, PropRef, SceneSpec, StyleConfig, Template, Title, TransitionIn, TransitionKind,
+};
+use ferimenty_playbook::{AssetCatalog, StyleTokens};
+use std::collections::BTreeMap;
+
+pub(crate) fn phase_key(p: Phase) -> &'static str {
+    match p {
+        Phase::Gancho => "gancho",
+        Phase::Concepto => "concepto",
+        Phase::Mecanismo => "mecanismo",
+        Phase::Ejemplo => "ejemplo",
+        Phase::Peligro => "peligro",
+        Phase::Cierre => "cierre",
+    }
+}
+
+fn template_for(t: BeatType) -> Template {
+    match t {
+        BeatType::Title | BeatType::List => Template::TitleInfographic,
+        BeatType::Solo => Template::SoloReaction,
+        BeatType::Duo => Template::DuoDialogue,
+        BeatType::Prop => Template::PropFocus,
+        BeatType::Compare => Template::ScaleCompare,
+        BeatType::Thought => Template::ThoughtMemory,
+        BeatType::Alert => Template::AlertScene,
+        BeatType::Stat | BeatType::Quote => Template::QuoteCard,
+        BeatType::Cta => Template::CtaEnd,
+    }
+}
+
+fn pick(map: &BTreeMap<String, [f32; 3]>, prefs: &[&str], taken: &[String]) -> Option<String> {
+    prefs
+        .iter()
+        .filter(|p| map.contains_key(**p))
+        .map(|p| (*p).to_string())
+        .chain(map.keys().cloned())
+        .find(|s| !taken.contains(s))
+}
+
+/// Título corto en mayúsculas que cabe con el tamaño mínimo legible.
+pub(crate) fn fit_title(
+    text: &str,
+    st: &StyleTokens,
+    tb: &ferimenty_playbook::TitleBox,
+    aspect: Aspect,
+) -> String {
+    let (w, h) = aspect.size();
+    let vert = layout::is_vertical(aspect);
+    let clean: String = text
+        .chars()
+        .filter(|c| !matches!(c, '*' | '#' | '"' | '[' | ']'))
+        .collect();
+    let mut words: Vec<String> = clean
+        .split_whitespace()
+        .map(|x| x.chars().take(20).collect())
+        .collect();
+    words.truncate(7);
+    while words.len() > 1 {
+        let joined = words.join(" ");
+        let tl = layout::layout_title(&joined, w as f32, h as f32, vert, st, tb);
+        if !tl.overflow && !tl.unreadable && joined.chars().count() <= 64 {
+            break;
+        }
+        words.pop();
+    }
+    let mut t = words.join(" ").to_uppercase();
+    if t.chars().count() > 64 {
+        t = t.chars().take(64).collect();
+    }
+    t
+}
+
+/// Spec válida y sin LLM para un beat: plantilla según su tipo, texto truncado, reparto por defecto.
+pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
+    let cat = AssetCatalog::embedded();
+    let st = StyleTokens::load(&style.preset, style.acento.as_deref())
+        .or_else(|_| StyleTokens::load("simple-eficaz", None))
+        .expect("simple-eficaz embebido");
+    let template = template_for(beat.tipo);
+    let tpl = cat.template(template);
+    let lay = if layout::is_vertical(style.aspecto) {
+        &tpl.v
+    } else {
+        &tpl.h
+    };
+    let bg = st
+        .phase_bg
+        .get(phase_key(beat.fase))
+        .or_else(|| st.bgs.keys().next())
+        .cloned()
+        .unwrap_or_default();
+    let base = if beat.concepto.trim().is_empty() {
+        &beat.texto_narracion
+    } else {
+        &beat.concepto
+    };
+    let title = fit_title(base, &st, &lay.title, style.aspecto);
+    let expression = match (beat.tipo, beat.emocion) {
+        (BeatType::Alert, _) => "surprised",
+        (_, Emotion::Tension) => "worried",
+        (_, Emotion::Humor) => "happy",
+        (_, Emotion::Revelation) => "surprised",
+        (_, Emotion::Calm) => "calm",
+        _ => "neutral",
+    };
+    let wanted: Vec<&String> = beat
+        .personajes_presentes
+        .iter()
+        .filter(|p| cat.cast.contains_key(*p))
+        .collect();
+    let n_cast = match tpl.cast_max {
+        0 => 0,
+        m => wanted.len().clamp(1, m.min(2)),
+    };
+    let default_ids = [
+        if template == Template::CtaEnd {
+            "sabio"
+        } else {
+            "cuerpo"
+        },
+        "defensa",
+    ];
+    let mut taken: Vec<String> = Vec::new();
+    let prefs: [&[&str]; 2] = [
+        &["center", "left", "grid-1", "below-left"],
+        &["right", "grid-2", "below-right"],
+    ];
+    let mut cast = Vec::new();
+    for i in 0..n_cast {
+        let Some(slot) = pick(&lay.cast, prefs[i.min(1)], &taken) else {
+            break;
+        };
+        taken.push(slot.clone());
+        cast.push(CastMember {
+            id: wanted
+                .get(i)
+                .map_or(default_ids[i.min(1)], |s| s.as_str())
+                .to_string(),
+            pose: "front".into(),
+            expression: if i == 0 { expression } else { "neutral" }.into(),
+            slot,
+            scale: if i == 1 && matches!(template, Template::DuoDialogue | Template::ScaleCompare) {
+                0.6
+            } else {
+                1.0
+            },
+        });
+    }
+    let (prop_id, prop_prefs): (Option<&str>, &[&str]) = match beat.tipo {
+        BeatType::Alert => (Some("campana"), &["above-right"]),
+        BeatType::Prop => (Some("lupa"), &["center"]),
+        BeatType::Thought => (Some("bombilla"), &["bubble"]),
+        BeatType::Cta => (Some("play"), &["right"]),
+        BeatType::Stat | BeatType::Quote => (Some("bombilla"), &["center"]),
+        BeatType::Title | BeatType::List => (Some("alerta"), &["grid-2", "grid-3"]),
+        _ => (None, &[]),
+    };
+    let props: Vec<PropRef> = prop_id
+        .and_then(|id| {
+            let mut t: Vec<String> = Vec::new();
+            if template == Template::TitleInfographic {
+                t = taken.clone();
+            }
+            pick(&lay.props, prop_prefs, &t).map(|slot| PropRef {
+                id: id.into(),
+                slot,
+            })
+        })
+        .into_iter()
+        .collect();
+    let marks = match beat.emocion {
+        Emotion::Tension if !cast.is_empty() => vec!["sweat".to_string()],
+        Emotion::Revelation if !cast.is_empty() => vec!["spark".to_string()],
+        _ => Vec::new(),
+    };
+    let digits: u64 = beat
+        .id
+        .as_str()
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .fold(0, |a, d| a * 10 + u64::from(d - b'0'));
+    let hero = if !cast.is_empty() {
+        "cast.0"
+    } else if !props.is_empty() && template != Template::QuoteCard {
+        "props.0"
+    } else {
+        "title"
+    };
+    SceneSpec {
+        schema_version: 1,
+        scene_id: beat.id.scene_id(),
+        beat_id: beat.id.as_str().to_string(),
+        est_duration: beat.duracion_estimada_seg.clamp(1.5, 8.0),
+        duration: None,
+        aspect: style.aspecto,
+        template,
+        style_ref: style.preset.clone(),
+        phase: beat.fase,
+        bg: Background {
+            token: bg,
+            vignette: 1,
+        },
+        title: Title {
+            text: title,
+            accent_word: None,
+        },
+        chip: None,
+        cast,
+        props,
+        marks,
+        hero: hero.into(),
+        framing: None,
+        camera: Camera {
+            movement: CameraMove::None,
+            amount: 1,
+            anchor: CameraAnchor::Center,
+        },
+        transition_in: TransitionIn {
+            kind: TransitionKind::Cut,
+        },
+        fragment: None,
+        seed: digits % 1000,
+        html: None,
+    }
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "scene_id": "s12",
+  "beat_id": "b12",
+  "est_duration": 3.4,
+  "duration": null,
+  "aspect": "9:16",
+  "template": "alert-scene",
+  "style_ref": "simple-eficaz",
+  "phase": "peligro",
+  "bg": {
+    "token": "carbon",
+    "vignette": 1
+  },
+  "title": {
+    "text": "ALERTA EN TODO EL CUERPO",
+    "accent_word": "ALERTA"
+  },
+  "chip": null,
+  "cast": [
+    {
+      "id": "cuerpo",
+      "pose": "jump",
+      "expression": "surprised",
+      "slot": "center",
+      "scale": 1.0
+    }
+  ],
+  "props": [
+    {
+      "id": "campana",
+      "slot": "above-right"
+    },
+    {
+      "id": "alerta",
+      "slot": "above-left"
+    }
+  ],
+  "marks": [
+    "sound",
+    "spark"
+  ],
+  "hero": "cast.0",
+  "framing": {
+    "focus": {
+      "x": 0.5,
+      "y": 0.55
+    },
+    "safe_profile": "tiktok-9x16"
+  },
+  "camera": {
+    "move": "push-in",
+    "amount": 2,
+    "anchor": "focus"
+  },
+  "transition_in": {
+    "kind": "dip"
+  },
+  "fragment": null,
+  "seed": 12
+}

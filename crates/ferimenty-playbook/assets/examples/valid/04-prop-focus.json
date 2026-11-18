@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "scene_id": "s15",
+  "beat_id": "b15",
+  "est_duration": 4.2,
+  "duration": null,
+  "aspect": "9:16",
+  "template": "prop-focus",
+  "style_ref": "simple-eficaz",
+  "phase": "ejemplo",
+  "bg": {
+    "token": "teal",
+    "vignette": 1
+  },
+  "title": {
+    "text": "EL MEDICO REVISA LOS SINTOMAS",
+    "accent_word": null
+  },
+  "chip": "PRIMAVERA",
+  "cast": [
+    {
+      "id": "doctor",
+      "pose": "side",
+      "expression": "neutral",
+      "slot": "below-right",
+      "scale": 0.9
+    }
+  ],
+  "props": [
+    {
+      "id": "lupa",
+      "slot": "center"
+    },
+    {
+      "id": "nube",
+      "slot": "above-left"
+    }
+  ],
+  "marks": [],
+  "hero": "props.0",
+  "framing": {
+    "focus": {
+      "x": 0.5,
+      "y": 0.55
+    },
+    "safe_profile": "tiktok-9x16"
+  },
+  "camera": {
+    "move": "drift-up",
+    "amount": 1,
+    "anchor": "center"
+  },
+  "transition_in": {
+    "kind": "cut"
+  },
+  "fragment": null,
+  "seed": 15
+}

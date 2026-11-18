@@ -1,0 +1,73 @@
+{
+  "id": "hud-dark",
+  "name": "HUD oscuro",
+  "description": "Estilo A (opcional): negro azulado con acento cian; mismas plantillas, solo cambia la paleta.",
+  "version": 1,
+  "fonts": {
+    "display": "\"Oswald\", \"League Gothic\", \"Impact\", \"Avenir Next Condensed\", \"Arial Narrow\", sans-serif"
+  },
+  "colors": {
+    "ink": "#1e2026",
+    "blanco": "#f8f6ef",
+    "blanco-d": "#d6d2c2",
+    "teal": "#2a5c5e",
+    "granate": "#5e1f2d",
+    "carbon": "#2c2f38",
+    "marino": "#1f2a4d",
+    "turquesa": "#5bc6c2",
+    "turquesa-d": "#3fa39f",
+    "beige": "#d9c3a0",
+    "beige-d": "#bba27a",
+    "naranja": "#f2a878",
+    "naranja-d": "#d68a58",
+    "verde": "#6faf3e",
+    "verde-d": "#4f8a2a",
+    "rojo": "#d62f3c",
+    "amarillo": "#ffd23f",
+    "azul": "#4a86d8",
+    "celeste": "#9fd6f2",
+    "rosa": "#f07c9a",
+    "gris": "#a9aebb",
+    "negro": "#07090c",
+    "azulnoche": "#0d1b2a",
+    "cian": "#35d0e8"
+  },
+  "bgs": {
+    "negro": {
+      "text": "blanco",
+      "accent": "cian",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    },
+    "azulnoche": {
+      "text": "blanco",
+      "accent": "cian",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    }
+  },
+  "phase_bg": {
+    "gancho": "negro",
+    "concepto": "azulnoche",
+    "mecanismo": "negro",
+    "ejemplo": "azulnoche",
+    "peligro": "negro",
+    "cierre": "azulnoche"
+  },
+  "title": {
+    "size_max": 0.06,
+    "size_min_v": 0.048,
+    "size_min_h": 0.07,
+    "max_lines": 3,
+    "width_v": 0.86,
+    "width_h": 0.7,
+    "char_w": 0.46,
+    "line_h": 0.98
+  },
+  "safe": {
+    "x": 0.04,
+    "top": 0.04,
+    "bottom_v": 0.74,
+    "bottom_h": 0.92
+  }
+}
