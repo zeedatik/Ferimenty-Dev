@@ -4,7 +4,7 @@ El paquete ofrece el front y los casos de uso Rust, Ollama con Qwen3-4B instruct
 
 ## Arranque privado
 
-Requiere Docker Engine y Compose. Desde la raíz del repositorio:
+Requiere Docker Engine y Compose. Ejecuta estos comandos desde la raíz del repositorio.
 
 ```sh
 docker compose -f deploy/docker/compose.yaml config --quiet
@@ -83,5 +83,7 @@ El comando imprime la ruta del MP4 dentro del volumen. Se puede inspeccionar den
 Compose aplica límites predeterminados de 3 CPU y 5 GiB para Ollama y 2 GiB para la aplicación. Ajusta `FERIMENTY_OLLAMA_CPUS`, `FERIMENTY_OLLAMA_MEMORY`, `FERIMENTY_APP_MEMORY` y `FERIMENTY_PORT` en el entorno. Las cifras del motor Metal en la Mac no predicen la latencia de CPU del VPS. En la prueba de carga del VPS mide uso de cada contenedor, memoria total, duración por etapa y latencia de inferencia. [Recursos de Compose](https://docs.docker.com/reference/compose-file/deploy/) · [Memoria medida en Mac](15-verificacion-medios.md)
 
 La etapa de escenas conserva una sola plaza de recurso pesado para Ollama y Chromium. El perfil mantiene el modelo caliente entre peticiones de una misma fase. El ejecutor descarga el modelo antes de capturar escenas. El servicio voz actual cubre narración española y no incluye embeddings, voces clonadas ni un motor neuronal.
+
+Los manifiestos consultados incluyen Linux `arm64` y `amd64`. Las capas comprimidas de `rust:1.99.1-slim-bookworm` ocupan aproximadamente 0.26 GiB y 0.30 GiB respectivamente. `ollama/ollama:0.40.16` ocupa 2.68 GiB y 3.16 GiB respectivamente, además del modelo y la extracción de capas. En esta Mac se reservó el espacio para construir la aplicación y probar los medios. El arranque del servicio Ollama CPU y la descarga del modelo Docker quedan por verificar en un equipo con más disco.
 
 La configuración se validó con `docker compose config`. El contrato del sidecar pasó catálogo, WAV PCM mono y rechazo de voz desconocida con una fixture local. En Docker Desktop Linux/arm64, eSpeak NG sirvió un WAV PCM mono de 22 050 Hz y 3.081 s. Queda pendiente el smoke con el binario Rust, Chromium y FFmpeg dentro del daemon. Consulta también las medidas de [N9/N10 en macOS](15-verificacion-medios.md).
