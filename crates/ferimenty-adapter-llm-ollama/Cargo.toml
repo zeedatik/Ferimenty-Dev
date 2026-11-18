@@ -10,3 +10,16 @@ workspace = true
 [dependencies]
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+# Las suites de conformidad viven en el testkit (ver docs/contratos/CAMBIO-1.md).
+ferimenty-testkit.workspace = true
+async-trait.workspace = true
+wiremock.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
