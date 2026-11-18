@@ -22,6 +22,25 @@ fn ext(msg: impl Into<String>) -> FerimentyError {
     }
 }
 
+/// Ruta absoluta sin depender del cwd posterior (no exige que exista ni resuelve enlaces).
+fn abs(p: &Path) -> Result<PathBuf, FerimentyError> {
+    std::path::absolute(p).map_err(io_err)
+}
+
+/// Texto de lista para el demuxer `concat`: `file '<ruta absoluta>'`; el apóstrofe se escapa
+/// como `'\''` (dentro de comillas simples `\`, espacios y `:` son literales).
+fn concat_list_abs(clips: &[PathBuf]) -> Result<String, FerimentyError> {
+    let mut t = String::new();
+    for c in clips {
+        let a = abs(c)?;
+        t.push_str(&format!(
+            "file '{}'\n",
+            a.to_string_lossy().replace('\'', "'\\''")
+        ));
+    }
+    Ok(t)
+}
+
 fn io_err(e: std::io::Error) -> FerimentyError {
     FerimentyError::Internal(e.to_string())
 }
@@ -212,6 +231,18 @@ impl VideoAssembler for FfmpegAssembler {
         if cancel.is_cancelled() {
             return Err(FerimentyError::Cancelled);
         }
+        let mut req = req;
+        req.out_mp4 = abs(&req.out_mp4)?;
+        for c in &mut req.plan.clips {
+            c.png = abs(&c.png)?;
+            c.wav = abs(&c.wav)?;
+        }
+        if let Some(p) = req.plan.ass_path.as_mut() {
+            *p = abs(p)?;
+        }
+        if let Some(p) = req.plan.fonts_dir.as_mut() {
+            *p = abs(p)?;
+        }
         let plan = &req.plan;
         if plan.clips.is_empty() {
             return Err(FerimentyError::Internal("plan sin clips".into()));
@@ -247,12 +278,13 @@ impl VideoAssembler for FfmpegAssembler {
     }
 
     async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError> {
+        let out_wav = abs(out_wav)?;
         if let Some(d) = out_wav.parent() {
             tokio::fs::create_dir_all(d).await.map_err(io_err)?;
         }
         run(
             &self.ffmpeg,
-            &rp::silence_argv(out_wav, seconds),
+            &rp::silence_argv(&out_wav, seconds),
             None,
             None,
         )
@@ -264,7 +296,8 @@ impl VideoAssembler for FfmpegAssembler {
         if !media.exists() {
             return Err(FerimentyError::NotFound(media.display().to_string()));
         }
-        let o = run(&self.ffprobe, &rp::ffprobe_argv(media), None, None).await?;
+        let media = abs(media)?;
+        let o = run(&self.ffprobe, &rp::ffprobe_argv(&media), None, None).await?;
         rp::parse_ffprobe(&o.stdout).map_err(ext)
     }
 }
@@ -351,9 +384,9 @@ impl FfmpegAssembler {
                 req.out_mp4
                     .with_file_name(format!("{stem}_p{}.mp4", pi + 1))
             };
-            let refs: Vec<&Path> = idxs.iter().map(|&i| clip_paths[i].as_path()).collect();
-            let list_name = format!("list_p{}.txt", pi + 1);
-            tokio::fs::write(work.join(&list_name), rp::concat_list_text(&refs))
+            let refs: Vec<PathBuf> = idxs.iter().map(|&i| clip_paths[i].clone()).collect();
+            let list_path = abs(&work.join(format!("list_p{}.txt", pi + 1)))?;
+            tokio::fs::write(&list_path, concat_list_abs(&refs)?)
                 .await
                 .map_err(io_err)?;
             let part_frames: u64 = idxs.iter().map(|&i| u64::from(frames[i])).sum();
@@ -369,11 +402,10 @@ impl FfmpegAssembler {
                     } else {
                         rp::slice_ass(t, s, e)
                     };
-                    tokio::fs::write(work.join(&name), body)
-                        .await
-                        .map_err(io_err)?;
+                    let ass_abs = abs(&work.join(&name))?;
+                    tokio::fs::write(&ass_abs, body).await.map_err(io_err)?;
                     Some(rp::SubtitleFilter {
-                        ass: name,
+                        ass: ass_abs.to_string_lossy().into_owned(),
                         fonts_dir: fonts.clone(),
                     })
                 }
@@ -381,8 +413,8 @@ impl FfmpegAssembler {
             };
             offset += part_frames;
             let tmp = work.join(format!("out_p{}.mp4", pi + 1));
-            let argv = rp::assemble_argv(Path::new(&list_name), subs.as_ref(), &tmp);
-            run(&self.ffmpeg, &argv, Some(work), Some(cancel)).await?;
+            let argv = rp::assemble_argv(&list_path, subs.as_ref(), &tmp);
+            run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
             tokio::fs::rename(&tmp, &out)
                 .await
                 .or_else(|_| std::fs::copy(&tmp, &out).map(|_| ()))
@@ -459,6 +491,22 @@ mod unit {
             .unwrap_err();
             assert!(matches!(e, FerimentyError::ToolMissing(m) if m.contains("libass")));
         }
+    }
+
+    #[test]
+    fn concat_list_is_absolute_and_escapes_quotes() {
+        let t = concat_list_abs(&[PathBuf::from("data/it's a:b\\c.mp4")]).unwrap();
+        assert!(t.starts_with("file '/"), "{t}");
+        assert!(t.contains("it'\\''s a:b\\c.mp4'"), "{t}");
+    }
+
+    #[test]
+    fn subtitles_filter_escapes_specials() {
+        let f = rp::subtitles_filter(&rp::SubtitleFilter {
+            ass: "/a b/it's:[x],y\\z.ass".into(),
+            fonts_dir: None,
+        });
+        assert!(f.contains("\\[x\\]\\,y") && !f.contains("x],"), "{f}");
     }
 
     #[test]

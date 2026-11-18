@@ -127,7 +127,7 @@ fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: Cli
 }
 
 fn input(a: &FfmpegAssembler, dir: &Path, parts: u32, subs: bool) -> (PlanInput, f32) {
-    let durs = [2.04f32, 1.5, 2.7];
+    let durs = [2.02f32, 1.5, 2.7];
     let fxs = [
         ClipFx {
             movement: CameraMove::PushIn,
@@ -204,7 +204,7 @@ fn three_png_three_wav_to_mp4_with_burned_subtitles() {
         let m = a.probe(&out).await.unwrap();
         println!("probe: {m:?} | esperado {sum}s | reporte {}", r.report);
         assert!(
-            (m.duration_s - sum).abs() <= 1.0 / 30.0 + 0.02,
+            (m.duration_s - sum).abs() <= 1.0 / 30.0 + f32::EPSILON,
             "{} vs {sum}",
             m.duration_s
         );
@@ -228,6 +228,8 @@ fn three_png_three_wav_to_mp4_with_burned_subtitles() {
         )
         .await
         .unwrap();
+        let plain_duration = a.probe(&out2).await.unwrap().duration_s;
+        assert!((plain_duration - sum).abs() <= 1.0 / 30.0 + f32::EPSILON);
         assert_ne!(
             frame_md5(&a, &out, "0.8"),
             frame_md5(&a, &out2, "0.8"),
@@ -297,5 +299,55 @@ fn parts_split_and_clip_cache_reuse() {
                 .count(),
             3
         );
+    });
+}
+
+/// Ensambla con subtítulos con todas las rutas RELATIVAS al cwd y con espacios/apóstrofe/`:`/`[`/`,`.
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn relative_and_special_paths() {
+    if !enabled() {
+        return;
+    }
+    block_on(async {
+        let a = asm();
+        // carpeta RELATIVA al cwd (el cwd de `cargo test` es la carpeta del crate)
+        struct Rm(std::path::PathBuf);
+        impl Drop for Rm {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let rel = std::path::PathBuf::from(format!("it's a [dir], x:y {}", std::process::id()));
+        std::fs::create_dir_all(&rel).unwrap();
+        let _rm = Rm(rel.clone());
+        assert!(rel.is_relative());
+        let dir = &rel;
+        let (inp, sum) = input(&a, dir, 2, true);
+        let built = build_plan(inp);
+        std::fs::write(
+            built.plan.ass_path.as_ref().unwrap(),
+            built.ass.as_ref().unwrap(),
+        )
+        .unwrap();
+        let out = dir.join("out dir/it's v.mp4");
+        let r = a
+            .assemble(
+                AssembleRequest {
+                    plan: built.plan.clone(),
+                    out_mp4: out,
+                },
+                &Rec::default(),
+                &CancelToken::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.parts.len(), 2);
+        assert!((r.duration_s - sum).abs() <= 2.0 / 30.0 + 0.04);
+        assert!(r.report["subtitle_events"].as_u64().unwrap() >= 15);
+        // silence y probe también con rutas relativas
+        let wav = dir.join("sil ence's.wav");
+        a.silence(&wav, 0.5).await.unwrap();
+        assert!(a.probe(&wav).await.unwrap().has_audio);
     });
 }
