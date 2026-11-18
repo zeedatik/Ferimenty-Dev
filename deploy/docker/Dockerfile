@@ -7,6 +7,7 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates crates
 COPY deploy/profiles deploy/profiles
+COPY docs/02-playbook-escenas-png.md docs/02-playbook-escenas-png.md
 ARG CARGO_BUILD_JOBS=2
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --locked --release --jobs "${CARGO_BUILD_JOBS}" -p ferimenty \

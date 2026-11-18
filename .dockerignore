@@ -9,6 +9,8 @@
 !deploy/docker/**
 !deploy/profiles/
 !deploy/profiles/**
+!docs/
+!docs/02-playbook-escenas-png.md
 !front/
 !front/**
 !tools/

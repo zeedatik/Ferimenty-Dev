@@ -14,6 +14,9 @@ services:
       - "127.0.0.1:${FERIMENTY_PORT:-8787}:8787"
     volumes:
       - projects:/data
+    configs:
+      - source: app_profile
+        target: /opt/ferimenty/docker.toml
     networks:
       - private
     init: true
@@ -91,3 +94,7 @@ networks:
 volumes:
   projects:
   models:
+
+configs:
+  app_profile:
+    file: "${FERIMENTY_PROFILE:-../profiles/docker.toml}"

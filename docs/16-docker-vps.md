@@ -28,6 +28,30 @@ ssh -L 8787:127.0.0.1:8787 USUARIO@VPS
 
 `docker compose down` conserva los volúmenes. Para respaldar el proyecto conserva el volumen de datos completo de forma coherente con SQLite. La versión rápida de Qwen ocupa aproximadamente 2.5 GB en disco antes de incluir imágenes, caché de construcción y proyectos de usuario.
 
+### Modo razonado opcional
+
+El arranque estándar descarga instruct. Si seleccionas el modo razonado sin configurar su modelo, el núcleo devuelve el error de perfil sin modelo de razonamiento y presupuesto positivo. Para habilitarlo, descarga el modelo en el servicio Ollama y crea un perfil local a partir de `deploy/profiles/docker.toml`.
+
+```sh
+docker compose -f deploy/docker/compose.yaml exec ollama \
+  ollama pull qwen3:4b-thinking-2507-q4_K_M
+cp deploy/profiles/docker.toml docker-thinking.local.toml
+```
+
+Dentro de `[llm]` en `docker-thinking.local.toml`, agrega:
+
+```toml
+thinking_model = "qwen3:4b-thinking-2507-q4_K_M"
+thinking_budget_tokens = 2048
+```
+
+```sh
+FERIMENTY_PROFILE="$PWD/docker-thinking.local.toml" \
+  docker compose -f deploy/docker/compose.yaml up -d --force-recreate --no-deps app
+```
+
+El modelo adicional ocupa aproximadamente 2.5 GB más en el volumen. Compose limita Ollama a un modelo residente, y la memoria de inferencia varía según el contexto. Verifica el presupuesto de RAM con el contexto y la concurrencia del VPS. Un perfil que nombra un modelo sin descargarlo recibe el error de modelo no disponible de Ollama.
+
 El perfil nativo sigue escuchando en loopback. `deploy/profiles/docker.toml` habilita de forma explícita la interfaz de contenedor con `server.container_network`. MCP HTTP sigue limitado a loopback. El navegador del perfil Docker usa `--no-sandbox` dentro de un contenedor sin privilegios, con raíz de sólo lectura, capacidades eliminadas y red privada. Antes de servir a terceros, define la frontera de acceso con un proxy TLS y autenticación de aplicación, y valida el aislamiento del navegador para esa exposición. Los planes web y de seguridad describen los requisitos de cuentas, autorización y TLS interno. [Arquitectura web](04-arquitectura.md) · [Plan de seguridad](06-plan-de-seguridad.md)
 
 ## Comprobaciones
@@ -60,4 +84,4 @@ Compose aplica límites predeterminados de 3 CPU y 5 GiB para Ollama y 2 GiB par
 
 La etapa de escenas conserva una sola plaza de recurso pesado para Ollama y Chromium. El perfil mantiene el modelo caliente entre peticiones de una misma fase. El ejecutor descarga el modelo antes de capturar escenas. El servicio voz actual cubre narración española y no incluye embeddings, voces clonadas ni un motor neuronal.
 
-La configuración se validó con `docker compose config`. El contrato del sidecar pasó catálogo, WAV PCM mono y rechazo de voz desconocida con una fixture local. Queda pendiente la compilación y el smoke con eSpeak, Chromium y FFmpeg dentro del daemon. Consulta también las medidas de [N9/N10 en macOS](15-verificacion-medios.md).
+La configuración se validó con `docker compose config`. El contrato del sidecar pasó catálogo, WAV PCM mono y rechazo de voz desconocida con una fixture local. En Docker Desktop Linux/arm64, eSpeak NG sirvió un WAV PCM mono de 22 050 Hz y 3.081 s. Queda pendiente el smoke con el binario Rust, Chromium y FFmpeg dentro del daemon. Consulta también las medidas de [N9/N10 en macOS](15-verificacion-medios.md).
