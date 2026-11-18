@@ -1,0 +1,132 @@
+{
+ "tonos": [
+  [
+   "accion",
+   "Ritmo trepidante: persecuciones, peleas, decisiones bajo presión de tiempo. Frases cortas en los momentos de tensión física."
+  ],
+  [
+   "misterio",
+   "Información revelada por partes, pistas que el espectador nota pero no entiende del todo hasta más adelante. Preguntas abiertas que se sostienen varias escenas."
+  ],
+  [
+   "suspenso",
+   "Anticipación constante de que algo malo va a pasar. Cliffhangers frecuentes, no solo al final del video."
+  ],
+  [
+   "fantasia",
+   "Elementos mágicos, sobrenaturales o mundos que no siguen las reglas físicas normales, tratados como parte natural de la historia."
+  ],
+  [
+   "terror",
+   "Atmósfera de amenaza latente, algo que acecha o no se entiende del todo. El miedo viene más de la incertidumbre que de la violencia explícita."
+  ],
+  [
+   "comedia",
+   "Situaciones absurdas o irónicas, diálogos con humor, un tono que no se toma a sí mismo demasiado en serio."
+  ],
+  [
+   "drama",
+   "Conflicto emocional real entre personajes, consecuencias que importan, decisiones difíciles sin salida fácil."
+  ],
+  [
+   "romance",
+   "Tensión y conexión emocional entre personajes, deseo de cercanía, miradas y silencios que dicen tanto como el diálogo."
+  ],
+  [
+   "erotismo_sutil",
+   "Atracción física y tensión romántica insinuada con elegancia -- sugerida, no explícita ni gráfica."
+  ],
+  [
+   "morbo",
+   "Curiosidad por lo prohibido o incómodo: secretos oscuros, dilemas morales sin respuesta limpia, la sensación de 'no debería querer saber esto, pero quiero'."
+  ],
+  [
+   "crimen",
+   "Investigación, delito, moralidad ambigua entre perseguidor y perseguido. Detalles concretos que hacen sentir realismo, no glamour gratuito."
+  ]
+ ],
+ "restricciones": [
+  [
+   "sin_violencia_grafica",
+   "sangre, heridas o violencia física explícita/gráfica"
+  ],
+  [
+   "sin_gore",
+   "mutilación, cuerpos mutilados o descripciones de tortura explícita"
+  ],
+  [
+   "sin_menores",
+   "personajes menores de edad en cualquier contexto romántico, sexual o de riesgo"
+  ],
+  [
+   "sin_contenido_explicito",
+   "descripciones sexuales explícitas (se permite tensión/insinuación, no gráfico)"
+  ],
+  [
+   "sin_drogas",
+   "consumo de drogas o alcohol como parte de la trama"
+  ],
+  [
+   "sin_lenguaje_ofensivo",
+   "insultos fuertes o lenguaje discriminatorio"
+  ],
+  [
+   "sin_autolesion",
+   "autolesión, suicidio o su glorificación"
+  ],
+  [
+   "sin_odio_discriminacion",
+   "discurso de odio o discriminación por raza, género, religión u orientación"
+  ],
+  [
+   "sin_personas_reales",
+   "personas reales identificables (famosos, políticos, conocidos) como personajes"
+  ],
+  [
+   "sin_actividad_ilegal_detallada",
+   "instrucciones detalladas de actividades ilegales (armas, hacking, fabricación de sustancias)"
+  ],
+  [
+   "sin_crueldad_animal",
+   "crueldad o maltrato animal explícito"
+  ],
+  [
+   "sin_spoilers_finales_tristes",
+   "finales trágicos o sin resolución -- preferir cierre esperanzador o ambiguo"
+  ]
+ ],
+ "estilos": [
+  [
+   "stickman",
+   "simple stick figure style, minimalist",
+   "realistic anatomy, detailed muscles, skin texture, photorealistic, 3d render, photograph, sketchy pencil lines, portrait, close-up, formal wear, business suit, tie, glasses",
+   "round white head with dot eyes, small mouth"
+  ],
+  [
+   "realista",
+   "photorealistic, cinematic lighting, detailed, high quality photography, sharp focus",
+   "cartoon, illustration, drawing, anime, 3d render, unrealistic, line art",
+   null
+  ],
+  [
+   "anime",
+   "anime style illustration, cel shaded, vibrant colors, clean line art, japanese animation style",
+   "photorealistic, realistic skin texture, 3d render, western comic style",
+   null
+  ],
+  [
+   "animacion",
+   "3D animated cartoon style, pixar-like render, colorful, smooth shading, friendly character design",
+   "photorealistic, realistic skin texture, flat 2d illustration",
+   null
+  ],
+  [
+   "abstracto",
+   "abstract minimalist art, geometric shapes, bold flat colors, no realistic details, high contrast composition",
+   "photorealistic, realistic details, recognizable objects, human anatomy",
+   null
+  ]
+ ],
+ "desc_tonos": "Información revelada por partes, pistas que el espectador nota pero no entiende del todo hasta más adelante. Preguntas abiertas que se sostienen varias escenas. Investigación, delito, moralidad ambigua entre perseguidor y perseguido. Detalles concretos que hacen sentir realismo, no glamour gratuito.",
+ "desc_restr": "mutilación, cuerpos mutilados o descripciones de tortura explícita, consumo de drogas o alcohol como parte de la trama"
+}
