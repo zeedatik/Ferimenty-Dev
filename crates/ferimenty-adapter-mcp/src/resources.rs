@@ -325,7 +325,7 @@ where
                     "report" => json!(scene.informe.as_ref().ok_or_else(missing)?),
                     _ => {
                         let png = scene.png.as_ref().ok_or_else(missing)?;
-                        return Ok(self.blob_resource(uri, &id, &png.ruta).await?);
+                        return self.blob_resource(uri, &id, &png.ruta).await;
                     }
                 }
             }
