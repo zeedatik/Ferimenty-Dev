@@ -304,7 +304,12 @@ mod tests {
             PathBuf::from("a.wav"),
             PathBuf::from("o.mp4"),
         );
-        let fx = ClipFx::decode("push-in|t=fade|f=0.50,0.55", 2);
+        let fx = ClipFx {
+            movement: ferimenty_domain::CameraMove::PushIn,
+            amount: 2,
+            transition: ferimenty_domain::TransitionKind::Fade,
+            focus: (0.50, 0.55),
+        };
         let a = clip_argv(&job(&png, &wav, &out, &fx));
         let vf = &a[a.iter().position(|x| x == "-vf").unwrap() + 1];
         assert_eq!(

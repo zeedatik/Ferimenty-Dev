@@ -1,10 +1,9 @@
 //! Efectos por clip: cámara, transición de entrada y foco (`framing.focus`).
 //!
-//! `PlanClip` (contrato N0) solo lleva `camera_move` y `camera_amount`; la transición y el foco
-//! viajan codificados como sufijos de `camera_move` (`"push-in|t=fade|f=0.50,0.55"`) hasta que se
-//! apruebe `docs/contratos/CAMBIO-1.md`. Un `camera_move` sin sufijos sigue siendo válido.
+//! Desde el contrato v2, `PlanClip` lleva `camera_move`, `camera_amount`, `transition` y `focus`
+//! (ver `docs/contratos/CAMBIO-1.md`).
 
-use ferimenty_domain::{Camera, CameraMove, Framing, TransitionKind};
+use ferimenty_domain::{Camera, CameraMove, Framing, PlanClip, TransitionKind};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ClipFx {
@@ -84,37 +83,43 @@ impl ClipFx {
         }
     }
 
-    /// Valor de `PlanClip.camera_move`.
-    pub fn encode(&self) -> String {
+    /// Valor de `PlanClip.camera_move` (kebab-case).
+    pub fn camera_move(&self) -> String {
+        move_name(self.movement).to_string()
+    }
+
+    /// Valor de `PlanClip.transition`.
+    pub fn transition_name(&self) -> String {
+        trans_name(self.transition).to_string()
+    }
+
+    /// Valor de `PlanClip.focus`: `None` si es el centro (por defecto).
+    pub fn focus_field(&self) -> Option<(f32, f32)> {
+        (self.focus != (0.5, 0.5)).then_some(self.focus)
+    }
+
+    /// Etiqueta legible y estable de los efectos, para la clave de caché de clips.
+    pub fn cache_tag(&self) -> String {
         let mut s = move_name(self.movement).to_string();
         if self.transition != TransitionKind::Cut {
-            s.push_str(&format!("|t={}", trans_name(self.transition)));
+            s.push_str(&format!("-{}", trans_name(self.transition)));
         }
         if self.focus != (0.5, 0.5) {
-            s.push_str(&format!("|f={:.2},{:.2}", self.focus.0, self.focus.1));
+            s.push_str(&format!("-{:.2}_{:.2}", self.focus.0, self.focus.1));
         }
         s
     }
 
-    /// Inversa de `encode`; tolerante (lo desconocido cae al valor por defecto).
-    pub fn decode(camera_move: &str, amount: u8) -> Self {
-        let mut parts = camera_move.split('|');
-        let mut fx = Self {
-            movement: parse_move(parts.next().unwrap_or("none")),
-            amount: amount.clamp(1, 3),
-            ..Self::default()
-        };
-        for p in parts {
-            if let Some(v) = p.strip_prefix("t=") {
-                fx.transition = parse_trans(v);
-            } else if let Some(v) = p.strip_prefix("f=")
-                && let Some((x, y)) = v.split_once(',')
-                && let (Ok(x), Ok(y)) = (x.parse::<f32>(), y.parse::<f32>())
-            {
-                fx.focus = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
-            }
+    /// Lee los efectos de un `PlanClip` (contrato v2); tolerante con valores desconocidos.
+    pub fn from_clip(clip: &PlanClip) -> Self {
+        Self {
+            movement: parse_move(&clip.camera_move),
+            amount: clip.camera_amount.clamp(1, 3),
+            transition: parse_trans(&clip.transition),
+            focus: clip
+                .focus
+                .map_or((0.5, 0.5), |(x, y)| (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))),
         }
-        fx
     }
 }
 
@@ -123,16 +128,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encode_decode_roundtrip() {
+    fn clip_fields_roundtrip() {
         let fx = ClipFx {
             movement: CameraMove::PushIn,
             amount: 2,
             transition: TransitionKind::Fade,
             focus: (0.4, 0.6),
         };
-        assert_eq!(fx.encode(), "push-in|t=fade|f=0.40,0.60");
-        assert_eq!(ClipFx::decode(&fx.encode(), 2), fx);
-        assert_eq!(ClipFx::default().encode(), "none");
-        assert_eq!(ClipFx::decode("garbage", 9).amount, 3);
+        let clip = PlanClip {
+            beat_id: "b".into(),
+            png: "a.png".into(),
+            wav: "a.wav".into(),
+            duration_s: 1.0,
+            camera_move: fx.camera_move(),
+            camera_amount: fx.amount,
+            transition: fx.transition_name(),
+            focus: fx.focus_field(),
+            cache_key: "k".into(),
+        };
+        assert_eq!(clip.camera_move, "push-in");
+        assert_eq!(clip.transition, "fade");
+        assert_eq!(clip.focus, Some((0.4, 0.6)));
+        assert_eq!(ClipFx::from_clip(&clip), fx);
+        assert_eq!(ClipFx::default().focus_field(), None);
+        let junk = PlanClip {
+            camera_move: "garbage".into(),
+            camera_amount: 9,
+            transition: String::new(),
+            focus: None,
+            ..clip
+        };
+        let d = ClipFx::from_clip(&junk);
+        assert_eq!(
+            (d.amount, d.transition, d.movement),
+            (3, TransitionKind::Cut, CameraMove::None)
+        );
     }
 }

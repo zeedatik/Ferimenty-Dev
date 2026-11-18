@@ -28,6 +28,8 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
                 duration_s: 1.0,
                 camera_move: "none".into(),
                 camera_amount: 1,
+                transition: "cut".into(),
+                focus: None,
                 cache_key: format!("k{i}"),
             }
         })

@@ -153,6 +153,16 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty", &["clap", "tokio", "tracing-subscriber"]),
 ];
 
+/// Crates que pueden depender de `ferimenty-testkit` SOLO como dev-dependency (suites de conformidad,
+/// docs/14 §5.1; contrato v2). Las dependencias normales siguen la tabla `INTERNAL` sin excepciones.
+fn may_dev_depend_on_testkit(krate: &str) -> bool {
+    krate.starts_with("ferimenty-adapter-")
+        || matches!(
+            krate,
+            "ferimenty-scene" | "ferimenty-render-plan" | "ferimenty-playbook" | "ferimenty-app"
+        )
+}
+
 /// Externas extra permitidas SOLO como dev-dependencies de cualquier crate (docs/14 §5.1).
 const DEV_EXTRA: &[&str] = &[
     "proptest",
@@ -259,9 +269,13 @@ fn internal_edges_follow_table_1_1() {
     let mut violations = Vec::new();
     for p in &pkgs {
         let ok = allowed[p.name.as_str()];
-        for (dep, _kind) in &p.deps {
+        for (dep, kind) in &p.deps {
+            let dev_testkit = kind.as_deref() == Some("dev")
+                && dep == "ferimenty-testkit"
+                && may_dev_depend_on_testkit(&p.name);
             if let Some(short) = dep.strip_prefix("ferimenty-")
                 && !ok.contains(&short)
+                && !dev_testkit
             {
                 violations.push(format!("{} -> {} (no permitida)", p.name, dep));
             }

@@ -26,3 +26,11 @@ Fecha: 2026-11-17. Slice A. Aquí se documentan las ambigüedades de docs/14 y l
 
 ## Ajustes posteriores
 - Testkit: se permiten `chrono`, `serde_json` y `sha2` solo a `ferimenty-testkit` (tabla `EXTERNAL` de `arch.rs` y tabla 1.1 de docs/14). Justificacion: `Clock` usa `DateTime<Utc>`, `CaptureResult` lleva `serde_json::Value` y `put_bytes` devuelve sha256.
+- Integracion N1-N2d (2026-11-17, contrato v2): fusionados E, G, D, C. `CONTRACT_VERSION = 2`, tag `contract-v2`.
+  - `arch.rs`: `ferimenty-testkit` admitido como arista **dev** (adaptadores, scene, render-plan, playbook, app); las normales no cambian.
+  - `PlanClip` gana `transition: String` y `focus: Option<(f32, f32)>` (serde default); `ClipFx` ya no usa sufijos en `camera_move`.
+  - `ChatResponse` gana `thinking_truncated` y `thinking_tokens` (serde default); Ollama los rellena en `chat`.
+  - Avisos de slices movidos a `docs/contratos/`: `NOTAS-N2a.md` y `CAMBIO-1.md` (resuelto). `crates/ferimenty-adapter-llm-ollama/NOTAS.md` sigue en su crate.
+  - Calidad: `domain::logic::hash::sha256_hex` usa `sha2`/`hex` (se retira el SHA-256 propio; `sha2` y `hex` ya constaban en la tabla del dominio de arch.rs y docs/14 §1.1).
+  - `deny.toml` sigue ignorando RUSTSEC-2026-0543 (chrono). **Hay que reevaluarlo** (actualizar chrono o sustituirlo) antes de publicar.
+  - `deny.toml`: se admite la licencia MIT-0 (permisiva; `borrow-or-share` vía `jsonschema` de scene).

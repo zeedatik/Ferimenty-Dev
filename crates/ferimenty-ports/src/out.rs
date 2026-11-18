@@ -51,6 +51,12 @@ pub struct ChatResponse {
     pub tokens_in: u32,
     pub tokens_out: u32,
     pub truncated: bool,
+    /// El razonamiento se cortó por presupuesto (budget forcing) (contrato v2).
+    #[serde(default)]
+    pub thinking_truncated: bool,
+    /// Tokens de razonamiento consumidos, si el backend los informa (contrato v2).
+    #[serde(default)]
+    pub thinking_tokens: Option<u32>,
 }
 
 #[async_trait]

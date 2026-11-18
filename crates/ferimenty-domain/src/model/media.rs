@@ -62,6 +62,12 @@ pub struct PlanClip {
     /// `camera.move` en kebab-case ("none", "push-in", ...).
     pub camera_move: String,
     pub camera_amount: u8,
+    /// Transición de entrada ("cut" | "fade" | "dip" | "whip"); vacío equivale a "cut" (contrato v2).
+    #[serde(default)]
+    pub transition: String,
+    /// `framing.focus` (0..1): punto que el zoom no debe sacar del cuadro (contrato v2).
+    #[serde(default)]
+    pub focus: Option<(f32, f32)>,
     /// H(png.sha256, wav.sha256, camera): clave de reutilización de clips.
     pub cache_key: String,
 }

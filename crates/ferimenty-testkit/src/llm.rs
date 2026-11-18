@@ -332,6 +332,8 @@ impl LlmBackend for FakeLlm {
             tokens_in: words(&req.system) + words(&req.user),
             tokens_out,
             truncated,
+            thinking_truncated: false,
+            thinking_tokens: None,
         })
     }
 

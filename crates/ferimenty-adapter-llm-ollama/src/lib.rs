@@ -207,6 +207,8 @@ impl OllamaBackend {
                     thinking,
                     tokens_in: first.tokens_in,
                     tokens_out: first.tokens_out,
+                    thinking_truncated: false,
+                    thinking_tokens: Some(first.thinking_chunks).filter(|&n| n > 0),
                 },
             });
         }
@@ -242,6 +244,8 @@ impl OllamaBackend {
                 thinking: Some(partial).filter(|t| !t.is_empty()),
                 tokens_in: first.tokens_in.saturating_add(second.tokens_in),
                 tokens_out: first.tokens_out.saturating_add(second.tokens_out),
+                thinking_truncated: true,
+                thinking_tokens: Some(first.thinking_chunks).filter(|&n| n > 0),
             },
         })
     }
@@ -298,6 +302,8 @@ impl OllamaBackend {
             thinking: Some(s.thinking).filter(|t| !t.is_empty()),
             tokens_in: s.tokens_in,
             tokens_out: s.tokens_out,
+            thinking_truncated: false,
+            thinking_tokens: None,
         })
     }
 }

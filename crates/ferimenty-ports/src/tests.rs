@@ -128,6 +128,8 @@ fn dto_roundtrip() {
         tokens_in: 1,
         tokens_out: 2,
         truncated: false,
+        thinking_truncated: false,
+        thinking_tokens: None,
     });
 }
 

@@ -63,14 +63,16 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
             png: b.png.clone(),
             wav: b.wav.clone(),
             duration_s: (f64::from(f) / f64::from(fps)) as f32,
-            camera_move: b.fx.encode(),
+            camera_move: b.fx.camera_move(),
             camera_amount: b.fx.amount,
+            transition: b.fx.transition_name(),
+            focus: b.fx.focus_field(),
             // legible y sin hash propio: render-plan no depende de sha2
             cache_key: format!(
                 "{}-{}-{}-{w}x{h}-{fps}-{f}",
                 key_part(&b.png_sha256),
                 key_part(&b.wav_sha256),
-                b.fx.encode().replace(['|', '=', ','], "_")
+                b.fx.cache_tag()
             ),
         })
         .collect();
@@ -215,7 +217,7 @@ mod tests {
         let j = serde_json::to_string(&built.plan).unwrap();
         assert_eq!(
             j,
-            r#"{"aspect":"9:16","fps":30,"clips":[{"beat_id":"b1","png":"/p/b1.png","wav":"/p/b1.wav","duration_s":1.0,"camera_move":"none","camera_amount":1,"cache_key":"ab12b1ab12b1ab12-cd34b1cd34b1cd34-none-1080x1920-30-30"}],"ass_path":"/p/captions.ass","fonts_dir":null,"parts":[[0]]}"#
+            r#"{"aspect":"9:16","fps":30,"clips":[{"beat_id":"b1","png":"/p/b1.png","wav":"/p/b1.wav","duration_s":1.0,"camera_move":"none","camera_amount":1,"transition":"cut","focus":null,"cache_key":"ab12b1ab12b1ab12-cd34b1cd34b1cd34-none-1080x1920-30-30"}],"ass_path":"/p/captions.ass","fonts_dir":null,"parts":[[0]]}"#
         );
     }
 }

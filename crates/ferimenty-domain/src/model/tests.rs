@@ -133,7 +133,7 @@ fn sample_project() -> Project {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 1);
+    assert_eq!(CONTRACT_VERSION, 2);
 }
 
 #[test]
@@ -527,6 +527,8 @@ fn job_and_media_roundtrip() {
             duration_s: 3.0,
             camera_move: "none".into(),
             camera_amount: 1,
+            transition: "cut".into(),
+            focus: None,
             cache_key: "k".into(),
         }],
         ass_path: Some("/a/captions.ass".into()),

@@ -19,7 +19,7 @@
 | 6 | **Captura PNG: Chromium headless por línea de comandos** (`--screenshot`, `--dump-dom`), no CDP/crate, con `chrome-headless-shell` fijado para pruebas doradas y Brave como alternativa de desarrollo (sección 6.2). | Cero dependencias Rust, determinista, trivial de aislar; CDP (`chromiumoxide`) queda como plan B detrás del mismo puerto. |
 | 7 | **TTS real inicial: `say` de macOS** (voz en español preinstalada) + `ffmpeg` para WAV; Pocket TTS y sidecars después (sección 6.4). Alineación inicial: **proporcional** por caracteres. | Hay que poder producir un MP4 real hoy, sin descargar modelos de voz ni caber en 8 GB junto al LLM. |
 | 8 | Todo se prueba primero con **adaptadores FAKE deterministas**; los reales se activan por perfil de configuración. | Mac de 8 GB: un solo modelo pesado a la vez (`ResourceGate`). |
-| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION = 1`; cambios solo por el proceso de la sección 4.4. | Permite trabajo paralelo sin pisarse. |
+| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0; 2 desde la integración N1-N2d, ver `docs/contratos/CAMBIO-1.md`); cambios solo por el proceso de la sección 4.4. | Permite trabajo paralelo sin pisarse. |
 
 ---
 
@@ -95,7 +95,7 @@ Las de 04 §2.3, más:
 2. Un adaptador depende de `domain`+`ports` (y de un crate puro solo si se indica en la tabla); **nunca** de `app` ni de otro adaptador.
 3. `app` no depende de ningún adaptador. Solo `ferimenty` (bin) y los `tests/` de integración del bin los conocen.
 4. `ferimenty-adapter-mcp` y `ferimenty-adapter-http` solo ven los **traits entrantes** (`Arc<dyn PipelineService>`...), no `app`.
-5. Test de arquitectura `crates/ferimenty-testkit/tests/arch.rs` (propietario A) lee `cargo metadata` y falla ante cualquier arista fuera de la tabla 1.1.
+5. Test de arquitectura `crates/ferimenty-testkit/tests/arch.rs` (propietario A) lee `cargo metadata` y falla ante cualquier arista fuera de la tabla 1.1. Excepción (v2): `ferimenty-testkit` puede ser **dev-dependency** de adaptadores, `scene`, `render-plan`, `playbook` y `app` (suites de conformidad); nunca dependencia normal.
 
 ---
 
@@ -354,7 +354,8 @@ pub struct ChatRequest {
     pub thinking: Thinking,
     pub stream_to: Option<Arc<dyn TokenSink>>,   // para progreso en vivo (tok/s)
 }
-pub struct ChatResponse { pub content: String, pub thinking: Option<String>, pub tokens_in: u32, pub tokens_out: u32, pub truncated: bool }
+pub struct ChatResponse { pub content: String, pub thinking: Option<String>, pub tokens_in: u32, pub tokens_out: u32, pub truncated: bool,
+    pub thinking_truncated: bool, pub thinking_tokens: Option<u32> /* v2, serde default */ }
 #[async_trait] pub trait LlmBackend {
     async fn chat(&self, req: ChatRequest, cancel: &CancelToken) -> Result<ChatResponse, FerimentyError>;
     async fn unload(&self) -> Result<(), FerimentyError>;       // Ollama: keep_alive 0
@@ -633,6 +634,7 @@ Nota: `playbook/src` es de C pero `playbook/assets/prompts` es de G; `lib.rs` us
 ### 4.2 Hitos, dependencias, slices y criterios de salida
 
 > **Estado: N0 hecho (2026-11-17)** - tag `contract-v1`, `CONTRACT_VERSION = 1`; decisiones y ambigüedades en `docs/contratos/NOTAS-N0.md`.
+> **Estado: N1, N2a, N2b, N2c y N2d hechos (2026-11-17)**, integrados en `main` - tag `contract-v2`, `CONTRACT_VERSION = 2` (`PlanClip.transition/focus`, `ChatResponse.thinking_*`; ver `docs/contratos/CAMBIO-1.md`).
 
 Un hito está **cerrado** cuando su criterio se cumple con el comando indicado en una máquina limpia (`git clone` + perfil indicado). El integrador (A) hace la integración en el orden listado. `cargo` implica `--workspace` salvo que se indique `-p`.
 

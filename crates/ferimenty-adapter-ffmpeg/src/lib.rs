@@ -307,7 +307,7 @@ impl FfmpegAssembler {
                 canvas.1
             ));
             if !cached.is_file() {
-                let fx = rp::ClipFx::decode(&c.camera_move, c.camera_amount);
+                let fx = rp::ClipFx::from_clip(c);
                 let tmp = cached.with_extension("part.mp4");
                 let argv = rp::clip_argv(&rp::ClipJob {
                     png: &c.png,

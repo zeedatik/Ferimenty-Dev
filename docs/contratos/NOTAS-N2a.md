@@ -1,6 +1,5 @@
 # Notas de N2a (Escenas, slice C)
 
-> Debería vivir en `docs/contratos/NOTAS-N2a.md`, pero `scripts/check-ownership.sh C` no deja a C escribir en `docs/`. A debe moverlo al integrar.
 
 ## API (ferimenty-scene)
 `validate_spec(&Value, &StyleConfig) -> ValidationReport`, `sanitize_svg(&str) -> Result<String, Vec<ValidationIssue>>`,
