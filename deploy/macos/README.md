@@ -32,4 +32,10 @@ El smoke crea datos temporales. Prueba arranque, front, cierre y que un proyecto
 
 El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para conectarlo desde otro cliente, usa la ruta absoluta a `Ferimenty.app/Contents/Resources/ferimenty` siguiendo [la guía MCP](../mcp/README.md). Ejecuta el cliente MCP y el panel en carpetas de datos distintas si van a funcionar simultáneamente como procesos separados.
 
+## Verificación local del bundle
+
+En una MacBook Air M1 con 8 GB, el paquete arm64 de contrato v4 pasó el diagnóstico `dev-mac`, el arranque y cierre del servidor incluido y la reapertura de un proyecto desde SQLite. El arranque por defecto informó Ollama, `say`, Brave y ffmpeg. El binario dentro del bundle completó un recorrido MCP stdio con 24 herramientas y 20 momentos en el perfil fake.
+
+La prueba `--render` produjo ocho escenas y un MP4 H.264/AAC de 1080×1920 y 30.366667 s. Los WAV sumaron 30.370250 s. El verificador confirmó duración dentro de un fotograma, cero intervalos negros y subtítulos en tres muestras. Este render usa guion y voz simulados. El ensayo con Ollama y voz real se ejecutó desde la CLI y conserva sus [resultados de medios](../../docs/15-verificacion-medios.md).
+
 El [plan de distribución](../../docs/distribucion.md) explica cómo se aprovecha la memoria unificada de Apple Silicon y el objetivo independiente de Linux.
