@@ -1,0 +1,239 @@
+//! Ejecutor de etapas: cada etapa corre dentro de un job (uno por proyecto), toma la puerta del
+//! recurso pesado que necesita, guarda lo hecho beat a beat y solo avanza el estado al terminar.
+
+pub(crate) mod assemble;
+pub(crate) mod scenes;
+pub(crate) mod script;
+pub(crate) mod segment;
+pub(crate) mod voice;
+
+use crate::core::{Ctx, Inner, Outcome, Plan};
+use ferimenty_domain::logic::state;
+use ferimenty_domain::{
+    EventKind, FerimentyError, JobId, JobStatus, PipelineState, Project, Stage, ValidationIssue,
+    ValidationReport,
+};
+use serde_json::{Value, json};
+
+pub(crate) fn issue(
+    code: &str,
+    path: &str,
+    message: impl Into<String>,
+    hint: Option<&str>,
+) -> ValidationIssue {
+    ValidationIssue {
+        code: code.into(),
+        path: path.into(),
+        message: message.into(),
+        hint: hint.map(str::to_string),
+        fix: None,
+    }
+}
+
+pub(crate) fn validation(errors: Vec<ValidationIssue>) -> FerimentyError {
+    FerimentyError::Validation(ValidationReport {
+        ok: false,
+        errors,
+        warnings: Vec::new(),
+        metrics: Value::Null,
+        auto_fixes: Vec::new(),
+    })
+}
+
+pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, FerimentyError> {
+    let mut p = ctx.inner.load(&ctx.pid).await?;
+    match plan {
+        Plan::Stage(s) => exec_stage(ctx, &mut p, s).await,
+        Plan::All { force_approve } => run_all(ctx, &mut p, force_approve).await,
+        Plan::Scene { beat, mode } => {
+            ctx.set_stage(Stage::Scenes);
+            ctx.emit(EventKind::StageStarted {
+                stage: Stage::Scenes,
+            })
+            .await;
+            let out = scenes::run(ctx, &mut p, Some((beat, mode))).await?;
+            if !out.canceled {
+                ctx.emit(EventKind::StageCompleted {
+                    stage: Stage::Scenes,
+                })
+                .await;
+            }
+            Ok(out)
+        }
+        Plan::Voice { beat } => {
+            ctx.set_stage(Stage::Voice);
+            ctx.emit(EventKind::StageStarted {
+                stage: Stage::Voice,
+            })
+            .await;
+            let out = voice::run(ctx, &mut p, Some(beat)).await?;
+            if !out.canceled {
+                ctx.emit(EventKind::StageCompleted {
+                    stage: Stage::Voice,
+                })
+                .await;
+            }
+            Ok(out)
+        }
+    }
+}
+
+async fn exec_stage(ctx: &Ctx, p: &mut Project, stage: Stage) -> Result<Outcome, FerimentyError> {
+    state::ensure_can_run(p, stage)?;
+    ctx.set_stage(stage);
+    ctx.emit(EventKind::StageStarted { stage }).await;
+    let out = match stage {
+        Stage::Script => script::run(ctx, p).await?,
+        Stage::Segment => segment::run(ctx, p).await?,
+        Stage::Voice => voice::run(ctx, p, None).await?,
+        Stage::Scenes => scenes::run(ctx, p, None).await?,
+        Stage::Assemble => assemble::run(ctx, p).await?,
+    };
+    if !out.canceled {
+        ctx.emit(EventKind::StageCompleted { stage }).await;
+    }
+    Ok(out)
+}
+
+/// `run_all`: encadena las etapas que faltan. Solo cruza el checkpoint humano del guion si
+/// `force_approve` o si el mejor score alcanza el umbral (docs/14 §2, `correr_automatico`).
+async fn run_all(
+    ctx: &Ctx,
+    p: &mut Project,
+    force_approve: bool,
+) -> Result<Outcome, FerimentyError> {
+    let mut ran: Vec<Stage> = Vec::new();
+    let mut last = Value::Null;
+    loop {
+        if ran.last() == Some(&Stage::Assemble) {
+            break;
+        }
+        let stage = match p.estado {
+            PipelineState::Borrador => Stage::Script,
+            PipelineState::GuionGenerado => match decide_approval(ctx, p, force_approve).await? {
+                None => continue,
+                Some(reason) => {
+                    ctx.warn(Stage::Script, "awaiting_approval", reason.clone())
+                        .await;
+                    return Ok(Outcome::done(json!({
+                        "stages": ran,
+                        "stopped_at": "GUION_GENERADO",
+                        "reason": reason,
+                    })));
+                }
+            },
+            PipelineState::GuionAprobado => Stage::Segment,
+            PipelineState::Segmentado => Stage::Voice,
+            PipelineState::AudioListo => Stage::Scenes,
+            PipelineState::ImagenesListas | PipelineState::Ensamblado | PipelineState::Editado => {
+                Stage::Assemble
+            }
+        };
+        ctx.set_stage(stage);
+        if ctx.cancelled() {
+            return Ok(Outcome::canceled());
+        }
+        let out = exec_stage(ctx, p, stage).await?;
+        if out.canceled {
+            return Ok(out);
+        }
+        ran.push(stage);
+        last = out.result;
+    }
+    let mut result = if last.is_object() { last } else { json!({}) };
+    result["stages"] = json!(ran);
+    result["state"] = json!(p.estado);
+    Ok(Outcome::done(result))
+}
+
+/// `None` = aprobado y listo para seguir; `Some(motivo)` = detenerse en `GUION_GENERADO`.
+async fn decide_approval(
+    ctx: &Ctx,
+    p: &mut Project,
+    force: bool,
+) -> Result<Option<String>, FerimentyError> {
+    let best = p
+        .guion
+        .versiones
+        .iter()
+        .filter_map(|v| v.feedback.as_ref().map(|f| (v.version, f.score)))
+        .fold(None::<(u32, f32)>, |acc, (ver, sc)| match acc {
+            Some((_, bs)) if bs > sc => acc,
+            _ => Some((ver, sc)),
+        });
+    let latest = p.guion.versiones.last().map(|v| v.version);
+    let Some(latest) = latest else {
+        return Err(validation(vec![issue(
+            "no_script",
+            "/guion",
+            "no hay versiones del guion",
+            Some("ejecuta la etapa script o envía un guion"),
+        )]));
+    };
+    let umbral = p.ajustes.umbral_aprobacion_guion;
+    let (version, ok) = match best {
+        Some((v, s)) => (v, force || s >= umbral),
+        None => (latest, force),
+    };
+    if !ok {
+        return Ok(Some(match best {
+            Some((v, s)) => format!(
+                "la mejor versión ({v}) tiene score {s} < umbral {umbral}: revisa y aprueba a mano"
+            ),
+            None => "el guion no tiene evaluación del crítico: revisa y aprueba a mano".into(),
+        }));
+    }
+    ctx.inner
+        .approve_script_inner(p, version, Some(&ctx.job_id))
+        .await?;
+    Ok(None)
+}
+
+impl Inner {
+    /// Checkpoint humano (también lo usa `run_all` con `force_approve`).
+    pub(crate) async fn approve_script_inner(
+        &self,
+        p: &mut Project,
+        version: u32,
+        job: Option<&JobId>,
+    ) -> Result<(), FerimentyError> {
+        if !p.guion.versiones.iter().any(|v| v.version == version) {
+            return Err(validation(vec![issue(
+                "unknown_version",
+                "/version",
+                format!("no existe la versión {version} del guion"),
+                None,
+            )]));
+        }
+        state::validate_transition(p.estado, PipelineState::GuionAprobado)?;
+        let from = p.estado;
+        p.guion.aprobado_por_usuario = true;
+        p.guion.version_aprobada = Some(version);
+        p.estado = PipelineState::GuionAprobado;
+        self.save(p).await?;
+        self.bus
+            .emit(
+                &p.id,
+                job,
+                EventKind::StateChanged {
+                    from,
+                    to: PipelineState::GuionAprobado,
+                },
+            )
+            .await;
+        Ok(())
+    }
+
+    /// Versión del proyecto justo después del último ensamblado exitoso (para saber si hubo
+    /// ediciones desde el último MP4).
+    pub(crate) async fn last_assembled_version(
+        &self,
+        id: &ferimenty_domain::ProjectId,
+    ) -> Option<u64> {
+        let jobs = self.d.jobs.list_by_project(id, 50).await.ok()?;
+        jobs.iter()
+            .filter(|j| j.status == JobStatus::Succeeded)
+            .filter_map(|j| j.result.as_ref()?.get("assembled_version")?.as_u64())
+            .max()
+    }
+}

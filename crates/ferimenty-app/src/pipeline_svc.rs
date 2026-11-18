@@ -1,0 +1,289 @@
+//! `PipelineService`: lanzar etapas (un job por proyecto), cancelar, aprobar, reabrir y recibir
+//! contenido del LLM del cliente (`submit_*`, mismo validador).
+
+use crate::core::{App, Plan};
+use crate::segmenter::default_characters;
+use crate::stages::issue;
+use async_trait::async_trait;
+use ferimenty_domain::logic::llm_text::strip_sound_annotations;
+use ferimenty_domain::logic::state;
+use ferimenty_domain::logic::timeline::{
+    WORDS_PER_SECOND, allocate_beat_id, count_words, estimate_duration_seg,
+};
+use ferimenty_domain::logic::validate::validate_segmentation;
+use ferimenty_domain::{
+    Beat, BeatId, EventKind, FerimentyError, Job, JobId, PipelineState, ProjectId, ScriptVersion,
+    Stage, StaleMark, ValidationReport,
+};
+use ferimenty_ports::{BeatInput, PipelineService, ScriptParagraph, ScriptSubmitReport};
+
+fn check_version(expected: Option<u64>, actual: u64) -> Result<(), FerimentyError> {
+    match expected {
+        Some(e) if e != actual => Err(FerimentyError::Conflict {
+            expected: e,
+            actual,
+        }),
+        _ => Ok(()),
+    }
+}
+
+#[async_trait]
+impl PipelineService for App {
+    async fn run_stage(&self, id: &ProjectId, stage: Stage) -> Result<JobId, FerimentyError> {
+        self.launch(id, Plan::Stage(stage)).await
+    }
+
+    async fn run_all(&self, id: &ProjectId, force_approve: bool) -> Result<JobId, FerimentyError> {
+        self.launch(id, Plan::All { force_approve }).await
+    }
+
+    /// Cooperativa: el job termina en el siguiente punto de control (entre beats/etapas).
+    async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError> {
+        self.inner.load(id).await?;
+        if let Some(r) = self.inner.running_of(id) {
+            r.cancel.cancel();
+        }
+        Ok(())
+    }
+
+    async fn approve_script(
+        &self,
+        id: &ProjectId,
+        version: u32,
+    ) -> Result<PipelineState, FerimentyError> {
+        let inner = &self.inner;
+        inner.ensure_idle(id)?;
+        let mut p = inner.load(id).await?;
+        inner.approve_script_inner(&mut p, version, None).await?;
+        Ok(p.estado)
+    }
+
+    async fn reopen_from(
+        &self,
+        id: &ProjectId,
+        stage: Stage,
+    ) -> Result<Vec<StaleMark>, FerimentyError> {
+        let inner = &self.inner;
+        inner.ensure_idle(id)?;
+        let mut p = inner.load(id).await?;
+        let from = p.estado;
+        let marks = state::reopen_from(&mut p, stage);
+        if marks.is_empty() && p.estado == from {
+            return Ok(marks);
+        }
+        inner.save(&mut p).await?;
+        for m in marks.iter().filter(|m| m.artifact == "png") {
+            if let Some(b) = &m.beat_id {
+                inner
+                    .bus
+                    .emit(
+                        id,
+                        None,
+                        EventKind::SceneStale {
+                            beat_id: BeatId::new(b.clone()),
+                        },
+                    )
+                    .await;
+            }
+        }
+        if p.estado != from {
+            inner
+                .bus
+                .emit(id, None, EventKind::StateChanged { from, to: p.estado })
+                .await;
+        }
+        Ok(marks)
+    }
+
+    async fn submit_script(
+        &self,
+        id: &ProjectId,
+        paragraphs: Vec<ScriptParagraph>,
+        expected_version: Option<u64>,
+    ) -> Result<ScriptSubmitReport, FerimentyError> {
+        let inner = &self.inner;
+        inner.ensure_idle(id)?;
+        let mut p = inner.load(id).await?;
+        check_version(expected_version, p.version)?;
+        if !matches!(
+            p.estado,
+            PipelineState::Borrador | PipelineState::GuionGenerado
+        ) {
+            return Err(FerimentyError::InvalidTransition {
+                from: p.estado,
+                to: PipelineState::GuionGenerado,
+            });
+        }
+        let (mut errors, mut warnings) = (Vec::new(), Vec::new());
+        if paragraphs.is_empty() {
+            errors.push(issue(
+                "empty_script",
+                "/paragraphs",
+                "el guion no tiene párrafos",
+                None,
+            ));
+        }
+        let texts: Vec<String> = paragraphs
+            .iter()
+            .enumerate()
+            .map(|(i, para)| {
+                let t = strip_sound_annotations(&para.text);
+                if t.trim().is_empty() {
+                    errors.push(issue(
+                        "empty_paragraph",
+                        &format!("/paragraphs/{i}/text"),
+                        "párrafo vacío",
+                        Some("cada párrafo necesita texto narrado"),
+                    ));
+                }
+                t
+            })
+            .collect();
+        let joined = texts.join("\n\n");
+        let words = count_words(&joined) as u32;
+        let est_seconds = words as f32 / WORDS_PER_SECOND;
+        let target = p.duracion_objetivo_seg;
+        if errors.is_empty() && (est_seconds < target * 0.6 || est_seconds > target * 1.4) {
+            warnings.push(issue(
+                "duration_far",
+                "/paragraphs",
+                format!("~{est_seconds:.0} s de narración frente a un objetivo de {target:.0} s"),
+                Some("ajusta la longitud del guion al objetivo"),
+            ));
+        }
+        let last_version = p.guion.versiones.last().map_or(0, |v| v.version);
+        if !errors.is_empty() {
+            return Ok(ScriptSubmitReport {
+                ok: false,
+                script_version: last_version,
+                words,
+                est_seconds,
+                errors,
+                warnings,
+            });
+        }
+        let version = last_version + 1;
+        let from = p.estado;
+        p.guion.versiones.push(ScriptVersion {
+            version,
+            texto: joined,
+            feedback: None,
+            creado_en: inner.d.clock.now(),
+        });
+        p.estado = PipelineState::GuionGenerado;
+        inner.save(&mut p).await?;
+        inner
+            .bus
+            .emit(
+                id,
+                None,
+                EventKind::ScriptVersion {
+                    version,
+                    score: None,
+                },
+            )
+            .await;
+        if from != p.estado {
+            inner
+                .bus
+                .emit(id, None, EventKind::StateChanged { from, to: p.estado })
+                .await;
+        }
+        Ok(ScriptSubmitReport {
+            ok: true,
+            script_version: version,
+            words,
+            est_seconds,
+            errors,
+            warnings,
+        })
+    }
+
+    async fn submit_beats(
+        &self,
+        id: &ProjectId,
+        beats: Vec<BeatInput>,
+        expected_version: Option<u64>,
+    ) -> Result<ValidationReport, FerimentyError> {
+        let inner = &self.inner;
+        inner.ensure_idle(id)?;
+        let p = inner.load(id).await?;
+        check_version(expected_version, p.version)?;
+        if !matches!(
+            p.estado,
+            PipelineState::GuionAprobado | PipelineState::Segmentado
+        ) {
+            return Err(FerimentyError::InvalidTransition {
+                from: p.estado,
+                to: PipelineState::Segmentado,
+            });
+        }
+        let script = p
+            .guion
+            .version_aprobada
+            .and_then(|v| p.guion.versiones.iter().find(|x| x.version == v))
+            .map(|v| v.texto.clone())
+            .unwrap_or_default();
+        let characters = if p.personajes.is_empty() {
+            default_characters()
+        } else {
+            p.personajes.clone()
+        };
+        let names: Vec<String> = characters.iter().map(|c| c.nombre.clone()).collect();
+
+        // Se trabaja sobre una copia: si no valida, el proyecto no cambia.
+        let mut q = p.clone();
+        let old = std::mem::take(&mut q.beats);
+        let explicit: Vec<&str> = beats
+            .iter()
+            .filter_map(|b| b.beat_id.as_ref().map(BeatId::as_str))
+            .collect();
+        let mut built: Vec<Beat> = Vec::with_capacity(beats.len());
+        for b in &beats {
+            let bid = match &b.beat_id {
+                Some(x) => x.clone(),
+                None => loop {
+                    let c = allocate_beat_id(&mut q);
+                    if !explicit.contains(&c.as_str()) {
+                        break c;
+                    }
+                },
+            };
+            let texto = strip_sound_annotations(&b.texto_narracion);
+            let prev = old.iter().find(|o| o.id == bid);
+            built.push(Beat {
+                id: bid,
+                duracion_estimada_seg: estimate_duration_seg(&texto),
+                texto_narracion: texto,
+                concepto: b.concepto.trim().to_string(),
+                tipo: b.tipo,
+                emocion: b.emocion,
+                fase: b.fase,
+                personajes_presentes: b.personajes_presentes.clone(),
+                audio: prev.and_then(|o| o.audio.clone()),
+                escena: prev.and_then(|o| o.escena.clone()),
+            });
+        }
+        // El cliente decide cuántos beats: sin objetivo fijo (solo ids, cobertura y formato).
+        let report = validate_segmentation(&built, built.len() as u32, &script, &names);
+        if !report.ok {
+            return Ok(report);
+        }
+        let from = q.estado;
+        q.beats = built;
+        q.personajes = characters;
+        q.estado = PipelineState::Segmentado;
+        inner.save(&mut q).await?;
+        if from != q.estado {
+            inner
+                .bus
+                .emit(id, None, EventKind::StateChanged { from, to: q.estado })
+                .await;
+        }
+        Ok(report)
+    }
+
+    async fn get_job(&self, job: &JobId) -> Result<Job, FerimentyError> {
+        self.inner.d.jobs.get(job).await
+    }
+}

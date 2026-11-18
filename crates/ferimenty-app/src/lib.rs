@@ -1,1 +1,33 @@
-//! ferimenty-app: vacío en N0 (docs/14 §4.2); lo rellena su slice propietario.
+//! ferimenty-app: casos de uso (docs/14 §3.6), ejecutor de etapas, bus de eventos, `ResourceGate`
+//! y bucle de autocorrección de escenas. Compone SOLO contra los puertos de `ferimenty-ports`.
+//!
+//! Punto de entrada: [`App::new`] con [`AppDeps`]; `App` implementa `ProjectService`,
+//! `PipelineService`, `SceneEditService`, `CatalogService` y `EventQuery`.
+
+mod catalog_svc;
+mod core;
+mod edit_svc;
+mod events;
+mod gate;
+mod ids;
+mod llm;
+mod pipeline_svc;
+mod project_svc;
+mod segmenter;
+mod stages;
+mod status;
+
+pub mod scenario;
+
+pub use crate::core::{App, AppConfig, AppDeps};
+pub use events::EventBus;
+pub use gate::SemaphoreGate;
+pub use ids::{RandomIdGen, SequentialIdGen};
+pub use segmenter::{RuleSegmenter, SegmentProposal};
+
+/// Etiquetas de `ResourceGate` que usa el ejecutor de etapas.
+pub mod tags {
+    pub const LLM: &str = "llm";
+    pub const TTS: &str = "tts";
+    pub const CHROMIUM: &str = "chromium";
+}

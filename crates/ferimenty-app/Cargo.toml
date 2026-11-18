@@ -13,3 +13,13 @@ ferimenty-ports.workspace = true
 ferimenty-playbook.workspace = true
 ferimenty-scene.workspace = true
 ferimenty-render-plan.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+tracing.workspace = true
+futures.workspace = true
+# NO está en la tabla 1.1 para `app`: ver docs/contratos/CAMBIO-2.md (JSON de specs/LLM).
+serde_json.workspace = true
+
+[dev-dependencies]
+ferimenty-testkit.workspace = true
+tempfile.workspace = true

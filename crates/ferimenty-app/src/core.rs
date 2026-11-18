@@ -1,0 +1,457 @@
+//! Núcleo de la aplicación: dependencias, registro de jobs (uno por proyecto), contexto de ejecución
+//! y ciclo de vida de un job (Queued -> Running -> Succeeded/Failed/Canceled).
+
+use crate::events::EventBus;
+use crate::stages;
+use ferimenty_domain::logic::state;
+use ferimenty_domain::{
+    ActiveJob, BeatId, CancelToken, Clock, EventKind, FerimentyError, IdGen, Job, JobError, JobId,
+    JobStatus, PipelineState, Project, ProjectId, Stage,
+};
+use ferimenty_ports::{
+    ArtifactStore, EventStore, GateGuard, JobRepository, LlmBackend, ProjectRepository, RegenMode,
+    ResourceGate, SceneCapturer, SpeechSynthesizer, SubtitleAligner, VideoAssembler,
+};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// Todo lo que `app` necesita de fuera (puertos salientes). La raíz de composición los inyecta.
+#[derive(Clone)]
+pub struct AppDeps {
+    pub llm: Arc<dyn LlmBackend>,
+    pub tts: Arc<dyn SpeechSynthesizer>,
+    pub aligner: Arc<dyn SubtitleAligner>,
+    pub capturer: Arc<dyn SceneCapturer>,
+    pub assembler: Arc<dyn VideoAssembler>,
+    pub repo: Arc<dyn ProjectRepository>,
+    pub jobs: Arc<dyn JobRepository>,
+    pub events: Arc<dyn EventStore>,
+    pub artifacts: Arc<dyn ArtifactStore>,
+    pub clock: Arc<dyn Clock>,
+    pub ids: Arc<dyn IdGen>,
+    pub gate: Arc<dyn ResourceGate>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AppConfig {
+    pub fps: u32,
+    /// Llamadas al LLM por escena (autor + correctores) antes de caer a `fallback_spec`.
+    pub scene_max_attempts: u32,
+    /// Rondas extra (captura -> corrector -> captura) por errores que solo ve el capturador.
+    pub scene_capture_rounds: u32,
+    /// Reintentos con feedback ante salida inválida del LLM (guion, crítico, segmentador).
+    pub llm_max_retries: u32,
+    pub version: String,
+    /// Etiquetas para `GET /api/salud`: `align`, `assembler`, ... (por defecto genéricas).
+    pub labels: BTreeMap<String, String>,
+    /// `tools` de `GET /api/salud` (`ffmpeg`, `chromium`, `ollama`); lo informa la raíz de composición.
+    pub tools: BTreeMap<String, bool>,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            fps: 30,
+            scene_max_attempts: 3,
+            scene_capture_rounds: 2,
+            llm_max_retries: 3,
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            labels: BTreeMap::new(),
+            tools: BTreeMap::new(),
+        }
+    }
+}
+
+/// Job vivo de un proyecto (a lo sumo uno).
+pub(crate) struct Running {
+    pub active: Mutex<ActiveJob>,
+    pub cancel: CancelToken,
+    pub progress: Mutex<Option<(u32, u32)>>,
+}
+
+pub(crate) struct Inner {
+    pub d: AppDeps,
+    pub cfg: AppConfig,
+    pub bus: EventBus,
+    running: Mutex<HashMap<ProjectId, Arc<Running>>>,
+}
+
+/// Fachada que implementa todos los traits entrantes. Barata de clonar.
+#[derive(Clone)]
+pub struct App {
+    pub(crate) inner: Arc<Inner>,
+}
+
+/// Qué ejecuta un job.
+pub(crate) enum Plan {
+    Stage(Stage),
+    All { force_approve: bool },
+    Scene { beat: BeatId, mode: RegenMode },
+    Voice { beat: BeatId },
+}
+
+/// Resultado de una etapa.
+pub(crate) struct Outcome {
+    pub canceled: bool,
+    pub result: Value,
+}
+
+impl Outcome {
+    pub fn done(result: Value) -> Self {
+        Self {
+            canceled: false,
+            result,
+        }
+    }
+    pub fn canceled() -> Self {
+        Self {
+            canceled: true,
+            result: Value::Null,
+        }
+    }
+}
+
+impl App {
+    pub fn new(deps: AppDeps, cfg: AppConfig) -> Self {
+        let bus = EventBus::new(deps.events.clone(), deps.clock.clone());
+        Self {
+            inner: Arc::new(Inner {
+                d: deps,
+                cfg,
+                bus,
+                running: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    /// Arranque: los jobs que quedaron `Running`/`Queued` pasan a `Interrupted` (docs/14 §3.5).
+    /// Los proyectos se reabren solos: el estado solo avanza al terminar una etapa, y lo hecho por
+    /// beat (audio, escenas) ya está guardado, así que basta con volver a lanzar la etapa.
+    pub async fn mark_interrupted_on_boot(&self) -> Result<u32, FerimentyError> {
+        self.inner.d.jobs.mark_interrupted_on_boot().await
+    }
+
+    /// Bus de eventos (también como `EventQuery`).
+    pub fn event_bus(&self) -> &EventBus {
+        &self.inner.bus
+    }
+
+    /// ¿Hay una etapa corriendo en el proyecto?
+    pub fn is_running(&self, id: &ProjectId) -> bool {
+        self.inner.running.lock().unwrap().contains_key(id)
+    }
+
+    /// Espera a que el job termine (para CLI y pruebas); devuelve su estado final.
+    pub async fn wait_job(&self, job: &JobId) -> Result<Job, FerimentyError> {
+        loop {
+            let j = self.inner.d.jobs.get(job).await?;
+            if !matches!(j.status, JobStatus::Queued | JobStatus::Running) {
+                return Ok(j);
+            }
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    }
+
+    pub(crate) async fn launch(&self, id: &ProjectId, plan: Plan) -> Result<JobId, FerimentyError> {
+        let inner = self.inner.clone();
+        let run = Arc::new(Running {
+            active: Mutex::new(ActiveJob {
+                id: JobId::new(""),
+                etapa: Stage::Script,
+                iniciado_en: inner.d.clock.now(),
+            }),
+            cancel: CancelToken::new(),
+            progress: Mutex::new(None),
+        });
+        {
+            let mut r = inner.running.lock().unwrap();
+            if r.contains_key(id) {
+                return Err(FerimentyError::StageRunning(id.to_string()));
+            }
+            r.insert(id.clone(), run.clone());
+        }
+        let guard = RunGuard {
+            inner: inner.clone(),
+            id: id.clone(),
+        };
+        let first = inner.precheck(id, &plan).await?;
+        let job_id = JobId::new(inner.d.ids.new_id());
+        {
+            let mut a = run.active.lock().unwrap();
+            a.id = job_id.clone();
+            a.etapa = first;
+        }
+        let stage_field = match &plan {
+            Plan::All { .. } => None,
+            _ => Some(first),
+        };
+        let job = Job {
+            id: job_id.clone(),
+            project_id: id.clone(),
+            stage: stage_field,
+            status: JobStatus::Queued,
+            percent: 0.0,
+            message: String::new(),
+            result: None,
+            error: None,
+            creado_en: inner.d.clock.now(),
+            iniciado_en: None,
+            terminado_en: None,
+        };
+        inner.d.jobs.upsert(&job).await?;
+        inner
+            .bus
+            .emit(id, Some(&job_id), EventKind::StageQueued { stage: first })
+            .await;
+        let ctx = Ctx {
+            inner: inner.clone(),
+            pid: id.clone(),
+            job_id: job_id.clone(),
+            cancel: run.cancel.clone(),
+            run,
+            job: Mutex::new(job),
+        };
+        tokio::spawn(async move {
+            let _guard = guard;
+            ctx.mark_running().await;
+            let res = stages::run_plan(&ctx, plan).await;
+            ctx.finish(res).await;
+        });
+        Ok(job_id)
+    }
+}
+
+struct RunGuard {
+    inner: Arc<Inner>,
+    id: ProjectId,
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        self.inner.running.lock().unwrap().remove(&self.id);
+    }
+}
+
+impl Inner {
+    pub fn remove_running(&self, id: &ProjectId) {
+        self.running.lock().unwrap().remove(id);
+    }
+
+    pub fn running_of(&self, id: &ProjectId) -> Option<Arc<Running>> {
+        self.running.lock().unwrap().get(id).cloned()
+    }
+
+    /// `StageRunning` (409) si hay una etapa viva: las ediciones no se mezclan con un job.
+    pub fn ensure_idle(&self, id: &ProjectId) -> Result<(), FerimentyError> {
+        if self.running.lock().unwrap().contains_key(id) {
+            Err(FerimentyError::StageRunning(id.to_string()))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub async fn load(&self, id: &ProjectId) -> Result<Project, FerimentyError> {
+        self.d.repo.get(id).await
+    }
+
+    /// Guarda con concurrencia optimista y actualiza `version` y `actualizado_en` en `p`.
+    pub async fn save(&self, p: &mut Project) -> Result<(), FerimentyError> {
+        p.actualizado_en = self.d.clock.now();
+        p.version = self.d.repo.save(p, p.version).await?;
+        Ok(())
+    }
+
+    pub async fn path(&self, id: &ProjectId, rel: &str) -> Result<PathBuf, FerimentyError> {
+        self.d.artifacts.resolve(id, rel).await
+    }
+
+    pub async fn gate(&self, tag: &str) -> Result<GateGuard, FerimentyError> {
+        self.d.gate.try_acquire(tag).await
+    }
+
+    /// Descarga el modelo (Ollama `keep_alive: 0`) ANTES de soltar la puerta del LLM.
+    pub async fn unload_llm(&self) {
+        if let Err(e) = self.d.llm.unload().await {
+            tracing::warn!(error = %e, "unload del LLM falló");
+        }
+    }
+
+    /// Valida que el plan puede lanzarse ahora y devuelve la primera etapa que ejecutará.
+    async fn precheck(&self, id: &ProjectId, plan: &Plan) -> Result<Stage, FerimentyError> {
+        let p = self.load(id).await?;
+        match plan {
+            Plan::Stage(s) => {
+                state::ensure_can_run(&p, *s)?;
+                Ok(*s)
+            }
+            Plan::All { .. } => Ok(match p.estado {
+                PipelineState::Borrador => Stage::Script,
+                PipelineState::GuionGenerado | PipelineState::GuionAprobado => Stage::Segment,
+                PipelineState::Segmentado => Stage::Voice,
+                PipelineState::AudioListo => Stage::Scenes,
+                _ => Stage::Assemble,
+            }),
+            Plan::Scene { beat, .. } | Plan::Voice { beat } => {
+                if !p.beats.iter().any(|b| &b.id == beat) {
+                    return Err(FerimentyError::NotFound(format!("beat {beat}")));
+                }
+                if state::rank(p.estado) < state::rank(PipelineState::Segmentado) {
+                    return Err(FerimentyError::InvalidTransition {
+                        from: p.estado,
+                        to: PipelineState::Segmentado,
+                    });
+                }
+                Ok(if matches!(plan, Plan::Voice { .. }) {
+                    Stage::Voice
+                } else {
+                    Stage::Scenes
+                })
+            }
+        }
+    }
+}
+
+/// Contexto de un job en ejecución.
+pub(crate) struct Ctx {
+    pub inner: Arc<Inner>,
+    pub pid: ProjectId,
+    pub job_id: JobId,
+    pub cancel: CancelToken,
+    run: Arc<Running>,
+    job: Mutex<Job>,
+}
+
+impl Ctx {
+    pub fn cancelled(&self) -> bool {
+        self.cancel.is_cancelled()
+    }
+
+    pub fn stage(&self) -> Stage {
+        self.run.active.lock().unwrap().etapa
+    }
+
+    pub fn set_stage(&self, s: Stage) {
+        self.run.active.lock().unwrap().etapa = s;
+        *self.run.progress.lock().unwrap() = None;
+    }
+
+    pub async fn emit(&self, kind: EventKind) {
+        self.inner
+            .bus
+            .emit(&self.pid, Some(&self.job_id), kind)
+            .await;
+    }
+
+    /// `percent = 100*(step-1)/total` calculado por la etapa activa (docs/14 §3.7).
+    pub async fn progress(
+        &self,
+        stage: Stage,
+        step: u32,
+        total: u32,
+        message: impl Into<String>,
+        beat: Option<&BeatId>,
+    ) {
+        let message = message.into();
+        let total = total.max(1);
+        let percent = 100.0 * (step.max(1) - 1) as f32 / total as f32;
+        *self.run.progress.lock().unwrap() = Some((step, total));
+        self.emit(EventKind::Progress {
+            stage,
+            step,
+            total,
+            percent,
+            message: message.clone(),
+            beat_id: beat.cloned(),
+            tok_s: None,
+        })
+        .await;
+        let snapshot = {
+            let mut j = self.job.lock().unwrap();
+            j.percent = percent;
+            j.message = message;
+            j.clone()
+        };
+        let _ = self.inner.d.jobs.upsert(&snapshot).await;
+    }
+
+    pub async fn warn(&self, stage: Stage, code: &str, message: impl Into<String>) {
+        self.emit(EventKind::Warning {
+            stage,
+            code: code.into(),
+            message: message.into(),
+        })
+        .await;
+    }
+
+    /// Cambia el estado (validando la transición) y emite `StateChanged`. No guarda.
+    pub async fn change_state(
+        &self,
+        p: &mut Project,
+        to: PipelineState,
+    ) -> Result<(), FerimentyError> {
+        state::validate_transition(p.estado, to)?;
+        let from = p.estado;
+        p.estado = to;
+        if from != to {
+            self.emit(EventKind::StateChanged { from, to }).await;
+        }
+        Ok(())
+    }
+
+    async fn mark_running(&self) {
+        let snapshot = {
+            let mut j = self.job.lock().unwrap();
+            j.status = JobStatus::Running;
+            j.iniciado_en = Some(self.inner.d.clock.now());
+            j.clone()
+        };
+        let _ = self.inner.d.jobs.upsert(&snapshot).await;
+    }
+
+    pub(crate) async fn finish(&self, res: Result<Outcome, FerimentyError>) {
+        let stage = self.stage();
+        let (status, result, error) = match res {
+            Ok(o) if !o.canceled => (JobStatus::Succeeded, Some(o.result), None),
+            Ok(_) | Err(FerimentyError::Cancelled) => {
+                self.emit(EventKind::StageCanceled { stage }).await;
+                (JobStatus::Canceled, Some(json!({ "stage": stage })), None)
+            }
+            Err(e) => {
+                self.emit(EventKind::StageFailed {
+                    stage,
+                    code: e.code().into(),
+                    message: e.to_string(),
+                })
+                .await;
+                (
+                    JobStatus::Failed,
+                    Some(json!({ "stage": stage })),
+                    Some(JobError {
+                        code: e.code().into(),
+                        message: e.to_string(),
+                    }),
+                )
+            }
+        };
+        let snapshot = {
+            let mut j = self.job.lock().unwrap();
+            j.status = status;
+            j.result = result;
+            j.error = error;
+            if status == JobStatus::Succeeded {
+                j.percent = 100.0;
+            }
+            j.terminado_en = Some(self.inner.d.clock.now());
+            j.clone()
+        };
+        // Primero se libera el proyecto y después se publica el estado final: quien vea el job
+        // terminado ya puede lanzar otra etapa sin recibir 409.
+        self.inner.remove_running(&self.pid);
+        if let Err(e) = self.inner.d.jobs.upsert(&snapshot).await {
+            tracing::warn!(error = %e, "no se pudo guardar el estado final del job");
+        }
+    }
+}

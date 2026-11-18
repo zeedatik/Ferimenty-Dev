@@ -1,0 +1,259 @@
+#![allow(dead_code)]
+//! Arnés común: App con todos los fakes y `Memory*`; envoltorios espía para las invariantes.
+
+use async_trait::async_trait;
+use ferimenty_app::{App, AppConfig, AppDeps, SemaphoreGate, SequentialIdGen};
+use ferimenty_domain::{
+    BackendInfo, CancelToken, EventKind, FerimentyError, PipelineState, ProgressEvent, ProjectId,
+    Stage, VoiceInfo,
+};
+use ferimenty_ports::*;
+use ferimenty_testkit::{
+    FakeAligner, FakeAssembler, FakeCapturer, FakeLlm, FakeTts, FixedClock, MemoryArtifactStore,
+    MemoryRepository,
+};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
+
+/// Estado compartido para comprobar "nunca LLM y Chromium vivos a la vez".
+#[derive(Default)]
+pub struct Alive {
+    pub llm: AtomicBool,
+    pub violations: AtomicUsize,
+    pub captures: AtomicUsize,
+}
+
+/// LLM que se considera "vivo" desde el primer `chat` hasta `unload`.
+pub struct SpyLlm {
+    pub inner: FakeLlm,
+    pub alive: Arc<Alive>,
+    pub delay: Duration,
+}
+
+#[async_trait]
+impl LlmBackend for SpyLlm {
+    async fn chat(
+        &self,
+        req: ChatRequest,
+        c: &CancelToken,
+    ) -> Result<ChatResponse, FerimentyError> {
+        self.alive.llm.store(true, Ordering::SeqCst);
+        if !self.delay.is_zero() {
+            tokio::time::sleep(self.delay).await;
+        }
+        self.inner.chat(req, c).await
+    }
+    async fn unload(&self) -> Result<(), FerimentyError> {
+        self.alive.llm.store(false, Ordering::SeqCst);
+        self.inner.unload().await
+    }
+    fn describe(&self) -> BackendInfo {
+        self.inner.describe()
+    }
+}
+
+/// Capturador que anota una violación si el LLM sigue cargado.
+pub struct SpyCapturer {
+    pub inner: FakeCapturer,
+    pub alive: Arc<Alive>,
+}
+
+#[async_trait]
+impl SceneCapturer for SpyCapturer {
+    async fn capture(
+        &self,
+        req: CaptureRequest,
+        c: &CancelToken,
+    ) -> Result<CaptureResult, FerimentyError> {
+        self.alive.captures.fetch_add(1, Ordering::SeqCst);
+        if self.alive.llm.load(Ordering::SeqCst) {
+            self.alive.violations.fetch_add(1, Ordering::SeqCst);
+        }
+        self.inner.capture(req, c).await
+    }
+    fn version(&self) -> String {
+        self.inner.version()
+    }
+}
+
+/// TTS que cancela el job tras la llamada número `cancel_at` (simula "cancelar a mitad").
+pub struct HookTts {
+    pub inner: FakeTts,
+    pub calls: AtomicUsize,
+    pub cancel_at: usize,
+}
+
+#[async_trait]
+impl SpeechSynthesizer for HookTts {
+    async fn synthesize(
+        &self,
+        req: SpeechRequest,
+        c: &CancelToken,
+    ) -> Result<SpeechResult, FerimentyError> {
+        let r = self.inner.synthesize(req, c).await?;
+        if self.calls.fetch_add(1, Ordering::SeqCst) + 1 == self.cancel_at {
+            c.cancel();
+        }
+        Ok(r)
+    }
+    async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
+        self.inner.list_voices().await
+    }
+    fn version(&self) -> String {
+        self.inner.version()
+    }
+}
+
+pub struct Harness {
+    pub app: App,
+    pub repo: Arc<MemoryRepository>,
+    pub artifacts: Arc<MemoryArtifactStore>,
+    pub gate: Arc<SemaphoreGate>,
+    pub alive: Arc<Alive>,
+    pub tts: Arc<dyn SpeechSynthesizer>,
+    pub llm_unloads: Arc<FakeLlmHandle>,
+}
+
+/// Para leer `FakeLlm` (llamadas) desde las pruebas aunque lo envuelva `SpyLlm`.
+pub struct FakeLlmHandle(pub Arc<SpyLlm>);
+
+pub struct Opts {
+    pub llm: FakeLlm,
+    pub llm_delay: Duration,
+    pub tts: Option<Arc<dyn SpeechSynthesizer>>,
+    pub slots: usize,
+}
+
+impl Default for Opts {
+    fn default() -> Self {
+        Self {
+            llm: FakeLlm::new(),
+            llm_delay: Duration::ZERO,
+            tts: None,
+            slots: 1,
+        }
+    }
+}
+
+pub fn harness(o: Opts) -> Harness {
+    let alive = Arc::new(Alive::default());
+    let clock = Arc::new(FixedClock::default());
+    let repo = Arc::new(MemoryRepository::with_clock(clock.clone()));
+    let artifacts = Arc::new(MemoryArtifactStore::new());
+    let gate = Arc::new(SemaphoreGate::new(o.slots));
+    let llm = Arc::new(SpyLlm {
+        inner: o.llm,
+        alive: alive.clone(),
+        delay: o.llm_delay,
+    });
+    let tts: Arc<dyn SpeechSynthesizer> = o.tts.unwrap_or_else(|| Arc::new(FakeTts::new()));
+    let deps = AppDeps {
+        llm: llm.clone(),
+        tts: tts.clone(),
+        aligner: Arc::new(FakeAligner),
+        capturer: Arc::new(SpyCapturer {
+            inner: FakeCapturer::new(),
+            alive: alive.clone(),
+        }),
+        assembler: Arc::new(FakeAssembler::new()),
+        repo: repo.clone(),
+        jobs: repo.clone(),
+        events: repo.clone(),
+        artifacts: artifacts.clone(),
+        clock,
+        ids: Arc::new(SequentialIdGen::new("p")),
+        gate: gate.clone(),
+    };
+    Harness {
+        app: App::new(deps, AppConfig::default()),
+        repo,
+        artifacts,
+        gate,
+        alive,
+        tts,
+        llm_unloads: Arc::new(FakeLlmHandle(llm)),
+    }
+}
+
+pub fn create_req(nodos: u32) -> CreateProject {
+    let mut r = CreateProject {
+        nombre: "Prueba".into(),
+        prompt_inicial: "Una idea sobre hábitos pequeños".into(),
+        duracion_objetivo_seg: 30.0,
+        ajustes: Default::default(),
+    };
+    r.ajustes.nodos_objetivo = nodos;
+    r
+}
+
+pub async fn new_project(app: &App, nodos: u32) -> ProjectId {
+    app.create(create_req(nodos)).await.unwrap().id
+}
+
+/// Ejecuta una etapa y espera a que termine bien.
+pub async fn run_stage_ok(app: &App, id: &ProjectId, stage: Stage) {
+    let job = app.run_stage(id, stage).await.unwrap();
+    let j = app.wait_job(&job).await.unwrap();
+    assert_eq!(
+        j.status,
+        ferimenty_domain::JobStatus::Succeeded,
+        "{stage:?}: {:?}",
+        j.error
+    );
+}
+
+/// Avanza un proyecto nuevo hasta `target` etapa a etapa (aprobando a mano el guion).
+pub async fn advance_to(app: &App, id: &ProjectId, target: PipelineState) {
+    use PipelineState::*;
+    let steps = [
+        (Borrador, Stage::Script),
+        (GuionAprobado, Stage::Segment),
+        (Segmentado, Stage::Voice),
+        (AudioListo, Stage::Scenes),
+        (ImagenesListas, Stage::Assemble),
+    ];
+    loop {
+        let p = app.get(id).await.unwrap();
+        if p.estado == target {
+            return;
+        }
+        if p.estado == GuionGenerado {
+            app.approve_script(id, p.guion.versiones.last().unwrap().version)
+                .await
+                .unwrap();
+            continue;
+        }
+        let (_, stage) = steps
+            .iter()
+            .find(|(s, _)| *s == p.estado)
+            .expect("estado intermedio");
+        run_stage_ok(app, id, *stage).await;
+    }
+}
+
+pub async fn events(app: &App, id: &ProjectId) -> Vec<ProgressEvent> {
+    app.event_bus().since(id, 0).await.unwrap()
+}
+
+/// Etiqueta compacta de un evento para comparar secuencias.
+pub fn label(k: &EventKind) -> String {
+    match k {
+        EventKind::StageQueued { stage } => format!("queued:{stage:?}"),
+        EventKind::StageStarted { stage } => format!("started:{stage:?}"),
+        EventKind::Progress { stage, .. } => format!("progress:{stage:?}"),
+        EventKind::Warning { stage, code, .. } => format!("warning:{stage:?}:{code}"),
+        EventKind::SceneReady { beat_id, .. } => format!("scene_ready:{beat_id}"),
+        EventKind::SceneFallback { beat_id, .. } => format!("scene_fallback:{beat_id}"),
+        EventKind::SceneStale { beat_id } => format!("scene_stale:{beat_id}"),
+        EventKind::ScriptVersion { version, .. } => format!("script_version:{version}"),
+        EventKind::StageCompleted { stage } => format!("completed:{stage:?}"),
+        EventKind::StageFailed { stage, code, .. } => format!("failed:{stage:?}:{code}"),
+        EventKind::StageCanceled { stage } => format!("canceled:{stage:?}"),
+        EventKind::StateChanged { from, to } => format!("state:{from:?}->{to:?}"),
+    }
+}
+
+pub fn labels(evs: &[ProgressEvent]) -> Vec<String> {
+    evs.iter().map(|e| label(&e.kind)).collect()
+}
