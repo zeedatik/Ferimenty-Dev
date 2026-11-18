@@ -19,6 +19,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 | MCP N7 y contrato v3 | `3844005` aporta 24 herramientas, siete prompts, recursos de mentoría, stdio y HTTP streamable. La prueba moderna validó una spec inválida y su corrección, 20 escenas y la exportación. También pasó stdio legado. MCP Inspector 2.15.0 listó 24 herramientas con el protocolo 2026-07-28. `9e97d57` monta MCP en el mismo servidor que HTTP y comparte la validación completa de escenas. [Contrato v3](contratos/CAMBIO-3.md). |
 | Casos de prueba y compatibilidad | `6a8285a` y `0028dc1` verifican las rutas y errores HTTP sobre el contrato v3. `6fe989e` amplía la cobertura a 24 herramientas y guarda la [guía MCP](../deploy/mcp/README.md). El binario v3 leyó un proyecto SQLite creado en v2 con JSON idéntico. MCP HTTP integrado superó autenticación, validación de origen/host y ensamble con 20 beats. |
 | Pipeline reproducible | `c5593ff` verifica que HTTP y MCP producen el mismo guion, estado, número de escenas y tamaño del MP4 con fakes. `654735d` añade al mismo script los perfiles de medios y real con salida de verificación, logs y muestras de memoria. |
+| Modo de guion y contrato v4 | `e27ab75` permite elegir rápido o razonado desde el front, la CLI, HTTP y MCP. Los proyectos guardados sin el ajuste siguen en rápido. El mock de Ollama confirmó que el escritor y el crítico usan el presupuesto y que el mismo modelo completa la respuesta cuando se alcanza el tope. El razonamiento bruto no se guarda en proyectos, trabajos ni eventos. [Compatibilidad y perfiles](contratos/CAMBIO-4.md). |
 
 ## Comandos
 
@@ -36,5 +37,5 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 
 - N8 pasó `scripts/ci.sh` con formato, Clippy estricto, pruebas Rust, licencias, arquitectura y el recorrido HTTP/MCP. Los dos transportes coincidieron en el guion, el estado `ENSAMBLADO`, los 20 nodos y el resultado MP4.
 - [N10 por CLI](15-verificacion-medios.md#n10-con-ollama-y-voz-real) pasó con Ollama y voz real: 13 escenas, 92.31 % válidas al primer intento, MP4 de 87.4 s y cero solapes muestreados entre el navegador del pipeline y Ollama. Un cliente Ollama solicitó por MCP el ensamblado de los mismos recursos y obtuvo un segundo MP4 con idéntico SHA-256. Queda pendiente repetir por MCP la autoría real completa.
-- La interfaz de proyecto debe ofrecer la selección entre rápido y razonado desde el flujo normal. El adaptador ya verifica el presupuesto del mismo modelo por separado.
+- El modo razonado está disponible desde el flujo normal y verificado con fakes y Ollama simulado. Falta medirlo con el modelo thinking real en la Mac. El plan Docker/VPS aún debe habilitar el modelo en su servicio LLM.
 - Consulta [distribución](distribucion.md) para saber qué falta para entregar Docker en VPS y una aplicación instalable en Mac, y [el plan de construcción](14-plan-construccion-nucleo.md) para los criterios de salida.
