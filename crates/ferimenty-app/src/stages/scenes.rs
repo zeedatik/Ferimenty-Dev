@@ -501,10 +501,7 @@ pub(crate) async fn run(
         .filter(|w| w.origin == SceneOrigin::Llm && !w.fallback && w.attempts <= 1)
         .count();
     let fallbacks = works.iter().filter(|w| w.fallback).count();
-    if !single {
-        ctx.change_state(p, PipelineState::ImagenesListas).await?;
-        inner.save(p).await?;
-    } else if p.estado == PipelineState::AudioListo && crate::edit_svc::scenes_ready(p) {
+    if !single || (p.estado == PipelineState::AudioListo && crate::edit_svc::scenes_ready(p)) {
         ctx.change_state(p, PipelineState::ImagenesListas).await?;
         inner.save(p).await?;
     }
