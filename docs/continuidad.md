@@ -1,0 +1,39 @@
+# Registro de continuidad
+
+Este documento resume qué quedó implementado, cómo verificarlo y qué depende de la próxima entrega. Actualízalo junto con los Markdown afectados cuando cambie el comportamiento o expire una decisión.
+
+## Alcance acordado
+
+- Mantener el pipeline de historias en Rust con la identidad Zeedatik, el progreso en vivo y el editor de escenas. El LLM entrega specs por momento clave. Ferimenty las valida, genera PNG y ensambla un MP4 con voz y subtítulos.
+- Entregar una web Docker con IA integrada en el VPS y una aplicación en Apple Silicon para ejecución local. Ambos destinos reutilizan el dominio y los casos de uso Rust. Un LLM externo puede dirigir el proceso por MCP.
+- El modelo rápido usa Qwen3-4B instruct. En modo razonado, Qwen3-4B thinking aplica un presupuesto y el mismo modelo completa la respuesta con el razonamiento parcial al alcanzar el tope.
+- El núcleo local utiliza SQLite y archivos. Las cuentas, la infraestructura pública y la voz clonada se tratan en los planes web y de consentimiento.
+
+## Registro de cambios
+
+| Entrega | Implementación y verificación |
+| --- | --- |
+| Núcleo N0–N4 | Contratos y casos de uso en Rust, fakes, playbook y validación de escenas, SQLite/FS, Ollama y medios. La primera composición local incluye `run` y los perfiles `fake`, `media`, `dev-mac` (`0c7db0b)). |
+| Rutas y reloj de ffmpeg | `204668a` corrige rutas relativas y escape. `e656d2d` conserva el reloj al concatenar clips AAC. N9 confirmó 20 escenas, 78.533333 s de MP4 frente a 78.518250 s de WAV, ausencia de negro y subtítulos en tres muestras. `8632280` añade los verificadores reproducibles de medios y recursos. |
+| HTTP N5 y front N6 | `7f79660` y `13d4a38` añaden API local, SSE con cursor y rangos para medios. Pasó el conjunto de rutas y errores, reanudación SSE y descargas parciales. `b0f2aa6` verifica 12 capturas en Brave contra el servidor, a 390, 1100 y 1280 px. `a5fe2a2` documenta y muestra las herramientas activas del perfil. Capturas en la ejecución local de `scripts/e2e.sh --profile fake --ui`. |
+| MCP N7 y contrato v3 | `3844005` aporta 24 herramientas, siete prompts, recursos de mentoría, stdio y HTTP streamable. La prueba moderna validó una spec inválida y su corrección, 20 escenas y la exportación. También pasó stdio legado. MCP Inspector 2.15.0 listó 24 herramientas con el protocolo 2026-07-28. `9e97d57` monta MCP en el mismo servidor que HTTP y comparte la validación completa de escenas. [Contrato v3](contratos/CAMBIO-3.md). |
+| Pipeline reproducible | `c5593ff` verifica que HTTP y MCP producen el mismo guion, estado, número de escenas y tamaño del MP4 con fakes. `654735d` añade al mismo script los perfiles de medios y real con salida de verificación, logs y muestras de memoria. |
+
+## Comandos
+
+```sh
+scripts/ci.sh
+scripts/e2e.sh --profile fake --http
+scripts/e2e.sh --profile fake --ui
+scripts/e2e.sh --profile media
+scripts/e2e.sh --profile real --seconds 60 --nodes 12 --force-approve
+```
+
+Los perfiles `media` y `real` conservan sus artefactos en el directorio que imprimen al iniciar. Añade `--out DIRECTORIO` para elegir su ubicación. Para usar un binario ya compilado, añade `--bin RUTA`. El campo `force_approve` se usa para diagnosticar el pipeline cuando el crítico queda debajo del umbral.
+
+## Estado y pendientes
+
+- N8 se verifica con `scripts/ci.sh`, incluida la comparación HTTP y MCP. Consulta aquí su resultado registrado antes de avanzar el historial local.
+- N10 mide una corrida completa con Ollama y voz real. La prueba registra ahorro de memoria por separación de inferencia y captura, calidad de escenas y salida MP4. La primera ejecución usa el perfil `dev-mac`.
+- La interfaz de proyecto debe ofrecer la selección entre rápido y razonado desde el flujo normal. El adaptador ya verifica el presupuesto del mismo modelo por separado.
+- Consulta [distribución](distribucion.md) para saber qué falta para entregar Docker en VPS y una aplicación instalable en Mac, y [el plan de construcción](14-plan-construccion-nucleo.md) para los criterios de salida.

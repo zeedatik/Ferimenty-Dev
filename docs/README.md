@@ -1,6 +1,8 @@
 # Ferimenty — Documentación base
 
-Ferimenty (antes StoryForge) genera videos de historias con IA local. Backend y módulo de IA en Rust (hexagonal), MongoDB, front HTML/CSS/JS, reverse proxy, todo dockerizado para VPS.
+Ferimenty genera videos de historias con IA local. El núcleo implementado usa Rust hexagonal, SQLite y un front HTML/CSS/JS. El diseño de la web para VPS añade MongoDB y un reverse proxy con TLS.
+
+Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), los [destinos de distribución](distribucion.md) y la [guía MCP](mcp-local.md).
 
 ## Estado de la documentación
 

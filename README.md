@@ -1,0 +1,16 @@
+# Ferimenty
+
+Ferimenty convierte una idea en un guion, voz, escenas PNG y un video MP4. El núcleo Rust comparte el mismo pipeline entre la interfaz web, la CLI y el servidor MCP.
+
+Para abrir el núcleo local en modo de prueba, clona el repositorio, entra en su raíz y ejecuta:
+
+```sh
+cargo run --locked -p ferimenty -- serve --profile fake
+```
+
+Abre `http://127.0.0.1:8787`. El perfil `fake` usa adaptadores deterministas y genera archivos de prueba.
+
+- [Registro de continuidad](docs/continuidad.md)
+- [Distribución web y aplicación para Mac](docs/distribucion.md)
+- [Configuración de Claude Desktop y otros clientes MCP](docs/mcp-local.md)
+- [Índice de arquitectura, construcción y decisiones](docs/README.md)

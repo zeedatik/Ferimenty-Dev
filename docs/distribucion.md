@@ -1,0 +1,29 @@
+# Distribución de Ferimenty
+
+Ferimenty tendrá dos entregas sobre el mismo núcleo Rust. La web para un solo VPS incluirá los modelos integrados y se desplegará con Docker. La aplicación para Mac correrá en el equipo del usuario, con su LLM local y con opción de conectar otro cliente mediante MCP.
+
+| Destino | Piezas disponibles | Trabajo para la entrega |
+| --- | --- | --- |
+| Web en Docker y VPS | El binario Rust sirve la API, SSE, el front y los archivos del proyecto. Están disponibles los adaptadores de Ollama, TTS HTTP, Chromium y ffmpeg. | Empaquetar imagen y Compose, crear perfil Linux con TTS real, fijar navegador/modelos, configurar volúmenes y ejecutar el pipeline en Linux sin GPU dedicada. La publicación web requiere proxy TLS, comunicación interna cifrada y las capas web acordadas. |
+| Aplicación para Apple Silicon | El binario se compila de forma nativa en arm64. El perfil `dev-mac` selecciona Ollama, voz `say`, Chromium y ffmpeg. La UI abre en loopback y el MCP por stdio sirve a clientes externos. | Empaquetar aplicación instalable y sus recursos, resolver la carpeta persistente del usuario, ofrecer diagnóstico de dependencias y verificar instalación, arranque, cierre y actualización. La distribución pública incluye firma y notarización. |
+
+## Apple Silicon y memoria
+
+La CPU y la GPU integrada de Apple Silicon usan el mismo conjunto de memoria. Ollama admite ambas en los equipos Apple M. Ferimenty aprovecha la inferencia local y un modelo cuantizado de 4B sin exigir una GPU discreta con VRAM propia. El campo `size_vram` de Ollama registra memoria de inferencia y debe interpretarse junto con las métricas del equipo. [Arquitectura Apple Silicon](https://developer.apple.com/videos/play/wwdc2020/10686/) · [Ollama en macOS](https://docs.ollama.com/macos)
+
+`deploy/profiles/dev-mac.toml` configura un solo recurso pesado a la vez y descarga el modelo entre etapas. Las mediciones del pipeline y las tasas de escenas se registran por ejecución. La Mac M1 usada para desarrollo tiene 8 GB de memoria unificada. El objetivo Linux es ejecutar inferencia con CPU y RAM, cuyo rendimiento debe medirse aparte.
+
+## Docker y VPS
+
+El único contenido versionado en `deploy/` son los perfiles TOML. El [Dockerfile ilustrativo](14-plan-construccion-nucleo.md#53-dockerfile-multi-arch-para-la-vps-solo-definir-no-se-construye-en-el-núcleo) orienta el empaquetado. Antes de convertirlo en una imagen ejecutable se debe resolver el acceso desde el proxy al listener de Ferimenty en una red privada, alinear el arranque con los flags reales `--profile`, `--data-dir` y `--front-dir`, y verificar la salud con el endpoint disponible. El código local actual limita el listener a loopback.
+
+La primera prueba de empaquetado debe generar y descargar un MP4 dentro de Docker usando un volumen persistente. Para una versión pública se necesitan las capas de [arquitectura web](04-arquitectura.md) y [seguridad](06-plan-de-seguridad.md), además de medir latencia, RAM y concurrencia en el VPS con [el plan de benchmarks](08-plan-de-benchmarks.md).
+
+## Ejecución desde el repositorio en Mac
+
+```sh
+cargo build --locked --release -p ferimenty
+target/release/ferimenty serve --profile dev-mac --front-dir front
+```
+
+El perfil usa Ollama y sus modelos configurados, `say`, un navegador Chromium y ffmpeg con libass. Desde el repositorio, la [guía MCP](mcp-local.md) explica los transportes locales y la configuración del cliente. Revisa el [registro de continuidad](continuidad.md) antes de iniciar la siguiente fase de empaquetado.
