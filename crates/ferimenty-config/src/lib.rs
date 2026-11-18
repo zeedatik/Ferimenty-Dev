@@ -39,11 +39,15 @@ pub struct Config {
 #[serde(deny_unknown_fields)]
 pub struct ServerConfig {
     pub bind: String,
+    /// Permite servir la API web en la red privada de un contenedor.
+    #[serde(default)]
+    pub container_network: bool,
 }
 impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             bind: "127.0.0.1:8787".into(),
+            container_network: false,
         }
     }
 }
@@ -129,6 +133,8 @@ pub struct CaptureConfig {
     pub adapter: String,
     #[serde(default)]
     pub binary: Option<String>,
+    #[serde(default)]
+    pub extra_args: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
