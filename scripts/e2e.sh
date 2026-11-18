@@ -114,6 +114,19 @@ if [ "$mode" = ui ]; then
   node front/tests/contract.mjs
   BASE="$base" FERIMENTY_UI_PROJECT="$id" OUT="${out:-$root/front/tests/out}" node front/tests/shots.mjs
 elif [ "$mode" = all ]; then
-  node scripts/mcp-smoke.mjs --profile "$profile" --bin "$bin"
+  node scripts/mcp-smoke.mjs --profile "$profile" --bin "$bin" > "$work/mcp.json"
+  node - "$work/project.json" "$work/renders.json" "$work/mcp.json" <<'JS'
+const project = require(process.argv[2]);
+const [render] = require(process.argv[3]);
+const mcp = require(process.argv[4]);
+const assert = require("node:assert/strict");
+const script = project.guion.versiones.find((version) => version.version === project.guion.version_aprobada);
+assert.ok(script?.texto);
+assert.equal(mcp.state, project.estado);
+assert.equal(mcp.beat_count, project.beats.length);
+assert.equal(mcp.script, script.texto);
+assert.equal(mcp.video_bytes, render.bytes);
+console.log(`MCP ${mcp.protocol}: ${mcp.tool_count} herramientas. HTTP y MCP coinciden en guion, estado, nodos y tamaño del MP4.`);
+JS
 fi
 node crates/ferimenty-adapter-http/tests/routes.mjs "$base" "$id"
