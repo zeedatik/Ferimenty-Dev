@@ -1,0 +1,870 @@
+//! Cada ruta y cada código de error de docs/14 §3.8, con servicios simulados y `oneshot`.
+
+use async_trait::async_trait;
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Method, Request, StatusCode, header},
+    response::Response,
+};
+use ferimenty_adapter_http::{HttpState, router};
+use ferimenty_domain::*;
+use ferimenty_ports::*;
+use ferimenty_testkit::{FixedClock, builders};
+use futures::{StreamExt, stream::BoxStream};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+use tower::ServiceExt;
+
+struct Mock {
+    fail: Mutex<Option<FerimentyError>>,
+    root: PathBuf,
+}
+
+impl Mock {
+    fn check(&self) -> Result<(), FerimentyError> {
+        self.fail.lock().unwrap().clone().map_or(Ok(()), Err)
+    }
+    fn project(&self, id: &ProjectId) -> Result<Project, FerimentyError> {
+        self.check()?;
+        if id.as_str() == "missing" {
+            return Err(FerimentyError::NotFound("missing".into()));
+        }
+        Ok(builders::sample_project(
+            id.as_str(),
+            "demo",
+            FixedClock::default_instant(),
+        ))
+    }
+}
+
+fn beat() -> Beat {
+    serde_json::from_value(json!({
+        "id": "b01", "texto_narracion": "hola", "concepto": "c", "tipo": "solo",
+        "emocion": "neutral", "fase": "gancho", "personajes_presentes": [],
+        "duracion_estimada_seg": 1.0, "audio": null, "escena": null
+    }))
+    .unwrap()
+}
+
+#[async_trait]
+impl ProjectService for Mock {
+    async fn create(&self, _: CreateProject) -> Result<ProjectSummary, FerimentyError> {
+        self.check()?;
+        Ok(ProjectSummary {
+            id: ProjectId::new("p1"),
+            nombre: "demo".into(),
+            estado: PipelineState::Borrador,
+            actualizado_en: FixedClock::default_instant(),
+        })
+    }
+    async fn list(&self) -> Result<Vec<ProjectSummary>, FerimentyError> {
+        self.check()?;
+        Ok(vec![])
+    }
+    async fn get(&self, id: &ProjectId) -> Result<Project, FerimentyError> {
+        self.project(id)
+    }
+    async fn update(
+        &self,
+        id: &ProjectId,
+        _: ProjectPatch,
+        expected: Option<u64>,
+    ) -> Result<Project, FerimentyError> {
+        let p = self.project(id)?;
+        match expected {
+            Some(e) if e != p.version => Err(FerimentyError::Conflict {
+                expected: e,
+                actual: p.version,
+            }),
+            _ => Ok(p),
+        }
+    }
+    async fn delete(&self, id: &ProjectId) -> Result<(), FerimentyError> {
+        self.project(id).map(|_| ())
+    }
+    async fn status(&self, id: &ProjectId) -> Result<PipelineStatus, FerimentyError> {
+        self.project(id)?;
+        Ok(serde_json::from_str(include_str!(
+            "../../ferimenty-domain/src/model/fixtures/pipeline_status.json"
+        ))
+        .unwrap())
+    }
+}
+
+#[async_trait]
+impl PipelineService for Mock {
+    async fn run_stage(&self, id: &ProjectId, _: Stage) -> Result<JobId, FerimentyError> {
+        self.project(id).map(|_| JobId::new("j1"))
+    }
+    async fn run_all(&self, id: &ProjectId, _: bool) -> Result<JobId, FerimentyError> {
+        self.project(id).map(|_| JobId::new("j1"))
+    }
+    async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError> {
+        self.project(id).map(|_| ())
+    }
+    async fn approve_script(
+        &self,
+        id: &ProjectId,
+        _: u32,
+    ) -> Result<PipelineState, FerimentyError> {
+        self.project(id).map(|_| PipelineState::GuionAprobado)
+    }
+    async fn reopen_from(
+        &self,
+        id: &ProjectId,
+        stage: Stage,
+    ) -> Result<Vec<StaleMark>, FerimentyError> {
+        self.project(id)?;
+        Ok(vec![StaleMark {
+            stage,
+            beat_id: None,
+            artifact: "audio".into(),
+        }])
+    }
+    async fn submit_script(
+        &self,
+        _: &ProjectId,
+        _: Vec<ScriptParagraph>,
+        _: Option<u64>,
+    ) -> Result<ScriptSubmitReport, FerimentyError> {
+        unimplemented!()
+    }
+    async fn submit_beats(
+        &self,
+        _: &ProjectId,
+        _: Vec<BeatInput>,
+        _: Option<u64>,
+    ) -> Result<ValidationReport, FerimentyError> {
+        unimplemented!()
+    }
+    async fn get_job(&self, job: &JobId) -> Result<Job, FerimentyError> {
+        self.check()?;
+        Ok(builders::sample_job(
+            job.as_str(),
+            "p1",
+            JobStatus::Running,
+            FixedClock::default_instant(),
+        ))
+    }
+}
+
+fn report(ok: bool) -> ValidationReport {
+    ValidationReport {
+        ok,
+        ..Default::default()
+    }
+}
+
+#[async_trait]
+impl SceneEditService for Mock {
+    async fn list_scenes(&self, id: &ProjectId) -> Result<Vec<SceneSummary>, FerimentyError> {
+        self.project(id).map(|_| vec![])
+    }
+    async fn get_scene(&self, id: &ProjectId, b: &BeatId) -> Result<Beat, FerimentyError> {
+        self.project(id)?;
+        if b.as_str() == "b99" {
+            return Err(FerimentyError::NotFound("beat b99".into()));
+        }
+        Ok(beat())
+    }
+    async fn submit_scene_spec(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        spec: Value,
+        _: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        self.project(id)?;
+        if spec["bad"] == true {
+            return Err(FerimentyError::Validation(report(false)));
+        }
+        Ok(SceneSubmitReport {
+            ok: true,
+            validation: report(true),
+            spec_hash: Some("h".into()),
+            auto_fixes_applied: vec![],
+            png: None,
+        })
+    }
+    async fn validate_scene(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        _: ValidateLevel,
+    ) -> Result<ValidationReport, FerimentyError> {
+        self.project(id).map(|_| report(true))
+    }
+    async fn capture_scene(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        _: u32,
+    ) -> Result<PngArtifact, FerimentyError> {
+        self.project(id)?;
+        Ok(serde_json::from_value(
+            json!({"ruta":"png/s01.png","ancho":1080,"alto":1920,"sha256":"a","input_hash":"b"}),
+        )
+        .unwrap())
+    }
+    async fn regenerate_scene(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        _: RegenMode,
+    ) -> Result<JobId, FerimentyError> {
+        self.project(id).map(|_| JobId::new("j2"))
+    }
+    async fn regenerate_voice(&self, id: &ProjectId, _: &BeatId) -> Result<JobId, FerimentyError> {
+        self.project(id).map(|_| JobId::new("j3"))
+    }
+    async fn edit_beat(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        _: BeatPatch,
+    ) -> Result<Beat, FerimentyError> {
+        self.project(id).map(|_| beat())
+    }
+    async fn add_beat(
+        &self,
+        id: &ProjectId,
+        _: Option<BeatId>,
+        _: BeatInput,
+    ) -> Result<BeatId, FerimentyError> {
+        self.project(id).map(|_| BeatId::new("b02"))
+    }
+    async fn delete_beat(&self, id: &ProjectId, _: &BeatId) -> Result<(), FerimentyError> {
+        self.project(id).map(|_| ())
+    }
+    async fn reorder_beats(
+        &self,
+        id: &ProjectId,
+        order: Vec<BeatId>,
+    ) -> Result<(), FerimentyError> {
+        self.project(id)?;
+        if order.len() != 1 {
+            return Err(FerimentyError::Validation(report(false)));
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl CatalogService for Mock {
+    async fn styles(&self) -> Vec<StylePresetInfo> {
+        vec![]
+    }
+    async fn tones(&self) -> BTreeMap<String, String> {
+        BTreeMap::new()
+    }
+    async fn restrictions(&self) -> BTreeMap<String, String> {
+        BTreeMap::new()
+    }
+    async fn templates(&self, _: Option<&str>) -> Vec<TemplateInfo> {
+        vec![]
+    }
+    async fn voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
+        Ok(vec![])
+    }
+    async fn health(&self) -> HealthReport {
+        HealthReport {
+            status: "ok".into(),
+            version: "0".into(),
+            adapters: BTreeMap::new(),
+            tools: BTreeMap::new(),
+        }
+    }
+}
+
+fn ev(seq: u64) -> ProgressEvent {
+    ProgressEvent {
+        seq,
+        project_id: ProjectId::new("p1"),
+        ts: FixedClock::default_instant(),
+        job_id: None,
+        kind: EventKind::StageStarted {
+            stage: Stage::Script,
+        },
+    }
+}
+
+#[async_trait]
+impl EventQuery for Mock {
+    async fn since(&self, _: &ProjectId, after: u64) -> Result<Vec<ProgressEvent>, FerimentyError> {
+        self.check()?;
+        Ok((1..=3).filter(|s| *s > after).map(ev).collect())
+    }
+    fn subscribe(&self, _: &ProjectId) -> BoxStream<'static, ProgressEvent> {
+        futures::stream::empty().boxed()
+    }
+}
+
+#[async_trait]
+impl ArtifactStore for Mock {
+    async fn resolve(&self, id: &ProjectId, rel: &str) -> Result<PathBuf, FerimentyError> {
+        if rel.contains("..") {
+            return Err(FerimentyError::PathDenied(rel.into()));
+        }
+        Ok(self.root.join(id.as_str()).join(rel))
+    }
+    async fn put_bytes(&self, _: &ProjectId, _: &str, _: &[u8]) -> Result<String, FerimentyError> {
+        unimplemented!()
+    }
+    async fn exists(&self, _: &ProjectId, _: &str) -> bool {
+        true
+    }
+    async fn remove_project(&self, _: &ProjectId) -> Result<(), FerimentyError> {
+        Ok(())
+    }
+    async fn list_renders(&self, id: &ProjectId) -> Result<Vec<RenderFile>, FerimentyError> {
+        self.check()?;
+        Ok(vec![RenderFile {
+            nombre: "video_v1.mp4".into(),
+            url: format!("/media/proyectos/{id}/renders/video_v1.mp4"),
+            bytes: 100,
+            creado_en: FixedClock::default_instant(),
+        }])
+    }
+}
+
+struct Fx {
+    app: Router,
+    mock: Arc<Mock>,
+    _dir: tempfile::TempDir,
+}
+
+fn fx() -> Fx {
+    let dir = tempfile::tempdir().unwrap();
+    let front = dir.path().join("front");
+    std::fs::create_dir_all(front.join("js")).unwrap();
+    std::fs::write(front.join("index.html"), "<html>ok</html>").unwrap();
+    for f in ["proyecto.html", "editor.html"] {
+        std::fs::write(front.join(f), "x").unwrap();
+    }
+    std::fs::write(front.join("js/a.js"), "1").unwrap();
+    let media = dir.path().join("data/p1/renders");
+    std::fs::create_dir_all(&media).unwrap();
+    std::fs::write(media.join("video_v1.mp4"), (0..100u8).collect::<Vec<_>>()).unwrap();
+    let mock = Arc::new(Mock {
+        fail: Mutex::new(None),
+        root: dir.path().join("data"),
+    });
+    let state = HttpState {
+        projects: mock.clone(),
+        pipeline: mock.clone(),
+        scenes: mock.clone(),
+        catalog: mock.clone(),
+        events: mock.clone(),
+        artifacts: mock.clone(),
+    };
+    Fx {
+        app: router(state, &front),
+        mock,
+        _dir: dir,
+    }
+}
+
+async fn call(
+    f: &Fx,
+    method: Method,
+    uri: &str,
+    body: Option<Value>,
+    hdrs: &[(&str, &str)],
+) -> Response {
+    let mut b = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::HOST, "127.0.0.1:8787");
+    for (k, v) in hdrs {
+        b = b.header(*k, *v);
+    }
+    let body = match body {
+        Some(v) => {
+            b = b.header(header::CONTENT_TYPE, "application/json");
+            Body::from(v.to_string())
+        }
+        None => Body::empty(),
+    };
+    f.app.clone().oneshot(b.body(body).unwrap()).await.unwrap()
+}
+
+async fn json_of(r: Response) -> Value {
+    serde_json::from_slice(&to_bytes(r.into_body(), 1 << 20).await.unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn every_route_answers_with_its_status() {
+    let f = fx();
+    let spec = json!({"a": 1});
+    let cases: Vec<(Method, &str, Option<Value>, u16)> = vec![
+        (Method::GET, "/api/salud", None, 200),
+        (Method::GET, "/api/sistema", None, 200),
+        (Method::GET, "/api/presets-estilo", None, 200),
+        (Method::GET, "/api/tonos-guion", None, 200),
+        (Method::GET, "/api/restricciones-guion", None, 200),
+        (Method::GET, "/api/voces", None, 200),
+        (Method::GET, "/api/proyectos", None, 200),
+        (
+            Method::POST,
+            "/api/proyectos",
+            Some(json!({"nombre":"n","prompt_inicial":"p","duracion_objetivo_seg":60})),
+            201,
+        ),
+        (Method::GET, "/api/proyectos/p1", None, 200),
+        (
+            Method::PATCH,
+            "/api/proyectos/p1",
+            Some(json!({"nombre":"x"})),
+            200,
+        ),
+        (Method::DELETE, "/api/proyectos/p1", None, 200),
+        (Method::GET, "/api/proyectos/p1/estado", None, 200),
+        (
+            Method::GET,
+            "/api/proyectos/p1/progreso?despues=1",
+            None,
+            200,
+        ),
+        (Method::GET, "/api/proyectos/p1/renders", None, 200),
+        (
+            Method::POST,
+            "/api/proyectos/p1/etapas/guion",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/etapas/segmentar",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/etapas/audio",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/etapas/imagenes",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/etapas/ensamblar",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/etapas/nada",
+            Some(json!({})),
+            404,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/correr-automatico",
+            Some(json!({"force_approve":true})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/cancelar",
+            Some(json!({})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/guion/aprobar",
+            Some(json!({"version":1})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/reabrir",
+            Some(json!({"desde":"voice"})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/reabrir",
+            Some(json!({"desde":"assemble"})),
+            400,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/nodos",
+            Some(json!({"texto_narracion":"hola"})),
+            201,
+        ),
+        (
+            Method::PATCH,
+            "/api/proyectos/p1/nodos/b01",
+            Some(json!({"concepto":"z"})),
+            200,
+        ),
+        (Method::DELETE, "/api/proyectos/p1/nodos/b01", None, 200),
+        (
+            Method::POST,
+            "/api/proyectos/p1/nodos/reordenar",
+            Some(json!({"orden":["b01"]})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/nodos/reordenar",
+            Some(json!({"orden":["b01","b02"]})),
+            400,
+        ),
+        (Method::GET, "/api/proyectos/p1/escenas", None, 200),
+        (Method::GET, "/api/proyectos/p1/escenas/b01", None, 200),
+        (Method::GET, "/api/proyectos/p1/escenas/b99", None, 404),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/spec",
+            Some(spec.clone()),
+            200,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/spec?nivel=completo",
+            Some(spec),
+            200,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/spec",
+            Some(json!({"bad":true})),
+            422,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/validar",
+            Some(json!({"nivel":"esquema"})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/validar",
+            Some(json!({"nivel":"?"})),
+            422,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/nodos/b01/regenerar-imagen",
+            Some(json!({"modo":"plantilla"})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/nodos/b01/regenerar-audio",
+            Some(json!({})),
+            202,
+        ),
+        (Method::GET, "/api/trabajos/j1", None, 200),
+        (Method::GET, "/api/proyectos/missing", None, 404),
+        (Method::GET, "/api/nada", None, 404),
+        (Method::GET, "/", None, 200),
+        (Method::GET, "/proyecto.html", None, 200),
+        (Method::GET, "/editor.html", None, 200),
+        (Method::GET, "/js/a.js", None, 200),
+        (Method::GET, "/js/../index.html", None, 404),
+        (
+            Method::GET,
+            "/media/proyectos/p1/renders/video_v1.mp4",
+            None,
+            200,
+        ),
+        (
+            Method::GET,
+            "/media/proyectos/p1/renders/nope.mp4",
+            None,
+            404,
+        ),
+        (Method::GET, "/media/proyectos/p1/otro/x.mp4", None, 404),
+        (
+            Method::GET,
+            "/media/proyectos/p1/renders/..%2Fx.mp4",
+            None,
+            403,
+        ),
+        (Method::GET, "/media/proyectos/p1/renders/x.exe", None, 403),
+    ];
+    for (m, uri, body, status) in cases {
+        let r = call(&f, m.clone(), uri, body, &[]).await;
+        assert_eq!(r.status().as_u16(), status, "{m} {uri}");
+        if status >= 400 && uri.starts_with("/api") {
+            assert_eq!(
+                r.headers()[header::CONTENT_TYPE],
+                "application/problem+json",
+                "{uri}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn domain_errors_map_to_http_codes() {
+    let f = fx();
+    let ok_report = report(false);
+    let cases: Vec<(FerimentyError, u16, &str)> = vec![
+        (FerimentyError::NotFound("x".into()), 404, "NOT_FOUND"),
+        (
+            FerimentyError::StageRunning("p1".into()),
+            409,
+            "STAGE_RUNNING",
+        ),
+        (
+            FerimentyError::InvalidTransition {
+                from: PipelineState::Borrador,
+                to: PipelineState::Ensamblado,
+            },
+            409,
+            "INVALID_TRANSITION",
+        ),
+        (
+            FerimentyError::ResourceBusy("gpu".into()),
+            409,
+            "RESOURCE_BUSY",
+        ),
+        (
+            FerimentyError::Conflict {
+                expected: 1,
+                actual: 2,
+            },
+            409,
+            "CONFLICT",
+        ),
+        (FerimentyError::Validation(ok_report), 422, "SCHEMA_INVALID"),
+        (
+            FerimentyError::External {
+                service: "s".into(),
+                message: "m".into(),
+                retryable: true,
+            },
+            502,
+            "EXTERNAL",
+        ),
+        (
+            FerimentyError::ToolMissing("ffmpeg".into()),
+            503,
+            "TOOL_MISSING",
+        ),
+        (FerimentyError::Internal("secreto".into()), 500, "INTERNAL"),
+    ];
+    for (err, status, code) in cases {
+        *f.mock.fail.lock().unwrap() = Some(err);
+        let r = call(
+            &f,
+            Method::POST,
+            "/api/proyectos/p1/etapas/guion",
+            Some(json!({})),
+            &[],
+        )
+        .await;
+        assert_eq!(r.status().as_u16(), status, "{code}");
+        let body = json_of(r).await;
+        assert_eq!(body["code"], code);
+        assert!(!body["message"].to_string().contains("secreto"));
+    }
+}
+
+#[tokio::test]
+async fn if_match_gives_412_and_bad_values_400() {
+    let f = fx();
+    let patch = Some(json!({"nombre":"x"}));
+    let r = call(
+        &f,
+        Method::PATCH,
+        "/api/proyectos/p1",
+        patch.clone(),
+        &[("if-match", "5")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(json_of(r).await["code"], "CONFLICT");
+    let r = call(
+        &f,
+        Method::PATCH,
+        "/api/proyectos/p1",
+        patch.clone(),
+        &[("if-match", "1")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::OK);
+    let r = call(
+        &f,
+        Method::PATCH,
+        "/api/proyectos/p1",
+        patch.clone(),
+        &[("if-match", "abc")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    // Sin If-Match, un conflicto del servicio es 409.
+    *f.mock.fail.lock().unwrap() = Some(FerimentyError::Conflict {
+        expected: 1,
+        actual: 2,
+    });
+    let r = call(&f, Method::PATCH, "/api/proyectos/p1", patch, &[]).await;
+    assert_eq!(r.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn bad_json_is_400_wrong_shape_is_422_and_big_body_413() {
+    let f = fx();
+    let mut req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/proyectos")
+        .header(header::HOST, "localhost")
+        .header(header::CONTENT_TYPE, "application/json");
+    req = req.header("x", "y");
+    let r = f
+        .app
+        .clone()
+        .oneshot(req.body(Body::from("{")).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/proyectos",
+        Some(json!({"nombre": 3})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let big =
+        json!({"nombre": "a".repeat(200_000), "prompt_inicial": "p", "duracion_objetivo_seg": 60});
+    let r = call(&f, Method::POST, "/api/proyectos", Some(big), &[]).await;
+    assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[tokio::test]
+async fn security_headers_host_and_origin() {
+    let f = fx();
+    let r = call(&f, Method::GET, "/", None, &[]).await;
+    let h = r.headers();
+    assert!(
+        h[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("script-src 'self'")
+    );
+    assert!(
+        !h[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("unsafe-inline")
+    );
+    assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert_eq!(h[header::CACHE_CONTROL], "no-store");
+    let r = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/salud")
+                .header(header::HOST, "evil.example")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/proyectos/p1/cancelar",
+        Some(json!({})),
+        &[("origin", "http://evil.example")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/proyectos/p1/cancelar",
+        Some(json!({})),
+        &[("origin", "http://127.0.0.1:8787")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn media_supports_range_and_errors() {
+    let f = fx();
+    let uri = "/media/proyectos/p1/renders/video_v1.mp4";
+    let r = call(&f, Method::GET, uri, None, &[("range", "bytes=10-19")]).await;
+    assert_eq!(r.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(r.headers()[header::CONTENT_RANGE], "bytes 10-19/100");
+    assert_eq!(r.headers()[header::CONTENT_TYPE], "video/mp4");
+    assert_eq!(
+        to_bytes(r.into_body(), 100).await.unwrap().as_ref(),
+        (10..20u8).collect::<Vec<_>>()
+    );
+    let r = call(&f, Method::GET, uri, None, &[("range", "bytes=-5")]).await;
+    assert_eq!(r.headers()[header::CONTENT_RANGE], "bytes 95-99/100");
+    let r = call(&f, Method::GET, uri, None, &[("range", "bytes=500-600")]).await;
+    assert_eq!(r.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    let r = call(&f, Method::GET, uri, None, &[]).await;
+    assert_eq!(r.headers()[header::ACCEPT_RANGES], "bytes");
+    let rr = call(&f, Method::GET, "/api/proyectos/p1/renders", None, &[]).await;
+    assert_eq!(json_of(rr).await[0]["nombre"], "video_v1.mp4");
+}
+
+#[tokio::test]
+async fn sse_replays_after_last_event_id() {
+    let f = fx();
+    let r = call(
+        &f,
+        Method::GET,
+        "/api/proyectos/p1/eventos",
+        None,
+        &[("last-event-id", "1")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::OK);
+    assert!(
+        r.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    let text = String::from_utf8(to_bytes(r.into_body(), 1 << 16).await.unwrap().to_vec()).unwrap();
+    assert!(!text.contains("id: 1\n"), "{text}");
+    assert!(
+        text.contains("id: 2\n") && text.contains("id: 3\n"),
+        "{text}"
+    );
+    assert!(text.contains("event: stage_started"));
+    let r = call(
+        &f,
+        Method::GET,
+        "/api/proyectos/p1/eventos",
+        None,
+        &[("last-event-id", "x")],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    let r = call(&f, Method::GET, "/api/proyectos/missing/eventos", None, &[]).await;
+    assert_eq!(r.status(), StatusCode::NOT_FOUND);
+    let r = call(
+        &f,
+        Method::GET,
+        "/api/proyectos/p1/progreso?despues=2",
+        None,
+        &[],
+    )
+    .await;
+    let b = json_of(r).await;
+    assert_eq!(b["eventos"].as_array().unwrap().len(), 1);
+}
