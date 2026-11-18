@@ -16,7 +16,7 @@ Ferimenty (antes StoryForge) genera videos de historias con IA local. Backend y 
 | 08 | [Plan de benchmarks](08-plan-de-benchmarks.md) | Hecho (fase 1) |
 | 09 | [Legal: menores y términos](09-legal-menores-y-terminos.md) + [borradores](legal/) | Borrador; revisar con abogado |
 | 10 | [Almacenamiento, costos y proveedores](10-almacenamiento-costos-y-proveedores.md) | Hecho; confirmar precios |
-| 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](mcp-local.md) | Hecho |
+| 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Hecho |
 | 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Hecho; pendiente prueba auditiva (aplicado a 04/05) |
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
 | 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | En curso: N0, N1, N2a-N2d, N3, N4 y N6 hechos y fusionados (2026-11-17), contrato v2; `ferimenty run` con perfiles `fake` y `media` |
