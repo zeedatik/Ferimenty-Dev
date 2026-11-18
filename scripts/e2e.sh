@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# N8: API y MCP sobre adaptadores fake; --http o --ui permiten probar solo la parte web.
+# N8: HTTP y MCP con fakes. N9/N10: render con medios reales, incluidos logs de verificación.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,6 +8,14 @@ profile=fake
 mode=all
 bin=""
 out=""
+prompt=""
+seconds=60
+nodes=""
+force_approve=false
+usage() {
+  echo "Uso: $0 [--profile fake|media|real] [--http | --ui] [--bin RUTA] [--out DIRECTORIO]"
+  echo "Para media/real: [--prompt TEXTO] [--seconds N] [--nodes N] [--force-approve]"
+}
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --profile) profile="$2"; shift 2 ;;
@@ -15,11 +23,21 @@ while [ "$#" -gt 0 ]; do
     --ui) mode=ui; shift ;;
     --bin) bin="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
-    *) echo "Uso: $0 [--profile fake] [--http | --ui] [--bin RUTA] [--out DIRECTORIO]" >&2; exit 2 ;;
+    --prompt) prompt="$2"; shift 2 ;;
+    --seconds) seconds="$2"; shift 2 ;;
+    --nodes) nodes="$2"; shift 2 ;;
+    --force-approve) force_approve=true; shift ;;
+    --help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
   esac
 done
-if [ "$profile" != fake ]; then
-  echo "N8 usa el perfil fake" >&2
+case "$profile" in fake | media | real) ;; *) usage >&2; exit 2 ;; esac
+if [ "$profile" != fake ] && [ "$mode" != all ]; then
+  echo "--http y --ui usan el perfil fake" >&2
+  exit 2
+fi
+if [ "$profile" = fake ] && { [ -n "$prompt$nodes" ] || [ "$seconds" != 60 ] || "$force_approve"; }; then
+  echo "El smoke fake usa una historia fija compartida por HTTP y MCP" >&2
   exit 2
 fi
 if [ -z "$bin" ]; then
@@ -27,6 +45,36 @@ if [ -z "$bin" ]; then
   bin="${CARGO_TARGET_DIR:-$root/target}/debug/ferimenty"
 fi
 [ -x "$bin" ] || { echo "Binario no encontrado: $bin" >&2; exit 2; }
+
+if [ "$profile" != fake ]; then
+  # Conserva el MP4, la medición y los diagnósticos, también cuando falla una comprobación.
+  if [ -n "$out" ]; then
+    mkdir -p "$out"
+    out="$(mktemp -d "$out/ferimenty-$profile.XXXXXXXX")"
+  else
+    out="$(mktemp -d "${TMPDIR:-/tmp}/ferimenty-$profile.XXXXXXXX")"
+  fi
+  out="$(cd "$out" && pwd)"
+  printf 'Artefactos de Ferimenty: %s\n' "$out"
+  data_dir="$out/data"
+  runtime_profile=media
+  check_args=()
+  measure=()
+  if [ "$profile" = real ]; then
+    runtime_profile=dev-mac
+    nodes="${nodes:-12}"
+    check_args=(--real --min-scenes "$nodes")
+    measure=(python3 scripts/measure-real.py --trace "$out/resource-samples.jsonl" --)
+  else
+    nodes="${nodes:-20}"
+  fi
+  prompt="${prompt:-Explica en español cómo los hábitos cotidianos hacen duradero el aprendizaje. Usa un ejemplo concreto y cierra con una acción sencilla.}"
+  args=(--profile "$runtime_profile" --data-dir "$data_dir" --prompt "$prompt" --seconds "$seconds" --nodes "$nodes")
+  if "$force_approve"; then args+=(--force-approve); fi
+  "${measure[@]}" "$bin" run "${args[@]}" 2>&1 | tee "$out/run.log"
+  python3 scripts/verify-render.py "$data_dir" "${check_args[@]}" | tee "$out/verification.json"
+  exit
+fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/ferimenty-e2e.XXXXXXXX")"
 server=""
