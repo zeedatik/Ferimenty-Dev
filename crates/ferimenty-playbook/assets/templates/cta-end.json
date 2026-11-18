@@ -1,0 +1,27 @@
+{
+  "id": "cta-end",
+  "name": "Cierre con llamada a la accion",
+  "type": "cta",
+  "description": "Personaje sabio y un icono de video o seguir; el chip lleva la llamada a la accion.",
+  "phase_fit": ["cierre"],
+  "emotion_fit": ["calm", "humor", "neutral"],
+  "cast_min": 1,
+  "cast_max": 1,
+  "props_max": 3,
+  "deco": [],
+  "requires_fragment": false,
+  "v": {
+    "title": {"y": 0.06, "size_max": 0.06, "max_lines": 3},
+    "chip_y": 0.268,
+    "cast": {"left": [0.34, 0.54, 0.52], "center": [0.5, 0.54, 0.52]},
+    "props": {"right": [0.78, 0.5, 0.34], "above-right": [0.83, 0.36, 0.22], "above-left": [0.17, 0.36, 0.22], "below-right": [0.8, 0.63, 0.22]},
+    "fragment": [0.5, 0.53, 0.5]
+  },
+  "h": {
+    "title": {"y": 0.05, "size_max": 0.09, "max_lines": 3},
+    "chip_y": 0.33,
+    "cast": {"left": [0.34, 0.64, 0.5], "center": [0.5, 0.64, 0.5]},
+    "props": {"right": [0.76, 0.62, 0.34], "above-right": [0.84, 0.47, 0.22], "above-left": [0.16, 0.47, 0.22], "below-right": [0.84, 0.76, 0.22]},
+    "fragment": [0.5, 0.62, 0.5]
+  }
+}

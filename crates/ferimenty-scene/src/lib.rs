@@ -1,1 +1,32 @@
-//! ferimenty-scene: vacío en N0 (docs/14 §4.2); lo rellena su slice propietario.
+//! ferimenty-scene: lógica pura de escenas (docs/14 §3.4). Validar, sanitizar, autocorregir y
+//! compilar una `SceneSpec` a HTML estático determinista. Sin red, procesos ni reloj.
+
+mod autofix;
+mod compile;
+mod fallback;
+mod layout;
+mod svg;
+mod validate;
+
+pub use autofix::autofix;
+pub use compile::{CompiledScene, compile_to_html};
+pub use fallback::fallback_spec;
+pub use ferimenty_playbook::{AssetCatalog, StyleTokens};
+pub use svg::{MAX_BYTES as FRAGMENT_MAX_BYTES, MAX_NODES as FRAGMENT_MAX_NODES, sanitize_svg};
+pub use validate::validate_spec;
+
+use ferimenty_domain::SceneSpec;
+use sha2::{Digest, Sha256};
+
+/// Versión del compilador; entra en el hash de entrada de la escena (docs/14 §3.1).
+pub const COMPILER_VERSION: &str = "scene-compiler/1";
+
+/// SHA-256 (hex) de la spec canónica (claves ordenadas).
+pub fn spec_hash(spec: &SceneSpec) -> String {
+    let v = serde_json::to_value(spec).unwrap_or_default();
+    let bytes = serde_json::to_vec(&v).unwrap_or_default();
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}

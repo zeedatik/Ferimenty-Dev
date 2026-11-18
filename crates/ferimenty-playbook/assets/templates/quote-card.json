@@ -1,0 +1,27 @@
+{
+  "id": "quote-card",
+  "name": "Cita o dato sin personajes",
+  "type": "quote",
+  "description": "Titulo enorme y un icono; para citas, cifras o definiciones.",
+  "phase_fit": ["gancho", "concepto", "cierre"],
+  "emotion_fit": ["neutral", "calm", "revelation"],
+  "cast_min": 0,
+  "cast_max": 0,
+  "props_max": 1,
+  "deco": ["quote"],
+  "requires_fragment": false,
+  "v": {
+    "title": {"y": 0.3, "size_max": 0.085, "max_lines": 3},
+    "chip_y": 0.585,
+    "cast": {},
+    "props": {"center": [0.5, 0.66, 0.2]},
+    "fragment": [0.5, 0.53, 0.5]
+  },
+  "h": {
+    "title": {"y": 0.28, "size_max": 0.12, "max_lines": 2},
+    "chip_y": 0.66,
+    "cast": {},
+    "props": {"center": [0.5, 0.8, 0.18]},
+    "fragment": [0.5, 0.62, 0.5]
+  }
+}

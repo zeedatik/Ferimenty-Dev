@@ -1,0 +1,54 @@
+<symbol id="c-cuerpo" viewBox="0 0 200 200">
+<circle cx="100" cy="104" r="78" fill="var(--skin-d)"/>
+<circle cx="96" cy="100" r="72" fill="var(--skin)"/>
+<ellipse cx="66" cy="62" rx="17" ry="9" transform="rotate(-38 66 62)" fill="var(--tok-blanco)" opacity=".45"/>
+<circle cx="100" cy="104" r="78" fill="none" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="c-defensa" viewBox="0 0 200 200">
+<circle cx="100" cy="104" r="78" fill="var(--skin-d)"/>
+<circle cx="96" cy="100" r="72" fill="var(--skin)"/>
+<ellipse cx="66" cy="62" rx="17" ry="9" transform="rotate(-38 66 62)" fill="var(--tok-blanco)" opacity=".45"/>
+<circle cx="100" cy="104" r="78" fill="none" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="c-defensa-o" viewBox="0 0 200 200">
+<path d="M32 72 Q32 14 100 14 Q168 14 168 72 Z" fill="var(--tok-azul)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<rect x="24" y="64" width="152" height="14" rx="7" fill="var(--tok-azul)" stroke="var(--ink)" stroke-width="3.5"/>
+<ellipse cx="72" cy="34" rx="16" ry="7" transform="rotate(-25 72 34)" fill="var(--tok-blanco)" opacity=".5"/>
+<rect x="92" y="26" width="16" height="30" rx="4" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="2.5"/>
+<rect x="86" y="33" width="28" height="16" rx="4" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="2.5"/>
+</symbol>
+<symbol id="c-sabio" viewBox="0 0 200 200">
+<ellipse cx="26" cy="96" rx="13" ry="22" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="3"/>
+<ellipse cx="174" cy="96" rx="13" ry="22" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="3"/>
+<circle cx="100" cy="104" r="78" fill="var(--skin-d)"/>
+<circle cx="96" cy="100" r="72" fill="var(--skin)"/>
+<ellipse cx="66" cy="62" rx="17" ry="9" transform="rotate(-38 66 62)" fill="var(--tok-blanco)" opacity=".45"/>
+<circle cx="100" cy="104" r="78" fill="none" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="c-sabio-o" viewBox="0 0 200 200">
+<circle cx="72" cy="100" r="25" fill="var(--tok-blanco)" fill-opacity=".18" stroke="var(--ink)" stroke-width="4.5"/>
+<circle cx="128" cy="100" r="25" fill="var(--tok-blanco)" fill-opacity=".18" stroke="var(--ink)" stroke-width="4.5"/>
+<path d="M97 98 Q100 92 103 98" fill="none" stroke="var(--ink)" stroke-width="4.5"/>
+<path d="M47 98 L30 92 M153 98 L170 92" fill="none" stroke="var(--ink)" stroke-width="4.5" stroke-linecap="round"/>
+</symbol>
+<symbol id="c-doctor" viewBox="0 0 200 200">
+<circle cx="100" cy="104" r="78" fill="var(--skin-d)"/>
+<circle cx="96" cy="100" r="72" fill="var(--skin)"/>
+<ellipse cx="66" cy="62" rx="17" ry="9" transform="rotate(-38 66 62)" fill="var(--tok-blanco)" opacity=".45"/>
+<circle cx="100" cy="104" r="78" fill="none" stroke="var(--ink)" stroke-width="3.5"/>
+<path d="M28.9 136 Q100 164 171.1 136 A78 78 0 0 1 28.9 136 Z" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M80 152 L100 180 L120 152" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+</symbol>
+<symbol id="c-doctor-o" viewBox="0 0 200 200">
+<path d="M42 64 Q100 30 158 64" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/>
+<circle cx="100" cy="40" r="15" fill="var(--tok-gris)" stroke="var(--ink)" stroke-width="3.5"/>
+<circle cx="100" cy="40" r="5" fill="var(--ink)"/>
+<rect x="54" y="150" width="20" height="7" fill="var(--tok-rojo)"/><rect x="60.5" y="143.5" width="7" height="20" fill="var(--tok-rojo)"/>
+</symbol>
+<symbol id="c-enemigo" viewBox="0 0 200 200">
+<polygon points="197.2 116.8 170.2 133.1 177.7 163.7 146.3 164.3 137.5 194.5 109.9 179.3 87.2 201.2 70.9 174.2 40.3 181.7 39.7 150.3 9.5 141.5 24.7 113.9 2.8 91.2 29.8 74.9 22.3 44.3 53.7 43.7 62.5 13.5 90.1 28.7 112.8 6.8 129.1 33.8 159.7 26.3 160.3 57.7 190.5 66.5 175.3 94.1" fill="var(--skin-d)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="100" cy="104" r="70" fill="var(--skin-d)"/>
+<circle cx="96" cy="100" r="64" fill="var(--skin)"/>
+<ellipse cx="66" cy="62" rx="17" ry="9" transform="rotate(-38 66 62)" fill="var(--tok-blanco)" opacity=".45"/>
+<circle cx="100" cy="104" r="70" fill="none" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>

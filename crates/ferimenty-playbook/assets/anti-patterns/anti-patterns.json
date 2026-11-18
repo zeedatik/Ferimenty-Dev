@@ -1,0 +1,86 @@
+[
+  {
+    "id": "html-libre",
+    "name": "HTML libre del LLM",
+    "rule": "El LLM escribe una spec JSON; el HTML lo compila el codigo.",
+    "code": "html_not_supported"
+  },
+  {
+    "id": "texto-largo",
+    "name": "Titulo largo o texto pequeno",
+    "rule": "title.text <= 7 palabras, <= 64 caracteres, <= 3 lineas.",
+    "code": "text_overflow"
+  },
+  {
+    "id": "sobrecarga",
+    "name": "Mas de 2 personajes o escena recargada",
+    "rule": "cast <= 2, props <= 3, marks <= 4.",
+    "code": "too_many_cast"
+  },
+  {
+    "id": "identidad-inconsistente",
+    "name": "Cambiar reparto, contorno o tipografia a mitad del video",
+    "rule": "El reparto y los tokens salen del preset.",
+    "code": "unknown_style"
+  },
+  {
+    "id": "gradientes-neon",
+    "name": "Gradientes morado-azul o neon por defecto",
+    "rule": "Solo colores del preset (tokens).",
+    "code": "unknown_token"
+  },
+  {
+    "id": "zona-plataforma",
+    "name": "Texto bajo la UI de la plataforma o cortado",
+    "rule": "Contenido dentro de la zona segura; subtitulos van por ASS, no en el PNG.",
+    "code": "out_of_safe_zone"
+  },
+  {
+    "id": "muchas-fuentes",
+    "name": "Mas de 3 familias tipograficas",
+    "rule": "Una familia display condensada del preset.",
+    "code": "font_missing"
+  },
+  {
+    "id": "no-determinista",
+    "name": "Math.random, Date.now, red o animaciones CSS",
+    "rule": "El HTML compilado es estatico y determinista.",
+    "code": "schema"
+  },
+  {
+    "id": "svg-inseguro",
+    "name": "Fragmentos con script, image, enlaces o foreignObject",
+    "rule": "Solo la lista blanca de etiquetas y href internos.",
+    "code": "fragment_rejected"
+  },
+  {
+    "id": "zoom-recorta",
+    "name": "Zoom de camara que recorta texto o heroe",
+    "rule": "framing.focus dentro del margen del zoom.",
+    "code": "out_of_safe_zone"
+  },
+  {
+    "id": "transiciones-mezcladas",
+    "name": "Cortes y fundidos mezclados sin criterio",
+    "rule": "fade/dip solo en cambio de fase.",
+    "code": "schema"
+  },
+  {
+    "id": "abstracto-vs-concreto",
+    "name": "Formas abstractas cuando hay un objeto concreto",
+    "rule": "El reloj es un reloj: usa props de la biblioteca.",
+    "code": "unknown_asset"
+  },
+  {
+    "id": "datos-inventados",
+    "name": "Inventar cifras o fuentes",
+    "rule": "Las cifras vienen del guion.",
+    "code": "schema"
+  },
+  {
+    "id": "logos-terceros",
+    "name": "Copiar logos o UI de terceros",
+    "rule": "Iconos genericos (play, cruz, campana).",
+    "code": "fragment_rejected"
+  }
+]

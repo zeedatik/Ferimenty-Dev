@@ -1,0 +1,27 @@
+{
+  "id": "alert-scene",
+  "name": "Alarma o peligro",
+  "type": "alert",
+  "description": "Personaje central con destello de alarma detras y objetos de aviso grandes.",
+  "phase_fit": ["mecanismo", "peligro"],
+  "emotion_fit": ["tension", "revelation"],
+  "cast_min": 1,
+  "cast_max": 1,
+  "props_max": 3,
+  "deco": ["burst"],
+  "requires_fragment": false,
+  "v": {
+    "title": {"y": 0.06, "size_max": 0.06, "max_lines": 3},
+    "chip_y": 0.268,
+    "cast": {"center": [0.5, 0.56, 0.54]},
+    "props": {"above-left": [0.2, 0.37, 0.26], "above-right": [0.8, 0.37, 0.26], "below-left": [0.17, 0.64, 0.2], "below-right": [0.83, 0.64, 0.2]},
+    "fragment": [0.5, 0.53, 0.5]
+  },
+  "h": {
+    "title": {"y": 0.05, "size_max": 0.09, "max_lines": 3},
+    "chip_y": 0.33,
+    "cast": {"center": [0.5, 0.65, 0.5]},
+    "props": {"above-left": [0.2, 0.5, 0.26], "above-right": [0.8, 0.5, 0.26], "below-left": [0.16, 0.76, 0.2], "below-right": [0.84, 0.76, 0.2]},
+    "fragment": [0.5, 0.62, 0.5]
+  }
+}

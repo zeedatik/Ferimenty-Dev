@@ -1,5 +1,11 @@
-//! Contenido embebido: esquemas, plantillas, estilos, símbolos, prompts, ejemplos (docs/14 §1).
-//! En N0 solo expone el esquema de escena v1; el resto lo añaden los slices C y G.
+//! Contenido embebido: esquemas, plantillas, estilos, símbolos, prompts, ejemplos (docs/14 §1)
+//! y API de lectura tipada para el compilador de escenas (`ferimenty-scene`).
+
+mod catalog;
+mod style;
+
+pub use catalog::{AssetCatalog, CastDef, LayoutDef, MarkDef, PropDef, TemplateDef, TitleBox};
+pub use style::{BgDef, SafeRules, StyleTokens, TitleRules, contrast, luminance};
 
 use include_dir::{Dir, include_dir};
 
@@ -9,16 +15,115 @@ pub static ASSETS: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/assets");
 /// JSON Schema 2020-12 de `SceneSpec` v1 (normativo, docs/14 §3.4).
 pub const SCENE_SCHEMA: &str = include_str!("../assets/schemas/scene.schema.json");
 
+/// Lee un archivo embebido como texto.
+pub fn asset_str(path: &str) -> Option<&'static str> {
+    ASSETS.get_file(path).and_then(|f| f.contents_utf8())
+}
+
+/// Ejemplo del playbook: nombre (sin extensión) y JSON crudo.
+pub struct Example {
+    pub name: &'static str,
+    pub json: &'static str,
+}
+
+fn examples_in(dir: &str) -> Vec<Example> {
+    let mut v: Vec<Example> = ASSETS
+        .get_dir(dir)
+        .map(|d| {
+            d.files()
+                .filter_map(|f| {
+                    let name = f.path().file_stem()?.to_str()?;
+                    Some(Example {
+                        name,
+                        json: f.contents_utf8()?,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort_by_key(|e| e.name);
+    v
+}
+
+/// Specs válidas de ejemplo (`assets/examples/valid/*.json`, una `SceneSpec` por archivo).
+pub fn valid_examples() -> Vec<Example> {
+    examples_in("examples/valid")
+}
+
+/// Specs inválidas con diagnóstico esperado (`assets/examples/invalid/*.json`:
+/// `{description, style_acento, expect_code, expect_path, spec}`).
+pub fn invalid_examples() -> Vec<Example> {
+    examples_in("examples/invalid")
+}
+
+/// Anti-patrones del playbook (docs/02 §7) en JSON.
+pub fn anti_patterns() -> &'static str {
+    asset_str("anti-patterns/anti-patterns.json").unwrap_or("[]")
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn scene_schema_is_json_and_embedded() {
-        let v: serde_json::Value = serde_json::from_str(super::SCENE_SCHEMA).unwrap();
+        let v: serde_json::Value = serde_json::from_str(SCENE_SCHEMA).unwrap();
         assert_eq!(v["title"], "SceneSpec v1");
-        assert!(
-            super::ASSETS
-                .get_file("schemas/scene.schema.json")
-                .is_some()
-        );
+        assert!(ASSETS.get_file("schemas/scene.schema.json").is_some());
+    }
+
+    #[test]
+    fn catalog_has_ten_templates_and_enough_symbols() {
+        let c = AssetCatalog::embedded();
+        assert_eq!(c.templates.len(), 10);
+        assert!(c.symbol_count() >= 20, "{}", c.symbol_count());
+        for id in c.cast.keys() {
+            assert!(c.symbol(&format!("c-{id}")).is_some(), "{id}");
+        }
+        for e in &c.expressions {
+            assert!(c.symbol(&format!("f-{e}")).is_some(), "{e}");
+        }
+        for id in c.props.keys() {
+            assert!(c.symbol(&format!("p-{id}")).is_some(), "{id}");
+        }
+        for id in c.marks.keys() {
+            assert!(c.symbol(&format!("m-{id}")).is_some(), "{id}");
+        }
+    }
+
+    #[test]
+    fn style_tokens_resolve_and_contrast_is_enough() {
+        let s = StyleTokens::load("simple-eficaz", None).unwrap();
+        for (bg, def) in &s.bgs {
+            let c = contrast(s.color(bg).unwrap(), s.color(&def.text).unwrap());
+            assert!(c >= 4.5, "texto sobre {bg}: {c}");
+            let a = contrast(s.color(bg).unwrap(), s.color(&def.accent).unwrap());
+            assert!(a >= 3.0, "acento sobre {bg}: {a}");
+            let k = contrast(
+                s.color(&def.chip_bg).unwrap(),
+                s.color(&def.chip_fg).unwrap(),
+            );
+            assert!(k >= 4.5, "chip sobre {bg}: {k}");
+        }
+        assert!(StyleTokens::load("no-existe", None).is_err());
+        assert!(StyleTokens::load("simple-eficaz", Some("fucsia")).is_err());
+    }
+
+    #[test]
+    fn optional_styles_load() {
+        for id in ["hud-dark", "flat-night", "comic-warm"] {
+            let s = StyleTokens::load(id, None).unwrap();
+            for (bg, def) in &s.bgs {
+                let c = contrast(s.color(bg).unwrap(), s.color(&def.text).unwrap());
+                assert!(c >= 4.5, "{id}: texto sobre {bg}: {c}");
+            }
+        }
+    }
+
+    #[test]
+    fn examples_are_embedded() {
+        assert_eq!(valid_examples().len(), 6);
+        assert_eq!(invalid_examples().len(), 12);
+        assert!(anti_patterns().contains("html-libre"));
     }
 }

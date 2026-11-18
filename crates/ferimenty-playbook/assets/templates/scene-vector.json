@@ -1,0 +1,27 @@
+{
+  "id": "scene-vector",
+  "name": "Lienzo libre con fragmento SVG",
+  "type": "vector",
+  "description": "Lienzo libre con un fragmento SVG del LLM (nivel 2) y apoyos pequenos en las esquinas.",
+  "phase_fit": ["gancho", "concepto", "mecanismo", "ejemplo", "peligro", "cierre"],
+  "emotion_fit": ["neutral", "tension", "humor", "revelation", "calm"],
+  "cast_min": 1,
+  "cast_max": 1,
+  "props_max": 3,
+  "deco": [],
+  "requires_fragment": true,
+  "v": {
+    "title": {"y": 0.06, "size_max": 0.06, "max_lines": 3},
+    "chip_y": 0.268,
+    "cast": {"left": [0.2, 0.64, 0.26], "right": [0.8, 0.64, 0.26]},
+    "props": {"above-left": [0.17, 0.36, 0.22], "above-right": [0.83, 0.36, 0.22], "below-left": [0.17, 0.63, 0.22], "below-right": [0.83, 0.63, 0.22]},
+    "fragment": [0.5, 0.53, 0.72]
+  },
+  "h": {
+    "title": {"y": 0.05, "size_max": 0.09, "max_lines": 3},
+    "chip_y": 0.33,
+    "cast": {"left": [0.16, 0.72, 0.26], "right": [0.84, 0.72, 0.26]},
+    "props": {"above-left": [0.16, 0.47, 0.24], "above-right": [0.84, 0.47, 0.24], "below-left": [0.16, 0.76, 0.22], "below-right": [0.84, 0.76, 0.22]},
+    "fragment": [0.5, 0.64, 0.52]
+  }
+}

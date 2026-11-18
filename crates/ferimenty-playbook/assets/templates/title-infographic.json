@@ -1,0 +1,27 @@
+{
+  "id": "title-infographic",
+  "name": "Infografia de gancho",
+  "type": "title",
+  "description": "Titulo grande y cuadricula 2x3 de personajes y objetos con etiqueta (gancho o lista).",
+  "phase_fit": ["gancho", "concepto"],
+  "emotion_fit": ["neutral", "revelation"],
+  "cast_min": 1,
+  "cast_max": 2,
+  "props_max": 4,
+  "deco": ["labels"],
+  "requires_fragment": false,
+  "v": {
+    "title": {"y": 0.06, "size_max": 0.062, "max_lines": 3},
+    "chip_y": 0.262,
+    "cast": {"grid-1": [0.27, 0.375, 0.19], "grid-2": [0.73, 0.375, 0.19], "grid-3": [0.27, 0.515, 0.19], "grid-4": [0.73, 0.515, 0.19], "grid-5": [0.27, 0.655, 0.19], "grid-6": [0.73, 0.655, 0.19]},
+    "props": {"grid-1": [0.27, 0.375, 0.19], "grid-2": [0.73, 0.375, 0.19], "grid-3": [0.27, 0.515, 0.19], "grid-4": [0.73, 0.515, 0.19], "grid-5": [0.27, 0.655, 0.19], "grid-6": [0.73, 0.655, 0.19]},
+    "fragment": [0.5, 0.53, 0.5]
+  },
+  "h": {
+    "title": {"y": 0.05, "size_max": 0.085, "max_lines": 2},
+    "chip_y": 0.3,
+    "cast": {"grid-1": [0.22, 0.64, 0.28], "grid-2": [0.4, 0.64, 0.28], "grid-3": [0.58, 0.64, 0.28], "grid-4": [0.76, 0.64, 0.28]},
+    "props": {"grid-1": [0.22, 0.64, 0.28], "grid-2": [0.4, 0.64, 0.28], "grid-3": [0.58, 0.64, 0.28], "grid-4": [0.76, 0.64, 0.28]},
+    "fragment": [0.5, 0.62, 0.5]
+  }
+}
