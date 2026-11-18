@@ -1,1 +1,227 @@
-//! ferimenty-adapter-http: vacío en N0 (docs/14 §4.2); lo rellena su slice propietario.
+//! API local del núcleo de Ferimenty. Las rutas llaman a los mismos puertos que MCP y la CLI.
+
+mod api;
+mod events;
+mod media;
+mod problem;
+
+use axum::{
+    Router,
+    extract::{DefaultBodyLimit, Request},
+    http::{HeaderName, HeaderValue, Method, header},
+    middleware::{self, Next},
+    response::Response,
+    routing::{get, patch, post, put},
+};
+use ferimenty_ports::{
+    ArtifactStore, CatalogService, EventQuery, PipelineService, ProjectService, SceneEditService,
+};
+use problem::Problem;
+use std::{path::Path, sync::Arc, time::Duration};
+
+#[derive(Clone)]
+pub struct HttpState {
+    pub projects: Arc<dyn ProjectService>,
+    pub pipeline: Arc<dyn PipelineService>,
+    pub scenes: Arc<dyn SceneEditService>,
+    pub catalog: Arc<dyn CatalogService>,
+    pub events: Arc<dyn EventQuery>,
+    pub artifacts: Arc<dyn ArtifactStore>,
+}
+
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
+
+/// El router del núcleo se sirve en loopback. Un proxy futuro deberá terminar TLS y autenticar.
+pub fn router(state: HttpState, front_dir: &Path) -> Router {
+    let api = Router::new()
+        .route("/salud", get(api::health))
+        .route("/sistema", get(api::health))
+        .route("/presets-estilo", get(api::styles))
+        .route("/tonos-guion", get(api::tones))
+        .route("/restricciones-guion", get(api::restrictions))
+        .route("/voces", get(api::voices))
+        .route(
+            "/proyectos",
+            get(api::list_projects).post(api::create_project),
+        )
+        .route(
+            "/proyectos/{id}",
+            get(api::get_project)
+                .patch(api::update_project)
+                .delete(api::delete_project),
+        )
+        .route("/proyectos/{id}/estado", get(api::project_status))
+        .route("/proyectos/{id}/eventos", get(events::subscribe))
+        .route("/proyectos/{id}/progreso", get(events::progress))
+        .route("/proyectos/{id}/renders", get(media::renders))
+        .route("/proyectos/{id}/etapas/{stage}", post(api::run_stage))
+        .route("/proyectos/{id}/correr-automatico", post(api::run_all))
+        .route("/proyectos/{id}/cancelar", post(api::cancel))
+        .route("/proyectos/{id}/guion/aprobar", post(api::approve))
+        .route("/proyectos/{id}/reabrir", post(api::reopen))
+        .route("/proyectos/{id}/nodos", post(api::add_beat))
+        .route("/proyectos/{id}/nodos/reordenar", post(api::reorder_beats))
+        .route(
+            "/proyectos/{id}/nodos/{beat}",
+            patch(api::edit_beat).delete(api::delete_beat),
+        )
+        .route(
+            "/proyectos/{id}/nodos/{beat}/regenerar-imagen",
+            post(api::regenerate_scene),
+        )
+        .route(
+            "/proyectos/{id}/nodos/{beat}/regenerar-audio",
+            post(api::regenerate_voice),
+        )
+        .route("/proyectos/{id}/escenas", get(api::list_scenes))
+        .route("/proyectos/{id}/escenas/{beat}", get(api::get_scene))
+        .route("/proyectos/{id}/escenas/{beat}/spec", put(api::submit_spec))
+        .route(
+            "/proyectos/{id}/escenas/{beat}/validar",
+            post(api::validate_scene),
+        )
+        .route("/trabajos/{id}", get(api::get_job))
+        .fallback(Problem::not_found);
+    Router::new()
+        .nest("/api", api)
+        .route("/media/proyectos/{id}/{kind}/{file}", get(media::file))
+        .merge(media::static_front(front_dir))
+        .layer(DefaultBodyLimit::max(128 * 1024))
+        .layer(middleware::from_fn(local_headers))
+        .with_state(state)
+}
+
+async fn local_headers(req: Request, next: Next) -> Result<Response, Problem> {
+    let host = match req.headers().get(header::HOST) {
+        Some(value) => Some(
+            value
+                .to_str()
+                .ok()
+                .and_then(|value| value.parse::<axum::http::uri::Authority>().ok())
+                .ok_or_else(|| Problem::bad_request("Host inválido"))?,
+        ),
+        None => req.uri().authority().cloned(),
+    };
+    if host.as_ref().is_some_and(|host| {
+        !host.host().eq_ignore_ascii_case("localhost")
+            && !host
+                .host()
+                .trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|addr| addr.is_loopback())
+    }) {
+        return Err(Problem::forbidden("Host fuera de loopback"));
+    }
+    // Los clientes directos no envían Origin. Un navegador sí lo envía en escrituras.
+    if !matches!(*req.method(), Method::GET | Method::HEAD)
+        && let Some(origin) = req.headers().get(header::ORIGIN)
+        && !host.is_some_and(|host| {
+            origin.as_bytes() == format!("http://{host}").as_bytes()
+                || origin.as_bytes() == format!("https://{host}").as_bytes()
+        })
+    {
+        return Err(Problem::forbidden("Origen distinto al servicio local"));
+    }
+    // La espera límite solo cubre el handler hasta las cabeceras, no el stream de medios o SSE.
+    let response = tokio::time::timeout(Duration::from_secs(30), next.run(req))
+        .await
+        .map_err(|_| Problem::timeout())?;
+    let (mut parts, body) = response.into_parts();
+    for (name, value) in [
+        ("content-security-policy", CSP),
+        ("x-content-type-options", "nosniff"),
+        ("referrer-policy", "no-referrer"),
+        ("cross-origin-resource-policy", "same-origin"),
+        ("cache-control", "no-store"),
+    ] {
+        parts.headers.insert(
+            HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
+    }
+    Ok(Response::from_parts(parts, body))
+}
+
+/// Arranca el router ya compuesto. Permite que el binario añada el router HTTP de MCP.
+pub async fn serve(listener: tokio::net::TcpListener, router: Router) -> std::io::Result<()> {
+    axum::serve(listener, router).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        Json,
+        body::{Body, to_bytes},
+        http::StatusCode,
+    };
+    use problem::Payload;
+    use serde_json::{Value, json};
+    use tower::ServiceExt;
+
+    fn boundary() -> Router {
+        Router::new()
+            .route(
+                "/",
+                post(|Payload(body): Payload<Value>| async move { Json(body) }),
+            )
+            .layer(DefaultBodyLimit::max(128 * 1024))
+            .layer(middleware::from_fn(local_headers))
+    }
+
+    #[tokio::test]
+    async fn browser_write_requires_same_origin_and_loopback_host() {
+        for (host, origin, status) in [
+            ("127.0.0.1:8787", "http://127.0.0.1:8787", StatusCode::OK),
+            (
+                "127.0.0.1:8787",
+                "http://localhost:9999",
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                "outside.invalid:8787",
+                "http://outside.invalid:8787",
+                StatusCode::FORBIDDEN,
+            ),
+            ("invalid host", "http://localhost", StatusCode::BAD_REQUEST),
+        ] {
+            let request = Request::builder()
+                .uri("/")
+                .method(Method::POST)
+                .header(header::HOST, host)
+                .header(header::ORIGIN, origin)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from("{}"))
+                .unwrap();
+            let response = boundary().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), status, "{host} {origin}");
+        }
+    }
+
+    #[tokio::test]
+    async fn json_errors_use_problem_details_including_body_limit() {
+        for (body, status) in [
+            ("{".to_owned(), StatusCode::BAD_REQUEST),
+            (
+                json!({"field": "a".repeat(129 * 1024)}).to_string(),
+                StatusCode::PAYLOAD_TOO_LARGE,
+            ),
+        ] {
+            let request = Request::builder()
+                .uri("/")
+                .method(Method::POST)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body))
+                .unwrap();
+            let response = boundary().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), status);
+            assert_eq!(
+                response.headers()[header::CONTENT_TYPE],
+                "application/problem+json"
+            );
+            let body = to_bytes(response.into_body(), 1024).await.unwrap();
+            let problem: Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(problem["code"], "SCHEMA_INVALID");
+        }
+    }
+}
