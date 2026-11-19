@@ -122,6 +122,29 @@ async function verificarReal(b) {
   await b.clic('dialog[open] button[type="submit"]');
   await b.esperar(`document.querySelector('a[download^="export_1080x1080_"]')`);
   ok(true, "la interfaz exporta y lista una descarga cuadrada");
+  await b.foto("05-exportaciones-1100");
+
+  await b.ir(`${BASE}/`);
+  await b.clic("#btn-nuevo");
+  await b.esperar("document.querySelector('#f-estilo option')");
+  await b.clic('input[name="modo-formato"][value="exacto"]');
+  await b.evaluar(`(() => {
+    document.querySelector("#f-nombre").value = "Lienzo exacto desde el navegador";
+    document.querySelector("#f-prompt").value = "Una prueba de la resolución de las escenas.";
+    const aspecto = document.querySelector("#f-aspecto");
+    aspecto.value = "4:5";
+    aspecto.dispatchEvent(new Event("change"));
+    document.querySelector("#f-ancho").value = "320";
+    document.querySelector("#f-alto").value = "400";
+  })()`);
+  await b.evaluar("document.querySelector('#f-formato-exacto').scrollIntoView({block: 'center'})");
+  await b.foto("06-formato-exacto-1100");
+  await b.clic("#btn-crear");
+  await b.esperar("location.pathname === '/proyecto.html'");
+  const exacto = new URL(await b.evaluar("location.href")).searchParams.get("id");
+  const settings = (await (await fetch(`${BASE}/api/proyectos/${exacto}`)).json()).ajustes;
+  ok(settings.estilo.aspecto === "4:5" && settings.estilo.resolucion.ancho === 320 && settings.estilo.resolucion.alto === 400,
+    "el alta conserva el lienzo exacto de 320×400");
   ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
 }
 

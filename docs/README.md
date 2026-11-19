@@ -2,7 +2,7 @@
 
 Ferimenty genera videos de historias con IA local. El núcleo implementado usa Rust hexagonal, SQLite y un front HTML/CSS/JS. El diseño de la web para VPS añade MongoDB y un reverse proxy con TLS.
 
-Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), los [destinos de distribución](distribucion.md) y la [guía MCP](../deploy/mcp/README.md).
+Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), los [destinos de distribución](distribucion.md) y la [guía MCP](../deploy/mcp/README.md). El [manual de video](video-exportaciones.md) describe los cuatro formatos, el lienzo nativo y las variantes con subtítulos.
 
 ## Estado de la documentación
 

@@ -110,7 +110,7 @@ for (const [path, type] of [[`png/${beat}.png`, "image/png"], [`audio/${beat}.wa
 }
 await request(`/media/proyectos/${id}/png/ausente.png`, 404);
 await request(`/media/proyectos/${id}/png/..%2Fsecreto.png`, 403);
-const filename = (await json(projectPath + "/renders"))[0].url;
+const filename = (await json(projectPath + "/renders")).find((render) => render.nombre === "video_v1.mp4").url;
 const head = await request(filename + "?descargar=1", 200, { method: "HEAD" });
 assert.match(head.headers.get("content-disposition"), /attachment; filename="video_v1\.mp4"/);
 const outOfRange = await request(filename, 416, { headers: { Range: "bytes=999999999-" } });

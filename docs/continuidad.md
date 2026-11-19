@@ -24,6 +24,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 | Verificación N8–N10 y MCP con Ollama | `65c8a5c` registra N8, N9 y N10 (13 escenas, 87 s de video, 2508 s por CLI). `84ece56` (integrado en `58d5add`) registra el reensamblado por MCP con Ollama como cliente. `cacad88` prepara el control de Ollama sobre el motor real (`scripts/e2e.sh --profile real --mcp`). La creación y `run_all` por Ollama se reportaron como ejecutados el 2026-11-18; el resultado no está registrado en 15. |
 | Evaluación local de TwIL-8B | `b278618` y `bb80d74` (en `bench/twil/` y [16](16-evaluacion-twil-local.md)): ronda 1 y ronda 2 con muestras pequeñas. Decisión del 2026-11-18: descartado por ahora (ver abajo). |
 
+| Video v5 | `4cbed2c` agrega 9:16, 16:9, 1:1 y 4:5, lienzo nativo validado y variantes desde los PNG, WAV y tiempos del proyecto. Pruebas de Chromium/FFmpeg confirmaron las cuatro resoluciones con y sin subtítulos, sin modificar los 17 archivos originales ni los datos del proyecto. V5 abrió y exportó un proyecto de v4. El front y MCP pasaron sus recorridos de exportación. [Comandos y mediciones](video-exportaciones.md). |
 
 ## Decisiones de producto (2026-11-18)
 
