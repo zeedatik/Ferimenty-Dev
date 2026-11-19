@@ -273,7 +273,11 @@ impl Inner {
     }
 
     pub async fn gate(&self, tag: &str) -> Result<GateGuard, FerimentyError> {
-        self.d.gate.try_acquire(tag).await
+        let turn = self.d.gate.try_acquire(tag).await?;
+        if self.d.gate.shares_host_turn() && crate::gate::uses_host_turn(tag) {
+            self.d.llm.ensure_idle().await?;
+        }
+        Ok(turn)
     }
 
     /// Descarga el modelo (Ollama `keep_alive: 0`) ANTES de soltar la puerta del LLM.

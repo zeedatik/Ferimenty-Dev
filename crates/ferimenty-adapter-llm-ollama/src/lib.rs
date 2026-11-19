@@ -437,6 +437,20 @@ impl LlmBackend for OllamaBackend {
         Ok(self.chat_detailed(req, cancel).await?.response)
     }
 
+    async fn ensure_idle(&self) -> Result<(), FerimentyError> {
+        let resident = tokio::time::timeout(self.cfg.unload_timeout, self.resident_models())
+            .await
+            .map_err(|_| external("Ollama no confirmó el turno libre a tiempo".into(), true))??;
+        if resident.is_empty() {
+            Ok(())
+        } else {
+            Err(FerimentyError::ResourceBusy(format!(
+                "Ollama mantiene modelos residentes: {}",
+                resident.join(", ")
+            )))
+        }
+    }
+
     /// `keep_alive: 0` a cada modelo configurado y verificación de descarga bajo el turno.
     async fn unload(&self) -> Result<(), FerimentyError> {
         tokio::time::timeout(self.cfg.unload_timeout, async {

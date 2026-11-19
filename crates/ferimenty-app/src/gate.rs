@@ -4,9 +4,12 @@
 //! La descarga del LLM (`unload`) la hace el ejecutor de etapas ANTES de soltar el guard (un `Drop`
 //! no puede ser `async`), de modo que el siguiente recurso pesado nunca coincide con el modelo vivo.
 
+use crate::tags;
 use async_trait::async_trait;
 use ferimenty_domain::FerimentyError;
 use ferimenty_ports::{GateGuard, ResourceGate};
+use std::fs::{File, TryLockError};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
@@ -17,6 +20,11 @@ pub struct SemaphoreGate {
     current: Arc<AtomicUsize>,
     peak: Arc<AtomicUsize>,
     slots: usize,
+    host_lock: Option<PathBuf>,
+}
+
+pub(crate) fn uses_host_turn(tag: &str) -> bool {
+    matches!(tag, tags::LLM | tags::CHROMIUM)
 }
 
 impl SemaphoreGate {
@@ -29,6 +37,38 @@ impl SemaphoreGate {
             current: Arc::default(),
             peak: Arc::default(),
             slots,
+            host_lock: None,
+        }
+    }
+
+    pub fn with_host_lock(mut self, path: PathBuf) -> Result<Self, FerimentyError> {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                FerimentyError::Internal(format!("turno local {}: {e}", path.display()))
+            })?;
+        }
+        self.host_lock = Some(path);
+        Ok(self)
+    }
+
+    fn lock_host(&self, tag: &str) -> Result<Option<File>, FerimentyError> {
+        let Some(path) = self.host_lock.as_ref().filter(|_| uses_host_turn(tag)) else {
+            return Ok(None);
+        };
+        let report = |e| FerimentyError::Internal(format!("turno local {}: {e}", path.display()));
+        let file = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .map_err(report)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(file)),
+            Err(TryLockError::WouldBlock) => Err(FerimentyError::ResourceBusy(format!(
+                "{tag}: otro proceso Ferimenty tiene el turno local"
+            ))),
+            Err(TryLockError::Error(error)) => Err(report(error)),
         }
     }
 
@@ -49,6 +89,10 @@ impl SemaphoreGate {
 
 #[async_trait]
 impl ResourceGate for SemaphoreGate {
+    fn shares_host_turn(&self) -> bool {
+        self.host_lock.is_some()
+    }
+
     async fn try_acquire(&self, tag: &str) -> Result<GateGuard, FerimentyError> {
         let permit = self.sem.clone().try_acquire_owned().map_err(|_| {
             FerimentyError::ResourceBusy(format!(
@@ -56,6 +100,7 @@ impl ResourceGate for SemaphoreGate {
                 self.active().join(", ")
             ))
         })?;
+        let host = self.lock_host(tag)?;
         let now = self.current.fetch_add(1, Ordering::SeqCst) + 1;
         self.peak.fetch_max(now, Ordering::SeqCst);
         self.active.lock().unwrap().push(tag.to_string());
@@ -68,6 +113,7 @@ impl ResourceGate for SemaphoreGate {
                 }
             }
             current.fetch_sub(1, Ordering::SeqCst);
+            drop(host);
             drop(permit);
         }))
     }

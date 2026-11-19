@@ -63,6 +63,24 @@ fn opt_path(v: &Option<String>, auto: &[&str]) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+fn host_lock_path(path: &Path) -> Result<PathBuf, FerimentyError> {
+    if path != Path::new("auto") {
+        return std::path::absolute(path)
+            .map_err(|e| FerimentyError::Internal(format!("turno local {}: {e}", path.display())));
+    }
+    let home = std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| {
+            FerimentyError::Internal("El turno local automático requiere HOME".into())
+        })?;
+    let directory = if cfg!(target_os = "macos") {
+        "Library/Application Support/Ferimenty"
+    } else {
+        ".cache/ferimenty"
+    };
+    Ok(PathBuf::from(home).join(directory).join("heavy-turn.lock"))
+}
+
 /// Construye los adaptadores del perfil. `data_dir` sustituye a `[data] dir` si se indica.
 pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyError> {
     let data_dir = data_dir.map_or_else(|| cfg.data.dir.clone(), Path::to_path_buf);
@@ -171,6 +189,10 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         .tools
         .insert("ollama".into(), cfg.llm.adapter == "ollama");
 
+    let mut gate = SemaphoreGate::new(cfg.resources.heavy_slots as usize);
+    if let Some(path) = &cfg.resources.host_lock {
+        gate = gate.with_host_lock(host_lock_path(path)?)?;
+    }
     let deps = AppDeps {
         llm,
         tts,
@@ -187,7 +209,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         artifacts: artifacts.clone(),
         clock,
         ids: Arc::new(RandomIdGen::default()),
-        gate: Arc::new(SemaphoreGate::new(cfg.resources.heavy_slots as usize)),
+        gate: Arc::new(gate),
     };
     Ok(Built {
         app: App::new(deps, app_cfg),

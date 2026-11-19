@@ -68,6 +68,10 @@ pub trait LlmBackend: Send + Sync {
     ) -> Result<ChatResponse, FerimentyError>;
     /// Ollama: `keep_alive: 0`.
     async fn unload(&self) -> Result<(), FerimentyError>;
+    /// Comprueba que el backend está libre antes de usar un turno compartido.
+    async fn ensure_idle(&self) -> Result<(), FerimentyError> {
+        Ok(())
+    }
     /// `{adapter, model, license}`.
     fn describe(&self) -> BackendInfo;
 }
@@ -261,6 +265,10 @@ impl Drop for GateGuard {
 
 #[async_trait]
 pub trait ResourceGate: Send + Sync {
+    /// El turno de LLM o captura excluye a otros procesos cooperantes.
+    fn shares_host_turn(&self) -> bool {
+        false
+    }
     /// `ResourceBusy` si no hay hueco.
     async fn try_acquire(&self, tag: &str) -> Result<GateGuard, FerimentyError>;
 }

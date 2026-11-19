@@ -65,3 +65,18 @@ cargo test --locked -p ferimenty-config -p ferimenty-adapter-llm-ollama -p ferim
 ```
 
 La integración sobre la exportación de video v5 pasó formato, Clippy focal con `-D warnings` y 61 pruebas focales. Con ese binario, `scripts/e2e.sh --profile fake --bin <binario>` confirmó que HTTP y MCP coinciden en guion, estado, 20 nodos y tamaño del MP4. Queda pendiente medir las dos variantes con Ollama real.
+
+## Turno local entre procesos
+
+El perfil `dev-mac` comparte un turno de LLM y Chromium entre las composiciones HTTP, CLI y MCP stdio de la misma cuenta. El archivo es `~/Library/Application Support/Ferimenty/heavy-turn.lock` en macOS y se abre sin truncarlo. Rust libera el lock al cerrar el descriptor, incluso si cae el proceso. El archivo permanece como punto común y debe conservarse mientras haya procesos que usan el turno. La herramienta usa Rust 1.99.1, que incluye `File::try_lock` desde 1.89. [Bloqueo de archivos de Rust](https://doc.rust-lang.org/std/fs/struct.File.html#method.try_lock)
+
+El guard reserva el archivo antes de consultar `/api/ps` y lo retiene durante inferencia o captura, incluida la confirmación de descarga del modelo al terminar la fase LLM. Un turno ocupado devuelve `RESOURCE_BUSY`. Si el sistema liberó el archivo tras una caída, la siguiente toma vuelve a consultar Ollama antes de empezar. Cualquier modelo que siga residente bloquea la toma y Ferimenty no solicita su descarga en esa comprobación. Los demás clientes de Ollama pueden iniciar inferencia por su cuenta. Ejecuta cargas externas fuera de los trabajos si necesitas exclusión de hardware.
+
+Los perfiles que omitían `resources.host_lock` conservan su semáforo local. En Linux o en contenedores se puede optar por la misma ruta absoluta en un volumen compartido. La voz conserva su control de concurrencia local y no adquiere el archivo de LLM/Chromium.
+
+```sh
+cargo build --locked -p ferimenty
+node scripts/tests/host-turn.mjs target/debug/ferimenty
+```
+
+El comando ejecuta dos servidores reales con datos separados y un Ollama simulado. Comprueba rechazo MCP mientras HTTP posee el turno, recuperación tras terminar abruptamente HTTP, nuevo rechazo si el daemon aún reporta un modelo y éxito de MCP tras liberar la residencia.

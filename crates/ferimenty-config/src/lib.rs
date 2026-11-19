@@ -144,10 +144,16 @@ pub struct AssemblerConfig {
 #[serde(deny_unknown_fields)]
 pub struct ResourcesConfig {
     pub heavy_slots: u32,
+    /// Archivo de turno compartido. "auto" usa una ruta de la cuenta local.
+    #[serde(default)]
+    pub host_lock: Option<PathBuf>,
 }
 impl Default for ResourcesConfig {
     fn default() -> Self {
-        Self { heavy_slots: 1 }
+        Self {
+            heavy_slots: 1,
+            host_lock: None,
+        }
     }
 }
 

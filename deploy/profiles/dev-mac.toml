@@ -33,6 +33,7 @@ binary = "ffmpeg"
 
 [resources]
 heavy_slots = 1
+host_lock = "auto"
 
 [mcp]
 stdio = true
