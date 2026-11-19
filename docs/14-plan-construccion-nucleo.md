@@ -19,7 +19,7 @@
 | 6 | **Captura PNG: Chromium headless por línea de comandos** (`--screenshot`, `--dump-dom`), no CDP/crate, con `chrome-headless-shell` fijado para pruebas doradas y Brave como alternativa de desarrollo (sección 6.2). | Cero dependencias Rust, determinista, trivial de aislar; CDP (`chromiumoxide`) queda como plan B detrás del mismo puerto. |
 | 7 | **TTS real inicial: `say` de macOS** (voz en español preinstalada) + `ffmpeg` para WAV; Pocket TTS y sidecars después (sección 6.4). Alineación inicial: **proporcional** por caracteres. | Hay que poder producir un MP4 real hoy, sin descargar modelos de voz ni caber en 8 GB junto al LLM. |
 | 8 | Todo se prueba primero con **adaptadores FAKE deterministas**; los reales se activan por perfil de configuración. | Mac de 8 GB: un solo modelo pesado a la vez (`ResourceGate`). |
-| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0, 2 en N2, 3 en N7, 4 al añadir la elección del modo de guion); cambios según la sección 4.4. | Permite trabajo paralelo sin pisarse. |
+| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0, 2 en N2, 3 en N7, 4 con el modo de guion, 5 con formatos nativos y exportaciones); cambios según la sección 4.4. | Permite trabajo paralelo sin pisarse. |
 
 ---
 
@@ -190,7 +190,8 @@ pub struct ProjectSettings {
     pub idioma: String,                       // "es"
     pub modo_imagen: ImageMode,               // Spec (def.) | SpecConFragmentoSvg | HtmlExperimental
 }
-pub struct StyleConfig { pub preset: String /* "simple-eficaz" */, pub aspecto: Aspect /* 9:16 | 16:9 */, pub acento: Option<String> /* token del preset */ }
+pub struct StyleConfig { pub preset: String /* "simple-eficaz" */, pub aspecto: Aspect /* 9:16 | 16:9 | 1:1 | 4:5 */, pub acento: Option<String> /* token del preset */, pub resolucion: Option<FrameSize> }
+pub struct FrameSize { pub ancho: u32, pub alto: u32 }
 pub enum VoiceRef { Builtin(String) /* nombre de voz del adaptador, p.ej. "Monica" */, Sample(String) /* ruta relativa; diferido */ }
 
 // ---- guion ----
@@ -641,7 +642,7 @@ Nota: `playbook/src` es de C pero `playbook/assets/prompts` es de G; `lib.rs` us
 > **Estado: N8 y N9 verificados**. `scripts/ci.sh` completó HTTP y MCP con el mismo guion y MP4 simulado. El perfil de medios entregó 20 PNG y un MP4 1080×1920 H.264/AAC, con duración dentro de un fotograma, sin negro y con subtítulos presentes en tres muestras.
 > **Estado: verificación real de N10**. El recorrido CLI con Ollama, voz del sistema, Chromium y ffmpeg pasó (13 escenas, MP4 de 87.4 s, 2508.39 s de reloj). Se verificó un segundo ensamblado del mismo proyecto por MCP. La creación y `run_all` conducidos por Ollama como cliente MCP se reportaron como ejecutados el 2026-11-18, sin registro de resultado en 15. Sin verificar: autoría completa del guion y de las escenas por un cliente MCP real, Claude Desktop real y el flujo completo por la UI con Ollama real. Consulta [los resultados N9/N10](15-verificacion-medios.md).
 >
-> **Resumen de hitos (2026-11-18):** N0 a N9 hechos; N10 hecho por CLI (criterio de salida cumplido: 92.31 % de escenas válidas al primer intento, un solo recurso pesado a la vez); el contrato vigente es v4 ([CAMBIO-4](contratos/CAMBIO-4.md)). El bundle Mac y el modo de guion razonado se añadieron después (ver [continuidad](continuidad.md)). El pendiente 3 de §9.3 (¿basta Qwen3-4B instruct como autor de escenas?) quedó respondido para la Mac de 8 GB: sí, con la tasa de N10 y la comparación de [16](16-evaluacion-twil-local.md); el límite es la ortografía de los títulos, que el validador no detecta.
+> **Resumen de hitos (2026-11-18):** N0 a N9 hechos; N10 hecho por CLI (criterio de salida cumplido: 92.31 % de escenas válidas al primer intento, un solo recurso pesado a la vez); el contrato vigente es v5 ([CAMBIO-5](contratos/CAMBIO-5.md)). El bundle Mac y el modo de guion razonado se añadieron después (ver [continuidad](continuidad.md)). El pendiente 3 de §9.3 (¿basta Qwen3-4B instruct como autor de escenas?) quedó respondido para la Mac de 8 GB: sí, con la tasa de N10 y la comparación de [16](16-evaluacion-twil-local.md); el límite es la ortografía de los títulos, que el validador no detecta.
 > **Nota N4 (desviación de 0 / decisión 6):** la captura usa **CDP mínimo** (el navegador se lanza con `--remote-debugging-port` y se habla por WebSocket/TCP) y no `--screenshot`, porque el CLI `--screenshot` se cuelga en Brave 157 de esta Mac. Los PNG salen deterministas con Brave. Para producción y dorados con hash exacto conviene fijar `chrome-headless-shell` (`tools/browsers/`), que el adaptador prefiere si existe.
 
 Un hito está **cerrado** cuando su criterio se cumple con el comando indicado en una máquina limpia (`git clone` + perfil indicado). El integrador (A) hace la integración en el orden listado. `cargo` implica `--workspace` salvo que se indique `-p`.
