@@ -82,3 +82,7 @@ node scripts/tests/host-turn.mjs target/debug/ferimenty
 ```
 
 El comando ejecuta dos servidores reales con datos separados y un Ollama simulado. Comprueba rechazo MCP mientras HTTP posee el turno, recuperación tras terminar abruptamente HTTP, nuevo rechazo si el daemon aún reporta un modelo y éxito de MCP tras liberar la residencia. Verifica permisos del archivo y comprueba que conserva el mismo inodo después de la recuperación.
+
+El candidato de código `ae3e87033305e74ed48aedb3d0a793300d95cc85`, integrado sobre v6, pasó formato, Clippy focal, 65 pruebas de Rust y el recorrido de los dos procesos con Ollama simulado. N8 confirmó paridad HTTP/MCP de guion, estado, 20 nodos y tamaño de MP4, además del contrato HTTP de errores, SSE y rangos.
+
+Queda pendiente comparar las latencias con Ollama real. Para perfilar escenas con modelo precargado se puede usar el mismo corpus de [ronda 3](../bench/twil/ronda3/resumen.md) con `run_ronda3.py --ctx 8192` y `--ctx 6144` en salidas separadas. El banco usa el mismo modelo, semilla y validador. Para medir inicio frío, llama a `Backend.chat` en el mismo banco sin la solicitud previa de calentamiento y verifica `ollama ps` vacío antes de cada variante.
