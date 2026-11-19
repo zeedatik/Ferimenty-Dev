@@ -9,3 +9,5 @@ Los subtítulos se queman por defecto. `incluir_subtitulos` configura el render 
 La API `POST /api/proyectos/{id}/exportaciones` acepta `{formatos:[{aspecto,resolucion?}], incluir_subtitulos?:boolean}`, devuelve un `job_id` y lista variantes completadas mediante `GET /api/proyectos/{id}/renders`. El trabajo utiliza los PNG, los WAV y la alineación del proyecto. Conserva el estado, la configuración y el render maestro. Cada ejecución publica archivos con un nombre único.
 
 Contrato Rust v5. Los clientes mantienen los ajustes anteriores al omitir los campos nuevos. En MCP, `create_project` acepta `resolution` y `subtitles`, y `assemble_video` admite `formats` para derivar variantes. Consulta el [manual de video y sus comprobaciones](../video-exportaciones.md).
+
+Consulta los campos opcionales de [memoria de guion y dirección de escena](MEMORIA-HISTORIA.md), incorporados al contrato v5.
