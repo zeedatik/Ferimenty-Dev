@@ -4,7 +4,7 @@ use ferimenty_domain::{Aspect, SceneSpec};
 use ferimenty_playbook::{LayoutDef, StyleTokens, TitleBox};
 
 pub fn is_vertical(a: Aspect) -> bool {
-    matches!(a, Aspect::Vertical)
+    !matches!(a, Aspect::Horizontal)
 }
 
 pub struct TitleLayout {

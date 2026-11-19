@@ -4,9 +4,10 @@ use crate::captions::{CaptionStyle, build_groups, generate_ass};
 use crate::fx::ClipFx;
 use crate::parts::split_parts;
 use crate::timing::{snap_frames, timing_warnings};
-use ferimenty_domain::{AlignedWord, Aspect, PlanClip, RenderPlan};
+use ferimenty_domain::{AlignedWord, Aspect, FrameSize, PlanClip, RenderPlan};
 use std::path::PathBuf;
 
+#[derive(Clone)]
 pub struct BeatInput {
     pub beat_id: String,
     pub png: PathBuf,
@@ -21,6 +22,7 @@ pub struct BeatInput {
 
 pub struct PlanInput {
     pub aspect: Aspect,
+    pub resolution: Option<FrameSize>,
     pub fps: u32,
     pub beats: Vec<BeatInput>,
     pub incluir_subtitulos: bool,
@@ -48,7 +50,9 @@ fn key_part(s: &str) -> String {
 
 pub fn build_plan(input: PlanInput) -> BuiltPlan {
     let fps = input.fps.max(1);
-    let (w, h) = input.aspect.size();
+    let (w, h) = input
+        .resolution
+        .map_or_else(|| input.aspect.size(), FrameSize::size);
     let secs: Vec<f32> = input.beats.iter().map(|b| b.audio_duration_s).collect();
     let frames = snap_frames(&secs, fps);
     let ids: Vec<String> = input.beats.iter().map(|b| b.beat_id.clone()).collect();
@@ -98,6 +102,7 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
 
     let plan = RenderPlan {
         aspect: input.aspect,
+        resolution: input.resolution,
         fps,
         clips,
         ass_path: ass.as_ref().map(|_| input.ass_path.clone()),
@@ -143,6 +148,7 @@ mod tests {
     fn input(beats: Vec<BeatInput>, parts: u32) -> PlanInput {
         PlanInput {
             aspect: Aspect::Vertical,
+            resolution: None,
             fps: 30,
             beats,
             incluir_subtitulos: true,

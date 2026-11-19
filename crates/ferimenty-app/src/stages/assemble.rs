@@ -5,11 +5,12 @@ use crate::core::{Ctx, Outcome};
 use crate::stages::{issue, validation};
 use ferimenty_domain::logic::hash::{audio_is_stale, png_is_stale};
 use ferimenty_domain::logic::state;
-use ferimenty_domain::{FerimentyError, PipelineState, Project, Stage};
-use ferimenty_ports::{AssembleRequest, ProgressSink};
+use ferimenty_domain::{CameraMove, FerimentyError, PipelineState, Project, Stage};
+use ferimenty_ports::{AssembleRequest, AssembleResult, ExportFormat, ExportVideos, ProgressSink};
 use ferimenty_render_plan as rp;
 use ferimenty_scene::COMPILER_VERSION;
 use serde_json::json;
+use std::path::PathBuf;
 use tokio::sync::mpsc;
 
 struct ChanSink(mpsc::UnboundedSender<(u32, u32, String)>);
@@ -33,7 +34,7 @@ fn next_video_number(names: &[String]) -> u32 {
         + 1
 }
 
-pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, FerimentyError> {
+async fn source_inputs(ctx: &Ctx, p: &Project) -> Result<Vec<rp::BeatInput>, FerimentyError> {
     let inner = &ctx.inner;
     if p.beats.is_empty() {
         return Err(validation(vec![issue(
@@ -107,21 +108,35 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
             ),
         });
     }
-    let renders = inner.d.artifacts.list_renders(&p.id).await?;
-    let n = next_video_number(&renders.iter().map(|r| r.nombre.clone()).collect::<Vec<_>>());
-    let out_rel = format!("renders/video_v{n}.mp4");
-    let out_mp4 = inner.path(&p.id, &out_rel).await?;
-    let ass_rel = format!("work/video_v{n}.ass");
-    let ass_path = inner.path(&p.id, &ass_rel).await?;
+    Ok(inputs)
+}
 
+struct Output {
+    format: ExportFormat,
+    parts: u32,
+    subtitles: bool,
+    video: String,
+    ass: String,
+}
+
+async fn render(
+    ctx: &Ctx,
+    inputs: Vec<rp::BeatInput>,
+    output: &Output,
+    progress: (u32, u32),
+) -> Result<AssembleResult, FerimentyError> {
+    let inner = &ctx.inner;
+    let out_mp4 = inner.path(&ctx.pid, &output.video).await?;
+    let ass_path = inner.path(&ctx.pid, &output.ass).await?;
     let built = rp::build_plan(rp::PlanInput {
-        aspect: p.ajustes.estilo.aspecto,
+        aspect: output.format.aspecto,
+        resolution: output.format.resolucion,
         fps: inner.cfg.fps,
         beats: inputs,
-        incluir_subtitulos: p.ajustes.incluir_subtitulos,
-        partes_video: p.ajustes.partes_video,
+        incluir_subtitulos: output.subtitles,
+        partes_video: output.parts,
         caption_style: rp::CaptionStyle::default(),
-        ass_path: ass_path.clone(),
+        ass_path,
         fonts_dir: None,
     });
     for w in &built.warnings {
@@ -131,7 +146,7 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         inner
             .d
             .artifacts
-            .put_bytes(&p.id, &ass_rel, ass.as_bytes())
+            .put_bytes(&ctx.pid, &output.ass, ass.as_bytes())
             .await?;
     }
 
@@ -147,8 +162,16 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         r
     };
     let drain = async {
+        let (index, count) = progress;
         while let Some((step, total, msg)) = rx.recv().await {
-            ctx.progress(Stage::Assemble, step, total, msg, None).await;
+            ctx.progress(
+                Stage::Assemble,
+                index * total + step,
+                count * total,
+                msg,
+                None,
+            )
+            .await;
         }
     };
     let (res, ()) = tokio::join!(work, drain);
@@ -161,6 +184,25 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         )
         .await;
     }
+    Ok(res)
+}
+
+pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, FerimentyError> {
+    let inner = &ctx.inner;
+    let inputs = source_inputs(ctx, p).await?;
+    let renders = inner.d.artifacts.list_renders(&p.id).await?;
+    let n = next_video_number(&renders.iter().map(|r| r.nombre.clone()).collect::<Vec<_>>());
+    let output = Output {
+        format: ExportFormat {
+            aspecto: p.ajustes.estilo.aspecto,
+            resolucion: p.ajustes.estilo.resolucion,
+        },
+        parts: p.ajustes.partes_video,
+        subtitles: p.ajustes.incluir_subtitulos,
+        video: format!("renders/video_v{n}.mp4"),
+        ass: format!("work/video_v{n}.ass"),
+    };
+    let res = render(ctx, inputs, &output, (0, 1)).await?;
 
     // Estado: primer MP4 -> ENSAMBLADO; re-ensamblado con ediciones desde el último MP4 -> EDITADO.
     let edited = match inner.last_assembled_version(&p.id).await {
@@ -175,10 +217,96 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     ctx.change_state(p, to).await?;
     inner.save(p).await?;
     Ok(Outcome::done(json!({
-        "video": out_rel,
+        "video": output.video,
         "duration_s": res.duration_s,
         "parts": res.parts.iter().map(|x| x.display().to_string()).collect::<Vec<_>>(),
         "report": res.report,
         "assembled_version": p.version,
     })))
+}
+
+pub(crate) async fn export(
+    ctx: &Ctx,
+    p: &Project,
+    request: ExportVideos,
+) -> Result<Outcome, FerimentyError> {
+    let inputs = source_inputs(ctx, p).await?;
+    let subtitles = request
+        .incluir_subtitulos
+        .unwrap_or(p.ajustes.incluir_subtitulos);
+    let work_rel = format!("work/exports/{}", ctx.job_id);
+    let work = ctx
+        .inner
+        .path(&ctx.pid, &format!("{work_rel}/staging"))
+        .await?;
+    let result = render_exports(ctx, p, request, &inputs, &work_rel, subtitles).await;
+    if let Some(directory) = work.parent() {
+        let _ = tokio::fs::remove_dir_all(directory).await;
+    }
+    result
+}
+
+async fn render_exports(
+    ctx: &Ctx,
+    p: &Project,
+    request: ExportVideos,
+    inputs: &[rp::BeatInput],
+    work: &str,
+    subtitles: bool,
+) -> Result<Outcome, FerimentyError> {
+    let count = request.formatos.len() as u32;
+    let mut files = Vec::new();
+    let mut output_files = Vec::new();
+    for (index, format) in request.formatos.into_iter().enumerate() {
+        let (width, height) = format.size();
+        let name = format!("export_{width}x{height}_{}.mp4", ctx.job_id);
+        let output = Output {
+            format,
+            parts: 1,
+            subtitles,
+            video: format!("{work}/{name}"),
+            ass: format!("{work}/{width}x{height}.ass"),
+        };
+        let mut beats = inputs.to_vec();
+        if format.aspecto != p.ajustes.estilo.aspecto {
+            for beat in &mut beats {
+                beat.fx.movement = CameraMove::None;
+            }
+        }
+        let result = render(ctx, beats, &output, (index as u32, count)).await?;
+        let [source] = result.parts.as_slice() else {
+            return Err(FerimentyError::Internal(
+                "La exportación debe producir exactamente un MP4".into(),
+            ));
+        };
+        let dest = ctx.inner.path(&ctx.pid, &format!("renders/{name}")).await?;
+        files.push((source.clone(), dest));
+        output_files.push(json!({
+            "nombre": name,
+            "aspecto": format.aspecto,
+            "resolucion": { "ancho": width, "alto": height },
+        }));
+    }
+    if ctx.cancelled() {
+        return Ok(Outcome::canceled());
+    }
+    publish_exports(files).await?;
+    Ok(Outcome::done(
+        json!({"exportaciones": output_files, "incluir_subtitulos": subtitles}),
+    ))
+}
+
+async fn publish_exports(files: Vec<(PathBuf, PathBuf)>) -> Result<(), FerimentyError> {
+    let mut published: Vec<PathBuf> = Vec::new();
+    for (source, dest) in files {
+        // Un enlace dentro del directorio del proyecto publica el archivo completo sin reemplazar.
+        if let Err(error) = tokio::fs::hard_link(&source, &dest).await {
+            for path in published {
+                let _ = tokio::fs::remove_file(path).await;
+            }
+            return Err(FerimentyError::Internal(format!("exportación: {error}")));
+        }
+        published.push(dest);
+    }
+    Ok(())
 }

@@ -34,6 +34,12 @@ pub trait PipelineService: Send + Sync {
     /// 409 `StageRunning`.
     async fn run_stage(&self, id: &ProjectId, stage: Stage) -> Result<JobId, FerimentyError>;
     async fn run_all(&self, id: &ProjectId, force_approve: bool) -> Result<JobId, FerimentyError>;
+    /// Deriva formatos de los PNG, WAV y alineación ya creados.
+    async fn export_videos(
+        &self,
+        id: &ProjectId,
+        options: ExportVideos,
+    ) -> Result<JobId, FerimentyError>;
     async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError>;
     /// Cancela solo el trabajo indicado, incluso si el proyecto ya inició otro.
     async fn cancel_job(&self, job: &JobId) -> Result<(), FerimentyError>;

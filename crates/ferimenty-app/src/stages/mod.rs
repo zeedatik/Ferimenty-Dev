@@ -45,6 +45,16 @@ pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, Ferimenty
     match plan {
         Plan::Stage(s) => exec_stage(ctx, &mut p, s).await,
         Plan::All { force_approve } => run_all(ctx, &mut p, force_approve).await,
+        Plan::Export(options) => {
+            let stage = Stage::Assemble;
+            ctx.set_stage(stage);
+            ctx.emit(EventKind::StageStarted { stage }).await;
+            let out = assemble::export(ctx, &p, options).await?;
+            if !out.canceled {
+                ctx.emit(EventKind::StageCompleted { stage }).await;
+            }
+            Ok(out)
+        }
         Plan::Scene { beat, mode } => {
             ctx.set_stage(Stage::Scenes);
             ctx.emit(EventKind::StageStarted {

@@ -212,7 +212,16 @@ pub fn compile_to_html(
     style: &StyleTokens,
     assets: &AssetCatalog,
 ) -> CompiledScene {
-    let (wu, hu) = spec.aspect.size();
+    compile_to_html_at(spec, style, assets, spec.aspect.size())
+}
+
+/// Compila en el tamaño de captura configurado para el proyecto.
+pub fn compile_to_html_at(
+    spec: &SceneSpec,
+    style: &StyleTokens,
+    assets: &AssetCatalog,
+    (wu, hu): (u32, u32),
+) -> CompiledScene {
     let (w, h) = (wu as f32, hu as f32);
     let vert = layout::is_vertical(spec.aspect);
     let base = if vert { w } else { h };
@@ -476,7 +485,7 @@ pub fn compile_to_html(
             .ok()
             .and_then(|v| v.as_str().map(String::from))
             .unwrap_or_default()),
-        if vert { "9:16" } else { "16:9" }
+        spec.aspect.ratio()
     );
     let _ = writeln!(html, "<div class=\"vig\"></div>");
     if tpl.has_deco("quote") {

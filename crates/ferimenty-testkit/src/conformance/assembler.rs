@@ -35,6 +35,7 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
         })
         .collect();
     RenderPlan {
+        resolution: None,
         aspect: Aspect::Vertical,
         fps: 10,
         clips,

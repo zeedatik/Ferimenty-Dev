@@ -94,6 +94,17 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
             Some("partes_video >= 1"),
         ));
     }
+    if s.estilo
+        .resolucion
+        .is_some_and(|size| !size.fits(s.estilo.aspecto))
+    {
+        e.push(issue(
+            "invalid_resolution",
+            "/ajustes/estilo/resolucion",
+            format!("La resolución debe mantener {}", s.estilo.aspecto.ratio()),
+            Some("Usa dimensiones pares de 256 a 3840 píxeles"),
+        ));
+    }
     if s.idioma.trim().is_empty() {
         e.push(issue(
             "empty",

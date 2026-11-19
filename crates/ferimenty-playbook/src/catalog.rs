@@ -37,7 +37,7 @@ pub struct TitleBox {
 }
 
 /// Geometría de una plantilla para un aspecto. Los slots son `[cx, cy, size]` con cx/cy como
-/// fracción del lienzo y `size` como fracción del ancho (9:16) o del alto (16:9).
+/// fracción del lienzo y `size` como fracción del ancho (9:16) o del alto (16:9). Los formatos 1:1 y 4:5 usan la plantilla vertical.
 #[derive(Deserialize, Clone, Debug)]
 pub struct LayoutDef {
     pub title: TitleBox,

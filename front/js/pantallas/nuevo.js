@@ -2,6 +2,7 @@
 import * as api from "../nucleo/api.js";
 import { $, h, reemplazar, aviso } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
+import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
 
 const dlg = $("#dlg-nuevo");
 const form = $("#form-nuevo");
@@ -27,6 +28,14 @@ async function cargarCatalogos() {
 const num = (sel) => Number($(sel).value);
 const marcados = (nombre) => Array.from(form.querySelectorAll(`input[name=${nombre}]:checked`)).map((i) => i.value);
 
+const formatoExacto = () => form.querySelector('input[name=modo-formato]:checked').value === "exacto";
+
+function predeterminarResolucion() {
+  const formato = FORMATOS[$("#f-aspecto").value];
+  $("#f-ancho").value = formato.ancho;
+  $("#f-alto").value = formato.alto;
+}
+
 /** Valida en cliente (ayuda); el servidor manda. Devuelve lista de {campo, mensaje}. */
 function validar() {
   const errs = [];
@@ -39,6 +48,9 @@ function validar() {
   const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: "El umbral va de 5 a 10." });
   const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: "Las reescrituras van de 1 a 15." });
   const pt = num("#f-partes"); if (!(pt >= 1 && pt <= 10)) errs.push({ campo: "#f-partes", mensaje: "Las partes van de 1 a 10." });
+  if (formatoExacto() && !resolucionValida($("#f-aspecto").value, num("#f-ancho"), num("#f-alto"))) {
+    errs.push({ campo: "#f-ancho", mensaje: "Usa dimensiones pares de 256 a 3840 px y mantén la proporción elegida." });
+  }
   return errs;
 }
 
@@ -59,7 +71,12 @@ function cuerpo() {
     prompt_inicial: $("#f-prompt").value.trim(),
     duracion_objetivo_seg: num("#f-min") * 60 + num("#f-seg"),
     ajustes: {
-      estilo: { preset: $("#f-estilo").value, aspecto: form.querySelector("input[name=aspecto]:checked").value, acento: null },
+      estilo: {
+        preset: $("#f-estilo").value,
+        aspecto: formatoExacto() ? $("#f-aspecto").value : "9:16",
+        acento: null,
+        ...(formatoExacto() ? { resolucion: { ancho: num("#f-ancho"), alto: num("#f-alto") } } : {}),
+      },
       nodos_objetivo: num("#f-nodos"),
       umbral_aprobacion_guion: num("#f-umbral"),
       max_iteraciones_guion: num("#f-iter"),
@@ -77,6 +94,13 @@ function cuerpo() {
 }
 
 export function iniciarNuevo() {
+  reemplazar($("#f-aspecto"), ...Object.entries(FORMATOS).map(([aspecto, formato]) => h("option", { value: aspecto }, formato.nombre)));
+  predeterminarResolucion();
+  $("#f-aspecto").addEventListener("change", predeterminarResolucion);
+  form.querySelectorAll('input[name=modo-formato]').forEach((input) => input.addEventListener("change", () => {
+    $("#f-formato-exacto").hidden = !formatoExacto();
+    $("#f-varios-ayuda").hidden = formatoExacto();
+  }));
   $("#btn-nuevo").addEventListener("click", async () => {
     reemplazar($("#nuevo-errores"));
     dlg.showModal();

@@ -76,10 +76,18 @@
         <select id="f-estilo" name="estilo"></select>
       </div>
       <fieldset class="field">
-        <legend>Formato</legend>
-        <div class="choices">
-          <label class="choice"><input type="radio" name="aspecto" value="9:16" checked><span>Vertical 9:16</span></label>
-          <label class="choice"><input type="radio" name="aspecto" value="16:9"><span>Horizontal 16:9</span></label>
+        <legend>Formato de las escenas</legend>
+        <div class="choices choices--stack">
+          <label class="choice"><input type="radio" name="modo-formato" value="varios" checked><span>Una imagen para varios formatos</span></label>
+          <label class="choice"><input type="radio" name="modo-formato" value="exacto"><span>Generar para un formato y resolución</span></label>
+        </div>
+        <p id="f-varios-ayuda" class="field__help">Genera un juego de escenas y expórtalo completo a distintas proporciones.</p>
+        <div id="f-formato-exacto" hidden>
+          <div class="field"><label for="f-aspecto">Proporción</label><select id="f-aspecto"></select></div>
+          <div class="row">
+            <div class="field"><label for="f-ancho">Ancho (px)</label><input id="f-ancho" type="number" min="256" max="3840" step="2" inputmode="numeric"></div>
+            <div class="field"><label for="f-alto">Alto (px)</label><input id="f-alto" type="number" min="256" max="3840" step="2" inputmode="numeric"></div>
+          </div>
         </div>
       </fieldset>
       <div class="field">

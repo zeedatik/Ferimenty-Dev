@@ -22,7 +22,7 @@ use ferimenty_ports::{
     BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, RegenMode, SceneEditService,
     SceneSubmitReport, SceneSummary, ValidateLevel,
 };
-use ferimenty_scene::{COMPILER_VERSION, compile_to_html, spec_hash, validate_spec};
+use ferimenty_scene::{COMPILER_VERSION, compile_to_html_at, spec_hash, validate_spec};
 use serde_json::json;
 
 fn find<'a>(p: &'a Project, beat: &BeatId) -> Result<&'a Beat, FerimentyError> {
@@ -133,7 +133,12 @@ impl App {
         })?;
         let tokens = tokens_for(&p.ajustes.estilo)?;
         let guard = inner.gate(tags::CHROMIUM).await?;
-        let compiled = compile_to_html(&sc.spec, &tokens, AssetCatalog::embedded());
+        let compiled = compile_to_html_at(
+            &sc.spec,
+            &tokens,
+            AssetCatalog::embedded(),
+            p.ajustes.estilo.size(),
+        );
         let out_png = inner.path(&p.id, rel).await?;
         let assets_dir = inner.path(&p.id, "assets").await?;
         let _ = tokio::fs::create_dir_all(&assets_dir).await;

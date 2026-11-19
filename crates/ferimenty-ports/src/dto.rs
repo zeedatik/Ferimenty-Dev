@@ -1,7 +1,7 @@
 //! DTOs de los puertos entrantes (peticiones y respuestas de los casos de uso).
 
 use ferimenty_domain::{
-    Aspect, BeatId, BeatType, Emotion, Phase, PngArtifact, ProjectSettings, SceneStatus,
+    Aspect, BeatId, BeatType, Emotion, FrameSize, Phase, PngArtifact, ProjectSettings, SceneStatus,
     ValidationIssue, ValidationReport,
 };
 use serde::{Deserialize, Serialize};
@@ -136,4 +136,27 @@ pub struct HealthReport {
     pub adapters: BTreeMap<String, String>,
     /// {ffmpeg: true, chromium: true, ollama: false}
     pub tools: BTreeMap<String, bool>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ExportFormat {
+    pub aspecto: Aspect,
+    #[serde(default)]
+    pub resolucion: Option<FrameSize>,
+}
+
+impl ExportFormat {
+    pub fn size(self) -> (u32, u32) {
+        self.resolucion
+            .map_or_else(|| self.aspecto.size(), FrameSize::size)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ExportVideos {
+    pub formatos: Vec<ExportFormat>,
+    #[serde(default)]
+    pub incluir_subtitulos: Option<bool>,
 }

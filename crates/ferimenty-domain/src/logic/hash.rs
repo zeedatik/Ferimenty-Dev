@@ -23,13 +23,16 @@ pub fn audio_input_hash(b: &Beat, s: &ProjectSettings, tts_version: &str) -> Str
 
 /// H(spec_hash, preset, aspecto, version_compilador)
 pub fn scene_input_hash(spec_hash: &str, s: &ProjectSettings, compiler_version: &str) -> String {
-    let v = json!({
+    let mut v = json!({
         "tag": SCENE_TAG,
         "spec_hash": spec_hash,
         "preset": s.estilo.preset,
         "aspecto": serde_json::to_value(s.estilo.aspecto).unwrap_or(Value::Null),
         "compiler": compiler_version,
     });
+    if let Some(resolution) = s.estilo.resolucion {
+        v["resolucion"] = json!(resolution);
+    }
     hash_json(&v)
 }
 

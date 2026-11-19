@@ -92,6 +92,7 @@ pub struct App {
 pub(crate) enum Plan {
     Stage(Stage),
     All { force_approve: bool },
+    Export(ferimenty_ports::ExportVideos),
     Scene { beat: BeatId, mode: RegenMode },
     Voice { beat: BeatId },
 }
@@ -289,6 +290,10 @@ impl Inner {
             Plan::Stage(s) => {
                 state::ensure_can_run(&p, *s)?;
                 Ok(*s)
+            }
+            Plan::Export(_) => {
+                state::ensure_can_run(&p, Stage::Assemble)?;
+                Ok(Stage::Assemble)
             }
             Plan::All { .. } => Ok(match p.estado {
                 PipelineState::Borrador => Stage::Script,

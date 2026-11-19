@@ -3,7 +3,7 @@
 
 use crate::core::{App, Plan};
 use crate::segmenter::default_characters;
-use crate::stages::issue;
+use crate::stages::{issue, validation};
 use async_trait::async_trait;
 use ferimenty_domain::logic::llm_text::strip_sound_annotations;
 use ferimenty_domain::logic::state;
@@ -15,7 +15,9 @@ use ferimenty_domain::{
     Beat, BeatId, EventKind, FerimentyError, Job, JobId, PipelineState, ProjectId, ScriptVersion,
     Stage, StaleMark, ValidationReport,
 };
-use ferimenty_ports::{BeatInput, PipelineService, ScriptParagraph, ScriptSubmitReport};
+use ferimenty_ports::{
+    BeatInput, ExportVideos, PipelineService, ScriptParagraph, ScriptSubmitReport,
+};
 
 fn check_version(expected: Option<u64>, actual: u64) -> Result<(), FerimentyError> {
     match expected {
@@ -35,6 +37,37 @@ impl PipelineService for App {
 
     async fn run_all(&self, id: &ProjectId, force_approve: bool) -> Result<JobId, FerimentyError> {
         self.launch(id, Plan::All { force_approve }).await
+    }
+
+    async fn export_videos(
+        &self,
+        id: &ProjectId,
+        options: ExportVideos,
+    ) -> Result<JobId, FerimentyError> {
+        if !(1..=4).contains(&options.formatos.len()) {
+            return Err(validation(vec![issue(
+                "invalid_formats",
+                "/formatos",
+                "Elige entre uno y cuatro formatos",
+                None,
+            )]));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for (index, format) in options.formatos.iter().enumerate() {
+            if format
+                .resolucion
+                .is_some_and(|size| !size.fits(format.aspecto))
+                || !seen.insert(format.size())
+            {
+                return Err(validation(vec![issue(
+                    "invalid_format",
+                    &format!("/formatos/{index}"),
+                    "Elige dimensiones únicas, pares y de 256 a 3840 píxeles que respeten la proporción",
+                    None,
+                )]));
+            }
+        }
+        self.launch(id, Plan::Export(options)).await
     }
 
     /// Cooperativa: el job termina en el siguiente punto de control (entre beats/etapas).

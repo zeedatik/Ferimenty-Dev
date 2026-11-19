@@ -1,7 +1,7 @@
 //! Tipos de apoyo de los puertos salientes que deben vivir en el dominio (los `ports` solo
 //! dependen de `domain`; ver docs/contratos/NOTAS-N0.md).
 
-use super::Aspect;
+use super::{Aspect, FrameSize};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -44,6 +44,8 @@ pub struct RenderFile {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct RenderPlan {
     pub aspect: Aspect,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution: Option<FrameSize>,
     pub fps: u32,
     pub clips: Vec<PlanClip>,
     /// Archivo `.ass` ya escrito (si `incluir_subtitulos`).
@@ -51,6 +53,13 @@ pub struct RenderPlan {
     pub fonts_dir: Option<PathBuf>,
     /// Índices de `clips` por parte de video.
     pub parts: Vec<Vec<usize>>,
+}
+
+impl RenderPlan {
+    pub fn size(&self) -> (u32, u32) {
+        self.resolution
+            .map_or_else(|| self.aspect.size(), FrameSize::size)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

@@ -145,7 +145,7 @@ fn project_settings_without_script_mode_default_to_fast() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 4);
+    assert_eq!(CONTRACT_VERSION, 5);
 }
 
 #[test]
@@ -530,6 +530,7 @@ fn job_and_media_roundtrip() {
         creado_en: ts(),
     });
     rt(&RenderPlan {
+        resolution: None,
         aspect: Aspect::Vertical,
         fps: 30,
         clips: vec![PlanClip {

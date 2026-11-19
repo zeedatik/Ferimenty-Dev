@@ -6,6 +6,8 @@ import { mensajeError } from "../nucleo/errores.js";
 import { segundos, ETAPA_NOMBRE, ESTADOS_PARA_ETAPA, TIPO_BEAT } from "../nucleo/formato.js";
 import { renderSpec } from "./escena-json.js";
 
+import { FORMATOS } from "../nucleo/formatos.js";
+
 const id = parametro("id");
 let proyecto = null;
 let estado = null;
@@ -179,7 +181,7 @@ function pintarNodo() {
     h("div", { class: "scene-card__grid" },
       h("div", { class: "scene-card__visual" },
         h("figure", { class: "viewer" },
-          url ? h("img", { src: url, alt: `Imagen de la escena ${i + 1}: ${b.texto_narracion.slice(0, 120)}`, width: 270, height: 480, class: proyecto.ajustes.estilo.aspecto === "16:9" ? "is-wide" : "is-vertical" })
+          url ? h("img", { src: url, alt: `Imagen de la escena ${i + 1}: ${b.texto_narracion.slice(0, 120)}`, width: b.escena.png.ancho, height: b.escena.png.alto, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })
               : h("p", { class: "viewer__empty" }, "Sin imagen todavía"),
           escStale ? h("figcaption", { class: "viewer__cap" }, icono("aviso"), "Imagen obsoleta: la narración cambió") : null),
         h("div", { class: "stack" },

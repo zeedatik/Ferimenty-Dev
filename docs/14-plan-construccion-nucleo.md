@@ -499,6 +499,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/proyectos/{id}/progreso?despues=<seq>` | `{corriendo, eventos[], error, porcentaje}` | respaldo por polling (compatible con el front original) |
 | `GET /api/proyectos/{id}/renders` | `[{nombre,url,bytes,creado_en}]` | |
 | `POST /api/proyectos/{id}/etapas/{guion,segmentar,audio,imagenes,ensamblar}` | `{lanzado:true, job_id}` (202) | `409 STAGE_RUNNING`/`INVALID_TRANSITION`. Alias de nombres: `audio`=Voice, `imagenes`=Scenes |
+| `POST /api/proyectos/{id}/exportaciones` | `{formatos:[{aspecto,resolucion?}], incluir_subtitulos?:boolean}` -> `{lanzado:true, job_id}` (202) | Deriva MP4 por formato de los PNG, WAV y tiempos existentes. El proyecto conserva su estado y su video maestro. |
 | `POST /api/proyectos/{id}/correr-automatico` | `{force_approve?:false}` -> `{lanzado:true, job_id}` | |
 | `POST /api/proyectos/{id}/cancelar` | `{ok:true}` | |
 | `POST /api/proyectos/{id}/guion/aprobar` | `{version}` -> `{estado}` | síncrono |
@@ -541,7 +542,7 @@ Servidor `ferimenty`, sin estado de conexión (todo por `project_id`/`scene_id`/
 
 | Herramienta | Entrada | Salida | Caso de uso |
 |---|---|---|---|
-| `create_project` | `{title, topic?, tone?, target_seconds, aspect, style_preset?, language?, target_beats?, script_mode?, client_request_id?}` | `{project_id, state, state_version, next_steps[]}` | `ProjectService::create` |
+| `create_project` | `{title, topic?, tone?, target_seconds, aspect, resolution?, subtitles?, style_preset?, language?, target_beats?, script_mode?, client_request_id?}` | `{project_id, state, state_version, next_steps[]}` | `ProjectService::create` |
 | `list_projects` | `{}` | `{projects:[{project_id,title,state,updated_at}]}` | `list` |
 | `get_project_status` | `{project_id}` | `PipelineStatus` (3.8) + `next_steps` | `status` |
 | `delete_project` | `{project_id, confirm:true}` | `{ok}` | `delete` (destructiva) |
@@ -562,7 +563,7 @@ Servidor `ferimenty`, sin estado de conexión (todo por `project_id`/`scene_id`/
 | `list_scenes` | `{project_id}` | `[{scene_id, beat_id, status, stale, spec_hash, png_hash?}]` | `list_scenes` |
 | `list_voices` | `{}` | `[{voice_id,name,language}]` | `CatalogService::voices` |
 | `generate_voice` | `{project_id, voice_id?}` | `{job_id}` | `run_stage(Voice)` |
-| `assemble_video` | `{project_id, subtitles?:"karaoke"|"none", parts?}` | `{job_id}` | `run_stage(Assemble)` |
+| `assemble_video` | `{project_id, subtitles?:"karaoke"|"none", parts?, formats?}` | `{job_id}` | `run_stage(Assemble)` |
 | `export_project` | `{project_id, include:"png"|"mp4"|"all"}` | `{path}` dentro de `data/exports/` | export |
 
 Ejemplo de llamada y de respuesta accionable:

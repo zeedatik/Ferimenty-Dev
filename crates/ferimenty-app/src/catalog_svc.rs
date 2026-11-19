@@ -20,7 +20,7 @@ impl CatalogService for App {
                 Some(StylePresetInfo {
                     id: (*id).to_string(),
                     nombre: t.name,
-                    aspectos: vec![Aspect::Vertical, Aspect::Horizontal],
+                    aspectos: Aspect::ALL.to_vec(),
                     plantillas: templates.clone(),
                 })
             })

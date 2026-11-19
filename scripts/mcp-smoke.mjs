@@ -245,6 +245,18 @@ async function manual() {
   await wait((await call('assemble_video', { project_id })).job_id);
   const exported = await call('export_project', { project_id, include: 'all' });
   assert((await stat(join(exported.path, 'video_v1.mp4'))).size > 0);
+  const derived = await wait((await call('assemble_video', {
+    project_id, subtitles: 'none', formats: [
+      { aspect: '1:1', resolution: { width: 320, height: 320 } },
+      { aspect: '4:5' },
+    ],
+  })).job_id);
+  assert.equal(derived.incluir_subtitulos, false);
+  assert.deepEqual(derived.exportaciones.map((file) => file.aspecto), ['1:1', '4:5']);
+  assert.equal((await call('get_project_status', { project_id })).estado, 'ENSAMBLADO');
+  const master = JSON.parse((await resource(`projects/${project_id}/video`)).text);
+  assert(master.path.endsWith('/video_v1.mp4'));
+
   return project_id;
 }
 

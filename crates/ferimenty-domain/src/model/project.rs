@@ -65,12 +65,17 @@ pub struct ProjectSettings {
     /// Texto libre.
     pub restricciones_guion: String,
     /// def. true
+    #[serde(default = "subtitles_default")]
     pub incluir_subtitulos: bool,
     /// def. 1
     pub partes_video: u32,
     pub voz: VoiceRef,
     pub idioma: String,
     pub modo_imagen: ImageMode,
+}
+
+const fn subtitles_default() -> bool {
+    true
 }
 
 impl Default for ProjectSettings {
@@ -84,7 +89,7 @@ impl Default for ProjectSettings {
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
             restricciones_guion: String::new(),
-            incluir_subtitulos: true,
+            incluir_subtitulos: subtitles_default(),
             partes_video: 1,
             voz: VoiceRef::Builtin("default".into()),
             idioma: "es".into(),
@@ -107,15 +112,61 @@ pub enum Aspect {
     Vertical,
     #[serde(rename = "16:9")]
     Horizontal,
+    #[serde(rename = "1:1")]
+    Square,
+    #[serde(rename = "4:5")]
+    Portrait,
 }
 
 impl Aspect {
+    pub const ALL: [Self; 4] = [
+        Self::Vertical,
+        Self::Horizontal,
+        Self::Square,
+        Self::Portrait,
+    ];
+
+    pub const fn ratio(self) -> &'static str {
+        match self {
+            Self::Vertical => "9:16",
+            Self::Horizontal => "16:9",
+            Self::Square => "1:1",
+            Self::Portrait => "4:5",
+        }
+    }
+
     /// Tamaño del lienzo en píxeles (ancho, alto).
-    pub fn size(self) -> (u32, u32) {
+    pub const fn size(self) -> (u32, u32) {
         match self {
             Aspect::Vertical => (1080, 1920),
             Aspect::Horizontal => (1920, 1080),
+            Aspect::Square => (1080, 1080),
+            Aspect::Portrait => (1080, 1350),
         }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FrameSize {
+    pub ancho: u32,
+    pub alto: u32,
+}
+
+impl FrameSize {
+    pub const MIN: u32 = 256;
+    pub const MAX: u32 = 3840;
+
+    pub const fn size(self) -> (u32, u32) {
+        (self.ancho, self.alto)
+    }
+
+    pub fn fits(self, aspect: Aspect) -> bool {
+        let (aspect_width, aspect_height) = aspect.size();
+        [self.ancho, self.alto]
+            .into_iter()
+            .all(|side| (Self::MIN..=Self::MAX).contains(&side) && side.is_multiple_of(2))
+            && self.ancho * aspect_height == self.alto * aspect_width
     }
 }
 
@@ -126,6 +177,15 @@ pub struct StyleConfig {
     pub aspecto: Aspect,
     /// Token del preset.
     pub acento: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolucion: Option<FrameSize>,
+}
+
+impl StyleConfig {
+    pub fn size(&self) -> (u32, u32) {
+        self.resolucion
+            .map_or_else(|| self.aspecto.size(), FrameSize::size)
+    }
 }
 
 impl Default for StyleConfig {
@@ -134,6 +194,7 @@ impl Default for StyleConfig {
             preset: "simple-eficaz".into(),
             aspecto: Aspect::Vertical,
             acento: None,
+            resolucion: None,
         }
     }
 }

@@ -19,7 +19,7 @@ use ferimenty_domain::{
 use ferimenty_playbook::AssetCatalog;
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
-    COMPILER_VERSION, StyleTokens, autofix, compile_to_html, fallback_spec, spec_hash,
+    COMPILER_VERSION, StyleTokens, autofix, compile_to_html_at, fallback_spec, spec_hash,
     validate_spec,
 };
 use serde_json::{Value, json};
@@ -95,7 +95,7 @@ impl Steps {
 
 fn catalog_block(tokens: &StyleTokens, style: &StyleConfig) -> String {
     let cat = AssetCatalog::embedded();
-    let vertical = style.aspecto == ferimenty_domain::Aspect::Vertical;
+    let vertical = style.aspecto != ferimenty_domain::Aspect::Horizontal;
     let mut s = format!(
         "ESTILO: {} (acento: {})\nCATALOGO\n",
         style.preset,
@@ -148,8 +148,9 @@ fn catalog_block(tokens: &StyleTokens, style: &StyleConfig) -> String {
 }
 
 fn beat_block(b: &Beat, style: &StyleConfig) -> String {
+    let (width, height) = style.size();
     format!(
-        "beat_id: {}\ntipo: {}\nfase: {}\nemocion: {}\nconcepto: {}\ntexto_narracion: {}\nest_duracion: {:.1}\naspecto: {}\npersonajes_presentes: {}\n",
+        "beat_id: {}\ntipo: {}\nfase: {}\nemocion: {}\nconcepto: {}\ntexto_narracion: {}\nest_duracion: {:.1}\naspecto: {}\nresolucion: {width}×{height} px\npersonajes_presentes: {}\n",
         b.id,
         enum_str(json!(b.tipo)),
         enum_str(json!(b.fase)),
@@ -614,7 +615,7 @@ async fn capture_phase(
             .next(ctx, format!("escena {bid}: capturando PNG"), &bid)
             .await;
         let spec = w.spec.clone().expect("hay spec que capturar");
-        let compiled = compile_to_html(&spec, tokens, catalog);
+        let compiled = compile_to_html_at(&spec, tokens, catalog, p.ajustes.estilo.size());
         let rel = format!("png/{}.png", spec.scene_id);
         let out_png = match inner.path(&p.id, &rel).await {
             Ok(x) => x,

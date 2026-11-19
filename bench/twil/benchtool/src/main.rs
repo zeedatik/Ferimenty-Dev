@@ -42,6 +42,7 @@ fn catalog_block(tokens: &StyleTokens, style: &StyleConfig) -> String {
 
 fn style_of(preset: &str, aspect: &str, acento: Option<String>) -> StyleConfig {
     StyleConfig {
+        resolucion: None,
         preset: preset.into(),
         aspecto: if aspect == "16:9" { Aspect::Horizontal } else { Aspect::Vertical },
         acento,

@@ -248,7 +248,7 @@ impl VideoAssembler for FfmpegAssembler {
             return Err(FerimentyError::Internal("plan sin clips".into()));
         }
         let fps = plan.fps.max(1);
-        let canvas = plan.aspect.size();
+        let canvas = plan.size();
         let out_dir = req
             .out_mp4
             .parent()

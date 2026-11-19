@@ -53,6 +53,7 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/proyectos/{id}/estado", get(api::project_status))
         .route("/proyectos/{id}/eventos", get(events::subscribe))
         .route("/proyectos/{id}/progreso", get(events::progress))
+        .route("/proyectos/{id}/exportaciones", post(api::export_videos))
         .route("/proyectos/{id}/renders", get(media::renders))
         .route("/proyectos/{id}/etapas/{stage}", post(api::run_stage))
         .route("/proyectos/{id}/correr-automatico", post(api::run_all))

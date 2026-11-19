@@ -37,6 +37,36 @@ impl From<McpBeat> for BeatInput {
     }
 }
 
+#[derive(Deserialize)]
+struct McpResolution {
+    width: u32,
+    height: u32,
+}
+
+impl From<McpResolution> for FrameSize {
+    fn from(value: McpResolution) -> Self {
+        Self {
+            ancho: value.width,
+            alto: value.height,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct McpFormat {
+    aspect: Aspect,
+    resolution: Option<McpResolution>,
+}
+
+impl From<McpFormat> for ExportFormat {
+    fn from(value: McpFormat) -> Self {
+        Self {
+            aspecto: value.aspect,
+            resolucion: value.resolution.map(Into::into),
+        }
+    }
+}
+
 fn arg<T: DeserializeOwned>(args: &Value, key: &str) -> Result<T, FerimentyError> {
     serde_json::from_value(args[key].clone()).map_err(|_| {
         invalid(
@@ -397,6 +427,24 @@ where
             }
             "assemble_video" => {
                 let id = project()?;
+                if let Some(formats) = arg::<Option<Vec<McpFormat>>>(args, "formats")? {
+                    if args.get("parts").is_some() {
+                        return Err(invalid(
+                            "schema",
+                            "/parts",
+                            "Cada formato derivado produce un MP4 completo.",
+                            "Usa parts solo para el ensamblado maestro.",
+                        ));
+                    }
+                    let request = ExportVideos {
+                        formatos: formats.into_iter().map(Into::into).collect(),
+                        incluir_subtitulos: args["subtitles"]
+                            .as_str()
+                            .map(|value| value == "karaoke"),
+                    };
+                    let job = self.app.export_videos(&id, request).await?;
+                    return Ok(success(stage_job(job), "Exportaciones encoladas."));
+                }
                 if args.get("subtitles").is_some() || args.get("parts").is_some() {
                     let p = self.app.get(&id).await?;
                     let mut settings = p.ajustes.clone();
@@ -435,6 +483,11 @@ where
         let title: String = arg(args, "title")?;
         let mut settings = ProjectSettings::default();
         settings.estilo.aspecto = arg(args, "aspect")?;
+        settings.estilo.resolucion =
+            arg::<Option<McpResolution>>(args, "resolution")?.map(Into::into);
+        if let Some(subtitles) = args["subtitles"].as_str() {
+            settings.incluir_subtitulos = subtitles == "karaoke";
+        }
         settings.modo_guion = arg::<Option<ScriptMode>>(args, "script_mode")?.unwrap_or_default();
         if let Some(target) = arg(args, "target_beats")? {
             settings.nodos_objetivo = target;
@@ -729,7 +782,7 @@ where
             .list_renders(id)
             .await?
             .into_iter()
-            .find(|r| safe_filename(&r.nombre, ".mp4"))
+            .find(|r| r.nombre.starts_with("video_v") && safe_filename(&r.nombre, ".mp4"))
             .ok_or_else(|| FerimentyError::NotFound("video ensamblado".into()))?;
         self.artifact_path(id, &format!("renders/{}", render.nombre))
             .await

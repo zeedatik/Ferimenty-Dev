@@ -65,6 +65,7 @@ export const estadoProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}/esta
 export const progreso = (id, despues) =>
   req("GET", `/api/proyectos/${enc(id)}/progreso?despues=${Number(despues) || 0}`);
 export const renders = (id) => req("GET", `/api/proyectos/${enc(id)}/renders`);
+export const exportarFormatos = (id, opciones) => req("POST", `/api/proyectos/${enc(id)}/exportaciones`, { body: opciones });
 
 /** URL del flujo SSE (la abre sse.js con EventSource). */
 export const eventosUrl = (id) => `/api/proyectos/${enc(id)}/eventos`;

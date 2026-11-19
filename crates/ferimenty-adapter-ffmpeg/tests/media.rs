@@ -159,6 +159,7 @@ fn input(a: &FfmpegAssembler, dir: &Path, parts: u32, subs: bool) -> (PlanInput,
     (
         PlanInput {
             aspect: Aspect::Vertical,
+            resolution: None,
             fps: 30,
             beats,
             incluir_subtitulos: subs,

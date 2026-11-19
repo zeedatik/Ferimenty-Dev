@@ -294,7 +294,7 @@ fn semantic(
     report: &mut ValidationReport,
 ) {
     let cat = AssetCatalog::embedded();
-    let (w, h) = spec.aspect.size();
+    let (w, h) = style.size();
     let (wf, hf) = (w as f32, h as f32);
     let vert = layout::is_vertical(spec.aspect);
     let tpl = cat.template(spec.template);

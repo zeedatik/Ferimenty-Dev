@@ -104,6 +104,13 @@ impl PipelineService for Mock {
     async fn run_all(&self, id: &ProjectId, _: bool) -> Result<JobId, FerimentyError> {
         self.project(id).map(|_| JobId::new("j1"))
     }
+    async fn export_videos(
+        &self,
+        id: &ProjectId,
+        _: ferimenty_ports::ExportVideos,
+    ) -> Result<JobId, FerimentyError> {
+        self.project(id).map(|_| JobId::new("j1"))
+    }
     async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError> {
         self.project(id).map(|_| ())
     }

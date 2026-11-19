@@ -12,8 +12,8 @@ use ferimenty_domain::{
     ProjectId, ProjectSummary, Stage, ValidationReport,
 };
 use ferimenty_ports::{
-    BeatInput, BeatPatch, CreateProject, HealthReport, ProjectPatch, RegenMode, SceneSubmitReport,
-    SceneSummary, ValidateLevel,
+    BeatInput, BeatPatch, CreateProject, ExportVideos, HealthReport, ProjectPatch, RegenMode,
+    SceneSubmitReport, SceneSummary, ValidateLevel,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -137,6 +137,14 @@ pub async fn run_all(
     Payload(body): Payload<RunAll>,
 ) -> Result<(StatusCode, Json<Value>), Problem> {
     Ok(launch(s.pipeline.run_all(&id, body.force_approve).await?))
+}
+
+pub async fn export_videos(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(options): Payload<ExportVideos>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(launch(s.pipeline.export_videos(&id, options).await?))
 }
 
 pub async fn cancel(

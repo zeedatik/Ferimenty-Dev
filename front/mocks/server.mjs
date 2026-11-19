@@ -151,7 +151,7 @@ const ETAPA_IMPL = {
   },
   async assemble(p, job) {
     await ciclo(p, job, "assemble", 4, (i) => ["preparando clips", "uniendo voz y escenas", "quemando subtítulos", "codificando MP4"][i - 1], null, 700);
-    const n = p._renders.length + 1;
+    const n = p._renders.filter((r) => r.nombre.startsWith("video_v")).length + 1;
     p._renders.push({ nombre: `video_v${n}.mp4`, bytes: 200000 + n * 30000, creado_en: ahora() });
     p._stale.audio.clear(); p._stale.escena.clear();
     cambiarEstado(p, "ENSAMBLADO");
@@ -376,6 +376,23 @@ async function api(req, res, url) {
     return ok(res, { corriendo: !!p._activo, eventos: ev, error: p._fallo?.message ?? null, porcentaje: p._activo ? ult?.percent ?? 0 : null });
   }
   if (sub === "renders" && m === "GET") return ok(res, [...p._renders].reverse().map((r) => ({ nombre: r.nombre, url: `/media/proyectos/${p.id}/renders/${r.nombre}`, bytes: r.bytes, creado_en: r.creado_en })));
+  if (sub === "exportaciones" && m === "POST") {
+    const opciones = await cuerpo(req);
+    const sizes = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
+    const formatos = opciones.formatos;
+    if (!Array.isArray(formatos) || !formatos.length || formatos.length > 4 || formatos.some((f) => !sizes[f.aspecto])) {
+      throw new HttpError(422, "SCHEMA_INVALID", "Elige entre uno y cuatro formatos.");
+    }
+    const job = lanzar(p, "assemble", async (j) => {
+      await ciclo(p, j, "assemble", formatos.length, () => "Generando un formato de salida", null, 250);
+      for (const formato of formatos) {
+        const [w, h] = formato.resolucion ? [formato.resolucion.ancho, formato.resolucion.alto] : sizes[formato.aspecto];
+        p._renders.push({ nombre: `export_${w}x${h}_${j.id}.mp4`, bytes: 200000, creado_en: ahora() });
+      }
+      emitir(p, "stage_completed", { stage: "assemble" });
+    });
+    return ok(res, { lanzado: true, job_id: job.id }, 202);
+  }
   if (sub === "etapas" && m === "POST") {
     const etapa = RUTA[s[4]]; if (!etapa) throw new HttpError(404, "NOT_FOUND", "etapa desconocida");
     const job = lanzar(p, etapa, (j) => ETAPA_IMPL[etapa](p, j));

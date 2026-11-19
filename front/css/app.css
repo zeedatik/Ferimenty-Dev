@@ -213,6 +213,8 @@ progress.bar--light::-moz-progress-bar { background: var(--color-ink); }
 .viewer img, .viewer video { width: auto; max-width: 100%; max-height: min(70vh, 36rem); height: auto; object-fit: contain; }
 .viewer video.is-vertical, .viewer img.is-vertical { aspect-ratio: 9 / 16; }
 .viewer img.is-wide, .viewer video.is-wide { aspect-ratio: 16 / 9; }
+.viewer img.is-square, .viewer video.is-square { aspect-ratio: 1; }
+.viewer img.is-portrait, .viewer video.is-portrait { aspect-ratio: 4 / 5; }
 .viewer__empty { color: var(--color-on-field-soft); margin: var(--space-8) 0; text-align: center; }
 .viewer__cap { color: var(--color-on-field); font-size: var(--text-small); display: flex; gap: var(--space-2); align-items: center; }
 .result-video { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: var(--space-6); align-items: start; }

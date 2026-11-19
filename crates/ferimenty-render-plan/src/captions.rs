@@ -185,6 +185,8 @@ pub fn generate_ass(
     let (size_pct, margin_pct) = match (aspect, style.top) {
         (Aspect::Vertical, false) => (0.038, 0.24), // zona 70-76 % (docs/02)
         (Aspect::Vertical, true) => (0.038, 0.10),
+        (Aspect::Square | Aspect::Portrait, false) => (0.045, 0.12),
+        (Aspect::Square | Aspect::Portrait, true) => (0.045, 0.10),
         (Aspect::Horizontal, false) => (0.06, 0.10),
         (Aspect::Horizontal, true) => (0.06, 0.08),
     };

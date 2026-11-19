@@ -78,7 +78,13 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
         return Err(FerimentyError::Internal(format!("job fallido: {e:?}")));
     }
     let state = app.get(&id).await?.estado;
-    let mp4 = match b.artifacts.list_renders(&id).await?.first() {
+    let mp4 = match b
+        .artifacts
+        .list_renders(&id)
+        .await?
+        .into_iter()
+        .find(|render| render.nombre.starts_with("video_v"))
+    {
         Some(r) => Some(
             b.artifacts
                 .resolve(&id, &format!("renders/{}", r.nombre))

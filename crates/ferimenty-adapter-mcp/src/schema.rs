@@ -46,6 +46,20 @@ fn sequence(items: Value, max: u32) -> Value {
     json!({"type": "array", "items": items, "minItems": 1, "maxItems": max})
 }
 
+fn aspect() -> Value {
+    choice(&["9:16", "16:9", "1:1", "4:5"])
+}
+
+fn resolution() -> Value {
+    object(
+        &["width", "height"],
+        &[
+            ("width", integer(256, 3840)),
+            ("height", integer(256, 3840)),
+        ],
+    )
+}
+
 fn script() -> Value {
     sequence(
         object(
@@ -221,7 +235,9 @@ fn build() -> Catalog {
                 "target_seconds",
                 json!({"type":"number", "minimum":30, "maximum":600}),
             ),
-            ("aspect", choice(&["9:16", "16:9"])),
+            ("aspect", aspect()),
+            ("resolution", resolution()),
+            ("subtitles", choice(&["karaoke", "none"])),
             ("style_preset", text(100)),
             ("language", text(35)),
             ("target_beats", integer(8, 60)),
@@ -447,6 +463,16 @@ fn build() -> Catalog {
         &[
             ("subtitles", choice(&["karaoke", "none"])),
             ("parts", integer(1, 10)),
+            (
+                "formats",
+                sequence(
+                    object(
+                        &["aspect"],
+                        &[("aspect", aspect()), ("resolution", resolution())],
+                    ),
+                    4,
+                ),
+            ),
         ],
     );
     add(
