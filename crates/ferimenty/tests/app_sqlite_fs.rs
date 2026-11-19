@@ -36,6 +36,7 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
             seconds: 30.0,
             force_approve: true,
             script_mode: Default::default(),
+            scene_authoring: None,
             nodes: None,
         },
     )

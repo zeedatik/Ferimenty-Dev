@@ -227,6 +227,45 @@ async fn role_limits_only_cap_the_selected_request() {
 }
 
 #[tokio::test]
+async fn scene_director_shares_the_author_context_so_the_model_is_not_reloaded() {
+    let server = MockServer::start().await;
+    no_resident_models(&server).await;
+    Mock::given(method("POST"))
+        .and(path("/api/generate"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&server)
+        .await;
+    for predict in [640, 192] {
+        Mock::given(method("POST"))
+            .and(path("/api/chat"))
+            .and(body_partial_json(json!({
+                "options": {"num_ctx": 4096, "num_predict": predict}
+            })))
+            .respond_with(ndjson(&[done("stop", 5, predict)]))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let mut cfg = OllamaConfig::fast();
+    cfg.base_url = server.uri();
+    cfg.role_limits.push((
+        LlmRole::SceneAuthor,
+        RequestLimits {
+            num_ctx: NonZeroU32::new(4096),
+            max_output_tokens: NonZeroU32::new(192),
+        },
+    ));
+    let backend = OllamaBackend::new(cfg).unwrap();
+    let mut director = req(LlmRole::SceneDirector);
+    director.max_tokens = 640;
+    backend.chat(director, &CancelToken::new()).await.unwrap();
+    let mut author = req(LlmRole::SceneAuthor);
+    author.max_tokens = 640;
+    backend.chat(author, &CancelToken::new()).await.unwrap();
+}
+
+#[tokio::test]
 async fn token_cap_sets_truncated() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

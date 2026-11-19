@@ -30,6 +30,8 @@ pub struct SpyLlm {
     pub inner: FakeLlm,
     pub alive: Arc<Alive>,
     pub delay: Duration,
+    /// Cancela el trabajo justo después de responder a este rol (cancelación entre etapas).
+    pub cancel_after: Option<LlmRole>,
 }
 
 #[async_trait]
@@ -43,7 +45,12 @@ impl LlmBackend for SpyLlm {
         if !self.delay.is_zero() {
             tokio::time::sleep(self.delay).await;
         }
-        self.inner.chat(req, c).await
+        let role = req.role;
+        let reply = self.inner.chat(req, c).await;
+        if self.cancel_after == Some(role) {
+            c.cancel();
+        }
+        reply
     }
     async fn unload(&self) -> Result<(), FerimentyError> {
         if self.alive.fail_unload.load(Ordering::SeqCst) {
@@ -131,6 +138,7 @@ pub struct Opts {
     pub llm_delay: Duration,
     pub tts: Option<Arc<dyn SpeechSynthesizer>>,
     pub slots: usize,
+    pub cancel_after: Option<LlmRole>,
 }
 
 impl Default for Opts {
@@ -140,6 +148,7 @@ impl Default for Opts {
             llm_delay: Duration::ZERO,
             tts: None,
             slots: 1,
+            cancel_after: None,
         }
     }
 }
@@ -154,6 +163,7 @@ pub fn harness(o: Opts) -> Harness {
         inner: o.llm,
         alive: alive.clone(),
         delay: o.llm_delay,
+        cancel_after: o.cancel_after,
     });
     let tts: Arc<dyn SpeechSynthesizer> = o.tts.unwrap_or_else(|| Arc::new(FakeTts::new()));
     let deps = AppDeps {

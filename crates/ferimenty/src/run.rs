@@ -2,7 +2,9 @@
 //! progreso por stderr. Equivale a `ejecutar_hasta_ensamblado` del original.
 
 use crate::compose::Built;
-use ferimenty_domain::{EventKind, FerimentyError, PipelineState, ProjectId, ScriptMode, VoiceRef};
+use ferimenty_domain::{
+    EventKind, FerimentyError, PipelineState, ProjectId, SceneAuthoring, ScriptMode, VoiceRef,
+};
 use ferimenty_ports::{ArtifactStore, CreateProject, EventQuery, PipelineService, ProjectService};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -12,6 +14,8 @@ pub struct RunOptions {
     pub seconds: f32,
     pub force_approve: bool,
     pub script_mode: ScriptMode,
+    /// `None` = el predeterminado de los proyectos nuevos.
+    pub scene_authoring: Option<SceneAuthoring>,
     /// Máximo de imágenes; `None` = según la duración (~1 por cada 3 s, mínimo 8).
     pub nodes: Option<u32>,
 }
@@ -41,6 +45,9 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
         ajustes: Default::default(),
     };
     req.ajustes.modo_guion = opts.script_mode;
+    if let Some(mode) = opts.scene_authoring {
+        req.ajustes.scene_authoring = mode;
+    }
     req.ajustes.nodos_objetivo = opts
         .nodes
         .unwrap_or(((opts.seconds / 3.0).round() as u32).clamp(8, 60));

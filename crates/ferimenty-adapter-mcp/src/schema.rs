@@ -246,6 +246,11 @@ fn build() -> Catalog {
                 json!({"type":"string","enum":["fast","thinking"],"default":"fast",
                 "description":"Modo del LLM interno para guion y crítico."}),
             ),
+            (
+                "scene_authoring",
+                json!({"type":"string","enum":["single","two_stage"],
+                "description":"Cómo autora las escenas el LLM interno: una llamada por escena o dirección y spec en dos etapas."}),
+            ),
             ("client_request_id", text(128)),
         ],
     );

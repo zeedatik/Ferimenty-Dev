@@ -116,3 +116,47 @@ fn concurrent_saves_one_winner_and_events_unique_across_connections() {
         assert_eq!(seqs, (1..=20).collect::<Vec<u64>>());
     });
 }
+
+/// Contrato v7: un proyecto guardado por v6 (sin `scene_authoring` ni la dirección ampliada) abre
+/// con el modo `single` y conserva su dirección de tres campos.
+#[test]
+fn v6_project_without_scene_authoring_opens_as_single() {
+    block_on(async {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v6.db");
+        let at = FixedClock::default_instant();
+        let clock = || Arc::new(FixedClock::default());
+        {
+            let r = SqliteRepository::open(&path, clock()).unwrap();
+            r.create(&sample_project("p6", "Viejo", at)).await.unwrap();
+        }
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute(
+                "UPDATE projects SET doc = json_remove(doc, '$.ajustes.scene_authoring') WHERE id = 'p6'",
+                [],
+            )
+            .unwrap();
+        let r = SqliteRepository::open(&path, clock()).unwrap();
+        let p = ProjectRepository::get(&r, &ProjectId::new("p6"))
+            .await
+            .unwrap();
+        assert_eq!(
+            p.ajustes.scene_authoring,
+            ferimenty_domain::SceneAuthoring::Single
+        );
+        let doc: serde_json::Value = serde_json::from_str(
+            &rusqlite::Connection::open(&path)
+                .unwrap()
+                .query_row("SELECT doc FROM projects WHERE id = 'p6'", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(
+            doc["ajustes"].get("scene_authoring").is_none(),
+            "la prueba parte de un documento v6"
+        );
+    });
+}

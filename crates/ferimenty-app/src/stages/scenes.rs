@@ -13,11 +13,15 @@ use crate::tags;
 use ferimenty_domain::logic::hash::{scene_input_hash, scene_png_is_stale};
 use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
-    Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneDirection,
-    SceneOrigin, SceneSpec, SceneState, SceneStatus, Stage, StyleConfig, ValidationIssue,
-    ValidationReport,
+    Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneAuthoring,
+    SceneBrief, SceneDirection, SceneOrigin, SceneSpec, SceneState, SceneStatus, ShotKind, Stage,
+    StyleConfig, ValidationIssue, ValidationReport,
 };
 use ferimenty_playbook::AssetCatalog;
+use ferimenty_playbook::brief::{
+    BriefInput, check_spec_against_direction, compose, impose_direction_title, parse_direction,
+    render_author_input, render_director_input,
+};
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
     COMPILER_VERSION, StyleTokens, autofix, compile_to_html_at, fallback_spec, spec_hash,
@@ -61,6 +65,12 @@ struct Work {
     fallback: bool,
     need_llm: bool,
     need_capture: bool,
+    /// Hallazgos de la escena anterior al regenerarla (entran al brief de la etapa 1).
+    prior: Vec<ValidationIssue>,
+    /// Hallazgos de una dirección rechazada por la etapa 2 (se reescribe solo si ella es el origen).
+    direction_feedback: Vec<ValidationIssue>,
+    direction_reruns: u32,
+    spec_failures: u32,
 }
 
 impl Work {
@@ -78,6 +88,18 @@ impl Work {
             fallback: false,
             need_llm: false,
             need_capture: false,
+            prior: Vec::new(),
+            direction_feedback: Vec::new(),
+            direction_reruns: 0,
+            spec_failures: 0,
+        }
+    }
+
+    fn shot_kind(&self, beat: &Beat) -> ShotKind {
+        match (self.after, beat.active_split().is_some()) {
+            (true, _) => ShotKind::After,
+            (false, true) => ShotKind::Before,
+            (false, false) => ShotKind::Single,
         }
     }
 
@@ -103,23 +125,46 @@ impl Work {
     }
 
     fn shot_beat(&self, original: &Beat) -> Beat {
-        let mut beat = original.clone();
-        if let Some((split, cut)) = original.active_split() {
-            let mut words = original.texto_narracion.split_whitespace();
-            let selected: Vec<_> = if self.after {
-                beat.concepto.clone_from(&split.after);
-                beat.duracion_estimada_seg =
-                    original.audio.as_ref().unwrap().duracion_real_seg - cut;
-                words.skip(split.after_word).collect()
-            } else {
-                beat.concepto.clone_from(&split.before);
-                beat.duracion_estimada_seg = cut;
-                words.by_ref().take(split.after_word).collect()
-            };
-            beat.texto_narracion = selected.join(" ");
-        }
-        beat
+        shot_beat(original, self.after)
     }
+}
+
+/// El beat tal como lo ve el plano: la narración, el concepto y la duración de su mitad si hay corte.
+pub(crate) fn shot_beat(original: &Beat, after: bool) -> Beat {
+    let mut beat = original.clone();
+    if let Some((split, cut)) = original.active_split() {
+        let mut words = original.texto_narracion.split_whitespace();
+        let selected: Vec<_> = if after {
+            beat.concepto.clone_from(&split.after);
+            beat.duracion_estimada_seg = original.audio.as_ref().unwrap().duracion_real_seg - cut;
+            words.skip(split.after_word).collect()
+        } else {
+            beat.concepto.clone_from(&split.before);
+            beat.duracion_estimada_seg = cut;
+            words.by_ref().take(split.after_word).collect()
+        };
+        beat.texto_narracion = selected.join(" ");
+    }
+    beat
+}
+
+/// Hallazgos de la última captura o validación de una escena (errores y avisos no triviales).
+pub(crate) fn prior_findings(scene: Option<&SceneState>) -> Vec<ValidationIssue> {
+    let Some(report) = scene.and_then(|s| s.informe.as_ref()) else {
+        return Vec::new();
+    };
+    report
+        .errors
+        .iter()
+        .chain(
+            report
+                .warnings
+                .iter()
+                .filter(|i| !CAPTURE_WARNING_CODES.contains(&i.code.as_str())),
+        )
+        .take(4)
+        .cloned()
+        .collect()
 }
 
 struct Steps {
@@ -368,8 +413,23 @@ fn do_fallback(inner: &Inner, w: &mut Work, b: &Beat, style: &StyleConfig) {
     w.need_capture = true;
 }
 
-/// Bucle de autocorrección de una escena. Deja la spec aceptada en `w` (o el respaldo).
+/// Autoría de una escena según el modo del proyecto. Deja la spec aceptada en `w` (o el respaldo).
 async fn author(
+    ctx: &Ctx,
+    p: &Project,
+    tokens: &StyleTokens,
+    w: &mut Work,
+) -> Result<(), FerimentyError> {
+    if p.ajustes.scene_authoring == SceneAuthoring::TwoStage
+        && author_two_stage(ctx, p, tokens, w).await? == TwoStage::Done
+    {
+        return Ok(());
+    }
+    author_single(ctx, p, tokens, w).await
+}
+
+/// Bucle de autocorrección de una escena en una sola llamada por intento (dirección + spec).
+async fn author_single(
     ctx: &Ctx,
     p: &Project,
     tokens: &StyleTokens,
@@ -473,6 +533,307 @@ async fn author(
     }
 }
 
+// ---------------------------------------------------------------- dos etapas (contrato v7)
+
+#[derive(PartialEq, Eq, Debug)]
+enum TwoStage {
+    Done,
+    /// La etapa 1 no logró una dirección válida: la escena sigue por el modo `single`.
+    Degraded,
+}
+
+/// Una dirección es del origen del fallo si todos los hallazgos de la spec tocan el título, que la
+/// dirección decide y Rust impone.
+fn direction_is_origin(issues: &[ValidationIssue]) -> bool {
+    !issues.is_empty() && issues.iter().all(|i| i.path.starts_with("/title"))
+}
+
+fn brief_for(
+    p: &Project,
+    beat: &Beat,
+    shot: ShotKind,
+    tokens: &StyleTokens,
+    findings: &[ValidationIssue],
+) -> SceneBrief {
+    compose(&BriefInput {
+        project: p,
+        beat,
+        shot,
+        tokens,
+        findings,
+    })
+}
+
+/// Un único intento de lectura del director: `Err` lleva los hallazgos para el reintento.
+fn parse_direction_reply(
+    content: &str,
+    truncated: bool,
+    brief: &SceneBrief,
+) -> Result<SceneDirection, Vec<ValidationIssue>> {
+    if truncated {
+        return Err(vec![issue(
+            "direction_schema",
+            "",
+            "la respuesta se cortó por el tope de tokens",
+            Some("responde más corto: frases breves"),
+        )]);
+    }
+    let raw = extract_json(content, "director de escena").map_err(|e| {
+        vec![issue(
+            "direction_schema",
+            "",
+            e.to_string(),
+            Some("responde solo con el objeto JSON de la dirección"),
+        )]
+    })?;
+    parse_direction(&raw, brief)
+}
+
+/// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
+async fn direct(
+    ctx: &Ctx,
+    p: &Project,
+    beat: &Beat,
+    shot: ShotKind,
+    tokens: &StyleTokens,
+    w: &mut Work,
+    base_hash: &str,
+) -> Result<Option<SceneDirection>, FerimentyError> {
+    let inner = &ctx.inner;
+    let system = system_prompt("director_escena");
+    let mut findings: Vec<ValidationIssue> = w
+        .prior
+        .iter()
+        .chain(&w.direction_feedback)
+        .cloned()
+        .collect();
+    for run in 0..inner.cfg.scene_direction_attempts.max(1) {
+        let brief = brief_for(p, beat, shot, tokens, &findings);
+        if run > 0 {
+            w.attempts += 1;
+        }
+        let resp = inner
+            .chat(
+                &ctx.cancel,
+                Generation::fast(LlmRole::SceneDirector, 640, 0.3),
+                &system,
+                render_director_input(&brief),
+            )
+            .await?;
+        match parse_direction_reply(&resp.content, resp.truncated, &brief) {
+            Ok(mut direction) => {
+                direction.brief_hash = Some(base_hash.to_string());
+                return Ok(Some(direction));
+            }
+            Err(issues) => {
+                findings = w.prior.iter().cloned().chain(issues).collect();
+            }
+        }
+    }
+    w.direction_feedback = findings.into_iter().skip(w.prior.len()).collect();
+    Ok(None)
+}
+
+/// Texto que se agrega a la entrada del autor cuando corrige un candidato o una respuesta rota.
+fn author_feedback(w: &Work) -> String {
+    match &w.last_json {
+        Some(candidate) => format!(
+            "\nCANDIDATO ACTUAL (corrige solo lo señalado y copia el resto idéntico):\n{candidate}\nHALLAZGOS:\n{}\n",
+            issues_json(&w.issues)
+        ),
+        None if !w.issues.is_empty() => format!(
+            "\nTU RESPUESTA ANTERIOR FUE INVÁLIDA. Hallazgos: {}\nResponde de nuevo solo con el objeto JSON de la spec.\n",
+            issues_json(&w.issues)
+        ),
+        None => String::new(),
+    }
+}
+
+/// Acepta una spec válida; recuerda los avisos de coherencia con la dirección si quedaron.
+fn accept_spec(
+    w: &mut Work,
+    spec: SceneSpec,
+    mut report: ValidationReport,
+    notes: Vec<ValidationIssue>,
+) {
+    report.warnings.extend(notes);
+    w.spec = Some(spec);
+    w.report = report;
+    w.issues.clear();
+    w.last_json = None;
+    w.need_llm = false;
+    w.need_capture = true;
+}
+
+/// Etapa 1 (dirección) y etapa 2 (spec) con el mismo modelo, dentro de la misma carga.
+async fn author_two_stage(
+    ctx: &Ctx,
+    p: &Project,
+    tokens: &StyleTokens,
+    w: &mut Work,
+) -> Result<TwoStage, FerimentyError> {
+    let inner = &ctx.inner;
+    let beat = w.shot_beat(&p.beats[w.idx]);
+    let style = &p.ajustes.estilo;
+    let shot = w.shot_kind(&p.beats[w.idx]);
+    let base = brief_for(p, &beat, shot, tokens, &[]);
+    let system = system_prompt("autor_escena_dos_etapas");
+    // El perfil fake acepta escenas históricas sin el reparto mínimo (igual que `single`).
+    let allow_legacy = inner.d.llm.describe().adapter == "fake";
+    // Mejor spec válida que aún no refleja del todo la dirección (se acepta al agotar intentos).
+    let mut best: Option<(SceneSpec, ValidationReport, Vec<ValidationIssue>)> = None;
+    loop {
+        if w.direction.as_ref().is_none_or(|d| d.title.is_none()) {
+            match direct(ctx, p, &beat, shot, tokens, w, &base.hash).await? {
+                Some(direction) => {
+                    w.direction = Some(direction);
+                    w.direction_feedback.clear();
+                }
+                None => {
+                    let reason = w
+                        .direction_feedback
+                        .iter()
+                        .map(|i| format!("[{}] {}", i.code, i.path))
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    ctx.warn(
+                        Stage::Scenes,
+                        "direction_degraded",
+                        &format!(
+                            "La dirección de {} no fue válida ({reason}); la escena sigue en un solo paso.",
+                            beat.id
+                        ),
+                    )
+                    .await;
+                    w.direction = None;
+                    w.last_json = None;
+                    return Ok(TwoStage::Degraded);
+                }
+            }
+            w.spec_failures = 0;
+        }
+        let direction = w.direction.clone().expect("etapa 1 deja una dirección");
+        if ctx.cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        if w.attempts >= inner.cfg.scene_max_attempts {
+            if let Some((spec, report, notes)) = best.take() {
+                accept_spec(w, spec, report, notes);
+                return Ok(TwoStage::Done);
+            }
+            let reason = w
+                .issues
+                .iter()
+                .map(|i| format!("[{}] {}", i.code, i.path))
+                .collect::<Vec<_>>()
+                .join("; ");
+            do_fallback(inner, w, &beat, style);
+            w.fallback = true;
+            ctx.emit(EventKind::SceneFallback {
+                beat_id: beat.id.clone(),
+                reason: if reason.is_empty() {
+                    "intentos agotados".into()
+                } else {
+                    reason
+                },
+            })
+            .await;
+            return Ok(TwoStage::Done);
+        }
+        let brief = brief_for(p, &beat, shot, tokens, &w.prior);
+        let role = if w.last_json.is_some() {
+            LlmRole::SceneFixer
+        } else {
+            LlmRole::SceneAuthor
+        };
+        let user = format!(
+            "{}{}",
+            render_author_input(&brief, &direction),
+            author_feedback(w)
+        );
+        let resp = inner
+            .chat(
+                &ctx.cancel,
+                Generation::fast(role, 2048, 0.3),
+                &system,
+                user,
+            )
+            .await?;
+        w.attempts += 1;
+        let parsed = if resp.truncated {
+            Err("la respuesta se cortó por el tope de tokens".to_string())
+        } else {
+            extract_json(&resp.content, "autor de escena")
+                .map_err(|e| e.to_string())
+                .map(|v| match v.get("spec") {
+                    Some(spec) if spec.is_object() => spec.clone(),
+                    _ => v,
+                })
+        };
+        let mut v = match parsed {
+            Ok(v) => v,
+            Err(msg) => {
+                w.issues = vec![issue(
+                    "schema",
+                    "",
+                    msg,
+                    Some("responde solo con el objeto JSON de la spec"),
+                )];
+                w.last_json = None;
+                w.spec_failures += 1;
+                continue;
+            }
+        };
+        normalize_identity(&mut v, &beat, style);
+        v["scene_id"] = json!(w.shot_id(&beat));
+        impose_direction_title(&mut v, &direction);
+        match check_spec(&v, style) {
+            Ok((spec, report)) => {
+                let template = AssetCatalog::embedded().template(spec.template);
+                let mut found = check_spec_against_direction(&brief, &direction, &spec);
+                if !allow_legacy && spec.cast.len() < template.cast_min {
+                    found.insert(
+                        0,
+                        issue(
+                            "missing_cast",
+                            "/cast",
+                            format!(
+                                "{} requiere al menos {} personajes",
+                                template.id, template.cast_min
+                            ),
+                            Some("elige el reparto de la dirección o una plantilla que admita una escena sin personajes"),
+                        ),
+                    );
+                }
+                if found.is_empty() {
+                    accept_spec(w, spec, report, Vec::new());
+                    return Ok(TwoStage::Done);
+                }
+                if !found.iter().any(|i| i.code == "missing_cast") {
+                    best = Some((spec.clone(), report, found.clone()));
+                }
+                w.issues = found;
+                w.last_json = Some(json!(spec));
+            }
+            Err((issues, current)) => {
+                w.issues = issues;
+                w.last_json = Some(current);
+            }
+        }
+        w.spec_failures += 1;
+        if w.spec_failures >= 2
+            && w.direction_reruns < 1
+            && direction_is_origin(&w.issues)
+            && w.attempts < inner.cfg.scene_max_attempts
+        {
+            w.direction_feedback = std::mem::take(&mut w.issues);
+            w.direction_reruns += 1;
+            w.direction = None;
+            best = None;
+        }
+    }
+}
+
 /// Validación previa de `ApplySpec` (para devolver 400 antes de lanzar el job).
 pub(crate) fn precheck_apply(
     spec: &Value,
@@ -572,7 +933,10 @@ pub(crate) async fn run(
                 .ok_or_else(|| FerimentyError::NotFound(format!("beat {id}")))?;
             let mut w = Work::new(i, false);
             match mode {
-                RegenMode::Llm => w.need_llm = true,
+                RegenMode::Llm => {
+                    w.need_llm = true;
+                    w.prior = prior_findings(w.scene_slot(&mut p.beats[i]).as_ref());
+                }
                 RegenMode::Template => do_fallback(inner, &mut w, &p.beats[i], &style),
                 RegenMode::ApplySpec(v) => {
                     let mut v = v.clone();
@@ -683,12 +1047,13 @@ async fn llm_loop(
         } else {
             "escribiendo"
         };
+        let what = if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
+            "la dirección y la spec en dos etapas"
+        } else {
+            "la spec"
+        };
         steps
-            .next(
-                ctx,
-                format!("escena {bid}: {verb} la spec con el LLM"),
-                &bid,
-            )
+            .next(ctx, format!("escena {bid}: {verb} {what} con el LLM"), &bid)
             .await;
         author(ctx, p, tokens, w).await?;
         // Se guarda la spec ya aceptada: si se cancela, no se pierde.
@@ -831,4 +1196,27 @@ async fn capture_phase(
     }
     drop(guard);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(path: &str) -> ValidationIssue {
+        issue("text_overflow", path, "x", None)
+    }
+
+    #[test]
+    fn only_title_findings_point_back_to_the_direction() {
+        assert!(direction_is_origin(&[at("/title/text")]));
+        assert!(direction_is_origin(&[
+            at("/title/text"),
+            at("/title/accent_word")
+        ]));
+        assert!(!direction_is_origin(&[
+            at("/title/text"),
+            at("/cast/0/scale")
+        ]));
+        assert!(!direction_is_origin(&[]));
+    }
 }

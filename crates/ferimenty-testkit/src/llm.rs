@@ -86,6 +86,7 @@ impl FakeLlm {
             .to_string(),
             LlmRole::Segmenter => segmenter_json(&req.user),
             LlmRole::SceneAuthor | LlmRole::SceneFixer => scene_json(&req.user),
+            LlmRole::SceneDirector => direction_json(&req.user),
         }
     }
 }
@@ -280,6 +281,51 @@ fn scene_json(user: &str) -> String {
         "transition_in": {"kind": "cut"},
         "fragment": null,
         "seed": 7
+    })
+    .to_string()
+}
+
+/// Dirección válida para el brief del `user`: título de la narración, el reparto declarado en el
+/// brief (primero grande, el resto pequeño) y ningún prop.
+fn direction_json(user: &str) -> String {
+    let narration = user
+        .lines()
+        .find_map(|l| l.strip_prefix("narración: "))
+        .and_then(|raw| serde_json::from_str::<String>(raw).ok())
+        .unwrap_or_default();
+    let title: Vec<String> = narration
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| w.chars().count() > 2)
+        .take(3)
+        .map(str::to_uppercase)
+        .collect();
+    let title = if title.is_empty() {
+        "ESCENA".to_string()
+    } else {
+        title.join(" ")
+    };
+    let cast: Vec<Value> = user
+        .lines()
+        .filter_map(|l| {
+            let rest = l.strip_prefix("- ")?;
+            Some(rest[..rest.find(" [símbolo ")?].to_string())
+        })
+        .take(2)
+        .enumerate()
+        .map(|(i, who)| {
+            json!({"who": who, "intent": "de frente, atento", "size": if i == 0 { "large" } else { "small" }})
+        })
+        .collect();
+    json!({
+        "action": "Se ve el momento que cuenta la narración",
+        "focal_point": "La figura principal",
+        "composition": "Figura principal centrada y el resto a un lado",
+        "title": title,
+        "cast": cast,
+        "props": [],
+        "emphasis": "1 el título, 2 la figura",
+        "data_point": null,
+        "mood": null
     })
     .to_string()
 }

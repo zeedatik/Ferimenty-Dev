@@ -2,7 +2,7 @@
 //! (nunca se borra); editar la spec invalida solo el PNG (docs/14 §3.2).
 
 use crate::core::{App, Plan};
-use crate::stages::scenes::{check_spec, precheck_apply, tokens_for};
+use crate::stages::scenes::{check_spec, precheck_apply, prior_findings, shot_beat, tokens_for};
 use crate::stages::{image_budget_issue, issue, validation};
 use crate::tags;
 use async_trait::async_trait;
@@ -15,12 +15,13 @@ use ferimenty_domain::logic::timeline::{
 use ferimenty_domain::logic::validate::CONCEPT_MAX_WORDS;
 use ferimenty_domain::{
     Beat, BeatId, CancelToken, EventKind, FerimentyError, JobId, PipelineState, PngArtifact,
-    Project, ProjectId, SceneOrigin, SceneState, SceneStatus, ValidationReport,
+    Project, ProjectId, SceneOrigin, SceneState, SceneStatus, ShotKind, ValidationReport,
 };
 use ferimenty_playbook::AssetCatalog;
+use ferimenty_playbook::brief::{BriefInput, compose};
 use ferimenty_ports::{
-    BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, RegenMode, SceneEditService,
-    SceneSubmitReport, SceneSummary, ValidateLevel,
+    BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, RegenMode, SceneBriefView,
+    SceneEditService, SceneSubmitReport, SceneSummary, ValidateLevel,
 };
 use ferimenty_scene::{COMPILER_VERSION, compile_to_html_at, spec_hash, validate_spec};
 use serde_json::json;
@@ -191,6 +192,50 @@ impl SceneEditService for App {
     async fn get_scene(&self, id: &ProjectId, beat: &BeatId) -> Result<Beat, FerimentyError> {
         let p = self.inner.load(id).await?;
         find(&p, beat).cloned()
+    }
+
+    async fn scene_brief(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        shot: ShotKind,
+    ) -> Result<SceneBriefView, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let original = find(&p, beat)?;
+        let after = shot == ShotKind::After;
+        let scene = if after {
+            original
+                .active_split()
+                .ok_or_else(|| FerimentyError::NotFound(format!("segundo plano de {beat}")))?
+                .0
+                .scene_after
+                .as_ref()
+        } else {
+            original.escena.as_ref()
+        };
+        let tokens = tokens_for(&p.ajustes.estilo)?;
+        let shot_beat = shot_beat(original, after);
+        let compose_with = |findings: &[_]| {
+            compose(&BriefInput {
+                project: &p,
+                beat: &shot_beat,
+                shot,
+                tokens: &tokens,
+                findings,
+            })
+        };
+        let base = compose_with(&[]);
+        let direction = scene.and_then(|s| s.direction.clone());
+        let direction_stale = direction
+            .as_ref()
+            .and_then(|d| d.brief_hash.as_deref())
+            .is_some_and(|hash| hash != base.hash);
+        Ok(SceneBriefView {
+            scene_authoring: p.ajustes.scene_authoring,
+            brief: compose_with(&prior_findings(scene)),
+            direction,
+            direction_stale,
+        })
     }
 
     async fn submit_scene_spec(
