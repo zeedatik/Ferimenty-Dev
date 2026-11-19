@@ -6,7 +6,7 @@ import { FORMATOS } from "../nucleo/formatos.js";
 function configurar(proyecto, alEncolar) {
   const checks = Object.entries(FORMATOS).map(([aspecto, formato]) => ({
     aspecto,
-    input: h("input", { type: "checkbox", checked: true }),
+    input: h("input", { type: "checkbox", checked: true, "data-aspecto": aspecto }),
     nombre: formato.nombre,
   }));
   const subs = h("input", { type: "checkbox", checked: proyecto.ajustes.incluir_subtitulos });
@@ -52,7 +52,7 @@ export function controlesExportacion(proyecto, renders, ocupado, alEncolar) {
   });
   return h("section", { class: "versions" },
     h("h3", { class: "subhead" }, "Exportaciones"),
-    boton("Exportar formatos", { ic: "descarga", disabled: ocupado, onclick: () => configurar(proyecto, alEncolar) }),
+    boton("Exportar formatos", { id: "btn-exportar-formatos", ic: "descarga", disabled: ocupado, onclick: () => configurar(proyecto, alEncolar) }),
     archivos.length ? h("ul", { class: "downloads", role: "list" },
       ...archivos.map(({ render, etiqueta }) => h("li", null,
         h("a", { class: "text-link", href: render.url, download: render.nombre }, icono("descarga"), h("span", null, etiqueta))))) : null);

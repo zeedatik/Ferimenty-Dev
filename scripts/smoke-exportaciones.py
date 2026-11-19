@@ -43,8 +43,7 @@ def wait_job(base, job_id):
 
 
 def digest(path):
-    with path.open("rb") as file:
-        return path.stat().st_mtime_ns, hashlib.file_digest(file, "sha256").hexdigest()
+    return path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def ffmpeg_tool(bin_dir, name):
@@ -86,7 +85,7 @@ def export(base, project_url, subtitles):
     return launch["job_id"], result, seconds
 
 
-def smoke(base, data, ffmpeg, ffprobe):
+def smoke(base, data, ffmpeg, ffprobe, legacy_id):
     health = request(base + "/api/salud")
     assert health["adapters"]["llm"].startswith("fake")
     assert health["adapters"]["capture"].startswith("capture-chromium")
@@ -161,8 +160,25 @@ def smoke(base, data, ffmpeg, ffprobe):
         with urlopen(Request(base + url, headers={"Range": "bytes=0-15"}), timeout=5) as response:
             assert response.status == 206 and len(response.read()) == 16
 
+    if legacy_id:
+        legacy_url = base + "/api/proyectos/" + legacy_id
+        legacy_project = request(legacy_url)
+        assert legacy_project["ajustes"]["incluir_subtitulos"]
+        assert "resolucion" not in legacy_project["ajustes"]["estilo"]
+        legacy_directory = data / "proyectos" / legacy_id
+        legacy_files = {path: digest(path) for subdir in ("png", "audio", "renders")
+                        for path in (legacy_directory / subdir).glob("*") if path.is_file()}
+        legacy_job = request(legacy_url + "/exportaciones", {
+            "formatos": [{"aspecto": "1:1", "resolucion": {"ancho": 320, "alto": 320}}],
+            "incluir_subtitulos": False,
+        }, 202)
+        wait_job(base, legacy_job["job_id"])
+        assert request(legacy_url) == legacy_project
+        assert all(digest(path) == recorded for path, recorded in legacy_files.items())
+
     print(json.dumps({
         "scenes": len(before["beats"]),
+        "previous_binary_project_exported": bool(legacy_id),
         "native_canvas": [320, 400],
         "exports": [aspect for aspect, *_ in FORMATS],
         "assets_unchanged": len(sources),
@@ -176,9 +192,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", default=ROOT / "target/debug/ferimenty", type=Path)
     parser.add_argument("--ffmpeg-dir", type=Path)
+    parser.add_argument("--legacy-bin", type=Path, help="binario v4 para generar un proyecto persistido previo")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="ferimenty-export-") as temporary:
         data = Path(temporary) / "data"
+        legacy_id = None
+        if args.legacy_bin:
+            old = subprocess.check_output([
+                str(args.legacy_bin.resolve()), "run", "--profile", "fake", "--data-dir", str(data),
+                "--prompt", "Proyecto anterior al contrato de exportación.", "--seconds", "30",
+                "--nodes", "8", "--force-approve",
+            ], cwd=ROOT, stderr=subprocess.DEVNULL, text=True)
+            legacy_id = next(line.removeprefix("proyecto: ") for line in old.splitlines() if line.startswith("proyecto: "))
         logfile = Path(temporary) / "serve.log"
         with logfile.open("w") as log:
             process = subprocess.Popen([
@@ -194,7 +219,7 @@ def main():
                 assert process.poll() is None, logfile.read_text()
                 time.sleep(0.1)
             assert url, logfile.read_text()
-            smoke(url, data, ffmpeg_tool(args.ffmpeg_dir, "ffmpeg"), ffmpeg_tool(args.ffmpeg_dir, "ffprobe"))
+            smoke(url, data, ffmpeg_tool(args.ffmpeg_dir, "ffmpeg"), ffmpeg_tool(args.ffmpeg_dir, "ffprobe"), legacy_id)
         finally:
             process.terminate()
             process.wait(timeout=5)

@@ -111,6 +111,17 @@ async function verificarReal(b) {
   await b.esperar("document.querySelector('video')?.readyState >= 1");
   ok(true, "MP4 servido por Ferimenty");
   await enTodosLosAnchos(b, "04-editor", `${BASE}/editor.html?id=${proyecto}`, "document.querySelector('.thumb') && document.querySelector('.viewer img')?.naturalWidth > 0 && document.querySelector('#spec-json')");
+  await b.ancho(1100);
+  await b.ir(`${BASE}/proyecto.html?id=${proyecto}`);
+  await b.esperar("document.querySelector('#btn-exportar-formatos')");
+  await b.clic("#btn-exportar-formatos");
+  await b.esperar("document.querySelector('dialog[open] #titulo-exportacion')");
+  await b.evaluar(`[...document.querySelectorAll("dialog[open] [data-aspecto]")].forEach((input) => {
+    input.checked = input.dataset.aspecto === "1:1";
+  })`);
+  await b.clic('dialog[open] button[type="submit"]');
+  await b.esperar(`document.querySelector('a[download^="export_1080x1080_"]')`);
+  ok(true, "la interfaz exporta y lista una descarga cuadrada");
   ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
 }
 
