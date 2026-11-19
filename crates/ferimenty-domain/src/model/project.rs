@@ -68,6 +68,10 @@ pub struct ProjectSettings {
     /// Modo del LLM interno al escribir y evaluar el guion.
     #[serde(default)]
     pub modo_guion: ScriptMode,
+    /// Cómo se autoran las escenas con el LLM interno. Los proyectos guardados antes del contrato v7
+    /// carecen del campo y conservan `single`.
+    #[serde(default = "legacy_scene_authoring")]
+    pub scene_authoring: SceneAuthoring,
     /// Slugs del catálogo.
     pub tonos_guion: Vec<String>,
     pub restricciones_guion_catalogo: Vec<String>,
@@ -83,6 +87,10 @@ pub struct ProjectSettings {
     pub modo_imagen: ImageMode,
 }
 
+const fn legacy_scene_authoring() -> SceneAuthoring {
+    SceneAuthoring::Single
+}
+
 const fn subtitles_default() -> bool {
     true
 }
@@ -95,6 +103,7 @@ impl Default for ProjectSettings {
             umbral_aprobacion_guion: 8.0,
             max_iteraciones_guion: 5,
             modo_guion: ScriptMode::Fast,
+            scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
             restricciones_guion: String::new(),
@@ -113,6 +122,21 @@ pub enum ScriptMode {
     #[default]
     Fast,
     Thinking,
+}
+
+/// `single`: una llamada por escena (dirección breve + spec). `two_stage`: el LLM detalla la
+/// dirección y después genera solo la spec, ambas desde el `SceneBrief` (contrato v7).
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum SceneAuthoring {
+    #[default]
+    Single,
+    TwoStage,
+}
+
+impl SceneAuthoring {
+    /// Modo de los proyectos nuevos; ver `docs/contratos/ESCENAS-DOS-ETAPAS.md`.
+    pub const DEFAULT_FOR_NEW: Self = Self::Single;
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

@@ -132,13 +132,75 @@ pub struct SceneState {
     pub png: Option<PngArtifact>,
 }
 
-/// Descripción breve del plano que justifica su composición visual.
+/// Dirección del plano (etapa 1): qué se ve, qué se lee primero y cómo se compone. Los tres campos
+/// de texto existen desde el contrato v6; los demás los añade el contrato v7 y son opcionales
+/// (`serde(default)`), de modo que una dirección v6 se sigue leyendo igual.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct SceneDirection {
     pub action: String,
     pub focal_point: String,
     pub composition: String,
+    /// Título propuesto (<= 7 palabras). Rust lo impone a la spec en el modo de dos etapas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Personajes visibles con su intención de pose/expresión y su tamaño relativo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cast: Vec<DirectedFigure>,
+    /// Ids de props del catálogo que deben verse.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub props: Vec<String>,
+    /// Jerarquía de énfasis (qué se lee primero, segundo y tercero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emphasis: Option<String>,
+    /// Dato o cifra del beat que debe destacarse, copiado tal cual de la narración.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_point: Option<String>,
+    /// Cómo se refleja el tono de la historia y el estilo elegido.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mood: Option<String>,
+    /// Hash del `SceneBrief` con el que se escribió (detecta una dirección obsoleta).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_hash: Option<String>,
+}
+
+impl SceneDirection {
+    pub fn basic(
+        action: impl Into<String>,
+        focal_point: impl Into<String>,
+        composition: impl Into<String>,
+    ) -> Self {
+        Self {
+            action: action.into(),
+            focal_point: focal_point.into(),
+            composition: composition.into(),
+            title: None,
+            cast: Vec::new(),
+            props: Vec::new(),
+            emphasis: None,
+            data_point: None,
+            mood: None,
+            brief_hash: None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct DirectedFigure {
+    /// Nombre o `symbol_id` de un personaje del reparto del beat.
+    pub who: String,
+    /// Intención de pose y expresión, en una frase corta.
+    pub intent: String,
+    pub size: FigureSize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum FigureSize {
+    Small,
+    Medium,
+    Large,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

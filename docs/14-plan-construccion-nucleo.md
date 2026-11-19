@@ -510,6 +510,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `DELETE /api/proyectos/{id}/nodos/{nodo}` | `{ok}` | |
 | `POST /api/proyectos/{id}/nodos/reordenar` | `{orden:[ids]}` | permutación exacta, `400` si no |
 | `GET /api/proyectos/{id}/escenas`, `GET .../escenas/{nodo}` | resumen / `Beat` con `escena` | nuevo |
+| `GET /api/proyectos/{id}/escenas/{nodo}/brief` | `?shot=single|before|after` -> `SceneBriefView` (contexto determinista + dirección vigente) | solo lectura, contrato v7 |
 | `PUT /api/proyectos/{id}/escenas/{nodo}/spec` | `SceneSpec` (JSON) -> `SceneSubmitReport` | valida + autocorrige + captura si `?nivel=completo` |
 | `POST /api/proyectos/{id}/escenas/{nodo}/validar` | `{nivel:"esquema"|"completo"}` -> `ValidationReport` | |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-imagen` | `{modo?:"llm"|"plantilla"}` -> `{lanzado:true, job_id}` | nombre heredado |

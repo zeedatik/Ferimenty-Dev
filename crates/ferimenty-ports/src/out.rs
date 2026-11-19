@@ -20,6 +20,8 @@ pub enum LlmRole {
     Segmenter,
     SceneAuthor,
     SceneFixer,
+    /// Etapa 1 de la autoría en dos etapas (contrato v7): mismo modelo y mismo contexto que `SceneAuthor`.
+    SceneDirector,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

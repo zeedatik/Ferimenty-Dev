@@ -5,8 +5,8 @@ use crate::dto::*;
 use async_trait::async_trait;
 use ferimenty_domain::{
     Beat, BeatId, FerimentyError, Job, JobId, PipelineState, PipelineStatus, PngArtifact,
-    ProgressEvent, Project, ProjectId, ProjectSummary, Stage, StaleMark, ValidationReport,
-    VoiceInfo,
+    ProgressEvent, Project, ProjectId, ProjectSummary, ShotKind, Stage, StaleMark,
+    ValidationReport, VoiceInfo,
 };
 use futures_core::stream::BoxStream;
 use std::collections::BTreeMap;
@@ -74,6 +74,13 @@ pub trait PipelineService: Send + Sync {
 pub trait SceneEditService: Send + Sync {
     async fn list_scenes(&self, id: &ProjectId) -> Result<Vec<SceneSummary>, FerimentyError>;
     async fn get_scene(&self, id: &ProjectId, beat: &BeatId) -> Result<Beat, FerimentyError>;
+    /// `SceneBrief` vigente del beat (o de su segundo plano) más la dirección guardada.
+    async fn scene_brief(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        shot: ShotKind,
+    ) -> Result<SceneBriefView, FerimentyError>;
     /// Valida y aplica autofix.
     async fn submit_scene_spec(
         &self,

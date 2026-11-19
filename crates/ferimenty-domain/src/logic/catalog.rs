@@ -107,6 +107,13 @@ pub fn tone_description(slug: &str) -> Option<&'static str> {
         .map(|(_, d)| *d)
 }
 
+/// Directriz breve de un tono: la primera oración de su descripción.
+pub fn tone_directive(slug: &str) -> Option<&'static str> {
+    let text = tone_description(slug)?;
+    let end = text.find(". ").map_or(text.len(), |i| i + 1);
+    Some(text[..end].trim_end())
+}
+
 pub fn constraint_description(slug: &str) -> Option<&'static str> {
     SCRIPT_CONSTRAINTS
         .iter()

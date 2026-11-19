@@ -147,8 +147,27 @@ fn project_settings_without_script_mode_default_to_fast() {
 }
 
 #[test]
+fn project_settings_without_scene_authoring_stay_single() {
+    let mut stored = serde_json::to_value(ProjectSettings::default()).unwrap();
+    stored.as_object_mut().unwrap().remove("scene_authoring");
+    let legacy: ProjectSettings = serde_json::from_value(stored.clone()).unwrap();
+    assert_eq!(legacy.scene_authoring, SceneAuthoring::Single);
+    stored["scene_authoring"] = serde_json::json!("two_stage");
+    let opted_in: ProjectSettings = serde_json::from_value(stored).unwrap();
+    assert_eq!(opted_in.scene_authoring, SceneAuthoring::TwoStage);
+}
+
+#[test]
+fn v6_direction_reads_and_round_trips_without_new_fields() {
+    let v6 = serde_json::json!({"action":"a","focal_point":"b","composition":"c"});
+    let direction: SceneDirection = serde_json::from_value(v6.clone()).unwrap();
+    assert_eq!(direction, SceneDirection::basic("a", "b", "c"));
+    assert_eq!(serde_json::to_value(&direction).unwrap(), v6);
+}
+
+#[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 6);
+    assert_eq!(CONTRACT_VERSION, 7);
 }
 
 #[test]
