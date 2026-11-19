@@ -4,7 +4,8 @@
 
 use crate::core::{Ctx, Outcome};
 use crate::llm::{
-    Generation, critic_user, parse_critic, parse_script, rewrite_user, system_prompt, writer_user,
+    Generation, ScriptDraft, critic_user, parse_critic, parse_script_draft, rewrite_user,
+    system_prompt, writer_user,
 };
 use crate::tags;
 use ferimenty_domain::logic::validate::script_approved;
@@ -55,13 +56,16 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     })))
 }
 
-fn push_version(p: &mut Project, ctx: &Ctx, version: u32, texto: String) {
+fn push_version(p: &mut Project, ctx: &Ctx, version: u32, draft: ScriptDraft) -> String {
+    let text = draft.text;
     p.guion.versiones.push(ScriptVersion {
         version,
-        texto,
+        texto: text.clone(),
+        story_memory: draft.memory,
         feedback: None,
         creado_en: ctx.inner.d.clock.now(),
     });
+    text
 }
 
 /// `Ok(true)` = cancelado.
@@ -74,6 +78,9 @@ async fn iterate(ctx: &Ctx, p: &mut Project, thinking: Thinking) -> Result<bool,
         thinking,
         ..Generation::fast(LlmRole::Critic, 512, 0.2)
     };
+    let style = crate::stages::scenes::tokens_for(&p.ajustes.estilo)?;
+    let legacy = ctx.inner.d.llm.describe().adapter == "fake";
+    let parse = |output: &str| parse_script_draft(output, &style, legacy);
     let max_iter = p.ajustes.max_iteraciones_guion.max(1);
     let umbral = p.ajustes.umbral_aprobacion_guion;
     let (sys_w, sys_c) = (system_prompt("escritor"), system_prompt("critico"));
@@ -87,15 +94,15 @@ async fn iterate(ctx: &Ctx, p: &mut Project, thinking: Thinking) -> Result<bool,
         None,
     )
     .await;
-    let mut texto = match ctx
-        .ask(&ctx.cancel, writer, &sys_w, &writer_user(p), parse_script)
+    let draft = match ctx
+        .ask(&ctx.cancel, writer, &sys_w, &writer_user(p), parse)
         .await
     {
         Ok(t) => t,
         Err(FerimentyError::Cancelled) => return Ok(true),
         Err(e) => return Err(e),
     };
-    push_version(p, ctx, version, texto.clone());
+    let mut texto = push_version(p, ctx, version, draft);
     let mut unevaluated = true;
 
     for i in 0..max_iter {
@@ -179,22 +186,22 @@ async fn iterate(ctx: &Ctx, p: &mut Project, thinking: Thinking) -> Result<bool,
             None,
         )
         .await;
-        match ctx
+        let next = match ctx
             .ask(
                 &ctx.cancel,
                 writer,
                 &sys_w,
                 &rewrite_user(p, &texto, &fb),
-                parse_script,
+                parse,
             )
             .await
         {
-            Ok(t) => texto = t,
+            Ok(next) => next,
             Err(FerimentyError::Cancelled) => break,
             Err(e) => return Err(e),
-        }
+        };
         version += 1;
-        push_version(p, ctx, version, texto.clone());
+        texto = push_version(p, ctx, version, next);
         unevaluated = true;
     }
     if unevaluated {

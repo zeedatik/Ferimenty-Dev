@@ -84,12 +84,23 @@ pub struct AlignedWord {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct SceneState {
     pub spec: SceneSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<SceneDirection>,
     pub spec_hash: String,
     pub origen: SceneOrigin,
     pub intentos: u32,
     pub estado: SceneStatus,
     pub informe: Option<ValidationReport>,
     pub png: Option<PngArtifact>,
+}
+
+/// Descripción breve del plano que justifica su composición visual.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct SceneDirection {
+    pub action: String,
+    pub focal_point: String,
+    pub composition: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

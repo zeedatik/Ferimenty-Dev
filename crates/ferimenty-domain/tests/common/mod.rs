@@ -34,6 +34,7 @@ pub fn with_audio(mut b: Beat, secs: f32, hash: &str) -> Beat {
 
 pub fn with_scene(mut b: Beat, hash: &str) -> Beat {
     b.escena = Some(SceneState {
+        direction: None,
         spec: spec(),
         spec_hash: "spechash".into(),
         origen: SceneOrigin::Llm,

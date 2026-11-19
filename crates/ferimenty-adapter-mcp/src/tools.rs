@@ -143,10 +143,21 @@ pub(crate) fn script_view(
         .split("\n\n")
         .map(|text| json!({"text":text}))
         .collect();
-    Ok(
-        json!({"script_version": selected.version, "paragraphs": paragraphs,
-        "approved": script.aprobado_por_usuario && script.version_aprobada == Some(selected.version)}),
-    )
+    let approved = script
+        .approved_version()
+        .is_some_and(|version| version.version == selected.version);
+    let mut result =
+        json!({"script_version":selected.version, "paragraphs":paragraphs, "approved":approved});
+    if approved && let Some(memory) = &selected.story_memory {
+        let mut context = json!(memory);
+        if memory.style.preset != project.ajustes.estilo.preset
+            && let Some(fields) = context.as_object_mut()
+        {
+            fields.remove("style");
+        }
+        result["story_memory"] = context;
+    }
+    Ok(result)
 }
 
 pub(crate) fn status_view(status: PipelineStatus) -> Value {

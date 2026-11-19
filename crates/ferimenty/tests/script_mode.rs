@@ -4,6 +4,7 @@ use ferimenty::{build, load_profile};
 use ferimenty_domain::{EventKind, JobStatus, ScriptMode, Stage};
 use ferimenty_ports::{CreateProject, EventQuery, PipelineService, ProjectService};
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use wiremock::matchers::{body_partial_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -24,6 +25,7 @@ fn ndjson(rows: &[Value]) -> ResponseTemplate {
 #[tokio::test]
 async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
     let mock = MockServer::start().await;
+    let attempts = AtomicUsize::new(0);
     Mock::given(method("POST"))
         .and(path("/api/chat"))
         .and(body_partial_json(json!({
@@ -42,11 +44,25 @@ async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
         .and(body_partial_json(json!({
             "model":THINKING_MODEL, "raw":true,"options":{"num_predict":4096}
         })))
-        .respond_with(ndjson(&[
-            json!({"response":SCRIPT,"done":false}),
-            json!({"done":true,"done_reason":"stop","eval_count":27}),
-        ]))
-        .expect(1)
+        .respond_with(move |_: &wiremock::Request| {
+            let content = if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                SCRIPT.into()
+            } else {
+                json!({
+                    "text":SCRIPT,
+                    "story_memory": {
+                        "setting":{"place":"Camino del pueblo","era":"Actual","backdrop":"Sendero y casa"},
+                        "cast":[{"name":"Viajera","symbol_id":"cuerpo","anchor":"Sostiene la brújula","accessories":[]}],
+                        "style":{"preset":"simple-eficaz","palette":["blanco","marino"]}
+                    }
+                }).to_string()
+            };
+            ndjson(&[
+                json!({"response":content,"done":false}),
+                json!({"done":true,"done_reason":"stop","eval_count":27}),
+            ])
+        })
+        .expect(2)
         .mount(&mock)
         .await;
     Mock::given(method("POST")).and(path("/api/chat"))
@@ -93,7 +109,11 @@ async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
 
     let project = built.app.get(&project_id).await.unwrap();
     assert_eq!(project.ajustes.modo_guion, ScriptMode::Thinking);
+    assert_eq!(project.guion.versiones.len(), 1);
     assert_eq!(project.guion.versiones[0].texto, SCRIPT);
+    let memory = project.guion.versiones[0].story_memory.as_ref().unwrap();
+    assert_eq!(memory.setting.place, "Camino del pueblo");
+    assert_eq!(memory.cast[0].symbol_id, "cuerpo");
     let events = EventQuery::since(&built.app, &project_id, 0).await.unwrap();
     assert!(events.iter().any(|event| matches!(
         &event.kind, EventKind::Warning {code, ..} if code == "thinking_budget_reached"
@@ -104,6 +124,17 @@ async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
             .contains(REASONING)
     );
     let requests = mock.received_requests().await.unwrap();
+    assert!(requests.iter().any(|request| {
+        let body: Value = request.body_json().unwrap();
+        body["messages"].as_array().is_some_and(|messages| {
+            messages.iter().any(|message| {
+                message["role"] == "user"
+                    && message["content"].as_str().is_some_and(|content| {
+                        content.contains("devuelve un objeto JSON con text y story_memory")
+                    })
+            })
+        })
+    }));
     assert!(requests.iter().any(|request| {
         let body: Value = request.body_json().unwrap();
         body["raw"] == true

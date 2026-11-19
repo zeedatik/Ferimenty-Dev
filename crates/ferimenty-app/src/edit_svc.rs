@@ -261,6 +261,7 @@ impl SceneEditService for App {
         let prev_png = p.beats[i].escena.as_ref().and_then(|e| e.png.clone());
         let fixes = report.auto_fixes.clone();
         p.beats[i].escena = Some(SceneState {
+            direction: None,
             spec,
             spec_hash: sh.clone(),
             origen: SceneOrigin::Manual,

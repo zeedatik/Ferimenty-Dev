@@ -58,6 +58,69 @@ fn scene_json_b01(edit: impl FnOnce(&mut serde_json::Value)) -> String {
 }
 
 #[tokio::test]
+async fn scenes_use_the_approved_version_and_only_the_cast_for_each_beat() {
+    let draft = |place: &str| {
+        Reply::Text(
+            serde_json::json!({
+                "text": FakeLlm::valid_content(&llm_req(LlmRole::ScriptWriter, "")),
+                "story_memory": {
+                    "setting": {"place":place,"era":"Actual","backdrop":"Un sendero verde"},
+                    "cast": [
+                        {"name":"Cuerpo","symbol_id":"cuerpo","anchor":"Guía del bosque","accessories":[]},
+                        {"name":"Defensa","symbol_id":"defensa","anchor":"Guardia de la entrada","accessories":[]}
+                    ],
+                    "style": {"preset":"simple-eficaz","palette":["teal"]}
+                }
+            })
+            .to_string(),
+        )
+    };
+    let llm = FakeLlm::scripted(vec![
+        draft("Bosque versión 1"),
+        Reply::Text(r#"{"score": 5.0, "comentarios": "Ajustar el gancho."}"#.into()),
+        draft("Puente versión 2"),
+        Reply::Valid,
+        Reply::Valid,
+        Reply::Text(serde_json::json!({
+            "direction":{"action":"La guía cruza el sendero","focal_point":"La brújula","composition":"Figura centrada"},
+            "spec":serde_json::from_str::<serde_json::Value>(&scene_json_b01(|_| {})).unwrap()
+        }).to_string()),
+    ]);
+    let h = harness(Opts {
+        llm,
+        ..Opts::default()
+    });
+    let id = new_project(&h.app, 8).await;
+    run_stage_ok(&h.app, &id, Stage::Script).await;
+    let project = h.app.get(&id).await.unwrap();
+    assert_eq!(project.guion.versiones.len(), 2);
+    assert!(project.guion.approved_version().is_none());
+    h.app.approve_script(&id, 1).await.unwrap();
+    advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    let project = h.app.get(&id).await.unwrap();
+    assert_eq!(
+        project.beats[0]
+            .escena
+            .as_ref()
+            .unwrap()
+            .direction
+            .as_ref()
+            .unwrap()
+            .focal_point,
+        "La brújula"
+    );
+    let calls = h.llm_unloads.0.inner.calls();
+    let source = calls
+        .iter()
+        .find(|call| call.role == LlmRole::SceneAuthor && call.user.starts_with("beat_id: b02"))
+        .unwrap();
+    assert!(source.user.contains("Bosque versión 1"));
+    assert!(source.user.contains("Guía del bosque"));
+    assert!(!source.user.contains("Puente versión 2"));
+    assert!(!source.user.contains("Guardia de la entrada"));
+}
+
+#[tokio::test]
 async fn project_mode_limits_thinking_to_writer_and_critic() {
     let h = harness(Opts::default());
     let fast = new_project(&h.app, 8).await;

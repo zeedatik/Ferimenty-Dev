@@ -9,11 +9,13 @@ use ferimenty_domain::logic::llm_text::{clean_script_text, extract_json, strip_s
 use ferimenty_domain::logic::timeline::{count_words, estimate_duration_seg};
 use ferimenty_domain::logic::validate::validate_segmentation;
 use ferimenty_domain::{
-    Beat, BeatId, BeatType, CancelToken, Character, CriticFeedback, Emotion, FerimentyError, Phase,
-    Project, Stage,
+    Beat, BeatId, BeatType, CancelToken, CastAnchor, Character, CriticFeedback, Emotion,
+    FerimentyError, Phase, Project, Stage, StoryMemory,
 };
-use ferimenty_playbook::{AssetCatalog, asset_str};
+use ferimenty_playbook::{AssetCatalog, StyleTokens, asset_str};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmRole, Thinking};
+use serde_json::json;
+use std::collections::BTreeSet;
 
 /// Texto del prompt de sistema embebido (`assets/prompts/<name>.md`).
 pub(crate) fn system_prompt(name: &str) -> String {
@@ -36,17 +38,43 @@ pub(crate) fn writer_user(p: &Project) -> String {
     if !cons.is_empty() {
         s.push_str(&format!("restricciones: {cons}\n"));
     }
-    s.push_str(&format!("idioma: {}\n", p.ajustes.idioma));
+    let catalog = AssetCatalog::embedded();
+    let style = &p.ajustes.estilo;
+    let palette = StyleTokens::load(&style.preset, style.acento.as_deref())
+        .map(|tokens| tokens.colors.into_keys().collect::<Vec<_>>())
+        .unwrap_or_default();
+    s.push_str(&format!(
+        "idioma: {}\nCATÁLOGO PARA MEMORIA: {}\n",
+        p.ajustes.idioma,
+        json!({
+            "preset":style.preset, "palette":palette,
+            "symbols":catalog.cast.keys().collect::<Vec<_>>(),
+            "accessories":catalog.props.keys().collect::<Vec<_>>(),
+        })
+    ));
     s
 }
 
 pub(crate) fn rewrite_user(p: &Project, prev: &str, fb: &CriticFeedback) -> String {
-    format!(
-        "{}\nGUION ANTERIOR:\n{prev}\n\nFEEDBACK DEL CRÍTICO (score {}):\n{}\n\nEntrega el guion nuevo completo.",
+    let mut prompt = format!(
+        "{}\nGUION ANTERIOR:\n{prev}\n\nFEEDBACK DEL CRÍTICO (score {}):\n{}\n",
         writer_user(p),
         fb.score,
         fb.comentarios
-    )
+    );
+    if let Some(memory) = p
+        .guion
+        .versiones
+        .last()
+        .and_then(|version| version.story_memory.as_ref())
+    {
+        prompt.push_str(&format!(
+            "MEMORIA DEL BORRADOR ANTERIOR (actualízala para esta versión): {}\n",
+            json!(memory)
+        ));
+    }
+    prompt.push_str("Entrega el guion nuevo completo y su memoria actualizada.");
+    prompt
 }
 
 pub(crate) fn critic_user(p: &Project, text: &str) -> String {
@@ -59,8 +87,24 @@ pub(crate) fn critic_user(p: &Project, text: &str) -> String {
 
 pub(crate) fn segmenter_user(p: &Project, script: &str) -> String {
     let chars: Vec<&String> = AssetCatalog::embedded().cast.keys().collect();
+    let approved_cast = p
+        .guion
+        .approved_version()
+        .and_then(|version| version.story_memory.as_ref())
+        .map(|memory| {
+            let identities: Vec<_> = memory
+                .cast
+                .iter()
+                .map(|anchor| json!({"nombre":anchor.name,"symbol_id":anchor.symbol_id}))
+                .collect();
+            format!(
+                "REPARTO APROBADO (conserva estos nombres e identificadores si aparecen): {}\n",
+                json!(identities)
+            )
+        })
+        .unwrap_or_default();
     format!(
-        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\nnodos_objetivo: {}\n\nGUION:\n{script}",
+        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\nnodos_objetivo: {}\n{approved_cast}\nGUION:\n{script}",
         chars
             .iter()
             .map(|s| s.as_str())
@@ -77,6 +121,82 @@ pub(crate) fn parse_script(content: &str) -> Result<String, String> {
         return Err("el guion es demasiado corto o está vacío (mínimo 20 palabras)".into());
     }
     Ok(t)
+}
+
+pub(crate) struct ScriptDraft {
+    pub text: String,
+    pub memory: Option<StoryMemory>,
+}
+
+fn short_text(value: &str, max: usize) -> bool {
+    value.chars().count() <= max && value.chars().any(char::is_alphanumeric)
+}
+
+pub(crate) fn parse_script_draft(
+    content: &str,
+    style: &StyleTokens,
+    allow_plain: bool,
+) -> Result<ScriptDraft, String> {
+    let raw = match extract_json(content, "guionista") {
+        Ok(raw) => raw,
+        Err(_) if allow_plain => {
+            return Ok(ScriptDraft {
+                text: parse_script(content)?,
+                memory: None,
+            });
+        }
+        Err(_) => return Err("devuelve un objeto JSON con text y story_memory".into()),
+    };
+    if raw.as_object().is_none_or(|object| object.len() != 2) {
+        return Err("el guion debe incluir únicamente text y story_memory".into());
+    }
+    let text = raw["text"]
+        .as_str()
+        .ok_or("text debe contener el guion narrado")?;
+    let text = parse_script(text)?;
+    let memory: StoryMemory = serde_json::from_value(raw["story_memory"].clone())
+        .map_err(|_| "story_memory debe incluir setting, cast y style según el formato pedido")?;
+    let setting = &memory.setting;
+    if [&setting.place, &setting.era, &setting.backdrop]
+        .into_iter()
+        .any(|text| !short_text(text, 160))
+    {
+        return Err("setting requiere place, era y backdrop breves y con texto útil".into());
+    }
+    let catalog = AssetCatalog::embedded();
+    let mut names = BTreeSet::new();
+    let mut symbols = BTreeSet::new();
+    if memory.cast.len() > 4
+        || memory.cast.iter().any(|anchor| {
+            !short_text(&anchor.name, 64)
+                || !short_text(&anchor.anchor, 160)
+                || !names.insert(anchor.name.trim().to_lowercase())
+                || !symbols.insert(&anchor.symbol_id)
+                || !catalog.cast.contains_key(&anchor.symbol_id)
+                || anchor.accessories.len() > 3
+                || anchor
+                    .accessories
+                    .iter()
+                    .any(|id| !catalog.props.contains_key(id))
+        })
+    {
+        return Err("cast requiere hasta cuatro nombres y símbolos únicos del catálogo, anchor breve y hasta tres accesorios válidos por personaje".into());
+    }
+    let mut colors = BTreeSet::new();
+    if memory.style.preset != style.id
+        || !(1..=6).contains(&memory.style.palette.len())
+        || memory
+            .style
+            .palette
+            .iter()
+            .any(|token| !style.colors.contains_key(token) || !colors.insert(token))
+    {
+        return Err("style debe conservar el preset del proyecto y elegir de uno a seis tokens de paleta distintos del catálogo".into());
+    }
+    Ok(ScriptDraft {
+        text,
+        memory: Some(memory),
+    })
 }
 
 pub(crate) fn parse_critic(content: &str) -> Result<(f32, String), String> {
@@ -106,6 +226,7 @@ pub(crate) fn parse_segmentation(
     content: &str,
     nodos_objetivo: u32,
     script: &str,
+    approved_cast: &[CastAnchor],
 ) -> Result<SegmentProposal, String> {
     let v = extract_json(content, "segmentador").map_err(|e| e.to_string())?;
     let nodos = v["nodos"]
@@ -120,7 +241,12 @@ pub(crate) fn parse_segmentation(
             continue;
         }
         let wanted = c["symbol_id"].as_str().unwrap_or("");
-        let symbol_id = if cat.cast.contains_key(wanted) {
+        let anchor = approved_cast.iter().find(|anchor| {
+            anchor.name.trim().to_lowercase() == nombre || anchor.symbol_id == nombre
+        });
+        let symbol_id = if let Some(anchor) = anchor {
+            anchor.symbol_id.clone()
+        } else if cat.cast.contains_key(wanted) {
             wanted.to_string()
         } else if cat.cast.contains_key(&nombre) {
             nombre.clone()

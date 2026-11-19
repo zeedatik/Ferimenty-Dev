@@ -33,13 +33,18 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     let guard = inner.gate(tags::LLM).await?;
     let sys = system_prompt("segmentador");
     let user = segmenter_user(p, &script);
+    let approved_cast = p
+        .guion
+        .approved_version()
+        .and_then(|version| version.story_memory.as_ref())
+        .map_or(&[][..], |memory| memory.cast.as_slice());
     let r = ctx
         .ask(
             &ctx.cancel,
             Generation::fast(LlmRole::Segmenter, 6144, 0.3),
             &sys,
             &user,
-            |c| parse_segmentation(c, nodos, &script),
+            |c| parse_segmentation(c, nodos, &script, approved_cast),
         )
         .await;
     inner.unload_llm().await?;

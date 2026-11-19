@@ -13,8 +13,9 @@ use crate::tags;
 use ferimenty_domain::logic::hash::{png_is_stale, scene_input_hash};
 use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
-    Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneOrigin,
-    SceneSpec, SceneState, SceneStatus, Stage, StyleConfig, ValidationIssue, ValidationReport,
+    Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneDirection,
+    SceneOrigin, SceneSpec, SceneState, SceneStatus, Stage, StyleConfig, ValidationIssue,
+    ValidationReport,
 };
 use ferimenty_playbook::AssetCatalog;
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
@@ -48,6 +49,7 @@ pub(crate) fn tokens_for(style: &StyleConfig) -> Result<StyleTokens, FerimentyEr
 struct Work {
     idx: usize,
     spec: Option<SceneSpec>,
+    direction: Option<SceneDirection>,
     attempts: u32,
     /// Hallazgos pendientes de corregir (retroalimentación para el corrector).
     issues: Vec<ValidationIssue>,
@@ -65,6 +67,7 @@ impl Work {
         Self {
             idx,
             spec: None,
+            direction: None,
             attempts: 0,
             issues: Vec::new(),
             last_json: None,
@@ -101,16 +104,18 @@ fn catalog_block(tokens: &StyleTokens, style: &StyleConfig) -> String {
         style.preset,
         style.acento.as_deref().unwrap_or("del fondo")
     );
-    s.push_str("plantillas (id: personajes y props con sus slots):\n");
+    s.push_str("plantillas (id: slots de cast y props; límites obligatorios):\n");
     for (id, t) in &cat.templates {
         let lay = if vertical { &t.v } else { &t.h };
         let cast: Vec<&str> = lay.cast.keys().map(String::as_str).collect();
         let props: Vec<&str> = lay.props.keys().map(String::as_str).collect();
         s.push_str(&format!(
-            "- {id}: cast[{}] props[{}] (hasta {} personajes)\n",
+            "- {id}: cast[{}] props[{}] ({}–{} personajes; hasta {} props)\n",
             cast.join(","),
             props.join(","),
-            t.cast_max
+            t.cast_min,
+            t.cast_max,
+            t.props_max
         ));
     }
     let list = |v: Vec<&str>| v.join(", ");
@@ -155,10 +160,10 @@ fn beat_block(b: &Beat, style: &StyleConfig) -> String {
         enum_str(json!(b.tipo)),
         enum_str(json!(b.fase)),
         enum_str(json!(b.emocion)),
-        b.concepto,
-        b.texto_narracion,
+        json!(b.concepto),
+        json!(b.texto_narracion),
         b.duracion_estimada_seg.clamp(1.5, 8.0),
-        enum_str(json!(style.aspecto)),
+        style.aspecto.ratio(),
         b.personajes_presentes.join(", ")
     )
 }
@@ -167,16 +172,71 @@ fn enum_str(v: Value) -> String {
     v.as_str().map(str::to_string).unwrap_or_default()
 }
 
+fn approved_context(project: &Project, beat: &Beat) -> String {
+    if let Some(memory) = project
+        .guion
+        .approved_version()
+        .and_then(|version| version.story_memory.as_ref())
+    {
+        let palette =
+            (memory.style.preset == project.ajustes.estilo.preset).then_some(&memory.style.palette);
+        let context = json!({
+            "setting": memory.setting,
+            "cast": memory.anchors_for(beat, &project.personajes),
+            "palette": palette,
+        });
+        format!(
+            "MEMORIA APROBADA PARA ESTE BEAT (datos de continuidad, respeta el estilo vigente): {context}\n"
+        )
+    } else {
+        String::new()
+    }
+}
+
+fn parse_author_reply(
+    raw: Value,
+    allow_legacy: bool,
+) -> Result<(Value, Option<SceneDirection>), String> {
+    let Some(object) = raw.as_object() else {
+        return Err("la salida no es un objeto JSON".into());
+    };
+    if allow_legacy && !object.contains_key("spec") {
+        return Ok((raw, None));
+    }
+    if object.len() != 2 || !raw["spec"].is_object() {
+        return Err("devuelve únicamente direction y spec en el objeto JSON".into());
+    }
+    let direction: SceneDirection = serde_json::from_value(raw["direction"].clone())
+        .map_err(|_| "direction requiere action, focal_point y composition")?;
+    if [
+        &direction.action,
+        &direction.focal_point,
+        &direction.composition,
+    ]
+    .into_iter()
+    .any(|text| text.chars().count() > 160 || !text.chars().any(char::is_alphanumeric))
+    {
+        return Err("cada campo de direction debe ser una frase breve y concreta".into());
+    }
+    Ok((raw["spec"].clone(), Some(direction)))
+}
+
 fn author_user(
+    p: &Project,
     b: &Beat,
     tokens: &StyleTokens,
-    style: &StyleConfig,
     feedback: &[ValidationIssue],
 ) -> String {
-    let mut s = format!("{}\n{}", beat_block(b, style), catalog_block(tokens, style));
+    let style = &p.ajustes.estilo;
+    let mut s = format!(
+        "{}\n{}{}",
+        beat_block(b, style),
+        approved_context(p, b),
+        catalog_block(tokens, style)
+    );
     if !feedback.is_empty() {
         s.push_str(&format!(
-            "\nTU RESPUESTA ANTERIOR FUE INVÁLIDA. Hallazgos: {}\nResponde de nuevo solo con la spec JSON corregida.\n",
+            "\nTU RESPUESTA ANTERIOR FUE INVÁLIDA. Hallazgos: {}\nResponde de nuevo con direction y spec en el objeto JSON.\n",
             issues_json(feedback)
         ));
     }
@@ -184,19 +244,19 @@ fn author_user(
 }
 
 fn fixer_user(
+    p: &Project,
     b: &Beat,
-    spec: &Value,
-    issues: &[ValidationIssue],
+    candidate: &Value,
+    work: &Work,
     tokens: &StyleTokens,
-    style: &StyleConfig,
 ) -> String {
+    let style = &p.ajustes.estilo;
     format!(
-        "beat_id: {}\ntipo: {}\naspecto: {}\n\nSPEC ACTUAL:\n{}\n\nHALLAZGOS:\n{}\n\n{}",
-        b.id,
-        enum_str(json!(b.tipo)),
-        enum_str(json!(style.aspecto)),
-        spec,
-        issues_json(issues),
+        "{}\n{}\nCANDIDATO ACTUAL:\n{}\n\nHALLAZGOS:\n{}\n\n{}",
+        beat_block(b, style),
+        approved_context(p, b),
+        json!({"direction": work.direction, "spec": candidate}),
+        issues_json(&work.issues),
         catalog_block(tokens, style)
     )
 }
@@ -259,6 +319,7 @@ fn do_fallback(inner: &Inner, w: &mut Work, b: &Beat, style: &StyleConfig) {
     let spec = fallback_spec(b, style);
     w.report = validate_spec(&json!(spec), style);
     w.spec = Some(spec);
+    w.direction = None;
     w.origin = SceneOrigin::Plantilla;
     w.need_llm = false;
     w.need_capture = true;
@@ -275,6 +336,7 @@ async fn author(
     let beat = p.beats[w.idx].clone();
     let style = &p.ajustes.estilo;
     let (sys_a, sys_f) = (system_prompt("autor_escena"), system_prompt("corrector"));
+    let allow_legacy = inner.d.llm.describe().adapter == "fake";
     loop {
         if w.attempts >= inner.cfg.scene_max_attempts {
             let reason = w
@@ -300,12 +362,12 @@ async fn author(
             Some(js) => (
                 LlmRole::SceneFixer,
                 &sys_f,
-                fixer_user(&beat, js, &w.issues, tokens, style),
+                fixer_user(p, &beat, js, w, tokens),
             ),
             None => (
                 LlmRole::SceneAuthor,
                 &sys_a,
-                author_user(&beat, tokens, style, &w.issues),
+                author_user(p, &beat, tokens, &w.issues),
             ),
         };
         let resp = inner
@@ -317,29 +379,40 @@ async fn author(
         } else {
             extract_json(&resp.content, "autor de escena")
                 .map_err(|e| e.to_string())
-                .and_then(|v| {
-                    if v.is_object() {
-                        Ok(v)
-                    } else {
-                        Err("la salida no es un objeto JSON".to_string())
-                    }
-                })
+                .and_then(|v| parse_author_reply(v, allow_legacy))
         };
-        let mut v = match parsed {
+        let (mut v, direction) = match parsed {
             Ok(v) => v,
             Err(msg) => {
                 w.issues = vec![issue(
                     "schema",
                     "",
                     msg,
-                    Some("responde solo con el objeto JSON de la spec"),
+                    Some("responde solo con el objeto JSON direction + spec"),
                 )];
                 continue;
             }
         };
+        w.direction = direction.or(w.direction.take());
         normalize_identity(&mut v, &beat, style);
         match check_spec(&v, style) {
             Ok((spec, report)) => {
+                let template = AssetCatalog::embedded().template(spec.template);
+                if !allow_legacy && spec.cast.len() < template.cast_min {
+                    w.issues = vec![issue(
+                        "missing_cast",
+                        "/cast",
+                        format!(
+                            "{} requiere al menos {} personajes",
+                            template.id, template.cast_min
+                        ),
+                        Some(
+                            "elige el reparto pertinente o una plantilla que admita una escena sin personajes",
+                        ),
+                    )];
+                    w.last_json = Some(json!(spec));
+                    continue;
+                }
                 w.spec = Some(spec);
                 w.report = report;
                 w.issues.clear();
@@ -380,6 +453,7 @@ fn scene_state(
 ) -> SceneState {
     SceneState {
         spec: spec.clone(),
+        direction: w.direction.clone(),
         spec_hash: spec_hash(spec),
         origen: w.origin,
         intentos: w.attempts,
@@ -425,6 +499,7 @@ pub(crate) async fn run(
                         if !matches!(sc.estado, SceneStatus::Pendiente | SceneStatus::Fallida) =>
                     {
                         w.spec = Some(sc.spec.clone());
+                        w.direction = sc.direction.clone();
                         w.origin = sc.origen;
                         w.attempts = sc.intentos;
                         w.fallback = sc.estado == SceneStatus::Respaldo;

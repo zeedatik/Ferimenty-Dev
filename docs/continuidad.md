@@ -26,6 +26,8 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 | Video v5 | `4cbed2c` agrega 9:16, 16:9, 1:1 y 4:5, lienzo nativo validado y variantes desde los PNG, WAV y tiempos del proyecto. Pruebas de Chromium/FFmpeg confirmaron las cuatro resoluciones con y sin subtítulos, sin modificar los 17 archivos originales ni los datos del proyecto. V5 abrió y exportó un proyecto de v4. El front y MCP pasaron sus recorridos de exportación. [Comandos y mediciones](video-exportaciones.md). |
 
+- [Memoria de guion y dirección](contratos/MEMORIA-HISTORIA.md). El guionista guarda anclas por versión en SQLite, el autor toma solo el contexto del guion aprobado y MCP expone la lectura aprobada. La generación de PNG conserva SceneSpec y captura Chromium.
+
 ## Decisiones de producto (2026-11-18)
 
 - Escenas (fase de imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct. Guion: Qwen3-4B instruct, o Qwen3-4B thinking con tope de razonamiento, donde el mismo modelo completa la respuesta con el razonamiento parcial.

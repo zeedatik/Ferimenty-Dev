@@ -300,11 +300,35 @@ where
                 "topic":project.prompt_inicial,"target_seconds":project.duracion_objetivo_seg,
                 "settings":project.ajustes,"status":tools::status_view(self.app.status(&id).await?)}),
             ["script"] => tools::script_view(&project, None)?,
-            ["beats"] => json!({"beats":project.beats.iter().map(|beat| json!({
-                "beat_id":beat.id,"scene_id":beat.id.scene_id(),"narration":beat.texto_narracion,
-                "concept":beat.concepto,"type":beat.tipo,"emotion":beat.emocion,"phase":beat.fase,
-                "characters":beat.personajes_presentes,"est_duration":beat.duracion_estimada_seg,
-            })).collect::<Vec<_>>()}),
+            ["beats"] => {
+                let approved = project.guion.approved_version();
+                let memory = approved.and_then(|version| version.story_memory.as_ref());
+                let beats: Vec<_> = project.beats.iter().map(|beat| {
+                    let mut value = json!({
+                        "beat_id":beat.id,"scene_id":beat.id.scene_id(),"narration":beat.texto_narracion,
+                        "concept":beat.concepto,"type":beat.tipo,"emotion":beat.emocion,"phase":beat.fase,
+                        "characters":beat.personajes_presentes,"est_duration":beat.duracion_estimada_seg,
+                    });
+                    if let Some(memory) = memory {
+                        let anchors = memory.anchors_for(beat, &project.personajes);
+                        if !anchors.is_empty() {
+                            value["cast_memory"] = json!(anchors);
+                        }
+                    }
+                    value
+                }).collect();
+                let mut value = json!({"beats":beats});
+                if let (Some(version), Some(memory)) = (approved, memory) {
+                    let mut context = json!({
+                        "script_version":version.version, "setting":memory.setting
+                    });
+                    if memory.style.preset == project.ajustes.estilo.preset {
+                        context["style"] = json!(memory.style);
+                    }
+                    value["story_memory"] = context;
+                }
+                value
+            }
             ["words"] => {
                 let mut offset = 0.0;
                 let mut words = Vec::new();
@@ -322,7 +346,13 @@ where
                 let scene = tools::scene_state(&beat)?;
                 match *kind {
                     "spec" => json!(scene.spec),
-                    "report" => json!(scene.informe.as_ref().ok_or_else(missing)?),
+                    "report" => {
+                        let mut report = json!(scene.informe.as_ref().ok_or_else(missing)?);
+                        if let Some(direction) = &scene.direction {
+                            report["direction"] = json!(direction);
+                        }
+                        report
+                    }
                     _ => {
                         let png = scene.png.as_ref().ok_or_else(missing)?;
                         return self.blob_resource(uri, &id, &png.ruta).await;

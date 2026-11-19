@@ -59,6 +59,7 @@ fn sample_beat() -> Beat {
             }],
         }),
         escena: Some(SceneState {
+            direction: None,
             spec: sample_spec(),
             spec_hash: "ef".repeat(32),
             origen: SceneOrigin::ClienteMcp,
@@ -108,6 +109,7 @@ fn sample_project() -> Project {
         guion: Script {
             versiones: vec![ScriptVersion {
                 version: 1,
+                story_memory: None,
                 texto: "Hola.".into(),
                 feedback: Some(CriticFeedback {
                     score: 8.5,

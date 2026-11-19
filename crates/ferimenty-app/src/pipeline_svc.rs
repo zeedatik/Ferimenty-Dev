@@ -210,6 +210,7 @@ impl PipelineService for App {
         p.guion.versiones.push(ScriptVersion {
             version,
             texto: joined,
+            story_memory: None,
             feedback: None,
             creado_en: inner.d.clock.now(),
         });
