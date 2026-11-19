@@ -36,7 +36,7 @@ async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
             json!({"message":{"thinking":" Una segunda idea."},"done":false}),
             json!({"message":{"thinking":" Una tercera idea."},"done":false}),
         ]))
-        .expect(1)
+        .expect(2)
         .mount(&mock)
         .await;
     Mock::given(method("POST"))
