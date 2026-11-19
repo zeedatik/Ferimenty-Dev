@@ -14,7 +14,7 @@ El guionista interno devuelve un objeto JSON con `text` (la narración que recib
 
 `setting` recoge lugar, época y fondo estable. `cast` admite hasta cuatro nombres y símbolos distintos, rasgos ancla y hasta tres accesorios del catálogo por personaje. `style` fija el preset seleccionado y uno a seis tokens de su paleta. Se rechazan claves inesperadas, narraciones debajo del mínimo y referencias fuera de catálogo. El guionista reintenta con el hallazgo y recibe la memoria anterior cuando reescribe un borrador. Un proyecto guardado antes del cambio conserva su flujo. El perfil fake puede seguir entregando texto plano. La escritura manual, incluida `write_script` MCP, crea una versión sin memoria en este contrato.
 
-Para segmentar y autorizar la continuidad de escenas se usa la versión cuyo número ha aprobado el usuario. Un borrador posterior no reemplaza sus anclas. El segmentador recibe nombres y símbolos. El autor y el corrector reciben lugar, época y fondo, las anclas de los personajes declarados en el beat y la paleta si coincide con el preset vigente. El beat aporta narración, emoción, fase, tipo, concepto, aspecto y dimensiones del lienzo. Las plantillas y sus slots siguen siendo la fuente de las posiciones válidas.
+Para segmentar y autorizar la continuidad de escenas se usa la versión cuyo número ha aprobado el usuario. Un borrador posterior no reemplaza sus anclas. El segmentador recibe nombres y símbolos. El autor y el corrector reciben lugar, época y fondo, las anclas de los personajes declarados en el beat y la paleta si coincide con el preset vigente. El beat aporta narración, emoción, fase, tipo, concepto, aspecto y dimensiones reales del lienzo, incluidas las resoluciones personalizadas de los cuatro aspectos v5. Las plantillas y sus slots siguen siendo la fuente de las posiciones válidas.
 
 ## Dirección, spec y PNG
 
@@ -43,3 +43,5 @@ scripts/e2e.sh --profile fake
 ```
 
 La prueba del adaptador entrega primero una narración sin memoria, espera el reintento con diagnóstico y verifica que SQLite conserva una única versión válida. El recorrido fake aprueba una versión anterior a otro borrador y comprueba que el autor recibe solo el lugar y el reparto pertinentes de esa versión. También verifica la persistencia de la dirección de escena. La asignación de dos imágenes para un beat y los cortes dentro de su audio pertenecen al siguiente cambio.
+
+Sobre el contrato v5 se verificaron Clippy estricto, 25 pruebas del servicio, 2 de Ollama simulado y N8 fake (20 beats, mismo guion, estado y tamaño de MP4 por HTTP y MCP). Una comprobación MCP stdio con un SQLite temporal que contenía dos versiones verificó la memoria de la versión aprobada, la ausencia de memoria del borrador y el filtro de reparto del recurso de beats. La calidad del guion y las escenas con el nuevo envoltorio sigue pendiente de una corrida con el modelo real.
