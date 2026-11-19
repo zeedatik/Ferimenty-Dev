@@ -34,6 +34,19 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Bundle de contrato v6
+
+La Mac M1 de 8 GB construyó el paquete arm64 en modo release desde el código `ae3e87033305e74ed48aedb3d0a793300d95cc85`. La ruta local es `target/macos/Ferimenty-v6-ae3e870.app`. El bundle se conserva fuera del historial Git.
+
+```sh
+deploy/macos/build-app.sh --out target/macos/Ferimenty-v6-ae3e870.app
+deploy/macos/smoke-app.sh target/macos/Ferimenty-v6-ae3e870.app
+```
+
+El smoke fake verificó las arquitecturas arm64 del launcher y del backend, el contrato v6, el front servido desde el bundle, la parada del backend y la recuperación del proyecto SQLite al reiniciar. Este primer smoke usa adaptadores simulados.
+
+### Bundle de contrato v4
+
 En una MacBook Air M1 con 8 GB, el paquete arm64 de contrato v4 pasó el diagnóstico `dev-mac`, el arranque y cierre del servidor incluido y la reapertura de un proyecto desde SQLite. El arranque por defecto informó Ollama, `say`, Brave y ffmpeg. El binario dentro del bundle completó un recorrido MCP stdio con 24 herramientas y 20 momentos en el perfil fake.
 
 La prueba `--render` produjo ocho escenas y un MP4 H.264/AAC de 1080×1920 y 30.366667 s. Los WAV sumaron 30.370250 s. El verificador confirmó duración dentro de un fotograma, cero intervalos negros y subtítulos en tres muestras. Este render usa guion y voz simulados. El ensayo con Ollama y voz real se ejecutó desde la CLI y conserva sus [resultados de medios](../../docs/15-verificacion-medios.md).
