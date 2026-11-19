@@ -10,7 +10,7 @@ use crate::core::{Ctx, Inner, Outcome};
 use crate::llm::{Generation, system_prompt};
 use crate::stages::{issue, validation};
 use crate::tags;
-use ferimenty_domain::logic::hash::{png_is_stale, scene_input_hash};
+use ferimenty_domain::logic::hash::{scene_input_hash, scene_png_is_stale};
 use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
     Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneDirection,
@@ -48,6 +48,7 @@ pub(crate) fn tokens_for(style: &StyleConfig) -> Result<StyleTokens, FerimentyEr
 
 struct Work {
     idx: usize,
+    after: bool,
     spec: Option<SceneSpec>,
     direction: Option<SceneDirection>,
     attempts: u32,
@@ -63,9 +64,10 @@ struct Work {
 }
 
 impl Work {
-    fn new(idx: usize) -> Self {
+    fn new(idx: usize, after: bool) -> Self {
         Self {
             idx,
+            after,
             spec: None,
             direction: None,
             attempts: 0,
@@ -77,6 +79,46 @@ impl Work {
             need_llm: false,
             need_capture: false,
         }
+    }
+
+    fn scene_slot<'a>(&self, beat: &'a mut Beat) -> &'a mut Option<SceneState> {
+        if self.after {
+            &mut beat
+                .visual_split
+                .as_mut()
+                .expect("segundo plano asignado")
+                .scene_after
+        } else {
+            &mut beat.escena
+        }
+    }
+
+    fn shot_id(&self, beat: &Beat) -> String {
+        let id = beat.id.scene_id();
+        if self.after {
+            format!("{id}-after")
+        } else {
+            id
+        }
+    }
+
+    fn shot_beat(&self, original: &Beat) -> Beat {
+        let mut beat = original.clone();
+        if let Some((split, cut)) = original.active_split() {
+            let mut words = original.texto_narracion.split_whitespace();
+            let selected: Vec<_> = if self.after {
+                beat.concepto.clone_from(&split.after);
+                beat.duracion_estimada_seg =
+                    original.audio.as_ref().unwrap().duracion_real_seg - cut;
+                words.skip(split.after_word).collect()
+            } else {
+                beat.concepto.clone_from(&split.before);
+                beat.duracion_estimada_seg = cut;
+                words.by_ref().take(split.after_word).collect()
+            };
+            beat.texto_narracion = selected.join(" ");
+        }
+        beat
     }
 }
 
@@ -316,7 +358,8 @@ pub(crate) fn normalize_identity(v: &mut Value, b: &Beat, style: &StyleConfig) {
 
 fn do_fallback(inner: &Inner, w: &mut Work, b: &Beat, style: &StyleConfig) {
     let _ = inner;
-    let spec = fallback_spec(b, style);
+    let mut spec = fallback_spec(b, style);
+    spec.scene_id = w.shot_id(b);
     w.report = validate_spec(&json!(spec), style);
     w.spec = Some(spec);
     w.direction = None;
@@ -333,7 +376,7 @@ async fn author(
     w: &mut Work,
 ) -> Result<(), FerimentyError> {
     let inner = &ctx.inner;
-    let beat = p.beats[w.idx].clone();
+    let beat = w.shot_beat(&p.beats[w.idx]);
     let style = &p.ajustes.estilo;
     let (sys_a, sys_f) = (system_prompt("autor_escena"), system_prompt("corrector"));
     let allow_legacy = inner.d.llm.describe().adapter == "fake";
@@ -395,6 +438,7 @@ async fn author(
         };
         w.direction = direction.or(w.direction.take());
         normalize_identity(&mut v, &beat, style);
+        v["scene_id"] = json!(w.shot_id(&beat));
         match check_spec(&v, style) {
             Ok((spec, report)) => {
                 let template = AssetCatalog::embedded().template(spec.template);
@@ -487,28 +531,37 @@ pub(crate) async fn run(
     match &only {
         None => {
             for (i, b) in p.beats.iter().enumerate() {
-                let mut w = Work::new(i);
-                match &b.escena {
-                    Some(sc)
-                        if sc.png.is_some() && !png_is_stale(b, &p.ajustes, COMPILER_VERSION) =>
-                    {
-                        skipped += 1;
-                        continue; // ya hecha (reanudación)
+                let second = b.active_split();
+                let slots = std::iter::once((false, b.escena.as_ref()))
+                    .chain(second.map(|(split, _)| (true, split.scene_after.as_ref())));
+                for (after, scene) in slots {
+                    let mut w = Work::new(i, after);
+                    match scene {
+                        Some(sc)
+                            if sc.png.is_some()
+                                && !scene_png_is_stale(sc, &p.ajustes, COMPILER_VERSION) =>
+                        {
+                            skipped += 1;
+                            continue;
+                        }
+                        Some(sc)
+                            if !matches!(
+                                sc.estado,
+                                SceneStatus::Pendiente | SceneStatus::Fallida
+                            ) =>
+                        {
+                            w.spec = Some(sc.spec.clone());
+                            w.direction = sc.direction.clone();
+                            w.origin = sc.origen;
+                            w.attempts = sc.intentos;
+                            w.fallback = sc.estado == SceneStatus::Respaldo;
+                            w.report = sc.informe.clone().unwrap_or_default();
+                            w.need_capture = true;
+                        }
+                        _ => w.need_llm = true,
                     }
-                    Some(sc)
-                        if !matches!(sc.estado, SceneStatus::Pendiente | SceneStatus::Fallida) =>
-                    {
-                        w.spec = Some(sc.spec.clone());
-                        w.direction = sc.direction.clone();
-                        w.origin = sc.origen;
-                        w.attempts = sc.intentos;
-                        w.fallback = sc.estado == SceneStatus::Respaldo;
-                        w.report = sc.informe.clone().unwrap_or_default();
-                        w.need_capture = true;
-                    }
-                    _ => w.need_llm = true,
+                    works.push(w);
                 }
-                works.push(w);
             }
         }
         Some((id, mode)) => {
@@ -517,7 +570,7 @@ pub(crate) async fn run(
                 .iter()
                 .position(|b| &b.id == id)
                 .ok_or_else(|| FerimentyError::NotFound(format!("beat {id}")))?;
-            let mut w = Work::new(i);
+            let mut w = Work::new(i, false);
             match mode {
                 RegenMode::Llm => w.need_llm = true,
                 RegenMode::Template => do_fallback(inner, &mut w, &p.beats[i], &style),
@@ -640,13 +693,14 @@ async fn llm_loop(
         author(ctx, p, tokens, w).await?;
         // Se guarda la spec ya aceptada: si se cancela, no se pierde.
         let spec = w.spec.clone().expect("author deja una spec");
-        let prev_png = p.beats[w.idx].escena.as_ref().and_then(|s| s.png.clone());
+        let slot = w.scene_slot(&mut p.beats[w.idx]);
+        let prev_png = slot.as_ref().and_then(|s| s.png.clone());
         let estado = if w.fallback {
             SceneStatus::Respaldo
         } else {
             SceneStatus::Valida
         };
-        p.beats[w.idx].escena = Some(scene_state(
+        *slot = Some(scene_state(
             w,
             &spec,
             prev_png,
@@ -760,7 +814,8 @@ async fn capture_phase(
             sha256: cap.sha256,
             input_hash: scene_input_hash(&sh, &p.ajustes, COMPILER_VERSION),
         };
-        p.beats[w.idx].escena = Some(scene_state(w, &spec, Some(png), estado, Some(report)));
+        *w.scene_slot(&mut p.beats[w.idx]) =
+            Some(scene_state(w, &spec, Some(png), estado, Some(report)));
         w.need_capture = false;
         if let Err(e) = inner.save(p).await {
             out = Err(e);

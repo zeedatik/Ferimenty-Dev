@@ -22,14 +22,18 @@ pub struct ClipJob<'a> {
     pub canvas: (u32, u32),
     pub fx: &'a ClipFx,
     pub out: &'a Path,
+    pub second: Option<SecondClipJob<'a>>,
+}
+
+pub struct SecondClipJob<'a> {
+    pub png: &'a Path,
+    pub cut_frame: u32,
+    pub fx: ClipFx,
 }
 
 /// Cadena `-vf` de un clip: encuadre al lienzo, cámara (zoompan sobre master 2x) y transición.
-fn clip_vf(job: &ClipJob) -> String {
-    let (w, h) = job.canvas;
-    let fps = job.fps;
-    let frames = job.frames.max(1);
-    let fx = job.fx;
+fn clip_vf((w, h): (u32, u32), fps: u32, frames: u32, fx: &ClipFx) -> String {
+    let frames = frames.max(1);
     let a = (usize::from(fx.amount.clamp(1, 3))) - 1;
     let (fx_, fy_) = fx.focus;
     let mut chain: Vec<String> = vec![];
@@ -113,8 +117,39 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
         .to_vec();
     a.extend(["-loop", "1", "-framerate"].map(s));
     a.push(job.fps.to_string());
-    a.extend([s("-i"), p(job.png), s("-i"), p(job.wav)]);
-    a.extend([s("-vf"), clip_vf(job)]);
+    a.extend([s("-i"), p(job.png)]);
+    if let Some(shot) = &job.second
+        && shot.cut_frame > 0
+        && shot.cut_frame < job.frames
+    {
+        a.extend([
+            s("-loop"),
+            s("1"),
+            s("-framerate"),
+            job.fps.to_string(),
+            s("-i"),
+            p(shot.png),
+        ]);
+        a.extend([s("-i"), p(job.wav)]);
+        let rest = job.frames - shot.cut_frame;
+        let first_filter = clip_vf(job.canvas, job.fps, shot.cut_frame, job.fx);
+        let second_filter = clip_vf(job.canvas, job.fps, rest, &shot.fx);
+        let graph = format!(
+            "[0:v]{first_filter},trim=end_frame={},setpts=PTS-STARTPTS[a];[1:v]{second_filter},trim=end_frame={rest},setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[v]",
+            shot.cut_frame
+        );
+        a.extend([
+            s("-filter_complex"),
+            graph,
+            s("-map"),
+            s("[v]"),
+            s("-map"),
+            s("2:a:0"),
+        ]);
+    } else {
+        a.extend([s("-i"), p(job.wav)]);
+        a.extend([s("-vf"), clip_vf(job.canvas, job.fps, job.frames, job.fx)]);
+    }
     a.extend(["-af", "aresample=48000,apad"].map(s));
     a.extend([s("-t"), format!("{dur:.6}"), s("-r"), job.fps.to_string()]);
     a.extend(
@@ -275,6 +310,7 @@ mod tests {
             canvas: (1080, 1920),
             fx,
             out,
+            second: None,
         }
     }
 
@@ -345,7 +381,8 @@ fade=t=in:st=0:d=0.150,format=yuv420p"
                     transition: t,
                     focus: (0.3, 0.6),
                 };
-                let vf = clip_vf(&job(&png, &wav, &out, &fx));
+                let clip = job(&png, &wav, &out, &fx);
+                let vf = clip_vf(clip.canvas, clip.fps, clip.frames, clip.fx);
                 assert!(vf.ends_with("format=yuv420p"));
                 assert_eq!(vf.contains("zoompan"), m != None, "{m:?}");
             }

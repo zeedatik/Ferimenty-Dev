@@ -62,6 +62,44 @@ pub struct Beat {
     pub duracion_estimada_seg: f32,
     pub audio: Option<AudioArtifact>,
     pub escena: Option<SceneState>,
+    /// Segundo plano opcional dentro del mismo audio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual_split: Option<VisualSplit>,
+}
+
+/// Se corta después de la palabra indicada (posición desde 1).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct VisualSplit {
+    pub after_word: usize,
+    pub before: String,
+    pub after: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene_after: Option<SceneState>,
+}
+
+/// Tiempo mínimo en segundos a cada lado para que se lea un segundo plano.
+pub const MIN_SHOT_SECONDS: f32 = 1.5;
+
+impl Beat {
+    pub fn active_split(&self) -> Option<(&VisualSplit, f32)> {
+        Some((self.visual_split.as_ref()?, self.visual_cut_sec()?))
+    }
+
+    pub fn visual_cut_sec(&self) -> Option<f32> {
+        let split = self.visual_split.as_ref()?;
+        let audio = self.audio.as_ref()?;
+        if audio.palabras.len() != self.texto_narracion.split_whitespace().count() {
+            return None;
+        }
+        let idx = split.after_word.checked_sub(1)?;
+        let left = audio.palabras.get(idx)?.fin_seg;
+        let right = audio.palabras.get(split.after_word)?.inicio_seg;
+        let cut = (left + right) / 2.0;
+        (left <= right
+            && cut >= MIN_SHOT_SECONDS
+            && audio.duracion_real_seg - cut >= MIN_SHOT_SECONDS)
+            .then_some(cut)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

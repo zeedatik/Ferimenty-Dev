@@ -2,7 +2,7 @@
 
 use crate::core::App;
 use crate::stages::scenes::tokens_for;
-use crate::stages::{issue, validation};
+use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
 use ferimenty_domain::logic::validate::validate_settings;
 use ferimenty_domain::{
@@ -100,6 +100,11 @@ impl ProjectService for App {
             p.duracion_objetivo_seg = d;
         }
         if let Some(a) = patch.ajustes {
+            if a.nodos_objetivo < p.ajustes.nodos_objetivo
+                && (a.nodos_objetivo as usize) < p.planned_image_count()
+            {
+                return Err(validation(vec![image_budget_issue(a.nodos_objetivo)]));
+            }
             p.ajustes = a;
         }
         check(&p)?;

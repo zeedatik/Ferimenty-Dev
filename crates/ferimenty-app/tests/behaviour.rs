@@ -121,6 +121,108 @@ async fn scenes_use_the_approved_version_and_only_the_cast_for_each_beat() {
 }
 
 #[tokio::test]
+async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
+    let script = FakeLlm::valid_content(&llm_req(LlmRole::ScriptWriter, ""));
+    let writer = serde_json::json!({
+        "text":script,
+        "story_memory": {
+            "setting":{"place":"Sendero","era":"Actual","backdrop":"Pinos"},
+            "cast":[{"name":"Cuerpo","symbol_id":"cuerpo","anchor":"Guía con gorra verde","accessories":[]}],
+            "style":{"preset":"simple-eficaz","palette":["teal"]}
+        }
+    }).to_string();
+    let segmentation = |count| {
+        let mut value: serde_json::Value = serde_json::from_str(&FakeLlm::valid_content(&llm_req(
+            LlmRole::Segmenter,
+            &format!("nodos_objetivo: {count}\nGUION:\n{script}"),
+        )))
+        .unwrap();
+        value["nodos"][0]["texto_narracion"] = serde_json::json!(
+            "La guía sujeta la brújula quieta y enciende su aguja junto al sendero."
+        );
+        value["nodos"][0]["personajes_presentes"] = serde_json::json!(["cuerpo"]);
+        value["nodos"][0]["visual_split"] = serde_json::json!({
+            "after_word": 6,
+            "before": "La brújula permanece apagada",
+            "after": "La aguja se enciende y gira"
+        });
+        Reply::Text(value.to_string())
+    };
+    for count in [7, 8, 9] {
+        let llm = FakeLlm::scripted(vec![
+            Reply::Text(writer.clone()),
+            Reply::Valid,
+            segmentation(count),
+        ]);
+        let h = harness(Opts {
+            llm,
+            ..Opts::default()
+        });
+        let id = new_project(&h.app, 8).await;
+        advance_to(&h.app, &id, PipelineState::AudioListo).await;
+        let voiced = h.app.get(&id).await.unwrap();
+        assert_eq!(voiced.beats.len(), count.min(8));
+        if count == 9 {
+            let calls = h.llm_unloads.0.inner.calls();
+            let segments: Vec<_> = calls
+                .iter()
+                .filter(|call| call.role == LlmRole::Segmenter)
+                .collect();
+            assert_eq!(segments.len(), 2);
+            assert!(segments[1].user.contains("9 beats; se piden de 6 a 8"));
+        }
+        assert_eq!(voiced.beats[0].visual_cut_sec().is_some(), count == 7);
+        let audio = voiced.beats[0].audio.clone().unwrap();
+        run_stage_ok(&h.app, &id, Stage::Scenes).await;
+        let illustrated = h.app.get(&id).await.unwrap();
+        assert_eq!(h.alive.captures.load(Ordering::SeqCst), 8);
+        assert_eq!(illustrated.beats[0].audio.as_ref(), Some(&audio));
+        let beat = &illustrated.beats[0];
+        assert_eq!(illustrated.planned_image_count(), 8);
+        if count == 7 {
+            let extra = beat
+                .visual_split
+                .as_ref()
+                .unwrap()
+                .scene_after
+                .as_ref()
+                .unwrap();
+            let extra_png = extra.png.as_ref().unwrap();
+            assert_eq!(extra_png.ruta, "png/s01-after.png");
+            let calls = h.llm_unloads.0.inner.calls();
+            let shots: Vec<_> = calls
+                .iter()
+                .filter(|c| c.role == LlmRole::SceneAuthor && c.user.starts_with("beat_id: b01"))
+                .collect();
+            assert_eq!(shots.len(), 2);
+            assert!(
+                shots
+                    .iter()
+                    .all(|shot| shot.user.contains("Guía con gorra verde"))
+            );
+            assert!(shots[0].user.contains("La brújula permanece apagada"));
+            assert!(shots[1].user.contains("La aguja se enciende y gira"));
+            let job = h
+                .app
+                .regenerate_scene(&id, &beat.id, RegenMode::Llm)
+                .await
+                .unwrap();
+            assert_eq!(
+                h.app.wait_job(&job).await.unwrap().status,
+                JobStatus::Succeeded
+            );
+            assert_eq!(h.alive.captures.load(Ordering::SeqCst), 9);
+            let after = h.app.get(&id).await.unwrap();
+            assert_eq!(after.beats[0].audio.as_ref(), Some(&audio));
+            assert_eq!(after.beats[0].visual_split, beat.visual_split);
+        } else {
+            assert!(beat.visual_split.is_none());
+        }
+        run_stage_ok(&h.app, &id, Stage::Assemble).await;
+    }
+}
+
+#[tokio::test]
 async fn project_mode_limits_thinking_to_writer_and_critic() {
     let h = harness(Opts::default());
     let fast = new_project(&h.app, 8).await;
@@ -369,6 +471,19 @@ async fn beat_crud_reorder_and_validation() {
         .map(|b| b.id.clone())
         .collect();
     assert_eq!(ids.len(), 8);
+    let mut settings = h.app.get(&id).await.unwrap().ajustes;
+    settings.nodos_objetivo = 9;
+    h.app
+        .update(
+            &id,
+            ProjectPatch {
+                ajustes: Some(settings),
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
 
     let new = h
         .app

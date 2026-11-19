@@ -12,7 +12,7 @@ pub struct RunOptions {
     pub seconds: f32,
     pub force_approve: bool,
     pub script_mode: ScriptMode,
-    /// Nodos objetivo; `None` = según la duración (~1 por cada 3 s, mínimo 8).
+    /// Máximo de imágenes; `None` = según la duración (~1 por cada 3 s, mínimo 8).
     pub nodes: Option<u32>,
 }
 

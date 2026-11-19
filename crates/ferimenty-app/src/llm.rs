@@ -10,7 +10,7 @@ use ferimenty_domain::logic::timeline::{count_words, estimate_duration_seg};
 use ferimenty_domain::logic::validate::validate_segmentation;
 use ferimenty_domain::{
     Beat, BeatId, BeatType, CancelToken, CastAnchor, Character, CriticFeedback, Emotion,
-    FerimentyError, Phase, Project, Stage, StoryMemory,
+    FerimentyError, MIN_SHOT_SECONDS, Phase, Project, Stage, StoryMemory, VisualSplit,
 };
 use ferimenty_playbook::{AssetCatalog, StyleTokens, asset_str};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmRole, Thinking};
@@ -222,6 +222,32 @@ macro_rules! parse_enum {
     };
 }
 
+fn parse_visual_split(raw: Option<&serde_json::Value>, narration: &str) -> Option<VisualSplit> {
+    let raw = raw?.as_object()?;
+    if raw.len() != 3 {
+        return None;
+    }
+    let after_word = usize::try_from(raw.get("after_word")?.as_u64()?).ok()?;
+    let before = raw.get("before")?.as_str()?.trim();
+    let after = raw.get("after")?.as_str()?.trim();
+    let min_words =
+        (MIN_SHOT_SECONDS * ferimenty_domain::logic::timeline::WORDS_PER_SECOND).ceil() as usize;
+    if after_word < min_words
+        || count_words(narration).checked_sub(after_word)? < min_words
+        || !short_text(before, 160)
+        || !short_text(after, 160)
+        || before.to_lowercase() == after.to_lowercase()
+    {
+        return None;
+    }
+    Some(VisualSplit {
+        after_word,
+        before: before.into(),
+        after: after.into(),
+        scene_after: None,
+    })
+}
+
 pub(crate) fn parse_segmentation(
     content: &str,
     nodos_objetivo: u32,
@@ -278,6 +304,7 @@ pub(crate) fn parse_segmentation(
             .filter(|x| names.contains(x))
             .take(2)
             .collect();
+        let visual_split = parse_visual_split(n.get("visual_split"), &texto);
         beats.push(Beat {
             id: BeatId::from_counter(i as u32 + 1),
             duracion_estimada_seg: estimate_duration_seg(&texto),
@@ -289,7 +316,18 @@ pub(crate) fn parse_segmentation(
             personajes_presentes: presentes,
             audio: None,
             escena: None,
+            visual_split,
         });
+    }
+    let mut spare = (nodos_objetivo as usize).saturating_sub(beats.len());
+    for beat in &mut beats {
+        if beat.visual_split.is_some() {
+            if spare == 0 {
+                beat.visual_split = None;
+            } else {
+                spare -= 1;
+            }
+        }
     }
     let report = validate_segmentation(&beats, nodos_objetivo, script, &names);
     if !report.ok {

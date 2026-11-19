@@ -135,9 +135,16 @@ pub fn reopen_from(p: &mut Project, stage: Stage) -> Vec<StaleMark> {
                 a.input_hash.clear();
                 marks.push(mark(Stage::Voice, Some(&id), "audio"));
             }
-            if touch_png && let Some(png) = b.escena.as_mut().and_then(|e| e.png.as_mut()) {
-                png.input_hash.clear();
-                marks.push(mark(Stage::Scenes, Some(&id), "png"));
+            if touch_png {
+                let scenes = b.escena.iter_mut().chain(
+                    b.visual_split
+                        .as_mut()
+                        .and_then(|split| split.scene_after.as_mut()),
+                );
+                for png in scenes.filter_map(|scene| scene.png.as_mut()) {
+                    png.input_hash.clear();
+                    marks.push(mark(Stage::Scenes, Some(&id), "png"));
+                }
             }
         }
         if rank(p.estado) >= rank(ImagenesListas) {
@@ -162,6 +169,11 @@ pub fn invalidate_for_narration_edit(p: &mut Project, beat_id: &str) -> Vec<Stal
             a.input_hash.clear();
             marks.push(mark(Stage::Voice, Some(beat_id), "audio"));
         }
+        if b.visual_split.take().is_some()
+            && let Some(scene) = b.escena.as_mut()
+        {
+            scene.estado = crate::SceneStatus::Pendiente;
+        }
         if let Some(png) = b.escena.as_mut().and_then(|e| e.png.as_mut()) {
             png.input_hash.clear();
             marks.push(mark(Stage::Scenes, Some(beat_id), "png"));
@@ -173,11 +185,16 @@ pub fn invalidate_for_narration_edit(p: &mut Project, beat_id: &str) -> Vec<Stal
 /// Edición de la spec de un beat: solo el PNG queda obsoleto.
 pub fn invalidate_for_spec_edit(p: &mut Project, beat_id: &str) -> Vec<StaleMark> {
     let mut marks = Vec::new();
-    if let Some(b) = p.beats.iter_mut().find(|b| b.id.as_str() == beat_id)
-        && let Some(png) = b.escena.as_mut().and_then(|e| e.png.as_mut())
-    {
-        png.input_hash.clear();
-        marks.push(mark(Stage::Scenes, Some(beat_id), "png"));
+    if let Some(b) = p.beats.iter_mut().find(|b| b.id.as_str() == beat_id) {
+        let scenes = b.escena.iter_mut().chain(
+            b.visual_split
+                .as_mut()
+                .and_then(|split| split.scene_after.as_mut()),
+        );
+        for png in scenes.filter_map(|scene| scene.png.as_mut()) {
+            png.input_hash.clear();
+            marks.push(mark(Stage::Scenes, Some(beat_id), "png"));
+        }
     }
     marks
 }

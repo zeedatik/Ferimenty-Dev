@@ -132,6 +132,7 @@ impl RuleSegmenter {
                     personajes_presentes: presentes,
                     audio: None,
                     escena: None,
+                    visual_split: None,
                 }
             })
             .collect();

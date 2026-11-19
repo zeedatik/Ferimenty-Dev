@@ -3,7 +3,7 @@
 
 use crate::core::{App, Plan};
 use crate::stages::scenes::{check_spec, precheck_apply, tokens_for};
-use crate::stages::{issue, validation};
+use crate::stages::{image_budget_issue, issue, validation};
 use crate::tags;
 use async_trait::async_trait;
 use ferimenty_domain::logic::hash::{png_is_stale, scene_input_hash};
@@ -69,6 +69,9 @@ pub(crate) fn scenes_ready(p: &Project) -> bool {
     !p.beats.is_empty()
         && p.beats.iter().all(|b| {
             b.escena.as_ref().is_some_and(|e| e.png.is_some())
+                && b.active_split().is_none_or(|(split, _)| {
+                    split.scene_after.as_ref().is_some_and(|s| s.png.is_some())
+                })
                 && !png_is_stale(b, &p.ajustes, COMPILER_VERSION)
         })
 }
@@ -523,6 +526,11 @@ impl SceneEditService for App {
     ) -> Result<BeatId, FerimentyError> {
         self.edit(id, move |p| {
             need_beats(p)?;
+            if p.planned_image_count() >= p.ajustes.nodos_objetivo as usize {
+                return Err(validation(vec![image_budget_issue(
+                    p.ajustes.nodos_objetivo,
+                )]));
+            }
             let at = match &after {
                 Some(a) => pos(p, a)? + 1,
                 None => p.beats.len(),
@@ -542,6 +550,7 @@ impl SceneEditService for App {
                     personajes_presentes: input.personajes_presentes,
                     audio: None,
                     escena: None,
+                    visual_split: None,
                 },
             );
             if p.personajes.is_empty() {

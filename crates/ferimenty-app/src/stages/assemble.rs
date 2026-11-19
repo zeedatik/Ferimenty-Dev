@@ -81,6 +81,20 @@ async fn source_inputs(ctx: &Ctx, p: &Project) -> Result<Vec<rp::BeatInput>, Fer
                 }
             }
         }
+        if let Some((split, _)) = b.active_split()
+            && split
+                .scene_after
+                .as_ref()
+                .and_then(|s| s.png.as_ref())
+                .is_none()
+        {
+            problems.push(issue(
+                "missing_scene",
+                &path,
+                format!("{} no tiene PNG para el segundo plano", b.id),
+                Some("ejecuta la etapa scenes"),
+            ));
+        }
     }
     if !problems.is_empty() {
         return Err(validation(problems));
@@ -93,6 +107,22 @@ async fn source_inputs(ctx: &Ctx, p: &Project) -> Result<Vec<rp::BeatInput>, Fer
             b.escena.as_ref().expect("validado"),
         );
         let png = sc.png.as_ref().expect("validado");
+        let second = if let Some((split, cut_sec)) = b.active_split() {
+            let shot = split.scene_after.as_ref().expect("validado");
+            let png = shot.png.as_ref().expect("validado");
+            Some(rp::SecondImage {
+                png: inner.path(&p.id, &png.ruta).await?,
+                png_sha256: png.sha256.clone(),
+                cut_sec,
+                fx: rp::ClipFx::from_scene(
+                    &shot.spec.camera,
+                    ferimenty_domain::TransitionKind::Cut,
+                    shot.spec.framing.as_ref(),
+                ),
+            })
+        } else {
+            None
+        };
         inputs.push(rp::BeatInput {
             beat_id: b.id.to_string(),
             png: inner.path(&p.id, &png.ruta).await?,
@@ -101,6 +131,7 @@ async fn source_inputs(ctx: &Ctx, p: &Project) -> Result<Vec<rp::BeatInput>, Fer
             wav_sha256: audio.sha256.clone(),
             audio_duration_s: audio.duracion_real_seg,
             words: audio.palabras.clone(),
+            second,
             fx: rp::ClipFx::from_scene(
                 &sc.spec.camera,
                 sc.spec.transition_in.kind,

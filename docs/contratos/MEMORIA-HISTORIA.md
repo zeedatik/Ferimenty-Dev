@@ -42,6 +42,6 @@ cargo test -p ferimenty-app --test behaviour scenes_use_the_approved_version_and
 scripts/e2e.sh --profile fake
 ```
 
-La prueba del adaptador entrega primero una narración sin memoria, espera el reintento con diagnóstico y verifica que SQLite conserva una única versión válida. El recorrido fake aprueba una versión anterior a otro borrador y comprueba que el autor recibe solo el lugar y el reparto pertinentes de esa versión. También verifica la persistencia de la dirección de escena. La asignación de dos imágenes para un beat y los cortes dentro de su audio pertenecen al siguiente cambio.
+La prueba del adaptador entrega primero una narración sin memoria, espera el reintento con diagnóstico y verifica que SQLite conserva una única versión válida. El recorrido fake aprueba una versión anterior a otro borrador y comprueba que el autor recibe solo el lugar y el reparto pertinentes de esa versión. También verifica la persistencia de la dirección de escena. La asignación de dos imágenes para un beat y los cortes dentro de su audio se describen en el [contrato v6](CAMBIO-6.md).
 
 Sobre el contrato v5 se verificaron Clippy estricto, 25 pruebas del servicio, 2 de Ollama simulado y N8 fake (20 beats, mismo guion, estado y tamaño de MP4 por HTTP y MCP). Una comprobación MCP stdio con un SQLite temporal que contenía dos versiones verificó la memoria de la versión aprobada, la ausencia de memoria del borrador y el filtro de reparto del recurso de beats. La calidad del guion y las escenas con el nuevo envoltorio sigue pendiente de una corrida con el modelo real.

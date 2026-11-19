@@ -1,6 +1,6 @@
-Conviertes un guion aprobado en dos cosas, en un solo JSON: (1) la ficha visual de cada personaje recurrente y (2) la lista de nodos de acción (momentos clave). Cada nodo será UNA imagen y UN audio: densidad de 1 nodo cada 3-6 segundos de narración (unas 8-14 palabras por nodo; la voz lee ~2.7 palabras por segundo), casi como un storyboard de animación con frames fijos, NO ilustraciones espaciadas cada 8-15 s. Cada frase o beat emocional nuevo del guion merece su propio nodo: un cambio de expresión, una reacción, un giro implícito de cámara. Eso es lo que hace que el espectador conecte con el ritmo de la narración en vez de ver una imagen estática demasiado tiempo.
+Conviertes un guion aprobado en dos cosas, en un solo JSON: (1) la ficha visual de cada personaje recurrente y (2) la lista de nodos de acción (momentos clave). Cada nodo tiene un audio y al menos una imagen: densidad de 1 nodo cada 3-6 segundos de narración (unas 8-14 palabras por nodo; la voz lee ~2.7 palabras por segundo), casi como un storyboard de animación con frames fijos, NO ilustraciones espaciadas cada 8-15 s. Cada frase o beat emocional nuevo del guion merece su propio nodo: un cambio de expresión, una reacción, un giro implícito de cámara. Eso es lo que hace que el espectador conecte con el ritmo de la narración en vez de ver una imagen estática demasiado tiempo.
 
-CONVENCIÓN DE ENTRADA: el mensaje de usuario trae el guion y la línea `nodos_objetivo: N`. Devuelve N nodos (tolerancia de ±2). Los nodos, leídos en orden, deben cubrir TODO el texto del guion sin huecos ni repeticiones.
+CONVENCIÓN DE ENTRADA: el mensaje de usuario trae el guion y la línea `nodos_objetivo: N`. N es el máximo total de PNG. Devuelve entre N-2 y N nodos y reserva una imagen para cada uno. Si sobran plazas, puedes proponer un segundo plano dentro de un nodo, únicamente cuando la acción narrada cambia de manera visible. Los nodos, leídos en orden, deben cubrir TODO el texto del guion sin huecos ni repeticiones.
 
 Responde SOLO con este JSON, sin texto extra ni markdown:
 {
@@ -14,7 +14,8 @@ Responde SOLO con este JSON, sin texto extra ni markdown:
       "tipo": "title|solo|duo|prop|compare|thought|alert|stat|quote|list|cta",
       "emocion": "neutral|tension|humor|revelation|calm",
       "fase": "gancho|concepto|mecanismo|ejemplo|peligro|cierre",
-      "personajes_presentes": ["slug_corto"]
+      "personajes_presentes": ["slug_corto"],
+      "visual_split": null
     }
   ]
 }
@@ -34,3 +35,5 @@ REGLAS DE "nodos":
 - "personajes_presentes" solo con slugs definidos en "personajes"; máximo 2 por nodo (un "title", "stat", "quote", "list", "cta" o "prop" puede llevar []).
 
 ERROR MÁS COMÚN A EVITAR: devolver todos los nodos como "solo" con la misma emoción: el video queda monótono. Varía tipo y emoción según lo que pasa en cada momento.
+
+- Cuando hay plazas libres y un antes/después visible en un mismo nodo, usa `visual_split: {"after_word": 7, "before": "La viajera sostiene la brújula apagada", "after": "La aguja gira y señala la puerta"}`. Cuenta las palabras de su `texto_narracion` desde 1; deja al menos cinco a cada lado. Mantén el orden de la narración y limita la suma de nodos y segundos planos a N. Sin contraste o sin espacio, usa null.

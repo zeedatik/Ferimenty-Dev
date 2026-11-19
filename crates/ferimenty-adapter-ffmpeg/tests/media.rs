@@ -1,9 +1,9 @@
 //! Pruebas con ffmpeg real: `FERIMENTY_IT_MEDIA=1 cargo test -p ferimenty-adapter-ffmpeg -- --ignored`.
 
 use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
-use ferimenty_domain::{AlignedWord, Aspect, CameraMove, CancelToken, TransitionKind};
+use ferimenty_domain::{AlignedWord, Aspect, CameraMove, CancelToken, FrameSize, TransitionKind};
 use ferimenty_ports::{AssembleRequest, ProgressSink, VideoAssembler};
-use ferimenty_render_plan::{BeatInput, CaptionStyle, ClipFx, PlanInput, build_plan};
+use ferimenty_render_plan::{BeatInput, CaptionStyle, ClipFx, PlanInput, SecondImage, build_plan};
 use ferimenty_testkit::conformance::{assembler as suite, block_on};
 use std::path::Path;
 use std::process::Command;
@@ -123,6 +123,7 @@ fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: Cli
             })
             .collect(),
         fx,
+        second: None,
     }
 }
 
@@ -170,6 +171,111 @@ fn input(a: &FfmpegAssembler, dir: &Path, parts: u32, subs: bool) -> (PlanInput,
         },
         durs.iter().sum(),
     )
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn second_png_changes_the_visible_frame_and_preserves_the_audio_in_all_ratios() {
+    if !enabled() {
+        return;
+    }
+    block_on(async {
+        let assembler = asm();
+        let dir = tempfile::tempdir().unwrap();
+        let source = || {
+            beat(
+                &assembler,
+                dir.path(),
+                0,
+                4.0,
+                "uno dos tres cuatro cinco seis siete ocho",
+                ClipFx::default(),
+            )
+        };
+        let alternate = beat(
+            &assembler,
+            dir.path(),
+            1,
+            4.0,
+            "uno dos tres cuatro",
+            ClipFx::default(),
+        );
+        let audio_hash = |path: &Path| {
+            ff(
+                &assembler,
+                &[
+                    "-i",
+                    path.to_str().unwrap(),
+                    "-map",
+                    "0:a:0",
+                    "-c:a",
+                    "pcm_s16le",
+                    "-f",
+                    "md5",
+                    "-",
+                ],
+            )
+        };
+        let layouts = [
+            (Aspect::Vertical, 288, 512),
+            (Aspect::Horizontal, 512, 288),
+            (Aspect::Square, 256, 256),
+            (Aspect::Portrait, 256, 320),
+        ];
+        for (index, (aspect, ancho, alto)) in layouts.into_iter().enumerate() {
+            let plan = |first| {
+                build_plan(PlanInput {
+                    aspect,
+                    resolution: Some(FrameSize { ancho, alto }),
+                    fps: 24,
+                    beats: vec![first],
+                    incluir_subtitulos: false,
+                    partes_video: 1,
+                    caption_style: CaptionStyle::default(),
+                    ass_path: dir.path().join("caption.ass"),
+                    fonts_dir: None,
+                })
+                .plan
+            };
+            let mut split = source();
+            split.second = Some(SecondImage {
+                cut_sec: 2.0,
+                png: alternate.png.clone(),
+                png_sha256: alternate.png_sha256.clone(),
+                fx: ClipFx::default(),
+            });
+            let split = plan(split);
+            assert_eq!(split.clips.len(), 1);
+            assert_eq!(split.clips[0].second.as_ref().unwrap().cut_frame, 48);
+            let out = dir.path().join(format!("render/{index}-split.mp4"));
+            let baseline = dir.path().join(format!("render/{index}-whole.mp4"));
+            for (plan, path) in [(split, &out), (plan(source()), &baseline)] {
+                assembler
+                    .assemble(
+                        AssembleRequest {
+                            plan,
+                            out_mp4: path.clone(),
+                        },
+                        &Rec::default(),
+                        &CancelToken::new(),
+                    )
+                    .await
+                    .unwrap();
+            }
+            assert_eq!(audio_hash(&out), audio_hash(&baseline));
+            assert_eq!(
+                frame_md5(&assembler, &out, "1.7"),
+                frame_md5(&assembler, &baseline, "1.7")
+            );
+            assert_ne!(
+                frame_md5(&assembler, &out, "2.2"),
+                frame_md5(&assembler, &baseline, "2.2")
+            );
+            let info = assembler.probe(&out).await.unwrap();
+            assert_eq!((info.width, info.height), (Some(ancho), Some(alto)));
+            assert!((info.duration_s - 4.0).abs() <= 1.0 / 24.0);
+        }
+    });
 }
 
 #[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]

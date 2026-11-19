@@ -350,6 +350,11 @@ impl FfmpegAssembler {
                     canvas,
                     fx: &fx,
                     out: &tmp,
+                    second: c.second.as_ref().map(|shot| rp::SecondClipJob {
+                        png: &shot.png,
+                        cut_frame: shot.cut_frame,
+                        fx: rp::ClipFx::from_shot(shot),
+                    }),
                 });
                 run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
                 tokio::fs::rename(&tmp, &cached).await.map_err(io_err)?;

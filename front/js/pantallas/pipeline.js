@@ -68,7 +68,7 @@ function pintarCabecera() {
   const meta = [
     duracionLarga(proyecto.duracion_objetivo_seg),
     a.estilo.preset + " · " + a.estilo.aspecto,
-    `${a.nodos_objetivo} momentos clave`,
+    `${a.nodos_objetivo} PNG como máximo`,
     "voz " + nombreVoz(a.voz),
     a.modo_guion === "thinking" ? "guion con razonamiento" : "guion rápido",
     "umbral " + String(a.umbral_aprobacion_guion).replace(".", ","),
@@ -299,7 +299,14 @@ function versionesVideo() {
 function pintarResultado() {
   const sec = $("#seccion-resultado");
   const vids = versionesVideo();
-  const conPng = proyecto.beats.filter((b) => b.escena?.png);
+  const conPng = proyecto.beats.flatMap((b) => {
+    const primary = b.escena?.png;
+    const after = b.visual_split?.scene_after?.png;
+    return [
+      ...(primary ? [{ png: primary, file: b.id + ".png", text: b.visual_split?.before || b.texto_narracion }] : []),
+      ...(after ? [{ png: after, file: after.ruta.slice(after.ruta.lastIndexOf("/") + 1), text: b.visual_split.after }] : []),
+    ];
+  });
   sec.hidden = !vids.length && !conPng.length;
   if (sec.hidden) return;
   const cont = $("#resultado");
@@ -323,12 +330,12 @@ function pintarResultado() {
   if (conPng.length) {
     const aspecto = FORMATOS[proyecto.ajustes.estilo.aspecto].vista;
     partes.push(h("div", { class: "pngs" },
-      h("h3", { class: "subhead" }, "Imágenes (PNG)"),
-      h("ul", { class: "png-grid", role: "list" }, conPng.map((b) => {
-        const url = api.mediaUrl(id, "png", b.id + ".png", b.escena.png.sha256.slice(0, 10));
+      h("h3", { class: "subhead" }, `${conPng.length} PNG · ${proyecto.beats.length} momentos clave`),
+      h("ul", { class: "png-grid", role: "list" }, conPng.map(({ png, file, text }) => {
+        const url = api.mediaUrl(id, "png", file, png.sha256.slice(0, 10));
         return h("li", { class: "png" },
-          h("img", { src: url, alt: b.texto_narracion.length > 80 ? b.texto_narracion.slice(0, 77) + "..." : b.texto_narracion, width: b.escena.png.ancho, height: b.escena.png.alto, loading: "lazy", class: aspecto }),
-          h("a", { class: "text-link", href: api.mediaUrl(id, "png", b.id + ".png"), download: b.id + ".png" }, icono("descarga"), h("span", null, `Descargar ${b.id}.png`)));
+          h("img", { src: url, alt: text.length > 80 ? text.slice(0, 77) + "..." : text, width: png.ancho, height: png.alto, loading: "lazy", class: aspecto }),
+          h("a", { class: "text-link", href: api.mediaUrl(id, "png", file), download: file }, icono("descarga"), h("span", null, `Descargar ${file}`)));
       }))));
   }
   reemplazar(cont, partes);

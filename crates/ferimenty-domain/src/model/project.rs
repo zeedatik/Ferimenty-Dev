@@ -47,10 +47,19 @@ pub struct Project {
     pub actualizado_en: DateTime<Utc>,
 }
 
+impl Project {
+    pub fn planned_image_count(&self) -> usize {
+        self.beats
+            .iter()
+            .map(|beat| 1 + usize::from(beat.visual_split.is_some()))
+            .sum()
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct ProjectSettings {
     pub estilo: StyleConfig,
-    /// def. 20 (8..=60)
+    /// Tope de PNG para trabajos nuevos. Predeterminado: 20 (8..=60).
     pub nodos_objetivo: u32,
     /// def. 8.0 (0..=10)
     pub umbral_aprobacion_guion: f32,

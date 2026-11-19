@@ -2,7 +2,7 @@
 //!
 //! SHA-256 con la crate `sha2` (verificado con vectores NIST en `tests/hash.rs`).
 
-use crate::model::{Beat, ProjectSettings};
+use crate::model::{Beat, ProjectSettings, SceneState};
 use serde_json::{Value, json};
 
 /// Prefijos de dominio para que dos hashes de tipos distintos nunca colisionen.
@@ -47,9 +47,18 @@ pub fn audio_is_stale(b: &Beat, s: &ProjectSettings, tts_version: &str) -> bool 
 /// ¿El PNG del beat quedó obsoleto? Sin PNG no hay nada obsoleto (devuelve `false`).
 pub fn png_is_stale(b: &Beat, s: &ProjectSettings, compiler_version: &str) -> bool {
     b.escena
-        .as_ref()
-        .and_then(|e| e.png.as_ref().map(|p| (e, p)))
-        .is_some_and(|(e, p)| p.input_hash != scene_input_hash(&e.spec_hash, s, compiler_version))
+        .iter()
+        .chain(
+            b.active_split()
+                .and_then(|(split, _)| split.scene_after.as_ref()),
+        )
+        .any(|scene| scene_png_is_stale(scene, s, compiler_version))
+}
+
+pub fn scene_png_is_stale(scene: &SceneState, s: &ProjectSettings, compiler_version: &str) -> bool {
+    scene.png.as_ref().is_some_and(|png| {
+        png.input_hash != scene_input_hash(&scene.spec_hash, s, compiler_version)
+    })
 }
 
 /// Hash (hex) del JSON canónico de `v`.

@@ -30,6 +30,15 @@ pub(crate) fn issue(
     }
 }
 
+pub(crate) fn image_budget_issue(max: u32) -> ValidationIssue {
+    issue(
+        "image_budget",
+        "/ajustes/nodos_objetivo",
+        format!("el proyecto tiene un máximo de {max} imágenes"),
+        Some("aumenta el tope de imágenes o libera una plaza antes de añadir otro beat"),
+    )
+}
+
 pub(crate) fn validation(errors: Vec<ValidationIssue>) -> FerimentyError {
     FerimentyError::Validation(ValidationReport {
         ok: false,

@@ -79,4 +79,16 @@ pub struct PlanClip {
     pub focus: Option<(f32, f32)>,
     /// H(png.sha256, wav.sha256, camera): clave de reutilización de clips.
     pub cache_key: String,
+    /// Corte opcional a un segundo PNG dentro del mismo WAV.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second: Option<PlanShot>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct PlanShot {
+    pub png: PathBuf,
+    pub cut_frame: u32,
+    pub camera_move: String,
+    pub camera_amount: u8,
+    pub focus: Option<(f32, f32)>,
 }

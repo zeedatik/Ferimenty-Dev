@@ -3,7 +3,7 @@
 
 use crate::core::{App, Plan};
 use crate::segmenter::default_characters;
-use crate::stages::{issue, validation};
+use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
 use ferimenty_domain::logic::llm_text::strip_sound_annotations;
 use ferimenty_domain::logic::state;
@@ -295,6 +295,9 @@ impl PipelineService for App {
             };
             let texto = strip_sound_annotations(&b.texto_narracion);
             let prev = old.iter().find(|o| o.id == bid);
+            let visual_split = prev
+                .filter(|o| o.texto_narracion == texto)
+                .and_then(|o| o.visual_split.clone());
             built.push(Beat {
                 id: bid,
                 duracion_estimada_seg: estimate_duration_seg(&texto),
@@ -306,10 +309,22 @@ impl PipelineService for App {
                 personajes_presentes: b.personajes_presentes.clone(),
                 audio: prev.and_then(|o| o.audio.clone()),
                 escena: prev.and_then(|o| o.escena.clone()),
+                visual_split,
             });
         }
-        // El cliente decide cuántos beats: sin objetivo fijo (solo ids, cobertura y formato).
-        let report = validate_segmentation(&built, built.len() as u32, &script, &names);
+        // El cliente decide cuántos beats, respetando el tope y preservando los existentes.
+        let mut report = validate_segmentation(&built, built.len() as u32, &script, &names);
+        let count: usize = built
+            .iter()
+            .map(|b| 1 + usize::from(b.visual_split.is_some()))
+            .sum();
+        let added = built.iter().any(|b| !old.iter().any(|o| o.id == b.id));
+        if count > q.ajustes.nodos_objetivo as usize && (added || count > p.planned_image_count()) {
+            report.ok = false;
+            report
+                .errors
+                .push(image_budget_issue(q.ajustes.nodos_objetivo));
+        }
         if !report.ok {
             return Ok(report);
         }

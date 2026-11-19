@@ -179,7 +179,13 @@ fn beats_of(count: usize, words: usize) -> Vec<ferimenty_domain::Beat> {
 #[test]
 fn segmentation_count_tolerance() {
     let script = narr(200, 0);
-    for (n, ok) in [(17, false), (18, true), (20, true), (22, true), (23, false)] {
+    for (n, ok) in [
+        (17, false),
+        (18, true),
+        (20, true),
+        (21, false),
+        (22, false),
+    ] {
         let r = validate_segmentation(&beats_of(n, 200 / n.max(1)), 20, &script, &[]);
         // la cobertura puede fallar por redondeo: aislamos el código de cantidad
         let count_err = r.errors.iter().any(|e| e.code == "beat_count");

@@ -29,6 +29,8 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 - [Memoria de guion y dirección](contratos/MEMORIA-HISTORIA.md). El guionista guarda anclas por versión en SQLite, el autor toma solo el contexto del guion aprobado y MCP expone la lectura aprobada. La generación de PNG conserva SceneSpec y captura Chromium.
 
+- [Dos planos y tope de PNG](contratos/CAMBIO-6.md). Cada beat conserva un WAV y puede sumar un segundo PNG solo para un antes/después alineado y con presupuesto disponible. Las exportaciones usan el mismo corte.
+
 ## Decisiones de producto (2026-11-18)
 
 - Escenas (fase de imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct. Guion: Qwen3-4B instruct, o Qwen3-4B thinking con tope de razonamiento, donde el mismo modelo completa la respuesta con el razonamiento parcial.

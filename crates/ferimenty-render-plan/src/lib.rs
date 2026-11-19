@@ -13,14 +13,14 @@ pub mod probe;
 pub mod timing;
 
 pub use argv::{
-    ClipJob, SubtitleFilter, assemble_argv, clip_argv, concat_list_text, ffprobe_argv,
-    silence_argv, subtitles_filter,
+    ClipJob, SecondClipJob, SubtitleFilter, assemble_argv, clip_argv, concat_list_text,
+    ffprobe_argv, silence_argv, subtitles_filter,
 };
 pub use captions::{
     CaptionGroup, CaptionStyle, build_groups, count_events, generate_ass, group_words, slice_ass,
 };
 pub use fx::ClipFx;
 pub use parts::split_parts;
-pub use plan::{BeatInput, BuiltPlan, PlanInput, build_plan};
+pub use plan::{BeatInput, BuiltPlan, PlanInput, SecondImage, build_plan};
 pub use probe::{count_black_intervals, parse_ffprobe};
 pub use timing::{DEFAULT_FPS, frames_for, snap_frames, timing_warnings};

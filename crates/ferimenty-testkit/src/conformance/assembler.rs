@@ -31,6 +31,7 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
                 transition: "cut".into(),
                 focus: None,
                 cache_key: format!("k{i}"),
+                second: None,
             }
         })
         .collect();

@@ -188,6 +188,7 @@ fn beat(tipo: BeatType, fase: Phase, emocion: Emotion) -> Beat {
         duracion_estimada_seg: 3.7,
         audio: None,
         escena: None,
+        visual_split: None,
     }
 }
 

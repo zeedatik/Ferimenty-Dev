@@ -4,7 +4,7 @@ use crate::captions::{CaptionStyle, build_groups, generate_ass};
 use crate::fx::ClipFx;
 use crate::parts::split_parts;
 use crate::timing::{snap_frames, timing_warnings};
-use ferimenty_domain::{AlignedWord, Aspect, FrameSize, PlanClip, RenderPlan};
+use ferimenty_domain::{AlignedWord, Aspect, FrameSize, PlanClip, PlanShot, RenderPlan};
 use std::path::PathBuf;
 
 #[derive(Clone)]
@@ -17,6 +17,15 @@ pub struct BeatInput {
     pub audio_duration_s: f32,
     /// Palabras alineadas, tiempos locales al beat.
     pub words: Vec<AlignedWord>,
+    pub fx: ClipFx,
+    pub second: Option<SecondImage>,
+}
+
+#[derive(Clone)]
+pub struct SecondImage {
+    pub png: PathBuf,
+    pub png_sha256: String,
+    pub cut_sec: f32,
     pub fx: ClipFx,
 }
 
@@ -62,22 +71,46 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
         .beats
         .iter()
         .zip(&frames)
-        .map(|(b, &f)| PlanClip {
-            beat_id: b.beat_id.clone(),
-            png: b.png.clone(),
-            wav: b.wav.clone(),
-            duration_s: (f64::from(f) / f64::from(fps)) as f32,
-            camera_move: b.fx.camera_move(),
-            camera_amount: b.fx.amount,
-            transition: b.fx.transition_name(),
-            focus: b.fx.focus_field(),
-            // legible y sin hash propio: render-plan no depende de sha2
-            cache_key: format!(
-                "{}-{}-{}-{w}x{h}-{fps}-{f}",
-                key_part(&b.png_sha256),
-                key_part(&b.wav_sha256),
-                b.fx.cache_tag()
-            ),
+        .map(|(b, &f)| {
+            let second = b.second.as_ref().and_then(|shot| {
+                let cut_frame = (shot.cut_sec * fps as f32).round() as u32;
+                (cut_frame > 0 && cut_frame < f).then(|| PlanShot {
+                    png: shot.png.clone(),
+                    cut_frame,
+                    camera_move: shot.fx.camera_move(),
+                    camera_amount: shot.fx.amount,
+                    focus: shot.fx.focus_field(),
+                })
+            });
+            let suffix = match (&second, &b.second) {
+                (Some(out), Some(shot)) => format!(
+                    "-{}-{}-{}-{}-{}",
+                    out.cut_frame,
+                    key_part(&shot.png_sha256),
+                    shot.fx.cache_tag(),
+                    b.fx.amount,
+                    shot.fx.amount
+                ),
+                _ => String::new(),
+            };
+            PlanClip {
+                beat_id: b.beat_id.clone(),
+                png: b.png.clone(),
+                wav: b.wav.clone(),
+                duration_s: (f64::from(f) / f64::from(fps)) as f32,
+                camera_move: b.fx.camera_move(),
+                camera_amount: b.fx.amount,
+                transition: b.fx.transition_name(),
+                focus: b.fx.focus_field(),
+                // legible y sin hash propio: render-plan no depende de sha2
+                cache_key: format!(
+                    "{}-{}-{}-{w}x{h}-{fps}-{f}{suffix}",
+                    key_part(&b.png_sha256),
+                    key_part(&b.wav_sha256),
+                    b.fx.cache_tag()
+                ),
+                second,
+            }
         })
         .collect();
 
@@ -142,6 +175,7 @@ mod tests {
                 })
                 .collect(),
             fx: ClipFx::default(),
+            second: None,
         }
     }
 

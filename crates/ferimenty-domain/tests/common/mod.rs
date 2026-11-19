@@ -18,6 +18,7 @@ pub fn beat(id: &str, text: &str) -> Beat {
         duracion_estimada_seg: 2.0,
         audio: None,
         escena: None,
+        visual_split: None,
     }
 }
 

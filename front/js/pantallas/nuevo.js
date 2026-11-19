@@ -44,7 +44,7 @@ function validar() {
   if (!idea) errs.push({ campo: "#f-prompt", mensaje: "Cuenta de qué trata el video." });
   const dur = num("#f-min") * 60 + num("#f-seg");
   if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: "La duración debe estar entre 30 s y 10 min." });
-  const n = num("#f-nodos"); if (!(n >= 8 && n <= 60)) errs.push({ campo: "#f-nodos", mensaje: "Los momentos clave van de 8 a 60." });
+  const n = num("#f-nodos"); if (!(n >= 8 && n <= 60)) errs.push({ campo: "#f-nodos", mensaje: "El máximo de imágenes debe estar entre 8 y 60." });
   const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: "El umbral va de 5 a 10." });
   const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: "Las reescrituras van de 1 a 15." });
   const pt = num("#f-partes"); if (!(pt >= 1 && pt <= 10)) errs.push({ campo: "#f-partes", mensaje: "Las partes van de 1 a 10." });

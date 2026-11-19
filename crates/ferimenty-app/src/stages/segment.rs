@@ -1,4 +1,4 @@
-//! Etapa `segment`: el LLM propone beats + personajes, el código valida (±2 de `nodos_objetivo`,
+//! Etapa `segment`: el LLM propone beats + personajes, el código valida (de `nodos_objetivo - 2` al tope,
 //! cobertura) y `RuleSegmenter` es el respaldo (docs/14 §2).
 
 use crate::core::{Ctx, Outcome};
@@ -74,6 +74,6 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     ctx.change_state(p, PipelineState::Segmentado).await?;
     inner.save(p).await?;
     Ok(Outcome::done(
-        json!({ "beats": p.beats.len(), "rule_segmenter": used_rules }),
+        json!({ "beats": p.beats.len(), "planned_images": p.planned_image_count(), "image_cap": nodos, "rule_segmenter": used_rules }),
     ))
 }

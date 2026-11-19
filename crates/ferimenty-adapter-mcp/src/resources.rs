@@ -75,6 +75,9 @@ pub(crate) fn templates() -> Vec<ResourceTemplate> {
         ("projects/{project_id}/scenes/{scene_id}/png/2", PNG),
         ("projects/{project_id}/scenes/{scene_id}/report", JSON),
         ("projects/{project_id}/scenes/{scene_id}/spec", JSON),
+        ("projects/{project_id}/scenes/{scene_id}/after-png", PNG),
+        ("projects/{project_id}/scenes/{scene_id}/after-spec", JSON),
+        ("projects/{project_id}/scenes/{scene_id}/after-report", JSON),
         ("projects/{project_id}/script", JSON),
         ("projects/{project_id}/video", JSON),
         ("projects/{project_id}/words", JSON),
@@ -315,9 +318,15 @@ where
                             value["cast_memory"] = json!(anchors);
                         }
                     }
+                    if let Some((split, cut_sec)) = beat.active_split() {
+                        value["visual_split"] = json!({
+                            "after_word":split.after_word, "before":split.before, "after":split.after,
+                            "cut_sec": cut_sec
+                        });
+                    }
                     value
                 }).collect();
-                let mut value = json!({"beats":beats});
+                let mut value = json!({"beats":beats, "image_cap":project.ajustes.nodos_objetivo});
                 if let (Some(version), Some(memory)) = (approved, memory) {
                     let mut context = json!({
                         "script_version":version.version, "setting":memory.setting
@@ -341,10 +350,19 @@ where
                 json!({"words":words})
             }
             ["video"] => json!({"path": self.latest_video(&id).await?}),
-            ["scenes", scene, kind @ ("spec" | "report" | "png")] => {
+            [
+                "scenes",
+                scene,
+                kind @ ("spec" | "report" | "png" | "after-spec" | "after-report" | "after-png"),
+            ] => {
                 let beat = self.app.get_scene(&id, &tools::beat_id(scene)?).await?;
-                let scene = tools::scene_state(&beat)?;
-                match *kind {
+                let (scene, kind) = if let Some(kind) = kind.strip_prefix("after-") {
+                    let (split, _) = beat.active_split().ok_or_else(missing)?;
+                    (split.scene_after.as_ref().ok_or_else(missing)?, kind)
+                } else {
+                    (tools::scene_state(&beat)?, *kind)
+                };
+                match kind {
                     "spec" => json!(scene.spec),
                     "report" => {
                         let mut report = json!(scene.informe.as_ref().ok_or_else(missing)?);

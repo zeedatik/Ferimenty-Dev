@@ -76,18 +76,25 @@ impl App {
                 _ => false,
             };
             let n_audio = p.beats.iter().filter(|b| b.audio.is_some()).count();
-            let n_scene = p
+            let n_scene: usize = p
                 .beats
                 .iter()
-                .filter(|b| b.escena.as_ref().is_some_and(|e| e.png.is_some()))
-                .count();
+                .map(|b| {
+                    let first = b.escena.as_ref().and_then(|e| e.png.as_ref());
+                    let second = b
+                        .active_split()
+                        .and_then(|(split, _)| split.scene_after.as_ref()?.png.as_ref());
+                    usize::from(first.is_some()) + usize::from(second.is_some())
+                })
+                .sum();
             let detalle = match stage {
                 Stage::Script if done => Some(format!("{} versiones", p.guion.versiones.len())),
                 Stage::Segment if done => Some(format!("{} nodos", p.beats.len())),
                 Stage::Voice if n_audio > 0 => Some(format!("{n_audio}/{} audios", p.beats.len())),
-                Stage::Scenes if n_scene > 0 => {
-                    Some(format!("{n_scene}/{} escenas", p.beats.len()))
-                }
+                Stage::Scenes if n_scene > 0 => Some(format!(
+                    "{n_scene} PNG · máximo {}",
+                    p.ajustes.nodos_objetivo
+                )),
                 _ => None,
             };
             let progreso = if running {

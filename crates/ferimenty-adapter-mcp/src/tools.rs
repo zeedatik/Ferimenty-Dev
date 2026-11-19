@@ -745,6 +745,15 @@ where
                     let path = self.artifact_path(id, &png.ruta).await?;
                     files.push((path, format!("{}.png", beat.id.scene_id())));
                 }
+                if let Some((split, _)) = beat.active_split()
+                    && let Some(png) = split
+                        .scene_after
+                        .as_ref()
+                        .and_then(|scene| scene.png.as_ref())
+                {
+                    let path = self.artifact_path(id, &png.ruta).await?;
+                    files.push((path, format!("{}-after.png", beat.id.scene_id())));
+                }
             }
         }
         if matches!(include, "mp4" | "all") {

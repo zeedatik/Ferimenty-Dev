@@ -8,7 +8,7 @@ use crate::model::{Beat, ProjectSettings, ValidationIssue, ValidationReport};
 use serde_json::json;
 use std::collections::HashSet;
 
-/// Tolerancia ±2 de `nodos_objetivo` al segmentar (docs/14 §2).
+/// Tolerancia de dos beats por debajo de `nodos_objetivo` al segmentar (docs/14 §2).
 pub const SEGMENT_TOLERANCE: u32 = 2;
 /// `Beat.concepto` <= 8 palabras (docs/14 §3.1).
 pub const CONCEPT_MAX_WORDS: usize = 8;
@@ -141,7 +141,7 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
 }
 
 /// Valida la propuesta del segmentador (docs/14 §2): cantidad de beats dentro de
-/// `nodos_objetivo ± 2`, ids únicos con formato `bNN`, narración no vacía y sin anotaciones
+/// `nodos_objetivo - 2 ..= nodos_objetivo`, ids únicos con formato `bNN`, narración no vacía y sin anotaciones
 /// `[...]`, `concepto` <= 8 palabras, personajes presentes declarados y cobertura del guion. Si
 /// falla, la app usa `RuleSegmenter` como respaldo.
 pub fn validate_segmentation(
@@ -152,11 +152,14 @@ pub fn validate_segmentation(
 ) -> ValidationReport {
     let (mut e, mut w) = (Vec::new(), Vec::new());
     let n = beats.len() as u32;
-    if n.abs_diff(nodos_objetivo) > SEGMENT_TOLERANCE {
+    if n > nodos_objetivo || n < nodos_objetivo.saturating_sub(SEGMENT_TOLERANCE) {
         e.push(issue(
             "beat_count",
             "/beats",
-            format!("{n} beats; se piden {nodos_objetivo} ± {SEGMENT_TOLERANCE}"),
+            format!(
+                "{n} beats; se piden de {} a {nodos_objetivo}",
+                nodos_objetivo.saturating_sub(SEGMENT_TOLERANCE)
+            ),
             Some("ajusta el número de momentos clave al objetivo"),
         ));
     }

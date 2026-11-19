@@ -58,6 +58,7 @@ fn sample_beat() -> Beat {
                 fin_seg: 0.25,
             }],
         }),
+        visual_split: None,
         escena: Some(SceneState {
             direction: None,
             spec: sample_spec(),
@@ -147,7 +148,7 @@ fn project_settings_without_script_mode_default_to_fast() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 5);
+    assert_eq!(CONTRACT_VERSION, 6);
 }
 
 #[test]
@@ -545,6 +546,7 @@ fn job_and_media_roundtrip() {
             transition: "cut".into(),
             focus: None,
             cache_key: "k".into(),
+            second: None,
         }],
         ass_path: Some("/a/captions.ass".into()),
         fonts_dir: None,

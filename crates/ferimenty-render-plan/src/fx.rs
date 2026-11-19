@@ -3,7 +3,7 @@
 //! Desde el contrato v2, `PlanClip` lleva `camera_move`, `camera_amount`, `transition` y `focus`
 //! (ver `docs/contratos/CAMBIO-1.md`).
 
-use ferimenty_domain::{Camera, CameraMove, Framing, PlanClip, TransitionKind};
+use ferimenty_domain::{Camera, CameraMove, Framing, PlanClip, PlanShot, TransitionKind};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ClipFx {
@@ -121,6 +121,17 @@ impl ClipFx {
                 .map_or((0.5, 0.5), |(x, y)| (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))),
         }
     }
+
+    pub fn from_shot(shot: &PlanShot) -> Self {
+        Self {
+            movement: parse_move(&shot.camera_move),
+            amount: shot.camera_amount.clamp(1, 3),
+            focus: shot
+                .focus
+                .map_or((0.5, 0.5), |(x, y)| (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))),
+            transition: TransitionKind::Cut,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -145,6 +156,7 @@ mod tests {
             transition: fx.transition_name(),
             focus: fx.focus_field(),
             cache_key: "k".into(),
+            second: None,
         };
         assert_eq!(clip.camera_move, "push-in");
         assert_eq!(clip.transition, "fade");
