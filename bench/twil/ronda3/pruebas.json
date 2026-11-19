@@ -1,0 +1,6 @@
+{"estilos":["simple-eficaz","hud-dark","flat-night","comic-warm"],
+ "pruebas":[
+  {"id":"t1","nivel":"fácil","clave":"solo_libro","beat":{"beat_id":"b01","tipo":"solo","fase":"gancho","emocion":"calm","concepto":"el sabio abre un libro antiguo","texto_narracion":"El sabio abre un libro antiguo y sonríe: hoy toca aprender algo nuevo.","est_duracion":4.8,"aspecto":"9:16","personajes_presentes":["sabio"]}},
+  {"id":"t2","nivel":"media","clave":"compare_campana","beat":{"beat_id":"b02","tipo":"compare","fase":"mecanismo","emocion":"tension","concepto":"enemigo enorme, doctor pequeño, campana","texto_narracion":"El enemigo, enorme, vigila la campana de alarma mientras el doctor, pequeño, intenta calmarlo.","est_duracion":5.9,"aspecto":"16:9","personajes_presentes":["enemigo","doctor"]}},
+  {"id":"t3","nivel":"difícil","clave":"stat_nube_reloj","beat":{"beat_id":"b03","tipo":"stat","fase":"peligro","emocion":"tension","concepto":"3 de cada 10 ignoran la alarma","texto_narracion":"El sabio revela que 3 de cada 10 personas ignoran la alarma, mientras el doctor, pequeño frente a una nube enorme, mira el reloj preocupado.","est_duracion":8.0,"aspecto":"9:16","personajes_presentes":["sabio","doctor"]}}
+ ]}

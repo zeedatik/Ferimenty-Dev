@@ -1,0 +1,38 @@
+{
+ "t1_simple-eficaz": [],
+ "t1_hud-dark": [],
+ "t1_flat-night": [],
+ "t1_comic-warm": [],
+ "t2_simple-eficaz": [
+  [
+   "cast:enemigo",
+   "prop:campana",
+   0.19
+  ]
+ ],
+ "t2_hud-dark": [
+  [
+   "cast:enemigo",
+   "prop:campana",
+   0.19
+  ]
+ ],
+ "t2_flat-night": [
+  [
+   "cast:enemigo",
+   "prop:campana",
+   0.19
+  ]
+ ],
+ "t2_comic-warm": [
+  [
+   "cast:enemigo",
+   "prop:campana",
+   0.19
+  ]
+ ],
+ "t3_simple-eficaz": [],
+ "t3_hud-dark": [],
+ "t3_flat-night": [],
+ "t3_comic-warm": []
+}
