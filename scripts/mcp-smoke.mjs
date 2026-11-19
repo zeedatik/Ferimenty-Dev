@@ -25,6 +25,7 @@ const { values: options } = parseArgs({
     seconds: { type: 'string', default: '60' },
     nodes: { type: 'string', default: '12' },
     'force-approve': { type: 'boolean', default: false },
+    'scene-authoring': { type: 'string', default: 'single' },
   },
 });
 const protocol = options.legacy ? '2025-11-25' : '2026-07-28';
@@ -261,9 +262,29 @@ async function manual() {
 }
 
 async function comparison() {
-  const { project_id } = await call('create_project', common);
+  const scene_authoring = options['scene-authoring'];
+  assert(['single', 'two_stage'].includes(scene_authoring));
+  const { project_id } = await call('create_project', { ...common, scene_authoring });
   const job = await wait((await call('run_all', { project_id, force_approve: true })).job_id);
   return completedProject(project_id, job);
+}
+
+// Contrato v7: el brief (contexto + dirección vigente) se lee como recurso de solo lectura.
+async function checkBrief(project_id, scene_id) {
+  const { resourceTemplates } = await rpc('resources/templates/list');
+  assert(resourceTemplates.some(({ uriTemplate }) => uriTemplate.endsWith('/scenes/{scene_id}/brief')));
+  const view = JSON.parse((await resource(`projects/${project_id}/scenes/${scene_id}/brief`)).text);
+  assert.equal(view.scene_authoring, options['scene-authoring']);
+  assert.equal(view.brief.beat.id, 'b01');
+  assert.equal(view.brief.hash.length, 64);
+  assert(view.brief.cast.every((member) => member.symbol_id));
+  if (view.scene_authoring === 'two_stage') {
+    assert(view.direction.title && view.direction.brief_hash === view.brief.hash);
+    assert.equal(view.direction_stale, false);
+  }
+  const missing = await rpc('resources/read', { uri: `ferimenty://projects/${project_id}/scenes/s99/brief` })
+    .then(() => null, (error) => error);
+  assert(missing, 'un beat inexistente debe fallar');
 }
 
 async function completedProject(project_id, job) {
@@ -273,6 +294,7 @@ async function completedProject(project_id, job) {
   const video = JSON.parse((await resource(`projects/${project_id}/video`)).text);
   assert.equal(status.estado, 'ENSAMBLADO');
   assert(scenes.length && scenes.every((scene) => scene.png_hash && !scene.stale));
+  if (options['scene-authoring'] && !options['ollama-tools']) await checkBrief(project_id, scenes[0].scene_id);
   const bytes = (await stat(video.path)).size;
   assert(bytes > 0);
   return {

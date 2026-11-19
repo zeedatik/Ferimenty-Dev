@@ -102,6 +102,7 @@ export const regenerarAudio = (id, nodo) =>
 // ---- escenas ----
 export const listarEscenas = (id) => req("GET", `/api/proyectos/${enc(id)}/escenas`);
 export const obtenerEscena = (id, nodo) => req("GET", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}`);
+export const obtenerBrief = (id, nodo) => req("GET", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/brief`);
 export const guardarSpec = (id, nodo, spec, completo = false) =>
   req("PUT", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/spec`, {
     body: spec,
