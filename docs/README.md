@@ -18,18 +18,21 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 08 | [Plan de benchmarks](08-plan-de-benchmarks.md) | Hecho (fase 1) |
 | 09 | [Legal: menores y términos](09-legal-menores-y-terminos.md) + [borradores](legal/) | Borrador; revisar con abogado |
 | 10 | [Almacenamiento, costos y proveedores](10-almacenamiento-costos-y-proveedores.md) | Hecho; confirmar precios |
-| 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Hecho |
+| 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Diseño (fase 3); el modo local y el MCP de 24 herramientas ya están implementados en el núcleo (14) |
 | 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Hecho; pendiente prueba auditiva (aplicado a 04/05) |
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
-| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N8 verificados. El núcleo abre el front local y ofrece [MCP para Claude Desktop y clientes locales](../deploy/mcp/README.md). Contrato Rust v3. |
+| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N10 verificados con el alcance indicado en el propio documento (autoría real por MCP y Claude Desktop sin verificar). Contrato Rust v4. |
 | 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9, corrida CLI N10 y ensamblado por MCP verificados. |
-| 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (solo uso personal; licencia no comercial). |
+| 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (muestras pequeñas; solo uso personal, licencia no comercial). Descartado por ahora. |
+| - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
+| - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
 ## Decisiones tomadas
 
 - Producto: Ferimenty. Identidad visual: kit Zeedatik (`_referencia/marca`).
 - Solo historias narradas con voz en la primera etapa; comerciales sin voz después.
-- Guion: Qwen3-4B instruct (rápido) y Qwen3-4B thinking con tope de razonamiento.
+- Guion: Qwen3-4B instruct (rápido) y Qwen3-4B thinking con tope de razonamiento (el mismo modelo completa la respuesta con el razonamiento parcial).
+- Generación de escenas (imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct.
 - Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. No hay render animado ni modelo de difusión.
 - Datos del usuario: solo correo y nombre de usuario.
 
@@ -48,20 +51,41 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 - Aceptaciones legales: registro inmutable por documento (fecha UTC, versión, hash); avisos de cambios con plazo y reaceptación para cambios sustanciales (aplicado en 04-10).
 - Voces incluidas: 1 masculina + 1 femenina gratis, generadas con Kokoro y embedding de Pocket TTS (pendiente prueba auditiva).
 
-## Pendientes abiertos
+## Decisiones tomadas (2026-11-18)
 
-Solo del dueño:
-- Confirmar: MVP solo 18+; retención (video 21 d, voz 180 d, archivado 90 d, proyectos 18 m); TOTP del admin tecleado junto al código (ADM-05); sesiones (usuarios 14 d / 24 h inactividad; admin 8 h / 60 min) que suben el correo a ~20 por usuario/mes (SES como respaldo desde ~180 usuarios).
-- Menor detectado: ¿se mantiene la verificación humana de hasta 72 h antes del borrado, o borrado automático? (recomendado: mantenerla).
+- TwIL-8B se evaluó localmente ([16](16-evaluacion-twil-local.md): muestras pequeñas; memoria al límite con swap de hasta ~5 GB y presión crítica en una condición; entre 6 y 20 veces más lento que Qwen3-4B según la condición; falló la validación con el prompt actual en 4 de 7 pruebas de la ronda 2). Se descarta por ahora en la Mac de 8 GB y, además, por su licencia no comercial en producción. Reevaluar en hardware más holgado. El modelo del dueño vive en `/Users/luisran/Documents/trinity/models` (ruta local; no se versiona ni se copia).
+- El cuello de botella medido es el autor de escenas (N10: 2508 s para 13 escenas y 87 s de video, [15](15-verificacion-medios.md)); las velocidades en tokens/s están en [16 §3.2 y ronda 2](16-evaluacion-twil-local.md). Cualquier dimensionado de VPS o Mac debe partir de ahí y de [08](08-plan-de-benchmarks.md), que sigue sin medir un VPS.
+
+## Los dos modos de uso y qué está verificado
+
+| Modo | Verificado | No verificado |
+|---|---|---|
+| MCP (stdio y HTTP loopback, 24 herramientas, [guía](../deploy/mcp/README.md)) | Smoke con fakes, creación del proyecto y `run_all` conducidos por Ollama como cliente (reportado en la sesión del 2026-11-18; el resultado no está registrado en 15 ni hay artefactos en el repo), reensamblado de un proyecto real por Ollama ([15](15-verificacion-medios.md)). | Autoría completa del guion y de las escenas por un cliente MCP real (`write_script`, `define_beats`, `submit_scene_spec`); Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada. |
+| App manual (HTTP + front, [bundle Mac](../deploy/macos/README.md)) | Perfil fake con 12 capturas del front a 390, 1100 y 1280 px; bundle con MP4 de 8 escenas (guion y voz simulados). | Flujo completo con Ollama real por la UI en un navegador. |
+
+## Entorno de desarrollo (2026-11-18, comprobado en esta sesión salvo lo indicado)
+
+- Mac M1 de 8 GB. Ollama 0.40.16 con `qwen3:4b-instruct-2507-q4_K_M`, `qwen3:4b-thinking-2507-q4_K_M` y `nomic-embed-text`. ffmpeg-full con libass en `/opt/homebrew/opt/ffmpeg-full/bin` (el filtro `subtitles` está presente). Brave 157.1.99.57; se captura por CDP porque el CLI `--screenshot` se cuelga (dato del dueño; no reproducido aquí).
+- Rust: `rustup` instalado y `rust-toolchain.toml` fija 1.99.1; `cargo` no está en el PATH de la shell usada y no se compiló. No verificado que el árbol compile hoy.
+- Disco: se liberaron ~24 GB borrando cachés de build (dato del dueño); `df` marca ahora ~25 GiB libres. El directorio de compilación compartido ya no existe, así que la próxima compilación es completa (`target/` del repo: 1,5 GB).
+- Docker Desktop lo cerró el dueño durante las pruebas y no se reabrió; `docker ps` no puede conectar. El dueño revisará con `docker ps -a` si quedó algún contenedor detenido.
+
+## Pendientes abiertos (lista única)
+
+Decisiones del dueño:
+- Confirmar: MVP solo 18+; retención (video 21 d, voz 180 d, archivado 90 d, proyectos 18 m); TOTP del admin tecleado junto al código (ADM-05); sesiones (usuarios 14 d / 24 h inactividad; admin 8 h / 60 min), que suben el correo a ~20 por usuario/mes (SES como respaldo desde ~180 usuarios).
+- Menor detectado: ¿verificación humana de hasta 72 h antes del borrado, o borrado automático? (recomendado: mantenerla).
 - Prueba auditiva de las 2 voces incluidas (Kokoro `ef_dora` y `em_alex`/`em_santa`); preguntar a Kyutai la licencia de `lola`.
-- Compartir el sistema propio de memoria para LLM.
-- Logo, favicons y OG de Ferimenty (no existen).
-- Ajustar paleta del preset `simple-eficaz` (02) a Zeedatik.
+- Compartir el sistema propio de memoria para LLM; logo, favicons y OG de Ferimenty (no existen); paleta del preset `simple-eficaz` (02) a Zeedatik.
 
-Del abogado ([J] en 09, 13 y legal/): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act; contenido sexual con menores; DMCA; revisión de todos los borradores.
-
-Técnicos:
+Técnicas (detalle y prioridades en el [backlog de continuidad](continuidad.md#mejoras-propuestas-backlog)):
+- Autoría real del guion y las escenas por un cliente MCP; flujo completo por la UI con Ollama real; prueba con Claude Desktop.
+- Revisor de ortografía de títulos y validación de proporciones en escenas (propuesta, no implementada).
+- Docker/VPS: imagen y Compose, perfil Linux con Qwen habilitado (también el modelo thinking), navegador y ffmpeg fijados para Linux, benchmarks de 08 en el VPS real antes de contratar.
+- TTS con clonación aún no implementado: el perfil local usa `say`; el sidecar HTTP de Linux está definido pero no implementado. Fuentes y logo de Ferimenty faltantes.
 - Atestación de voz: 4 párrafos en el texto legal vs 5 códigos en 05/09 y 5 conceptos en 06 VOZ-01; unificar.
-- Benchmarks reales (08) antes de contratar VPS; precios de 10 son de fuentes secundarias.
-- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13); revisar en un visor.
-- ffmpeg con libass solo se necesita al construir el ensamblado.
+- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13).
+
+Legales y proveedores:
+- Revisión de abogado ([J] en 09, 13 y `legal/`; los borradores tienen campos `[POR COMPLETAR]`): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act; contenido sexual con menores; DMCA.
+- Proveedores: precios de 10 de fuentes secundarias (confirmar); Resend + respaldo de correo; licencia de `lola`; licencia de TwIL si algún día se reconsiderara.
