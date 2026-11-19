@@ -32,6 +32,8 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 - [Dos planos y tope de PNG](contratos/CAMBIO-6.md). Cada beat conserva un WAV y puede sumar un segundo PNG solo para un antes/después alineado y con presupuesto disponible. Las exportaciones usan el mismo corte.
 
+- [Diseño de esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md). Propuesta (no implementada, sin pruebas con modelos): tres modos bajo/medio/alto, validadores de protagonista, gancho y longitud, memoria v2 y extractor separado (B recomendada). Contrato v8 aditivo tras v7.
+
 ## Decisiones de producto (2026-11-18)
 
 - Escenas (fase de imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct. Guion: Qwen3-4B instruct, o Qwen3-4B thinking con tope de razonamiento, donde el mismo modelo completa la respuesta con el razonamiento parcial.
