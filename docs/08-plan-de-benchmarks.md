@@ -10,7 +10,7 @@ Objetivo: reemplazar las estimaciones [E] de `03-vps-modelos-y-capacidad.md` por
 - Cada ejecución escribe un `env.json` con CPU/núcleos, RAM, ancho de banda (opcional, `stream` o `sysbench`), SO, kernel, gobernador de energía, temperatura inicial, y un `run_id`.
 - Condiciones: máquina sin otra carga, sin batería (Mac enchufado, `caffeinate -i`), 1 calentamiento descartado + **5 repeticiones** (reportar mediana, p95 y desviación). Modelo "frío" (primer arranque) y "caliente" se reportan por separado.
 - Temperatura 0.2, semilla fija para métricas de velocidad; temperatura 0.7 con 3 semillas para calidad.
-- Los modelos de licencia no comercial (TwIL-8B) solo se miden en la máquina del dueño y sus resultados no se publican.
+- Los modelos de licencia no comercial (TwIL-8B) solo se miden en la máquina del dueño y sus resultados no se publican. TwIL-8B ya tiene una medición local en la Mac de 8 GB ([16](16-evaluacion-twil-local.md)); se descarta por ahora, por lo que las filas de TwIL de las tablas 6.1 y 6.2 no se rellenarán salvo que se reevalúe en hardware más holgado.
 
 ## 2. Modelos y datos de entrada
 
@@ -133,7 +133,7 @@ Máquina: ______  CPU/RAM: ______  Fecha: ______  Commit: ______
 |---|---|---|---|---|---|---|
 | Qwen3-4B-Instruct | | | | | | |
 | Qwen3-4B-Thinking (tope 1k) | | | | | | |
-| TwIL-8B (solo dueño) | | | | | | |
+| TwIL-8B (solo dueño) | ver [16](16-evaluacion-twil-local.md); no repetido en este formato | | | | | |
 | Qwen3-8B | | | | | | |
 | Seed-Coder-8B | | | | | | |
 
@@ -142,7 +142,7 @@ Máquina: ______  CPU/RAM: ______  Fecha: ______  Commit: ______
 | Modelo | `valid_html@0` | `valid_html@2` | Reintentos medios | Éxito screenshot | Legibilidad auto | Calidad humana (1-5) | Tokens/escena | % respaldo |
 |---|---|---|---|---|---|---|---|---|
 | Qwen3-4B-Instruct | | | | | | | | |
-| TwIL-8B (solo dueño) | | | | | | | | |
+| TwIL-8B (solo dueño) | ver [16](16-evaluacion-twil-local.md); no repetido en este formato | | | | | | | |
 | Qwen3-8B | | | | | | | | |
 | Seed-Coder-8B | | | | | | | | |
 

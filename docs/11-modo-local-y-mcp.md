@@ -1,6 +1,6 @@
 # 11 - Modo local y servidor MCP (Ferimenty en dos formas de uso)
 
-Estado: propuesta de diseño (fase 3). Solo documentación: los fragmentos son firmas y esquemas ilustrativos, no implementación.
+Estado: propuesta de diseño (fase 3). Los fragmentos son firmas y esquemas ilustrativos. Actualización 2026-11-18: el núcleo local ya implementa el modo local y un servidor MCP de 24 herramientas (stdio y HTTP en loopback); lo implementado y verificado se describe en [14](14-plan-construccion-nucleo.md), la [guía MCP](../deploy/mcp/README.md) y [continuidad](continuidad.md). Sin verificar: autoría completa de guion y escenas por un cliente MCP real y Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada. El TLS local descrito aquí sigue pendiente (el listener actual es HTTP en loopback).
 
 Documentos relacionados: 01 (dominio heredado), 02 (playbook y spec de escena), 03 (modelos y VPS), 04 (arquitectura hexagonal, puertos, hitos M0-M10), 05 (modelo Mongo), 06 (seguridad), 07 (front), 08 (benchmarks). Este documento **no modifica** a los anteriores; indica qué cambia y propone hitos adicionales (sección 14).
 

@@ -32,8 +32,10 @@ Conclusión: el cuello de botella sigue siendo la **decodificación del LLM de c
 
 | Perfil | Modelo | Licencia | Uso permitido |
 |---|---|---|---|
-| `local-nc` | **TwIL-8B** Q4_K_M balanced (4.98 GiB [V]; base IBM Granite 4.2 8B; razona con `<think>`) | **webAI Non-Commercial License 1.0** [V] | Solo pruebas y uso local del dueño |
+| `local-nc` | **TwIL-8B** Q4_K_M balanced (4.98 GiB [V]; base IBM Granite 4.2 8B; razona con `<think>`) | **webAI Non-Commercial License 1.0** [V] | Solo pruebas y uso local del dueño. **Descartado por ahora**: ver la [evaluación local](16-evaluacion-twil-local.md) |
 | `commercial` | **Qwen3-8B** (Apache 2.0 [C]) o **Seed-Coder-8B-Instruct** (MIT [V], contexto 32k, sin actualizaciones desde jun 2025 [V]) | Comercial | Producción |
+
+**Estado (2026-11-18): TwIL-8B no es el candidato.** Para escenas se usa Qwen3-4B instruct en la Mac de 8 GB. TwIL se evaluó localmente en [16](16-evaluacion-twil-local.md): muestras pequeñas, memoria al límite (swap hasta ~5 GB, presión crítica en una condición), más lento entre 6 y 20 veces según la condición, y falló la validación con el prompt actual en 4 de 7 pruebas de la ronda 2. Se descarta en este hardware y por la licencia no comercial en producción; reevaluar con hardware más holgado. El perfil `commercial` (Qwen3-8B o Seed-Coder-8B) sigue sin medirse en un VPS.
 
 **Nota de licencia de TwIL (importante).**
 - Los pesos de TwIL-8B no son Apache aunque su base Granite lo sea; la licencia es no comercial [V, model card]. Los GGUF de terceros la heredan [V].
@@ -51,7 +53,7 @@ Fórmula: tok/s ≈ ancho de banda efectivo / GB leídos por token. Eficiencia t
 | Qwen3-4B-Thinking-2507 | ~2.5 GB | ~4 GB | igual, pero gasta 1-4k tokens razonando | igual | Apache 2.0 [C] |
 | Qwen3-8B | ~5.0 GB | ~6.5 GB | 10-14 tok/s [E; un agregador dice 38 tok/s, supera el límite físico de 68 GB/s y lo descarto] | 3-5 tok/s | Apache 2.0 [C] |
 | Seed-Coder-8B-Instruct | ~5.0 GB | ~6.5 GB | 10-14 tok/s | 3-5 tok/s | MIT [V] |
-| TwIL-8B | 4.98 GiB [V] | ~7 GB | 10-13 tok/s sin thinking | 3-5 tok/s | **No comercial** [V] |
+| TwIL-8B | 4.98 GiB [V] | ~7 GB | 10-13 tok/s sin thinking [E] (medido en una M1 de 8 GB: ver [16](16-evaluacion-twil-local.md); quedó muy por debajo) | 3-5 tok/s | **No comercial** [V] |
 
 Datos verificados sobre velocidad real: no hay un benchmark fiable de Qwen3-8B en llama.cpp sobre M1 en las fuentes consultadas [V, ausencia]; un 4B en una iGPU Ryzen AI Max+ 395 da 45-86 tok/s [V] (no es CPU); un Xeon de 4 vCPU satura a ~3.6 tok/s con un 7B por ancho de banda [V]. Las cifras de la tabla son extrapolaciones [E] y el benchmark las sustituye.
 
