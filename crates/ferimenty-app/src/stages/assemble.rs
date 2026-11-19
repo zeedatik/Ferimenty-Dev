@@ -302,6 +302,9 @@ async fn render_exports(
         if format.aspecto != p.ajustes.estilo.aspecto {
             for beat in &mut beats {
                 beat.fx.movement = CameraMove::None;
+                if let Some(second) = &mut beat.second {
+                    second.fx.movement = CameraMove::None;
+                }
             }
         }
         let result = render(ctx, beats, &output, (index as u32, count)).await?;

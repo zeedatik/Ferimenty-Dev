@@ -358,7 +358,7 @@ fn build() -> Catalog {
     );
     add(
         "define_beats",
-        "Entrega beats escritos por el cliente, en orden y con la narración aprobada.",
+        "Entrega beats en orden con la narración aprobada y dentro del máximo de imágenes del proyecto.",
         Write,
         true,
         false,

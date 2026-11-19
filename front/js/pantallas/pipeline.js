@@ -324,7 +324,10 @@ function pintarResultado() {
         vids.length > 1 ? h("div", { class: "versions" }, h("h3", { class: "subhead" }, "Versiones"),
           h("div", { class: "row" }, vids.map((x) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": x.v === elegida.v ? "true" : "false", onclick: () => { versionVideo = x.v; pintarResultado(); } }, "v" + x.v)))) : null)));
   }
-  if (vids.length || proyecto.beats.length && proyecto.beats.every((b) => b.audio && b.escena?.png)) {
+  const imagenesListas = estado.etapas.some((e) => e.etapa === "scenes" && e.estado === "hecha");
+  const fuentesListas = proyecto.beats.length && proyecto.beats.every((b) =>
+    b.audio && b.escena?.png && (!b.visual_split || b.visual_split.scene_after?.png || imagenesListas));
+  if (vids.length || fuentesListas) {
     partes.push(controlesExportacion(proyecto, renders, !!estado.job_activo, cargar));
   }
   if (conPng.length) {
