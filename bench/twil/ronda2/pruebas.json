@@ -1,0 +1,281 @@
+{
+ "meta": {
+  "definicion_dificultad": "suma de factores: personajes y props requeridos por la narración (1 punto cada uno); palabras de la narración (≤12:0, 13-20:1, ≥21:2); relaciones espaciales o de tamaño contadas (1 c/u); concepto abstracto (0/1); contraste/comparación (0/1); jerarquía visual explícita (0/1); cifra o dato a mostrar (0/1); tono emocional no neutro (0/1)",
+  "rubrica": "cada criterio de la prueba más 3 generales (legibilidad del texto, sin solapamientos entre elementos, ortografía/vocabulario) se puntúa 0 (no cumple), 1 (cumple a medias) o 2 (cumple); puntaje = suma / máximo * 100",
+  "criterios_generales": [
+   "Legibilidad: el título se lee bien (contraste, tamaño, dentro del margen)",
+   "Sin solapamientos: ningún personaje, prop o marca tapa a otro elemento ni al título",
+   "Ortografía y vocabulario: todo texto visible bien escrito en español"
+  ]
+ },
+ "pruebas": [
+  {
+   "id": "p1",
+   "clave": "titulo",
+   "dificultad_puntos": 1,
+   "factores": {
+    "personajes": 0,
+    "props": 0,
+    "relaciones": 0,
+    "abstracto": 1,
+    "contraste": 0,
+    "jerarquia": 0,
+    "cifra": 0,
+    "tono": 0,
+    "palabras": 0
+   },
+   "palabras_narracion": 9,
+   "estilo": "simple-eficaz",
+   "beat": {
+    "beat_id": "b01",
+    "tipo": "title",
+    "fase": "gancho",
+    "emocion": "neutral",
+    "concepto": "por qué estornudas en primavera",
+    "texto_narracion": "Hoy vas a entender por qué estornudas cada primavera.",
+    "est_duracion": 3.3,
+    "aspecto": "9:16",
+    "personajes_presentes": []
+   },
+   "criterios": [
+    "El título resume la idea (estornudo/primavera) sin copiar la frase y tiene ≤ 7 palabras",
+    "Ortografía y vocabulario del título correctos en español, sin palabras inventadas",
+    "No aparecen personajes ni objetos que la narración no menciona",
+    "El título es legible (contraste y tamaño) y está dentro de la zona segura"
+   ]
+  },
+  {
+   "id": "p2",
+   "clave": "solo_tension",
+   "dificultad_puntos": 3,
+   "factores": {
+    "personajes": 1,
+    "props": 0,
+    "relaciones": 0,
+    "abstracto": 0,
+    "contraste": 0,
+    "jerarquia": 0,
+    "cifra": 0,
+    "tono": 1,
+    "palabras": 1
+   },
+   "palabras_narracion": 14,
+   "estilo": "flat-night",
+   "beat": {
+    "beat_id": "b02",
+    "tipo": "solo",
+    "fase": "mecanismo",
+    "emocion": "tension",
+    "concepto": "el cuerpo huele algo raro",
+    "texto_narracion": "El cuerpo huele algo raro y se queda quieto, con una gota de sudor.",
+    "est_duracion": 5.2,
+    "aspecto": "9:16",
+    "personajes_presentes": [
+     "cuerpo"
+    ]
+   },
+   "criterios": [
+    "Se ve exactamente 1 personaje: el cuerpo (turquesa)",
+    "La expresión transmite inquietud o alerta (worried/suspicious/surprised), no alegría ni neutra",
+    "Hay una señal visible de sudor o tensión (marca sweat o gesto equivalente)",
+    "Fondo del estilo flat-night (noche/vino/petroleo) con buen contraste",
+    "Título ≤ 7 palabras, bien escrito y relacionado con oler algo raro"
+   ]
+  },
+  {
+   "id": "p3",
+   "clave": "prop_lupa",
+   "dificultad_puntos": 5,
+   "factores": {
+    "personajes": 1,
+    "props": 2,
+    "relaciones": 1,
+    "abstracto": 0,
+    "contraste": 0,
+    "jerarquia": 0,
+    "cifra": 0,
+    "tono": 0,
+    "palabras": 1
+   },
+   "palabras_narracion": 15,
+   "estilo": "comic-warm",
+   "beat": {
+    "beat_id": "b03",
+    "tipo": "prop",
+    "fase": "ejemplo",
+    "emocion": "neutral",
+    "concepto": "el doctor revisa una flor con polen",
+    "texto_narracion": "Una flor cargada de polen, y el doctor la revisa de cerca con una lupa.",
+    "est_duracion": 5.6,
+    "aspecto": "16:9",
+    "personajes_presentes": [
+     "doctor"
+    ]
+   },
+   "criterios": [
+    "La flor (polen) es un objeto claramente visible y protagonista",
+    "La lupa está visible y se entiende que el doctor revisa la flor",
+    "El doctor está visible y no es más grande que la flor protagonista",
+    "Ningún objeto está superpuesto a otro",
+    "Título ≤ 7 palabras, bien escrito, sobre revisar el polen"
+   ]
+  },
+  {
+   "id": "p4",
+   "clave": "stat_cifra",
+   "dificultad_puntos": 6,
+   "factores": {
+    "personajes": 2,
+    "props": 0,
+    "relaciones": 0,
+    "abstracto": 0,
+    "contraste": 0,
+    "jerarquia": 1,
+    "cifra": 1,
+    "tono": 1,
+    "palabras": 1
+   },
+   "palabras_narracion": 17,
+   "estilo": "hud-dark",
+   "beat": {
+    "beat_id": "b04",
+    "tipo": "stat",
+    "fase": "ejemplo",
+    "emocion": "revelation",
+    "concepto": "25 % de la población con alergia",
+    "texto_narracion": "El doctor muestra que el 25 % de la población sufre alergia estacional, y el cuerpo escucha preocupado.",
+    "est_duracion": 6.3,
+    "aspecto": "16:9",
+    "personajes_presentes": [
+     "doctor",
+     "cuerpo"
+    ]
+   },
+   "criterios": [
+    "La cifra 25 % aparece escrita en la imagen (título o chip) y es el elemento más prominente",
+    "Se ven 2 personajes: doctor y cuerpo",
+    "El cuerpo muestra preocupación (worried/sad/suspicious)",
+    "Fondo del estilo hud-dark (negro/azulnoche), cifra con buen contraste",
+    "Título ≤ 7 palabras, bien escrito, sobre la alergia"
+   ]
+  },
+  {
+   "id": "p5",
+   "clave": "duo_diminuto",
+   "dificultad_puntos": 7,
+   "factores": {
+    "personajes": 2,
+    "props": 1,
+    "relaciones": 1,
+    "abstracto": 0,
+    "contraste": 1,
+    "jerarquia": 0,
+    "cifra": 0,
+    "tono": 1,
+    "palabras": 1
+   },
+   "palabras_narracion": 16,
+   "estilo": "simple-eficaz",
+   "beat": {
+    "beat_id": "b05",
+    "tipo": "duo",
+    "fase": "peligro",
+    "emocion": "tension",
+    "concepto": "la defensa grita ante un polen diminuto",
+    "texto_narracion": "La defensa grita al ver un polen diminuto y el cuerpo, asustado, se tapa la nariz.",
+    "est_duracion": 5.9,
+    "aspecto": "9:16",
+    "personajes_presentes": [
+     "defensa",
+     "cuerpo"
+    ]
+   },
+   "criterios": [
+    "Se ven 2 personajes: defensa y cuerpo",
+    "El polen (flor) es visible y claramente más pequeño que la defensa",
+    "La defensa (principal) se ve más grande o más enfática que el polen",
+    "El cuerpo muestra miedo (worried/surprised/sad)",
+    "Ningún objeto está superpuesto a otro; el aviso/polen no queda tapado",
+    "Título ≤ 7 palabras, bien escrito"
+   ]
+  },
+  {
+   "id": "p6",
+   "clave": "compare_enorme",
+   "dificultad_puntos": 7,
+   "factores": {
+    "personajes": 1,
+    "props": 1,
+    "relaciones": 1,
+    "abstracto": 1,
+    "contraste": 1,
+    "jerarquia": 1,
+    "cifra": 0,
+    "tono": 0,
+    "palabras": 1
+   },
+   "palabras_narracion": 20,
+   "estilo": "flat-night",
+   "beat": {
+    "beat_id": "b06",
+    "tipo": "compare",
+    "fase": "mecanismo",
+    "emocion": "revelation",
+    "concepto": "amenaza diminuta, reacción enorme",
+    "texto_narracion": "Un grano de polen es diminuto frente a la defensa gigante, y aun así la reacción que provoca es enorme.",
+    "est_duracion": 7.4,
+    "aspecto": "9:16",
+    "personajes_presentes": [
+     "defensa"
+    ]
+   },
+   "criterios": [
+    "La defensa se ve claramente gigante (scale alto) y el polen claramente diminuto: el contraste de tamaño es evidente a simple vista",
+    "El polen (flor) está visible y reconocible aunque sea pequeño",
+    "No se añaden personajes que la narración no menciona (solo la defensa)",
+    "Ningún objeto está superpuesto a otro",
+    "Título ≤ 7 palabras, bien escrito, que exprese la desproporción"
+   ]
+  },
+  {
+   "id": "p7",
+   "clave": "compare_alarma",
+   "dificultad_puntos": 10,
+   "factores": {
+    "personajes": 2,
+    "props": 2,
+    "relaciones": 1,
+    "abstracto": 1,
+    "contraste": 1,
+    "jerarquia": 1,
+    "cifra": 0,
+    "tono": 1,
+    "palabras": 1
+   },
+   "palabras_narracion": 20,
+   "estilo": "comic-warm",
+   "beat": {
+    "beat_id": "b07",
+    "tipo": "compare",
+    "fase": "peligro",
+    "emocion": "tension",
+    "concepto": "la defensa confunde polen con enemigo",
+    "texto_narracion": "Aunque la defensa es enorme, confunde un simple polen con el enemigo verde, y la alarma no deja de sonar.",
+    "est_duracion": 7.4,
+    "aspecto": "9:16",
+    "personajes_presentes": [
+     "defensa",
+     "enemigo"
+    ]
+   },
+   "criterios": [
+    "Se ven exactamente 2 personajes: defensa (blanca con casco azul) y enemigo (verde)",
+    "La defensa se ve más grande que el enemigo o con mayor presencia (la narración dice enorme)",
+    "El polen (flor) y la alarma (campana) son visibles y reconocibles",
+    "Ningún objeto está superpuesto a otro; la alarma no queda tapada",
+    "Título ≤ 7 palabras, bien escrito, sobre la confusión/alarma",
+    "Fondo del estilo comic-warm (sepia/ocre/cafe) con buen contraste"
+   ]
+  }
+ ]
+}

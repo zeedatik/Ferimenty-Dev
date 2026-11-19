@@ -1,0 +1,212 @@
+{
+ "simple-eficaz": {
+  "schema_version": 1,
+  "scene_id": "s03",
+  "beat_id": "b03",
+  "est_duration": 3.6,
+  "duration": null,
+  "aspect": "9:16",
+  "template": "alert-scene",
+  "style_ref": "simple-eficaz",
+  "phase": "peligro",
+  "bg": {
+   "token": "carbon",
+   "vignette": 1
+  },
+  "title": {
+   "text": "ENTRA HUMO POR LA VENTANA",
+   "accent_word": "HUMO"
+  },
+  "chip": null,
+  "cast": [
+   {
+    "id": "defensa",
+    "pose": "jump",
+    "expression": "surprised",
+    "slot": "center",
+    "scale": 1.0
+   }
+  ],
+  "props": [
+   {
+    "id": "nube",
+    "slot": "above-right"
+   },
+   {
+    "id": "alerta",
+    "slot": "below-left"
+   }
+  ],
+  "marks": [
+   "sound"
+  ],
+  "hero": "cast.0",
+  "framing": null,
+  "camera": {
+   "move": "push-in",
+   "amount": 1,
+   "anchor": "center"
+  },
+  "transition_in": {
+   "kind": "cut"
+  },
+  "fragment": null,
+  "seed": 4
+ },
+ "hud-dark": {
+  "schema_version": 1,
+  "scene_id": "s05",
+  "beat_id": "b05",
+  "est_duration": 4.2,
+  "duration": null,
+  "aspect": "16:9",
+  "template": "duo-dialogue",
+  "style_ref": "hud-dark",
+  "phase": "concepto",
+  "bg": {
+   "token": "azulnoche",
+   "vignette": 1
+  },
+  "title": {
+   "text": "EL SABIO REVISA EL INFORME",
+   "accent_word": "INFORME"
+  },
+  "chip": "ANÁLISIS",
+  "cast": [
+   {
+    "id": "sabio",
+    "pose": "side",
+    "expression": "calm",
+    "slot": "left",
+    "scale": 1.0
+   },
+   {
+    "id": "doctor",
+    "pose": "front",
+    "expression": "neutral",
+    "slot": "right",
+    "scale": 0.6
+   }
+  ],
+  "props": [],
+  "marks": [],
+  "hero": "cast.0",
+  "framing": null,
+  "camera": {
+   "move": "none",
+   "amount": 1,
+   "anchor": "center"
+  },
+  "transition_in": {
+   "kind": "cut"
+  },
+  "fragment": null,
+  "seed": 4
+ },
+ "flat-night": {
+  "schema_version": 1,
+  "scene_id": "s08",
+  "beat_id": "b08",
+  "est_duration": 4.8,
+  "duration": null,
+  "aspect": "9:16",
+  "template": "thought-memory",
+  "style_ref": "flat-night",
+  "phase": "ejemplo",
+  "bg": {
+   "token": "petroleo",
+   "vignette": 1
+  },
+  "title": {
+   "text": "UNA NOCHE SIN DORMIR",
+   "accent_word": "NOCHE"
+  },
+  "chip": "HACE UNA SEMANA",
+  "cast": [
+   {
+    "id": "sabio",
+    "pose": "slump",
+    "expression": "sad",
+    "slot": "center",
+    "scale": 1.0
+   }
+  ],
+  "props": [
+   {
+    "id": "burbuja",
+    "slot": "bubble"
+   },
+   {
+    "id": "reloj",
+    "slot": "below-right"
+   }
+  ],
+  "marks": [
+   "tear"
+  ],
+  "hero": "cast.0",
+  "framing": null,
+  "camera": {
+   "move": "none",
+   "amount": 1,
+   "anchor": "center"
+  },
+  "transition_in": {
+   "kind": "fade"
+  },
+  "fragment": null,
+  "seed": 4
+ },
+ "comic-warm": {
+  "schema_version": 1,
+  "scene_id": "s09",
+  "beat_id": "b09",
+  "est_duration": 4.0,
+  "duration": null,
+  "aspect": "9:16",
+  "template": "scale-compare",
+  "style_ref": "comic-warm",
+  "phase": "mecanismo",
+  "bg": {
+   "token": "ocre",
+   "vignette": 1
+  },
+  "title": {
+   "text": "UN ENEMIGO ENORME",
+   "accent_word": "ENORME"
+  },
+  "chip": null,
+  "cast": [
+   {
+    "id": "cuerpo",
+    "pose": "front",
+    "expression": "worried",
+    "slot": "left",
+    "scale": 0.6
+   },
+   {
+    "id": "enemigo",
+    "pose": "front",
+    "expression": "angry",
+    "slot": "right",
+    "scale": 1.2
+   }
+  ],
+  "props": [],
+  "marks": [
+   "shake"
+  ],
+  "hero": "cast.1",
+  "framing": null,
+  "camera": {
+   "move": "push-in",
+   "amount": 1,
+   "anchor": "center"
+  },
+  "transition_in": {
+   "kind": "cut"
+  },
+  "fragment": null,
+  "seed": 4
+ }
+}

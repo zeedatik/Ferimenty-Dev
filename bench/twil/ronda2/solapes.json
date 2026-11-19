@@ -1,0 +1,1119 @@
+{
+ "p1_A": {
+  "fallback": false,
+  "cajas": [],
+  "title": [
+   0,
+   115,
+   1080,
+   465
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p2_A": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     205,
+     625,
+     875,
+     1295
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     282,
+     702,
+     396,
+     816
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p3_A": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     310,
+     626,
+     612,
+     929
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     701,
+     410,
+     1219,
+     929
+    ]
+   ],
+   [
+    "prop:lupa",
+    [
+     1483,
+     378,
+     1742,
+     637
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   149
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p4_A": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     271,
+     540,
+     574,
+     842
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     677,
+     600,
+     859,
+     782
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     306,
+     575,
+     357,
+     626
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   144
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p5_A": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     81,
+     782,
+     567,
+     1268
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     616,
+     875,
+     940,
+     1199
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     116,
+     790,
+     208,
+     882
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   228
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p6_A": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     76,
+     775,
+     637,
+     1337
+    ]
+   ],
+   [
+    "cast:defensa",
+    [
+     755,
+     1093,
+     930,
+     1268
+    ]
+   ],
+   [
+    "mark:shake",
+    [
+     620,
+     966,
+     744,
+     1090
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p7_A": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     104,
+     831,
+     609,
+     1337
+    ]
+   ],
+   [
+    "cast:enemigo",
+    [
+     745,
+     1074,
+     940,
+     1268
+    ]
+   ],
+   [
+    "prop:alerta",
+    [
+     65,
+     572,
+     302,
+     810
+    ]
+   ],
+   [
+    "mark:shake",
+    [
+     620,
+     966,
+     744,
+     1090
+    ]
+   ],
+   [
+    "mark:sound",
+    [
+     -20,
+     983,
+     104,
+     1107
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p1_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     189,
+     617,
+     394,
+     823
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     686,
+     617,
+     891,
+     823
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   465
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p2_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     205,
+     625,
+     875,
+     1295
+    ]
+   ],
+   [
+    "prop:burbuja",
+    [
+     778,
+     572,
+     1015,
+     810
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     684,
+     702,
+     798,
+     816
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [
+   [
+    "cast:cuerpo",
+    "prop:burbuja",
+    0.32
+   ]
+  ],
+  "title_overflow": []
+ },
+ "p3_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     310,
+     626,
+     612,
+     929
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     701,
+     410,
+     1219,
+     929
+    ]
+   ],
+   [
+    "prop:lupa",
+    [
+     1483,
+     378,
+     1742,
+     637
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   149
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p4_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     271,
+     540,
+     574,
+     842
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     677,
+     600,
+     859,
+     782
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   144
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p5_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     54,
+     728,
+     594,
+     1268
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     616,
+     875,
+     940,
+     1199
+    ]
+   ],
+   [
+    "mark:shake",
+    [
+     -49,
+     912,
+     70,
+     1031
+    ]
+   ],
+   [
+    "mark:sound",
+    [
+     567,
+     928,
+     686,
+     1047
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   228
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p6_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     648,
+     977,
+     1037,
+     1366
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     188,
+     888,
+     525,
+     1224
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p7_B": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     48,
+     747,
+     665,
+     1365
+    ]
+   ],
+   [
+    "cast:enemigo",
+    [
+     745,
+     1074,
+     940,
+     1268
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     65,
+     572,
+     302,
+     810
+    ]
+   ],
+   [
+    "prop:alerta",
+    [
+     778,
+     1091,
+     1015,
+     1328
+    ]
+   ],
+   [
+    "mark:shake",
+    [
+     -70,
+     957,
+     66,
+     1093
+    ]
+   ],
+   [
+    "mark:sound",
+    [
+     634,
+     976,
+     770,
+     1112
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [
+   [
+    "cast:defensa",
+    "prop:flor",
+    0.26
+   ],
+   [
+    "cast:enemigo",
+    "prop:alerta",
+    0.76
+   ]
+  ],
+  "title_overflow": []
+ },
+ "p1_C": {
+  "fallback": false,
+  "cajas": [],
+  "title": [
+   0,
+   115,
+   1080,
+   348
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p2_C": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     205,
+     625,
+     875,
+     1295
+    ]
+   ],
+   [
+    "prop:alerta",
+    [
+     65,
+     572,
+     302,
+     810
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     282,
+     702,
+     396,
+     816
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [
+   [
+    "cast:cuerpo",
+    "prop:alerta",
+    0.32
+   ]
+  ],
+  "title_overflow": []
+ },
+ "p3_C": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     310,
+     626,
+     612,
+     929
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     701,
+     410,
+     1219,
+     929
+    ]
+   ],
+   [
+    "prop:lupa",
+    [
+     178,
+     378,
+     437,
+     637
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   149
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p4_C": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     271,
+     540,
+     574,
+     842
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     668,
+     617,
+     868,
+     780
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     306,
+     575,
+     357,
+     626
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   144
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p5_C": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     54,
+     728,
+     594,
+     1268
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     599,
+     904,
+     956,
+     1196
+    ]
+   ],
+   [
+    "prop:nube",
+    [
+     432,
+     612,
+     648,
+     828
+    ]
+   ],
+   [
+    "mark:sound",
+    [
+     -38,
+     928,
+     81,
+     1047
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   228
+  ],
+  "solapes": [
+   [
+    "cast:defensa",
+    "prop:nube",
+    0.35
+   ]
+  ],
+  "title_overflow": []
+ },
+ "p6_C": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     76,
+     775,
+     637,
+     1337
+    ]
+   ],
+   [
+    "cast:enemigo",
+    [
+     745,
+     1074,
+     940,
+     1268
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     65,
+     572,
+     302,
+     810
+    ]
+   ],
+   [
+    "prop:lupa",
+    [
+     778,
+     572,
+     1015,
+     810
+    ]
+   ],
+   [
+    "mark:spark",
+    [
+     64,
+     786,
+     177,
+     899
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   228
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p7_C": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     76,
+     775,
+     637,
+     1337
+    ]
+   ],
+   [
+    "cast:enemigo",
+    [
+     745,
+     1074,
+     940,
+     1268
+    ]
+   ],
+   [
+    "prop:nube",
+    [
+     65,
+     572,
+     302,
+     810
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     778,
+     572,
+     1015,
+     810
+    ]
+   ],
+   [
+    "prop:alerta",
+    [
+     65,
+     1091,
+     302,
+     1328
+    ]
+   ],
+   [
+    "mark:sound",
+    [
+     -20,
+     983,
+     104,
+     1107
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [
+   [
+    "cast:defensa",
+    "prop:alerta",
+    0.95
+   ]
+  ],
+  "title_overflow": []
+ },
+ "p1_D": {
+  "fallback": true,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     189,
+     617,
+     394,
+     823
+    ]
+   ],
+   [
+    "prop:alerta",
+    [
+     686,
+     617,
+     891,
+     823
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   465
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p2_D": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:cuerpo",
+    [
+     205,
+     625,
+     875,
+     1295
+    ]
+   ],
+   [
+    "mark:sweat",
+    [
+     684,
+     702,
+     798,
+     816
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p3_D": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:doctor",
+    [
+     310,
+     626,
+     612,
+     929
+    ]
+   ],
+   [
+    "prop:flor",
+    [
+     701,
+     410,
+     1219,
+     929
+    ]
+   ],
+   [
+    "prop:lupa",
+    [
+     1483,
+     378,
+     1742,
+     637
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   54,
+   1920,
+   149
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p4_D": {
+  "fallback": true,
+  "cajas": [
+   [
+    "prop:bombilla",
+    [
+     863,
+     767,
+     1057,
+     961
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   302,
+   1920,
+   557
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p5_D": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     54,
+     728,
+     594,
+     1268
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     616,
+     875,
+     940,
+     1199
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p6_D": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:defensa",
+    [
+     648,
+     977,
+     1037,
+     1366
+    ]
+   ],
+   [
+    "cast:cuerpo",
+    [
+     188,
+     888,
+     525,
+     1224
+    ]
+   ],
+   [
+    "prop:nube",
+    [
+     65,
+     572,
+     302,
+     810
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   453
+  ],
+  "solapes": [],
+  "title_overflow": []
+ },
+ "p7_D": {
+  "fallback": false,
+  "cajas": [
+   [
+    "cast:enemigo",
+    [
+     648,
+     977,
+     1037,
+     1366
+    ]
+   ],
+   [
+    "cast:defensa",
+    [
+     188,
+     888,
+     525,
+     1224
+    ]
+   ]
+  ],
+  "title": [
+   0,
+   115,
+   1080,
+   341
+  ],
+  "solapes": [],
+  "title_overflow": []
+ }
+}

@@ -89,6 +89,13 @@ fn main() {
             (false, Err(_)) => json!({"parsed":false,"raw_ok":false,"final_ok":false,"autofixed":false,"errors":issues(&report.errors),"spec":v}),
         };
         println!("{out}");
+    } else if cmd == "fallback" {
+        // fallback_spec real del pipeline: stdin {"beat":{Beat serde},"preset":..,"aspect":..}
+        let beat: ferimenty_domain::Beat = serde_json::from_value(inp["beat"].clone()).expect("beat");
+        let s = ferimenty_scene::fallback_spec(&beat, &st);
+        let fv = json!(s);
+        let r = validate_spec(&fv, &st);
+        println!("{}", json!({"spec": fv, "final_ok": r.ok, "errors": issues(&r.errors)}));
     } else if cmd == "html" {
         let spec: SceneSpec = serde_json::from_value(v).expect("spec");
         let tokens = StyleTokens::load(&st.preset, st.acento.as_deref()).expect("estilo");
