@@ -118,9 +118,14 @@ assert.match(outOfRange.headers.get("content-range"), /^bytes \*\//);
 
 const reorder = projectPath + "/nodos/reordenar";
 assert.equal((await json(reorder, 400, { method: "POST", body: { orden: [] } })).code, "SCHEMA_INVALID");
-const added = await json(projectPath + "/nodos", 201, {
-  method: "POST", body: { texto_narracion: "Hay otra pista.", despues_de: beat },
+const additionalBeat = { method: "POST", body: { texto_narracion: "Hay otra pista.", despues_de: beat } };
+const overBudget = await json(projectPath + "/nodos", 422, additionalBeat);
+assert.ok(overBudget.details.errors.some((error) => error.code === "image_budget"));
+assert.equal((await json(projectPath)).beats.length, project.beats.length);
+await json(projectPath, 200, {
+  method: "PATCH", body: { ajustes: { ...project.ajustes, nodos_objetivo: project.ajustes.nodos_objetivo + 1 } },
 });
+const added = await json(projectPath + "/nodos", 201, additionalBeat);
 const addedPath = projectPath + "/nodos/" + added.id;
 assert.equal((await json(addedPath, 200, { method: "PATCH", body: { concepto: "Otra pista" } })).concepto, "Otra pista");
 assert.ok((await json(addedPath, 200, { method: "DELETE" })).ok);
