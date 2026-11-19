@@ -13,7 +13,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 | Entrega | Implementación y verificación |
 | --- | --- |
-| Núcleo N0–N4 | Contratos y casos de uso en Rust, fakes, playbook y validación de escenas, SQLite/FS, Ollama y medios. La primera composición local incluye `run` y los perfiles `fake`, `media`, `dev-mac` (`0c7db0b)). |
+| Núcleo N0–N4 | Contratos y casos de uso en Rust, fakes, playbook y validación de escenas, SQLite/FS, Ollama y medios. La primera composición local incluye `run` y los perfiles `fake`, `media`, `dev-mac` (`0c7db0b`). |
 | Rutas y reloj de ffmpeg | `204668a` corrige rutas relativas y escape. `e656d2d` conserva el reloj al concatenar clips AAC. N9 confirmó 20 escenas, 78.533333 s de MP4 frente a 78.518250 s de WAV, ausencia de negro y subtítulos en tres muestras. `8632280` añade los verificadores reproducibles de medios y recursos. |
 | HTTP N5 y front N6 | `7f79660` y `13d4a38` añaden API local, SSE con cursor y rangos para medios. Pasó el conjunto de rutas y errores, reanudación SSE y descargas parciales. `b0f2aa6` verifica 12 capturas en Brave contra el servidor, a 390, 1100 y 1280 px. `a5fe2a2` documenta y muestra las herramientas activas del perfil. Capturas en la ejecución local de `scripts/e2e.sh --profile fake --ui`. |
 | MCP N7 y contrato v3 | `3844005` aporta 24 herramientas, siete prompts, recursos de mentoría, stdio y HTTP streamable. La prueba moderna validó una spec inválida y su corrección, 20 escenas y la exportación. También pasó stdio legado. MCP Inspector 2.15.0 listó 24 herramientas con el protocolo 2026-07-28. `9e97d57` monta MCP en el mismo servidor que HTTP y comparte la validación completa de escenas. [Contrato v3](contratos/CAMBIO-3.md). |
@@ -21,7 +21,32 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 | Pipeline reproducible | `c5593ff` verifica que HTTP y MCP producen el mismo guion, estado, número de escenas y tamaño del MP4 con fakes. `654735d` añade al mismo script los perfiles de medios y real con salida de verificación, logs y muestras de memoria. |
 | Modo de guion y contrato v4 | `e27ab75` permite elegir rápido o razonado desde el front, la CLI, HTTP y MCP. Los proyectos guardados sin el ajuste siguen en rápido. El mock de Ollama confirmó que el escritor y el crítico usan el presupuesto y que el mismo modelo completa la respuesta cuando se alcanza el tope. El razonamiento bruto no se guarda en proyectos, trabajos ni eventos. [Compatibilidad y perfiles](contratos/CAMBIO-4.md). |
 | Bundle Apple Silicon | [Ferimenty.app](../deploy/macos/README.md) empaqueta el binario Rust release, el lanzador AppKit y los recursos del front. Se comprobó arranque con `dev-mac`, persistencia entre reinicios, MCP stdio y un MP4 de 8 escenas con captura y ffmpeg reales. Guion y voz simulados en la prueba del bundle. |
+| Verificación N8–N10 y MCP con Ollama | `65c8a5c` registra N8, N9 y N10 (13 escenas, 87 s de video, 2508 s por CLI). `84ece56` (integrado en `58d5add`) registra el reensamblado por MCP con Ollama como cliente. `cacad88` prepara el control de Ollama sobre el motor real (`scripts/e2e.sh --profile real --mcp`). La creación y `run_all` por Ollama se reportaron como ejecutados el 2026-11-18; el resultado no está registrado en 15. |
+| Evaluación local de TwIL-8B | `b278618` y `bb80d74` (en `bench/twil/` y [16](16-evaluacion-twil-local.md)): ronda 1 y ronda 2 con muestras pequeñas. Decisión del 2026-11-18: descartado por ahora (ver abajo). |
 
+
+## Decisiones de producto (2026-11-18)
+
+- Escenas (fase de imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct. Guion: Qwen3-4B instruct, o Qwen3-4B thinking con tope de razonamiento, donde el mismo modelo completa la respuesta con el razonamiento parcial.
+- TwIL-8B queda descartado por ahora: en la [evaluación local](16-evaluacion-twil-local.md) (muestras pequeñas) la memoria llegó al límite con swap de hasta ~5 GB y presión crítica en una condición, fue entre 6 y 20 veces más lento y falló la validación con el prompt actual en 4 de 7 pruebas; además su licencia es no comercial. Reevaluar en hardware más holgado. El modelo vive en `/Users/luisran/Documents/trinity/models` (ruta local del dueño; no se versiona ni se copia).
+- Rendimiento: N10 con Qwen real tardó 2508 s para 13 escenas y 87 s de video ([15](15-verificacion-medios.md)); las velocidades en tokens/s están en [16 §3.2](16-evaluacion-twil-local.md). El cuello de botella es el autor de escenas, no el ensamblado; el dimensionado de VPS y Mac debe partir de ahí.
+
+## Modos de uso y qué está verificado
+
+- MCP: 24 herramientas. Verificado: smoke con fakes, ensamblado y creación más `run_all` conducidos por Ollama (este último, reportado sin registro en 15). No verificado: autoría completa del guion y las escenas por un cliente MCP real, y Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada.
+- App manual (HTTP y front): verificada con el perfil fake y capturas en Brave, y con el bundle Mac. No consta el flujo completo con Ollama real por la UI en un navegador.
+- Entorno y pendientes consolidados: [README de docs](README.md#entorno-de-desarrollo-2026-11-18-comprobado-en-esta-sesión-salvo-lo-indicado) y [pendientes](README.md#pendientes-abiertos-lista-única).
+
+## Mejoras propuestas (backlog)
+
+Todas con estado «propuesta, no implementada». Origen: las pruebas de escenas de [16](16-evaluacion-twil-local.md). La mayoría de los fallos visibles son errores ortográficos en títulos que el validador no detecta (por ejemplo «POLLEN», «GRTA», «DRÓTOR») y, a veces, tamaños que contradicen la narración o títulos truncados.
+
+| Prioridad | Propuesta | Estado |
+|---|---|---|
+| Alta | Derivar los títulos de la narración, o añadir un revisor de vocabulario y ortografía en `ferimenty-scene` | Propuesta, no implementada |
+| Media | Validar proporciones (el tamaño relativo de los elementos debe respetar lo que dice la narración) | Propuesta, no implementada |
+| Media | Autofix de campos mal ubicados, como `pose` dentro de `props` | Propuesta, no implementada |
+| Media | Autoría real de guion y escenas por un cliente MCP; flujo por la UI con Ollama real; prueba con Claude Desktop | Pendiente de verificar |
 
 ## Comandos
 
@@ -41,6 +66,6 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - El runner `scripts/e2e.sh --profile real --mcp` prepara la prueba de control Ollama desde un proyecto nuevo. Envía la creación y el inicio por MCP, sigue el trabajo y conserva MP4 y mediciones. El mock pasó. La corrida real de extremo a extremo y la autoría externa real son comprobaciones separadas. [Alcance y comandos](15-verificacion-medios.md#proyecto-nuevo-conducido-por-ollama-vía-mcp).
 - [N10 por CLI](15-verificacion-medios.md#n10-con-ollama-y-voz-real) pasó con Ollama y voz real: 13 escenas, 92.31 % válidas al primer intento, MP4 de 87.4 s y cero solapes muestreados entre el navegador del pipeline y Ollama. Un cliente Ollama solicitó por MCP el ensamblado de los mismos recursos y obtuvo un segundo MP4 con idéntico SHA-256. Queda pendiente repetir por MCP la autoría real completa.
 - El contrato v4 pasó `scripts/ci.sh` y repitió la comparación N8 con 20 nodos. En el perfil fake, CLI, HTTP y MCP verificaron la opción elegida y el front verificó el valor predeterminado. El binario v4 abrió un proyecto SQLite escrito por v3 y asignó `fast`. El modo razonado se verificó con Ollama simulado y con Qwen3-4B Thinking real en Mac. La etapa de guion terminó en 89.6 s, con score 9.0 y dos avisos al alcanzar el tope temporal de 64. Ollama descargó el modelo al terminar. El plan Docker/VPS aún debe habilitar el modelo en su servicio LLM.
-- [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md): en la Mac de 8 GiB funciona (IQ4_XS en sitio, sin presión crítica) pero con 3–5 % de memoria libre y hasta 5,4 GB de swap; con razonamiento acotado fue la mejor en escenas (6/6, n=6) y sin razonar peor que Qwen3-4B, y unas 5 veces más lento. Uso solo personal (licencia no comercial); no entra en producción.
+- [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md): en la Mac de 8 GiB funciona (IQ4_XS en sitio, sin presión crítica) pero con 3–5 % de memoria libre y hasta 5,4 GB de swap; con razonamiento acotado fue la mejor en escenas (6/6, n=6) y sin razonar peor que Qwen3-4B, y unas 5 veces más lento. Uso solo personal (licencia no comercial); no entra en producción. Decisión del 2026-11-18: TwIL queda descartado por ahora (ver «Decisiones de producto»).
 - [Ronda 2 de TwIL vs Qwen con prompt detallado](16-evaluacion-twil-local.md#ronda-2-prompt-detallado-y-siete-pruebas-de-dificultad-creciente): parcial (n=7). Qwen válido al primer intento 7/7 con ambos prompts; TwIL 3/7 con el actual y 0/7 con el detallado v1, que perdió el esqueleto JSON; v2 no completado. Hojas en `bench/twil/ronda2/hojas/`.
 - Consulta [distribución](distribucion.md) para la entrega Docker y la distribución pública del bundle Mac, y [el plan de construcción](14-plan-construccion-nucleo.md) para los criterios de salida.

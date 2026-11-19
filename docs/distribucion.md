@@ -17,6 +17,8 @@ La CPU y la GPU integrada de Apple Silicon usan el mismo conjunto de memoria. Ol
 
 La configuración de Docker y el perfil Linux deben incorporarse al repositorio. El [Dockerfile ilustrativo](14-plan-construccion-nucleo.md#53-dockerfile-multi-arch-para-la-vps-solo-definir-no-se-construye-en-el-núcleo) orienta el empaquetado. Antes de convertirlo en una imagen ejecutable se debe resolver el acceso desde el proxy al listener de Ferimenty en una red privada, alinear el arranque con los flags reales `--profile`, `--data-dir` y `--front-dir`, y verificar la salud con el endpoint disponible. El código local actual limita el listener a loopback.
 
+El servicio LLM del Compose debe habilitar `qwen3:4b-instruct-2507-q4_K_M` y, para el modo razonado, `qwen3:4b-thinking-2507-q4_K_M`. TwIL-8B queda fuera (descartado por ahora, ver [16](16-evaluacion-twil-local.md)). El TTS real de Linux sigue sin implementar: solo existe el contrato del [sidecar](../tools/tts-sidecar/README.md); la Mac usa `say`.
+
 La primera prueba de empaquetado debe generar y descargar un MP4 dentro de Docker usando un volumen persistente. Para una versión pública se necesitan las capas de [arquitectura web](04-arquitectura.md) y [seguridad](06-plan-de-seguridad.md), además de medir latencia, RAM y concurrencia en el VPS con [el plan de benchmarks](08-plan-de-benchmarks.md).
 
 ## Construcción y ejecución en Mac
