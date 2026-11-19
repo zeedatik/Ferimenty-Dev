@@ -1,0 +1,409 @@
+//! Compositor del `SceneBrief` y validación de la dirección (contrato v7).
+
+use ferimenty_domain::*;
+use ferimenty_playbook::StyleTokens;
+use ferimenty_playbook::brief::*;
+use serde_json::json;
+
+fn beat(kind: BeatType, text: &str, cast: &[&str]) -> Beat {
+    Beat {
+        id: BeatId::new("b03"),
+        texto_narracion: text.into(),
+        concepto: "enemigo enorme".into(),
+        tipo: kind,
+        emocion: Emotion::Tension,
+        fase: Phase::Peligro,
+        personajes_presentes: cast.iter().map(|s| s.to_string()).collect(),
+        duracion_estimada_seg: 3.6,
+        audio: None,
+        escena: None,
+        visual_split: None,
+    }
+}
+
+fn memory() -> serde_json::Value {
+    json!({
+        "setting": {"place":"Hospital del pueblo","era":"Actual","backdrop":"Pasillo azul"},
+        "cast": [
+            {"name":"Doctor","symbol_id":"doctor","anchor":"Bata naranja y espejo frontal","accessories":["lupa"]},
+            {"name":"Enemigo","symbol_id":"enemigo","anchor":"Verde con espinas","accessories":[]},
+            {"name":"Sabio","symbol_id":"sabio","anchor":"Gafas y libreta","accessories":[]}
+        ],
+        "style": {"preset":"simple-eficaz","palette":["blanco","granate"]}
+    })
+}
+
+fn project(with_memory: bool, tones: &[&str], beat: Beat) -> Project {
+    let t = "2026-11-19T08:00:00Z";
+    let mut guion = json!({"versiones":[],"aprobado_por_usuario":false,"version_aprobada":null});
+    if with_memory {
+        guion = json!({
+            "versiones":[{"version":1,"texto":"x","feedback":null,"story_memory":memory(),"creado_en":t}],
+            "aprobado_por_usuario":true,"version_aprobada":1
+        });
+    }
+    let ajustes = ProjectSettings {
+        tonos_guion: tones.iter().map(|s| s.to_string()).collect(),
+        ..ProjectSettings::default()
+    };
+    serde_json::from_value(json!({
+        "id":"p1","nombre":"demo","prompt_inicial":"idea","duracion_objetivo_seg":60.0,
+        "estado":"SEGMENTADO","version":1,"ajustes":ajustes,"guion":guion,
+        "personajes":[
+            {"nombre":"doctor","descripcion":"Doctor con bata","symbol_id":"doctor"},
+            {"nombre":"enemigo","descripcion":"Un enemigo verde","symbol_id":"enemigo"},
+            {"nombre":"sabio","descripcion":"Un sabio","symbol_id":"sabio"}
+        ],
+        "beats":[beat],"siguiente_beat":4,"creado_en":t,"actualizado_en":t
+    }))
+    .unwrap()
+}
+
+const NARRATION: &str = "El enemigo enorme se acerca y el doctor pequeño toca la alarma.";
+
+fn brief_for(p: &Project, findings: &[ValidationIssue]) -> SceneBrief {
+    let tokens =
+        StyleTokens::load(&p.ajustes.estilo.preset, p.ajustes.estilo.acento.as_deref()).unwrap();
+    compose(&BriefInput {
+        project: p,
+        beat: &p.beats[0],
+        shot: ShotKind::Single,
+        tokens: &tokens,
+        findings,
+    })
+}
+
+fn full_project() -> Project {
+    project(
+        true,
+        &["suspenso"],
+        beat(BeatType::Compare, NARRATION, &["doctor", "enemigo"]),
+    )
+}
+
+#[test]
+fn compose_is_deterministic_and_the_hash_covers_every_input() {
+    let p = full_project();
+    let (a, b) = (brief_for(&p, &[]), brief_for(&p, &[]));
+    assert_eq!(a, b);
+    assert_eq!(
+        serde_json::to_string(&a).unwrap(),
+        serde_json::to_string(&b).unwrap()
+    );
+    assert_eq!(a.hash.len(), 64);
+    let mut sealed = a.clone();
+    sealed.hash = String::new();
+    assert_eq!(
+        a.hash,
+        ferimenty_domain::logic::hash::hash_json(&json!(sealed))
+    );
+
+    let mut other = full_project();
+    other.ajustes.tonos_guion = vec!["comedia".into()];
+    assert_ne!(brief_for(&other, &[]).hash, a.hash);
+    let mut other = full_project();
+    other.ajustes.estilo.preset = "hud-dark".into();
+    assert_ne!(brief_for(&other, &[]).hash, a.hash);
+    let mut other = full_project();
+    other.beats[0].texto_narracion.push_str(" Otra frase.");
+    assert_ne!(brief_for(&other, &[]).hash, a.hash);
+}
+
+#[test]
+fn brief_carries_tone_style_memory_and_only_the_cast_of_the_beat() {
+    let brief = brief_for(&full_project(), &[]);
+    assert_eq!(brief.memory_source, MemorySource::Approved);
+    assert_eq!(brief.setting.as_ref().unwrap().place, "Hospital del pueblo");
+    assert_eq!(brief.tone.len(), 1);
+    assert_eq!(brief.tone[0].id, "suspenso");
+    assert!(
+        brief.tone[0]
+            .directive
+            .starts_with("Anticipación constante")
+    );
+    assert!(!brief.tone[0].directive.contains("Cliffhangers"));
+    assert_eq!(brief.style.preset, "simple-eficaz");
+    assert_eq!(brief.style.palette, ["blanco", "granate"]);
+    assert_eq!(brief.style.phase_background.as_deref(), Some("carbon"));
+    assert_eq!(brief.beat.template_hint, "scale-compare");
+    let names: Vec<_> = brief.cast.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Doctor", "Enemigo"]);
+    assert_eq!(brief.cast[0].accessories, ["lupa"]);
+    assert_eq!((brief.canvas.width, brief.canvas.height), (1080, 1920));
+    assert_eq!(brief.canvas.layout, "vertical");
+    let text = render_director_input(&brief);
+    assert!(text.contains("Bata naranja") && text.contains("Pasillo azul"));
+    assert!(text.contains("suspenso") && text.contains("simple-eficaz"));
+    assert!(
+        !text.contains("Gafas y libreta"),
+        "el sabio no está en el beat"
+    );
+}
+
+#[test]
+fn custom_resolution_and_horizontal_layout_reach_the_brief() {
+    let mut p = full_project();
+    p.ajustes.estilo.aspecto = Aspect::Horizontal;
+    p.ajustes.estilo.resolucion = Some(FrameSize {
+        ancho: 1280,
+        alto: 720,
+    });
+    let brief = brief_for(&p, &[]);
+    assert_eq!((brief.canvas.width, brief.canvas.height), (1280, 720));
+    assert_eq!(brief.canvas.layout, "horizontal");
+    assert_eq!(brief.canvas.aspect, "16:9");
+}
+
+#[test]
+fn without_approved_memory_the_brief_derives_the_minimum_from_the_project_characters() {
+    let p = project(
+        false,
+        &[],
+        beat(BeatType::Duo, NARRATION, &["doctor", "enemigo"]),
+    );
+    let brief = brief_for(&p, &[]);
+    assert_eq!(brief.memory_source, MemorySource::Derived);
+    assert!(brief.setting.is_none());
+    assert!(brief.tone.is_empty());
+    assert_eq!(brief.cast.len(), 2);
+    assert_eq!(brief.cast[0].anchor, "Doctor con bata");
+    assert!(!brief.style.palette.is_empty());
+    let text = render_author_input(&brief, &SceneDirection::basic("a", "b", "c"));
+    assert!(text.contains("sin memoria de la historia") && text.contains("sin tono elegido"));
+
+    let none = project(false, &[], beat(BeatType::Title, NARRATION, &[]));
+    assert_eq!(brief_for(&none, &[]).memory_source, MemorySource::None);
+}
+
+#[test]
+fn rendered_inputs_stay_inside_the_documented_token_budget() {
+    let p = project(
+        true,
+        &["suspenso", "drama", "misterio"],
+        beat(
+            BeatType::Compare,
+            &"El enemigo enorme se acerca despacio y el doctor pequeño toca la alarma. ".repeat(3),
+            &["doctor", "enemigo"],
+        ),
+    );
+    let finding = ValidationIssue {
+        code: "title_unknown_word".into(),
+        path: "/title".into(),
+        message: "«GRTA» no es una palabra reconocida".into(),
+        hint: Some("revisa la ortografía".into()),
+        fix: None,
+    };
+    let brief = brief_for(&p, &vec![finding; 6]);
+    assert_eq!(brief.findings.len(), 4, "los hallazgos se acotan");
+    let direction = SceneDirection {
+        title: Some("ENEMIGO ENORME, DOCTOR PEQUEÑO".into()),
+        cast: vec![
+            figure("enemigo", "de frente, amenazante", FigureSize::Large),
+            figure("doctor", "de lado, preocupado", FigureSize::Small),
+        ],
+        props: vec!["campana".into()],
+        emphasis: Some("1 el enemigo enorme, 2 el doctor pequeño, 3 la campana".into()),
+        mood: Some("suspenso: fondo oscuro y una campana que anuncia la amenaza".into()),
+        ..SceneDirection::basic(
+            "El enemigo enorme se alza frente al doctor pequeño mientras suena la alarma",
+            "El enemigo enorme",
+            "Enemigo grande a la derecha, doctor pequeño a la izquierda, campana arriba",
+        )
+    };
+    let director = estimate_tokens(&render_director_input(&brief));
+    let author = estimate_tokens(&render_author_input(&brief, &direction));
+    println!("tokens estimados: director {director}, autor {author}");
+    assert!(director <= DIRECTOR_INPUT_TOKENS, "{director}");
+    assert!(author <= AUTHOR_INPUT_TOKENS, "{author}");
+}
+
+#[test]
+fn regeneration_findings_enter_the_brief_text_and_change_the_hash() {
+    let p = full_project();
+    let finding = ValidationIssue {
+        code: "text_overflow".into(),
+        path: "/title/text".into(),
+        message: "el título ocupa 5 líneas".into(),
+        hint: Some("title.text a <= 5 palabras".into()),
+        fix: None,
+    };
+    let clean = brief_for(&p, &[]);
+    let regen = brief_for(&p, std::slice::from_ref(&finding));
+    assert_ne!(clean.hash, regen.hash);
+    assert_eq!(regen.findings, vec![finding]);
+    assert!(render_director_input(&regen).contains("text_overflow"));
+    assert!(!render_director_input(&clean).contains("HALLAZGOS"));
+}
+
+#[test]
+fn brief_json_round_trips() {
+    let brief = brief_for(&full_project(), &[]);
+    let back: SceneBrief = serde_json::from_value(json!(brief)).unwrap();
+    assert_eq!(back, brief);
+}
+
+// ---------------------------------------------------------------- dirección
+
+fn good_direction() -> serde_json::Value {
+    json!({
+        "action":"El enemigo enorme se alza frente al doctor pequeño mientras suena la alarma",
+        "focal_point":"El enemigo enorme",
+        "composition":"Enemigo grande a la derecha, doctor pequeño a la izquierda, campana arriba",
+        "title":"enemigo enorme, doctor pequeño",
+        "cast":[
+            {"who":"enemigo","intent":"de frente, amenazante","size":"large"},
+            {"who":"Doctor","intent":"de lado, preocupado","size":"small"}
+        ],
+        "props":["campana"],
+        "emphasis":"1 el enemigo, 2 el doctor, 3 la campana",
+        "data_point":null,
+        "mood":"suspenso: fondo oscuro"
+    })
+}
+
+fn codes(brief: &SceneBrief, value: serde_json::Value) -> Vec<String> {
+    match parse_direction(&value, brief) {
+        Ok(_) => vec![],
+        Err(issues) => issues.into_iter().map(|i| i.code).collect(),
+    }
+}
+
+#[test]
+fn a_good_direction_is_accepted_normalized_and_stamped_with_the_brief_hash() {
+    let brief = brief_for(&full_project(), &[]);
+    let d = parse_direction(&good_direction(), &brief).unwrap();
+    assert_eq!(d.title.as_deref(), Some("ENEMIGO ENORME, DOCTOR PEQUEÑO"));
+    assert_eq!(d.brief_hash.as_deref(), Some(brief.hash.as_str()));
+}
+
+#[test]
+fn direction_props_outside_the_catalog_or_over_the_limit_are_rejected() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut v = good_direction();
+    v["props"] = json!(["libro"]);
+    assert_eq!(codes(&brief, v), ["unknown_prop"]);
+    let mut v = good_direction();
+    v["props"] = json!(["campana", "lupa", "nube", "reloj"]);
+    assert_eq!(codes(&brief, v), ["too_many_props"]);
+    let mut v = good_direction();
+    v["props"] = json!(["bell"]);
+    assert!(codes(&brief, v).is_empty(), "un alias del catálogo vale");
+}
+
+#[test]
+fn titles_that_are_too_long_or_misspelled_are_detected() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut v = good_direction();
+    v["title"] = json!("EL ENEMIGO ENORME SE ACERCA AL DOCTOR PEQUEÑO CON LA ALARMA");
+    assert!(codes(&brief, v).contains(&"title_too_long".to_string()));
+    let mut v = good_direction();
+    v["title"] = json!("ENEMIGO ENORMEE");
+    assert!(codes(&brief, v).contains(&"title_unknown_word".to_string()));
+    let mut v = good_direction();
+    v["title"] = json!("DOCTOR PEQUENO");
+    let issues = parse_direction(&v, &brief).unwrap_err();
+    let accent = issues.iter().find(|i| i.code == "title_accent").unwrap();
+    assert!(accent.hint.as_deref().unwrap().contains("PEQUEÑO"));
+    let mut v = good_direction();
+    v["title"] = json!("");
+    assert!(codes(&brief, v).contains(&"title_missing".to_string()));
+}
+
+#[test]
+fn a_named_character_that_is_not_in_the_cast_is_rejected() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut v = good_direction();
+    v["cast"][1]["who"] = json!("sabio");
+    let c = codes(&brief, v);
+    assert!(c.contains(&"unknown_character".to_string()), "{c:?}");
+    assert!(c.contains(&"cast_missing".to_string()), "{c:?}");
+    let mut v = good_direction();
+    v["composition"] = json!("El sabio mira desde la izquierda");
+    assert!(codes(&brief, v).contains(&"unknown_character".to_string()));
+    let mut v = good_direction();
+    v["cast"] = json!([]);
+    assert!(codes(&brief, v).contains(&"cast_missing".to_string()));
+}
+
+#[test]
+fn size_data_and_agreement_follow_the_narration() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut v = good_direction();
+    v["cast"][1]["size"] = json!("large");
+    assert_eq!(codes(&brief, v), ["size_contrast_missing"]);
+
+    let p = project(
+        true,
+        &[],
+        beat(
+            BeatType::Stat,
+            "3 de cada 10 personas ignoran la alarma cuando suena.",
+            &["doctor"],
+        ),
+    );
+    let stat = brief_for(&p, &[]);
+    let base = json!({
+        "action":"El doctor señala la campana mientras suena","focal_point":"La cifra",
+        "composition":"Título arriba, doctor abajo","title":"3 DE CADA 10 IGNORAN LA ALARMA",
+        "cast":[{"who":"doctor","intent":"de frente, serio","size":"large"}],
+        "props":["campana"],"emphasis":"1 la cifra","data_point":"3 de cada 10","mood":null
+    });
+    assert!(codes(&stat, base.clone()).is_empty());
+    let mut v = base.clone();
+    v["title"] = json!("3 DE CADA 10 IGNORA LA ALARMA");
+    assert_eq!(codes(&stat, v), ["title_agreement"]);
+    let mut v = base.clone();
+    v["title"] = json!("MUCHOS IGNORAN LA ALARMA");
+    assert_eq!(codes(&stat, v), ["data_not_in_title"]);
+    let mut v = base;
+    v["data_point"] = json!("9 de cada 10");
+    assert_eq!(codes(&stat, v), ["data_point_not_in_narration"]);
+}
+
+#[test]
+fn spec_coherence_checks_cast_props_and_relative_size() {
+    let brief = brief_for(&full_project(), &[]);
+    let d = parse_direction(&good_direction(), &brief).unwrap();
+    let mut spec: SceneSpec = serde_json::from_str(include_str!(
+        "../../ferimenty-domain/src/model/fixtures/scene_spec_duo.json"
+    ))
+    .unwrap();
+    let member = |id: &str, pose: &str, slot: &str, scale: f32| CastMember {
+        id: id.into(),
+        pose: pose.into(),
+        expression: "worried".into(),
+        slot: slot.into(),
+        scale,
+    };
+    spec.cast = vec![
+        member("enemigo", "front", "right", 1.0),
+        member("doctor", "side", "left", 0.9),
+    ];
+    spec.props = vec![];
+    let c: Vec<_> = check_spec_against_direction(&brief, &d, &spec)
+        .into_iter()
+        .map(|i| i.code)
+        .collect();
+    assert_eq!(c, ["direction_prop_missing", "size_mismatch"]);
+    spec.props = vec![PropRef {
+        id: "campana".into(),
+        slot: "above-right".into(),
+    }];
+    spec.cast[1].scale = 0.6;
+    assert!(check_spec_against_direction(&brief, &d, &spec).is_empty());
+    spec.cast.pop();
+    assert_eq!(
+        check_spec_against_direction(&brief, &d, &spec)[0].code,
+        "direction_cast_missing"
+    );
+}
+
+#[test]
+fn the_direction_title_is_imposed_on_the_spec() {
+    let brief = brief_for(&full_project(), &[]);
+    let d = parse_direction(&good_direction(), &brief).unwrap();
+    let mut spec = json!({"title":{"text":"OTRA COSA","accent_word":"COSA"}});
+    impose_direction_title(&mut spec, &d);
+    assert_eq!(spec["title"]["text"], "ENEMIGO ENORME, DOCTOR PEQUEÑO");
+    assert_eq!(spec["title"]["accent_word"], serde_json::Value::Null);
+}

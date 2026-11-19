@@ -1,6 +1,7 @@
 //! Contenido embebido: esquemas, plantillas, estilos, símbolos, prompts, ejemplos (docs/14 §1)
 //! y API de lectura tipada para el compilador de escenas (`ferimenty-scene`).
 
+pub mod brief;
 mod catalog;
 mod style;
 
