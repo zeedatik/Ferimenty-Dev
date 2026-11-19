@@ -16,6 +16,23 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+#[tokio::test]
+async fn unconfirmed_unload_stops_scenes_before_chromium() {
+    let h = harness(Opts::default());
+    let id = new_project(&h.app, 8).await;
+    advance_to(&h.app, &id, PipelineState::AudioListo).await;
+    h.alive.fail_unload.store(true, Ordering::SeqCst);
+
+    let job_id = h.app.run_stage(&id, Stage::Scenes).await.unwrap();
+    let job = h.app.wait_job(&job_id).await.unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(h.alive.captures.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        h.app.get(&id).await.unwrap().estado,
+        PipelineState::AudioListo
+    );
+}
+
 fn llm_req(role: LlmRole, user: &str) -> ChatRequest {
     ChatRequest {
         role,

@@ -11,7 +11,7 @@
 //!   inyectado como bloque `<think>...</think>` cerrado; esa llamada usa `format` si hay schema.
 //!   (El primer paso no lleva `format`: combinarlo con thinking es inestable.)
 //! - Tope de tokens (`num_predict`) agotado -> `truncated: true`.
-//! - `unload()` envía `keep_alive: 0` a `/api/generate` para liberar RAM (8 GB).
+//! - `unload()` confirma por `/api/ps` la descarga de los modelos administrados.
 
 mod config;
 mod stream;
@@ -22,12 +22,31 @@ use async_trait::async_trait;
 use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmBackend, LlmRole, Thinking, TokenSink};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 use stream::{Streamed, external, or_cancel, trim_reasoning};
+use tokio::sync::Mutex;
 
 pub struct OllamaBackend {
     cfg: OllamaConfig,
     http: reqwest::Client,
+    active_model: Mutex<Option<(String, u32)>>,
+}
+
+fn model_tag(name: &str) -> Cow<'_, str> {
+    let name = name
+        .strip_prefix("registry.ollama.ai/library/")
+        .unwrap_or(name);
+    if name
+        .rsplit('/')
+        .next()
+        .is_some_and(|last| last.contains(':'))
+    {
+        Cow::Borrowed(name)
+    } else {
+        Cow::Owned(format!("{name}:latest"))
+    }
 }
 
 struct Call<'a> {
@@ -59,10 +78,14 @@ pub struct ChatDetail {
 impl OllamaBackend {
     pub fn new(cfg: OllamaConfig) -> Result<Self, FerimentyError> {
         let http = reqwest::Client::builder()
-            .connect_timeout(std::time::Duration::from_secs(5))
+            .connect_timeout(Duration::from_secs(5))
             .build()
             .map_err(|e| FerimentyError::Internal(format!("cliente HTTP: {e}")))?;
-        Ok(Self { cfg, http })
+        Ok(Self {
+            cfg,
+            http,
+            active_model: Mutex::new(None),
+        })
     }
 
     pub fn config(&self) -> &OllamaConfig {
@@ -265,6 +288,22 @@ impl OllamaBackend {
         }
         let (num_ctx, max_tokens) = self.cfg.request_limits(req.role, req.max_tokens);
         req.max_tokens = max_tokens;
+        let model = match (&req.thinking, &self.cfg.thinking_model) {
+            (Thinking::Budget { .. }, Some(model)) => model.as_str(),
+            _ => self.model_for(req.role),
+        };
+        let mut active = or_cancel(self.active_model.lock(), cancel, self.cfg.idle_timeout).await?;
+        if let Some((previous, previous_ctx)) = active.as_ref()
+            && (model_tag(previous) != model_tag(model) || *previous_ctx != num_ctx)
+        {
+            or_cancel(
+                self.unload_models(&[previous.as_str()]),
+                cancel,
+                self.cfg.unload_timeout + Duration::from_secs(1),
+            )
+            .await??;
+        }
+        *active = Some((model.to_string(), num_ctx));
         match (&req.thinking, &self.cfg.thinking_model) {
             (Thinking::Budget { max_tokens }, Some(tm)) => {
                 self.chat_thinking(&req, num_ctx, *max_tokens, tm, cancel)
@@ -315,6 +354,77 @@ impl OllamaBackend {
             thinking_tokens: None,
         })
     }
+
+    async fn resident_models(&self) -> Result<Vec<String>, FerimentyError> {
+        let response = self
+            .http
+            .get(self.url("/api/ps"))
+            .send()
+            .await
+            .map_err(stream::map_transport(&self.cfg.base_url))?;
+        if !response.status().is_success() {
+            return Err(external(
+                format!("/api/ps respondió {}", response.status()),
+                true,
+            ));
+        }
+        let report: Value = response
+            .json()
+            .await
+            .map_err(|e| external(format!("/api/ps no es JSON: {e}"), false))?;
+        report["models"]
+            .as_array()
+            .ok_or_else(|| external("/api/ps no informa models".into(), false))?
+            .iter()
+            .map(|model| {
+                model["name"]
+                    .as_str()
+                    .or_else(|| model["model"].as_str())
+                    .filter(|name| !name.is_empty())
+                    .map(String::from)
+                    .ok_or_else(|| external("/api/ps informa un modelo sin nombre".into(), false))
+            })
+            .collect()
+    }
+
+    async fn unload_models(&self, models: &[&str]) -> Result<(), FerimentyError> {
+        let managed: Vec<_> = models.iter().map(|model| model_tag(model)).collect();
+        tokio::time::timeout(self.cfg.unload_timeout, async {
+            for model in models {
+                let response = self
+                    .http
+                    .post(self.url("/api/generate"))
+                    .json(&json!({"model": model, "keep_alive": 0}))
+                    .send()
+                    .await
+                    .map_err(stream::map_transport(&self.cfg.base_url))?;
+                let status = response.status();
+                if !status.is_success() && status.as_u16() != 404 {
+                    return Err(external(
+                        format!("unload {model}: HTTP {status}"),
+                        status.is_server_error(),
+                    ));
+                }
+            }
+            loop {
+                let resident = self.resident_models().await?;
+                if !resident
+                    .iter()
+                    .any(|name| managed.contains(&model_tag(name)))
+                {
+                    return Ok(());
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .map_err(|_| {
+            external(
+                "Ollama no confirmó la descarga de los modelos a tiempo".into(),
+                true,
+            )
+        })?
+    }
 }
 
 #[async_trait]
@@ -327,40 +437,31 @@ impl LlmBackend for OllamaBackend {
         Ok(self.chat_detailed(req, cancel).await?.response)
     }
 
-    /// `keep_alive: 0` a cada modelo configurado. Si Ollama no responde no hay nada cargado: `Ok`.
+    /// `keep_alive: 0` a cada modelo configurado y verificación de descarga bajo el turno.
     async fn unload(&self) -> Result<(), FerimentyError> {
-        let mut models: Vec<&str> = vec![
-            &self.cfg.writer_model,
-            &self.cfg.planner_model,
-            &self.cfg.scene_model,
-        ];
-        if let Some(t) = &self.cfg.thinking_model {
-            models.push(t);
-        }
-        models.sort_unstable();
-        models.dedup();
-        for m in models {
-            let r = self
-                .http
-                .post(self.url("/api/generate"))
-                .json(&json!({"model": m, "keep_alive": 0}))
-                .send()
-                .await;
-            match r {
-                Err(e) if e.is_connect() => return Ok(()),
-                Err(e) => return Err(external(format!("unload {m}: {e}"), true)),
-                Ok(resp) => {
-                    let st = resp.status();
-                    if !st.is_success() && st.as_u16() != 404 {
-                        return Err(external(
-                            format!("unload {m}: HTTP {st}"),
-                            st.is_server_error(),
-                        ));
-                    }
-                }
+        tokio::time::timeout(self.cfg.unload_timeout, async {
+            let mut active = self.active_model.lock().await;
+            let mut models: Vec<&str> = vec![
+                &self.cfg.writer_model,
+                &self.cfg.planner_model,
+                &self.cfg.scene_model,
+            ];
+            if let Some(t) = &self.cfg.thinking_model {
+                models.push(t);
             }
-        }
-        Ok(())
+            models.sort_unstable();
+            models.dedup();
+            self.unload_models(&models).await?;
+            *active = None;
+            Ok(())
+        })
+        .await
+        .map_err(|_| {
+            external(
+                "Ollama no confirmó la descarga de los modelos a tiempo".into(),
+                true,
+            )
+        })?
     }
 
     fn describe(&self) -> BackendInfo {

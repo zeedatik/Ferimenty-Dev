@@ -65,6 +65,11 @@ async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"done":true})))
         .mount(&mock)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/api/ps"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"models":[]})))
+        .mount(&mock)
+        .await;
 
     let data = tempfile::tempdir().unwrap();
     let mut profile = load_profile("fake").unwrap();

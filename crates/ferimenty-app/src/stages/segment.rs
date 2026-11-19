@@ -42,7 +42,7 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
             |c| parse_segmentation(c, nodos, &script),
         )
         .await;
-    inner.unload_llm().await;
+    inner.unload_llm().await?;
     drop(guard);
 
     let (proposal, used_rules) = match r {

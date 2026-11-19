@@ -28,7 +28,7 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     let guard = ctx.inner.gate(tags::LLM).await?;
     let before = p.guion.versiones.len();
     let r = iterate(ctx, p, thinking).await;
-    ctx.inner.unload_llm().await;
+    ctx.inner.unload_llm().await?;
     drop(guard);
     let had_new = p.guion.versiones.len() > before;
     let canceled = match r {

@@ -277,10 +277,8 @@ impl Inner {
     }
 
     /// Descarga el modelo (Ollama `keep_alive: 0`) ANTES de soltar la puerta del LLM.
-    pub async fn unload_llm(&self) {
-        if let Err(e) = self.d.llm.unload().await {
-            tracing::warn!(error = %e, "unload del LLM falló");
-        }
+    pub async fn unload_llm(&self) -> Result<(), FerimentyError> {
+        self.d.llm.unload().await
     }
 
     /// Valida que el plan puede lanzarse ahora y devuelve la primera etapa que ejecutará.

@@ -530,7 +530,7 @@ async fn llm_phase(
     let inner = &ctx.inner;
     let guard = inner.gate(tags::LLM).await?;
     let r = llm_loop(ctx, p, tokens, works, steps).await;
-    inner.unload_llm().await;
+    inner.unload_llm().await?;
     drop(guard);
     match r {
         Err(FerimentyError::Cancelled) => Ok(true),

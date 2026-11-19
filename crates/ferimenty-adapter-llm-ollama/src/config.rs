@@ -49,6 +49,8 @@ pub struct OllamaConfig {
     pub top_p: f32,
     /// Silencio máximo permitido entre fragmentos (incluye la carga del modelo).
     pub idle_timeout: Duration,
+    /// Plazo de solicitud y confirmación de descarga, independientemente de generación.
+    pub unload_timeout: Duration,
     pub license: String,
 }
 
@@ -80,6 +82,7 @@ impl OllamaConfig {
             keep_alive: "5m".into(),
             top_p: 0.9,
             idle_timeout: Duration::from_secs(300),
+            unload_timeout: Duration::from_secs(5),
             license: p.license.into(),
         }
     }

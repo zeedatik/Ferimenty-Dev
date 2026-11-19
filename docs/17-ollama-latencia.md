@@ -1,6 +1,6 @@
 # Latencia y presupuesto de Ollama
 
-La referencia local `NH-Dev-main.zip` se revisó estáticamente. NextHelp es una aplicación Swift para macOS que responde sobre transcripciones. Las duraciones de sus temporizadores son valores de código. El ZIP no aportó una corrida con el mismo hardware, modelo y carga de Ferimenty.
+La referencia local `NH-Dev-main.zip` se revisó estáticamente. Su SHA-256 es `05a50fc457bd3a72d6913c56d1862d856d3d2af7c897570aa271cd0ce05c1e93`. NextHelp es una aplicación Swift para macOS que responde sobre transcripciones. Las duraciones de sus temporizadores son valores de código. El ZIP no aportó una corrida con el mismo hardware, modelo y carga de Ferimenty.
 
 | Técnica de NextHelp | Evidencia en el ZIP | Aplicación a Ferimenty |
 |---|---|---|
@@ -53,3 +53,15 @@ done
 ```
 
 Compara tiempo total, pico del runner, memoria GPU reportada, presión de memoria y solapamiento, más escenas producidas, escenas válidas en dos intentos, tasa al primero, fallbacks y resultado del MP4. Usa el mismo corpus para las pruebas que midan TTFT y tokens/s por escena. Para atribuir a residencia el ahorro de recarga se necesita otra comparación con el mismo contexto y sólo `keep_alive` diferente. El mock verifica el contrato enviado y el caso en que se agota el nuevo tope. La comparación real queda para una ventana de máquina reservada.
+
+## Descarga confirmada
+
+La comprobación inicial con wiremock devolvió HTTP 200 al pedir la descarga y mantuvo el modelo en la primera respuesta de `/api/ps`. El adaptador anterior completó la operación sin consultar el endpoint. Ahora verifica que desaparezcan los modelos administrados antes de completar la etapa, con un plazo de cinco segundos. Si el modelo anterior, o una instancia del mismo modelo con otro contexto, permanece residente, se impide enviar la siguiente generación. El cambio de modelo se puede cancelar durante la espera. La descarga al cerrar la etapa permanece acotada incluso cuando el trabajo se canceló. [Modelos residentes de Ollama](https://docs.ollama.com/api/ps)
+
+El ejecutor propaga el fallo de descarga antes de iniciar la captura. El seguimiento de residencia del adaptador cubre sus propias solicitudes. Los clientes externos que llaman directamente a Ollama quedan fuera del turno de Ferimenty. HTTP y MCP HTTP usan un `App` común. CLI y MCP stdio son composiciones distintas.
+
+```sh
+cargo test --locked -p ferimenty-config -p ferimenty-adapter-llm-ollama -p ferimenty-app -p ferimenty
+```
+
+La integración sobre la exportación de video v5 pasó formato, Clippy focal con `-D warnings` y 61 pruebas focales. Con ese binario, `scripts/e2e.sh --profile fake --bin <binario>` confirmó que HTTP y MCP coinciden en guion, estado, 20 nodos y tamaño del MP4. Queda pendiente medir las dos variantes con Ollama real.

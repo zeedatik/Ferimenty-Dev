@@ -49,6 +49,14 @@ fn backend(server: &MockServer, thinking: bool) -> OllamaBackend {
     OllamaBackend::new(cfg).unwrap()
 }
 
+async fn no_resident_models(server: &MockServer) {
+    Mock::given(method("GET"))
+        .and(path("/api/ps"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"models": []})))
+        .mount(server)
+        .await;
+}
+
 // ---------- conformidad ----------
 
 struct Sut {
@@ -71,6 +79,7 @@ impl LlmBackend for Sut {
 
 async fn make_sut() -> Sut {
     let server = MockServer::start().await;
+    no_resident_models(&server).await;
     Mock::given(method("POST"))
         .and(path("/api/chat"))
         .respond_with(ndjson(&[
@@ -160,6 +169,13 @@ async fn json_schema_goes_in_format() {
 #[tokio::test]
 async fn role_limits_only_cap_the_selected_request() {
     let server = MockServer::start().await;
+    no_resident_models(&server).await;
+    Mock::given(method("POST"))
+        .and(path("/api/generate"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
     let schema = json!({"type": "object"});
     Mock::given(method("POST"))
         .and(path("/api/chat"))
@@ -228,6 +244,7 @@ async fn token_cap_sets_truncated() {
 #[tokio::test]
 async fn unload_sends_keep_alive_zero() {
     let server = MockServer::start().await;
+    no_resident_models(&server).await;
     Mock::given(method("POST"))
         .and(path("/api/generate"))
         .and(body_partial_json(
@@ -241,8 +258,135 @@ async fn unload_sends_keep_alive_zero() {
 }
 
 #[tokio::test]
+async fn unload_waits_until_managed_model_disappears() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/generate"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"done":true})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let count = Arc::new(AtomicUsize::new(0));
+    let calls = count.clone();
+    Mock::given(method("GET"))
+        .and(path("/api/ps"))
+        .respond_with(move |_: &wiremock::Request| {
+            let model = "qwen3:4b-instruct-2507-q4_K_M";
+            let models = if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                json!([{"name":model,"model":model}])
+            } else {
+                json!([{"name":"modelo-ajeno:latest"}])
+            };
+            ResponseTemplate::new(200).set_body_json(json!({"models":models}))
+        })
+        .mount(&server)
+        .await;
+    backend(&server, false).unload().await.unwrap();
+    assert_eq!(count.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn change_of_model_waits_for_previous_residency_confirmation() {
+    let server = MockServer::start().await;
+    let mut cfg = OllamaConfig::fast();
+    cfg.base_url = server.uri();
+    cfg.writer_model = "writer".into();
+    cfg.planner_model = "planner".into();
+    for model in ["writer", "planner"] {
+        Mock::given(method("POST"))
+            .and(path("/api/chat"))
+            .and(body_partial_json(json!({"model": model})))
+            .respond_with(ndjson(&[chunk("ok"), done("stop", 1, 1)]))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    Mock::given(method("POST"))
+        .and(path("/api/generate"))
+        .and(body_partial_json(json!({"model":"writer", "keep_alive":0})))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+    no_resident_models(&server).await;
+    let backend = OllamaBackend::new(cfg).unwrap();
+    let cancel = CancelToken::new();
+    backend
+        .chat(req(LlmRole::ScriptWriter), &cancel)
+        .await
+        .unwrap();
+    backend.chat(req(LlmRole::Critic), &cancel).await.unwrap();
+    let calls: Vec<_> = server
+        .received_requests()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| r.url.path().to_string())
+        .collect();
+    assert_eq!(
+        calls,
+        ["/api/chat", "/api/generate", "/api/ps", "/api/chat"]
+    );
+}
+
+#[tokio::test]
+async fn a_resident_previous_model_prevents_loading_the_next_until_deadline() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .and(body_partial_json(json!({"model":"writer"})))
+        .respond_with(ndjson(&[chunk("ok"), done("stop", 1, 1)]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/generate"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/ps"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "models":[{"model":"writer:latest"}]
+        })))
+        .mount(&server)
+        .await;
+    let mut cfg = OllamaConfig::fast();
+    cfg.base_url = server.uri();
+    cfg.writer_model = "writer".into();
+    cfg.planner_model = "planner".into();
+    cfg.unload_timeout = Duration::from_millis(250);
+    let backend = OllamaBackend::new(cfg).unwrap();
+    let cancel = CancelToken::new();
+    backend
+        .chat(req(LlmRole::ScriptWriter), &cancel)
+        .await
+        .unwrap();
+    let fault = backend
+        .chat(req(LlmRole::Critic), &cancel)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        fault,
+        FerimentyError::External {
+            retryable: true,
+            ..
+        }
+    ));
+    let calls = server.received_requests().await.unwrap();
+    assert_eq!(
+        calls.iter().filter(|r| r.url.path() == "/api/chat").count(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn unload_also_unloads_thinking_model() {
     let server = MockServer::start().await;
+    no_resident_models(&server).await;
     for m in [
         "qwen3:4b-instruct-2507-q4_K_M",
         "qwen3:4b-thinking-2507-q4_K_M",
@@ -506,7 +650,7 @@ async fn model_not_found_is_non_retryable_external() {
 }
 
 #[tokio::test]
-async fn server_down_is_retryable_and_unload_is_ok() {
+async fn server_down_is_retryable_and_unload_remains_unconfirmed() {
     let mut cfg = OllamaConfig::fast();
     cfg.base_url = "http://127.0.0.1:1".into();
     let b = OllamaBackend::new(cfg).unwrap();
@@ -524,7 +668,13 @@ async fn server_down_is_retryable_and_unload_is_ok() {
         ),
         "{e:?}"
     );
-    b.unload().await.unwrap();
+    assert!(matches!(
+        b.unload().await,
+        Err(FerimentyError::External {
+            retryable: true,
+            ..
+        })
+    ));
 }
 
 #[tokio::test]

@@ -22,6 +22,7 @@ pub struct Alive {
     pub llm: AtomicBool,
     pub violations: AtomicUsize,
     pub captures: AtomicUsize,
+    pub fail_unload: AtomicBool,
 }
 
 /// LLM que se considera "vivo" desde el primer `chat` hasta `unload`.
@@ -45,6 +46,13 @@ impl LlmBackend for SpyLlm {
         self.inner.chat(req, c).await
     }
     async fn unload(&self) -> Result<(), FerimentyError> {
+        if self.alive.fail_unload.load(Ordering::SeqCst) {
+            return Err(FerimentyError::External {
+                service: "ollama".into(),
+                message: "descarga sin confirmar".into(),
+                retryable: true,
+            });
+        }
         self.alive.llm.store(false, Ordering::SeqCst);
         self.inner.unload().await
     }
