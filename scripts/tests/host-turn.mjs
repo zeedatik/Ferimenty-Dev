@@ -19,7 +19,14 @@ let calls = 0;
 let resident = [];
 let firstRequest;
 const firstChat = new Promise((resolve) => { firstRequest = resolve; });
-const script = 'Una brújula guarda los recuerdos de una viajera. Al seguir su aguja encuentra una foto que creía perdida y puede regresar a casa.';
+const draft = {
+  text: 'Una brújula guarda los recuerdos de una viajera. Al seguir su aguja encuentra una foto que creía perdida y puede regresar a casa.',
+  story_memory: {
+    setting: { place: 'Camino del pueblo', era: 'Actual', backdrop: 'Sendero y casa' },
+    cast: [{ name: 'Viajera', symbol_id: 'cuerpo', anchor: 'Sostiene la brújula', accessories: [] }],
+    style: { preset: 'simple-eficaz', palette: ['blanco', 'marino'] },
+  },
+};
 const mock = createServer((request, response) => {
   request.resume();
   if (request.url === '/api/ps') {
@@ -34,7 +41,7 @@ const mock = createServer((request, response) => {
       firstRequest();
       return;
     }
-    const content = calls === 2 ? script : '{"score":9,"comentarios":"Claro."}';
+    const content = JSON.stringify(calls === 2 ? draft : { score: 9, comentarios: 'Claro.' });
     response.end(JSON.stringify({
       message: { content }, done: true, done_reason: 'stop', eval_count: 20,
     }) + '\n');

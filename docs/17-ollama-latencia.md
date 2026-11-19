@@ -74,9 +74,11 @@ El guard reserva el archivo antes de consultar `/api/ps` y lo retiene durante in
 
 Los perfiles que omitían `resources.host_lock` conservan su semáforo local. En Linux o en contenedores se puede optar por la misma ruta absoluta en un volumen compartido. La voz conserva su control de concurrencia local y no adquiere el archivo de LLM/Chromium.
 
+La recuperación verificada corresponde a la caída de Ferimenty durante inferencia. La cancelación normal de una captura cierra el grupo de Chromium. Si el proceso padre recibe `SIGKILL` durante una captura, el turno se libera y podría quedar un navegador huérfano. El chequeo de residencia consulta únicamente el endpoint Ollama.
+
 ```sh
 cargo build --locked -p ferimenty
 node scripts/tests/host-turn.mjs target/debug/ferimenty
 ```
 
-El comando ejecuta dos servidores reales con datos separados y un Ollama simulado. Comprueba rechazo MCP mientras HTTP posee el turno, recuperación tras terminar abruptamente HTTP, nuevo rechazo si el daemon aún reporta un modelo y éxito de MCP tras liberar la residencia.
+El comando ejecuta dos servidores reales con datos separados y un Ollama simulado. Comprueba rechazo MCP mientras HTTP posee el turno, recuperación tras terminar abruptamente HTTP, nuevo rechazo si el daemon aún reporta un modelo y éxito de MCP tras liberar la residencia. Verifica permisos del archivo y comprueba que conserva el mismo inodo después de la recuperación.
