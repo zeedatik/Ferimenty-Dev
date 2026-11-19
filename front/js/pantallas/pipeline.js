@@ -116,7 +116,7 @@ function editarDetalles() {
     h("div", { class: "field" }, h("label", { for: "e-prompt" }, "Tu idea"), h("textarea", { id: "e-prompt", rows: 3, maxlength: 2000 }, proyecto.prompt_inicial)),
     campo("e-umbral", "Umbral de aprobación del crítico (5 a 10)", a.umbral_aprobacion_guion, { type: "number", min: 5, max: 10, step: 0.1 }),
     campo("e-partes", "Partes del video (1 a 10)", a.partes_video, { type: "number", min: 1, max: 10 }),
-    h("label", { class: "choice" }, h("input", { type: "checkbox", id: "e-subs", checked: a.incluir_subtitulos }), h("span", null, "Incluir subtítulos en el video")),
+    h("label", { class: "choice" }, h("input", { type: "checkbox", id: "e-subs", checked: a.incluir_subtitulos }), h("span", null, "Quemar subtítulos en el video")),
     h("div", { class: "row dialog__actions" },
       h("button", { class: "button", type: "submit" }, "Guardar"),
       h("button", { class: "button button--quiet", type: "button", id: "e-cancelar" }, "Cancelar")));

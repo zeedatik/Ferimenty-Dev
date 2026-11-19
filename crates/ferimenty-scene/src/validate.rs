@@ -397,7 +397,7 @@ fn semantic(
             "title_lines": tl.lines.len(),
             "title_size_px": tl.size_px,
             "title_pct_height": (tl.size_px / hf * 1000.0).round() / 10.0,
-            "title_px_at_576": (tl.size_px / hf * if vert { 1024.0 } else { 576.0 }).round(),
+            "title_px_at_576": (tl.size_px * 576.0 / wf.min(hf)).round(),
         });
     }
     let errors = &mut report.errors;
