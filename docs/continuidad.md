@@ -63,6 +63,8 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 
 ## Estado y pendientes
 
+- [Latencia y presupuesto de Ollama](17-ollama-latencia.md) documenta la revisión de NextHelp, los límites por rol y una comparación controlada que conserva guion, segmentación y continuidad de 12 escenas.
+
 - N8 pasó `scripts/ci.sh` con formato, Clippy estricto, pruebas Rust, licencias, arquitectura y el recorrido HTTP/MCP. Los dos transportes coincidieron en el guion, el estado `ENSAMBLADO`, los 20 nodos y el resultado MP4.
 - El runner `scripts/e2e.sh --profile real --mcp` prepara la prueba de control Ollama desde un proyecto nuevo. Envía la creación y el inicio por MCP, sigue el trabajo y conserva MP4 y mediciones. El mock pasó. La corrida real de extremo a extremo y la autoría externa real son comprobaciones separadas. [Alcance y comandos](15-verificacion-medios.md#proyecto-nuevo-conducido-por-ollama-vía-mcp).
 - [N10 por CLI](15-verificacion-medios.md#n10-con-ollama-y-voz-real) pasó con Ollama y voz real: 13 escenas, 92.31 % válidas al primer intento, MP4 de 87.4 s y cero solapes muestreados entre el navegador del pipeline y Ollama. Un cliente Ollama solicitó por MCP el ensamblado de los mismos recursos y obtuvo un segundo MP4 con idéntico SHA-256. Queda pendiente repetir por MCP la autoría real completa.

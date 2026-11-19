@@ -16,7 +16,7 @@
 mod config;
 mod stream;
 
-pub use config::{ModelProfile, OllamaConfig};
+pub use config::{ModelProfile, OllamaConfig, RequestLimits};
 
 use async_trait::async_trait;
 use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError};
@@ -36,6 +36,7 @@ struct Call<'a> {
     user: &'a str,
     schema: Option<&'a Value>,
     temperature: f32,
+    num_ctx: u32,
     num_predict: u32,
     think: bool,
     /// Tope de tokens de razonamiento (solo con `think`).
@@ -82,7 +83,7 @@ impl OllamaBackend {
 
     fn body(&self, c: &Call<'_>) -> Value {
         let options = json!({
-            "num_ctx": self.cfg.num_ctx,
+            "num_ctx": c.num_ctx,
             "num_predict": c.num_predict,
             "temperature": c.temperature,
             "top_p": self.cfg.top_p,
@@ -173,6 +174,7 @@ impl OllamaBackend {
     async fn chat_thinking(
         &self,
         req: &ChatRequest,
+        num_ctx: u32,
         budget: u32,
         thinking_model: &str,
         cancel: &CancelToken,
@@ -186,6 +188,7 @@ impl OllamaBackend {
                     user: &req.user,
                     schema: None,
                     temperature: req.temperature,
+                    num_ctx,
                     num_predict: budget.saturating_add(req.max_tokens),
                     think: true,
                     think_budget: Some(budget),
@@ -226,6 +229,7 @@ impl OllamaBackend {
                     user: &req.user,
                     schema: req.json_schema.as_ref(),
                     temperature: req.temperature,
+                    num_ctx,
                     num_predict: req.max_tokens,
                     think: false,
                     think_budget: None,
@@ -253,18 +257,21 @@ impl OllamaBackend {
     /// Como `chat`, más el detalle del razonamiento (`thinking_truncated`, `thinking_tokens`).
     pub async fn chat_detailed(
         &self,
-        req: ChatRequest,
+        mut req: ChatRequest,
         cancel: &CancelToken,
     ) -> Result<ChatDetail, FerimentyError> {
         if cancel.is_cancelled() {
             return Err(FerimentyError::Cancelled);
         }
+        let (num_ctx, max_tokens) = self.cfg.request_limits(req.role, req.max_tokens);
+        req.max_tokens = max_tokens;
         match (&req.thinking, &self.cfg.thinking_model) {
             (Thinking::Budget { max_tokens }, Some(tm)) => {
-                self.chat_thinking(&req, *max_tokens, tm, cancel).await
+                self.chat_thinking(&req, num_ctx, *max_tokens, tm, cancel)
+                    .await
             }
             _ => {
-                let response = self.chat_plain(&req, cancel).await?;
+                let response = self.chat_plain(&req, num_ctx, cancel).await?;
                 Ok(ChatDetail {
                     response,
                     thinking_truncated: false,
@@ -277,6 +284,7 @@ impl OllamaBackend {
     async fn chat_plain(
         &self,
         req: &ChatRequest,
+        num_ctx: u32,
         cancel: &CancelToken,
     ) -> Result<ChatResponse, FerimentyError> {
         let s = self
@@ -287,6 +295,7 @@ impl OllamaBackend {
                     user: &req.user,
                     schema: req.json_schema.as_ref(),
                     temperature: req.temperature,
+                    num_ctx,
                     num_predict: req.max_tokens,
                     think: false,
                     think_budget: None,

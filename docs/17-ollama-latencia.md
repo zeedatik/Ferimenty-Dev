@@ -1,0 +1,55 @@
+# Latencia y presupuesto de Ollama
+
+La referencia local `NH-Dev-main.zip` se revisó estáticamente. NextHelp es una aplicación Swift para macOS que responde sobre transcripciones. Las duraciones de sus temporizadores son valores de código. El ZIP no aportó una corrida con el mismo hardware, modelo y carga de Ferimenty.
+
+| Técnica de NextHelp | Evidencia en el ZIP | Aplicación a Ferimenty |
+|---|---|---|
+| Contexto y salida por tarea | `MeetingAssistant/Core/Domain/Settings.swift:79–111` usa 4096 por defecto y conserva la misma ventana entre modos. `Core/Application/AssistantService.swift:36–47,223–240,308–320` reserva 220/450/700 tokens según la interacción, hasta 1500 en Razonar, más margen del prompt. Limita la ventana por capacidad declarada si la conoce. | Límites optativos por rol. El guion y el segmentador conservan sus presupuestos históricos mientras se compara un ajuste en escenas. Mantener la misma ventana en autor y corrector evita un cambio de contexto dentro de la fase de escenas. |
+| Recorte de texto por prioridad | `Core/Domain/ContextBudget.swift:3–12,73–150` estima tres caracteres por token en español y protege sistema/pregunta frente a notas de menor prioridad. `Core/Application/MemoryService.swift:104–128,173–193` resume por marca de avance y cancela el fondo ante una consulta. | Preservar narración, esquema y restricciones. Si un corpus real rebasa la ventana, medir tokenización y recortar sólo material opcional. La memoria de reuniones en SQLite, FTS y embeddings no es necesaria para un pipeline con guion, beats y recursos ya persistidos. |
+| Residencia ligada a RAM | `Core/Domain/Settings.swift:187–230` fija ≤8.5 GiB, 5 min, un modelo y calentamiento único. El perfil intermedio usa 15 min, 2 modelos y latido de 10 min. El alto usa 30 min, latido de 20 min y deja el límite al daemon. `Services/OllamaRuntime.swift:280–304` configura Flash Attention, caché KV `q8_0` cuando se activa y el límite de modelos del daemon. | Comparar residencia sólo dentro de la etapa del LLM y descargar a la salida del turno antes de Chromium. El latido entre trabajos competiría con la captura y con otros procesos en 8 GiB. El control de la caché KV corresponde al daemon y requiere medir por plataforma. |
+| Tiempos reales, capacidad y prioridad | `Adapters/LLM/OllamaAdapters.swift:53–97,206–219` cachea `/api/show`, espera 5 s antes de reintentar, precarga con un token y lee carga, prefilling y generación. `Core/Application/AssistantService.swift:455–463` mide TTFT y tokens/s con registros numéricos. `Services/LiveTranslator.swift:492–502` cede el modelo en pasos de 800 ms hasta ~60 s. | Separar carga, prefilling y tiempo de generación al perfilar. La preempción por interfaz de NextHelp responde a una interacción distinta del turno de medios de Ferimenty. Ferimenty conserva el budget forcing del mismo modelo y el estado de cada etapa. |
+| Voz y tiempos de audio | `MeetingAssistant/LiveTranscriber.swift:442–451,500–509,624–641` usa STT local con SpeechAnalyzer/SpeechTranscriber en macOS 26+ y SFSpeechRecognizer on-device antes de esa versión. Consolida líneas tras 1.4 s de pausa o las fuerza a 3.5 s. El reconocimiento antiguo se reinicia alrededor de un minuto. `MicCaptureService.swift:128` programa reinicio del motor con 500 ms. | Son tecnologías de captura y reconocimiento. Ferimenty requiere síntesis de narración, duración del WAV, alineación y subtítulos. Ninguno de esos tiempos es un benchmark de TTS o una razón para cambiar los adaptadores de voz. |
+
+Las rutas abreviadas tienen como base `NH-Dev-main/MeetingAssistant/` en el ZIP. El plan de recursos de NextHelp aplaza trabajo de fondo ante presión de memoria o temperatura seria. Su límite de caracteres de razonamiento usa respaldo; Ferimenty mantiene la segunda generación del **mismo** modelo al tope.
+
+## Ajustes por rol
+
+El perfil conserva `[llm].num_ctx` y acepta una tabla opcional `llm.role_limits` con `script_writer`, `critic`, `segmenter`, `scene_author` y `scene_fixer`. Cada rol admite `num_ctx` y `max_output_tokens` como enteros positivos. `max_output_tokens` reduce el máximo pedido por el caso de uso cuando el perfil lo especifica. El presupuesto de razonamiento sigue separado. Los dos pasos de thinking comparten `num_ctx` y la llamada final usa el tope visible.
+
+Los perfiles distribuidos conservan sus valores anteriores. El siguiente ejemplo configura una **candidata experimental**. La prueba de escenas más reciente usó 6144 de contexto y un prompt más detallado que el de producción. Midió 12/12 válidas al primer intento con autofix, 22 s de media y 13.6 tokens/s de mediana. Esos 12 casos son tres escenas en cuatro estilos. El N10 completo anterior produjo 13 escenas, 12 válidas a la primera y un tiempo de 2508 s con carga concurrente. [Ronda 3](../bench/twil/ronda3/resumen.md) · [Verificación N10](15-verificacion-medios.md)
+
+```toml
+[llm.role_limits.scene_author]
+num_ctx = 6144
+max_output_tokens = 1024
+
+[llm.role_limits.scene_fixer]
+num_ctx = 6144
+max_output_tokens = 1024
+```
+
+## Comparación real
+
+Ejecuta ambas variantes en serie en la misma máquina, con la misma versión de Ollama y los mismos pesos. Mantén constante `keep_alive` durante la comparación de contexto. Usa los mismos prompts y la misma semilla cuando el proveedor la permita. Repite con orden invertido si el objetivo es atribuir una diferencia de latencia.
+
+```sh
+git status --short
+cargo build --locked -p ferimenty
+salida=$(mktemp -d)
+cp deploy/profiles/dev-mac.toml "$salida/control.toml"
+cp "$salida/control.toml" "$salida/candidato.toml"
+# Añade las dos tablas anteriores sólo a candidato.toml.
+for variante in control candidato; do
+  mkdir "$salida/$variante"
+  python3 scripts/measure-real.py --trace "$salida/$variante/recursos.jsonl" -- \
+    target/debug/ferimenty run --profile "$salida/$variante.toml" \
+    --data-dir "$salida/$variante/datos" \
+    --prompt 'Explica cómo un hábito diario mejora el aprendizaje, con un ejemplo y un cierre práctico.' \
+    --seconds 60 --nodes 12 --force-approve \
+    > "$salida/$variante/corrida.log" 2>&1 || break
+  python3 scripts/verify-render.py "$salida/$variante/datos" --real --min-scenes 12 \
+    > "$salida/$variante/render.json" || break
+done
+```
+
+Compara tiempo total, pico del runner, memoria GPU reportada, presión de memoria y solapamiento, más escenas producidas, escenas válidas en dos intentos, tasa al primero, fallbacks y resultado del MP4. Usa el mismo corpus para las pruebas que midan TTFT y tokens/s por escena. Para atribuir a residencia el ahorro de recarga se necesita otra comparación con el mismo contexto y sólo `keep_alive` diferente. El mock verifica el contrato enviado y el caso en que se agota el nuevo tope. La comparación real queda para una ventana de máquina reservada.

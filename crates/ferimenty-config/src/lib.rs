@@ -79,9 +79,28 @@ pub struct LlmConfig {
     #[serde(default)]
     pub num_ctx: Option<u32>,
     #[serde(default)]
+    pub role_limits: LlmRoleLimits,
+    #[serde(default)]
     pub thinking_budget_tokens: Option<u32>,
     #[serde(default)]
     pub keep_alive: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct LlmRoleLimits {
+    pub script_writer: LlmRequestLimits,
+    pub critic: LlmRequestLimits,
+    pub segmenter: LlmRequestLimits,
+    pub scene_author: LlmRequestLimits,
+    pub scene_fixer: LlmRequestLimits,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct LlmRequestLimits {
+    pub num_ctx: Option<std::num::NonZeroU32>,
+    pub max_output_tokens: Option<std::num::NonZeroU32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -220,6 +239,34 @@ mod tests {
         assert_eq!(c.llm.keep_alive.as_deref(), Some("0"));
         assert_eq!(c.tts.voice.as_deref(), Some("Monica"));
         assert!(c.mcp.stdio && !c.mcp.http);
+    }
+
+    #[test]
+    fn profile_accepts_nonzero_role_limits() {
+        let text = format!(
+            "{DEV_MAC}\n[llm.role_limits.scene_author]\nnum_ctx = 4096\nmax_output_tokens = 192"
+        );
+        let config = Config::from_toml_str(&text).unwrap();
+        assert_eq!(
+            config.llm.role_limits.scene_author.num_ctx.unwrap().get(),
+            4096
+        );
+        assert_eq!(
+            config
+                .llm
+                .role_limits
+                .scene_author
+                .max_output_tokens
+                .unwrap()
+                .get(),
+            192
+        );
+        assert_eq!(
+            config.llm.role_limits.segmenter,
+            LlmRequestLimits::default()
+        );
+        assert!(Config::from_toml_str(&text.replace("4096", "0")).is_err());
+        assert!(Config::from_toml_str(&text.replace("scene_author", "unknown_role")).is_err());
     }
 
     #[test]

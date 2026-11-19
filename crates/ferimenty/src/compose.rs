@@ -5,14 +5,14 @@ use ferimenty_adapter_align_proportional::ProportionalAligner;
 use ferimenty_adapter_capture_chromium::{ChromiumCapturer, ChromiumConfig};
 use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
 use ferimenty_adapter_fs::FsArtifactStore;
-use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig};
+use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig, RequestLimits};
 use ferimenty_adapter_sqlite::SqliteRepository;
 use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig};
 use ferimenty_adapter_tts_say::{SayConfig, SayTts};
 use ferimenty_app::{App, AppConfig, AppDeps, RandomIdGen, SemaphoreGate};
 use ferimenty_config::Config;
 use ferimenty_domain::{Clock, FerimentyError};
-use ferimenty_ports::{LlmBackend, SceneCapturer, SpeechSynthesizer, VideoAssembler};
+use ferimenty_ports::{LlmBackend, LlmRole, SceneCapturer, SpeechSynthesizer, VideoAssembler};
 use ferimenty_testkit::{FakeAligner, FakeAssembler, FakeCapturer, FakeLlm, FakeTts};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -99,6 +99,25 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             if let Some(v) = l.num_ctx {
                 c.num_ctx = v;
             }
+            let limits = l.role_limits;
+            c.role_limits = [
+                (LlmRole::ScriptWriter, limits.script_writer),
+                (LlmRole::Critic, limits.critic),
+                (LlmRole::Segmenter, limits.segmenter),
+                (LlmRole::SceneAuthor, limits.scene_author),
+                (LlmRole::SceneFixer, limits.scene_fixer),
+            ]
+            .into_iter()
+            .map(|(role, limits)| {
+                (
+                    role,
+                    RequestLimits {
+                        num_ctx: limits.num_ctx,
+                        max_output_tokens: limits.max_output_tokens,
+                    },
+                )
+            })
+            .collect();
             if let Some(v) = l.thinking_budget_tokens {
                 c.thinking_budget_tokens = v;
             }

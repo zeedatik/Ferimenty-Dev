@@ -1,10 +1,11 @@
 //! Pruebas contra un servidor Ollama simulado (`wiremock`) + suite de conformidad del testkit.
 
 use async_trait::async_trait;
-use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig};
+use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig, RequestLimits};
 use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmBackend, LlmRole, Thinking, TokenSink};
 use serde_json::{Value, json};
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use wiremock::matchers::{body_partial_json, method, path};
@@ -157,6 +158,59 @@ async fn json_schema_goes_in_format() {
 }
 
 #[tokio::test]
+async fn role_limits_only_cap_the_selected_request() {
+    let server = MockServer::start().await;
+    let schema = json!({"type": "object"});
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .and(body_partial_json(json!({
+            "format": schema,
+            "options": {"num_ctx": 4096, "num_predict": 192}
+        })))
+        .respond_with(ndjson(&[json!({"done":true, "eval_count":192})]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .and(body_partial_json(json!({
+            "options": {"num_ctx": 8192, "num_predict": 6144}
+        })))
+        .respond_with(ndjson(&[done("stop", 5, 1000)]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut cfg = OllamaConfig::fast();
+    cfg.base_url = server.uri();
+    cfg.role_limits.push((
+        LlmRole::SceneAuthor,
+        RequestLimits {
+            num_ctx: NonZeroU32::new(4096),
+            max_output_tokens: NonZeroU32::new(192),
+        },
+    ));
+    let backend = OllamaBackend::new(cfg).unwrap();
+    let mut scene = req(LlmRole::SceneAuthor);
+    scene.json_schema = Some(schema);
+    assert!(
+        backend
+            .chat(scene, &CancelToken::new())
+            .await
+            .unwrap()
+            .truncated
+    );
+    let mut segment = req(LlmRole::Segmenter);
+    segment.max_tokens = 6144;
+    assert!(
+        !backend
+            .chat(segment, &CancelToken::new())
+            .await
+            .unwrap()
+            .truncated
+    );
+}
+
+#[tokio::test]
 async fn token_cap_sets_truncated() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
@@ -299,6 +353,53 @@ async fn thinking_budget_forcing_same_model_with_partial_reasoning() {
     assert_eq!(prompt.matches("<think>").count(), 1);
     assert_eq!(prompt.matches("</think>").count(), 1);
     assert!(!prompt.contains("entonc"));
+}
+
+#[tokio::test]
+async fn thinking_applies_role_context_to_both_passes_and_caps_output() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .and(body_partial_json(json!({
+            "think": true,
+            "options": {"num_ctx": 6144, "num_predict": 66}
+        })))
+        .respond_with(ndjson(&[
+            think_chunk("Razón uno."),
+            think_chunk("Razón dos."),
+            think_chunk("Continuación"),
+        ]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/generate"))
+        .and(body_partial_json(json!({
+            "raw": true,
+            "options": {"num_ctx": 6144, "num_predict": 64}
+        })))
+        .respond_with(ndjson(&[gen_chunk("Respuesta."), done("stop", 50, 5)]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut cfg = OllamaConfig::fast().with_thinking();
+    cfg.base_url = server.uri();
+    cfg.role_limits.push((
+        LlmRole::Critic,
+        RequestLimits {
+            num_ctx: NonZeroU32::new(6144),
+            max_output_tokens: NonZeroU32::new(64),
+        },
+    ));
+    let mut request = req(LlmRole::Critic);
+    request.thinking = Thinking::Budget { max_tokens: 2 };
+    let detail = OllamaBackend::new(cfg)
+        .unwrap()
+        .chat_detailed(request, &CancelToken::new())
+        .await
+        .unwrap();
+    assert!(detail.thinking_truncated);
+    assert_eq!(detail.response.content, "Respuesta.");
 }
 
 #[tokio::test]

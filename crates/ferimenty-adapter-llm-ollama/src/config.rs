@@ -1,4 +1,5 @@
-use std::time::Duration;
+use ferimenty_ports::LlmRole;
+use std::{num::NonZeroU32, time::Duration};
 
 pub const MODEL_INSTRUCT: &str = "qwen3:4b-instruct-2507-q4_K_M";
 pub const MODEL_THINKING: &str = "qwen3:4b-thinking-2507-q4_K_M";
@@ -39,6 +40,8 @@ pub struct OllamaConfig {
     /// Modelo de razonamiento; `None` desactiva `Thinking::Budget` (se ignora la petición).
     pub thinking_model: Option<String>,
     pub num_ctx: u32,
+    /// Alternativas optativas por rol al contexto y al máximo de respuesta de la solicitud.
+    pub role_limits: Vec<(LlmRole, RequestLimits)>,
     /// Tope superior de tokens de razonamiento.
     pub thinking_budget_tokens: u32,
     /// `"5m"` dentro de una etapa, `"0"` para descargar tras cada llamada.
@@ -47,6 +50,12 @@ pub struct OllamaConfig {
     /// Silencio máximo permitido entre fragmentos (incluye la carga del modelo).
     pub idle_timeout: Duration,
     pub license: String,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RequestLimits {
+    pub num_ctx: Option<NonZeroU32>,
+    pub max_output_tokens: Option<NonZeroU32>,
 }
 
 impl Default for OllamaConfig {
@@ -66,6 +75,7 @@ impl OllamaConfig {
             scene_model: p.model.into(),
             thinking_model: None,
             num_ctx: 8192,
+            role_limits: Vec::new(),
             thinking_budget_tokens: 2048,
             keep_alive: "5m".into(),
             top_p: 0.9,
@@ -78,5 +88,19 @@ impl OllamaConfig {
     pub fn with_thinking(mut self) -> Self {
         self.thinking_model = Some(ModelProfile::THINKING.model.into());
         self
+    }
+
+    pub(crate) fn request_limits(&self, role: LlmRole, requested_output: u32) -> (u32, u32) {
+        let limits = self
+            .role_limits
+            .iter()
+            .find_map(|(key, limits)| (*key == role).then_some(*limits))
+            .unwrap_or_default();
+        (
+            limits.num_ctx.map_or(self.num_ctx, NonZeroU32::get),
+            limits
+                .max_output_tokens
+                .map_or(requested_output, |cap| requested_output.min(cap.get())),
+        )
     }
 }
