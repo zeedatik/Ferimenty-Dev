@@ -44,4 +44,14 @@ scripts/e2e.sh --profile fake
 
 La prueba del adaptador entrega primero una narración sin memoria, espera el reintento con diagnóstico y verifica que SQLite conserva una única versión válida. El recorrido fake aprueba una versión anterior a otro borrador y comprueba que el autor recibe solo el lugar y el reparto pertinentes de esa versión. También verifica la persistencia de la dirección de escena. La asignación de dos imágenes para un beat y los cortes dentro de su audio se describen en el [contrato v6](CAMBIO-6.md).
 
-Sobre el contrato v5 se verificaron Clippy estricto, 25 pruebas del servicio, 2 de Ollama simulado y N8 fake (20 beats, mismo guion, estado y tamaño de MP4 por HTTP y MCP). Una comprobación MCP stdio con un SQLite temporal que contenía dos versiones verificó la memoria de la versión aprobada, la ausencia de memoria del borrador y el filtro de reparto del recurso de beats. La calidad del guion y las escenas con el nuevo envoltorio sigue pendiente de una corrida con el modelo real.
+Sobre el contrato v5 se verificaron Clippy estricto, 25 pruebas del servicio, 2 de Ollama simulado y N8 fake (20 beats, mismo guion, estado y tamaño de MP4 por HTTP y MCP). Una comprobación MCP stdio con un SQLite temporal que contenía dos versiones verificó la memoria de la versión aprobada, la ausencia de memoria del borrador y el filtro de reparto del recurso de beats.
+
+### Muestra Qwen real del 19 de noviembre de 2026
+
+En macOS, perfil `dev-mac`, se abrió un proyecto nuevo por MCP stdio con Qwen3-4B Instruct. El tema fue una viajera con gorra verde que encuentra una brújula en un sendero entre pinos. Se solicitó un video de 30 s, ocho beats y lienzo cuadrado de 512×512.
+
+`run_stage(script)` y `approve_script` produjeron una versión con memoria aprobada en 190,4 s. `read_script` devolvió la memoria. Se repartió el texto en ocho beats desde el cliente MCP para comprobar una escena y se declaró `cuerpo` en el primero. El recurso de beats devolvió su ancla. `regenerate_scene(llm)` generó dirección, SceneSpec válida y un PNG real de 512×512 en 124,5 s. Ollama quedó descargado al terminar. El SHA-256 del PNG fue `5539d538fae0404f70f65c3924fe620e9ab1461ced05efb3815c1ea61198ba1f`.
+
+La inspección del PNG confirmó la figura central `cuerpo` y la burbuja de pensamiento declaradas en la spec. La dirección mencionó pinos y gorra verde, detalles ausentes del PNG. La prueba verificó continuidad del símbolo y validez técnica, con fidelidad visual parcial. El alcance cubrió guion y una imagen; se omitieron la síntesis de voz y el video.
+
+El proyecto guardó el objetivo de 30 s, que el código pasó al guionista y al crítico. El modelo escribió 330 palabras y el crítico calificó 10,0 sin mencionar el desvío. La rúbrica actual evalúa fidelidad, ritmo y gancho y carece de un criterio de longitud. La mejora acotada sería calcular una banda de palabras a partir de la duración y del ritmo de narración, hacerla explícita en ambos prompts y reportar fuera de banda antes de aprobar el guion interno.

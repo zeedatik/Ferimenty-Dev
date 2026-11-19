@@ -19,3 +19,5 @@ scripts/e2e.sh --profile fake
 ```
 
 La comprobación de medios usa dos PNG distintos y un WAV de cuatro segundos. Se compara el fotograma anterior y posterior al corte con la variante de una imagen, y el hash del audio decodificado de ambas salidas, en las cuatro proporciones. La selección automática de cortes con una narración nueva de Ollama requiere una corrida real separada.
+
+El caso con fakes verificó siete beats más un segundo PNG con un tope de ocho, ocho beats sin segundo PNG y el reintento de una propuesta de nueve beats. También verificó que los dos prompts compartían el ancla aprobada y que la recaptura del primer plano conservaba el segundo PNG y el WAV. FFmpeg real verificó las cuatro proporciones (9:16, 16:9, 1:1 y 4:5): fotogramas distintos tras el corte, duración dentro de un frame y MD5 del audio PCM decodificado idéntico al de la variante de una imagen.
