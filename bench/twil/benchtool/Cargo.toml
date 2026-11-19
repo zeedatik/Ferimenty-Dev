@@ -1,0 +1,15 @@
+# Herramienta de bench (NO es miembro del workspace de Ferimenty). Reutiliza el validador REAL.
+# Compilar: CARGO_TARGET_DIR=/ruta/fuera/del/repo cargo build --release
+[package]
+name = "twil-benchtool"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+ferimenty-domain = { path = "../../../crates/ferimenty-domain" }
+ferimenty-playbook = { path = "../../../crates/ferimenty-playbook" }
+ferimenty-scene = { path = "../../../crates/ferimenty-scene" }
+serde_json = "1"

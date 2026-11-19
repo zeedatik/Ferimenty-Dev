@@ -1,0 +1,252 @@
+{
+ "style": {
+  "preset": "simple-eficaz",
+  "acento": null
+ },
+ "scenes": [
+  {
+   "beat_id": "b01",
+   "tipo": "title",
+   "fase": "gancho",
+   "emocion": "neutral",
+   "concepto": "el móvil vibra de madrugada",
+   "texto_narracion": "Tu móvil vibra a las seis de la mañana y ya sabes que hoy no será un día tranquilo.",
+   "est_duracion": 3.9,
+   "aspecto": "9:16",
+   "personajes_presentes": []
+  },
+  {
+   "beat_id": "b02",
+   "tipo": "solo",
+   "fase": "gancho",
+   "emocion": "tension",
+   "concepto": "el cuerpo huele algo raro",
+   "texto_narracion": "De pronto, tu cuerpo detecta algo raro en el aire y se queda quieto.",
+   "est_duracion": 3.8,
+   "aspecto": "9:16",
+   "personajes_presentes": [
+    "cuerpo"
+   ]
+  },
+  {
+   "beat_id": "b03",
+   "tipo": "duo",
+   "fase": "concepto",
+   "emocion": "tension",
+   "concepto": "el cuerpo y su defensa se miran",
+   "texto_narracion": "Tu cuerpo avisa a la defensa, y la defensa responde con cara de pocos amigos.",
+   "est_duracion": 4.4,
+   "aspecto": "9:16",
+   "personajes_presentes": [
+    "cuerpo",
+    "defensa"
+   ]
+  },
+  {
+   "beat_id": "b04",
+   "tipo": "prop",
+   "fase": "concepto",
+   "emocion": "neutral",
+   "concepto": "una flor llena de polen",
+   "texto_narracion": "Todo empieza con una simple flor cargada de polen.",
+   "est_duracion": 3.0,
+   "aspecto": "9:16",
+   "personajes_presentes": []
+  },
+  {
+   "beat_id": "b05",
+   "tipo": "compare",
+   "fase": "mecanismo",
+   "emocion": "neutral",
+   "concepto": "polen diminuto frente a defensa enorme",
+   "texto_narracion": "Un grano de polen es minúsculo, pero la reacción que provoca es gigantesca.",
+   "est_duracion": 4.6,
+   "aspecto": "9:16",
+   "personajes_presentes": [
+    "defensa"
+   ]
+  },
+  {
+   "beat_id": "b06",
+   "tipo": "thought",
+   "fase": "mecanismo",
+   "emocion": "calm",
+   "concepto": "recuerdo del primer contacto",
+   "texto_narracion": "La defensa recuerda la primera vez que vio ese polen y decidió que era peligroso.",
+   "est_duracion": 4.8,
+   "aspecto": "9:16",
+   "personajes_presentes": [
+    "defensa"
+   ]
+  },
+  {
+   "beat_id": "b07",
+   "tipo": "alert",
+   "fase": "peligro",
+   "emocion": "tension",
+   "concepto": "alarma: reacción exagerada",
+   "texto_narracion": "Entonces suena la alarma: estornudos, ojos llorosos y nariz tapada.",
+   "est_duracion": 3.9,
+   "aspecto": "9:16",
+   "personajes_presentes": []
+  },
+  {
+   "beat_id": "b08",
+   "tipo": "stat",
+   "fase": "ejemplo",
+   "emocion": "revelation",
+   "concepto": "una de cada cuatro personas",
+   "texto_narracion": "Una de cada cuatro personas sufre alergia estacional en primavera.",
+   "est_duracion": 3.5,
+   "aspecto": "9:16",
+   "personajes_presentes": []
+  },
+  {
+   "beat_id": "b09",
+   "tipo": "quote",
+   "fase": "ejemplo",
+   "emocion": "humor",
+   "concepto": "frase del doctor",
+   "texto_narracion": "Como dice el doctor: no es el polen, es tu defensa exagerando.",
+   "est_duracion": 3.7,
+   "aspecto": "9:16",
+   "personajes_presentes": [
+    "doctor"
+   ]
+  },
+  {
+   "beat_id": "b10",
+   "tipo": "list",
+   "fase": "ejemplo",
+   "emocion": "neutral",
+   "concepto": "tres consejos rápidos",
+   "texto_narracion": "Tres consejos: ventanas cerradas, ducha al volver y gafas de sol.",
+   "est_duracion": 4.2,
+   "aspecto": "9:16",
+   "personajes_presentes": []
+  },
+  {
+   "beat_id": "b11",
+   "tipo": "solo",
+   "fase": "peligro",
+   "emocion": "revelation",
+   "concepto": "el sabio entiende el error",
+   "texto_narracion": "El sabio lo entiende por fin: la defensa solo intentaba protegerte.",
+   "est_duracion": 3.7,
+   "aspecto": "9:16",
+   "personajes_presentes": [
+    "sabio"
+   ]
+  },
+  {
+   "beat_id": "b12",
+   "tipo": "cta",
+   "fase": "cierre",
+   "emocion": "calm",
+   "concepto": "suscríbete para más",
+   "texto_narracion": "Si te sirvió, suscríbete y cuéntame qué te gustaría entender mañana.",
+   "est_duracion": 3.9,
+   "aspecto": "9:16",
+   "personajes_presentes": []
+  },
+  {
+   "beat_id": "b13",
+   "tipo": "duo",
+   "fase": "ejemplo",
+   "emocion": "humor",
+   "concepto": "doctor y enemigo discuten",
+   "texto_narracion": "El doctor discute con el enemigo sobre quién tiene la culpa del estornudo.",
+   "est_duracion": 4.5,
+   "aspecto": "16:9",
+   "personajes_presentes": [
+    "doctor",
+    "enemigo"
+   ]
+  },
+  {
+   "beat_id": "b14",
+   "tipo": "prop",
+   "fase": "mecanismo",
+   "emocion": "revelation",
+   "concepto": "un reloj marca la hora pico",
+   "texto_narracion": "A las diez de la mañana el polen alcanza su hora pico en el aire.",
+   "est_duracion": 4.0,
+   "aspecto": "16:9",
+   "personajes_presentes": []
+  }
+ ],
+ "fixes": [
+  {
+   "id": "fix1",
+   "base": "invalid/02-schema-plantilla-desconocida.json",
+   "mutations": null,
+   "note": "ejemplo inválido del repo (plantilla desconocida)"
+  },
+  {
+   "id": "fix2",
+   "base": "valid/02-duo-dialogue.json",
+   "mutations": [
+    [
+     "phase",
+     "intro"
+    ],
+    [
+     "camera.move",
+     "zoom"
+    ]
+   ],
+   "note": "enum de fase y de movimiento de cámara"
+  },
+  {
+   "id": "fix3",
+   "base": "valid/04-prop-focus.json",
+   "mutations": [
+    [
+     "bg.vignette",
+     9
+    ],
+    [
+     "DEL",
+     "title"
+    ]
+   ],
+   "note": "falta title y vignette fuera de rango"
+  }
+ ],
+ "segs": [
+  {
+   "id": "seg1",
+   "nodos_objetivo": 6,
+   "duracion": 30,
+   "guion": "Tu cuerpo detecta polen en el aire y se pone en guardia. La defensa, que recuerda otras veces, lanza la alarma: estornudos, ojos llorosos, nariz tapada. Pero el polen no es peligroso, la defensa exagera. Si sabes cómo funciona, puedes ayudarla a calmarse con ventanas cerradas y una ducha al volver a casa."
+  },
+  {
+   "id": "seg2",
+   "nodos_objetivo": 5,
+   "duracion": 25,
+   "guion": "Una noche, Marta escucha pasos en el pasillo.\n\n[sonido: pasos lentos sobre madera]\n\nSe levanta despacio y ve una sombra junto a la puerta. El ladrón lleva un antifaz negro y una bolsa de tela. Marta no grita: toma el teléfono y llama a la policía. Cuando la patrulla llega, el ladrón ya se ha ido, pero deja la bolsa olvidada con una nota: perdón, me equivoqué de casa."
+  },
+  {
+   "id": "seg3",
+   "nodos_objetivo": 6,
+   "duracion": 32,
+   "guion": "Muchos creen que el café deshidrata, pero la evidencia dice otra cosa. Una taza aporta casi toda el agua que contiene. El cuerpo sí elimina un poco más de líquido, pero la diferencia es mínima. En un estudio con tres mil personas, quienes tomaban café a diario no mostraron más deshidratación. Así que tu café de la mañana cuenta como parte de tu agua. Compártelo con quien aún lo cree."
+  }
+ ],
+ "scripts": [
+  {
+   "id": "guion1",
+   "idea": "Un niño descubre que su mascota robot aprende a mentir para protegerlo. Beats: el niño rompe un jarrón, el robot dice que fue él, el niño siente culpa y confiesa.",
+   "duracion": 40,
+   "tono": "emotivo, cercano",
+   "idioma": "es"
+  },
+  {
+   "id": "guion2",
+   "idea": "Explica por qué las abejas bailan para indicar dónde hay flores. Beats: una abeja exploradora encuentra flores, regresa a la colmena, baila el movimiento en ocho, las demás salen siguiendo el ángulo.",
+   "duracion": 40,
+   "tono": "divulgativo, ágil",
+   "idioma": "es"
+  }
+ ]
+}

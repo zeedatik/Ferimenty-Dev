@@ -23,6 +23,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
 | 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N8 verificados. El núcleo abre el front local y ofrece [MCP para Claude Desktop y clientes locales](../deploy/mcp/README.md). Contrato Rust v3. |
 | 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9, corrida CLI N10 y ensamblado por MCP verificados. |
+| 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (solo uso personal; licencia no comercial). |
 
 ## Decisiones tomadas
 
