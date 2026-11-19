@@ -6,7 +6,8 @@ use axum::{
     http::{HeaderValue, StatusCode, header},
     response::Response,
 };
-use ferimenty_domain::{FerimentyError, ProjectId, RenderFile};
+use ferimenty_domain::{FerimentyError, JobId, ProjectId, RenderFile};
+use serde::Serialize;
 use std::{
     io,
     path::{Path as FsPath, PathBuf},
@@ -32,14 +33,50 @@ pub fn static_front(dir: &FsPath) -> Router<HttpState> {
         )
 }
 
+#[derive(Serialize)]
+pub struct ListedRender {
+    #[serde(flatten)]
+    file: RenderFile,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    incluir_subtitulos: Option<bool>,
+}
+
 pub async fn renders(
     State(s): State<HttpState>,
     Path(id): Path<ProjectId>,
-) -> Result<Json<Vec<RenderFile>>, Problem> {
+) -> Result<Json<Vec<ListedRender>>, Problem> {
     s.projects.get(&id).await?;
-    let mut files = s.artifacts.list_renders(&id).await?;
-    files.retain(|r| valid_name(&r.nombre, "mp4"));
-    Ok(Json(files))
+    let files = s.artifacts.list_renders(&id).await?;
+    let mut listed = Vec::with_capacity(files.len());
+    for file in files.into_iter().filter(|r| valid_name(&r.nombre, "mp4")) {
+        let incluir_subtitulos = export_subtitles(&s, &id, &file.nombre).await;
+        listed.push(ListedRender {
+            file,
+            incluir_subtitulos,
+        });
+    }
+    Ok(Json(listed))
+}
+
+async fn export_subtitles(s: &HttpState, id: &ProjectId, name: &str) -> Option<bool> {
+    let (_, job_id) = name
+        .strip_prefix("export_")?
+        .strip_suffix(".mp4")?
+        .split_once('_')?;
+    let job = s.pipeline.get_job(&JobId::new(job_id)).await.ok()?;
+    if job.project_id != *id {
+        return None;
+    }
+    let result = job.result?;
+    let belongs_to_export = result["exportaciones"]
+        .as_array()?
+        .iter()
+        .any(|file| file["nombre"].as_str() == Some(name));
+    if belongs_to_export {
+        result["incluir_subtitulos"].as_bool()
+    } else {
+        None
+    }
 }
 
 pub async fn file(

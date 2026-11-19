@@ -313,9 +313,12 @@ function pintarResultado() {
         h("p", null, h("span", { class: "ai-label" }, "Generado con IA")),
         h("p", { class: "text-small text-soft" }, "Este video usa voz sintética. No lo presentes como una grabación real."),
         h("ul", { class: "downloads", role: "list" }, elegida.partes.map((p) => h("li", null,
-          h("a", { class: "button", href: p.url, download: p.nombre }, icono("descarga"), h("span", null, `Descargar MP4${elegida.partes.length > 1 ? " parte " + p.parte : ""} · ${bytes(p.bytes)}`))))),
+          h("a", { class: "button", href: p.url, download: p.nombre }, icono("descarga"), h("span", null, `Descargar MP4 maestro${elegida.partes.length > 1 ? " parte " + p.parte : ""} · ${bytes(p.bytes)}`))))),
         vids.length > 1 ? h("div", { class: "versions" }, h("h3", { class: "subhead" }, "Versiones"),
           h("div", { class: "row" }, vids.map((x) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": x.v === elegida.v ? "true" : "false", onclick: () => { versionVideo = x.v; pintarResultado(); } }, "v" + x.v)))) : null)));
+  }
+  if (vids.length || proyecto.beats.length && proyecto.beats.every((b) => b.audio && b.escena?.png)) {
+    partes.push(controlesExportacion(proyecto, renders, !!estado.job_activo, cargar));
   }
   if (conPng.length) {
     const aspecto = FORMATOS[proyecto.ajustes.estilo.aspecto].vista;
@@ -327,9 +330,6 @@ function pintarResultado() {
           h("img", { src: url, alt: b.texto_narracion.length > 80 ? b.texto_narracion.slice(0, 77) + "..." : b.texto_narracion, width: b.escena.png.ancho, height: b.escena.png.alto, loading: "lazy", class: aspecto }),
           h("a", { class: "text-link", href: api.mediaUrl(id, "png", b.id + ".png"), download: b.id + ".png" }, icono("descarga"), h("span", null, `Descargar ${b.id}.png`)));
       }))));
-  }
-  if (vids.length || proyecto.beats.length && proyecto.beats.every((b) => b.audio && b.escena?.png)) {
-    partes.push(controlesExportacion(proyecto, renders, !!estado.job_activo, cargar));
   }
   reemplazar(cont, partes);
 }

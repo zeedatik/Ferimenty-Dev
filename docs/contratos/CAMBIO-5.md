@@ -6,7 +6,7 @@ El modo para varios formatos conserva un juego de escenas y audio en el lienzo d
 
 Los subtítulos se queman por defecto. `incluir_subtitulos` configura el render maestro y puede desmarcarse al crear o editar el proyecto. La exportación hereda el ajuste o lo sobreescribe para ese trabajo. La fuente de subtítulos es la alineación existente del audio por escena.
 
-La API `POST /api/proyectos/{id}/exportaciones` acepta `{formatos:[{aspecto,resolucion?}], incluir_subtitulos?:boolean}`, devuelve un `job_id` y lista variantes completadas mediante `GET /api/proyectos/{id}/renders`. El trabajo utiliza los PNG, los WAV y la alineación del proyecto. Conserva el estado, la configuración y el render maestro. Cada ejecución publica archivos con un nombre único.
+La API `POST /api/proyectos/{id}/exportaciones` acepta `{formatos:[{aspecto,resolucion?}], incluir_subtitulos?:boolean}`, devuelve un `job_id` y lista variantes completadas mediante `GET /api/proyectos/{id}/renders`. El trabajo utiliza los PNG, los WAV y la alineación del proyecto. Conserva el estado, la configuración y el render maestro. Cada ejecución publica archivos con un nombre único. La lista devuelve `url` bajo `/media/proyectos/{id}/renders/{archivo}` y añade `incluir_subtitulos` cuando conserva el resultado del trabajo de exportación.
 
 Contrato Rust v5. Los clientes mantienen los ajustes anteriores al omitir los campos nuevos. En MCP, `create_project` acepta `resolution` y `subtitles`, y `assemble_video` admite `formats` para derivar variantes. Consulta el [manual de video y sus comprobaciones](../video-exportaciones.md).
 

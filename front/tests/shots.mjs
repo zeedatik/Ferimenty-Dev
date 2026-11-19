@@ -114,14 +114,28 @@ async function verificarReal(b) {
   await b.ancho(1100);
   await b.ir(`${BASE}/proyecto.html?id=${proyecto}`);
   await b.esperar("document.querySelector('#btn-exportar-formatos')");
-  await b.clic("#btn-exportar-formatos");
-  await b.esperar("document.querySelector('dialog[open] #titulo-exportacion')");
-  await b.evaluar(`[...document.querySelectorAll("dialog[open] [data-aspecto]")].forEach((input) => {
-    input.checked = input.dataset.aspecto === "1:1";
-  })`);
-  await b.clic('dialog[open] button[type="submit"]');
-  await b.esperar(`document.querySelector('a[download^="export_1080x1080_"]')`);
-  ok(true, "la interfaz exporta y lista una descarga cuadrada");
+  ok(await b.evaluar(`(() => {
+    const exportaciones = document.querySelector('#btn-exportar-formatos').closest('section');
+    return exportaciones.previousElementSibling?.classList.contains('result-video') &&
+      exportaciones.nextElementSibling?.classList.contains('pngs') &&
+      exportaciones.previousElementSibling.querySelector('a[download]').textContent.includes('MP4 maestro');
+  })()`), "las exportaciones están junto al reproductor y el maestro tiene su propia descarga");
+  for (const subtitulos of [true, false]) {
+    await b.esperar("document.querySelector('#btn-exportar-formatos')?.disabled === false");
+    await b.clic("#btn-exportar-formatos");
+    await b.esperar("document.querySelector('dialog[open] #titulo-exportacion')");
+    ok(await b.evaluar("document.querySelector('#f-export-subs').checked"), "la exportación hereda los subtítulos del proyecto");
+    await b.evaluar(`[...document.querySelectorAll("dialog[open] [data-aspecto]")].forEach((input) => {
+      input.checked = input.dataset.aspecto === "1:1";
+    })`);
+    if (!subtitulos) await b.clic("#f-export-subs");
+    await b.clic('dialog[open] button[type="submit"]');
+    const etiqueta = subtitulos ? "Con subtítulos" : "Sin subtítulos";
+    await b.esperar(`[...document.querySelectorAll('a[download^="export_1080x1080_"]')].some((a) =>
+      a.textContent.includes(${JSON.stringify(etiqueta)}) && a.getAttribute("href").startsWith("/media/proyectos/"))`);
+  }
+  ok(await b.evaluar(`document.querySelectorAll('a[download^="export_1080x1080_"]').length === 2`),
+    "la interfaz lista ambas descargas cuadradas y distingue sus subtítulos");
   await b.foto("05-exportaciones-1100");
 
   await b.ir(`${BASE}/`);

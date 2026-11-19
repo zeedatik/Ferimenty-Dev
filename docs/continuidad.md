@@ -25,6 +25,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 | Evaluación local de TwIL-8B | `b278618` y `bb80d74` (en `bench/twil/` y [16](16-evaluacion-twil-local.md)): ronda 1 y ronda 2 con muestras pequeñas. Decisión del 2026-11-18: descartado por ahora (ver abajo). |
 
 | Video v5 | `4cbed2c` agrega 9:16, 16:9, 1:1 y 4:5, lienzo nativo validado y variantes desde los PNG, WAV y tiempos del proyecto. Pruebas de Chromium/FFmpeg confirmaron las cuatro resoluciones con y sin subtítulos, sin modificar los 17 archivos originales ni los datos del proyecto. V5 abrió y exportó un proyecto de v4. El front y MCP pasaron sus recorridos de exportación. [Comandos y mediciones](video-exportaciones.md). |
+| Descargas de variantes | Las exportaciones aparecen junto al maestro y muestran la opción de subtítulos guardada en cada trabajo. `/api/proyectos/{id}/renders` lista las URL bajo `/media` y añade el campo opcional para variantes documentadas en el historial. Pasaron `cargo test --locked -p ferimenty-adapter-http`, `node front/tests/contract.mjs` y `scripts/e2e.sh --profile fake --ui` con dos variantes 1080×1080 de subtítulos opuestos. |
 
 - [Memoria de guion y dirección](contratos/MEMORIA-HISTORIA.md). El guionista guarda anclas por versión en SQLite, el autor toma solo el contexto del guion aprobado y MCP expone la lectura aprobada. La generación de PNG conserva SceneSpec y captura Chromium.
 

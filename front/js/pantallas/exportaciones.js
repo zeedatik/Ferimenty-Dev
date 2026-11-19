@@ -9,7 +9,7 @@ function configurar(proyecto, alEncolar) {
     input: h("input", { type: "checkbox", checked: true, "data-aspecto": aspecto }),
     nombre: formato.nombre,
   }));
-  const subs = h("input", { type: "checkbox", checked: proyecto.ajustes.incluir_subtitulos });
+  const subs = h("input", { type: "checkbox", id: "f-export-subs", checked: proyecto.ajustes.incluir_subtitulos });
   const error = h("div");
   const confirm = boton("Exportar MP4", { tipo: "submit" });
   const cancel = boton("Cancelar", { clase: "button--quiet", onclick: () => dialog.close() });
@@ -48,7 +48,10 @@ function configurar(proyecto, alEncolar) {
 export function controlesExportacion(proyecto, renders, ocupado, alEncolar) {
   const archivos = renders.flatMap((render) => {
     const match = /^export_(\d+)x(\d+)_[a-zA-Z0-9-]+\.mp4$/.exec(render.nombre);
-    return match ? [{ render, etiqueta: `Descargar MP4 ${match[1]}×${match[2]}` }] : [];
+    if (!match) return [];
+    const subtitulos = render.incluir_subtitulos === true ? "Con subtítulos"
+      : render.incluir_subtitulos === false ? "Sin subtítulos" : "Subtítulos sin registro";
+    return [{ render, etiqueta: `Descargar MP4 ${match[1]}×${match[2]} · ${subtitulos}` }];
   });
   return h("section", { class: "versions" },
     h("h3", { class: "subhead" }, "Exportaciones"),

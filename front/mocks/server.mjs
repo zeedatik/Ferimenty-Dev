@@ -375,11 +375,12 @@ async function api(req, res, url) {
     const ult = [...p._ev].reverse().find((e) => e.type === "progress");
     return ok(res, { corriendo: !!p._activo, eventos: ev, error: p._fallo?.message ?? null, porcentaje: p._activo ? ult?.percent ?? 0 : null });
   }
-  if (sub === "renders" && m === "GET") return ok(res, [...p._renders].reverse().map((r) => ({ nombre: r.nombre, url: `/media/proyectos/${p.id}/renders/${r.nombre}`, bytes: r.bytes, creado_en: r.creado_en })));
+  if (sub === "renders" && m === "GET") return ok(res, [...p._renders].reverse().map((r) => ({ ...r, url: `/media/proyectos/${p.id}/renders/${r.nombre}` })));
   if (sub === "exportaciones" && m === "POST") {
     const opciones = await cuerpo(req);
     const sizes = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
     const formatos = opciones.formatos;
+    const incluir_subtitulos = opciones.incluir_subtitulos ?? p.ajustes.incluir_subtitulos;
     if (!Array.isArray(formatos) || !formatos.length || formatos.length > 4 || formatos.some((f) => !sizes[f.aspecto])) {
       throw new HttpError(422, "SCHEMA_INVALID", "Elige entre uno y cuatro formatos.");
     }
@@ -387,7 +388,7 @@ async function api(req, res, url) {
       await ciclo(p, j, "assemble", formatos.length, () => "Generando un formato de salida", null, 250);
       for (const formato of formatos) {
         const [w, h] = formato.resolucion ? [formato.resolucion.ancho, formato.resolucion.alto] : sizes[formato.aspecto];
-        p._renders.push({ nombre: `export_${w}x${h}_${j.id}.mp4`, bytes: 200000, creado_en: ahora() });
+        p._renders.push({ nombre: `export_${w}x${h}_${j.id}.mp4`, bytes: 200000, creado_en: ahora(), incluir_subtitulos });
       }
       emitir(p, "stage_completed", { stage: "assemble" });
     });
