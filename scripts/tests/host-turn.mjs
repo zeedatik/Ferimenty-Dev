@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const bin = resolve(process.argv[2] ?? 'target/debug/ferimenty');
 const work = await mkdtemp(join(tmpdir(), 'ferimenty-turno-'));
 const profile = join(work, 'profile.toml');
+const lock = join(work, 'heavy.lock');
 const subprocesses = [];
 let calls = 0;
 let resident = [];
@@ -65,10 +66,10 @@ try {
   const template = await readFile('deploy/profiles/fake.toml', 'utf8');
   const text = template
     .replace('[llm]\nadapter = "fake"', `[llm]\nadapter = "ollama"\nbase_url = "${mockUrl}"`)
-    .replace('[resources]\n', `[resources]\nhost_lock = ${JSON.stringify(join(work, 'heavy.lock'))}\n`);
+    .replace('[resources]\n', `[resources]\nhost_lock = ${JSON.stringify(lock)}\n`);
   // Algunos perfiles mínimos dejan [resources] a los valores predeterminados.
   await writeFile(profile, text.includes('host_lock') ? text :
-    `${text}\n[resources]\nheavy_slots = 1\nhost_lock = ${JSON.stringify(join(work, 'heavy.lock'))}\n`);
+    `${text}\n[resources]\nheavy_slots = 1\nhost_lock = ${JSON.stringify(lock)}\n`);
   const http = launch(['serve', '--profile', profile, '--data-dir', join(work, 'http'),
     '--bind', '127.0.0.1:0']);
   const httpLines = createInterface({ input: http.child.stderr });
@@ -92,6 +93,8 @@ try {
   });
   await post(`/api/proyectos/${project.id}/correr-automatico`, { force_approve: true });
   await bounded(firstChat, 'primera generación HTTP');
+  const activeLock = await stat(lock);
+  if (process.platform !== 'win32') assert.equal(activeLock.mode & 0o077, 0);
 
   const mcp = launch(['mcp-stdio', '--profile', profile, '--data-dir', join(work, 'mcp')]);
   mcp.child.stderr.resume();
@@ -147,6 +150,7 @@ try {
   const resumed = await scriptJob();
   assert.equal(resumed.status, 'succeeded', JSON.stringify(resumed));
   assert.equal(calls, 3);
+  assert.equal((await stat(lock)).ino, activeLock.ino);
   console.log('HTTP y MCP stdio comparten el turno. Tras la caída se comprueba residencia y el guion reanuda.');
 } finally {
   for (const { child, exited } of subprocesses) {

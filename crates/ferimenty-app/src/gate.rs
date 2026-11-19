@@ -9,6 +9,8 @@ use async_trait::async_trait;
 use ferimenty_domain::FerimentyError;
 use ferimenty_ports::{GateGuard, ResourceGate};
 use std::fs::{File, TryLockError};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -56,13 +58,11 @@ impl SemaphoreGate {
             return Ok(None);
         };
         let report = |e| FerimentyError::Internal(format!("turno local {}: {e}", path.display()));
-        let file = File::options()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)
-            .map_err(report)?;
+        let mut options = File::options();
+        options.read(true).write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let file = options.open(path).map_err(report)?;
         match file.try_lock() {
             Ok(()) => Ok(Some(file)),
             Err(TryLockError::WouldBlock) => Err(FerimentyError::ResourceBusy(format!(
