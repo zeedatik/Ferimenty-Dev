@@ -135,8 +135,9 @@ pub enum SceneAuthoring {
 }
 
 impl SceneAuthoring {
-    /// Modo de los proyectos nuevos; ver `docs/contratos/ESCENAS-DOS-ETAPAS.md`.
-    pub const DEFAULT_FOR_NEW: Self = Self::Single;
+    /// Modo de los proyectos nuevos: dos etapas siempre (decisión del dueño, 2026-11-19). `single` queda
+    /// como compatibilidad técnica (proyectos v6, fakes, diagnóstico).
+    pub const DEFAULT_FOR_NEW: Self = Self::TwoStage;
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

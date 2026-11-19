@@ -202,6 +202,8 @@ pub fn create_req(nodos: u32) -> CreateProject {
         ajustes: Default::default(),
     };
     r.ajustes.nodos_objetivo = nodos;
+    // Los casos históricos prueban el modo `single`; los de dos etapas lo piden de forma explícita.
+    r.ajustes.scene_authoring = ferimenty_domain::SceneAuthoring::Single;
     r
 }
 

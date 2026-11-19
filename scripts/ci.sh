@@ -32,6 +32,7 @@ cargo test -j "$JOBS" -p ferimenty-testkit --test arch
 if [ -x scripts/e2e.sh ]; then
   step "e2e (perfil fake)"
   scripts/e2e.sh --profile fake
+  scripts/e2e.sh --profile fake --scene-authoring single
 else
   echo "(scripts/e2e.sh aún no existe: llega en N5/N8)"
 fi

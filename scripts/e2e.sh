@@ -12,7 +12,7 @@ prompt=""
 seconds=60
 nodes=""
 force_approve=false
-scene_authoring=single
+scene_authoring=two_stage
 usage() {
   echo "Uso: $0 [--profile fake|media|real] [--http | --ui | --mcp] [--bin RUTA] [--out DIRECTORIO]"
   echo "Perfil fake: [--scene-authoring single|two_stage] (autoría de escenas del proyecto de prueba)"
@@ -122,7 +122,7 @@ json_field() { node -e 'const data = JSON.parse(require("node:fs").readFileSync(
 id="$(curl -fsS -H 'Content-Type: application/json' -d "$body" "$base/api/proyectos" | json_field id)"
 [ -n "$id" ] || fail "No se creó el proyecto"
 project="$base/api/proyectos/$id"
-if [ "$scene_authoring" != single ]; then
+if [ -n "$scene_authoring" ]; then
   curl -fsS "$project" | node -e '
     const p = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     p.ajustes.scene_authoring = process.argv[1];
