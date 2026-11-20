@@ -26,6 +26,8 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (muestras pequeñas; solo uso personal, licencia no comercial). Descartado por ahora. |
 | - | [Escenas en dos etapas (contrato v7)](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y predeterminado de proyectos nuevos. Medido con Qwen3-4B (n = 6, ronda 4) con salvedades: ajustado sobre la misma muestra y sin mejora visual clara (ver [continuidad](continuidad.md#salvedades-verificadas-de-la-ronda-4-resumen-benchtwilronda4resumenmd-y-revisión-visual-del-orquestador)). |
 | - | [Diseño: esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md) · [prompts](contratos/prompts-guion/README.md) | Propuesta de diseño (contrato v8 aditivo); sin implementar ni probar con modelos. Alto por confirmar. |
+| 18 | [Plan de suscripción, referidos y protección](18-plan-suscripcion-referidos-y-proteccion.md) | Plan (solo planeación, 2026-11-19); decisiones y supuestos S1-S28 pendientes de confirmar por el dueño y revisión X5 |
+| 19 | [Antiingeniería inversa y MCP](19-antiingenieria-inversa-y-mcp.md) | Esqueleto; lo completa otro agente tras instalar las skills BEA/SkillGuard/Agent Security |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
