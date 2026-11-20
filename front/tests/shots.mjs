@@ -105,7 +105,7 @@ async function verificarReal(b) {
   await enTodosLosAnchos(b, "02-nuevo", `${BASE}/`, "document.querySelector('#btn-nuevo')", async () => {
     await b.clic("#btn-nuevo");
     await b.esperar("document.querySelector('#f-tonos input') && document.querySelector('#f-voz option')");
-    ok(await b.evaluar("document.querySelector('#f-modo-guion').value === 'fast'"), "el modo rápido es el predeterminado");
+    ok(await b.evaluar("document.querySelector('#f-esfuerzo').value === 'low'"), "el esfuerzo rápido es el predeterminado");
   });
   await enTodosLosAnchos(b, "03-proyecto-video", `${BASE}/proyecto.html?id=${proyecto}`, "document.querySelectorAll('.stage--hecha').length === 5 && document.querySelector('a[download]')");
   await b.esperar("document.querySelector('video')?.readyState >= 1");

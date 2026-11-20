@@ -47,7 +47,7 @@ Brazo A = una sola llamada instruct que devuelve `{text, memory}` (ficha básica
 | Protagonista nombrado (validador) | 2/4 | 3/4 de la versión final (tras reescritura) |
 | En banda de palabras | 2/4 | 2/4 |
 | Ficha completa (6 campos) | 3/4 (una ficha con 3/6) | 4/4 |
-| Nombres/lugares de la ficha presentes en el texto | 7/9 | 100 % (verificado y reparado en código) |
+| Nombres/lugares de la ficha presentes en el texto | 10/12 | 100 % (verificado y reparado en código) |
 | Texto truncado | 1/4 | 0/4 |
 
 Lectura: A es más barato por ronda (el extractor de B cuesta 24-42 s, una vez), pero en estas cuatro corridas escribió peor la historia (protagonista ausente en 2/4, un texto truncado) y su ficha quedó menos completa; con A un fallo de ficha obliga a reescribir toda la historia. Con n = 4 y sin crítico en A no hay significación; se mantiene B por decisión del dueño y porque no empeora la historia.
