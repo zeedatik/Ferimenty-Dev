@@ -1,0 +1,73 @@
+# Escenas en dos etapas: SceneBrief, director y autor
+
+Contrato [v7](CAMBIO-7.md). Decisión del dueño (2026-11-19): la generación de escenas usa siempre Qwen3-4B instruct con dos etapas (director, autor) como comportamiento predeterminado de los proyectos nuevos y de los perfiles reales, sin depender del esfuerzo del guion. `single` (una llamada que devuelve `{direction, spec}`) queda como compatibilidad técnica: proyectos v6, fakes y diagnóstico.
+
+## Flujo
+
+```
+beat + memoria aprobada + estilo + tono + lienzo + catálogo (+ hallazgos previos)
+        │  compose()  (Rust, puro, determinista)          ETAPA 0
+        ▼
+   SceneBrief ──► LLM «director»  ──► SceneDirection ──► validate_direction (Rust)   ETAPA 1
+        │              ▲  hasta 2 llamadas, con hallazgos estructurados
+        │              └─ si agota: la escena sigue en `single` (aviso `direction_degraded`)
+        ▼
+   SceneBrief + SceneDirection ──► LLM «autor» ──► SceneSpec        ETAPA 2
+                    título impuesto por Rust ► validate/autofix ► coherencia con la dirección
+                    corrección solo de la etapa 2 (rol SceneFixer, misma carga)
+                    título que la compilación rechaza 2 veces ► se reescribe la etapa 1 (una vez)
+                    intentos agotados ► spec válida aunque incompleta, o `fallback_spec`
+```
+
+Todo ocurre dentro de la misma fase LLM: una sola carga pesada (puerta `llm`), descarga confirmada antes de Chromium. El director usa el mismo modelo y el mismo `num_ctx` que el autor (otro `num_ctx` recargaría el modelo). Cancelar entre etapas termina el trabajo sin guardar escenas parciales. `intentos` cuenta llamadas por encima del primer par: una escena sin reintentos tiene `intentos = 1`.
+
+## Etapa 0: SceneBrief
+
+`ferimenty_playbook::brief::compose(&BriefInput) -> SceneBrief` (puro; `hash` = SHA-256 del JSON canónico sin el propio `hash`). Contenido: beat (narración, concepto, tipo, fase, emoción, duración, plantilla sugerida), `memory_source` (`approved`, `derived`, `none`), lugar/época/fondo, solo el reparto del beat (nombre, símbolo, ancla, accesorios), estilo (preset, acento, paleta, fondo de la fase), tonos (id y primera oración de la descripción del catálogo, hasta 3), lienzo (aspecto, resolución real, layout), catálogo con límites y hallazgos previos (hasta 4). Degradación: sin memoria aprobada el reparto se deriva de `personajes` del proyecto y el lugar queda vacío; sin personajes, `none`. Sirve a clientes MCP por `ferimenty://projects/{id}/scenes/{beat_id}/brief` y a HTTP por `GET .../escenas/{beat}/brief` (el `SceneBriefView` añade la dirección vigente y `direction_stale` si su `brief_hash` ya no coincide con el contexto).
+
+Presupuesto de tokens (3 caracteres por token, medido en `rendered_inputs_stay_inside_the_documented_token_budget` con tres tonos, cuatro hallazgos y narración de tres frases): entrada del director ≤ 1100 tokens (medido 725), entrada del autor con la dirección ≤ 1700 (medido 1323). A eso se suman los prompts de sistema (≈ 1000 y ≈ 900 tokens) y la salida (director ≤ 640, autor ≤ 2048): caben en `num_ctx` 8192.
+
+## Etapa 1: dirección
+
+Esquema (`deny_unknown_fields`; `brief_hash` lo pone Rust):
+
+```json
+{"action":"","focal_point":"","composition":"","title":"","cast":[{"who":"","intent":"","size":"large"}],
+ "props":[],"emphasis":"","data_point":null,"mood":""}
+```
+
+Validación en Rust (`validate_direction`; `parse_direction_pruning_props` poda los props inválidos en lugar de reintentar): textos ≤ 160 caracteres; `cast` ⊆ reparto del beat, todos los declarados presentes, ≤ 2, sin duplicados; `props` en el catálogo (ids, alias o etiqueta visible), ≤ 3 y solo los que la narración nombra o son accesorios del reparto; personaje nombrado en cualquier texto que no esté en el reparto ni en la narración (error); prop nombrado y no listado (aviso); título obligatorio, ≤ 7 palabras y ≤ 64 caracteres, sin palabras a distancia 1-2 de una conocida (vocabulario del brief más `vocab/es-comun.txt`), sin tilde u eñe omitida cuando la narración la trae, concordancia de «N de cada M» con el verbo; `data_point` presente en la narración y su cifra en el título; narración con «enorme/pequeño» exige un `large` y un `small`. Las palabras desconocidas sin vecino cercano no se pueden comprobar y pasan.
+
+## Etapa 2: spec
+
+Solo `SceneSpec`. Rust impone `title.text` desde la dirección, `phase`, `est_duration` y el fondo de la fase del estilo, poda los props que la dirección no eligió, valida, aplica `autofix`, reasigna slots superpuestos y comprueba coherencia: cada personaje y prop de la dirección en la spec y la relación de `scale` entre figuras grande y pequeña (`size_mismatch` lleva `fix`). Los avisos de coherencia que no se corrigen al agotar intentos quedan en el informe.
+
+## Prompts
+
+`director_escena.md` y `autor_escena_dos_etapas.md` (esqueleto JSON explícito, reglas de composición, escala y ortografía, ejemplo). `autor_escena.md` y `corrector.md` quedan para `single`.
+
+## Pruebas
+
+- `crates/ferimenty-playbook/tests/brief.rs`: determinismo y hash, tono/estilo/memoria/solo reparto del beat, degradación, presupuesto, regeneración con hallazgos, y validación de dirección.
+- `crates/ferimenty-app/tests/two_stage.rs`: flujo feliz con una sola carga, etapa 1 inválida con reintento, etapa 2 corregida sin repetir la 1, degradación a `single` y respaldo, cancelación entre etapas, `single` intacto, vista del brief y dirección obsoleta, hallazgos previos en regeneración.
+- `v6_project_without_scene_authoring_opens_as_single` (SQLite), `scene_director_shares_the_author_context_so_the_model_is_not_reloaded` (Ollama simulado), e2e fake HTTP y MCP en ambos modos con lectura del recurso `brief`.
+
+## Pendiente documentado
+
+- Edición de la dirección por el usuario antes de regenerar: no existe un `RegenMode` que la acepte; el front la muestra en solo lectura.
+- Predeterminado por perfil (`[scenes]` en el TOML): el modo es un ajuste del proyecto; los proyectos nuevos usan `ProjectSettings::default()`.
+- La ruta «dirección culpable» (título rechazado por la compilación dos veces) solo tiene prueba unitaria de su criterio: el `autofix` repara los títulos largos antes de llegar a ella.
+
+## Resultados con Qwen3-4B instruct real (ronda 4)
+
+[Resumen y hojas](../../bench/twil/ronda4/resumen.md). Seis escenas por modo (tres narraciones de la ronda 3 y tres nuevas, dos estilos y dos aspectos, memoria y tono reales), una sola carga pesada por ejecución:
+
+| n = 6 | `single` | `two_stage` (final) |
+| --- | --- | --- |
+| Válidas al 1.er intento | 0/6 (todas por `composition` > 160 caracteres) | 6/6 (media de siete pasadas de ajuste: ≈ 4,1/6) |
+| Respaldos | 1 | 0 |
+| LLM por escena (media, sin carga) | 77,1 s | 56,5 s |
+| Etapa de 3 escenas con captura | 231 y 261 s | 164 y 197 s |
+| Tokens generados por escena | 1056 | 440 |
+
+Estimación de un video de 12 escenas: ≈ 12 min con `two_stage` frente a ≈ 16 min con `single` (tasa de reintentos medida). El ajuste se hizo sobre la misma muestra y hay ruido de muestreo; la calidad de composición y de títulos no mejora de forma clara. Detalle y veredicto en el resumen de la ronda. Hallazgo de perfil: `keep_alive = "0"` recargaba el modelo en cada llamada; `dev-mac` usa ahora `5m` y la descarga la hace el turno pesado.

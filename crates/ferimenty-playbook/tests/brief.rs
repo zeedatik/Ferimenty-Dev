@@ -284,7 +284,26 @@ fn direction_props_outside_the_catalog_or_over_the_limit_are_rejected() {
     assert_eq!(codes(&brief, v), ["unknown_prop"]);
     let mut v = good_direction();
     v["props"] = json!(["campana", "lupa", "nube", "reloj"]);
-    assert_eq!(codes(&brief, v), ["too_many_props"]);
+    assert!(codes(&brief, v).contains(&"too_many_props".to_string()));
+    let mut v = good_direction();
+    v["props"] = json!(["campana", "reloj"]);
+    assert_eq!(
+        codes(&brief, v),
+        ["prop_not_in_narration"],
+        "el reloj no está en la narración"
+    );
+    let mut v = good_direction();
+    v["props"] = json!(["campana", "lupa"]);
+    assert!(
+        codes(&brief, v).is_empty(),
+        "la lupa es un accesorio del doctor"
+    );
+    let mut v = good_direction();
+    v["props"] = json!(["alarma"]);
+    assert!(
+        codes(&brief, v).is_empty(),
+        "la etiqueta visible del símbolo vale"
+    );
     let mut v = good_direction();
     v["props"] = json!(["bell"]);
     assert!(codes(&brief, v).is_empty(), "un alias del catálogo vale");
@@ -331,6 +350,13 @@ fn size_data_and_agreement_follow_the_narration() {
     let mut v = good_direction();
     v["cast"][1]["size"] = json!("large");
     assert_eq!(codes(&brief, v), ["size_contrast_missing"]);
+    let mut v = good_direction();
+    v["cast"][1]["size"] = json!("medium");
+    assert_eq!(
+        codes(&brief, v),
+        ["size_contrast_missing"],
+        "grande y mediano no basta"
+    );
 
     let p = project(
         true,
@@ -387,9 +413,19 @@ fn spec_coherence_checks_cast_props_and_relative_size() {
     assert_eq!(c, ["direction_prop_missing", "size_mismatch"]);
     spec.props = vec![PropRef {
         id: "campana".into(),
-        slot: "above-right".into(),
+        slot: "left".into(),
     }];
     spec.cast[1].scale = 0.6;
+    let c: Vec<_> = check_spec_against_direction(&brief, &d, &spec)
+        .into_iter()
+        .map(|i| i.code)
+        .collect();
+    assert_eq!(
+        c,
+        ["slot_collision"],
+        "el prop comparte slot con un personaje"
+    );
+    spec.props[0].slot = "above-right".into();
     assert!(check_spec_against_direction(&brief, &d, &spec).is_empty());
     spec.cast.pop();
     assert_eq!(
@@ -406,4 +442,57 @@ fn the_direction_title_is_imposed_on_the_spec() {
     impose_direction_title(&mut spec, &d);
     assert_eq!(spec["title"]["text"], "ENEMIGO ENORME, DOCTOR PEQUEÑO");
     assert_eq!(spec["title"]["accent_word"], serde_json::Value::Null);
+}
+
+#[test]
+fn pruning_drops_only_decorative_props_and_canonicalizes_ids() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut v = good_direction();
+    v["props"] = json!(["libro antiguo", "alarma", "reloj", "lupa", "nube"]);
+    let (d, dropped) = parse_direction_pruning_props(&v, &brief).unwrap();
+    assert_eq!(
+        d.props,
+        ["campana", "lupa"],
+        "alarma pasa a su id y la lupa es accesorio"
+    );
+    assert_eq!(dropped, ["libro antiguo", "reloj", "nube"]);
+    // Un error que no es de props sigue siendo un error.
+    let mut v = good_direction();
+    v["title"] = json!("");
+    v["props"] = json!(["libro"]);
+    assert!(parse_direction_pruning_props(&v, &brief).is_err());
+    // La vía estricta también devuelve ids canónicos.
+    let mut v = good_direction();
+    v["props"] = json!(["alarma"]);
+    assert_eq!(parse_direction(&v, &brief).unwrap().props, ["campana"]);
+}
+
+#[test]
+fn props_the_direction_did_not_choose_are_pruned_from_the_spec() {
+    let brief = brief_for(&full_project(), &[]);
+    let d = parse_direction(&good_direction(), &brief).unwrap();
+    let mut spec = json!({"props":[{"id":"campana","slot":"above-right"},{"id":"ventana","slot":"above-left"}]});
+    prune_props_not_in_direction(&mut spec, &brief, &d);
+    assert_eq!(
+        spec["props"],
+        json!([{"id":"campana","slot":"above-right"}])
+    );
+}
+
+#[test]
+fn colliding_prop_slots_move_to_a_free_slot_of_the_template() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut spec = json!({
+        "template":"title-infographic",
+        "cast":[{"id":"sabio","slot":"grid-1"},{"id":"doctor","slot":"grid-2"}],
+        "props":[{"id":"reloj","slot":"grid-1"},{"id":"nube","slot":"grid-2"},{"id":"campana","slot":"grid-3"}]
+    });
+    resolve_slot_collisions(&mut spec, &brief);
+    let slots: Vec<&str> = spec["props"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["slot"].as_str().unwrap())
+        .collect();
+    assert_eq!(slots, ["grid-3", "grid-4", "grid-5"]);
 }

@@ -68,6 +68,8 @@ class Proxy(BaseHTTPRequestHandler):
             sys_txt = (j["messages"][0]["content"] if j.get("messages") else "")[:60]
             usr = j["messages"][1]["content"] if len(j.get("messages", [])) > 1 else ""
             m = re.search(r"beat_id: (b\d+)", usr)
+            h = re.search(r"HALLAZGOS[^\n]*\n?[^\n]*", usr)
+            rec["hallazgos"] = h.group(0)[:700] if h else None
             rec.update(beat=m.group(1) if m else None, system=sys_txt, options=j.get("options"), user_chars=len(usr),
                        system_chars=len(j["messages"][0]["content"]))
             rec["role"] = ("director" if "director de escena" in sys_txt else
@@ -85,6 +87,7 @@ class Proxy(BaseHTTPRequestHandler):
         if streaming:
             self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
             buf = b""
+            text = []
             while True:
                 chunk = r.read1(65536) if hasattr(r, "read1") else r.read(4096)
                 if not chunk: break
@@ -94,8 +97,10 @@ class Proxy(BaseHTTPRequestHandler):
             for line in buf.splitlines():
                 try:
                     j = json.loads(line)
+                    text.append((j.get("message") or {}).get("content", ""))
                     if j.get("done"): last = j
                 except Exception: pass
+            rec["content"] = "".join(text)[:6000]
             if last:
                 rec.update({k: last.get(k) for k in ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration", "load_duration", "total_duration", "done_reason")})
         else:
@@ -110,17 +115,18 @@ def start_proxy():
     return srv
 
 # ---------------------------------------------------------------- ferimenty
-def http(method, url, body=None):
+def call(method, url, body=None):
     req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=60) as r:
         t = r.read(); return json.loads(t) if t else None
 
 def serve(bin_, profile, data_dir, front):
-    log = open(os.path.join(data_dir, "..", "server.log"), "ab")
-    p = subprocess.Popen([bin_, "serve", "--profile", profile, "--data-dir", data_dir, "--bind", "127.0.0.1:0", "--front-dir", front], stdout=log, stderr=log)
     path = os.path.join(data_dir, "..", "server.log")
+    skip = os.path.getsize(path) if os.path.exists(path) else 0
+    log = open(path, "ab")
+    p = subprocess.Popen([bin_, "serve", "--profile", profile, "--data-dir", data_dir, "--bind", "127.0.0.1:0", "--front-dir", front], stdout=log, stderr=log)
     for _ in range(300):
-        txt = open(path, errors="ignore").read()
+        txt = open(path, errors="ignore").read()[skip:]
         m = re.findall(r"Ferimenty disponible en (\S+)", txt)
         if m: return p, m[-1]
         time.sleep(0.1)
@@ -155,7 +161,7 @@ def run_one(bin_, key, mode, work, out):
     open(profile, "w").write(prof)
     front = os.path.join(REPO, "front")
     p, base = serve(bin_, profile, data, front)
-    created = http("POST", base + "/api/proyectos", {"nombre": f"R4 {key} {mode}", "prompt_inicial": "El doctor, el sabio y la alarma",
+    created = call("POST", base + "/api/proyectos", {"nombre": f"R4 {key} {mode}", "prompt_inicial": "El doctor, el sabio y la alarma",
                    "duracion_objetivo_seg": 45, "ajustes": settings(prj, mode)})
     pid = created["id"]
     p.terminate(); p.wait()
@@ -163,17 +169,17 @@ def run_one(bin_, key, mode, work, out):
     p, base = serve(bin_, profile, data, front)
     start_idx = len(CALLS)
     t0 = time.time()
-    job = http("POST", f"{base}/api/proyectos/{pid}/etapas/scenes", {})["job_id"]
+    job = call("POST", f"{base}/api/proyectos/{pid}/etapas/imagenes", {})["job_id"]
     while True:
-        j = http("GET", f"{base}/api/trabajos/{job}")
+        j = call("GET", f"{base}/api/trabajos/{job}")
         if j["status"] in ("succeeded", "failed", "canceled", "interrupted"): break
         time.sleep(1)
     wall = time.time() - t0
-    proj = http("GET", f"{base}/api/proyectos/{pid}")
-    http("GET", f"{base}/api/proyectos/{pid}/estado")
+    proj = call("GET", f"{base}/api/proyectos/{pid}")
+    call("GET", f"{base}/api/proyectos/{pid}/estado")
     briefs = {}
     for _, _, b in prj["beats"]:
-        try: briefs[b["id"]] = http("GET", f"{base}/api/proyectos/{pid}/escenas/{b['id']}/brief")
+        try: briefs[b["id"]] = call("GET", f"{base}/api/proyectos/{pid}/escenas/{b['id']}/brief")
         except Exception as e: briefs[b["id"]] = {"error": str(e)}
     p.terminate(); p.wait()
     calls = CALLS[start_idx:]
@@ -190,7 +196,7 @@ def run_one(bin_, key, mode, work, out):
                "valida_1er_intento": bool(esc and esc["origen"] == "llm" and esc["intentos"] == 1 and esc["estado"] != "respaldo"),
                "fallback": bool(esc and esc["estado"] == "respaldo"),
                "llamadas": [c["role"] for c in mine], "llm_s": round(llm_s, 1), "eval_tokens": ev, "gen_tok_s": round(ev / evd, 1) if evd else None,
-               "prompt_tokens": pe, "spec": esc and esc["spec"], "direction": esc and esc.get("direction"),
+               "prompt_tokens": pe, "respuestas": [c.get("content") for c in mine], "hallazgos": [c.get("hallazgos") for c in mine], "spec": esc and esc["spec"], "direction": esc and esc.get("direction"),
                "informe": esc and esc.get("informe"), "brief_hash": briefs[b["id"]].get("brief", {}).get("hash") if isinstance(briefs[b["id"]], dict) else None,
                "direction_stale": briefs[b["id"]].get("direction_stale") if isinstance(briefs[b["id"]], dict) else None}
         png = os.path.join(data, "proyectos", pid, "png", f"s{b['id'][1:]}.png")

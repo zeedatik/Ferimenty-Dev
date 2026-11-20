@@ -9,8 +9,8 @@ HAZ LO QUE DICE LA DIRECCIÓN
 
 REGLAS DE LA SPEC
 - Máximo 2 personajes, 3 props y 4 marcas; `chip` es null o ≤ 28 caracteres; `fragment` es null.
-- El fondo `bg.token` sale de la lista de fondos; prefiere el fondo de la fase. `vignette` entre 0 y 3.
-- Conserva `scene_id`, `beat_id`, `aspect`, `style_ref` (el estilo vigente), `phase` y `est_duration` del contexto. Cámara none o push-in suave; transición cut, o fade si cambia la fase.
+- `bg.token` es el fondo de la fase del contexto (Rust lo fija); `vignette` entre 0 y 3.
+- Conserva `scene_id`, `beat_id`, `aspect`, `style_ref` (el estilo vigente), `phase` (en español: gancho, concepto, mecanismo, ejemplo, peligro o cierre) y `est_duration` del contexto. Cámara none o push-in suave; transición cut, o fade si cambia la fase.
 - Cara y héroe dentro de la zona segura. `props` contiene objetos con solo `id` y `slot`.
 - Si recibes HALLAZGOS y un CANDIDATO, corrige solo lo señalado y copia el resto idéntico; si traen `fix`, aplícalo.
 

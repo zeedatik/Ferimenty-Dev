@@ -19,8 +19,9 @@ use ferimenty_domain::{
 };
 use ferimenty_playbook::AssetCatalog;
 use ferimenty_playbook::brief::{
-    BriefInput, check_spec_against_direction, compose, impose_direction_title, parse_direction,
-    render_author_input, render_director_input,
+    BriefInput, check_spec_against_direction, compose, impose_direction_title,
+    parse_direction_pruning_props, prune_props_not_in_direction, render_author_input,
+    render_director_input, resolve_slot_collisions,
 };
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
@@ -586,7 +587,7 @@ fn parse_direction_reply(
             Some("responde solo con el objeto JSON de la dirección"),
         )]
     })?;
-    parse_direction(&raw, brief)
+    parse_direction_pruning_props(&raw, brief).map(|(direction, _)| direction)
 }
 
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
@@ -787,8 +788,28 @@ async fn author_two_stage(
         normalize_identity(&mut v, &beat, style);
         v["scene_id"] = json!(w.shot_id(&beat));
         impose_direction_title(&mut v, &direction);
+        prune_props_not_in_direction(&mut v, &brief, &direction);
+        resolve_slot_collisions(&mut v, &brief);
+        // Campos que el beat ya decide: fase y duración se imponen, no se piden al modelo.
+        v["phase"] = json!(brief.beat.phase);
+        v["est_duration"] = json!(brief.beat.est_duration);
+        // El fondo de la fase lo fija el estilo: continuidad visual entre escenas.
+        if let Some(token) = &brief.style.phase_background {
+            v["bg"]["token"] = json!(token);
+        }
         match check_spec(&v, style) {
             Ok((spec, report)) => {
+                // El autofix puede reasignar slots inválidos y dejar dos elementos en uno.
+                let (spec, report) = {
+                    let before = json!(spec);
+                    let mut moved = before.clone();
+                    resolve_slot_collisions(&mut moved, &brief);
+                    if moved == before {
+                        (spec, report)
+                    } else {
+                        check_spec(&moved, style).unwrap_or((spec, report))
+                    }
+                };
                 let template = AssetCatalog::embedded().template(spec.template);
                 let mut found = check_spec_against_direction(&brief, &direction, &spec);
                 if !allow_legacy && spec.cast.len() < template.cast_min {

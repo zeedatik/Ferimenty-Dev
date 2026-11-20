@@ -396,6 +396,15 @@ fn fold(word: &str) -> String {
         .collect()
 }
 
+/// Singular aproximado: quita la -s o -es final.
+fn stem(word: &str) -> String {
+    word.strip_suffix("es")
+        .filter(|w| w.chars().count() >= 4)
+        .or_else(|| word.strip_suffix('s'))
+        .unwrap_or(word)
+        .to_string()
+}
+
 fn has_accent(word: &str) -> bool {
     word.chars().any(|c| "áéíóúüñ".contains(c))
 }
@@ -539,9 +548,18 @@ fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a str> {
 
 fn resolve_prop(brief: &SceneBrief, name: &str) -> Option<String> {
     let key = name.trim().to_lowercase();
-    AssetCatalog::embedded()
+    let catalog = AssetCatalog::embedded();
+    catalog
         .resolve_ref(&key)
         .and_then(|dom| dom.strip_prefix("p-").map(str::to_string))
+        .or_else(|| {
+            // La etiqueta visible del símbolo (ALARMA, PELIGRO...) también lo nombra.
+            catalog
+                .props
+                .iter()
+                .find(|(_, def)| def.label.to_lowercase() == key)
+                .map(|(id, _)| id.clone())
+        })
         .filter(|id| brief.catalog.props.contains(id))
 }
 
@@ -673,6 +691,38 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
         }
     }
 
+    let story_words: BTreeSet<String> =
+        words_of(&format!("{} {}", brief.beat.narration, brief.beat.concept))
+            .iter()
+            .map(|w| stem(&fold(w)))
+            .collect();
+    let accessories: BTreeSet<&str> = brief
+        .cast
+        .iter()
+        .flat_map(|c| c.accessories.iter().map(String::as_str))
+        .collect();
+    for (i, prop) in d.props.iter().enumerate() {
+        if let Some(id) = resolve_prop(brief, prop) {
+            let def = AssetCatalog::embedded().props.get(&id);
+            let names = std::iter::once(id.clone())
+                .chain(def.map(|p| p.label.to_lowercase()))
+                .chain(def.into_iter().flat_map(|p| p.aliases.clone()));
+            let mentioned = names
+                .into_iter()
+                .any(|n| story_words.contains(&stem(&fold(&n))));
+            if !mentioned && !accessories.contains(id.as_str()) {
+                r.errors.push(issue(
+                    "prop_not_in_narration",
+                    &format!("/props/{i}"),
+                    format!(
+                        "el prop «{id}» no aparece en la narración ni en los accesorios del reparto"
+                    ),
+                    "muestra solo objetos que la narración nombra; props [] si ninguno",
+                ));
+            }
+        }
+    }
+
     // ---- personajes y props nombrados en los textos
     let narration_words: BTreeSet<String> =
         words_of(&format!("{} {}", brief.beat.narration, brief.beat.concept))
@@ -781,13 +831,13 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
         .chain(SMALL_WORDS)
         .any(|w| all_words.contains(*w));
     if magnitude && d.cast.len() >= 2 {
-        let first = d.cast[0].size;
-        if d.cast.iter().all(|f| f.size == first) {
+        let has = |size| d.cast.iter().any(|f| f.size == size);
+        if !(has(FigureSize::Large) && has(FigureSize::Small)) {
             r.errors.push(issue(
                 "size_contrast_missing",
                 "/cast",
-                "la narración compara tamaños y los personajes tienen el mismo size".into(),
-                "pon large al grande y small al pequeño",
+                "la narración compara tamaños y el reparto no tiene un large y un small".into(),
+                "pon large al grande y small al pequeño (nunca medium)",
             ));
         }
     }
@@ -905,11 +955,65 @@ fn validate_title(brief: &SceneBrief, title: &str, r: &mut DirectionReport) {
     }
 }
 
+const PROP_CODES: &[&str] = &["unknown_prop", "too_many_props", "prop_not_in_narration"];
+
 /// Parsea y valida la respuesta del director: objeto JSON con la dirección (sin claves extra).
 pub fn parse_direction(
     raw: &Value,
     brief: &SceneBrief,
 ) -> Result<SceneDirection, Vec<ValidationIssue>> {
+    let mut direction = read_direction(raw)?;
+    let report = validate_direction(brief, &direction);
+    if report.ok() {
+        finish(&mut direction, brief);
+        Ok(direction)
+    } else {
+        Err(report.errors)
+    }
+}
+
+/// Igual que `parse_direction`, pero los props inválidos (fuera de catálogo, de más o que la
+/// narración no nombra) se podan en lugar de pedir otra llamada: son decoración que el modelo
+/// añade con facilidad y que Rust corrige sin ambigüedad. Devuelve también lo podado.
+pub fn parse_direction_pruning_props(
+    raw: &Value,
+    brief: &SceneBrief,
+) -> Result<(SceneDirection, Vec<String>), Vec<ValidationIssue>> {
+    let mut direction = read_direction(raw)?;
+    let mut dropped = Vec::new();
+    let report = validate_direction(brief, &direction);
+    if !report.ok()
+        && report
+            .errors
+            .iter()
+            .all(|e| PROP_CODES.contains(&e.code.as_str()))
+    {
+        let mut kept = Vec::new();
+        for prop in std::mem::take(&mut direction.props) {
+            let ok = resolve_prop(brief, &prop).is_some_and(|id| {
+                let mut probe = direction.clone();
+                probe.props = vec![id.clone()];
+                !kept.contains(&id)
+                    && kept.len() < brief.catalog.limits.max_props
+                    && validate_direction(brief, &probe).ok()
+            });
+            match (ok, resolve_prop(brief, &prop)) {
+                (true, Some(id)) => kept.push(id),
+                _ => dropped.push(prop),
+            }
+        }
+        direction.props = kept;
+    }
+    let report = validate_direction(brief, &direction);
+    if report.ok() {
+        finish(&mut direction, brief);
+        Ok((direction, dropped))
+    } else {
+        Err(report.errors)
+    }
+}
+
+fn read_direction(raw: &Value) -> Result<SceneDirection, Vec<ValidationIssue>> {
     let mut direction: SceneDirection = serde_json::from_value(raw.clone()).map_err(|e| {
         vec![issue(
             "direction_schema",
@@ -922,13 +1026,17 @@ pub fn parse_direction(
     if let Some(title) = direction.title.take() {
         direction.title = Some(title.trim().to_uppercase()).filter(|t| !t.is_empty());
     }
-    let report = validate_direction(brief, &direction);
-    if report.ok() {
-        direction.brief_hash = Some(brief.hash.clone());
-        Ok(direction)
-    } else {
-        Err(report.errors)
-    }
+    Ok(direction)
+}
+
+/// Deja la dirección en su forma canónica: ids de props del catálogo y el hash del brief.
+fn finish(direction: &mut SceneDirection, brief: &SceneBrief) {
+    direction.props = direction
+        .props
+        .iter()
+        .filter_map(|p| resolve_prop(brief, p))
+        .collect();
+    direction.brief_hash = Some(brief.hash.clone());
 }
 
 // ------------------------------------------------------------------ coherencia de la etapa 2
@@ -976,6 +1084,23 @@ pub fn check_spec_against_direction(
             ));
         }
     }
+    let mut used: BTreeSet<&str> = BTreeSet::new();
+    for slot in spec
+        .cast
+        .iter()
+        .map(|c| c.slot.as_str())
+        .chain(spec.props.iter().map(|p| p.slot.as_str()))
+    {
+        if !used.insert(slot) {
+            out.push(issue(
+                "slot_collision",
+                "/props",
+                format!("el slot «{slot}» lo usan dos elementos y se superponen"),
+                "cada slot una sola vez entre personajes y props",
+            ));
+            break;
+        }
+    }
     let sized: Vec<(usize, FigureSize)> = direction
         .cast
         .iter()
@@ -1002,6 +1127,53 @@ pub fn check_spec_against_direction(
         }
     }
     out
+}
+
+/// Deja en la spec solo los props que la dirección eligió (decoración añadida por la etapa 2 se poda).
+pub fn prune_props_not_in_direction(
+    spec: &mut Value,
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+) {
+    let wanted: BTreeSet<String> = direction
+        .props
+        .iter()
+        .filter_map(|p| resolve_prop(brief, p))
+        .collect();
+    if let Some(props) = spec["props"].as_array_mut() {
+        props.retain(|p| p["id"].as_str().is_some_and(|id| wanted.contains(id)));
+    }
+}
+
+/// Mueve a un slot libre del catálogo los props que se superponen con otro elemento. Los modelos de
+/// 4B repiten el mismo casillero de la cuadrícula y no lo corrigen al pedírselo.
+pub fn resolve_slot_collisions(spec: &mut Value, brief: &SceneBrief) {
+    let Some(template) = spec["template"]
+        .as_str()
+        .and_then(|id| brief.catalog.templates.iter().find(|t| t.id == id))
+    else {
+        return;
+    };
+    let mut used: BTreeSet<String> = spec["cast"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c["slot"].as_str().map(str::to_string))
+        .collect();
+    let Some(props) = spec["props"].as_array_mut() else {
+        return;
+    };
+    for prop in props {
+        let slot = prop["slot"].as_str().unwrap_or_default().to_string();
+        if used.contains(&slot)
+            && let Some(free) = template.prop_slots.iter().find(|s| !used.contains(*s))
+        {
+            prop["slot"] = json!(free);
+        }
+        if let Some(slot) = prop["slot"].as_str() {
+            used.insert(slot.to_string());
+        }
+    }
 }
 
 /// Impone a la spec el título de la dirección (lo decide la etapa 1, con su ortografía revisada).

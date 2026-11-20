@@ -16,6 +16,8 @@ Las rutas abreviadas tienen como base `NH-Dev-main/MeetingAssistant/` en el ZIP.
 
 El perfil conserva `[llm].num_ctx` y acepta una tabla opcional `llm.role_limits` con `script_writer`, `critic`, `segmenter`, `scene_author` y `scene_fixer`. Cada rol admite `num_ctx` y `max_output_tokens` como enteros positivos. `max_output_tokens` reduce el máximo pedido por el caso de uso cuando el perfil lo especifica. El presupuesto de razonamiento sigue separado. Los dos pasos de thinking comparten `num_ctx` y la llamada final usa el tope visible.
 
+El director de escena (v7) comparte el `num_ctx` de `scene_author` (otro valor recargaría el modelo entre etapas) y no hereda su tope de salida. `dev-mac` usa `keep_alive = "5m"`: con `"0"` Ollama descargaba el modelo tras cada petición y cada llamada pagaba la carga; la descarga entre etapas la hace el turno pesado con verificación.
+
 Los perfiles distribuidos conservan sus valores anteriores. El siguiente ejemplo configura una **candidata experimental**. La prueba de escenas más reciente usó 6144 de contexto y un prompt más detallado que el de producción. Midió 12/12 válidas al primer intento con autofix, 22 s de media y 13.6 tokens/s de mediana. Esos 12 casos son tres escenas en cuatro estilos. El N10 completo anterior produjo 13 escenas, 12 válidas a la primera y un tiempo de 2508 s con carga concurrente. [Ronda 3](../bench/twil/ronda3/resumen.md) · [Verificación N10](15-verificacion-medios.md)
 
 ```toml
