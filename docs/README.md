@@ -24,8 +24,13 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N10 verificados con el alcance indicado en el propio documento (autoría real por MCP y Claude Desktop sin verificar). Contrato Rust v8. |
 | 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9, corrida CLI N10 y ensamblado por MCP verificados. |
 | 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (muestras pequeñas; solo uso personal, licencia no comercial). Descartado por ahora. |
+| 21 | [Pagos para LATAM y EE. UU., base fiscal y firma de código](21-pagos-latam-usa-y-fiscal.md) | Comparativa de pasarelas (Stripe MX, PayPal con micropagos, MoR, tiendas) con neto por cobro, requisitos de alta en México, preguntas para el contador, firma Apple/Windows y punto de equilibrio recalculado (2026-11-19). No es asesoría fiscal; cambios pendientes para el doc 18 en §6. |
+| 19 | [Antiingeniería inversa y blindaje del MCP](19-antiingenieria-inversa-y-mcp.md) | Plan de seguridad del cliente local, MCP y licencias (RE/MCP/LIC); solo planeación, sin implementar. Reconciliado con el doc 18 e integradas las decisiones del dueño DD-1..DD-8 (2026-11-19): gratis sin cuenta, lease premium, día UTC y **firma oficial diferida como riesgo aceptado** (§7.4, RE-40..RE-45). |
 | - | [Escenas en dos etapas (contrato v7)](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y predeterminado de proyectos nuevos. Medido con Qwen3-4B (n = 6, ronda 4) con salvedades: ajustado sobre la misma muestra y sin mejora visual clara (ver [continuidad](continuidad.md#salvedades-verificadas-de-la-ronda-4-resumen-benchtwilronda4resumenmd-y-revisión-visual-del-orquestador)). |
 | - | [Diseño: esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md) · [prompts](contratos/prompts-guion/README.md) | Implementado (contrato v8, [CAMBIO-8](contratos/CAMBIO-8.md)) y medido con Qwen3-4B ([ronda 5](../bench/twil/ronda5/resumen.md), n = 4 por esfuerzo, alto n = 1). El crítico 4B puntúa casi siempre 10: no se demuestra que medio o alto mejoren la historia. |
+| 18 | [Plan de suscripción, referidos y protección](18-plan-suscripcion-referidos-y-proteccion.md) | Plan (solo planeación, 2026-11-19), reconciliado con el 19: abre con la sección «Decisiones del dueño (2026-11-19)» (DD-1..DD-8); incluye instrucciones para Codex (X1-X6), Fase W (web), datos mínimos (§10.8), contradicciones abiertas CA-1, CA-3..CA-6 (CA-2 cerrada), supuestos S1-S37 y preguntas Q1-Q24. Pagos y fiscal: [21](21-pagos-latam-usa-y-fiscal.md); reembolsos: [política](legal/politica-de-reembolsos-y-bajas.md) (en redacción por otros agentes). La revisión de Codex irá en `docs/20-revision-codex-plan-suscripcion.md` (pendiente). |
+| 22 | [Política de reembolsos y baja por piratería: análisis](22-politica-reembolsos-y-piratería-análisis.md) | Análisis y recomendación (2026-11-20): garantía de 7 días sin penalización, sin reembolso por insatisfacción después, tabla por jurisdicción con lo verificado, textos de casillas ES/EN y cambios requeridos en 18/05/legal. No es asesoría legal; revisar con abogado. |
+| - | [Borrador: política de reembolsos, cancelación y bajas](legal/politica-de-reembolsos-y-bajas.md) | Borrador legal con `[POR COMPLETAR]`; revisar con abogado. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
@@ -36,7 +41,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 - Guion: Qwen3-4B instruct (rápido) y Qwen3-4B thinking con tope de razonamiento (el mismo modelo completa la respuesta con el razonamiento parcial).
 - Generación de escenas (imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct.
 - Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. No hay render animado ni modelo de difusión.
-- Datos del usuario: solo correo y nombre de usuario.
+- Datos del usuario: solo correo y nombre de usuario **en premium**; el plan gratis no exige cuenta (derecho anónimo por instalación, `install_id`; ver [18](18-plan-suscripcion-referidos-y-proteccion.md), 2026-11-19).
 
 ## Decisiones tomadas (ronda 2)
 
@@ -58,6 +63,16 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 - TwIL-8B se evaluó localmente ([16](16-evaluacion-twil-local.md): muestras pequeñas; memoria al límite con swap de hasta ~5 GB y presión crítica en una condición; entre 6 y 20 veces más lento que Qwen3-4B según la condición; falló la validación con el prompt actual en 4 de 7 pruebas de la ronda 2). Se descarta por ahora en la Mac de 8 GB y, además, por su licencia no comercial en producción. Reevaluar en hardware más holgado. El modelo del dueño vive en `/Users/luisran/Documents/trinity/models` (ruta local; no se versiona ni se copia).
 - El cuello de botella medido es el autor de escenas (N10: 2508 s para 13 escenas y 87 s de video, [15](15-verificacion-medios.md)); las velocidades en tokens/s están en [16 §3.2 y ronda 2](16-evaluacion-twil-local.md). Cualquier dimensionado de VPS o Mac debe partir de ahí y de [08](08-plan-de-benchmarks.md), que sigue sin medir un VPS.
 
+## Decisiones tomadas (2026-11-19, dueño; detalle en [18](18-plan-suscripcion-referidos-y-proteccion.md))
+
+- Gratis sin cuenta (`install_id`; reinstalar puede resetear la cuota, aceptado); premium con cuenta y Stripe.
+- Premium puede generar sin conexión: lease de hasta 35 días, banner a 4 días del vencimiento.
+- Día de cuota en UTC. Videos extra del referido son del invitado.
+- IP con hash y sal rotativa aprobada, retención corta; **la política de privacidad debe actualizarse (pendiente)**.
+- Fase A en un solo host «Ferimenty Cloud»; el VPS de IA solo si la lista de registro anticipado (cupo 50, 10 activos a la vez) lo justifica (Fase W).
+- Sin firma oficial en macOS ni Windows al lanzar: riesgo aceptado temporalmente con SHA-256 y firma minisign propia; nueva tarea X6 de portabilidad Windows/Linux (la app no se ha probado en Windows).
+- Reembolsos/baja por piratería y pagos/fiscal: documentos de otros agentes ([política](legal/politica-de-reembolsos-y-bajas.md), [21](21-pagos-latam-usa-y-fiscal.md)).
+
 ## Los dos modos de uso y qué está verificado
 
 | Modo | Verificado | No verificado |
@@ -75,6 +90,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 ## Pendientes abiertos (lista única)
 
 Decisiones del dueño:
+- Plan de suscripción (18 §16): Q1, Q3, Q4, Q10-Q12, Q15-Q24 siguen abiertas; CA-1, CA-3..CA-6 por decidir.
 - Confirmar: MVP solo 18+; retención (video 21 d, voz 180 d, archivado 90 d, proyectos 18 m); TOTP del admin tecleado junto al código (ADM-05); sesiones (usuarios 14 d / 24 h inactividad; admin 8 h / 60 min), que suben el correo a ~20 por usuario/mes (SES como respaldo desde ~180 usuarios).
 - Menor detectado: ¿verificación humana de hasta 72 h antes del borrado, o borrado automático? (recomendado: mantenerla).
 - Prueba auditiva de las 2 voces incluidas (Kokoro `ef_dora` y `em_alex`/`em_santa`); preguntar a Kyutai la licencia de `lola`.

@@ -14,10 +14,20 @@ Titular: **[POR COMPLETAR: razón social, domicilio, país]**
 - **Resultados:** guiones, imágenes, audios, voz sintética, subtítulos y videos que el Servicio genera a partir de Tu Contenido.
 - **Modelos de Terceros:** modelos de IA y software de terceros usados por el Servicio, sujetos a sus licencias.
 - **Voz Clonada:** representación digital (incluido el embedding) derivada de una muestra de voz para sintetizar audio.
+- **Instalación:** una copia de la aplicación en un equipo, identificada por un identificador aleatorio (`install_id`) que no se deriva de tu hardware.
+- **Licencia:** documento firmado por nuestro servidor que declara tus derechos de uso en una instalación o dispositivo por un plazo corto (plan gratis: 48 horas; Premium: un *lease* de hasta **[35] días**, renovable).
+- **Ticket:** autorización de un solo uso, emitida por nuestro servidor, para generar un video o una regeneración.
+- **Premium:** derecho de uso ampliado con cuenta, por suscripción pagada o por días regalados (referidos).
 
 ## 2. Licencia que te damos sobre el Servicio
 
-Te concedemos una licencia **personal, limitada, revocable, no exclusiva e intransferible** para usar el Servicio conforme al Acuerdo. No puedes: copiar, revender o sublicenciar el Servicio; extraer o hacer ingeniería inversa de modelos, prompts internos o código; usar el Servicio para construir un servicio competidor o para entrenar modelos; eludir cuotas, filtros, marcas de agua o avisos.
+2.1. **Alcance.** Te concedemos una licencia **personal, limitada, revocable, no exclusiva e intransferible** para usar el Servicio conforme al Acuerdo.
+2.2. **Qué no puedes hacer.** Copiar, revender o sublicenciar el Servicio; extraer o hacer ingeniería inversa de modelos, prompts internos o código (salvo lo que la ley permita aunque se pretenda prohibir); usar el Servicio para construir un servicio competidor o para entrenar modelos; eludir cuotas, filtros, marcas de agua o avisos. En particular, **manipular o parchear** el programa, la licencia o su almacén; **forjar, copiar o repetir** licencias, tickets, códigos o respuestas del servidor, o alterar el reloj para evadir cuotas; **compartir, prestar, vender o alquilar** licencias, cuentas o códigos; **extraer o redistribuir** los activos protegidos del programa (paquete cifrado, claves, prompts internos); **abusar del MCP o de la automatización** para evadir cuotas o crear instalaciones o cuentas en masa; y abusar de los referidos con cuentas falsas o equipos propios. Reinstalar la aplicación o cambiar de equipo con las reglas del Servicio **no** es una infracción; tampoco investigar vulnerabilidades de buena fe y reportarlas a **[POR COMPLETAR: correo de seguridad]**.
+2.3. **Cómo funciona la licencia.** El programa funciona con una licencia firmada y con un ticket por video que emite nuestro servidor; esos controles viven en el servidor y no en tu equipo. La licencia gratis dura 48 horas y se renueva sola con conexión; la de Premium es un *lease* de hasta **[35] días** que permite generar sin conexión mientras esté vigente. Sin una licencia vigente puedes abrir, editar y exportar tus proyectos, pero no generar videos. Desde 4 días antes del vencimiento la aplicación te pide conectarte. **[POR COMPLETAR: confirmar plazos finales.]**
+2.4. **Dispositivos.** Premium: hasta **3 dispositivos** por cuenta. Plan gratis: cada instalación es un derecho independiente, con su propia cuota diaria.
+2.5. **Revocación y baja.** Podemos revocar una licencia (con una lista de revocación firmada) por reembolso, contracargo o incumplimiento. La revocación llega a tu equipo cuando este se conecta y **la baja o el reembolso rigen desde la fecha que te comunicamos**. Las bajas por piratería siguen la escala de la Política de Reembolsos, Cancelación, Renovación y Bajas (sección 10): aviso, suspensión y baja, con dos señales independientes o evidencia directa, revisión humana y apelación en **[30] días**. **Tus proyectos nunca se cifran ni se borran por una revocación**: puedes abrirlos, exportarlos y descargarlos.
+2.6. **Referidos.** Las recompensas de referidos no tienen valor en dinero ni se transfieren, y se cancelan si se obtuvieron con fraude. Las reglas están en los Términos (9.7).
+2.7. **Datos técnicos.** Para operar la licencia usamos el identificador de instalación, la clave pública del dispositivo, la versión del programa y un resultado binario de integridad [POR COMPLETAR: sujeto a aprobación del dueño], como indica la Política de Privacidad. No usamos huella de hardware, tu IP en claro ni el contenido de tus videos.
 
 ## 3. Tu Contenido
 
@@ -58,7 +68,7 @@ El Servicio y los Resultados se entregan "tal cual". No garantizamos exactitud, 
 
 ## 10. Terminación
 
-Al terminar el Acuerdo, la licencia de la sección 2 cesa. Las cesiones y licencias sobre Resultados ya entregados que sean irrevocables (4.1) subsisten, salvo que el Resultado infrinja derechos de terceros o el Acuerdo.
+Al terminar el Acuerdo, la licencia de la sección 2 cesa (en una baja por piratería, siguiendo la escala de 2.5; los pagos y reembolsos, según la Política de Reembolsos). Las cesiones y licencias sobre Resultados ya entregados que sean irrevocables (4.1) subsisten, salvo que el Resultado infrinja derechos de terceros o el Acuerdo.
 
 ## 11. Ley aplicable
 
