@@ -108,3 +108,41 @@ pub fn sha256_hex(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     hex::encode(Sha256::digest(data))
 }
+
+/// Hash canónico del texto de un guion (invalidación de la memoria extraída): fin de línea LF,
+/// espacios finales recortados y líneas en blanco consecutivas reducidas a una. Un cambio solo de
+/// espacios o saltos de línea no altera el hash. (No normaliza Unicode a NFC: sin dependencia nueva.)
+pub fn script_text_hash(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut blank = 0;
+    for line in text.replace("\r\n", "\n").replace('\r', "\n").lines() {
+        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.is_empty() {
+            blank += 1;
+            if blank > 1 {
+                continue;
+            }
+        } else {
+            blank = 0;
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    sha256_hex(format!("ferimenty.script.v1\n{}", out.trim()).as_bytes())
+}
+
+#[cfg(test)]
+mod script_hash_tests {
+    use super::script_text_hash;
+
+    #[test]
+    fn only_whitespace_changes_keep_the_hash() {
+        let a = "Hola Marta.  \r\n\r\n\r\nAdiós.\n";
+        let b = "Hola Marta.\n\nAdiós.";
+        assert_eq!(script_text_hash(a), script_text_hash(b));
+        assert_ne!(
+            script_text_hash(a),
+            script_text_hash("Hola Marta.\n\nAdiós!")
+        );
+    }
+}
