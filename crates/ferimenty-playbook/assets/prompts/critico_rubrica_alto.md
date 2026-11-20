@@ -1,0 +1,1 @@
+Antes de puntuar, razona: (1) resume la historia en una frase; (2) di qué quiere el protagonista y qué lo frena; (3) lee dos veces la primera frase y pregúntate si seguirías viendo; (4) busca el punto donde baja la tensión. Después puntúa. Un guion previsible no supera 1 en arco ni en gancho.
