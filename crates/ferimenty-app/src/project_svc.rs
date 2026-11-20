@@ -4,6 +4,7 @@ use crate::core::App;
 use crate::stages::scenes::tokens_for;
 use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
+use ferimenty_domain::logic::effort::apply_policy_on_create;
 use ferimenty_domain::logic::validate::validate_settings;
 use ferimenty_domain::{
     FerimentyError, PipelineState, PipelineStatus, Project, ProjectId, ProjectSummary, Script,
@@ -40,6 +41,8 @@ impl ProjectService for App {
     async fn create(&self, req: CreateProject) -> Result<ProjectSummary, FerimentyError> {
         let inner = &self.inner;
         let now = inner.d.clock.now();
+        let mut req = req;
+        apply_policy_on_create(&mut req.ajustes);
         let p = Project {
             id: ProjectId::new(inner.d.ids.new_id()),
             nombre: req.nombre.trim().to_string(),
@@ -106,6 +109,7 @@ impl ProjectService for App {
                 return Err(validation(vec![image_budget_issue(a.nodos_objetivo)]));
             }
             p.ajustes = a;
+            p.ajustes.sync_legacy_mode();
         }
         check(&p)?;
         inner.save(&mut p).await?;

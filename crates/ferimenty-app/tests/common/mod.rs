@@ -139,6 +139,8 @@ pub struct Opts {
     pub tts: Option<Arc<dyn SpeechSynthesizer>>,
     pub slots: usize,
     pub cancel_after: Option<LlmRole>,
+    /// Sustituye el presupuesto de tiempo suave del guion.
+    pub script_time_budget: Option<Duration>,
 }
 
 impl Default for Opts {
@@ -149,6 +151,7 @@ impl Default for Opts {
             tts: None,
             slots: 1,
             cancel_after: None,
+            script_time_budget: None,
         }
     }
 }
@@ -184,7 +187,13 @@ pub fn harness(o: Opts) -> Harness {
         gate: gate.clone(),
     };
     Harness {
-        app: App::new(deps, AppConfig::default()),
+        app: App::new(
+            deps,
+            AppConfig {
+                script_time_budget: o.script_time_budget,
+                ..AppConfig::default()
+            },
+        ),
         repo,
         artifacts,
         gate,

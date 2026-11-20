@@ -36,7 +36,7 @@ fn spec_b01(edit: impl FnOnce(&mut Value)) -> String {
 
 /// Guion, crítico y segmentador con salida válida antes de las escenas.
 fn prefix() -> Vec<Reply> {
-    vec![Reply::Valid, Reply::Valid, Reply::Valid]
+    vec![Reply::Valid, Reply::Valid, Reply::Valid, Reply::Valid]
 }
 
 async fn two_stage(

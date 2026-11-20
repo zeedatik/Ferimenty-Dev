@@ -5,6 +5,7 @@ use crate::core::{App, Plan};
 use crate::segmenter::default_characters;
 use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
+use ferimenty_domain::logic::hash::script_text_hash;
 use ferimenty_domain::logic::llm_text::strip_sound_annotations;
 use ferimenty_domain::logic::state;
 use ferimenty_domain::logic::timeline::{
@@ -98,7 +99,20 @@ impl PipelineService for App {
         inner.ensure_idle(id)?;
         let mut p = inner.load(id).await?;
         inner.approve_script_inner(&mut p, version, None).await?;
+        // Edición del texto o versión sin memoria: se extrae en un turno corto (un fallo no tumba la
+        // aprobación).
+        inner
+            .ensure_continuity(&mut p, version, None, &ferimenty_domain::CancelToken::new())
+            .await;
         Ok(p.estado)
+    }
+
+    async fn refresh_memory(
+        &self,
+        id: &ProjectId,
+        version: Option<u32>,
+    ) -> Result<JobId, FerimentyError> {
+        self.launch(id, Plan::Memory { version }).await
     }
 
     async fn reopen_from(
@@ -207,10 +221,21 @@ impl PipelineService for App {
         }
         let version = last_version + 1;
         let from = p.estado;
+        // Un cambio solo de espacios o saltos de línea no altera el hash del texto: la memoria
+        // extraída de la versión anterior sigue valiendo y no hace falta volver a extraer.
+        let (story_memory, continuity) = p
+            .guion
+            .versiones
+            .last()
+            .filter(|prev| script_text_hash(&prev.texto) == script_text_hash(&joined))
+            .map_or((None, None), |prev| {
+                (prev.story_memory.clone(), prev.continuity.clone())
+            });
         p.guion.versiones.push(ScriptVersion {
             version,
             texto: joined,
-            story_memory: None,
+            story_memory,
+            continuity,
             feedback: None,
             creado_en: inner.d.clock.now(),
         });

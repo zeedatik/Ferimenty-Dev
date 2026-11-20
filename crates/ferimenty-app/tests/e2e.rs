@@ -46,6 +46,7 @@ async fn create_run_all_force_approve_reaches_ensamblado_with_exact_events() {
         "progress:Script",
         "progress:Script",
         "script_version:1",
+        "progress:Script", // extracción de la memoria (contrato v8)
         "state:Borrador->GuionGenerado",
         "completed:Script",
         "state:GuionGenerado->GuionAprobado",
@@ -59,9 +60,14 @@ async fn create_run_all_force_approve_reaches_ensamblado_with_exact_events() {
     .map(String::from)
     .collect();
     expected.extend((0..8).map(|_| "progress:Voice".to_string()));
-    let got = labels(&evs);
+    // El fake escribe ahora un guion dentro de la banda de palabras; sus avisos de tiempos de
+    // ensamblado dependen de la longitud y no son parte de la secuencia que se fija aquí.
+    let got: Vec<String> = labels(&evs)
+        .into_iter()
+        .filter(|l| l != "warning:Assemble:timing")
+        .collect();
     // Aviso de duración (la narración del fake es más corta que el objetivo de 30 s): opcional.
-    let after_voice = 13 + 8;
+    let after_voice = 14 + 8;
     assert_eq!(&got[..after_voice], &expected[..], "{got:#?}");
     let mut rest: Vec<String> = Vec::new();
     if got[after_voice].starts_with("warning:Voice:duration_mismatch") {

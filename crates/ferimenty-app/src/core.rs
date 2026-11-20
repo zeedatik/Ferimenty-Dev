@@ -48,6 +48,8 @@ pub struct AppConfig {
     pub llm_max_retries: u32,
     /// Tope de razonamiento por petición de escritor o crítico. None si el perfil no lo ofrece.
     pub script_thinking_budget_tokens: Option<u32>,
+    /// Sustituye el presupuesto de tiempo suave del guion por esfuerzo (pruebas).
+    pub script_time_budget: Option<Duration>,
     pub version: String,
     /// Etiquetas para `GET /api/salud`: `align`, `assembler`, ... (por defecto genéricas).
     pub labels: BTreeMap<String, String>,
@@ -64,6 +66,7 @@ impl Default for AppConfig {
             scene_capture_rounds: 2,
             llm_max_retries: 3,
             script_thinking_budget_tokens: Some(2048),
+            script_time_budget: None,
             version: env!("CARGO_PKG_VERSION").to_string(),
             labels: BTreeMap::new(),
             tools: BTreeMap::new(),
@@ -94,10 +97,21 @@ pub struct App {
 /// Qué ejecuta un job.
 pub(crate) enum Plan {
     Stage(Stage),
-    All { force_approve: bool },
+    All {
+        force_approve: bool,
+    },
     Export(ferimenty_ports::ExportVideos),
-    Scene { beat: BeatId, mode: RegenMode },
-    Voice { beat: BeatId },
+    Scene {
+        beat: BeatId,
+        mode: RegenMode,
+    },
+    Voice {
+        beat: BeatId,
+    },
+    /// Vuelve a extraer la memoria enriquecida de una versión del guion (contrato v8).
+    Memory {
+        version: Option<u32>,
+    },
 }
 
 /// Resultado de una etapa.
@@ -307,6 +321,14 @@ impl Inner {
                 PipelineState::AudioListo => Stage::Scenes,
                 _ => Stage::Assemble,
             }),
+            Plan::Memory { version } => {
+                if version.is_some_and(|v| !p.guion.versiones.iter().any(|x| x.version == v))
+                    || p.guion.versiones.is_empty()
+                {
+                    return Err(FerimentyError::NotFound("versión del guion".into()));
+                }
+                Ok(Stage::Script)
+            }
             Plan::Scene { beat, .. } | Plan::Voice { beat } => {
                 if !p.beats.iter().any(|b| &b.id == beat) {
                     return Err(FerimentyError::NotFound(format!("beat {beat}")));
