@@ -1,0 +1,34 @@
+[
+ {
+  "id": "t1_pizza",
+  "set": "prueba",
+  "difficulty": "facil",
+  "tone": "comedia",
+  "seconds": 60,
+  "idea": "Un repartidor llamado Hugo llega a un edificio con una pizza pagada, pero todos los vecinos juran no haberla pedido. Hugo toca puerta por puerta y descubre que el pedido está a nombre de un vecino que se mudó hace diez años. Al final le deja la pizza a la única puerta que nunca se abre."
+ },
+ {
+  "id": "t2_planta",
+  "set": "prueba",
+  "difficulty": "media",
+  "tone": "romance",
+  "seconds": 60,
+  "idea": "Dos vecinos que nunca se han hablado se dejan notas en el ascensor sobre una planta moribunda del vestíbulo. Sin verse, la salvan juntos con consejos y riego por turnos, hasta que una nota revela que uno de los dos se muda mañana. Deben decidir si se conocen en persona antes de que se vaya."
+ },
+ {
+  "id": "t3_mina",
+  "set": "prueba",
+  "difficulty": "dificil",
+  "tone": "suspenso",
+  "seconds": 60,
+  "idea": "Una geóloga queda sola en una mina abandonada cuando se corta la luz. Oye golpes que responden a los suyos con el código que su padre minero le enseñó de niña. Debe elegir entre seguir los golpes hacia el fondo o salir por la galería que se derrumba, y al final descubre quién golpeaba."
+ },
+ {
+  "id": "t4_factura",
+  "set": "prueba",
+  "difficulty": "trama plana",
+  "tone": "crimen",
+  "seconds": 60,
+  "idea": "Una auditoría descubre que una empresa pequeña paga cada mes una factura a un proveedor que no existe. Investigar ese pago lleva a la auditora a descubrir que todo el departamento cobra un pequeño extra y calla. Ella debe decidir si entrega el informe completo o lo acorta."
+ }
+]

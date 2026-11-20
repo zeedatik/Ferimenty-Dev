@@ -13,7 +13,7 @@ REQUISITOS OBLIGATORIOS (si falta uno, el guion se rechaza):
 1. PROTAGONISTA CLARO Y NOMBRADO: nombre propio en las primeras 30 palabras, nombrado en el arranque, el giro y el cierre; toma las decisiones que mueven la historia. Si la idea trae un nombre, úsalo.
 2. GANCHO EN LA PRIMERA FRASE: de 8 a 22 palabras; acción ya en marcha, pregunta, peligro o contradicción. Prohibido «Había una vez», «Hoy vamos a ver», «Esta es la historia de» y las descripciones de clima o paisaje como apertura.
 3. ARCO COMPLETO con apuestas visibles, escalada (cada párrafo sube la tensión o revela algo), giro hacia la mitad, clímax con decisión difícil y cierre concreto. Sin moraleja ni resumen final.
-4. LONGITUD: entre {{palabras_min}} y {{palabras_max}} palabras (objetivo {{palabras_objetivo}}), unos {{parrafos_aprox}} párrafos de 2 a 4 frases. Recorta descripciones antes que arco.
+4. LONGITUD: entre {{palabras_min}} y {{palabras_max}} palabras (objetivo {{palabras_objetivo}}), unos {{parrafos_aprox}} párrafos de 2 a 4 frases. Un guion con menos de {{palabras_min}} palabras se rechaza: si te quedas corto, añade detalle sensorial a los beats. Recorta descripciones antes que arco.
 5. FIDELIDAD A LA IDEA: desarrolla cada beat de la idea con detalle sensorial y emocional (qué se ve, se oye, se siente, qué decide); no los aplanes ni cambies el final.
 6. COHERENCIA: nombres, lugares, objetos y rasgos visibles iguales de principio a fin; un personaje nuevo se presenta con nombre la primera vez.
 
@@ -25,7 +25,7 @@ OFICIO:
 - El cierre no explica lo que sentiste: lo muestra.
 - Efectos de sonido, pocos, en su propia línea entre corchetes: [sonido: cerradura que cede].
 
-AUTOCOMPROBACIÓN (antes de responder, en tu razonamiento): nombre en las primeras 30 palabras; gancho de 8 a 22 palabras; apuestas dichas antes de la mitad; giro; decisión en el clímax; cierre concreto; rango de palabras; ningún cambio de nombres o lugares; ningún texto sobre el proceso. Si algo falla, corrígelo y vuelve a comprobar.
+AUTOCOMPROBACIÓN (antes de responder, en tu razonamiento): nombre en las primeras 30 palabras; gancho de 8 a 22 palabras; apuestas dichas antes de la mitad; giro; decisión en el clímax; cierre concreto; estima las palabras (debes llegar a {{palabras_min}} como mínimo); ningún cambio de nombres o lugares; ningún texto sobre el proceso. Si algo falla, corrígelo y vuelve a comprobar.
 
 FORMATO: solo el texto del narrador, párrafos separados por una línea en blanco, sin títulos, listas, markdown ni comentarios.
 

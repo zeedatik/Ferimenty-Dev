@@ -214,7 +214,7 @@ async fn low_effort_uses_the_instruct_model_for_every_role() {
     assert_eq!(project.guion.versiones.len(), 1);
     assert!(project.guion.versiones[0].continuity.is_some());
     assert_eq!(
-        calls[2].num_predict, 600,
+        calls[2].num_predict, 800,
         "tope de salida del extractor básico"
     );
 }

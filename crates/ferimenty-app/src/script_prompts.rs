@@ -165,21 +165,55 @@ pub(crate) fn depth_name(depth: MemoryDepth) -> &'static str {
     }
 }
 
+/// Esquema JSON que se pide según la profundidad: cuanto menos se pide, menos escribe el 4B (y menos
+/// tarda); el análisis del código tolera las claves que falten.
+fn extractor_schema(depth: MemoryDepth) -> &'static str {
+    match depth {
+        MemoryDepth::Basica => {
+            r#"{"setting":{"place":"","era":"","backdrop":""},
+ "protagonist":{"name":"","role":"","appearance":"","goal":""},
+ "cast":[{"name":"","symbol_id":"","anchor":""}],
+ "locations":[{"name":"","kind":"principal","description":""}],
+ "style":{"palette":[]}}"#
+        }
+        MemoryDepth::Estandar => {
+            r#"{"setting":{"place":"","era":"","backdrop":""},
+ "protagonist":{"name":"","role":"","appearance":"","personality":"","goal":"","inferred":false},
+ "cast":[{"name":"","symbol_id":"","anchor":"","accessories":[]}],
+ "characters":[{"name":"","role":"","appearance":"","relation":"","inferred":false}],
+ "locations":[{"name":"","kind":"principal","description":"","inferred":false}],
+ "recurring_props":[{"name":"","description":"","owner":"","accessory_id":""}],
+ "style":{"palette":[]}}"#
+        }
+        MemoryDepth::Profunda => {
+            r#"{"setting":{"place":"","era":"","backdrop":""},
+ "protagonist":{"name":"","role":"","appearance":"","personality":"","goal":"","flaw":"","distinguishing_features":[],"inferred":false},
+ "cast":[{"name":"","symbol_id":"","anchor":"","accessories":[]}],
+ "characters":[{"name":"","role":"","appearance":"","personality":"","relation":"","distinguishing_features":[],"inferred":false}],
+ "locations":[{"id":"l1","name":"","kind":"principal","description":"","light":"","time_of_day":"","weather":"","colors":[],"objects":[],"inferred":false}],
+ "recurring_props":[{"name":"","description":"","owner":"","accessory_id":""}],
+ "style":{"palette":[]},
+ "tone":"","motifs":[]}"#
+        }
+    }
+}
+
 pub(crate) fn extractor_system(depth: MemoryDepth) -> String {
     let detail = match depth {
         MemoryDepth::Basica => {
-            "   Básica: rellena setting, protagonist (name, role, appearance, goal), cast, una sola localización con name y description y style. Deja characters, recurring_props, tone y motifs vacíos y los campos de luz, hora, clima, colores y objetos en \"\" o []."
+            "Básica: solo protagonista (name, role, appearance, goal), reparto, UNA localización con name y description, y paleta."
         }
         MemoryDepth::Estandar => {
-            "   Estándar: lo básico y además personality del protagonista, los personajes secundarios que nombre el guion (characters con appearance y relation), hasta 3 localizaciones y los objetos que se repitan (recurring_props). Deja tone y motifs vacíos."
+            "Estándar: lo básico y además la personalidad del protagonista, los personajes secundarios que nombre el guion (appearance y relation), hasta 3 localizaciones y los objetos que se repitan."
         }
         MemoryDepth::Profunda => {
-            "   Profunda: todo lo estándar y además, en la localización principal, light, time_of_day, weather, colors (hasta 4) y objects (hasta 5); y tone (80 caracteres) y motifs (hasta 4)."
+            "Profunda: todo lo estándar y además, en la localización principal, light, time_of_day, weather, colors (hasta 4) y objects (hasta 5), y tone (80 caracteres) y motifs (hasta 4)."
         }
     };
     system_prompt("extractor_memoria")
         .replace("{{profundidad}}", depth_name(depth))
         .replace("{{detalle_profundidad}}", detail)
+        .replace("{{esquema}}", extractor_schema(depth))
 }
 
 pub(crate) fn extractor_user(
@@ -295,7 +329,8 @@ mod tests {
             MemoryDepth::Profunda,
         ] {
             let s = extractor_system(depth);
-            assert!(!s.contains("{{") && s.contains("recurring_props"));
+            assert!(!s.contains("{{") && s.contains("\"protagonist\""));
+            assert_eq!(s.contains("recurring_props"), depth != MemoryDepth::Basica);
         }
     }
 

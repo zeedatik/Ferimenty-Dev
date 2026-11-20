@@ -264,8 +264,20 @@ async function manual() {
 async function comparison() {
   const scene_authoring = options['scene-authoring'];
   assert(['single', 'two_stage'].includes(scene_authoring));
-  const { project_id } = await call('create_project', { ...common, scene_authoring });
+  const { project_id } = await call('create_project', { ...common, scene_authoring, effort: 'medium' });
+  const settings = JSON.parse((await resource(`projects/${project_id}`)).text).settings;
+  assert.equal(settings.esfuerzo, 'medium');
+  assert.equal(settings.modo_guion, 'thinking');
   const job = await wait((await call('run_all', { project_id, force_approve: true })).job_id);
+  // Contrato v8: la memoria enriquecida se relee con read_script y se vuelve a extraer sin tocar el texto.
+  const first = await call('read_script', { project_id });
+  assert.equal(first.memory.memory_schema, 2);
+  assert.equal(first.memory_stale, false);
+  assert(first.memory.protagonist.name);
+  await wait((await call('run_stage', { project_id, stage: 'script', memory_only: true })).job_id);
+  const again = await call('read_script', { project_id });
+  assert.equal(again.memory.memory_schema, 2);
+  assert.deepEqual(again.paragraphs, first.paragraphs);
   return completedProject(project_id, job);
 }
 

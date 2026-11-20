@@ -646,20 +646,31 @@ pub fn check_script(text: &str, duration_s: f32, suggested_name: Option<&str>) -
         ));
     }
 
-    // Protagonista
+    // Protagonista: entre los nombres con suficientes menciones, el que se presenta primero (o el
+    // que da la idea). Así un personaje secundario más mencionado no desplaza al protagonista.
     let candidates = name_candidates(&narration);
     let total_tokens = tokenize(&narration).len().max(1) as u32;
+    let min_mentions = if words < 90 { 2 } else { 3 };
+    let qualified: Vec<&NameCandidate> = candidates
+        .iter()
+        .filter(|c| c.count >= min_mentions)
+        .collect();
     let protagonist = suggested_name
         .and_then(|name| {
-            candidates
+            qualified
                 .iter()
                 .find(|c| fold(&c.name) == fold(name.trim()))
-                .cloned()
+                .copied()
         })
-        .or_else(|| candidates.first().cloned());
-    let min_mentions = if words < 90 { 2 } else { 3 };
+        .or_else(|| {
+            qualified
+                .iter()
+                .min_by(|a, b| a.first_word.cmp(&b.first_word).then(b.count.cmp(&a.count)))
+                .copied()
+        })
+        .cloned();
     match &protagonist {
-        Some(p) if p.count >= min_mentions => {
+        Some(p) => {
             if p.first_word > 40 {
                 out.errors.push(Finding::new(
                     "sin_protagonista_nombrado",
@@ -681,7 +692,7 @@ pub fn check_script(text: &str, duration_s: f32, suggested_name: Option<&str>) -
                 ));
             }
         }
-        _ => out.errors.push(Finding::new(
+        None => out.errors.push(Finding::new(
             "sin_protagonista_nombrado",
             format!(
                 "falta un protagonista con nombre propio que se nombre al menos {min_mentions} veces (el primer nombre en las primeras 30 palabras)"
@@ -715,12 +726,8 @@ pub fn check_script(text: &str, duration_s: f32, suggested_name: Option<&str>) -
             format!("el guion abre con «{opening}…»: empieza con una pregunta, un peligro o una sorpresa"),
         ));
     }
-    if first_words > 30 {
-        out.errors.push(Finding::new(
-            "gancho_largo",
-            format!("la primera frase tiene {first_words} palabras: debe tener entre 8 y 22"),
-        ));
-    } else if first_words > 22 || (first_words < 4 && words > 0) {
+    // Una primera frase larga solo avisa (medido: reescribir por esto empeoraba el protagonista).
+    if first_words > 22 || (first_words < 4 && words > 0) {
         out.warnings.push(Finding::new(
             "script_hook_weak",
             format!("la primera frase tiene {first_words} palabras: debe tener entre 8 y 22"),
@@ -764,7 +771,9 @@ pub fn check_script(text: &str, duration_s: f32, suggested_name: Option<&str>) -
         let t = l.trim();
         t.contains('[') && !(t.starts_with('[') && t.ends_with(']'))
     }) {
-        out.errors.push(Finding::new(
+        // Aviso, no error: el programa quita los corchetes antes de narrar (medido: reescribir por
+        // esto costaba una ronda del escritor sin mejorar la historia).
+        out.warnings.push(Finding::new(
             "corchetes_en_linea",
             "los efectos de sonido entre corchetes van en su propia línea, nunca dentro de una frase",
         ));
@@ -855,8 +864,15 @@ mod tests {
         );
         let f = check_script(&text, 60.0, None);
         assert!(f.has_code("sin_protagonista_nombrado"), "{f:?}");
-        let g = check_script(GOOD, 60.0, Some("tomás"));
-        assert_eq!(g.measured.protagonist.as_ref().unwrap().name, "Tomás");
+        // La sugerida por la idea gana si cumple las menciones; si no, manda quien se presenta primero.
+        let g = check_script(GOOD, 60.0, Some("marta"));
+        assert_eq!(g.measured.protagonist.as_ref().unwrap().name, "Marta");
+        let text = format!(
+            "Lía abrió la puerta del faro. Lía subió, y Lía miró el mar. {}",
+            "Luego Tomás gritó y Tomás corrió y Tomás cayó, y el viento sopló sobre la costa y la noche cayó despacio sobre el mar. ".repeat(3)
+        );
+        let h = check_script(&text, 60.0, None);
+        assert_eq!(h.measured.protagonist.as_ref().unwrap().name, "Lía");
     }
 
     #[test]

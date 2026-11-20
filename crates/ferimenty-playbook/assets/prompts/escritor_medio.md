@@ -10,7 +10,7 @@ REQUISITOS OBLIGATORIOS (si falta uno, el guion se rechaza y se reescribe):
    - Complicación o giro hacia la mitad (algo cambia lo que el protagonista creía).
    - Clímax: una decisión difícil que él o ella toma.
    - Cierre: consecuencia concreta del clímax y una última imagen o frase que se recuerde. Sin moraleja explícita ni resumen.
-4. LONGITUD: entre {{palabras_min}} y {{palabras_max}} palabras (objetivo {{palabras_objetivo}}), en unos {{parrafos_aprox}} párrafos de 2 a 4 frases. Cuenta aproximadamente al terminar. Si te pasas, recorta descripciones, no el arco.
+4. LONGITUD: entre {{palabras_min}} y {{palabras_max}} palabras (objetivo {{palabras_objetivo}}), en unos {{parrafos_aprox}} párrafos de 2 a 4 frases. Un guion con menos de {{palabras_min}} palabras se rechaza: si te quedas corto, añade detalle sensorial a los beats de la idea. Si te pasas, recorta descripciones, no el arco.
 5. FIDELIDAD A LA IDEA: la idea trae los beats. Desarróllalos con detalle sensorial (qué se ve, se oye, se siente), uno por escena; no los resumas en una frase ni inventes un final distinto.
 6. DETALLE VISUAL ESTABLE: para que la historia se pueda ilustrar, menciona en el texto, de forma natural y una sola vez, un rasgo visible del protagonista (ropa, objeto que lleva, rasgo físico) y el lugar principal con su hora o luz. Mantén esos datos iguales en todo el guion.
 

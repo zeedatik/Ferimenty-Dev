@@ -431,6 +431,8 @@ impl Inner {
             let resp = self.chat(cancel, generation, &system, user).await?;
             if resp.truncated {
                 last_error = "la respuesta se cortó por el tope de tokens; sé más breve".into();
+                self.warn_now(p, job, "memory_retry", last_error.clone())
+                    .await;
                 retry = vec![last_error.clone()];
                 continue;
             }
@@ -439,6 +441,15 @@ impl Inner {
                     // Faltantes de profundidad: solo se reintenta si son muchos (más de 3).
                     let clean = parsed.findings.hard.is_empty() && parsed.findings.soft.len() <= 3;
                     retry = parsed.findings.lines();
+                    if !clean && attempt < ATTEMPTS {
+                        self.warn_now(
+                            p,
+                            job,
+                            "memory_retry",
+                            format!("La memoria extraída necesita ajustes: {}", retry.join("; ")),
+                        )
+                        .await;
+                    }
                     best = Some(parsed);
                     if clean {
                         break;
@@ -447,6 +458,15 @@ impl Inner {
                 Err(message) => {
                     tracing::debug!(%message, attempt, "extractor de memoria inválido");
                     last_error = message.clone();
+                    if attempt < ATTEMPTS {
+                        self.warn_now(
+                            p,
+                            job,
+                            "memory_retry",
+                            format!("La respuesta del extractor no sirvió: {message}"),
+                        )
+                        .await;
+                    }
                     retry = vec![message];
                 }
             }

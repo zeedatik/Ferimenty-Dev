@@ -13,6 +13,9 @@ import { FORMATOS } from "../nucleo/formatos.js";
 import { controlesExportacion } from "./exportaciones.js";
 
 const id = parametro("id");
+const ETIQUETA_ESFUERZO = { low: "rápido", medium: "equilibrado", high: "a fondo" };
+/** Esfuerzo efectivo: el explícito o, en proyectos anteriores a v8, el derivado de modo_guion. */
+const esfuerzoDe = (a) => a.esfuerzo || (a.modo_guion === "thinking" ? "medium" : "low");
 const ETAPAS = ["script", "segment", "voice", "scenes", "assemble"];
 const CONEXION = {
   conectando: ["en_curso", "Conectando..."],
@@ -70,7 +73,7 @@ function pintarCabecera() {
     a.estilo.preset + " · " + a.estilo.aspecto,
     `${a.nodos_objetivo} PNG como máximo`,
     "voz " + nombreVoz(a.voz),
-    a.modo_guion === "thinking" ? "guion con razonamiento" : "guion rápido",
+    "guion " + ETIQUETA_ESFUERZO[esfuerzoDe(a)],
     "umbral " + String(a.umbral_aprobacion_guion).replace(".", ","),
   ];
   const info = infoEstado(proyecto.estado);
@@ -349,9 +352,14 @@ function pintar() {
   pintarCabecera();
   pintarEtapas();
   pintarPanel();
-  renderGuion($("#guion"), proyecto, estado, { aprobar: aprobarVersion, reescribir: () => lanzar("script"), generar: () => lanzar("script") });
+  renderGuion($("#guion"), proyecto, estado, { aprobar: aprobarVersion, reescribir: () => lanzar("script"), generar: () => lanzar("script"), reextraer: reextraerMemoria });
   pintarMomentos();
   pintarResultado();
+}
+
+async function reextraerMemoria(version) {
+  try { await api.refrescarMemoria(id, version); anunciar("Extrayendo la memoria del guion"); await cargar(); }
+  catch (e) { mostrarError(e); }
 }
 
 async function aprobarVersion(version) {

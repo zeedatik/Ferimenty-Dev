@@ -164,12 +164,36 @@ code="$(curl -fsS -r 0-15 -w '%{http_code}' -D "$work/range-headers" -o "$work/r
 
 # Identificadores y fechas varían. El resumen conserva los campos comparables entre transportes.
 curl -fsS "$project/escenas/b01/brief" > "$work/brief.json"
-node - "$work/project.json" "$work/renders.json" "$work/brief.json" "$scene_authoring" <<'JS'
+curl -fsS "$project/guion/memoria" > "$work/memoria.json"
+# Contrato v8: «Volver a extraer» es un job de la etapa guion que no cambia el texto.
+refresh="$(curl -fsS -H 'Content-Type: application/json' -d '{}' "$project/guion/memoria" | json_field job_id)"
+[ -n "$refresh" ] || fail "La extracción manual de memoria no devolvió un trabajo"
+for _ in $(seq 1 100); do
+  status="$(curl -fsS "$base/api/trabajos/$refresh" | json_field status)"
+  [ "$status" != failed ] || fail "Falló la extracción manual de memoria"
+  [ "$status" != succeeded ] || break
+  sleep 0.1
+done
+[ "$status" = succeeded ] || fail "La extracción manual de memoria no terminó"
+curl -fsS "$project/guion/memoria" > "$work/memoria2.json"
+node - "$work/project.json" "$work/renders.json" "$work/brief.json" "$scene_authoring" "$work/memoria.json" "$work/memoria2.json" <<'JS'
 const project = require(process.argv[2]);
 const renders = require(process.argv[3]);
 const view = require(process.argv[4]);
 const mode = process.argv[5];
+const memoria = require(process.argv[6]);
+const memoria2 = require(process.argv[7]);
 const assert = require("node:assert/strict");
+assert.equal(project.ajustes.esfuerzo, "low");
+assert.equal(project.ajustes.modo_guion, "fast");
+assert.equal(project.ajustes.max_iteraciones_guion, 2);
+assert.equal(memoria.memoria.memory_schema, 2);
+assert.equal(memoria.obsoleta, false);
+assert.ok(memoria.memoria.protagonist.name);
+assert.equal(memoria.memoria.meta.depth, "basica");
+assert.deepEqual(memoria2.memoria.protagonist.name, memoria.memoria.protagonist.name);
+const approvedText = project.guion.versiones.find((v) => v.version === project.guion.version_aprobada).texto;
+assert.ok(approvedText.includes(memoria.memoria.protagonist.name), "la memoria nombra al protagonista del texto");
 assert.equal(project.estado, "ENSAMBLADO");
 assert.ok(project.beats.length > 0);
 assert.ok(project.beats.every((beat) => beat.audio && beat.escena?.png));

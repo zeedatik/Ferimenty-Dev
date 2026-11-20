@@ -504,6 +504,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/proyectos/{id}/correr-automatico` | `{force_approve?:false}` -> `{lanzado:true, job_id}` | |
 | `POST /api/proyectos/{id}/cancelar` | `{ok:true}` | |
 | `POST /api/proyectos/{id}/guion/aprobar` | `{version}` -> `{estado}` | síncrono |
+| `GET/POST /api/proyectos/{id}/guion/memoria` | `GET ?version=` -> `{version, memoria, obsoleta}` (vista fusionada, solo lectura); `POST {version?}` -> `{lanzado:true, job_id}` (202) | contrato v8: memoria enriquecida del guion; el `POST` repite la extracción sin tocar el texto |
 | `POST /api/proyectos/{id}/reabrir` | `{desde:"script"|"segment"|"voice"|"scenes"}` -> `{obsoletos:[...]}` | nuevo |
 | `PATCH /api/proyectos/{id}/nodos/{nodo}` | `{texto_narracion?, concepto?}` | marca obsoleto lo afectado |
 | `POST /api/proyectos/{id}/nodos` | `{texto_narracion, concepto?, despues_de?}` -> `{id}` | |

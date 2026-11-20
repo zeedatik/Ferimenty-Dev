@@ -82,7 +82,7 @@ async fn low_effort_writes_critiques_and_extracts_in_one_heavy_turn() {
     );
     let calls = h.llm_unloads.0.inner.calls();
     assert!(calls.iter().all(|c| c.thinking == Thinking::Off));
-    assert_eq!(calls[2].max_tokens, 600);
+    assert_eq!(calls[2].max_tokens, 800);
     assert!(calls[0].user.contains("palabras: 69-93 (objetivo 81)"));
     assert!(!calls[0].system.contains("{{"));
     assert!(!calls[0].system.contains("palabras por segundo"));
