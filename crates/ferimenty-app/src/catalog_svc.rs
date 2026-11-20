@@ -99,6 +99,11 @@ impl CatalogService for App {
             version: c.version.clone(),
             adapters,
             tools: c.tools.clone(),
+            esfuerzos_disponibles: if c.script_thinking_budget_tokens.is_some_and(|n| n > 0) {
+                ferimenty_domain::ScriptEffort::ALL.to_vec()
+            } else {
+                vec![ferimenty_domain::ScriptEffort::Low]
+            },
         }
     }
 }

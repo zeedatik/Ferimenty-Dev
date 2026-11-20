@@ -602,6 +602,7 @@ dependencies = [
 name = "ferimenty"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "clap",
  "ferimenty-adapter-align-proportional",

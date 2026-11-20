@@ -80,6 +80,12 @@ export const correrAutomatico = (id, forzarAprobacion = false) =>
 export const cancelar = (id) => req("POST", `/api/proyectos/${enc(id)}/cancelar`, { body: {} });
 export const aprobarGuion = (id, version) =>
   req("POST", `/api/proyectos/${enc(id)}/guion/aprobar`, { body: { version } });
+/** Memoria enriquecida de la versión (solo lectura): `{version, memoria, obsoleta}`. */
+export const memoriaGuion = (id, version) =>
+  req("GET", `/api/proyectos/${enc(id)}/guion/memoria`, { query: version ? `?version=${Number(version)}` : "" });
+/** Vuelve a extraer la memoria sin tocar el texto; devuelve el trabajo (202). */
+export const refrescarMemoria = (id, version) =>
+  req("POST", `/api/proyectos/${enc(id)}/guion/memoria`, { body: version ? { version } : {} });
 export const reabrir = (id, desde) => {
   if (!REABRIR_DESDE.includes(desde)) throw new Error("etapa desconocida: " + desde);
   return req("POST", `/api/proyectos/${enc(id)}/reabrir`, { body: { desde } });

@@ -22,6 +22,7 @@ pub async fn every_role_returns_content(l: &dyn LlmBackend) {
         LlmRole::SceneAuthor,
         LlmRole::SceneFixer,
         LlmRole::SceneDirector,
+        LlmRole::MemoryExtractor,
     ] {
         let r = l.chat(req(role), &CancelToken::new()).await.unwrap();
         assert!(!r.content.trim().is_empty(), "{role:?}: contenido vacío");

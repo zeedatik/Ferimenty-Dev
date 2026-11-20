@@ -242,9 +242,14 @@ fn build() -> Catalog {
             ("language", text(35)),
             ("target_beats", integer(8, 60)),
             (
+                "effort",
+                json!({"type":"string","enum":["low","medium","high"],"default":"low",
+                "description":"Esfuerzo del guion con el LLM interno: low (rápido), medium (razona antes de escribir) o high (más razonamiento y revisiones). Solo cambia el guion; las escenas se generan igual."}),
+            ),
+            (
                 "script_mode",
-                json!({"type":"string","enum":["fast","thinking"],"default":"fast",
-                "description":"Modo del LLM interno para guion y crítico."}),
+                json!({"type":"string","enum":["fast","thinking"],
+                "description":"Alias heredado de effort: fast = low, thinking = medium. Se ignora si se envía effort."}),
             ),
             (
                 "scene_authoring",
@@ -281,28 +286,31 @@ fn build() -> Catalog {
         &["confirm"],
         &[("confirm", json!({"type":"boolean", "const":true}))],
     );
-    for (name, description, effect) in [
-        (
-            "reopen_from",
-            "Reabre una etapa e invalida el material dependiente.",
-            RepeatableWrite,
-        ),
-        (
-            "run_stage",
-            "Lanza una etapa con los adaptadores de Ferimenty; para guion, segmentación y escenas usa su LLM.",
-            Write,
-        ),
-    ] {
-        add(
-            name,
-            description,
-            effect,
-            true,
-            false,
-            &["stage"],
-            &[("stage", choice(STAGE))],
-        );
-    }
+    add(
+        "reopen_from",
+        "Reabre una etapa e invalida el material dependiente.",
+        RepeatableWrite,
+        true,
+        false,
+        &["stage"],
+        &[("stage", choice(STAGE))],
+    );
+    add(
+        "run_stage",
+        "Lanza una etapa con los adaptadores de Ferimenty; para guion, segmentación y escenas usa su LLM. Con stage=script y memory_only=true vuelve a extraer la memoria del guion sin cambiar el texto.",
+        Write,
+        true,
+        false,
+        &["stage"],
+        &[
+            ("stage", choice(STAGE)),
+            (
+                "memory_only",
+                json!({"type":"boolean","default":false,
+                "description":"Solo con stage=script: repite la extracción de memoria sobre la versión aprobada (o la última) sin reescribir el guion."}),
+            ),
+        ],
+    );
     add(
         "run_all",
         "Lanza el pipeline con los adaptadores de Ferimenty y devuelve un trabajo.",

@@ -77,7 +77,7 @@ impl FakeLlm {
     /// Salida válida y estable para el rol (público para que los tests la comparen).
     pub fn valid_content(req: &ChatRequest) -> String {
         match req.role {
-            LlmRole::ScriptWriter => script_text(),
+            LlmRole::ScriptWriter => script_text_for(&req.user),
             LlmRole::Critic => json!({
                 "score": 8.5,
                 "comentarios": "Gancho claro y ritmo constante; cierra con una llamada a la acción.",
@@ -87,6 +87,7 @@ impl FakeLlm {
             LlmRole::Segmenter => segmenter_json(&req.user),
             LlmRole::SceneAuthor | LlmRole::SceneFixer => scene_json(&req.user),
             LlmRole::SceneDirector => direction_json(&req.user),
+            LlmRole::MemoryExtractor => extractor_json(&req.user),
         }
     }
 }
@@ -99,6 +100,56 @@ const SCRIPT: [&str; 3] = [
 
 fn script_text() -> String {
     SCRIPT.join("\n\n")
+}
+
+/// Párrafos del guion simulado con protagonista (Marta), gancho y lugar (el faro); se repiten los del
+/// medio hasta alcanzar el objetivo de palabras del mensaje (`objetivo N`).
+const STORY_OPEN: &str = "¿Quién dejó encendida la linterna del faro vacío esta noche? Marta lo supo en cuanto subió la escalera, porque ella era la única guardiana de la isla y nadie más tenía llave.";
+const STORY_MIDDLE: [&str; 4] = [
+    "Marta tocó el cristal todavía caliente y sintió miedo, porque alguien había entrado en el faro mientras ella dormía junto al muelle. Tomás, el pescador, le había advertido que no subiera sola, pero Marta nunca pedía ayuda.",
+    "En la cima encontró una carta sin firma y una puerta que daba al acantilado. Marta decidió abrirla despacio y el viento apagó la linterna que llevaba en la mano, dejando todo el faro a oscuras.",
+    "Entonces oyó la voz de Tomás gritando desde el muelle y comprendió que el aviso era verdadero. Marta bajó los escalones de dos en dos, con el corazón golpeándole el pecho y la carta apretada en el puño.",
+    "Abajo, el pescador le confesó que había sido él quien encendió la luz para llamarla antes de la tormenta. Marta lo escuchó en silencio, guardó la carta y entendió por fin lo que costaba aceptar una ayuda.",
+];
+const STORY_CLOSE: &str = "Esa noche Marta encendió el faro con Tomás a su lado, y ningún barco de la isla se perdió en la tormenta.";
+
+fn script_text_for(user: &str) -> String {
+    let Some(target) = first_number_after(user, "(objetivo ") else {
+        return script_text();
+    };
+    let mut paragraphs = vec![STORY_OPEN.to_string()];
+    let mut i = 0;
+    while words(&paragraphs.join(" ")) + words(STORY_CLOSE) < target as u32 {
+        paragraphs.push(STORY_MIDDLE[i % STORY_MIDDLE.len()].to_string());
+        i += 1;
+    }
+    paragraphs.push(STORY_CLOSE.to_string());
+    paragraphs.join("\n\n")
+}
+
+/// Memoria válida para el guion simulado: toma el protagonista del primer candidato del mensaje.
+fn extractor_json(user: &str) -> String {
+    let name = user
+        .split("\"name\":\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .filter(|n| !n.is_empty())
+        .unwrap_or("Marta");
+    json!({
+        "setting": {"place": "Faro de la isla", "era": "Actual", "backdrop": "Faro blanco sobre el acantilado"},
+        "protagonist": {
+            "name": name, "role": "Guardiana del faro", "appearance": "Chaqueta amarilla y linterna",
+            "personality": "Tenaz y callada", "goal": "Encender el faro antes de la tormenta",
+            "flaw": "No pide ayuda", "distinguishing_features": ["chaqueta amarilla"], "inferred": true
+        },
+        "cast": [{"name": name, "symbol_id": "cuerpo", "anchor": "Chaqueta amarilla y linterna", "accessories": []}],
+        "characters": [{"name": "Tomás", "role": "Pescador", "appearance": "Barba gris", "personality": "", "relation": "Vecino", "distinguishing_features": [], "inferred": true}],
+        "locations": [{"id": "l1", "name": "Faro", "kind": "principal", "description": "Torre blanca de piedra", "light": "Luz de tormenta", "time_of_day": "Noche", "weather": "Viento", "colors": ["blanco"], "objects": ["linterna"], "inferred": true}],
+        "recurring_props": [],
+        "style": {"preset": "simple-eficaz", "palette": ["blanco", "marino"]},
+        "tone": "Tenso y esperanzador", "motifs": []
+    })
+    .to_string()
 }
 
 fn words(s: &str) -> u32 {
@@ -393,6 +444,29 @@ impl LlmBackend for FakeLlm {
             adapter: "fake".into(),
             model: "fake-llm".into(),
             license: "n/a".into(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod script_tests {
+    use super::*;
+    use ferimenty_domain::logic::script_checks::{check_script, words_band};
+
+    #[test]
+    fn fake_story_passes_the_script_validators_for_every_duration() {
+        for seconds in [30.0_f32, 60.0, 90.0, 120.0, 240.0, 600.0] {
+            let band = words_band(seconds);
+            let user = format!(
+                "IDEA: algo\nduracion_objetivo: {seconds} s\npalabras: {}-{} (objetivo {})\n",
+                band.min, band.max, band.target
+            );
+            let text = script_text_for(&user);
+            let findings = check_script(&text, seconds, None);
+            assert!(
+                findings.errors.is_empty() && findings.warnings.is_empty(),
+                "{seconds}: {findings:?}"
+            );
         }
     }
 }

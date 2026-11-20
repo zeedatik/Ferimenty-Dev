@@ -111,6 +111,7 @@ fn sample_project() -> Project {
             versiones: vec![ScriptVersion {
                 version: 1,
                 story_memory: None,
+                continuity: None,
                 texto: "Hola.".into(),
                 feedback: Some(CriticFeedback {
                     score: 8.5,
@@ -167,7 +168,7 @@ fn v6_direction_reads_and_round_trips_without_new_fields() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 7);
+    assert_eq!(CONTRACT_VERSION, 8);
 }
 
 #[test]

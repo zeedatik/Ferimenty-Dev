@@ -33,7 +33,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 - [Dos planos y tope de PNG](contratos/CAMBIO-6.md). Cada beat conserva un WAV y puede sumar un segundo PNG solo para un antes/después alineado y con presupuesto disponible. Las exportaciones usan el mismo corte.
 
 - [Escenas en dos etapas y contrato v7](contratos/ESCENAS-DOS-ETAPAS.md) ([cambio](contratos/CAMBIO-7.md)). El `SceneBrief` determinista (beat, memoria aprobada, estilo, tono, lienzo, catálogo) alimenta a un director de escena y luego al autor, con el mismo modelo y una sola carga pesada; es el modo predeterminado de los proyectos nuevos (`scene_authoring = two_stage`) y `single` queda para proyectos v6, fakes y diagnóstico. Brief y dirección se leen por `GET .../escenas/{beat}/brief` y el recurso MCP `.../brief`. Ronda 4 con Qwen3-4B instruct real (n = 6): 6/6 válidas al primer intento frente a 0/6, 56 s frente a 77 s de LLM por escena; ajustado sobre la misma muestra ([resumen](../bench/twil/ronda4/resumen.md)). `dev-mac` usa `keep_alive = "5m"`. Pendiente: edición de la dirección antes de regenerar y predeterminado por perfil.
-- [Diseño de esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md). Propuesta (no implementada, sin pruebas con modelos): tres modos bajo/medio/alto, validadores de protagonista, gancho y longitud, memoria v2 y extractor separado (B recomendada). Contrato v8 aditivo tras v7. Decisiones del dueño (2026-11-19): alto = thinking 4096 con crítico thinking 1024, memoria en dos pasos (B), esfuerzo por defecto bajo, 2,7 palabras/s, `continuity` como campo hermano.
+- [Esfuerzo del guion y memoria enriquecida (contrato v8)](contratos/GUION-ESFUERZO.md) ([cambio](contratos/CAMBIO-8.md)). Implementado: esfuerzo `low|medium|high` (CLI `--effort`, HTTP, MCP, front; proyectos v4-v7 derivan de `modo_guion`), validadores de longitud, protagonista, gancho y cierre, crítico con rúbrica y vetos, extractor de memoria en dos pasos en `ScriptVersion.continuity` (re-extracción por hash al aprobar y acción manual) y `story_memory` intacta para las escenas. Ronda 5 con Qwen3-4B real ([resumen](../bench/twil/ronda5/resumen.md)): bajo 126 s, medio 520 s, alto 843 s (n = 1) para 60 s; memoria completa y consistente en 8/8; longitud en banda 2/4 (bajo) y 0/4 (medio, guiones cortos); el crítico puntúa ~10 siempre. No verificado: mejora de calidad de medio y alto, preferencia humana, binario v7 leyendo v8.
 
 ### Salvedades verificadas de la ronda 4 (resumen, [bench/twil/ronda4/resumen.md](../bench/twil/ronda4/resumen.md), y revisión visual del orquestador)
 
@@ -69,7 +69,7 @@ Todas con estado «propuesta, no implementada». Origen: las pruebas de escenas 
 | Media | Plantilla de datos «N de cada M» con figuras resaltadas (la cifra hoy queda solo en el título) | Propuesta, no implementada |
 | Media | Fondos y ambientes en el catálogo (lugar y época hoy no se muestran) | Propuesta, no implementada |
 | Baja | Rotulación sin abreviaturas («DR.») | Propuesta, no implementada |
-| Media | Implementar el diseño del guion por esfuerzo ([GUION-ESFUERZO](contratos/GUION-ESFUERZO.md), contrato v8 aditivo) | Diseño aprobado en parte, sin implementar |
+| Media | Calibrar umbrales y banda del guion por esfuerzo; crítico que discrimine; evaluación humana ciega ([GUION-ESFUERZO](contratos/GUION-ESFUERZO.md)) | Implementado el esfuerzo (v8); calibración pendiente |
 | Media | Autoría real de guion y escenas por un cliente MCP; flujo por la UI con Ollama real; prueba con Claude Desktop | Pendiente de verificar |
 
 ## Comandos

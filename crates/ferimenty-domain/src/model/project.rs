@@ -68,6 +68,9 @@ pub struct ProjectSettings {
     /// Modo del LLM interno al escribir y evaluar el guion.
     #[serde(default)]
     pub modo_guion: ScriptMode,
+    /// Esfuerzo del guion (contrato v8). Falta en proyectos v4 a v7: se deriva de `modo_guion`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub esfuerzo: Option<ScriptEffort>,
     /// Cómo se autoran las escenas con el LLM interno. Los proyectos guardados antes del contrato v7
     /// carecen del campo y conservan `single`.
     #[serde(default = "legacy_scene_authoring")]
@@ -103,6 +106,7 @@ impl Default for ProjectSettings {
             umbral_aprobacion_guion: 8.0,
             max_iteraciones_guion: 5,
             modo_guion: ScriptMode::Fast,
+            esfuerzo: Some(ScriptEffort::DEFAULT_FOR_NEW),
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
@@ -122,6 +126,58 @@ pub enum ScriptMode {
     #[default]
     Fast,
     Thinking,
+}
+
+/// Esfuerzo del guion (contrato v8): solo cambia modelos, detalle del prompt, rondas del crítico y
+/// extracción de memoria del guion; las escenas se generan igual.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum ScriptEffort {
+    #[default]
+    Low,
+    Medium,
+    High,
+}
+
+impl ScriptEffort {
+    /// Esfuerzo de los proyectos nuevos (decisión del dueño, 2026-11-19).
+    pub const DEFAULT_FOR_NEW: Self = Self::Low;
+    pub const ALL: [Self; 3] = [Self::Low, Self::Medium, Self::High];
+
+    /// Mapeo desde el modo heredado: `fast` es bajo y `thinking` es medio.
+    pub const fn from_mode(mode: ScriptMode) -> Self {
+        match mode {
+            ScriptMode::Fast => Self::Low,
+            ScriptMode::Thinking => Self::Medium,
+        }
+    }
+
+    /// Valor de `modo_guion` que se escribe junto al esfuerzo para que un binario anterior lo lea.
+    pub const fn legacy_mode(self) -> ScriptMode {
+        match self {
+            Self::Low => ScriptMode::Fast,
+            Self::Medium | Self::High => ScriptMode::Thinking,
+        }
+    }
+}
+
+impl ProjectSettings {
+    /// Esfuerzo efectivo: el explícito o, en proyectos v4 a v7, el derivado de `modo_guion`.
+    pub fn effective_effort(&self) -> ScriptEffort {
+        self.esfuerzo
+            .unwrap_or_else(|| ScriptEffort::from_mode(self.modo_guion))
+    }
+
+    /// Mantiene `modo_guion` coherente con `esfuerzo` (gana el esfuerzo). Devuelve `true` si había
+    /// un `modo_guion` incompatible que se ha ignorado.
+    pub fn sync_legacy_mode(&mut self) -> bool {
+        let Some(effort) = self.esfuerzo else {
+            return false;
+        };
+        let ignored = self.modo_guion != effort.legacy_mode();
+        self.modo_guion = effort.legacy_mode();
+        ignored
+    }
 }
 
 /// `single`: una llamada por escena (dirección breve + spec). `two_stage`: el LLM detalla la

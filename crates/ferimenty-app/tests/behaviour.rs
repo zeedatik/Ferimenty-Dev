@@ -59,27 +59,22 @@ fn scene_json_b01(edit: impl FnOnce(&mut serde_json::Value)) -> String {
 
 #[tokio::test]
 async fn scenes_use_the_approved_version_and_only_the_cast_for_each_beat() {
-    let draft = |place: &str| {
-        Reply::Text(
-            serde_json::json!({
-                "text": FakeLlm::valid_content(&llm_req(LlmRole::ScriptWriter, "")),
-                "story_memory": {
-                    "setting": {"place":place,"era":"Actual","backdrop":"Un sendero verde"},
-                    "cast": [
-                        {"name":"Cuerpo","symbol_id":"cuerpo","anchor":"Guía del bosque","accessories":[]},
-                        {"name":"Defensa","symbol_id":"defensa","anchor":"Guardia de la entrada","accessories":[]}
-                    ],
-                    "style": {"preset":"simple-eficaz","palette":["teal"]}
-                }
-            })
-            .to_string(),
-        )
+    let writer = || Reply::Valid;
+    let memory = |place: &str| {
+        Reply::Text(memory_json(
+            place,
+            "Guía del bosque",
+            "Guardia de la entrada",
+        ))
     };
     let llm = FakeLlm::scripted(vec![
-        draft("Bosque versión 1"),
+        writer(),
         Reply::Text(r#"{"score": 5.0, "comentarios": "Ajustar el gancho."}"#.into()),
-        draft("Puente versión 2"),
+        writer(),
         Reply::Valid,
+        // memoria de la mejor versión (2) y, al aprobar la 1 a mano, la de la 1 (sin memoria aún)
+        memory("Puente versión 2"),
+        memory("Bosque versión 1"),
         Reply::Valid,
         Reply::Text(serde_json::json!({
             "direction":{"action":"La guía cruza el sendero","focal_point":"La brújula","composition":"Figura centrada"},
@@ -122,15 +117,12 @@ async fn scenes_use_the_approved_version_and_only_the_cast_for_each_beat() {
 
 #[tokio::test]
 async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
-    let script = FakeLlm::valid_content(&llm_req(LlmRole::ScriptWriter, ""));
-    let writer = serde_json::json!({
-        "text":script,
-        "story_memory": {
-            "setting":{"place":"Sendero","era":"Actual","backdrop":"Pinos"},
-            "cast":[{"name":"Cuerpo","symbol_id":"cuerpo","anchor":"Guía con gorra verde","accessories":[]}],
-            "style":{"preset":"simple-eficaz","palette":["teal"]}
-        }
-    }).to_string();
+    let script = FakeLlm::valid_content(&llm_req(
+        LlmRole::ScriptWriter,
+        "IDEA: x\nduracion_objetivo: 30 s\npalabras: 69-93 (objetivo 81)\n",
+    ));
+    let writer = script.clone();
+    let memory = memory_json("Sendero", "Guía con gorra verde", "Pescador");
     let segmentation = |count| {
         let mut value: serde_json::Value = serde_json::from_str(&FakeLlm::valid_content(&llm_req(
             LlmRole::Segmenter,
@@ -152,6 +144,7 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
         let llm = FakeLlm::scripted(vec![
             Reply::Text(writer.clone()),
             Reply::Valid,
+            Reply::Text(memory.clone()),
             segmentation(count),
         ]);
         let h = harness(Opts {
@@ -227,16 +220,18 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
 }
 
 #[tokio::test]
-async fn project_mode_limits_thinking_to_writer_and_critic() {
+async fn medium_effort_thinks_only_in_the_writer() {
     let h = harness(Opts::default());
     let fast = new_project(&h.app, 8).await;
     run_stage_ok(&h.app, &fast, Stage::Script).await;
     let fast_calls = h.llm_unloads.0.inner.calls();
-    assert_eq!(fast_calls.len(), 2);
+    // escritor, crítico y extractor de memoria
+    assert_eq!(fast_calls.len(), 3);
     assert!(fast_calls.iter().all(|call| call.thinking == Thinking::Off));
 
     let mut request = create_req(8);
-    request.ajustes.modo_guion = ScriptMode::Thinking;
+    request.ajustes.esfuerzo = Some(ferimenty_domain::ScriptEffort::Medium);
+    let _ = ScriptMode::Thinking;
     let thinking = h.app.create(request).await.unwrap().id;
     advance_to(&h.app, &thinking, PipelineState::ImagenesListas).await;
     let calls = h.llm_unloads.0.inner.calls();
@@ -244,6 +239,7 @@ async fn project_mode_limits_thinking_to_writer_and_critic() {
     for role in [
         LlmRole::ScriptWriter,
         LlmRole::Critic,
+        LlmRole::MemoryExtractor,
         LlmRole::Segmenter,
         LlmRole::SceneAuthor,
     ] {
@@ -251,7 +247,8 @@ async fn project_mode_limits_thinking_to_writer_and_critic() {
     }
     for call in calls {
         let expected = match call.role {
-            LlmRole::ScriptWriter | LlmRole::Critic => Thinking::Budget { max_tokens: 2048 },
+            // Esfuerzo medio: solo el escritor razona; crítico y extractor son instruct.
+            LlmRole::ScriptWriter => Thinking::Budget { max_tokens: 2048 },
             _ => Thinking::Off,
         };
         assert_eq!(call.thinking, expected, "{:?}", call.role);
@@ -613,9 +610,9 @@ async fn optimistic_concurrency_on_update() {
 
 // ------------------------------------------------------------------ autocorrección de escenas
 
-/// Prefijo del guion de Scripted: escritor, crítico y segmentador válidos.
+/// Prefijo del guion de Scripted: escritor, crítico, extractor de memoria y segmentador válidos.
 fn prefix() -> Vec<Reply> {
-    vec![Reply::Valid, Reply::Valid, Reply::Valid]
+    vec![Reply::Valid, Reply::Valid, Reply::Valid, Reply::Valid]
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -849,6 +846,7 @@ async fn invalid_llm_output_is_retried_with_feedback_for_script_critic_and_segme
         Reply::Valid,
         Reply::Truncated,
         Reply::Valid,
+        Reply::Valid, // extractor de memoria
         Reply::Invalid,
         Reply::Valid,
     ]);
@@ -859,8 +857,15 @@ async fn invalid_llm_output_is_retried_with_feedback_for_script_critic_and_segme
     let id = new_project(&h.app, 8).await;
     advance_to(&h.app, &id, PipelineState::Segmentado).await;
     let calls = h.llm_unloads.0.inner.calls();
-    assert_eq!(calls.len(), 6);
-    for retry in [1usize, 3, 5] {
+    eprintln!(
+        "{:?}",
+        calls
+            .iter()
+            .map(|c| (c.role, c.user.contains("INVÁLIDA")))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(calls.len(), 7);
+    for retry in [1usize, 3, 6] {
         assert!(
             calls[retry]
                 .user
@@ -881,6 +886,7 @@ async fn segmenter_falls_back_to_rules_after_retries() {
     let llm = FakeLlm::scripted(vec![
         Reply::Valid,
         Reply::Valid, // guion + crítico
+        Reply::Valid, // extractor
         Reply::Invalid,
         Reply::Invalid,
         Reply::Invalid, // segmentador agota los 3 intentos
@@ -1239,4 +1245,20 @@ async fn catalog_service_serves_playbook_data() {
         Err(FerimentyError::Validation(_))
     ));
     let _ = id;
+}
+
+/// Memoria válida (la del extractor simulado) con el lugar y los anclajes pedidos.
+fn memory_json(place: &str, marta_anchor: &str, tomas_anchor: &str) -> String {
+    serde_json::json!({
+        "setting": {"place": place, "era": "Actual", "backdrop": "Un faro blanco"},
+        "protagonist": {"name": "Marta", "role": "Guardiana", "appearance": marta_anchor, "goal": "Encender el faro"},
+        "cast": [
+            {"name": "Marta", "symbol_id": "cuerpo", "anchor": marta_anchor, "accessories": []},
+            {"name": "Tomás", "symbol_id": "defensa", "anchor": tomas_anchor, "accessories": []}
+        ],
+        "characters": [{"name": "Tomás", "role": "Pescador", "appearance": tomas_anchor}],
+        "locations": [{"name": "Faro", "kind": "principal", "description": "Torre blanca"}],
+        "style": {"preset": "simple-eficaz", "palette": ["teal"]}
+    })
+    .to_string()
 }

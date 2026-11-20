@@ -147,6 +147,10 @@ pub struct HealthReport {
     pub adapters: BTreeMap<String, String>,
     /// {ffmpeg: true, chromium: true, ollama: false}
     pub tools: BTreeMap<String, bool>,
+    /// Esfuerzos del guion que el perfil puede ejecutar (`low` siempre; `medium` y `high` con modelo
+    /// de razonamiento). Contrato v8; falta en respuestas anteriores.
+    #[serde(default)]
+    pub esfuerzos_disponibles: Vec<ferimenty_domain::ScriptEffort>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

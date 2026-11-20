@@ -3,7 +3,8 @@
 
 use crate::compose::Built;
 use ferimenty_domain::{
-    EventKind, FerimentyError, PipelineState, ProjectId, SceneAuthoring, ScriptMode, VoiceRef,
+    EventKind, FerimentyError, PipelineState, ProjectId, SceneAuthoring, ScriptEffort, ScriptMode,
+    VoiceRef,
 };
 use ferimenty_ports::{ArtifactStore, CreateProject, EventQuery, PipelineService, ProjectService};
 use std::path::PathBuf;
@@ -13,7 +14,10 @@ pub struct RunOptions {
     pub prompt: String,
     pub seconds: f32,
     pub force_approve: bool,
-    pub script_mode: ScriptMode,
+    /// Alias heredado: `fast` = low, `thinking` = medium. Se ignora si hay `effort`.
+    pub script_mode: Option<ScriptMode>,
+    /// Esfuerzo del guion; `None` = el predeterminado de los proyectos nuevos (bajo).
+    pub effort: Option<ScriptEffort>,
     /// `None` = el predeterminado de los proyectos nuevos.
     pub scene_authoring: Option<SceneAuthoring>,
     /// Máximo de imágenes; `None` = según la duración (~1 por cada 3 s, mínimo 8).
@@ -44,7 +48,13 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
         duracion_objetivo_seg: opts.seconds,
         ajustes: Default::default(),
     };
-    req.ajustes.modo_guion = opts.script_mode;
+    if let Some(effort) = opts.effort {
+        req.ajustes.esfuerzo = Some(effort);
+    } else if let Some(mode) = opts.script_mode {
+        // Alias heredado: sin esfuerzo explícito, `modo_guion` decide (fast = bajo, thinking = medio).
+        req.ajustes.esfuerzo = Some(ScriptEffort::from_mode(mode));
+    }
+    req.ajustes.sync_legacy_mode();
     if let Some(mode) = opts.scene_authoring {
         req.ajustes.scene_authoring = mode;
     }

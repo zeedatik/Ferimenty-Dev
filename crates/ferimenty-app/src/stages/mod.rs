@@ -79,6 +79,11 @@ pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, Ferimenty
             }
             Ok(out)
         }
+        Plan::Memory { version } => {
+            ctx.set_stage(Stage::Script);
+            let out = crate::memory::run_refresh(ctx, &mut p, version).await?;
+            Ok(out)
+        }
         Plan::Voice { beat } => {
             ctx.set_stage(Stage::Voice);
             ctx.emit(EventKind::StageStarted {
@@ -171,14 +176,20 @@ async fn decide_approval(
     p: &mut Project,
     force: bool,
 ) -> Result<Option<String>, FerimentyError> {
+    // Mejor versión evaluada; entre empates, la más reciente. Aprueba solo si el crítico la dio por
+    // buena con sus vetos y los hallazgos del programa (`aprobado`), no por el puntaje a secas.
     let best = p
         .guion
         .versiones
         .iter()
-        .filter_map(|v| v.feedback.as_ref().map(|f| (v.version, f.score)))
-        .fold(None::<(u32, f32)>, |acc, (ver, sc)| match acc {
-            Some((_, bs)) if bs > sc => acc,
-            _ => Some((ver, sc)),
+        .filter_map(|v| {
+            v.feedback
+                .as_ref()
+                .map(|f| (v.version, f.score, f.aprobado))
+        })
+        .fold(None::<(u32, f32, bool)>, |acc, (ver, sc, ok)| match acc {
+            Some((_, bs, _)) if bs > sc => acc,
+            _ => Some((ver, sc, ok)),
         });
     let latest = p.guion.versiones.last().map(|v| v.version);
     let Some(latest) = latest else {
@@ -191,12 +202,12 @@ async fn decide_approval(
     };
     let umbral = p.ajustes.umbral_aprobacion_guion;
     let (version, ok) = match best {
-        Some((v, s)) => (v, force || s >= umbral),
+        Some((v, _, approved)) => (v, force || approved),
         None => (latest, force),
     };
     if !ok {
         return Ok(Some(match best {
-            Some((v, s)) => format!(
+            Some((v, s, _)) => format!(
                 "la mejor versión ({v}) tiene score {s} < umbral {umbral}: revisa y aprueba a mano"
             ),
             None => "el guion no tiene evaluación del crítico: revisa y aprueba a mano".into(),
@@ -205,6 +216,9 @@ async fn decide_approval(
     ctx.inner
         .approve_script_inner(p, version, Some(&ctx.job_id))
         .await?;
+    ctx.inner
+        .ensure_continuity(p, version, Some(&ctx.job_id), &ctx.cancel)
+        .await;
     Ok(None)
 }
 

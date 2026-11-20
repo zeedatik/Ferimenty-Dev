@@ -25,6 +25,32 @@ async function cargarCatalogos() {
   catalogosCargados = true;
 }
 
+// Política del esfuerzo (espejo de EffortPolicy): rondas y umbral que se ofrecen al elegirlo.
+const POLITICA = { low: { rondas: 2, umbral: 7 }, medium: { rondas: 3, umbral: 7.5 }, high: { rondas: 4, umbral: 8 } };
+const DISPONIBLE_SIEMPRE = ["low"];
+
+function aplicarEsfuerzo() {
+  const politica = POLITICA[$("#f-esfuerzo").value] || POLITICA.low;
+  $("#f-iter").value = politica.rondas;
+  $("#f-umbral").value = politica.umbral;
+}
+
+/** Desactiva los esfuerzos que el perfil no puede ejecutar y explica el motivo. */
+async function cargarEsfuerzos() {
+  let disponibles = DISPONIBLE_SIEMPRE;
+  try {
+    const salud = await api.salud();
+    if (Array.isArray(salud.esfuerzos_disponibles) && salud.esfuerzos_disponibles.length) disponibles = salud.esfuerzos_disponibles;
+  } catch (e) { /* sin salud, solo se ofrece el rápido */ }
+  for (const opcion of $("#f-esfuerzo").options) {
+    const libre = disponibles.includes(opcion.value);
+    opcion.disabled = !libre;
+    opcion.dataset.motivo = libre ? "" : "Requiere un modelo de razonamiento en este equipo";
+    opcion.textContent = opcion.textContent.replace(/ \(no disponible[^)]*\)$/, "") + (libre ? "" : " (no disponible: requiere un modelo de razonamiento)");
+  }
+  if (!disponibles.includes($("#f-esfuerzo").value)) { $("#f-esfuerzo").value = "low"; aplicarEsfuerzo(); }
+}
+
 const num = (sel) => Number($(sel).value);
 const marcados = (nombre) => Array.from(form.querySelectorAll(`input[name=${nombre}]:checked`)).map((i) => i.value);
 
@@ -80,7 +106,8 @@ function cuerpo() {
       nodos_objetivo: num("#f-nodos"),
       umbral_aprobacion_guion: num("#f-umbral"),
       max_iteraciones_guion: num("#f-iter"),
-      modo_guion: $("#f-modo-guion").value,
+      esfuerzo: $("#f-esfuerzo").value,
+      modo_guion: $("#f-esfuerzo").value === "low" ? "fast" : "thinking",
       scene_authoring: $("#f-autoria-escenas").value,
       tonos_guion: marcados("tono"),
       restricciones_guion_catalogo: marcados("restriccion"),
@@ -98,6 +125,8 @@ export function iniciarNuevo() {
   reemplazar($("#f-aspecto"), ...Object.entries(FORMATOS).map(([aspecto, formato]) => h("option", { value: aspecto }, formato.nombre)));
   predeterminarResolucion();
   $("#f-aspecto").addEventListener("change", predeterminarResolucion);
+  $("#f-esfuerzo").addEventListener("change", aplicarEsfuerzo);
+  aplicarEsfuerzo();
   form.querySelectorAll('input[name=modo-formato]').forEach((input) => input.addEventListener("change", () => {
     $("#f-formato-exacto").hidden = !formatoExacto();
     $("#f-varios-ayuda").hidden = formatoExacto();
@@ -105,7 +134,7 @@ export function iniciarNuevo() {
   $("#btn-nuevo").addEventListener("click", async () => {
     reemplazar($("#nuevo-errores"));
     dlg.showModal();
-    try { await cargarCatalogos(); }
+    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos()]); }
     catch (e) { reemplazar($("#nuevo-errores"), aviso("error", mensajeError(e))); }
   });
   $("#btn-cancelar-nuevo").addEventListener("click", () => dlg.close());

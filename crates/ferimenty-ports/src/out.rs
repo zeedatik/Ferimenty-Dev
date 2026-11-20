@@ -22,6 +22,9 @@ pub enum LlmRole {
     SceneFixer,
     /// Etapa 1 de la autoría en dos etapas (contrato v7): mismo modelo y mismo contexto que `SceneAuthor`.
     SceneDirector,
+    /// Extractor de memoria del guion (contrato v8): lee el texto fijo y entrega la ficha de continuidad.
+    /// Usa el modelo instruct (`planner_model`).
+    MemoryExtractor,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

@@ -16,6 +16,7 @@ guardar("salud.json", {
   version: "0.1.0-mock",
   adapters: { llm: "ollama:qwen3:4b-instruct-2507-q4_K_M", tts: "say", align: "proportional", capture: "chromium", assembler: "ffmpeg" },
   tools: { ffmpeg: true, chromium: true, ollama: false },
+  esfuerzos_disponibles: ["low", "medium", "high"],
 });
 guardar("presets-estilo.json", {
   presets: [

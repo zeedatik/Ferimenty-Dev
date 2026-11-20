@@ -114,7 +114,7 @@ const ETAPA_IMPL = {
     const textos = json("proyecto-guion.json").guion.versiones.map((v) => v.texto);
     const score = [6.3, 7.5, 8.4][Math.min(n - 1, 2)];
     const texto = textos[Math.min(n - 1, 1)] || textos[0];
-    p.guion.versiones.push({ version: n, texto, feedback: { score, comentarios: score >= p.ajustes.umbral_aprobacion_guion ? "Buen ritmo y cierre claro." : "Falta un ejemplo cotidiano y el cierre es abrupto.", aprobado: score >= p.ajustes.umbral_aprobacion_guion }, creado_en: ahora() });
+    p.guion.versiones.push({ version: n, texto, continuity: continuidadMock(texto), feedback: { score, comentarios: score >= p.ajustes.umbral_aprobacion_guion ? "Buen ritmo y cierre claro." : "Falta un ejemplo cotidiano y el cierre es abrupto.", aprobado: score >= p.ajustes.umbral_aprobacion_guion }, creado_en: ahora() });
     emitir(p, "script_version", { version: n, score });
     if (p.estado !== "GUION_GENERADO") cambiarEstado(p, "GUION_GENERADO");
     emitir(p, "stage_completed", { stage: "script" });
@@ -158,6 +158,18 @@ const ETAPA_IMPL = {
     emitir(p, "stage_completed", { stage: "assemble" });
   },
 };
+
+/** Memoria enriquecida de ejemplo (contrato v8) para la vista de solo lectura. */
+function continuidadMock(texto) {
+  return {
+    protagonist: { name: "Lía", role: "Guardiana del faro", appearance: "Chaqueta amarilla y gorra verde", personality: "Tenaz y callada", goal: "Encender el faro antes de la tormenta", flaw: "No pide ayuda", distinguishing_features: ["gorra verde"], inferred: true },
+    characters: [{ name: "Tomás", role: "Pescador", appearance: "Barba gris y gorro de lana", personality: "Bromista", relation: "Vecino de Lía", distinguishing_features: [], inferred: true }],
+    locations: [{ id: "l1", name: "Faro", kind: "principal", description: "Torre blanca con linterna de cobre", light: "Luz grisácea de tormenta", time_of_day: "Atardecer", weather: "Viento fuerte", colors: ["blanco", "cobre"], objects: ["escalera de caracol"], inferred: true }],
+    recurring_props: [{ name: "Linterna", description: "Linterna de latón", owner: "Lía", accessory_id: "" }],
+    tone: "Tenso y esperanzador", motifs: ["luz frente a la oscuridad"],
+    meta: { text_sha256: sha(texto), depth: "estandar", extractor: "mock", architecture: "B", created_at: ahora() },
+  };
+}
 
 async function correrTodo(p, job, forzar) {
   if (p.estado === "BORRADOR") await ETAPA_IMPL.script(p, job);
@@ -406,6 +418,23 @@ async function api(req, res, url) {
     return ok(res, { lanzado: true, job_id: job.id }, 202);
   }
   if (sub === "cancelar" && m === "POST") { p._cancelar = true; return ok(res, { ok: true }); }
+  if (sub === "guion" && s[4] === "memoria" && m === "GET") {
+    const version = Number(new URL(req.url, "http://x").searchParams.get("version")) || p.guion.version_aprobada || p.guion.versiones.at(-1)?.version;
+    const v = p.guion.versiones.find((x) => x.version === version);
+    if (!v) throw new HttpError(404, "NOT_FOUND", "versión del guion");
+    return ok(res, { version: v.version, memoria: v.continuity ? { ...v.continuity, memory_schema: 2 } : null, obsoleta: !v.continuity || v.continuity.meta.text_sha256 !== sha(v.texto) });
+  }
+  if (sub === "guion" && s[4] === "memoria" && m === "POST") {
+    const c = await cuerpo(req);
+    const version = c.version || p.guion.version_aprobada || p.guion.versiones.at(-1)?.version;
+    const v = p.guion.versiones.find((x) => x.version === version);
+    if (!v) throw new HttpError(404, "NOT_FOUND", "versión del guion");
+    const job = lanzar(p, "script", async (j) => {
+      await ciclo(p, j, "script", 1, () => "extrayendo la memoria del guion", null, 600);
+      v.continuity = continuidadMock(v.texto);
+    }, { esperaEstado: false });
+    return ok(res, { lanzado: true, job_id: job.id }, 202);
+  }
   if (sub === "guion" && s[4] === "aprobar" && m === "POST") { const c = await cuerpo(req); aprobar(p, c.version); return ok(res, { estado: p.estado }); }
   if (sub === "reabrir" && m === "POST") {
     const c = await cuerpo(req); const destino = { script: "GUION_GENERADO", segment: "GUION_APROBADO", voice: "SEGMENTADO", scenes: "AUDIO_LISTO" }[c.desde];

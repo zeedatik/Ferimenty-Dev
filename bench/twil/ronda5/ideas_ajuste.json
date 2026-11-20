@@ -1,0 +1,18 @@
+[
+ {
+  "id": "a1_tren",
+  "set": "ajuste",
+  "difficulty": "media",
+  "tone": "fantasia",
+  "seconds": 60,
+  "idea": "Un niño llamado Mateo encuentra en una estación vacía un tren de juguete que, al darle cuerda, abre un andén donde el tiempo corre al revés. Cruza para recuperar la tarde en que perdió a su perro, y descubre que regresar significa olvidar lo que aprendió desde entonces. Elige cuánto quiere recordar."
+ },
+ {
+  "id": "a2_juicio",
+  "set": "ajuste",
+  "difficulty": "dificil",
+  "tone": "drama",
+  "seconds": 60,
+  "idea": "Una abogada novata debe defender a un vecino que confiesa un robo que no cometió para proteger a su hija. Ella encuentra la prueba que lo libera, pero esa prueba incrimina a la hija. Tiene que decidir qué presenta ante el juez."
+ }
+]

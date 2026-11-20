@@ -4,85 +4,22 @@
 
 use crate::core::{Ctx, Inner};
 use crate::segmenter::SegmentProposal;
-use ferimenty_domain::logic::catalog;
 use ferimenty_domain::logic::llm_text::{clean_script_text, extract_json, strip_sound_annotations};
 use ferimenty_domain::logic::timeline::{count_words, estimate_duration_seg};
 use ferimenty_domain::logic::validate::validate_segmentation;
 use ferimenty_domain::{
-    Beat, BeatId, BeatType, CancelToken, CastAnchor, Character, CriticFeedback, Emotion,
-    FerimentyError, MIN_SHOT_SECONDS, Phase, Project, Stage, StoryMemory, VisualSplit,
+    Beat, BeatId, BeatType, CancelToken, CastAnchor, Character, Emotion, FerimentyError,
+    MIN_SHOT_SECONDS, Phase, Project, Stage, VisualSplit,
 };
-use ferimenty_playbook::{AssetCatalog, StyleTokens, asset_str};
+use ferimenty_playbook::{AssetCatalog, asset_str};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmRole, Thinking};
 use serde_json::json;
-use std::collections::BTreeSet;
 
 /// Texto del prompt de sistema embebido (`assets/prompts/<name>.md`).
 pub(crate) fn system_prompt(name: &str) -> String {
     asset_str(&format!("prompts/{name}.md"))
         .unwrap_or_default()
         .to_string()
-}
-
-pub(crate) fn writer_user(p: &Project) -> String {
-    let mut s = format!(
-        "IDEA: {}\nduracion_objetivo: {}\n",
-        p.prompt_inicial.trim(),
-        p.duracion_objetivo_seg.round() as u32
-    );
-    let tones = catalog::tones_description(&p.ajustes.tonos_guion);
-    if !tones.is_empty() {
-        s.push_str(&format!("tono: {tones}\n"));
-    }
-    let cons = catalog::combined_constraints(&p.ajustes);
-    if !cons.is_empty() {
-        s.push_str(&format!("restricciones: {cons}\n"));
-    }
-    let catalog = AssetCatalog::embedded();
-    let style = &p.ajustes.estilo;
-    let palette = StyleTokens::load(&style.preset, style.acento.as_deref())
-        .map(|tokens| tokens.colors.into_keys().collect::<Vec<_>>())
-        .unwrap_or_default();
-    s.push_str(&format!(
-        "idioma: {}\nCATÁLOGO PARA MEMORIA: {}\n",
-        p.ajustes.idioma,
-        json!({
-            "preset":style.preset, "palette":palette,
-            "symbols":catalog.cast.keys().collect::<Vec<_>>(),
-            "accessories":catalog.props.keys().collect::<Vec<_>>(),
-        })
-    ));
-    s
-}
-
-pub(crate) fn rewrite_user(p: &Project, prev: &str, fb: &CriticFeedback) -> String {
-    let mut prompt = format!(
-        "{}\nGUION ANTERIOR:\n{prev}\n\nFEEDBACK DEL CRÍTICO (score {}):\n{}\n",
-        writer_user(p),
-        fb.score,
-        fb.comentarios
-    );
-    if let Some(memory) = p
-        .guion
-        .versiones
-        .last()
-        .and_then(|version| version.story_memory.as_ref())
-    {
-        prompt.push_str(&format!(
-            "MEMORIA DEL BORRADOR ANTERIOR (actualízala para esta versión): {}\n",
-            json!(memory)
-        ));
-    }
-    prompt.push_str("Entrega el guion nuevo completo y su memoria actualizada.");
-    prompt
-}
-
-pub(crate) fn critic_user(p: &Project, text: &str) -> String {
-    format!(
-        "IDEA ORIGINAL: {}\nduracion_objetivo: {}\n\nGUION A EVALUAR:\n{text}",
-        p.prompt_inicial.trim(),
-        p.duracion_objetivo_seg.round() as u32
-    )
 }
 
 pub(crate) fn segmenter_user(p: &Project, script: &str) -> String {
@@ -116,99 +53,22 @@ pub(crate) fn segmenter_user(p: &Project, script: &str) -> String {
 }
 
 pub(crate) fn parse_script(content: &str) -> Result<String, String> {
-    let t = clean_script_text(content);
+    let mut t = clean_script_text(content);
+    // Compatibilidad: un modelo que aún responde {"text": "..."} entrega el guion en `text`.
+    if t.starts_with('{')
+        && let Ok(serde_json::Value::Object(o)) = serde_json::from_str(&t)
+        && let Some(text) = o.get("text").and_then(|v| v.as_str())
+    {
+        t = clean_script_text(text);
+    }
     if count_words(&t) < 20 {
         return Err("el guion es demasiado corto o está vacío (mínimo 20 palabras)".into());
     }
     Ok(t)
 }
 
-pub(crate) struct ScriptDraft {
-    pub text: String,
-    pub memory: Option<StoryMemory>,
-}
-
 fn short_text(value: &str, max: usize) -> bool {
     value.chars().count() <= max && value.chars().any(char::is_alphanumeric)
-}
-
-pub(crate) fn parse_script_draft(
-    content: &str,
-    style: &StyleTokens,
-    allow_plain: bool,
-) -> Result<ScriptDraft, String> {
-    let raw = match extract_json(content, "guionista") {
-        Ok(raw) => raw,
-        Err(_) if allow_plain => {
-            return Ok(ScriptDraft {
-                text: parse_script(content)?,
-                memory: None,
-            });
-        }
-        Err(_) => return Err("devuelve un objeto JSON con text y story_memory".into()),
-    };
-    if raw.as_object().is_none_or(|object| object.len() != 2) {
-        return Err("el guion debe incluir únicamente text y story_memory".into());
-    }
-    let text = raw["text"]
-        .as_str()
-        .ok_or("text debe contener el guion narrado")?;
-    let text = parse_script(text)?;
-    let memory: StoryMemory = serde_json::from_value(raw["story_memory"].clone())
-        .map_err(|_| "story_memory debe incluir setting, cast y style según el formato pedido")?;
-    let setting = &memory.setting;
-    if [&setting.place, &setting.era, &setting.backdrop]
-        .into_iter()
-        .any(|text| !short_text(text, 160))
-    {
-        return Err("setting requiere place, era y backdrop breves y con texto útil".into());
-    }
-    let catalog = AssetCatalog::embedded();
-    let mut names = BTreeSet::new();
-    let mut symbols = BTreeSet::new();
-    if memory.cast.len() > 4
-        || memory.cast.iter().any(|anchor| {
-            !short_text(&anchor.name, 64)
-                || !short_text(&anchor.anchor, 160)
-                || !names.insert(anchor.name.trim().to_lowercase())
-                || !symbols.insert(&anchor.symbol_id)
-                || !catalog.cast.contains_key(&anchor.symbol_id)
-                || anchor.accessories.len() > 3
-                || anchor
-                    .accessories
-                    .iter()
-                    .any(|id| !catalog.props.contains_key(id))
-        })
-    {
-        return Err("cast requiere hasta cuatro nombres y símbolos únicos del catálogo, anchor breve y hasta tres accesorios válidos por personaje".into());
-    }
-    let mut colors = BTreeSet::new();
-    if memory.style.preset != style.id
-        || !(1..=6).contains(&memory.style.palette.len())
-        || memory
-            .style
-            .palette
-            .iter()
-            .any(|token| !style.colors.contains_key(token) || !colors.insert(token))
-    {
-        return Err("style debe conservar el preset del proyecto y elegir de uno a seis tokens de paleta distintos del catálogo".into());
-    }
-    Ok(ScriptDraft {
-        text,
-        memory: Some(memory),
-    })
-}
-
-pub(crate) fn parse_critic(content: &str) -> Result<(f32, String), String> {
-    let v = extract_json(content, "crítico").map_err(|e| e.to_string())?;
-    let score = v["score"]
-        .as_f64()
-        .ok_or("falta el campo numérico \"score\"")? as f32;
-    if !(0.0..=10.0).contains(&score) {
-        return Err(format!("score {score} fuera de 0..10"));
-    }
-    let comentarios = v["comentarios"].as_str().unwrap_or("").trim().to_string();
-    Ok((score, comentarios))
 }
 
 macro_rules! parse_enum {

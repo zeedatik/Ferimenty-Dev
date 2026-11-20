@@ -28,6 +28,9 @@ use std::time::Duration;
 use stream::{Streamed, external, or_cancel, trim_reasoning};
 use tokio::sync::Mutex;
 
+/// Techo duro del razonamiento de una llamada (modo alto: 4096).
+const MAX_THINKING_TOKENS: u32 = 4096;
+
 pub struct OllamaBackend {
     cfg: OllamaConfig,
     http: reqwest::Client,
@@ -99,7 +102,9 @@ impl OllamaBackend {
     fn model_for(&self, role: LlmRole) -> &str {
         match role {
             LlmRole::ScriptWriter => &self.cfg.writer_model,
-            LlmRole::Critic | LlmRole::Segmenter => &self.cfg.planner_model,
+            LlmRole::Critic | LlmRole::Segmenter | LlmRole::MemoryExtractor => {
+                &self.cfg.planner_model
+            }
             LlmRole::SceneAuthor | LlmRole::SceneFixer | LlmRole::SceneDirector => {
                 &self.cfg.scene_model
             }
@@ -204,7 +209,9 @@ impl OllamaBackend {
         thinking_model: &str,
         cancel: &CancelToken,
     ) -> Result<ChatDetail, FerimentyError> {
-        let budget = budget.min(self.cfg.thinking_budget_tokens);
+        // La política de esfuerzo de la app decide el tope (medio: el del perfil; alto: 4096); aquí solo
+        // queda el techo duro que cabe en el contexto de 8192.
+        let budget = budget.min(MAX_THINKING_TOKENS.max(self.cfg.thinking_budget_tokens));
         let first = self
             .run(
                 &Call {

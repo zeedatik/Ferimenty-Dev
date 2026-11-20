@@ -1,16 +1,45 @@
-//! La API normal de proyectos alcanza el adaptador Ollama con el presupuesto del perfil.
+//! El esfuerzo del guion alcanza el adaptador Ollama con modelos y topes por rol (contrato v8):
+//! medio = escritor thinking con el tope del perfil y crítico y extractor instruct; alto = escritor
+//! thinking 4096, crítico thinking 1024 y extractor instruct; bajo = todo instruct.
 
 use ferimenty::{build, load_profile};
-use ferimenty_domain::{EventKind, JobStatus, ScriptMode, Stage};
-use ferimenty_ports::{CreateProject, EventQuery, PipelineService, ProjectService};
+use ferimenty_domain::{EventKind, JobStatus, ScriptEffort, Stage};
+use ferimenty_ports::{
+    ChatRequest, CreateProject, EventQuery, LlmRole, PipelineService, ProjectService, Thinking,
+};
+use ferimenty_testkit::FakeLlm;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use wiremock::matchers::{body_partial_json, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 const THINKING_MODEL: &str = "thinking-mock";
+const INSTRUCT_MODEL: &str = "qwen3:4b-instruct-2507-q4_K_M";
 const REASONING: &str = "MARCADOR_INTERNO_DE_RAZONAMIENTO";
-const SCRIPT: &str = "Una brújula guarda los recuerdos de una viajera. Al seguir su aguja encuentra una foto que creía perdida y puede regresar a casa.";
+
+fn fake(role: LlmRole, user: &str) -> String {
+    FakeLlm::valid_content(&ChatRequest {
+        role,
+        system: String::new(),
+        user: user.into(),
+        json_schema: None,
+        temperature: 0.0,
+        max_tokens: 100,
+        thinking: Thinking::Off,
+        stream_to: None,
+    })
+}
+
+fn story() -> String {
+    fake(
+        LlmRole::ScriptWriter,
+        "IDEA: x\npalabras: 69-93 (objetivo 81)",
+    )
+}
+
+fn critic_json() -> String {
+    json!({"criterios":{"gancho":2,"protagonista":2,"conflicto_apuestas":2,"arco":2,"cierre":2,"desarrollo":2,"ritmo_claridad":2},"comentarios":"Sólido."}).to_string()
+}
 
 fn ndjson(rows: &[Value]) -> ResponseTemplate {
     let body = rows
@@ -22,82 +51,133 @@ fn ndjson(rows: &[Value]) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_raw(body, "application/x-ndjson")
 }
 
-#[tokio::test]
-async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
-    let mock = MockServer::start().await;
-    let attempts = AtomicUsize::new(0);
+fn role_of(body: &Value) -> &'static str {
+    let system = body["messages"][0]["content"]
+        .as_str()
+        .or_else(|| body["prompt"].as_str())
+        .unwrap_or("");
+    if system.contains("guionista") {
+        "writer"
+    } else if system.contains("crítico") {
+        "critic"
+    } else if system.contains("analista de continuidad") {
+        "extractor"
+    } else {
+        "other"
+    }
+}
+
+/// Responde por rol. El escritor del modelo thinking razona y responde en el mismo flujo (termina
+/// antes del tope), salvo que `cut_writer` sea `true`: entonces solo razona y obliga al completado
+/// con `/api/generate` (budget forcing).
+async fn mount_ollama(mock: &MockServer, cut_writer: bool) {
+    let generate_calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let counter = generate_calls.clone();
     Mock::given(method("POST"))
         .and(path("/api/chat"))
-        .and(body_partial_json(json!({
-            "model":THINKING_MODEL, "think":true,"options":{"num_predict":4098}
-        })))
-        .respond_with(ndjson(&[
-            json!({"message":{"thinking":REASONING},"done":false}),
-            json!({"message":{"thinking":" Una segunda idea."},"done":false}),
-            json!({"message":{"thinking":" Una tercera idea."},"done":false}),
-        ]))
-        .expect(2)
-        .mount(&mock)
+        .respond_with(move |request: &Request| {
+            let body: Value = request.body_json().unwrap();
+            let role = role_of(&body);
+            let content = match role {
+                "writer" if cut_writer => {
+                    return ndjson(&[
+                        json!({"message":{"thinking":REASONING},"done":false}),
+                        json!({"message":{"thinking":" Segunda idea."},"done":false}),
+                        json!({"message":{"thinking":" Tercera idea."},"done":false}),
+                    ]);
+                }
+                "writer" => story(),
+                "critic" => critic_json(),
+                "extractor" => fake(LlmRole::MemoryExtractor, &story()),
+                _ => "{}".into(),
+            };
+            let mut rows = Vec::new();
+            if body["think"] == true {
+                rows.push(json!({"message":{"thinking":REASONING},"done":false}));
+            }
+            rows.push(json!({"message":{"content":content},"done":false}));
+            rows.push(json!({"done":true,"done_reason":"stop","eval_count":27}));
+            ndjson(&rows)
+        })
+        .mount(mock)
         .await;
     Mock::given(method("POST"))
         .and(path("/api/generate"))
-        .and(body_partial_json(json!({
-            "model":THINKING_MODEL, "raw":true,"options":{"num_predict":4096}
-        })))
-        .respond_with(move |_: &wiremock::Request| {
-            let content = if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
-                SCRIPT.into()
-            } else {
-                json!({
-                    "text":SCRIPT,
-                    "story_memory": {
-                        "setting":{"place":"Camino del pueblo","era":"Actual","backdrop":"Sendero y casa"},
-                        "cast":[{"name":"Viajera","symbol_id":"cuerpo","anchor":"Sostiene la brújula","accessories":[]}],
-                        "style":{"preset":"simple-eficaz","palette":["blanco","marino"]}
-                    }
-                }).to_string()
-            };
+        .respond_with(move |request: &Request| {
+            let body: Value = request.body_json().unwrap();
+            if body["keep_alive"] == 0 {
+                return ResponseTemplate::new(200).set_body_json(json!({"done":true}));
+            }
+            counter.fetch_add(1, Ordering::SeqCst);
             ndjson(&[
-                json!({"response":content,"done":false}),
+                json!({"response":story(),"done":false}),
                 json!({"done":true,"done_reason":"stop","eval_count":27}),
             ])
         })
-        .expect(2)
-        .mount(&mock)
-        .await;
-    Mock::given(method("POST")).and(path("/api/chat"))
-        .and(body_partial_json(json!({
-            "model":THINKING_MODEL, "think":true,"options":{"num_predict":514}
-        })))
-        .respond_with(ndjson(&[
-            json!({"message":{"content":"{\"score\":9.1,\"comentarios\":\"El gancho funciona.\"}"},"done":false}),
-            json!({"done":true,"done_reason":"stop","eval_count":14}),
-        ]))
-        .expect(1)
-        .mount(&mock).await;
-    Mock::given(method("POST"))
-        .and(path("/api/generate"))
-        .and(body_partial_json(json!({"keep_alive":0})))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"done":true})))
-        .mount(&mock)
+        .mount(mock)
         .await;
     Mock::given(method("GET"))
         .and(path("/api/ps"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"models":[]})))
-        .mount(&mock)
+        .mount(mock)
         .await;
+}
 
+struct Seen {
+    model: String,
+    role: &'static str,
+    think: bool,
+    raw: bool,
+    num_predict: u64,
+}
+
+async fn seen(mock: &MockServer) -> Vec<Seen> {
+    mock.received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter_map(|r| {
+            let body: Value = r.body_json().ok()?;
+            if body["keep_alive"] == 0 || body["model"].is_null() {
+                return None;
+            }
+            Some(Seen {
+                model: body["model"].as_str()?.to_string(),
+                role: role_of(&body),
+                think: body["think"] == true,
+                raw: body["raw"] == true,
+                num_predict: body["options"]["num_predict"].as_u64().unwrap_or(0),
+            })
+        })
+        .collect()
+}
+
+async fn run_effort(
+    effort: ScriptEffort,
+    thinking_budget: Option<u32>,
+    cut_writer: bool,
+) -> (
+    MockServer,
+    ferimenty_domain::Project,
+    ferimenty_domain::Job,
+    Vec<String>,
+) {
+    let mock = MockServer::start().await;
+    mount_ollama(&mock, cut_writer).await;
     let data = tempfile::tempdir().unwrap();
     let mut profile = load_profile("fake").unwrap();
     profile.llm.adapter = "ollama".into();
     profile.llm.base_url = Some(mock.uri());
-    profile.llm.thinking_model = Some(THINKING_MODEL.into());
-    profile.llm.thinking_budget_tokens = Some(2);
+    if let Some(budget) = thinking_budget {
+        profile.llm.thinking_model = Some(THINKING_MODEL.into());
+        profile.llm.thinking_budget_tokens = Some(budget);
+    }
     let built = build(&profile, Some(data.path())).unwrap();
     let mut create: CreateProject = serde_json::from_value(json!({
-        "nombre":"Modo razonado", "prompt_inicial":"Una brújula de recuerdos", "duracion_objetivo_seg":30
-    })).unwrap();
-    create.ajustes.modo_guion = ScriptMode::Thinking;
+        "nombre":"Esfuerzo", "prompt_inicial":"Una guardiana y un faro", "duracion_objetivo_seg":30
+    }))
+    .unwrap();
+    create.ajustes.esfuerzo = Some(effort);
     let project_id = built.app.create(create).await.unwrap().id;
     let job_id = built
         .app
@@ -105,67 +185,105 @@ async fn project_thinking_reaches_ollama_without_publishing_reasoning() {
         .await
         .unwrap();
     let job = built.app.wait_job(&job_id).await.unwrap();
-    assert_eq!(job.status, JobStatus::Succeeded, "{:?}", job.error);
-
     let project = built.app.get(&project_id).await.unwrap();
-    assert_eq!(project.ajustes.modo_guion, ScriptMode::Thinking);
-    assert_eq!(project.guion.versiones.len(), 1);
-    assert_eq!(project.guion.versiones[0].texto, SCRIPT);
-    let memory = project.guion.versiones[0].story_memory.as_ref().unwrap();
-    assert_eq!(memory.setting.place, "Camino del pueblo");
-    assert_eq!(memory.cast[0].symbol_id, "cuerpo");
     let events = EventQuery::since(&built.app, &project_id, 0).await.unwrap();
-    assert!(events.iter().any(|event| matches!(
-        &event.kind, EventKind::Warning {code, ..} if code == "thinking_budget_reached"
-    )));
-    assert!(
-        !serde_json::to_string(&(project, job, events))
-            .unwrap()
-            .contains(REASONING)
-    );
-    let requests = mock.received_requests().await.unwrap();
-    assert!(requests.iter().any(|request| {
-        let body: Value = request.body_json().unwrap();
-        body["messages"].as_array().is_some_and(|messages| {
-            messages.iter().any(|message| {
-                message["role"] == "user"
-                    && message["content"].as_str().is_some_and(|content| {
-                        content.contains("devuelve un objeto JSON con text y story_memory")
-                    })
-            })
+    let warnings: Vec<String> = events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            EventKind::Warning { code, .. } => Some(code.clone()),
+            _ => None,
         })
-    }));
-    assert!(requests.iter().any(|request| {
-        let body: Value = request.body_json().unwrap();
-        body["raw"] == true
-            && body["model"] == THINKING_MODEL
-            && body["prompt"]
-                .as_str()
-                .is_some_and(|prompt| prompt.contains(REASONING))
-    }));
+        .collect();
+    assert!(
+        !serde_json::to_string(&(&project, &job, &events))
+            .unwrap()
+            .contains(REASONING),
+        "el razonamiento bruto no se publica"
+    );
+    (mock, project, job, warnings)
 }
 
 #[tokio::test]
-async fn project_thinking_without_a_model_fails_before_requesting_inference() {
-    let mock = MockServer::start().await;
-    let data = tempfile::tempdir().unwrap();
-    let mut profile = load_profile("fake").unwrap();
-    profile.llm.adapter = "ollama".into();
-    profile.llm.base_url = Some(mock.uri());
-    let built = build(&profile, Some(data.path())).unwrap();
-    let mut create: CreateProject = serde_json::from_value(json!({
-        "nombre":"Con razonamiento", "prompt_inicial":"Una brújula", "duracion_objetivo_seg":30
-    }))
-    .unwrap();
-    create.ajustes.modo_guion = ScriptMode::Thinking;
-    let project_id = built.app.create(create).await.unwrap().id;
-    let job_id = built
-        .app
-        .run_stage(&project_id, Stage::Script)
-        .await
-        .unwrap();
-    let job = built.app.wait_job(&job_id).await.unwrap();
-    assert_eq!(job.status, JobStatus::Failed);
-    assert_eq!(job.error.unwrap().code, "TOOL_MISSING");
-    assert!(mock.received_requests().await.unwrap().is_empty());
+async fn low_effort_uses_the_instruct_model_for_every_role() {
+    let (mock, project, job, _) = run_effort(ScriptEffort::Low, None, false).await;
+    assert_eq!(job.status, JobStatus::Succeeded, "{:?}", job.error);
+    let calls = seen(&mock).await;
+    let roles: Vec<_> = calls.iter().map(|c| c.role).collect();
+    assert_eq!(roles, ["writer", "critic", "extractor"]);
+    assert!(calls.iter().all(|c| c.model == INSTRUCT_MODEL && !c.think));
+    assert_eq!(project.guion.versiones.len(), 1);
+    assert!(project.guion.versiones[0].continuity.is_some());
+    assert_eq!(
+        calls[2].num_predict, 800,
+        "tope de salida del extractor básico"
+    );
+}
+
+#[tokio::test]
+async fn medium_effort_writes_with_thinking_and_judges_and_extracts_with_instruct() {
+    let (mock, project, job, warnings) = run_effort(ScriptEffort::Medium, Some(2), true).await;
+    assert_eq!(job.status, JobStatus::Succeeded, "{:?}", job.error);
+    let calls = seen(&mock).await;
+    let writer: Vec<_> = calls.iter().filter(|c| c.role == "writer").collect();
+    // Razona hasta el tope del perfil (2 + 4096) y completa con el MISMO modelo vía /api/generate.
+    assert_eq!(writer.len(), 2);
+    assert!(
+        writer
+            .iter()
+            .all(|c| c.model == THINKING_MODEL && (c.think || c.raw))
+    );
+    assert_eq!(writer[0].num_predict, 4098);
+    for call in calls.iter().filter(|c| c.role != "writer") {
+        assert_eq!(call.model, INSTRUCT_MODEL, "{}", call.role);
+        assert!(!call.think, "{}", call.role);
+    }
+    assert!(calls.iter().any(|c| c.role == "critic"));
+    assert!(calls.iter().any(|c| c.role == "extractor"));
+    assert!(warnings.contains(&"thinking_budget_reached".to_string()));
+    let version = &project.guion.versiones[0];
+    assert!(version.feedback.as_ref().unwrap().aprobado);
+    assert!(version.continuity.is_some() && version.story_memory.is_some());
+}
+
+#[tokio::test]
+async fn high_effort_thinks_in_writer_and_critic_with_their_caps() {
+    let (mock, project, job, _) = run_effort(ScriptEffort::High, Some(2048), false).await;
+    assert_eq!(job.status, JobStatus::Succeeded, "{:?}", job.error);
+    let calls = seen(&mock).await;
+    let writer = calls.iter().find(|c| c.role == "writer").unwrap();
+    assert!(writer.think && writer.model == THINKING_MODEL);
+    assert_eq!(
+        writer.num_predict,
+        4096 + 4096,
+        "razonamiento 4096 + respuesta"
+    );
+    let critic = calls.iter().find(|c| c.role == "critic").unwrap();
+    assert!(critic.think && critic.model == THINKING_MODEL);
+    assert_eq!(
+        critic.num_predict,
+        1024 + 600,
+        "razonamiento 1024 + respuesta"
+    );
+    let extractor = calls.iter().find(|c| c.role == "extractor").unwrap();
+    assert!(!extractor.think && extractor.model == INSTRUCT_MODEL);
+    assert_eq!(extractor.num_predict, 2000);
+    assert_eq!(
+        project.guion.versiones[0]
+            .continuity
+            .as_ref()
+            .unwrap()
+            .meta
+            .depth,
+        ferimenty_domain::MemoryDepth::Profunda
+    );
+}
+
+#[tokio::test]
+async fn medium_and_high_without_a_thinking_model_fail_before_any_inference() {
+    for effort in [ScriptEffort::Medium, ScriptEffort::High] {
+        let (mock, _, job, _) = run_effort(effort, None, false).await;
+        assert_eq!(job.status, JobStatus::Failed);
+        assert_eq!(job.error.unwrap().code, "TOOL_MISSING");
+        assert!(mock.received_requests().await.unwrap().is_empty());
+    }
 }
