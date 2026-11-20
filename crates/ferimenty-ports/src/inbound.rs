@@ -49,6 +49,13 @@ pub trait PipelineService: Send + Sync {
         id: &ProjectId,
         version: u32,
     ) -> Result<PipelineState, FerimentyError>;
+    /// Vuelve a extraer la memoria enriquecida del guion (versión dada, la aprobada o la última) sin
+    /// modificar el texto (contrato v8). Es un job de la etapa `script`.
+    async fn refresh_memory(
+        &self,
+        id: &ProjectId,
+        version: Option<u32>,
+    ) -> Result<JobId, FerimentyError>;
     async fn reopen_from(
         &self,
         id: &ProjectId,

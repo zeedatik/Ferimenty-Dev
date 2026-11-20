@@ -117,6 +117,7 @@ fn dto_roundtrip() {
         version: "0.1.0".into(),
         adapters: [("llm".to_string(), "fake".to_string())].into(),
         tools: [("ffmpeg".to_string(), true)].into(),
+        esfuerzos_disponibles: vec![ferimenty_domain::ScriptEffort::Low],
     });
     rt(&LlmRole::SceneFixer);
     rt(&Thinking::Budget { max_tokens: 2048 });
