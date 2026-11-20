@@ -1,6 +1,6 @@
 # Política de Reembolsos, Cancelación, Renovación y Bajas de Ferimenty
 
-> **BORRADOR. NO ES ASESORÍA LEGAL.** Debe revisarlo un abogado con práctica en consumo y comercio electrónico en México, EE. UU., la UE/Reino Unido y los países de LATAM donde se venda **antes de publicarse** ([J]). Los textos entre `[POR COMPLETAR]` son datos o decisiones que faltan. Fundamento, cifras y fuentes: `docs/22-politica-reembolsos-y-piratería-análisis.md`. Contexto técnico: `docs/18` (suscripción, licencias y tickets) y `docs/19`. Los plazos de aceptación y registro siguen `docs/05` §3.20-3.21.
+> **BORRADOR. NO ES ASESORÍA LEGAL.** Debe revisarlo un abogado con práctica en consumo y comercio electrónico en México, EE. UU., la UE/Reino Unido y los países de LATAM donde se venda **antes de publicarse** ([J]). Los textos entre `[POR COMPLETAR]` son datos o decisiones que faltan. Fundamento, cifras y fuentes: `docs/22-politica-reembolsos-y-piratería-análisis.md`. Contexto técnico: `docs/18` (suscripción, licencias y tickets; ejecución en su §10.9), `docs/19` y `docs/21` (pagos y fiscal). Los plazos de aceptación y registro siguen `docs/05` §3.20-3.21.
 
 **Versión:** [POR COMPLETAR: p. ej. 2026-11-borrador] · **Última actualización:** [POR COMPLETAR]
 **Titular:** [POR COMPLETAR: razón social, domicilio, país, identificación fiscal] · **Contacto de pagos y reembolsos:** [POR COMPLETAR: correo]
@@ -8,7 +8,7 @@
 ## 1. Resumen en lenguaje sencillo
 
 - Ferimenty tiene un **plan gratis** (4 videos al día, sin tarjeta): úsalo para probar antes de pagar.
-- **Premium** cuesta **USD 1.99 al mes o USD 14.99 al año** [POR COMPLETAR: confirmar precios, impuestos y moneda de cobro]. Se **renueva solo** hasta que canceles.
+- **Premium** cuesta **USD 1.99 al mes o USD 14.99 al año**; con tarjeta mexicana, **MXN 35 al mes o MXN 269 al año** [POR COMPLETAR: confirmar precios, impuestos y moneda de cobro]. Se **renueva solo** hasta que canceles.
 - Te avisamos **antes** de cada cobro y puedes **cancelar en un clic** desde tu cuenta; conservas Premium hasta el final del período pagado.
 - **Garantía de 7 días:** si es tu **primer cobro**, puedes pedir el reembolso completo en los primeros 7 días, **sin explicar el motivo**.
 - Después de esa ventana, **no reembolsamos por "no me gustó" o "no era lo que esperaba"** (cancelas y no se te vuelve a cobrar), salvo lo que la ley te garantice y los casos de las secciones 6 y 7.
@@ -25,11 +25,12 @@
 
 3.1. **Qué se cobra.** Antes de pagar verás, de forma clara y destacada: el plan, el **precio**, la **moneda**, los impuestos si aplican, la **periodicidad** (mensual o anual), la **fecha del primer cobro y de los siguientes**, que **se renueva automáticamente** hasta que canceles y cómo cancelar.
 3.2. **Autorización expresa.** El cobro recurrente solo comienza si marcas la casilla específica de **renovación automática** (separada de los Términos) y confirmas el pago. Guardamos esa aceptación (sección 11).
-3.3. **Aviso antes de cobrar.** Te enviamos un correo y un aviso en la aplicación **antes de cada renovación**: **[7] días antes** en planes mensuales y **[30] días antes** en planes anuales (nunca menos de **5 días naturales**) [POR COMPLETAR: confirmar]. Indica plan, **monto, fecha de cobro** y el enlace para cancelar sin penalización. No contiene enlaces de inicio de sesión (ver Términos 14.6).
+3.3. **Aviso antes de cobrar.** Te enviamos nosotros mismos un correo (no solo el recordatorio de la pasarela de pagos) y un aviso en la aplicación **antes de cada renovación**: **[7] días antes** en planes mensuales y **[30] días antes** en planes anuales (nunca menos de **5 días naturales**) [POR COMPLETAR: confirmar]. Indica plan, **monto, fecha de cobro** y el enlace para cancelar sin penalización. No contiene enlaces de inicio de sesión (ver Términos 14.6).
 3.4. **Cambio de precio.** Si subimos el precio, te avisamos con al menos **[30] días** de anticipación y se aplica a tu **siguiente renovación**; puedes cancelar antes sin penalización. No cobramos un precio nuevo sin ese aviso.
 3.5. **Pagos fallidos.** Si un cobro falla, reintentamos y te avisamos; mantienes Premium **hasta 3 días** y luego vuelves al plan gratis (doc 18 §10.6). No generamos deuda ni cargos por mora.
 3.6. **Descriptor.** El cargo aparecerá como **[POR COMPLETAR: descriptor, p. ej. FERIMENTY.APP]**. Si no lo reconoces, escríbenos antes de disputarlo con tu banco (sección 9).
 3.7. **Impuestos y facturas.** [POR COMPLETAR: IVA/impuestos, factura o recibo, CFDI en México].
+3.8. **Quién procesa el pago.** Los cobros los procesa **Stripe** [y PayPal, si se activa; POR COMPLETAR: confirmar]. Ferimenty no guarda los datos completos de tu tarjeta. Los reembolsos se hacen por el mismo medio y proveedor con que pagaste.
 
 ## 4. Cancelar (un clic, sin penalización)
 
@@ -56,12 +57,12 @@
 
 5.5. **UE/Reino Unido.** Tienes **14 días** para desistir. Si pediste que Premium **empiece de inmediato** (casilla de ejecución inmediata), en el desistimiento descontaremos, solo si la ley lo permite, un importe **proporcional** a lo usado hasta ese momento [POR COMPLETAR: [J] confirmar; la propuesta es no descontar nada por montos tan bajos]. Si no recibiste la información precontractual exigida, el plazo puede ser mayor y se aplica la ley.
 5.6. **Ejecución inmediata y renuncia.** Al contratar puedes pedir acceso inmediato. **Donde la ley lo permita**, usar el servicio Premium puede acortar o extinguir tu derecho de desistimiento; **donde la ley no lo permita o no lo reconozca** (por ejemplo, derechos irrenunciables), **esta cláusula no se aplica** y prevalece la ley y la garantía de 7 días.
-5.7. **Renovación anual olvidada.** Si tu plan **anual se renovó** y **no usaste funciones Premium** desde la renovación, puedes pedir el reembolso completo dentro de los **7 días** siguientes al cobro [POR COMPLETAR: definir "uso Premium" = al menos 1 video con esfuerzo `high` o sin tope diario; ver doc 22].
+5.7. **Renovación anual olvidada.** Si tu plan **anual se renovó** y **no usaste funciones Premium** desde la renovación, puedes pedir el reembolso completo dentro de los **7 días** siguientes al cobro [POR COMPLETAR: definir "uso Premium"; propuesta: haber generado videos por encima de los topes del plan gratis (más de 4 al día) o con esfuerzo `high` desde la renovación, según el registro del servidor; los recibos de uso sin conexión se cuentan al reconectar; ver doc 22].
 
 ## 6. Cuándo no hay reembolso (y qué pasa en cambio)
 
 6.1. Pasada la ventana de la sección 5, **no reembolsamos** por razones de gusto o expectativas ("no me gustó", "no era lo que esperaba", "ya no lo uso", "no cancelé a tiempo"), **sin perjuicio de la sección 7 y de la ley**. **Puedes cancelar y no se te volverá a cobrar.** Ya conociste el servicio con el plan gratis.
-6.2. **Reembolso discrecional (plan anual, días 8 a 30).** Por excepción y **sin que sea un derecho**, podemos reembolsar la parte **proporcional no usada** del plan anual, **menos** la comisión real no recuperable de la pasarela (hoy, del orden de **[7] %** del cobro anual) [POR COMPLETAR]. Es una decisión caso por caso, **una sola vez**, y no sienta precedente.
+6.2. **Reembolso discrecional (plan anual, días 8 a 30).** Por excepción y **sin que sea un derecho**, podemos reembolsar la parte **proporcional no usada** del plan anual, **menos** la comisión real no recuperable de la pasarela (hoy, del orden de **[7] %** del cobro anual; fórmula: precio × días no usados / 365, menos el [7] % del precio; p. ej., a los 15 días de un anual de USD 14.99 serían ≈ USD 13.32) [POR COMPLETAR: cifras sin verificar]. Es una decisión caso por caso, **una sola vez**, y no sienta precedente.
 6.3. Los **días gratuitos, pases y cupones de referidos** no tienen valor en dinero y no se reembolsan ni se canjean.
 6.4. **Cambio de plan:** de mensual a anual se cobra el anual desde la siguiente renovación; no hay prorrateo salvo que lo indiquemos en pantalla [POR COMPLETAR].
 
@@ -93,7 +94,7 @@ Escribe a **[POR COMPLETAR]** o usa el botón de la sección 5.2 con: correo de 
 ### 10.1 Conductas que consideramos piratería o fraude de licencia
 
 a) **Manipular, parchear o descompilar** el binario, la licencia, el almacén de claves o los avisos, o **eludir** la verificación de licencia, tickets, cuotas, la integridad o las listas de revocación.
-b) **Compartir, prestar, vender, alquilar o revender** licencias, cuentas, códigos o `install_id`, o **superar los dispositivos permitidos** (2 en gratis, 3 en premium) de forma sistemática.
+b) **Compartir, prestar, vender, alquilar o revender** licencias, cuentas, códigos o `install_id`, o **superar los dispositivos permitidos** de forma sistemática (Premium: hasta 3 dispositivos; en el plan gratis cada instalación es un derecho independiente, así que **no** es infracción usar Ferimenty en dos equipos tuyos, cada uno con su propio plan gratis).
 c) **Forjar, copiar, repetir o falsificar** tickets, licencias, códigos, respuestas del servidor o el reloj.
 d) **Abusar de referidos**: cuentas falsas o automatizadas, canjes propios, tarjetas o dispositivos propios para cobrar recompensas.
 e) **Extraer, copiar o redistribuir** activos protegidos del producto (paquete cifrado, claves, prompts internos, voces incluidas) o datos de otros.
@@ -142,7 +143,7 @@ Siempre que sea posible te enviamos por correo: **la conducta** (por código y d
 ### 10.7 Cómo se ejecuta técnicamente (informativo)
 
 10.7.1. Publicamos una **lista de revocación firmada** que la aplicación descarga con cada renovación de licencia y de tickets. Revocar detiene la emisión de tickets y la entrega de llaves de contenido protegido (doc 18 §9.11).
-10.7.2. La licencia es un **lease** que se renueva periódicamente [POR COMPLETAR: duración del lease; hoy el doc 18 define 48 h más 72 h de gracia y el encargo del dueño plantea hasta 35 días]. Una **revocación llega al equipo cuando este se conecta**; **sin conexión, el lease puede mantener la interfaz Premium hasta que venza**, pero **no se pueden generar videos que requieran ticket**. Por eso **nuestra decisión de baja es efectiva desde la fecha que te comunicamos**, aunque el equipo tarde en enterarse.
+10.7.2. La licencia se renueva sola cuando hay conexión. En el plan gratis dura **48 horas** y en Premium es un **lease de hasta 35 días** (el período de suscripción más 3 días de gracia, con ese tope) [POR COMPLETAR: confirmar los plazos finales]. Con Premium puedes **generar sin conexión mientras el lease esté vigente**, y desde **4 días antes** del vencimiento la aplicación te pide conectarte. Una **revocación llega al equipo cuando este se conecta**; hasta entonces el lease puede mantener las funciones Premium, como máximo hasta su vencimiento. Por eso **nuestra decisión de baja o de reembolso rige desde la fecha que te comunicamos**, aunque el equipo tarde en enterarse. En cuentas con avisos o disputas el lease puede ser más corto [POR COMPLETAR: p. ej. 7 días].
 10.7.3. **Tus datos no se secuestran:** una revocación nunca cifra ni borra tus proyectos; puedes abrirlos, exportarlos y descargarlos (doc 19 RE-20). Puedes **borrar tu voz y cerrar tu cuenta** en cualquier momento.
 
 ### 10.8 Datos que conservamos para evitar la reincidencia
@@ -161,7 +162,7 @@ Siempre que sea posible te enviamos por correo: **la conducta** (por código y d
 ## 11. Aceptación y registro
 
 11.1. Antes de pagar Premium se te muestran **casillas separadas** para: Términos y Condiciones, Contrato y Licencia de Uso, Política de Uso Aceptable, **esta política**, confirmación de lectura de la Política de Privacidad y **la renovación automática con precio y periodicidad**, y, si procede, la **ejecución inmediata**. El plan gratis anónimo se acepta en el primer arranque, ligado a tu `install_id`.
-11.2. Guardamos por cada documento: **fecha y hora UTC, versión, huella SHA-256 del texto exacto, idioma** y la acción. **No guardamos tu IP.** Puedes descargar la constancia desde "Cuenta".
+11.2. Guardamos por cada documento: **fecha y hora UTC, versión, huella SHA-256 del texto exacto, idioma** y la acción; para la renovación automática, además, **el plan, el monto, la moneda, la periodicidad y la fecha del primer cobro** que viste. **No guardamos tu IP.** Puedes descargar la constancia desde "Cuenta".
 11.3. Los cambios a esta política siguen el procedimiento de los Términos (sección 14): los que te perjudiquen (precio, plazos de reembolso, causales de baja) son **sustanciales** y requieren aviso previo y nueva aceptación.
 
 ## 12. Reclamos y ley aplicable

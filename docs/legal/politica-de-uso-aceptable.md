@@ -52,7 +52,14 @@ Solo personas de **18 años o más** (o la mayoría de edad de su país, si es m
 - Automatizar el registro o el uso para eludir cuotas, crear cuentas masivas o saturar el Servicio.
 - Extraer, copiar o ingeniería inversa de modelos, prompts internos o voces de otros.
 - Usar el Servicio para entrenar otros modelos o para construir un servicio competidor.
-- Revender o compartir tu cuenta.
+- Revender, compartir, prestar o alquilar tu cuenta, licencia o códigos.
+- **Manipular o parchear** el programa, la licencia o su almacén; **forjar o repetir** licencias, tickets, códigos o respuestas del servidor; alterar el reloj para evadir cuotas.
+- **Extraer o redistribuir** los activos protegidos del programa (paquete cifrado, claves, prompts internos).
+- **Evadir cuotas con el MCP o con automatización**, o crear instalaciones o cuentas en masa.
+- **Referidos falsos**: cuentas, equipos o tarjetas propios para cobrar recompensas.
+- Fraude de pago: usar tarjetas ajenas o disputas abusivas para obtener Premium sin pagar.
+
+No es infracción reinstalar, cambiar de equipo con las reglas del Servicio ni investigar vulnerabilidades de buena fe y reportarlas a **[POR COMPLETAR: correo de seguridad]**.
 
 ### 2.7 Uso comercial restringido
 
@@ -64,7 +71,7 @@ Consulta la Política de Voz Clonada y Consentimiento. Resumen: solo tu voz o co
 
 ## 4. Qué hacemos si se incumple
 
-Según la gravedad y la reincidencia: rechazar o detener un trabajo, retirar contenido, bloquear (de inmediato ante una denuncia con objetivo identificable), restablecer o borrar una voz y retener los videos hechos con ella, limitar cuotas, suspender o cerrar la cuenta (con bloqueo del correo para nuevos registros en caso de menor de edad o reincidencia), y notificar a autoridades o a afectados cuando la ley lo exija o sea necesario para evitar un daño. Tomamos decisiones de forma proporcionada y puedes pedir que las revisemos (ver Política de Contenido y Moderación).
+Según la gravedad y la reincidencia: rechazar o detener un trabajo, retirar contenido, bloquear (de inmediato ante una denuncia con objetivo identificable), restablecer o borrar una voz y retener los videos hechos con ella, limitar cuotas, suspender o cerrar la cuenta (con bloqueo del correo para nuevos registros en caso de menor de edad o reincidencia), y notificar a autoridades o a afectados cuando la ley lo exija o sea necesario para evitar un daño. Tomamos decisiones de forma proporcionada y puedes pedir que las revisemos (ver Política de Contenido y Moderación). **El fraude o la piratería de licencias** (sección 2.6) no se resuelve aquí sino con la escala de la Política de Reembolsos, Cancelación, Renovación y Bajas (sección 10): aviso, suspensión y baja, con dos señales independientes o evidencia directa, revisión humana y **apelación en [30] días**; una disputa de pago no es piratería, y en una baja conservas acceso a tus proyectos.
 
 ## 5. Cómo reportar un abuso
 
