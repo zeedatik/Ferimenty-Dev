@@ -58,7 +58,7 @@
 | 21 | `migraciones` | Registro de migraciones aplicadas | despliegues | No |
 | 22 | `reportes` | Denuncias de contenido, avisos de derechos de autor (DMCA), casos de menores y abuso de voz | denuncias (pocas) | Mínimo (`usuario_id`; contacto del denunciante solo si pide respuesta, con borrado al cierre) |
 | 23 | `documentos_legales` | Catálogo versionado e inmutable de los textos legales (términos, contrato, uso aceptable, privacidad, voz, cookies, casilla 18+) con su hash | versiones publicadas (pocas) | No |
-| 24 | `aceptaciones` | Evidencia append-only de qué texto exacto (versión + hash) se mostró y aceptó cada usuario, cuándo y por qué acción | usuarios x documentos x cambios | `usuario_id` (sin correo, sin IP) |
+| 24 | `aceptaciones` | Evidencia append-only de qué texto exacto (versión + hash) se mostró y aceptó cada sujeto (usuario o instalación anónima), cuándo y por qué acción | sujetos x documentos x cambios | `sujeto_id` (usuario o `install_id`; sin correo, sin IP) |
 | 25 | `cambios_documentos` | Campaña de un cambio legal: tipo, fecha de entrada en vigor, avisos y conteos | cambios (pocos) | No |
 | 26 | `correos_bloqueados` | HMAC del correo de un menor detectado o de un baneado por reincidencia, para impedir el re-registro (24 meses, TTL) | casos (pocos) | HMAC (identificador indirecto, no reversible sin pepper) |
 | 27 | `huellas_bloqueadas` | SHA-256 de muestras de voz dadas de baja por denuncia que procede, para rechazar la misma muestra (24 meses, TTL) | casos (pocos) | Huella de un archivo (dato derivado de voz, sin audio) |
@@ -724,13 +724,13 @@ Una fila por **documento + versión + idioma**. Es la fuente del texto que se mu
 | Campo | Tipo | Notas |
 |---|---|---|
 | `_id` | string | `<codigo>:<version>:<idioma>` (p. ej. `terminos:2026-11-17.1:es`). |
-| `codigo` | string | `terminos` \| `contrato_licencia` \| `uso_aceptable` \| `contenido_moderacion` \| `privacidad` \| `politica_voz` \| `cookies` \| `mayoria_edad` (texto de la casilla 18+) \| `atestacion_voz` (texto que se acepta en cada subida de voz). |
+| `codigo` | string | `terminos` \| `contrato_licencia` \| `uso_aceptable` \| `contenido_moderacion` \| `privacidad` \| `politica_voz` \| `cookies` \| `mayoria_edad` (texto de la casilla 18+) \| `atestacion_voz` (texto que se acepta en cada subida de voz) \| `reembolsos_bajas` (política de reembolsos, cancelación, renovación y bajas) \| `renovacion_automatica` (autorización de cobro recurrente; el texto es una plantilla con precio, periodicidad y fecha del primer cobro, y la fila de aceptación guarda los valores en `ctx`) \| `ejecucion_inmediata` (inicio inmediato y renuncia al desistimiento donde la ley lo permita). |
 | `version` | string | `AAAA-MM-DD.n` (fecha de publicación y correlativo). La versión del *paquete* (`acuerdo_version`) es la mayor `version` publicada entre los documentos de aceptación obligatoria. |
 | `idioma` | string | `es` \| `en`. Se acepta el texto en el idioma mostrado; cada idioma tiene su propio hash. |
 | `texto_md` | string | Texto íntegro en Markdown restringido, <= 200 KB. |
 | `sha256` | string | SHA-256 (hex) de los bytes UTF-8 de `texto_md` **canonicalizado** (NFC, saltos de línea `\n`, sin espacios finales, sin BOM). Lo calcula la tubería de publicación (CI) y el servidor lo **recalcula** al insertar; si no coincide, rechaza. |
 | `modo` | string | `aceptacion` (casilla o clic) \| `informativo` (se muestra y se registra, sin casilla: p. ej. `cookies` mientras solo haya cookies esenciales). |
-| `obligatorio_en` | array | Momentos en que se exige: `registro`, `reaceptacion`, `voz_subida`. |
+| `obligatorio_en` | array | Momentos en que se exige: `registro`, `reaceptacion`, `voz_subida`, `instalacion` (primer arranque del plan gratis anónimo: `mayoria_edad`, `terminos`, `contrato_licencia`, `uso_aceptable`, `privacidad` informativo) y `pago` (al suscribirse a Premium: `terminos`, `contrato_licencia`, `uso_aceptable`, `reembolsos_bajas`, `privacidad` informativo, `renovacion_automatica`, `ejecucion_inmediata`; ver doc 18 §10.9). |
 | `estado` | string | `borrador` \| `anunciado` (publicado con fecha futura) \| `vigente` \| `retirado`. |
 | `publicado_en`, `vigente_desde` | Date | `vigente_desde` = entrada en vigor (UTC). Hasta entonces el registro sigue usando la versión anterior. |
 | `tipo_cambio` | string | `inicial` \| `menor` \| `sustancial` (criterios en doc 09 §14.3). |
@@ -747,21 +747,22 @@ Una fila por **documento + versión + idioma**. Es la fuente del texto que se mu
 
 ### 3.21 `aceptaciones` (evidencia append-only)
 
-Una fila por **documento presentado** en cada acción. **Nunca se actualiza ni se borra desde la aplicación.** Responde: ¿qué texto exacto (versión + hash) vio este usuario, cuándo (UTC), en qué idioma y por qué acción?
+Una fila por **documento presentado** en cada acción. **Nunca se actualiza ni se borra desde la aplicación.** Responde: ¿qué texto exacto (versión + hash) vio este sujeto, cuándo (UTC), en qué idioma y por qué acción? El **sujeto** es un usuario (cuenta Premium) o una **instalación anónima** del plan gratis (`install_id`, doc 18 §7.5); la colección de instalaciones vive en la base de Ferimenty Cloud (18 §5.1).
 
 | Campo | Tipo | Notas |
 |---|---|---|
 | `_id` | ObjectId | |
-| `usuario_id` | ObjectId | Seudónimo; el correo no se copia aquí. |
-| `seq` | int | Número correlativo **por usuario** (1, 2, 3...); sin huecos: el índice único detecta duplicados y la cadena detecta huecos. |
+| `sujeto_tipo` | string | `usuario` \| `instalacion`. |
+| `sujeto_id` | string | `usuario_id` (ObjectId en hex; seudónimo, el correo no se copia aquí) o el `install_id` opaco (128 bits al azar, sin relación con el hardware). |
+| `seq` | int | Número correlativo **por sujeto** (1, 2, 3...); sin huecos: el índice único detecta duplicados y la cadena detecta huecos. |
 | `documento_codigo`, `version`, `idioma` | string | Referencia a `documentos_legales`. |
 | `sha256` | string | Hash del texto exacto mostrado (copiado de `documentos_legales` **y** el que envió el cliente: deben coincidir; si no, se rechaza). Se copia para que la prueba sobreviva aunque el catálogo cambie. |
 | `modo` | string | `aceptacion` \| `informativo` (como en el catálogo). |
-| `accion` | string | `registro` (alta de cuenta) \| `reaceptacion` (clic ante un cambio) \| `voz_subida` (atestación de una muestra) \| `aviso_enviado` (el correo de cambio salió del proveedor) \| `aviso_rebotado` (el correo no pudo entregarse) \| `aviso_visto` (banner mostrado o primera sesión posterior al aviso) \| `efecto_continuidad` (cambio menor que entró en vigor sin clic; ver doc 09 §14.3) \| `cuenta_cerrada` (marca de cierre; inicia la cuenta atrás de retención). |
+| `accion` | string | `registro` (alta de cuenta) \| `instalacion` (primer arranque del plan gratis anónimo) \| `pago` (aceptaciones antes de suscribirse a Premium) \| `reaceptacion` (clic ante un cambio) \| `voz_subida` (atestación de una muestra) \| `aviso_enviado` (el correo de cambio salió del proveedor) \| `aviso_rebotado` (el correo no pudo entregarse) \| `aviso_visto` (banner mostrado o primera sesión posterior al aviso) \| `efecto_continuidad` (cambio menor que entró en vigor sin clic; ver doc 09 §14.3) \| `aviso_renovacion_enviado` (el aviso previo a la renovación salió del proveedor de correo; `ctx.mensaje_id_proveedor`, sin dirección) \| `cuenta_cerrada` (marca de cierre; inicia la cuenta atrás de retención) \| `instalacion_eliminada` (marca de cierre de una instalación: botón «Eliminar mi instalación» o 13 meses sin uso [D]; inicia la misma cuenta atrás). |
 | `creado_en` | Date | **UTC**, reloj del servidor (`Clock` inyectado; nunca del cliente). |
-| `ctx` | object? | Según la acción: `{cambio_id, aviso_numero (1.º aviso o recordatorio), efectiva_desde}` para avisos y continuidad; `{voz_id, muestra_sha256, declaraciones}` para `voz_subida`; `{proveedor_correo, mensaje_id_proveedor}` en `aviso_enviado` (identificador del mensaje, no la dirección). **Sin IP, sin agente de usuario, sin dirección de correo.** |
+| `ctx` | object? | Según la acción: `{cambio_id, aviso_numero (1.º aviso o recordatorio), efectiva_desde}` para avisos y continuidad; `{voz_id, muestra_sha256, declaraciones}` para `voz_subida`; `{proveedor_correo, mensaje_id_proveedor}` en `aviso_enviado` (identificador del mensaje, no la dirección); en `pago`, para `renovacion_automatica`: `{plan, monto_minor, moneda, periodicidad, fecha_primer_cobro, descriptor, sha256_texto_mostrado}` (el hash de la plantilla va en `sha256`; este identifica el texto con los importes que vio el usuario). **Sin IP, sin agente de usuario, sin dirección de correo.** |
 | `canal` | string | `web` \| `app_local`. |
-| `hash_prev`, `hash` | string | **Cadena por usuario**: `hash = SHA-256(hash_prev + JSON canónico del documento sin el campo hash)`; `hash_prev` de la primera fila = 64 ceros. Hace evidente cualquier edición, borrado o inserción intermedia. |
+| `hash_prev`, `hash` | string | **Cadena por sujeto**: `hash = SHA-256(hash_prev + JSON canónico del documento sin el campo hash)`; `hash_prev` de la primera fila = 64 ceros. Hace evidente cualquier edición, borrado o inserción intermedia. |
 | `firma` | string? | **Opcional (Post)**: firma Ed25519 del `hash` con una clave de sellado (clave aparte de la de sesión, custodiada fuera de Mongo, 06 ACE-03); la clave pública se publica para verificar constancias. |
 | `v` | int | |
 
@@ -771,24 +772,28 @@ Una fila por **documento presentado** en cada acción. **Nunca se actualiza ni s
 
 Al registrarse se insertan **todas las filas del alta en la misma transacción** que `usuarios` y `credenciales`: `mayoria_edad`, `terminos`, `contrato_licencia`, `uso_aceptable`, `contenido_moderacion`, `privacidad`, `politica_voz` y `cookies` (informativo). Son 8 filas de ~400 bytes.
 
+**Primer arranque del plan gratis (sujeto `instalacion`, `accion = instalacion`)**: se insertan `mayoria_edad`, `terminos`, `contrato_licencia`, `uso_aceptable` y `privacidad` (informativo) en la misma operación que crea la instalación (doc 18 §7.5); `instalaciones.aceptacion_id` apunta a la primera. Al crear una cuenta premium desde la instalación se hace un `registro` nuevo a nombre de la cuenta y la evidencia de la instalación se conserva.
+
+**Al suscribirse (`accion = pago`)**: una fila por documento de la lista `obligatorio_en = pago` (casillas separadas, ninguna premarcada; doc 18 §10.9), con `canal`, versión y SHA-256 del texto mostrado y el `ctx` de precio en `renovacion_automatica`. Sin esas filas no se crea el Checkout. La aceptación de la instalación no sustituye la del pago.
+
 Índices:
 
 | Índice | Opciones | Para qué |
 |---|---|---|
-| `{usuario_id: 1, seq: 1}` | **único** | Orden, historial y detección de huecos o duplicados |
-| `{usuario_id: 1, documento_codigo: 1, creado_en: -1}` | | "Última versión aceptada de cada documento" (puerta de reaceptación) |
-| `{"ctx.cambio_id": 1, accion: 1, usuario_id: 1}` | parcial `ctx.cambio_id` existe | Campañas de aviso: quién fue avisado, quién vio, quién reaceptó, quién falta |
+| `{sujeto_tipo: 1, sujeto_id: 1, seq: 1}` | **único** | Orden, historial y detección de huecos o duplicados |
+| `{sujeto_tipo: 1, sujeto_id: 1, documento_codigo: 1, creado_en: -1}` | | "Última versión aceptada de cada documento" (puerta de reaceptación) |
+| `{"ctx.cambio_id": 1, accion: 1, sujeto_id: 1}` | parcial `ctx.cambio_id` existe | Campañas de aviso: quién fue avisado, quién vio, quién reaceptó, quién falta |
 | `{documento_codigo: 1, version: 1, accion: 1}` | | Cuántos aceptaron cada versión |
 | `{"ctx.voz_id": 1}` | parcial `accion = voz_subida` | Atestación de una voz concreta (ante una denuncia) |
 
 **Inmutabilidad**: la aplicación usa un usuario de Mongo con solo `find` e `insert` sobre `aceptaciones` (patrón de `auditoria_admin`, §3.15); no tiene `update`, `remove` ni `drop`. **No hay TTL**. El borrado por vencimiento lo hace un **recolector** con un rol distinto (`ferimenty_retencion`, solo `remove` sobre esta colección, credencial aparte que solo usa ese proceso), y la cadena se verifica semanalmente (`verificar_cadena`, igual que la auditoría). **Ancla diaria (opcional, Post)**: una vez al día se guarda en `ajustes/ancla_aceptaciones` el SHA-256 de las cabezas de cadena nuevas de ese día y se envía copia al dueño (o un sello de tiempo RFC 3161): demuestra que la colección completa no se reescribió.
 
-**Retención [J]**: durante toda la vida de la cuenta **y 5 años después del cierre** `[POR COMPLETAR: confirmar con abogado]`.
+**Retención [J]**: durante toda la vida de la cuenta **y 5 años después del cierre** `[POR COMPLETAR: confirmar con abogado]`. Para una **instalación anónima**, «cierre» es `instalacion_eliminada` (botón o 13 meses sin uso [D]) y rige el mismo plazo; la constancia de una instalación se pide con una petición firmada por su clave. California exige conservar la prueba del consentimiento de renovación automática al menos 3 años, o 1 año tras terminar el contrato [SECUNDARIO, doc 22 §2], plazo cubierto por los 5 años.
 - *Por qué conservar tras el cierre*: es la prueba para defender o ejercer reclamaciones (aceptación de términos, licencia, declaración de edad, atestación de voz). Base RGPD: interés legítimo (art. 6.1.f) y defensa de reclamaciones (art. 17.3.e); LFPDPPP: conservación por plazos de prescripción.
 - *Por qué 5 años*: cubre los plazos de prescripción de acciones contractuales y de responsabilidad civil habituales en la UE (p. ej. 5 años en España y Francia, 3 en Alemania, 6 en el Reino Unido) `[C]`; en México el plazo mercantil general es de 10 años `[C, verificar]`: si el titular se establece en México, el abogado puede subirlo a 10. Más tiempo choca con la limitación del plazo de conservación (RGPD art. 5.1.e). Plazo propuesto, no verificado.
 - *Qué queda tras el cierre*: solo `usuario_id` (sin referente: `usuarios` se borra), códigos, versiones, hashes, fechas y la cadena. Ni correo ni nombre de usuario ni IP. **Limitación asumida**: sin esos datos, ante una reclamación el usuario tendrá que acreditar su identidad (p. ej. desde el correo de la cuenta) para que se le asocie su `usuario_id`; el abogado puede decidir guardar un `correo_hmac` (HMAC-SHA-256 con clave de servidor) en la fila `cuenta_cerrada` para poder vincularlo `[D, no incluido por defecto]`.
-- *Cuenta atrás*: la saga de borrado (§9.2) inserta la fila `cuenta_cerrada` y el recolector borra **todas** las filas de ese `usuario_id` cuando `cuenta_cerrada.creado_en` + 5 años quede atrás.
-- Nota del abogado sobre la **ausencia de IP**: sin IP ni dispositivo, la prueba de que *esta* persona aceptó descansa en la sesión autenticada (correo verificado + contraseña + código por correo), la marca de tiempo del servidor, el hash del texto y la cadena. Es una prueba más débil que la que incluye IP; si el abogado exige IP, se añade `ctx.ip_hash` (HMAC con sal rotatoria) con migración y se actualizan privacidad, 06 y 09 (decisión previa: no guardar IP).
+- *Cuenta atrás*: la saga de borrado (§9.2) inserta la fila `cuenta_cerrada` (o `instalacion_eliminada`) y el recolector borra **todas** las filas de ese sujeto cuando `creado_en` de esa marca + 5 años quede atrás.
+- Nota del abogado sobre la **ausencia de IP**: sin IP ni dispositivo, la prueba de que *esta* persona aceptó descansa en la sesión autenticada (correo verificado + contraseña + código por correo), la marca de tiempo del servidor, el hash del texto y la cadena; para una instalación anónima, en la petición firmada con la clave de la instalación. Es una prueba más débil que la que incluye IP. El hash de IP con sal rotativa que el dueño aprobó (doc 18 §10.1, DD-5) es de **24 horas o 7 días** y **no se copia a esta colección** (una sal rotativa no permite identificar después a quien aceptó); si el abogado exige IP, se añadiría `ctx.ip_hash` con migración y se actualizarían privacidad, 06 y 09.
 
 ### 3.22 `cambios_documentos` (campañas de cambio)
 
@@ -1130,7 +1135,7 @@ Resto (tabla; mismo patrón: `required`, `enum`, longitudes, `additionalProperti
 | `anuncios` | `severidad` y `audiencia` enum; `contenido.es.titulo` <= 120 |
 | `auditoria_admin` | `motivo` 3-300 obligatorio; `hash` 64 hex; `expira_en` obligatorio |
 | `documentos_legales` | `codigo`, `idioma`, `modo`, `estado`, `tipo_cambio` enum; `version` pattern `^\d{4}-\d{2}-\d{2}\.\d+$`; `sha256` 64 hex; `texto_md` <= 200 000; `additionalProperties: false` |
-| `aceptaciones` | `usuario_id`, `seq` (int >= 1), `documento_codigo`, `version`, `idioma`, `sha256` (64 hex), `modo`, `accion` (enum cerrado), `creado_en`, `hash_prev` y `hash` (64 hex) obligatorios; `ctx` sin campos de IP, agente ni correo (`additionalProperties: false` con lista explícita); la prueba de esquema falla si aparece `ip`, `user_agent` o `correo` |
+| `aceptaciones` | `sujeto_tipo` (`usuario`/`instalacion`), `sujeto_id`, `seq` (int >= 1), `documento_codigo`, `version`, `idioma`, `sha256` (64 hex), `modo`, `accion` (enum cerrado), `creado_en`, `hash_prev` y `hash` (64 hex) obligatorios; `ctx` sin campos de IP, agente ni correo (`additionalProperties: false` con lista explícita); la prueba de esquema falla si aparece `ip`, `user_agent` o `correo` |
 | `cambios_documentos` | `tipo`, `estado` enum; `plazo_aviso_dias` >= 15 (mínimo duro); `tipo = sustancial` usa 30 por defecto y solo baja a 15-29 con `motivo` registrado, salvo `excepcion_inmediata`; `entra_en_vigor` obligatorio |
 | `correos_bloqueados`, `huellas_bloqueadas` | `hmac` 32 bytes / `sha256` 64 hex; `motivo_codigo` enum; `expira_en` obligatorio; `additionalProperties: false` |
 | `reportes` | `tipo`, `estado`, `prioridad`, `origen` enum; `motivo_codigo` enum por tipo; `contacto.relacion` enum (incluye `representante`); `contranotificacion.texto` <= 1500; `descripcion` <= 1000; `contacto.correo` <= 254; `objetivo.tipo` enum; `expira_en` obligatorio; `additionalProperties: false` (contiene datos personales del denunciante) |
@@ -1174,7 +1179,7 @@ Resto (tabla; mismo patrón: `required`, `enum`, longitudes, `additionalProperti
 | `anuncios` | 30 días tras `hasta` | TTL |
 | `borrados` completados | 60 días | TTL |
 | `documentos_legales`, `cambios_documentos` | Indefinida (sin datos personales) | Ninguno |
-| `aceptaciones` | Vida de la cuenta + **5 años tras el cierre** [J, POR COMPLETAR: abogado] | Recolector con rol de retención propio (sin TTL; §3.21) |
+| `aceptaciones` | Vida de la cuenta o de la instalación + **5 años tras el cierre o la eliminación** [J, POR COMPLETAR: abogado] | Recolector con rol de retención propio (sin TTL; §3.21) |
 | `reportes`: `contacto` y `descripcion` | Al cerrar el caso (90 días tras el cierre en `derechos_autor`) | Recolector sobre `contacto_expira_en` (vacía los campos) |
 | `reportes`: registro mínimo | 12 meses tras el cierre [POR COMPLETAR: abogado; casos `menor` pueden requerir más por ley] | TTL `expira_en` |
 
