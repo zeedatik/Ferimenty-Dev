@@ -35,6 +35,14 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 - [Escenas en dos etapas y contrato v7](contratos/ESCENAS-DOS-ETAPAS.md) ([cambio](contratos/CAMBIO-7.md)). El `SceneBrief` determinista (beat, memoria aprobada, estilo, tono, lienzo, catálogo) alimenta a un director de escena y luego al autor, con el mismo modelo y una sola carga pesada; es el modo predeterminado de los proyectos nuevos (`scene_authoring = two_stage`) y `single` queda para proyectos v6, fakes y diagnóstico. Brief y dirección se leen por `GET .../escenas/{beat}/brief` y el recurso MCP `.../brief`. Ronda 4 con Qwen3-4B instruct real (n = 6): 6/6 válidas al primer intento frente a 0/6, 56 s frente a 77 s de LLM por escena; ajustado sobre la misma muestra ([resumen](../bench/twil/ronda4/resumen.md)). `dev-mac` usa `keep_alive = "5m"`. Pendiente: edición de la dirección antes de regenerar y predeterminado por perfil.
 - [Diseño de esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md). Propuesta (no implementada, sin pruebas con modelos): tres modos bajo/medio/alto, validadores de protagonista, gancho y longitud, memoria v2 y extractor separado (B recomendada). Contrato v8 aditivo tras v7. Decisiones del dueño (2026-11-19): alto = thinking 4096 con crítico thinking 1024, memoria en dos pasos (B), esfuerzo por defecto bajo, 2,7 palabras/s, `continuity` como campo hermano.
 
+### Salvedades verificadas de la ronda 4 (resumen, [bench/twil/ronda4/resumen.md](../bench/twil/ronda4/resumen.md), y revisión visual del orquestador)
+
+- La comparación 0/6 de `single` se debe al límite de 160 caracteres de `direction.composition`; no refleja la calidad de la imagen.
+- `two_stage` se ajustó en 6 pasadas sobre las mismas 6 escenas (primer intento válido por pasada: 4, 3, 4, 6, 4 y 2 de 6; media aproximada 4,1). El 6/6 final está sobreajustado y no es una tasa esperable.
+- Visualmente `two_stage` no mejora de forma clara. En la prueba n6, `single` dibuja dos personajes grandes con lupa y reloj y `two_stage` elige una infografía de iconos pequeños con mucho espacio vacío. La cifra «3 de cada 10» sigue solo en el título, el libro no aparece (no está en el catálogo) y ninguna variante muestra lugar ni época (el catálogo no tiene fondos).
+- Beneficios medidos: unos 56,5 s frente a 77 s de LLM por escena y 440 frente a 1056 tokens generados.
+- `keep_alive = "5m"` en `dev-mac`: el LLM solo se libera por el `unload` verificado (`keep_alive: 0` más confirmación por `/api/ps`) antes de abrir Chromium; la prueba de `behaviour.rs` comprueba ahora que no hay capturas con el LLM vivo.
+
 ## Decisiones de producto (2026-11-18)
 
 - Escenas (fase de imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct. Guion: Qwen3-4B instruct, o Qwen3-4B thinking con tope de razonamiento, donde el mismo modelo completa la respuesta con el razonamiento parcial.
@@ -56,6 +64,12 @@ Todas con estado «propuesta, no implementada». Origen: las pruebas de escenas 
 | Alta | Derivar los títulos de la narración, o añadir un revisor de vocabulario y ortografía en `ferimenty-scene` | Parcial: la etapa 1 revisa vocabulario, tildes y concordancia básica de «N de cada M» (no detecta abreviaturas ni redundancias) |
 | Media | Validar proporciones (el tamaño relativo de los elementos debe respetar lo que dice la narración) | Parcial: la dirección de dos etapas exige `large` y `small` y comprueba `scale` en la spec |
 | Media | Autofix de campos mal ubicados, como `pose` dentro de `props` | Propuesta, no implementada |
+| Alta | El director debería preferir plantillas con personajes grandes en vez de infografías de iconos pequeños | Propuesta, no implementada |
+| Media | Ajustar o relajar el límite de 160 caracteres de `direction.composition` | Propuesta, no implementada |
+| Media | Plantilla de datos «N de cada M» con figuras resaltadas (la cifra hoy queda solo en el título) | Propuesta, no implementada |
+| Media | Fondos y ambientes en el catálogo (lugar y época hoy no se muestran) | Propuesta, no implementada |
+| Baja | Rotulación sin abreviaturas («DR.») | Propuesta, no implementada |
+| Media | Implementar el diseño del guion por esfuerzo ([GUION-ESFUERZO](contratos/GUION-ESFUERZO.md), contrato v8 aditivo) | Diseño aprobado en parte, sin implementar |
 | Media | Autoría real de guion y escenas por un cliente MCP; flujo por la UI con Ollama real; prueba con Claude Desktop | Pendiente de verificar |
 
 ## Comandos

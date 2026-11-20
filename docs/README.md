@@ -24,7 +24,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N10 verificados con el alcance indicado en el propio documento (autoría real por MCP y Claude Desktop sin verificar). Contrato Rust v7. |
 | 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9, corrida CLI N10 y ensamblado por MCP verificados. |
 | 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (muestras pequeñas; solo uso personal, licencia no comercial). Descartado por ahora. |
-| - | [Escenas en dos etapas (contrato v7)](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y medido con Qwen3-4B (n = 6, ronda 4); predeterminado de proyectos nuevos. |
+| - | [Escenas en dos etapas (contrato v7)](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y predeterminado de proyectos nuevos. Medido con Qwen3-4B (n = 6, ronda 4) con salvedades: ajustado sobre la misma muestra y sin mejora visual clara (ver [continuidad](continuidad.md#salvedades-verificadas-de-la-ronda-4-resumen-benchtwilronda4resumenmd-y-revisión-visual-del-orquestador)). |
 | - | [Diseño: esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md) · [prompts](contratos/prompts-guion/README.md) | Propuesta de diseño (contrato v8 aditivo); sin implementar ni probar con modelos. Alto por confirmar. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
@@ -82,6 +82,7 @@ Decisiones del dueño:
 
 Técnicas (detalle y prioridades en el [backlog de continuidad](continuidad.md#mejoras-propuestas-backlog)):
 - Autoría real del guion y las escenas por un cliente MCP; flujo completo por la UI con Ollama real; prueba con Claude Desktop.
+- Diseño del guion por esfuerzo (contrato v8 aditivo): pendiente de implementar. Mejoras de escenas de dos etapas tras la ronda 4 (plantillas con personajes grandes, límite de 160 caracteres, «N de cada M», fondos, rotulación) en el backlog de continuidad.
 - Revisor de ortografía de títulos y validación de proporciones en escenas (propuesta, no implementada).
 - Docker/VPS: imagen y Compose, perfil Linux con Qwen habilitado (también el modelo thinking), navegador y ffmpeg fijados para Linux, benchmarks de 08 en el VPS real antes de contratar.
 - TTS con clonación aún no implementado: el perfil local usa `say`; el sidecar HTTP de Linux está definido pero no implementado. Fuentes y logo de Ferimenty faltantes.

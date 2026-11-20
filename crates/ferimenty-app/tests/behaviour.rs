@@ -176,6 +176,10 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
         run_stage_ok(&h.app, &id, Stage::Scenes).await;
         let illustrated = h.app.get(&id).await.unwrap();
         assert_eq!(h.alive.captures.load(Ordering::SeqCst), 8);
+        // Con keep_alive residente (dev-mac, 5m) el LLM solo se libera por el unload verificado:
+        // Chromium nunca captura con el LLM vivo.
+        assert_eq!(h.alive.violations.load(Ordering::SeqCst), 0);
+        assert!(!h.alive.llm.load(Ordering::SeqCst));
         assert_eq!(illustrated.beats[0].audio.as_ref(), Some(&audio));
         let beat = &illustrated.beats[0];
         assert_eq!(illustrated.planned_image_count(), 8);
