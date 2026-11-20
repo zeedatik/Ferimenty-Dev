@@ -100,7 +100,9 @@ impl OllamaBackend {
         match role {
             LlmRole::ScriptWriter => &self.cfg.writer_model,
             LlmRole::Critic | LlmRole::Segmenter => &self.cfg.planner_model,
-            LlmRole::SceneAuthor | LlmRole::SceneFixer => &self.cfg.scene_model,
+            LlmRole::SceneAuthor | LlmRole::SceneFixer | LlmRole::SceneDirector => {
+                &self.cfg.scene_model
+            }
         }
     }
 

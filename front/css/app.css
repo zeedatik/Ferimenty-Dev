@@ -247,6 +247,13 @@ progress.bar--light::-moz-progress-bar { background: var(--color-ink); }
 .voice audio { width: 100%; max-width: 28rem; margin-bottom: var(--space-2); }
 .spec { display: grid; gap: var(--space-3); }
 .spec textarea.code { font-family: var(--font-mono); font-size: var(--text-small); min-height: 14rem; white-space: pre; overflow: auto; }
+.brief { margin-top: var(--space-4); }
+.brief summary { cursor: pointer; font-weight: 600; }
+.brief__body { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.kvlist { display: grid; gap: var(--space-2); margin: 0; }
+.kv { display: grid; gap: var(--space-1); }
+.kv dt { font-size: 0.8125rem; opacity: 0.7; }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
 .issues { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
 .issue { display: flex; gap: var(--space-3); align-items: flex-start; }
 .issue > div { min-width: 0; display: grid; gap: var(--space-1); }

@@ -12,8 +12,10 @@ prompt=""
 seconds=60
 nodes=""
 force_approve=false
+scene_authoring=two_stage
 usage() {
   echo "Uso: $0 [--profile fake|media|real] [--http | --ui | --mcp] [--bin RUTA] [--out DIRECTORIO]"
+  echo "Perfil fake: [--scene-authoring single|two_stage] (autoría de escenas del proyecto de prueba)"
   echo "--mcp usa Ollama como cliente del perfil real"
   echo "Para media/real: [--prompt TEXTO] [--seconds N] [--nodes N] [--force-approve]"
 }
@@ -29,11 +31,13 @@ while [ "$#" -gt 0 ]; do
     --seconds) seconds="$2"; shift 2 ;;
     --nodes) nodes="$2"; shift 2 ;;
     --force-approve) force_approve=true; shift ;;
+    --scene-authoring) scene_authoring="$2"; shift 2 ;;
     --help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
 case "$profile" in fake | media | real) ;; *) usage >&2; exit 2 ;; esac
+case "$scene_authoring" in single | two_stage) ;; *) usage >&2; exit 2 ;; esac
 if [ "$profile" != fake ] && { [ "$mode" = http ] || [ "$mode" = ui ]; }; then
   echo "--http y --ui usan el perfil fake" >&2
   exit 2
@@ -118,6 +122,13 @@ json_field() { node -e 'const data = JSON.parse(require("node:fs").readFileSync(
 id="$(curl -fsS -H 'Content-Type: application/json' -d "$body" "$base/api/proyectos" | json_field id)"
 [ -n "$id" ] || fail "No se creó el proyecto"
 project="$base/api/proyectos/$id"
+if [ -n "$scene_authoring" ]; then
+  curl -fsS "$project" | node -e '
+    const p = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    p.ajustes.scene_authoring = process.argv[1];
+    process.stdout.write(JSON.stringify({ ajustes: p.ajustes }));' "$scene_authoring" > "$work/patch.json"
+  curl -fsS -X PATCH -H 'Content-Type: application/json' -d @"$work/patch.json" "$project" > /dev/null
+fi
 job="$(curl -fsS -H 'Content-Type: application/json' -d '{"force_approve":true}' "$project/correr-automatico" | json_field job_id)"
 [ -n "$job" ] || fail "El servidor no devolvió el trabajo"
 
@@ -152,13 +163,26 @@ code="$(curl -fsS -r 0-15 -w '%{http_code}' -D "$work/range-headers" -o "$work/r
   && grep -iq '^content-range: bytes 0-15/' "$work/range-headers" || fail "El MP4 no se entregó por rango"
 
 # Identificadores y fechas varían. El resumen conserva los campos comparables entre transportes.
-node - "$work/project.json" "$work/renders.json" <<'JS'
+curl -fsS "$project/escenas/b01/brief" > "$work/brief.json"
+node - "$work/project.json" "$work/renders.json" "$work/brief.json" "$scene_authoring" <<'JS'
 const project = require(process.argv[2]);
 const renders = require(process.argv[3]);
+const view = require(process.argv[4]);
+const mode = process.argv[5];
 const assert = require("node:assert/strict");
 assert.equal(project.estado, "ENSAMBLADO");
 assert.ok(project.beats.length > 0);
 assert.ok(project.beats.every((beat) => beat.audio && beat.escena?.png));
+assert.equal(project.ajustes.scene_authoring, mode);
+assert.equal(view.scene_authoring, mode);
+assert.equal(view.brief.beat.id, "b01");
+assert.equal(view.brief.hash.length, 64);
+assert.ok(view.brief.catalog.templates.length >= 10);
+if (mode === "two_stage") {
+  assert.ok(project.beats.every((beat) => beat.escena.direction?.title && beat.escena.direction.brief_hash));
+  assert.equal(view.direction.brief_hash, view.brief.hash);
+  assert.equal(view.direction_stale, false);
+}
 console.log("HTTP", JSON.stringify({
   estado: project.estado,
   titulo: project.nombre,
@@ -173,7 +197,7 @@ if [ "$mode" = ui ]; then
   node front/tests/contract.mjs
   BASE="$base" FERIMENTY_UI_PROJECT="$id" OUT="${out:-$root/front/tests/out}" node front/tests/shots.mjs
 elif [ "$mode" = all ]; then
-  node scripts/mcp-smoke.mjs --profile "$profile" --bin "$bin" > "$work/mcp.json"
+  node scripts/mcp-smoke.mjs --profile "$profile" --bin "$bin" --scene-authoring "$scene_authoring" > "$work/mcp.json"
   node - "$work/project.json" "$work/renders.json" "$work/mcp.json" <<'JS'
 const project = require(process.argv[2]);
 const [render] = require(process.argv[3]);

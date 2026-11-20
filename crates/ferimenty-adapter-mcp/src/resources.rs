@@ -2,7 +2,7 @@
 
 use crate::{McpServer, schema, tools};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use ferimenty_domain::{FerimentyError, ProjectId};
+use ferimenty_domain::{FerimentyError, ProjectId, ShotKind};
 use ferimenty_playbook::{
     ASSETS, AssetCatalog, SCENE_SCHEMA, asset_str, invalid_examples, stage_guide, valid_examples,
 };
@@ -73,10 +73,12 @@ pub(crate) fn templates() -> Vec<ResourceTemplate> {
         ("projects/{project_id}/beats", JSON),
         ("projects/{project_id}/scenes/{scene_id}/png", PNG),
         ("projects/{project_id}/scenes/{scene_id}/png/2", PNG),
+        ("projects/{project_id}/scenes/{scene_id}/brief", JSON),
         ("projects/{project_id}/scenes/{scene_id}/report", JSON),
         ("projects/{project_id}/scenes/{scene_id}/spec", JSON),
         ("projects/{project_id}/scenes/{scene_id}/after-png", PNG),
         ("projects/{project_id}/scenes/{scene_id}/after-spec", JSON),
+        ("projects/{project_id}/scenes/{scene_id}/after-brief", JSON),
         ("projects/{project_id}/scenes/{scene_id}/after-report", JSON),
         ("projects/{project_id}/script", JSON),
         ("projects/{project_id}/video", JSON),
@@ -376,6 +378,18 @@ where
                         return self.blob_resource(uri, &id, &png.ruta).await;
                     }
                 }
+            }
+            ["scenes", scene, kind @ ("brief" | "after-brief")] => {
+                let shot = if *kind == "brief" {
+                    ShotKind::Single
+                } else {
+                    ShotKind::After
+                };
+                json!(
+                    self.app
+                        .scene_brief(&id, &tools::beat_id(scene)?, shot)
+                        .await?
+                )
             }
             ["scenes", scene, "png", "2"] => {
                 let beat = self.app.get_scene(&id, &tools::beat_id(scene)?).await?;

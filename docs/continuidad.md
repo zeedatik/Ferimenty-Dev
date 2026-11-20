@@ -32,6 +32,8 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 - [Dos planos y tope de PNG](contratos/CAMBIO-6.md). Cada beat conserva un WAV y puede sumar un segundo PNG solo para un antes/después alineado y con presupuesto disponible. Las exportaciones usan el mismo corte.
 
+- [Escenas en dos etapas y contrato v7](contratos/ESCENAS-DOS-ETAPAS.md) ([cambio](contratos/CAMBIO-7.md)). El `SceneBrief` determinista (beat, memoria aprobada, estilo, tono, lienzo, catálogo) alimenta a un director de escena y luego al autor, con el mismo modelo y una sola carga pesada; es el modo predeterminado de los proyectos nuevos (`scene_authoring = two_stage`) y `single` queda para proyectos v6, fakes y diagnóstico. Brief y dirección se leen por `GET .../escenas/{beat}/brief` y el recurso MCP `.../brief`. Ronda 4 con Qwen3-4B instruct real (n = 6): 6/6 válidas al primer intento frente a 0/6, 56 s frente a 77 s de LLM por escena; ajustado sobre la misma muestra ([resumen](../bench/twil/ronda4/resumen.md)). `dev-mac` usa `keep_alive = "5m"`. Pendiente: edición de la dirección antes de regenerar y predeterminado por perfil.
+
 ## Decisiones de producto (2026-11-18)
 
 - Escenas (fase de imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct. Guion: Qwen3-4B instruct, o Qwen3-4B thinking con tope de razonamiento, donde el mismo modelo completa la respuesta con el razonamiento parcial.
@@ -50,8 +52,8 @@ Todas con estado «propuesta, no implementada». Origen: las pruebas de escenas 
 
 | Prioridad | Propuesta | Estado |
 |---|---|---|
-| Alta | Derivar los títulos de la narración, o añadir un revisor de vocabulario y ortografía en `ferimenty-scene` | Propuesta, no implementada |
-| Media | Validar proporciones (el tamaño relativo de los elementos debe respetar lo que dice la narración) | Propuesta, no implementada |
+| Alta | Derivar los títulos de la narración, o añadir un revisor de vocabulario y ortografía en `ferimenty-scene` | Parcial: la etapa 1 revisa vocabulario, tildes y concordancia básica de «N de cada M» (no detecta abreviaturas ni redundancias) |
+| Media | Validar proporciones (el tamaño relativo de los elementos debe respetar lo que dice la narración) | Parcial: la dirección de dos etapas exige `large` y `small` y comprueba `scale` en la spec |
 | Media | Autofix de campos mal ubicados, como `pose` dentro de `props` | Propuesta, no implementada |
 | Media | Autoría real de guion y escenas por un cliente MCP; flujo por la UI con Ollama real; prueba con Claude Desktop | Pendiente de verificar |
 

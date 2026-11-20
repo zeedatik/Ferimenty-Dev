@@ -3,6 +3,7 @@ import * as api from "../nucleo/api.js";
 import { h, icono, reemplazar, boton, aviso, anunciar } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
 import { ESTADO_ESCENA } from "../nucleo/formato.js";
+import { seccionBrief } from "./escena-brief.js";
 
 const ORIGEN = { llm: "modelo de lenguaje", plantilla: "plantilla de respaldo", manual: "edición manual", cliente_mcp: "cliente MCP" };
 
@@ -95,6 +96,7 @@ export function renderSpec(cont, { id, beat, bloqueado, alCambiar, alRegenerarPl
     h("label", { class: "sr-only", for: "spec-json" }, "Spec de la escena en JSON"),
     area, errorLocal,
     h("div", { class: "row" }, bValidar, bAplicar, bPlantilla),
-    resultado);
+    resultado,
+    esc ? seccionBrief({ id, beat }) : null);
   if (esc && esc.informe) pintarIncidencias(resultado, esc.informe, alFix);
 }

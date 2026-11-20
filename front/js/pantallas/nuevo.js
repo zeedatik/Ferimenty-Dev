@@ -81,6 +81,7 @@ function cuerpo() {
       umbral_aprobacion_guion: num("#f-umbral"),
       max_iteraciones_guion: num("#f-iter"),
       modo_guion: $("#f-modo-guion").value,
+      scene_authoring: $("#f-autoria-escenas").value,
       tonos_guion: marcados("tono"),
       restricciones_guion_catalogo: marcados("restriccion"),
       restricciones_guion: $("#f-restr-libre").value.trim(),

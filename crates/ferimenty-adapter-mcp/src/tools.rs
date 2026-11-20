@@ -500,6 +500,9 @@ where
             settings.incluir_subtitulos = subtitles == "karaoke";
         }
         settings.modo_guion = arg::<Option<ScriptMode>>(args, "script_mode")?.unwrap_or_default();
+        if let Some(mode) = arg::<Option<SceneAuthoring>>(args, "scene_authoring")? {
+            settings.scene_authoring = mode;
+        }
         if let Some(target) = arg(args, "target_beats")? {
             settings.nodos_objetivo = target;
         }

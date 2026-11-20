@@ -182,6 +182,15 @@ impl SceneEditService for Mock {
         }
         Ok(beat())
     }
+    async fn scene_brief(
+        &self,
+        id: &ProjectId,
+        b: &BeatId,
+        _: ShotKind,
+    ) -> Result<SceneBriefView, FerimentyError> {
+        self.project(id)?;
+        Err(FerimentyError::NotFound(format!("brief de {b}")))
+    }
     async fn submit_scene_spec(
         &self,
         id: &ProjectId,
@@ -559,6 +568,18 @@ async fn every_route_answers_with_its_status() {
         (Method::GET, "/api/proyectos/p1/escenas", None, 200),
         (Method::GET, "/api/proyectos/p1/escenas/b01", None, 200),
         (Method::GET, "/api/proyectos/p1/escenas/b99", None, 404),
+        (
+            Method::GET,
+            "/api/proyectos/p1/escenas/b01/brief",
+            None,
+            404,
+        ),
+        (
+            Method::GET,
+            "/api/proyectos/p1/escenas/b01/brief?shot=nope",
+            None,
+            400,
+        ),
         (
             Method::PUT,
             "/api/proyectos/p1/escenas/b01/spec",

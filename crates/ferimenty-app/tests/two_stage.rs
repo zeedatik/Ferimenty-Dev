@@ -1,0 +1,338 @@
+//! Autoría de escenas en dos etapas (contrato v7): director -> autor con el mismo modelo y la misma
+//! carga pesada, validación Rust de cada etapa, reintentos acotados, respaldo y persistencia.
+
+mod common;
+use common::*;
+use ferimenty_domain::{
+    BeatId, JobStatus, PipelineState, SceneAuthoring, SceneOrigin, SceneStatus, ShotKind, Stage,
+};
+use ferimenty_ports::*;
+use ferimenty_testkit::{FakeLlm, Reply};
+use serde_json::{Value, json};
+
+fn req(role: LlmRole, user: &str) -> ChatRequest {
+    ChatRequest {
+        role,
+        system: String::new(),
+        user: user.into(),
+        json_schema: None,
+        temperature: 0.0,
+        max_tokens: 100,
+        thinking: Thinking::Off,
+        stream_to: None,
+    }
+}
+
+/// Spec válida del fake para el beat `b01` (tipo title) con un retoque.
+fn spec_b01(edit: impl FnOnce(&mut Value)) -> String {
+    let mut v: Value = serde_json::from_str(&FakeLlm::valid_content(&req(
+        LlmRole::SceneAuthor,
+        "beat_id: b01\ntipo: title\naspecto: 9:16",
+    )))
+    .unwrap();
+    edit(&mut v);
+    v.to_string()
+}
+
+/// Guion, crítico y segmentador con salida válida antes de las escenas.
+fn prefix() -> Vec<Reply> {
+    vec![Reply::Valid, Reply::Valid, Reply::Valid]
+}
+
+async fn two_stage(
+    llm: FakeLlm,
+    cancel_after: Option<LlmRole>,
+) -> (Harness, ferimenty_domain::ProjectId) {
+    let h = harness(Opts {
+        llm,
+        cancel_after,
+        ..Opts::default()
+    });
+    let mut request = create_req(8);
+    request.ajustes.scene_authoring = SceneAuthoring::TwoStage;
+    request.ajustes.tonos_guion = vec!["suspenso".into()];
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::AudioListo).await;
+    (h, id)
+}
+
+fn scene_roles(h: &Harness, from: usize) -> Vec<LlmRole> {
+    h.llm_unloads.0.inner.calls()[from..]
+        .iter()
+        .map(|c| c.role)
+        .collect()
+}
+
+#[tokio::test]
+async fn happy_path_writes_a_direction_then_a_spec_with_one_heavy_load() {
+    let (h, id) = two_stage(FakeLlm::new(), None).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    let unloads = h.llm_unloads.0.inner.unload_count();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+
+    let roles = scene_roles(&h, before);
+    assert_eq!(roles.len(), 16);
+    for pair in roles.chunks(2) {
+        assert_eq!(pair, [LlmRole::SceneDirector, LlmRole::SceneAuthor]);
+    }
+    assert_eq!(
+        h.llm_unloads.0.inner.unload_count(),
+        unloads + 1,
+        "una sola carga y una descarga"
+    );
+    assert_eq!(
+        h.alive.violations.load(std::sync::atomic::Ordering::SeqCst),
+        0
+    );
+
+    let p = h.app.get(&id).await.unwrap();
+    let calls = h.llm_unloads.0.inner.calls();
+    let director = &calls[before];
+    assert!(director.system.contains("director de escena"));
+    assert!(
+        director
+            .user
+            .contains("tono de la historia: suspenso — Anticipación constante"),
+        "{}",
+        director.user
+    );
+    assert!(director.user.contains("simple-eficaz"));
+    let author = &calls[before + 1];
+    assert!(author.system.contains("SOLO la `SceneSpec`"));
+    assert!(author.user.contains("DIRECCIÓN ACEPTADA"));
+    assert!(author.user.contains("beat_id: b01"));
+    for beat in &p.beats {
+        let scene = beat.escena.as_ref().unwrap();
+        assert_eq!(scene.intentos, 1, "{}", beat.id);
+        assert_eq!(scene.origen, SceneOrigin::Llm);
+        let d = scene.direction.as_ref().unwrap();
+        assert_eq!(
+            d.title.as_deref(),
+            Some(scene.spec.title.text.as_str()),
+            "título impuesto"
+        );
+        assert!(d.brief_hash.as_deref().is_some_and(|h| h.len() == 64));
+        assert!(matches!(
+            scene.estado,
+            SceneStatus::Capturada | SceneStatus::ConAdvertencias
+        ));
+    }
+}
+
+#[tokio::test]
+async fn invalid_direction_is_retried_with_structured_findings() {
+    let mut replies = prefix();
+    replies.push(Reply::Invalid);
+    let (h, id) = two_stage(FakeLlm::scripted(replies), None).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    let roles = scene_roles(&h, before);
+    assert_eq!(
+        roles[..3],
+        [
+            LlmRole::SceneDirector,
+            LlmRole::SceneDirector,
+            LlmRole::SceneAuthor
+        ]
+    );
+    let retry = &h.llm_unloads.0.inner.calls()[before + 1];
+    assert!(retry.user.contains("HALLAZGOS DE UN INTENTO ANTERIOR"));
+    assert!(retry.user.contains("direction_schema"));
+    let p = h.app.get(&id).await.unwrap();
+    let first = p.beats[0].escena.as_ref().unwrap();
+    assert_eq!(
+        first.intentos, 2,
+        "un reintento de la etapa 1 cuenta como intento"
+    );
+    assert_eq!(first.origen, SceneOrigin::Llm);
+    assert!(first.direction.as_ref().unwrap().title.is_some());
+}
+
+#[tokio::test]
+async fn invalid_spec_is_fixed_by_stage_two_without_repeating_stage_one() {
+    let mut replies = prefix();
+    replies.extend([
+        Reply::Valid,
+        Reply::Text(spec_b01(|v| v["template"] = json!("no-existe"))),
+    ]);
+    let (h, id) = two_stage(FakeLlm::scripted(replies), None).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    let roles = scene_roles(&h, before);
+    assert_eq!(
+        roles[..3],
+        [
+            LlmRole::SceneDirector,
+            LlmRole::SceneAuthor,
+            LlmRole::SceneFixer
+        ]
+    );
+    let fixer = &h.llm_unloads.0.inner.calls()[before + 2];
+    assert!(fixer.user.contains("CANDIDATO ACTUAL") && fixer.user.contains("HALLAZGOS"));
+    assert!(
+        fixer.user.contains("DIRECCIÓN ACEPTADA"),
+        "la corrección conserva la dirección"
+    );
+    let p = h.app.get(&id).await.unwrap();
+    let first = p.beats[0].escena.as_ref().unwrap();
+    assert_eq!((first.intentos, first.origen), (2, SceneOrigin::Llm));
+    assert!(first.direction.is_some());
+}
+
+#[tokio::test]
+async fn direction_that_never_validates_degrades_to_single_and_then_to_the_template() {
+    let mut replies = prefix();
+    replies.extend(std::iter::repeat_n(Reply::Invalid, 4));
+    let (h, id) = two_stage(FakeLlm::scripted(replies), None).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    let roles = scene_roles(&h, before);
+    assert_eq!(
+        roles[..4],
+        [
+            LlmRole::SceneDirector,
+            LlmRole::SceneDirector,
+            LlmRole::SceneAuthor,
+            LlmRole::SceneAuthor
+        ]
+    );
+    let p = h.app.get(&id).await.unwrap();
+    let first = p.beats[0].escena.as_ref().unwrap();
+    assert_eq!(first.origen, SceneOrigin::Plantilla);
+    assert_eq!(first.estado, SceneStatus::Respaldo);
+    assert!(first.direction.is_none());
+    let evs = labels(&events(&h.app, &id).await);
+    assert!(evs.contains(&"warning:Scenes:direction_degraded".to_string()));
+    assert!(evs.contains(&"scene_fallback:b01".to_string()));
+    let second = p.beats[1].escena.as_ref().unwrap();
+    assert_eq!(
+        second.origen,
+        SceneOrigin::Llm,
+        "las demás escenas siguen en dos etapas"
+    );
+    assert!(second.direction.as_ref().unwrap().title.is_some());
+}
+
+#[tokio::test]
+async fn cancelling_between_the_stages_stops_before_the_author_and_saves_nothing() {
+    let (h, id) = two_stage(FakeLlm::new(), Some(LlmRole::SceneDirector)).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    let unloads = h.llm_unloads.0.inner.unload_count();
+    let job = h.app.run_stage(&id, Stage::Scenes).await.unwrap();
+    let j = h.app.wait_job(&job).await.unwrap();
+    assert_eq!(j.status, JobStatus::Canceled);
+    assert_eq!(scene_roles(&h, before), [LlmRole::SceneDirector]);
+    assert_eq!(
+        h.llm_unloads.0.inner.unload_count(),
+        unloads + 1,
+        "descarga aun cancelada"
+    );
+    assert_eq!(
+        h.alive.captures.load(std::sync::atomic::Ordering::SeqCst),
+        0
+    );
+    let p = h.app.get(&id).await.unwrap();
+    assert_eq!(p.estado, PipelineState::AudioListo);
+    assert!(p.beats.iter().all(|b| b.escena.is_none()));
+}
+
+#[tokio::test]
+async fn single_mode_is_unchanged_and_never_calls_the_director() {
+    let h = harness(Opts::default());
+    let id = new_project(&h.app, 8).await;
+    assert_eq!(
+        h.app.get(&id).await.unwrap().ajustes.scene_authoring,
+        SceneAuthoring::Single
+    );
+    advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    let calls = h.llm_unloads.0.inner.calls();
+    assert!(!calls.iter().any(|c| c.role == LlmRole::SceneDirector));
+    assert!(
+        calls
+            .iter()
+            .filter(|c| c.role == LlmRole::SceneAuthor)
+            .all(|c| c.user.starts_with("beat_id: b"))
+    );
+}
+
+#[tokio::test]
+async fn brief_view_shows_context_direction_and_flags_a_stale_direction() {
+    let (h, id) = two_stage(FakeLlm::new(), None).await;
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    let b01 = BeatId::new("b01");
+    let view = h
+        .app
+        .scene_brief(&id, &b01, ShotKind::Single)
+        .await
+        .unwrap();
+    assert_eq!(view.scene_authoring, SceneAuthoring::TwoStage);
+    assert_eq!(view.brief.tone[0].id, "suspenso");
+    assert_eq!(view.brief.beat.id, "b01");
+    assert!(view.direction.is_some() && !view.direction_stale);
+    assert_eq!(
+        view.direction.unwrap().brief_hash.as_deref(),
+        Some(view.brief.hash.as_str())
+    );
+
+    // Cambiar el tono cambia el contexto: la dirección guardada queda obsoleta.
+    let mut patch = ProjectPatch::default();
+    let mut ajustes = h.app.get(&id).await.unwrap().ajustes;
+    ajustes.tonos_guion = vec!["comedia".into()];
+    patch.ajustes = Some(ajustes);
+    h.app.update(&id, patch, None).await.unwrap();
+    let view = h
+        .app
+        .scene_brief(&id, &b01, ShotKind::Single)
+        .await
+        .unwrap();
+    assert!(view.direction_stale);
+    assert_eq!(view.brief.tone[0].id, "comedia");
+    assert!(
+        h.app.scene_brief(&id, &b01, ShotKind::After).await.is_err(),
+        "sin corte no hay segundo plano"
+    );
+    assert!(
+        h.app
+            .scene_brief(&id, &BeatId::new("b99"), ShotKind::Single)
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn regenerating_a_scene_feeds_the_previous_findings_to_the_director() {
+    let (h, id) = two_stage(FakeLlm::new(), None).await;
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    // Un aviso real del informe de la escena entra como hallazgo previo.
+    let b01 = BeatId::new("b01");
+    let mut p = h.app.get(&id).await.unwrap();
+    p.beats[0]
+        .escena
+        .as_mut()
+        .unwrap()
+        .informe
+        .as_mut()
+        .unwrap()
+        .warnings
+        .push(ferimenty_domain::ValidationIssue {
+            code: "low_contrast".into(),
+            path: "/bg/token".into(),
+            message: "contraste bajo".into(),
+            hint: Some("cambia el fondo".into()),
+            fix: None,
+        });
+    h.repo.save(&p, p.version).await.unwrap();
+    let before = h.llm_unloads.0.inner.call_count();
+    let job = h
+        .app
+        .regenerate_scene(&id, &b01, RegenMode::Llm)
+        .await
+        .unwrap();
+    assert_eq!(
+        h.app.wait_job(&job).await.unwrap().status,
+        JobStatus::Succeeded
+    );
+    let director = &h.llm_unloads.0.inner.calls()[before];
+    assert_eq!(director.role, LlmRole::SceneDirector);
+    assert!(director.user.contains("low_contrast"), "{}", director.user);
+}

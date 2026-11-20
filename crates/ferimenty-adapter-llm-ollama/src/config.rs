@@ -94,16 +94,23 @@ impl OllamaConfig {
     }
 
     pub(crate) fn request_limits(&self, role: LlmRole, requested_output: u32) -> (u32, u32) {
+        // El director de escena comparte modelo y contexto con el autor: otro `num_ctx` obligaría a
+        // recargar el modelo entre las dos etapas. Su tope de salida es el pedido por el caso de uso.
+        let key = match role {
+            LlmRole::SceneDirector => LlmRole::SceneAuthor,
+            other => other,
+        };
         let limits = self
             .role_limits
             .iter()
-            .find_map(|(key, limits)| (*key == role).then_some(*limits))
+            .find_map(|(k, limits)| (*k == key).then_some(*limits))
             .unwrap_or_default();
+        let output_cap = (role != LlmRole::SceneDirector)
+            .then_some(limits.max_output_tokens)
+            .flatten();
         (
             limits.num_ctx.map_or(self.num_ctx, NonZeroU32::get),
-            limits
-                .max_output_tokens
-                .map_or(requested_output, |cap| requested_output.min(cap.get())),
+            output_cap.map_or(requested_output, |cap| requested_output.min(cap.get())),
         )
     }
 }

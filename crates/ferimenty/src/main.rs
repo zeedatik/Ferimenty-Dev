@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
 use ferimenty_adapter_mcp::{McpServer, serve_stdio};
-use ferimenty_domain::ScriptMode;
+use ferimenty_domain::{SceneAuthoring, ScriptMode};
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
@@ -31,6 +31,21 @@ impl From<ScriptModeArg> for ScriptMode {
         match mode {
             ScriptModeArg::Fast => Self::Fast,
             ScriptModeArg::Thinking => Self::Thinking,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum SceneAuthoringArg {
+    Single,
+    TwoStage,
+}
+
+impl From<SceneAuthoringArg> for SceneAuthoring {
+    fn from(mode: SceneAuthoringArg) -> Self {
+        match mode {
+            SceneAuthoringArg::Single => Self::Single,
+            SceneAuthoringArg::TwoStage => Self::TwoStage,
         }
     }
 }
@@ -85,6 +100,10 @@ enum Command {
         /// Modo del guion: rápido o razonamiento acotado con un perfil que lo habilite.
         #[arg(long, value_enum, default_value = "fast")]
         script_mode: ScriptModeArg,
+        /// Autoría de escenas: una llamada por escena (`single`) o dirección y spec (`two-stage`).
+        /// Sin la opción se usa el valor predeterminado de los proyectos nuevos.
+        #[arg(long, value_enum)]
+        scene_authoring: Option<SceneAuthoringArg>,
         /// Aprueba el guion automáticamente aunque el score no alcance el umbral.
         #[arg(long)]
         force_approve: bool,
@@ -144,6 +163,7 @@ async fn main() -> std::process::ExitCode {
             seconds,
             nodes,
             script_mode,
+            scene_authoring,
             force_approve,
         } => {
             let Some(prompt) = prompt else {
@@ -163,6 +183,7 @@ async fn main() -> std::process::ExitCode {
                 force_approve,
                 nodes,
                 script_mode: script_mode.into(),
+                scene_authoring: scene_authoring.map(Into::into),
             };
             match run(&built, opts).await {
                 Ok(r) => {

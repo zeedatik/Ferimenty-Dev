@@ -1,8 +1,8 @@
 //! DTOs de los puertos entrantes (peticiones y respuestas de los casos de uso).
 
 use ferimenty_domain::{
-    Aspect, BeatId, BeatType, Emotion, FrameSize, Phase, PngArtifact, ProjectSettings, SceneStatus,
-    ValidationIssue, ValidationReport,
+    Aspect, BeatId, BeatType, Emotion, FrameSize, Phase, PngArtifact, ProjectSettings,
+    SceneAuthoring, SceneBrief, SceneDirection, SceneStatus, ValidationIssue, ValidationReport,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -85,6 +85,17 @@ pub struct SceneSummary {
     pub obsoleta: bool,
     pub spec_hash: Option<String>,
     pub png_hash: Option<String>,
+}
+
+/// Contexto vigente de un momento clave y su dirección, como mentor para un LLM externo (v7).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct SceneBriefView {
+    pub scene_authoring: SceneAuthoring,
+    pub brief: SceneBrief,
+    /// Dirección persistida con la escena (etapa 1), si existe.
+    pub direction: Option<SceneDirection>,
+    /// La dirección se escribió con otro contexto (memoria, tono, estilo o narración cambiaron).
+    pub direction_stale: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

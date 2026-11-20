@@ -76,6 +76,10 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         )
         .route("/proyectos/{id}/escenas", get(api::list_scenes))
         .route("/proyectos/{id}/escenas/{beat}", get(api::get_scene))
+        .route(
+            "/proyectos/{id}/escenas/{beat}/brief",
+            get(api::scene_brief),
+        )
         .route("/proyectos/{id}/escenas/{beat}/spec", put(api::submit_spec))
         .route(
             "/proyectos/{id}/escenas/{beat}/validar",

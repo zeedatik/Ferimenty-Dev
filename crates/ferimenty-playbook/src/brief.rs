@@ -1,0 +1,1206 @@
+//! Elemento intermediario de la autoría de escenas (contrato v7): compone el `SceneBrief` de un
+//! momento clave, lo muestra como texto acotado para un modelo de 4B y valida la dirección que
+//! escribe el «director de escena» (etapa 1) contra ese brief. Todo es puro y determinista.
+//!
+//! Presupuesto (ver `docs/contratos/ESCENAS-DOS-ETAPAS.md`): el texto de entrada del director no
+//! pasa de `DIRECTOR_INPUT_TOKENS` y el del autor de `AUTHOR_INPUT_TOKENS` (estimación de 3
+//! caracteres por token), medidos sobre el catálogo completo y cuatro personajes.
+
+use crate::{AssetCatalog, StyleTokens, asset_str};
+use ferimenty_domain::logic::catalog::tone_directive;
+use ferimenty_domain::logic::hash::hash_json;
+use ferimenty_domain::{
+    BRIEF_VERSION, Beat, BeatType, BriefBeat, BriefCanvas, BriefCast, BriefCatalog, BriefLimits,
+    BriefStyle, BriefTemplate, BriefTone, DirectedFigure, FigureSize, MemorySource, Project,
+    SceneBrief, SceneDirection, SceneSpec, ShotKind, ValidationIssue,
+};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Tope estimado de tokens del texto de usuario para el director y para el autor.
+pub const DIRECTOR_INPUT_TOKENS: usize = 1100;
+pub const AUTHOR_INPUT_TOKENS: usize = 1700;
+/// Tonos y hallazgos que caben en el brief.
+const MAX_TONES: usize = 3;
+const MAX_FINDINGS: usize = 4;
+const MAX_PALETTE: usize = 8;
+
+/// Estimación conservadora de tokens (3 caracteres por token en español con el tokenizador Qwen).
+pub fn estimate_tokens(text: &str) -> usize {
+    text.chars().count().div_ceil(3)
+}
+
+pub struct BriefInput<'a> {
+    pub project: &'a Project,
+    /// Beat ya ajustado al plano (narración, concepto y duración del plano).
+    pub beat: &'a Beat,
+    pub shot: ShotKind,
+    pub tokens: &'a StyleTokens,
+    pub findings: &'a [ValidationIssue],
+}
+
+pub fn template_hint(kind: BeatType) -> &'static str {
+    match kind {
+        BeatType::Title | BeatType::Stat | BeatType::List => "title-infographic",
+        BeatType::Solo => "solo-reaction",
+        BeatType::Duo => "duo-dialogue",
+        BeatType::Prop => "prop-focus",
+        BeatType::Compare => "scale-compare",
+        BeatType::Thought => "thought-memory",
+        BeatType::Alert => "alert-scene",
+        BeatType::Quote => "quote-card",
+        BeatType::Cta => "cta-end",
+    }
+}
+
+fn short(text: &str, max: usize) -> String {
+    let text = text.trim();
+    if text.chars().count() <= max {
+        text.to_string()
+    } else {
+        let cut: String = text.chars().take(max.saturating_sub(1)).collect();
+        format!("{}…", cut.trim_end())
+    }
+}
+
+/// Compone el brief. Función pura: mismas entradas, mismo JSON y mismo `hash`.
+pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
+    let BriefInput {
+        project,
+        beat,
+        shot,
+        tokens,
+        findings,
+    } = *input;
+    let catalog = AssetCatalog::embedded();
+    let settings = &project.ajustes;
+    let style = &settings.estilo;
+    let memory = project
+        .guion
+        .approved_version()
+        .and_then(|version| version.story_memory.as_ref());
+
+    let mut cast: Vec<BriefCast> = memory
+        .map(|memory| {
+            memory
+                .anchors_for(beat, &project.personajes)
+                .into_iter()
+                .map(|anchor| BriefCast {
+                    name: anchor.name.clone(),
+                    symbol_id: anchor.symbol_id.clone(),
+                    anchor: short(&anchor.anchor, 160),
+                    accessories: anchor.accessories.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut derived = false;
+    for name in &beat.personajes_presentes {
+        let key = name.trim().to_lowercase();
+        let covered = cast
+            .iter()
+            .any(|c| c.name.trim().to_lowercase() == key || c.symbol_id == key);
+        if covered {
+            continue;
+        }
+        if let Some(character) = project
+            .personajes
+            .iter()
+            .find(|c| c.nombre.trim().to_lowercase() == key || c.symbol_id == key)
+        {
+            derived = true;
+            cast.push(BriefCast {
+                name: character.nombre.clone(),
+                symbol_id: character.symbol_id.clone(),
+                anchor: short(&character.descripcion, 160),
+                accessories: Vec::new(),
+            });
+        }
+    }
+    let memory_source = match (memory.is_some(), derived || !cast.is_empty()) {
+        (true, _) => MemorySource::Approved,
+        (false, true) => MemorySource::Derived,
+        (false, false) => MemorySource::None,
+    };
+
+    let palette: Vec<String> = match memory {
+        Some(memory) if memory.style.preset == style.preset => memory.style.palette.clone(),
+        _ => tokens.colors.keys().take(MAX_PALETTE).cloned().collect(),
+    };
+    let phase_key = serde_json::to_value(beat.fase)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
+    let (width, height) = style.size();
+    let vertical = style.aspecto != ferimenty_domain::Aspect::Horizontal;
+    let templates = catalog
+        .templates
+        .values()
+        .map(|t| {
+            let layout = if vertical { &t.v } else { &t.h };
+            BriefTemplate {
+                id: t.id.clone(),
+                cast_min: t.cast_min,
+                cast_max: t.cast_max,
+                props_max: t.props_max,
+                cast_slots: layout.cast.keys().cloned().collect(),
+                prop_slots: layout.props.keys().cloned().collect(),
+            }
+        })
+        .collect();
+
+    let mut brief = SceneBrief {
+        brief_version: BRIEF_VERSION,
+        beat: BriefBeat {
+            id: beat.id.to_string(),
+            shot,
+            narration: beat.texto_narracion.trim().to_string(),
+            concept: beat.concepto.trim().to_string(),
+            kind: beat.tipo,
+            phase: beat.fase,
+            emotion: beat.emocion,
+            est_duration: (beat.duracion_estimada_seg.clamp(1.5, 8.0) * 10.0).round() / 10.0,
+            template_hint: template_hint(beat.tipo).into(),
+        },
+        memory_source,
+        setting: memory.map(|m| m.setting.clone()),
+        cast,
+        style: BriefStyle {
+            preset: style.preset.clone(),
+            accent: style.acento.clone(),
+            palette,
+            phase_background: tokens.phase_bg.get(&phase_key).cloned(),
+        },
+        tone: settings
+            .tonos_guion
+            .iter()
+            .filter_map(|id| {
+                Some(BriefTone {
+                    id: id.clone(),
+                    directive: tone_directive(id)?.to_string(),
+                })
+            })
+            .take(MAX_TONES)
+            .collect(),
+        canvas: BriefCanvas {
+            aspect: style.aspecto.ratio().into(),
+            width,
+            height,
+            layout: if vertical { "vertical" } else { "horizontal" }.into(),
+        },
+        catalog: BriefCatalog {
+            templates,
+            symbols: catalog.cast.keys().cloned().collect(),
+            poses: catalog.poses.clone(),
+            expressions: catalog.expressions.clone(),
+            props: catalog.props.keys().cloned().collect(),
+            marks: catalog.marks.keys().cloned().collect(),
+            backgrounds: tokens.bgs.keys().cloned().collect(),
+            limits: BriefLimits::DEFAULT,
+        },
+        findings: findings.iter().take(MAX_FINDINGS).cloned().collect(),
+        hash: String::new(),
+    };
+    brief.hash = hash_json(&json!(brief));
+    brief
+}
+
+// ------------------------------------------------------------------ texto para el LLM
+
+fn shot_label(shot: ShotKind) -> &'static str {
+    match shot {
+        ShotKind::Single => "plano único",
+        ShotKind::Before => "primer plano del beat",
+        ShotKind::After => "segundo plano del beat",
+    }
+}
+
+fn enum_text<T: serde::Serialize>(value: &T) -> String {
+    json!(value).as_str().unwrap_or_default().to_string()
+}
+
+fn prop_list(brief: &SceneBrief) -> String {
+    let catalog = AssetCatalog::embedded();
+    brief
+        .catalog
+        .props
+        .iter()
+        .map(|id| match catalog.props.get(id) {
+            Some(def) => format!("{id}({})", def.label.to_lowercase()),
+            None => id.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn findings_text(brief: &SceneBrief) -> String {
+    if brief.findings.is_empty() {
+        return String::new();
+    }
+    let v: Vec<Value> = brief
+        .findings
+        .iter()
+        .map(|i| json!({"code": i.code, "path": i.path, "message": i.message, "hint": i.hint}))
+        .collect();
+    format!(
+        "HALLAZGOS DE UN INTENTO ANTERIOR (evítalos): {}\n",
+        json!(v)
+    )
+}
+
+/// Bloque común: beat, lienzo, lugar, reparto, tono y estilo (sin catálogo).
+fn context_text(brief: &SceneBrief) -> String {
+    let b = &brief.beat;
+    let mut s = format!(
+        "beat_id: {}\n{}\nnarración: {}\nconcepto: {}\ntipo: {} · fase: {} · emoción: {} · duración: {:.1} s\nplantilla sugerida: {}\nlienzo: {} {}×{} px ({})\n",
+        b.id,
+        shot_label(b.shot),
+        json!(b.narration),
+        json!(b.concept),
+        enum_text(&b.kind),
+        enum_text(&b.phase),
+        enum_text(&b.emotion),
+        b.est_duration,
+        b.template_hint,
+        brief.canvas.aspect,
+        brief.canvas.width,
+        brief.canvas.height,
+        brief.canvas.layout,
+    );
+    match &brief.setting {
+        Some(g) => s.push_str(&format!(
+            "lugar: {} · época: {} · fondo estable: {}\n",
+            g.place, g.era, g.backdrop
+        )),
+        None => s.push_str(
+            "lugar: sin memoria de la historia; deduce un fondo neutro de la narración\n",
+        ),
+    }
+    if brief.cast.is_empty() {
+        s.push_str("reparto del beat: ninguno declarado\n");
+    } else {
+        s.push_str("reparto del beat (solo estos personajes; respeta su ancla):\n");
+        for c in &brief.cast {
+            s.push_str(&format!(
+                "- {} [símbolo {}]: {}{}\n",
+                c.name,
+                c.symbol_id,
+                c.anchor,
+                if c.accessories.is_empty() {
+                    String::new()
+                } else {
+                    format!("; accesorios: {}", c.accessories.join(", "))
+                }
+            ));
+        }
+    }
+    if brief.tone.is_empty() {
+        s.push_str("tono de la historia: sin tono elegido\n");
+    } else {
+        for t in &brief.tone {
+            s.push_str(&format!(
+                "tono de la historia: {} — {}\n",
+                t.id, t.directive
+            ));
+        }
+    }
+    s.push_str(&format!(
+        "estilo: {} · acento: {} · paleta: {} · fondo de la fase: {}\n",
+        brief.style.preset,
+        brief.style.accent.as_deref().unwrap_or("del fondo"),
+        brief.style.palette.join(", "),
+        brief.style.phase_background.as_deref().unwrap_or("-"),
+    ));
+    s
+}
+
+/// Entrada de usuario de la etapa 1 (director de escena).
+pub fn render_director_input(brief: &SceneBrief) -> String {
+    let c = &brief.catalog;
+    let l = &c.limits;
+    let mut s = context_text(brief);
+    s.push_str(&format!(
+        "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
+        c.symbols.join(", "),
+        prop_list(brief),
+        c.poses.join(", "),
+        c.expressions.join(", "),
+        l.max_cast,
+        l.max_props,
+        l.title_max_words,
+        l.title_max_chars,
+    ));
+    s.push_str(&findings_text(brief));
+    s
+}
+
+/// Entrada de usuario de la etapa 2 (autor): brief más la dirección aceptada.
+pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> String {
+    let c = &brief.catalog;
+    let l = &c.limits;
+    let mut s = context_text(brief);
+    s.push_str(
+        "CATÁLOGO\nplantillas (id: cast[slots] props[slots] rango de personajes; props máx.):\n",
+    );
+    for t in &c.templates {
+        s.push_str(&format!(
+            "- {}: cast[{}] props[{}] ({}–{} personajes; {} props)\n",
+            t.id,
+            t.cast_slots.join(","),
+            t.prop_slots.join(","),
+            t.cast_min,
+            t.cast_max,
+            t.props_max
+        ));
+    }
+    s.push_str(&format!(
+        "personajes: {}\nposes: {}\nexpresiones: {}\nprops: {}\nmarcas: {}\nfondos: {}\nLÍMITES: hasta {} personajes, {} props y {} marcas; scale entre {} y {}; chip de hasta {} caracteres.\n",
+        c.symbols.join(", "),
+        c.poses.join(", "),
+        c.expressions.join(", "),
+        c.props.join(", "),
+        c.marks.join(", "),
+        c.backgrounds.join(", "),
+        l.max_cast,
+        l.max_props,
+        l.max_marks,
+        l.scale_range[0],
+        l.scale_range[1],
+        l.chip_max_chars,
+    ));
+    let shown = SceneDirection {
+        brief_hash: None,
+        ..direction.clone()
+    };
+    s.push_str(&format!(
+        "DIRECCIÓN ACEPTADA (impleméntala; el título ya está decidido):\n{}\n",
+        json!(shown)
+    ));
+    s.push_str(&findings_text(brief));
+    s
+}
+
+// ------------------------------------------------------------------ normalización
+
+fn fold(word: &str) -> String {
+    word.chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' => 'a',
+            'é' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'ï' => 'i',
+            'ó' | 'ò' | 'ö' => 'o',
+            'ú' | 'ù' | 'ü' => 'u',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
+/// Singular aproximado: quita la -s o -es final.
+fn stem(word: &str) -> String {
+    word.strip_suffix("es")
+        .filter(|w| w.chars().count() >= 4)
+        .or_else(|| word.strip_suffix('s'))
+        .unwrap_or(word)
+        .to_string()
+}
+
+fn has_accent(word: &str) -> bool {
+    word.chars().any(|c| "áéíóúüñ".contains(c))
+}
+
+fn words_of(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+fn distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut cur = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            cur.push(
+                (prev[j] + usize::from(ca != cb))
+                    .min(prev[j + 1] + 1)
+                    .min(cur[j] + 1),
+            );
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+fn common_words() -> &'static BTreeSet<String> {
+    static COMMON: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    COMMON.get_or_init(|| {
+        asset_str("vocab/es-comun.txt")
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect()
+    })
+}
+
+/// Vocabulario comprobable de un brief: narración, concepto, lugar, reparto y props.
+fn brief_vocabulary(brief: &SceneBrief) -> BTreeSet<String> {
+    let catalog = AssetCatalog::embedded();
+    let mut text = vec![brief.beat.narration.clone(), brief.beat.concept.clone()];
+    if let Some(g) = &brief.setting {
+        text.extend([g.place.clone(), g.era.clone(), g.backdrop.clone()]);
+    }
+    for c in &brief.cast {
+        text.extend([c.name.clone(), c.anchor.clone()]);
+    }
+    for id in &brief.catalog.props {
+        text.push(id.clone());
+        if let Some(def) = catalog.props.get(id) {
+            text.push(def.label.clone());
+        }
+    }
+    text.iter().flat_map(|t| words_of(t)).collect()
+}
+
+// ------------------------------------------------------------------ validación de la dirección
+
+#[derive(Default, Debug)]
+pub struct DirectionReport {
+    pub errors: Vec<ValidationIssue>,
+    pub warnings: Vec<ValidationIssue>,
+}
+
+impl DirectionReport {
+    pub fn ok(&self) -> bool {
+        self.errors.is_empty()
+    }
+}
+
+fn issue(code: &str, path: &str, message: String, hint: &str) -> ValidationIssue {
+    ValidationIssue {
+        code: code.into(),
+        path: path.into(),
+        message,
+        hint: Some(hint.into()),
+        fix: None,
+    }
+}
+
+fn numbers_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for c in text.chars().chain(std::iter::once(' ')) {
+        if c.is_ascii_digit() {
+            cur.push(c);
+        } else if !cur.is_empty() {
+            out.push(std::mem::take(&mut cur));
+        }
+    }
+    out
+}
+
+const BIG_WORDS: &[&str] = &[
+    "enorme",
+    "enormes",
+    "gigante",
+    "gigantes",
+    "gigantesco",
+    "gigantesca",
+    "inmenso",
+    "inmensa",
+    "colosal",
+    "grande",
+    "grandes",
+    "descomunal",
+];
+const SMALL_WORDS: &[&str] = &[
+    "pequeno",
+    "pequena",
+    "pequenos",
+    "pequenas",
+    "diminuto",
+    "diminuta",
+    "minusculo",
+    "minuscula",
+    "chiquito",
+    "chiquita",
+    "minimo",
+    "minima",
+];
+
+fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a str> {
+    let key = who.trim().to_lowercase();
+    brief
+        .cast
+        .iter()
+        .find(|c| c.name.trim().to_lowercase() == key || c.symbol_id == key)
+        .map(|c| c.symbol_id.as_str())
+        .or_else(|| {
+            brief
+                .cast
+                .is_empty()
+                .then(|| brief.catalog.symbols.iter().find(|s| **s == key))
+                .flatten()
+                .map(String::as_str)
+        })
+}
+
+fn resolve_prop(brief: &SceneBrief, name: &str) -> Option<String> {
+    let key = name.trim().to_lowercase();
+    let catalog = AssetCatalog::embedded();
+    catalog
+        .resolve_ref(&key)
+        .and_then(|dom| dom.strip_prefix("p-").map(str::to_string))
+        .or_else(|| {
+            // La etiqueta visible del símbolo (ALARMA, PELIGRO...) también lo nombra.
+            catalog
+                .props
+                .iter()
+                .find(|(_, def)| def.label.to_lowercase() == key)
+                .map(|(id, _)| id.clone())
+        })
+        .filter(|id| brief.catalog.props.contains(id))
+}
+
+/// Valida la dirección contra el brief (esquema, catálogo, título, reparto y narración).
+pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionReport {
+    let mut r = DirectionReport::default();
+    let l = &brief.catalog.limits;
+
+    for (path, text, max) in [
+        ("/action", &d.action, 160),
+        ("/focal_point", &d.focal_point, 160),
+        ("/composition", &d.composition, 160),
+    ] {
+        if text.chars().count() > max || !text.chars().any(char::is_alphanumeric) {
+            r.errors.push(issue(
+                "direction_text",
+                path,
+                format!("{path} debe ser una frase breve y concreta (hasta {max} caracteres)"),
+                "escribe una sola frase concreta",
+            ));
+        }
+    }
+    for (path, text, max) in [("/emphasis", &d.emphasis, 160), ("/mood", &d.mood, 160)] {
+        if let Some(text) = text
+            && (text.chars().count() > max || !text.chars().any(char::is_alphanumeric))
+        {
+            r.errors.push(issue(
+                "direction_text",
+                path,
+                format!("{path} debe ser una frase breve (hasta {max} caracteres)"),
+                "acórtala o déjala en null",
+            ));
+        }
+    }
+
+    // ---- reparto
+    if d.cast.len() > l.max_cast {
+        r.errors.push(issue(
+            "too_many_cast",
+            "/cast",
+            format!(
+                "hay {} personajes y el máximo es {}",
+                d.cast.len(),
+                l.max_cast
+            ),
+            "deja el protagonista y, como mucho, uno secundario",
+        ));
+    }
+    let mut shown = BTreeSet::new();
+    for (i, figure) in d.cast.iter().enumerate() {
+        if figure.intent.chars().count() > 100 || figure.intent.trim().is_empty() {
+            r.errors.push(issue(
+                "direction_text",
+                &format!("/cast/{i}/intent"),
+                "intent debe describir pose y expresión en una frase corta".into(),
+                "ejemplo: «de frente, sorprendida»",
+            ));
+        }
+        match resolve_who(brief, &figure.who) {
+            Some(symbol) => {
+                if !shown.insert(symbol.to_string()) {
+                    r.errors.push(issue(
+                        "duplicate_character",
+                        &format!("/cast/{i}/who"),
+                        format!("«{}» aparece dos veces", figure.who),
+                        "cada personaje aparece una vez",
+                    ));
+                }
+            }
+            None => r.errors.push(issue(
+                "unknown_character",
+                &format!("/cast/{i}/who"),
+                format!("«{}» no está en el reparto de este beat", figure.who),
+                &format!(
+                    "usa solo: {}",
+                    if brief.cast.is_empty() {
+                        brief.catalog.symbols.join(", ")
+                    } else {
+                        brief
+                            .cast
+                            .iter()
+                            .map(|c| c.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }
+                ),
+            )),
+        }
+    }
+    for c in brief.cast.iter().take(l.max_cast) {
+        let listed = d
+            .cast
+            .iter()
+            .any(|f| resolve_who(brief, &f.who) == Some(c.symbol_id.as_str()));
+        if !listed {
+            r.errors.push(issue(
+                "cast_missing",
+                "/cast",
+                format!(
+                    "el beat declara a «{}» y la dirección no lo muestra",
+                    c.name
+                ),
+                "incluye a los personajes declarados del beat",
+            ));
+        }
+    }
+
+    // ---- props
+    if d.props.len() > l.max_props {
+        r.errors.push(issue(
+            "too_many_props",
+            "/props",
+            format!("hay {} props y el máximo es {}", d.props.len(), l.max_props),
+            "deja los props que cuentan la acción",
+        ));
+    }
+    let mut listed_props = BTreeSet::new();
+    for (i, prop) in d.props.iter().enumerate() {
+        match resolve_prop(brief, prop) {
+            Some(id) => {
+                listed_props.insert(id);
+            }
+            None => r.errors.push(issue(
+                "unknown_prop",
+                &format!("/props/{i}"),
+                format!("«{prop}» no existe en el catálogo de props"),
+                &format!("usa solo estos ids: {}", brief.catalog.props.join(", ")),
+            )),
+        }
+    }
+
+    let story_words: BTreeSet<String> =
+        words_of(&format!("{} {}", brief.beat.narration, brief.beat.concept))
+            .iter()
+            .map(|w| stem(&fold(w)))
+            .collect();
+    let accessories: BTreeSet<&str> = brief
+        .cast
+        .iter()
+        .flat_map(|c| c.accessories.iter().map(String::as_str))
+        .collect();
+    for (i, prop) in d.props.iter().enumerate() {
+        if let Some(id) = resolve_prop(brief, prop) {
+            let def = AssetCatalog::embedded().props.get(&id);
+            let names = std::iter::once(id.clone())
+                .chain(def.map(|p| p.label.to_lowercase()))
+                .chain(def.into_iter().flat_map(|p| p.aliases.clone()));
+            let mentioned = names
+                .into_iter()
+                .any(|n| story_words.contains(&stem(&fold(&n))));
+            if !mentioned && !accessories.contains(id.as_str()) {
+                r.errors.push(issue(
+                    "prop_not_in_narration",
+                    &format!("/props/{i}"),
+                    format!(
+                        "el prop «{id}» no aparece en la narración ni en los accesorios del reparto"
+                    ),
+                    "muestra solo objetos que la narración nombra; props [] si ninguno",
+                ));
+            }
+        }
+    }
+
+    // ---- personajes y props nombrados en los textos
+    let narration_words: BTreeSet<String> =
+        words_of(&format!("{} {}", brief.beat.narration, brief.beat.concept))
+            .iter()
+            .map(|w| fold(w))
+            .collect();
+    let catalog = AssetCatalog::embedded();
+    let named: Vec<(&str, String)> = [
+        ("/action", Some(&d.action)),
+        ("/focal_point", Some(&d.focal_point)),
+        ("/composition", Some(&d.composition)),
+        ("/emphasis", d.emphasis.as_ref()),
+        ("/mood", d.mood.as_ref()),
+        ("/title", d.title.as_ref()),
+    ]
+    .into_iter()
+    .filter_map(|(p, t)| Some((p, t?.clone())))
+    .collect();
+    let present: BTreeSet<&str> = brief.cast.iter().map(|c| c.symbol_id.as_str()).collect();
+    let present_names: BTreeSet<String> = brief
+        .cast
+        .iter()
+        .flat_map(|c| words_of(&c.name).into_iter().map(|w| fold(&w)))
+        .collect();
+    for (path, text) in &named {
+        for word in words_of(text) {
+            let key = fold(&word);
+            let key = key.strip_suffix('s').unwrap_or(&key).to_string();
+            if catalog.cast.contains_key(&key)
+                && !present.contains(key.as_str())
+                && !present_names.contains(&key)
+                && !narration_words.contains(&key)
+                && !shown.contains(&key)
+            {
+                r.errors.push(issue(
+                    "unknown_character",
+                    path,
+                    format!("se nombra a «{word}», que no está en el reparto del beat"),
+                    "nombra solo a los personajes del reparto del beat",
+                ));
+            }
+            if let Some(id) = resolve_prop(brief, &key)
+                && !listed_props.contains(&id)
+            {
+                r.warnings.push(issue(
+                    "prop_not_listed",
+                    path,
+                    format!("se nombra «{word}» pero el prop «{id}» no está en props"),
+                    "añádelo a props o quítalo del texto",
+                ));
+            }
+        }
+    }
+
+    // ---- título
+    match &d.title {
+        None => r.errors.push(issue(
+            "title_missing",
+            "/title",
+            "falta el título propuesto".into(),
+            "título de 3 a 5 palabras en mayúsculas",
+        )),
+        Some(title) => validate_title(brief, title, &mut r),
+    }
+
+    // ---- dato destacado
+    let narration_numbers = numbers_in(&brief.beat.narration);
+    match &d.data_point {
+        Some(data) => {
+            let norm = |t: &str| fold(&words_of(t).join(" "));
+            if !norm(&brief.beat.narration).contains(&norm(data)) {
+                r.errors.push(issue(
+                    "data_point_not_in_narration",
+                    "/data_point",
+                    format!("«{data}» no aparece en la narración"),
+                    "copia el dato tal cual está en la narración o déjalo en null",
+                ));
+            } else if let Some(title) = &d.title {
+                let digits = numbers_in(data);
+                if !digits.is_empty() && !digits.iter().all(|n| numbers_in(title).contains(n)) {
+                    r.errors.push(issue(
+                        "data_not_in_title",
+                        "/title",
+                        format!("el título no incluye la cifra «{data}»"),
+                        "incluye la cifra en el título para que se vea",
+                    ));
+                }
+            }
+        }
+        None if !narration_numbers.is_empty() => r.warnings.push(issue(
+            "data_point_missing",
+            "/data_point",
+            "la narración contiene una cifra y la dirección no la destaca".into(),
+            "copia el dato en data_point",
+        )),
+        None => {}
+    }
+
+    // ---- tamaños frente a la narración
+    let all_words: BTreeSet<String> = words_of(&brief.beat.narration)
+        .iter()
+        .map(|w| fold(w))
+        .collect();
+    let magnitude = BIG_WORDS
+        .iter()
+        .chain(SMALL_WORDS)
+        .any(|w| all_words.contains(*w));
+    if magnitude && d.cast.len() >= 2 {
+        let has = |size| d.cast.iter().any(|f| f.size == size);
+        if !(has(FigureSize::Large) && has(FigureSize::Small)) {
+            r.errors.push(issue(
+                "size_contrast_missing",
+                "/cast",
+                "la narración compara tamaños y el reparto no tiene un large y un small".into(),
+                "pon large al grande y small al pequeño (nunca medium)",
+            ));
+        }
+    }
+    r
+}
+
+fn validate_title(brief: &SceneBrief, title: &str, r: &mut DirectionReport) {
+    let l = &brief.catalog.limits;
+    let words = words_of(title);
+    if words.is_empty() {
+        r.errors.push(issue(
+            "title_missing",
+            "/title",
+            "el título está vacío".into(),
+            "título de 3 a 5 palabras en mayúsculas",
+        ));
+        return;
+    }
+    if words.len() > l.title_max_words || title.chars().count() > l.title_max_chars {
+        r.errors.push(issue(
+            "title_too_long",
+            "/title",
+            format!(
+                "el título tiene {} palabras y {} caracteres (máx. {} y {})",
+                words.len(),
+                title.chars().count(),
+                l.title_max_words,
+                l.title_max_chars
+            ),
+            "acórtalo a 3-5 palabras sin perder la idea",
+        ));
+    }
+    let vocabulary = brief_vocabulary(brief);
+    let folded: BTreeMap<String, &String> = vocabulary.iter().map(|w| (fold(w), w)).collect();
+    let common = common_words();
+    for word in &words {
+        if word.chars().any(|c| c.is_ascii_digit()) || word.chars().count() <= 2 {
+            continue;
+        }
+        let key = fold(word);
+        let variants = |set: &dyn Fn(&str) -> bool| {
+            let stem = key
+                .strip_suffix("es")
+                .or(key.strip_suffix('s'))
+                .unwrap_or(&key);
+            let swapped = |s: &str| {
+                let mut chars: Vec<char> = s.chars().collect();
+                match chars.last_mut() {
+                    Some(c @ 'o') => *c = 'a',
+                    Some(c @ 'a') => *c = 'o',
+                    _ => {}
+                }
+                chars.into_iter().collect::<String>()
+            };
+            [key.clone(), stem.to_string(), swapped(&key), swapped(stem)]
+                .iter()
+                .any(|v| set(v))
+        };
+        if vocabulary.contains(word) {
+            continue;
+        }
+        if let Some(known) = folded.get(&key) {
+            if has_accent(known) && !has_accent(word) {
+                r.errors.push(issue(
+                    "title_accent",
+                    "/title",
+                    format!("«{word}» lleva tilde o eñe: «{known}»"),
+                    &format!("escribe «{}»", known.to_uppercase()),
+                ));
+            }
+            continue;
+        }
+        if variants(&|v| common.contains(v) || folded.contains_key(v)) {
+            continue;
+        }
+        if key.chars().count() >= 4 {
+            let limit = if key.chars().count() >= 8 { 2 } else { 1 };
+            let nearest = folded
+                .iter()
+                .map(|(k, original)| (distance(&key, k), *original))
+                .chain(common.iter().map(|k| (distance(&key, k), k)))
+                .filter(|(dist, _)| *dist >= 1 && *dist <= limit)
+                .min_by_key(|(dist, w)| (*dist, w.len()));
+            if let Some((_, suggestion)) = nearest {
+                r.errors.push(issue(
+                    "title_unknown_word",
+                    "/title",
+                    format!("«{}» no es una palabra reconocida", word.to_uppercase()),
+                    &format!(
+                        "¿quisiste escribir «{}»? Revisa la ortografía",
+                        suggestion.to_uppercase()
+                    ),
+                ));
+            }
+        }
+    }
+    // Concordancia básica: «N de cada M» pide el verbo en plural.
+    if let Some(i) = words
+        .windows(3)
+        .position(|w| w[0] == "de" && w[1] == "cada")
+        && let Some(verb) = words.get(i + 3)
+    {
+        let plural = format!("{verb}n");
+        if (verb.ends_with('a') || verb.ends_with('e')) && vocabulary.contains(&plural) {
+            r.errors.push(issue(
+                "title_agreement",
+                "/title",
+                format!(
+                    "«… de cada …» lleva el verbo en plural, no «{}»",
+                    verb.to_uppercase()
+                ),
+                &format!("escribe «{}»", plural.to_uppercase()),
+            ));
+        }
+    }
+}
+
+const PROP_CODES: &[&str] = &["unknown_prop", "too_many_props", "prop_not_in_narration"];
+
+/// Parsea y valida la respuesta del director: objeto JSON con la dirección (sin claves extra).
+pub fn parse_direction(
+    raw: &Value,
+    brief: &SceneBrief,
+) -> Result<SceneDirection, Vec<ValidationIssue>> {
+    let mut direction = read_direction(raw)?;
+    let report = validate_direction(brief, &direction);
+    if report.ok() {
+        finish(&mut direction, brief);
+        Ok(direction)
+    } else {
+        Err(report.errors)
+    }
+}
+
+/// Igual que `parse_direction`, pero los props inválidos (fuera de catálogo, de más o que la
+/// narración no nombra) se podan en lugar de pedir otra llamada: son decoración que el modelo
+/// añade con facilidad y que Rust corrige sin ambigüedad. Devuelve también lo podado.
+pub fn parse_direction_pruning_props(
+    raw: &Value,
+    brief: &SceneBrief,
+) -> Result<(SceneDirection, Vec<String>), Vec<ValidationIssue>> {
+    let mut direction = read_direction(raw)?;
+    let mut dropped = Vec::new();
+    let report = validate_direction(brief, &direction);
+    if !report.ok()
+        && report
+            .errors
+            .iter()
+            .all(|e| PROP_CODES.contains(&e.code.as_str()))
+    {
+        let mut kept = Vec::new();
+        for prop in std::mem::take(&mut direction.props) {
+            let ok = resolve_prop(brief, &prop).is_some_and(|id| {
+                let mut probe = direction.clone();
+                probe.props = vec![id.clone()];
+                !kept.contains(&id)
+                    && kept.len() < brief.catalog.limits.max_props
+                    && validate_direction(brief, &probe).ok()
+            });
+            match (ok, resolve_prop(brief, &prop)) {
+                (true, Some(id)) => kept.push(id),
+                _ => dropped.push(prop),
+            }
+        }
+        direction.props = kept;
+    }
+    let report = validate_direction(brief, &direction);
+    if report.ok() {
+        finish(&mut direction, brief);
+        Ok((direction, dropped))
+    } else {
+        Err(report.errors)
+    }
+}
+
+fn read_direction(raw: &Value) -> Result<SceneDirection, Vec<ValidationIssue>> {
+    let mut direction: SceneDirection = serde_json::from_value(raw.clone()).map_err(|e| {
+        vec![issue(
+            "direction_schema",
+            "",
+            format!("la dirección no cumple el esquema: {e}"),
+            "responde solo con el objeto JSON de la dirección, con las claves indicadas",
+        )]
+    })?;
+    direction.brief_hash = None;
+    if let Some(title) = direction.title.take() {
+        direction.title = Some(title.trim().to_uppercase()).filter(|t| !t.is_empty());
+    }
+    Ok(direction)
+}
+
+/// Deja la dirección en su forma canónica: ids de props del catálogo y el hash del brief.
+fn finish(direction: &mut SceneDirection, brief: &SceneBrief) {
+    direction.props = direction
+        .props
+        .iter()
+        .filter_map(|p| resolve_prop(brief, p))
+        .collect();
+    direction.brief_hash = Some(brief.hash.clone());
+}
+
+// ------------------------------------------------------------------ coherencia de la etapa 2
+
+fn size_target(size: FigureSize) -> f32 {
+    match size {
+        FigureSize::Small => 0.6,
+        FigureSize::Medium => 0.8,
+        FigureSize::Large => 1.0,
+    }
+}
+
+/// Comprueba que la spec implementa la dirección: reparto, props y relación de tamaños.
+pub fn check_spec_against_direction(
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+    spec: &SceneSpec,
+) -> Vec<ValidationIssue> {
+    let mut out = Vec::new();
+    for figure in &direction.cast {
+        let Some(symbol) = resolve_who(brief, &figure.who) else {
+            continue;
+        };
+        if !spec.cast.iter().any(|c| c.id == symbol) {
+            out.push(issue(
+                "direction_cast_missing",
+                "/cast",
+                format!(
+                    "la dirección muestra a «{}» y la spec no lo incluye",
+                    figure.who
+                ),
+                &format!("agrega un cast con id «{symbol}»"),
+            ));
+        }
+    }
+    for prop in &direction.props {
+        if let Some(id) = resolve_prop(brief, prop)
+            && !spec.props.iter().any(|p| p.id == id)
+        {
+            out.push(issue(
+                "direction_prop_missing",
+                "/props",
+                format!("la dirección muestra el prop «{id}» y la spec no lo incluye"),
+                &format!("agrega props con id «{id}» en un slot libre"),
+            ));
+        }
+    }
+    let mut used: BTreeSet<&str> = BTreeSet::new();
+    for slot in spec
+        .cast
+        .iter()
+        .map(|c| c.slot.as_str())
+        .chain(spec.props.iter().map(|p| p.slot.as_str()))
+    {
+        if !used.insert(slot) {
+            out.push(issue(
+                "slot_collision",
+                "/props",
+                format!("el slot «{slot}» lo usan dos elementos y se superponen"),
+                "cada slot una sola vez entre personajes y props",
+            ));
+            break;
+        }
+    }
+    let sized: Vec<(usize, FigureSize)> = direction
+        .cast
+        .iter()
+        .filter_map(|f| {
+            let symbol = resolve_who(brief, &f.who)?;
+            Some((spec.cast.iter().position(|c| c.id == symbol)?, f.size))
+        })
+        .collect();
+    if let [(ia, sa), (ib, sb)] = sized[..] {
+        let (a, b) = (spec.cast[ia].scale, spec.cast[ib].scale);
+        let want = size_target(sa) - size_target(sb);
+        if want.abs() >= 0.3 && (a - b) * want.signum() < 0.3 - 1e-3 {
+            let small = if want > 0.0 { ib } else { ia };
+            let mut item = issue(
+                "size_mismatch",
+                &format!("/cast/{small}/scale"),
+                format!(
+                    "la dirección pide un personaje grande y otro pequeño, pero scale vale {a} y {b}"
+                ),
+                "el grande scale 1.0 (o 1.2) y el pequeño 0.6",
+            );
+            item.fix = Some(json!({"path": format!("/cast/{small}/scale"), "value": 0.6}));
+            out.push(item);
+        }
+    }
+    out
+}
+
+/// Deja en la spec solo los props que la dirección eligió (decoración añadida por la etapa 2 se poda).
+pub fn prune_props_not_in_direction(
+    spec: &mut Value,
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+) {
+    let wanted: BTreeSet<String> = direction
+        .props
+        .iter()
+        .filter_map(|p| resolve_prop(brief, p))
+        .collect();
+    if let Some(props) = spec["props"].as_array_mut() {
+        props.retain(|p| p["id"].as_str().is_some_and(|id| wanted.contains(id)));
+    }
+}
+
+/// Mueve a un slot libre del catálogo los props que se superponen con otro elemento. Los modelos de
+/// 4B repiten el mismo casillero de la cuadrícula y no lo corrigen al pedírselo.
+pub fn resolve_slot_collisions(spec: &mut Value, brief: &SceneBrief) {
+    let Some(template) = spec["template"]
+        .as_str()
+        .and_then(|id| brief.catalog.templates.iter().find(|t| t.id == id))
+    else {
+        return;
+    };
+    let mut used: BTreeSet<String> = spec["cast"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c["slot"].as_str().map(str::to_string))
+        .collect();
+    let Some(props) = spec["props"].as_array_mut() else {
+        return;
+    };
+    for prop in props {
+        let slot = prop["slot"].as_str().unwrap_or_default().to_string();
+        if used.contains(&slot)
+            && let Some(free) = template.prop_slots.iter().find(|s| !used.contains(*s))
+        {
+            prop["slot"] = json!(free);
+        }
+        if let Some(slot) = prop["slot"].as_str() {
+            used.insert(slot.to_string());
+        }
+    }
+}
+
+/// Impone a la spec el título de la dirección (lo decide la etapa 1, con su ortografía revisada).
+pub fn impose_direction_title(spec: &mut Value, direction: &SceneDirection) {
+    let Some(title) = &direction.title else {
+        return;
+    };
+    spec["title"]["text"] = json!(title);
+    let accent = direction
+        .data_point
+        .as_deref()
+        .and_then(|d| numbers_in(d).into_iter().next())
+        .filter(|n| words_of(title).contains(n))
+        .or_else(|| {
+            let current = spec["title"]["accent_word"].as_str()?;
+            words_of(title)
+                .contains(&current.to_lowercase())
+                .then(|| current.to_string())
+        });
+    spec["title"]["accent_word"] = accent.map_or(Value::Null, |a| json!(a.to_uppercase()));
+}
+
+/// Figura de ejemplo para pruebas y documentación.
+pub fn figure(who: &str, intent: &str, size: FigureSize) -> DirectedFigure {
+    DirectedFigure {
+        who: who.into(),
+        intent: intent.into(),
+        size,
+    }
+}

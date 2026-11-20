@@ -452,6 +452,17 @@ async function api(req, res, url) {
       if (q.get("nivel") === "completo") { pngArt = { ruta: `png/${b.id}.png`, ancho: 1080, alto: 1920, sha256: sha("p" + h), input_hash: h }; b.escena.png = pngArt; p._stale.escena.delete(b.id); emitir(p, "scene_ready", { beat_id: b.id, spec_hash: h, origin: "manual", attempts: 0 }); }
       tocar(p); return ok(res, { ok: true, validation: rep, spec_hash: h, auto_fixes_applied: [], png: pngArt });
     }
+    if (s[5] === "brief" && m === "GET") {
+      const h = sha("brief" + b.id);
+      return ok(res, {
+        scene_authoring: p.ajustes.scene_authoring ?? "single", direction_stale: false,
+        direction: b.escena ? { action: "Acción de ejemplo", focal_point: "Figura principal", composition: "Figura centrada", title: b.escena.spec?.title?.text ?? null, cast: [], props: [], brief_hash: h } : null,
+        brief: { brief_version: 1, memory_source: "derived", hash: h, setting: null, cast: [], tone: [], findings: [],
+          style: { preset: p.ajustes.estilo.preset, accent: null, palette: [], phase_background: null },
+          canvas: { aspect: p.ajustes.estilo.aspecto, width: 1080, height: 1920, layout: "vertical" },
+          beat: { id: b.id, shot: "single", narration: b.texto_narracion, concept: b.concepto } },
+      });
+    }
     if (s[5] === "validar" && m === "POST") { const c = await cuerpo(req); return ok(res, validarSpec(b.escena?.spec, c.nivel === "completo")); }
   }
   throw new HttpError(404, "NOT_FOUND", "ruta desconocida");

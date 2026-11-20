@@ -9,11 +9,11 @@ use axum::{
 };
 use ferimenty_domain::{
     Beat, BeatId, BeatType, Emotion, FerimentyError, Job, JobId, Phase, PipelineStatus, Project,
-    ProjectId, ProjectSummary, Stage, ValidationReport,
+    ProjectId, ProjectSummary, ShotKind, Stage, ValidationReport,
 };
 use ferimenty_ports::{
     BeatInput, BeatPatch, CreateProject, ExportVideos, HealthReport, ProjectPatch, RegenMode,
-    SceneSubmitReport, SceneSummary, ValidateLevel,
+    SceneBriefView, SceneSubmitReport, SceneSummary, ValidateLevel,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -268,6 +268,27 @@ pub async fn get_scene(
     Path((id, beat)): Path<(ProjectId, BeatId)>,
 ) -> Result<Json<Beat>, Problem> {
     Ok(Json(s.scenes.get_scene(&id, &beat).await?))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct BriefQuery {
+    /// `single`, `before` o `after` (segundo plano). Por omisión, el beat completo.
+    #[serde(default)]
+    shot: Option<ShotKind>,
+}
+
+/// Contexto determinista de la escena (brief) y su dirección vigente, solo lectura (v7).
+pub async fn scene_brief(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    query: Result<Query<BriefQuery>, QueryRejection>,
+) -> Result<Json<SceneBriefView>, Problem> {
+    let Query(q) = query.map_err(|e| Problem::bad_request(e.body_text()))?;
+    Ok(Json(
+        s.scenes
+            .scene_brief(&id, &beat, q.shot.unwrap_or(ShotKind::Single))
+            .await?,
+    ))
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

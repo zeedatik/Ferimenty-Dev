@@ -242,7 +242,7 @@ mod tests {
             Some("qwen3:4b-instruct-2507-q4_K_M")
         );
         assert_eq!(c.llm.num_ctx, Some(8192));
-        assert_eq!(c.llm.keep_alive.as_deref(), Some("0"));
+        assert_eq!(c.llm.keep_alive.as_deref(), Some("5m"));
         assert_eq!(c.tts.voice.as_deref(), Some("Monica"));
         assert!(c.mcp.stdio && !c.mcp.http);
     }
