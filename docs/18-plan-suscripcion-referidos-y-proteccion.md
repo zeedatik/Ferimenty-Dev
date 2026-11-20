@@ -17,7 +17,7 @@ El dueño respondió las preguntas abiertas con las ocho decisiones siguientes (
 | DD-2 | **El premium puede generar sin conexión** (la IA la pone el usuario; el valor está en el diseño del pipeline, el LLM y los prompts). La licencia premium cubre el período de suscripción más una gracia corta, con tope de *lease* de **35 días** aunque el plan sea anual y renovación silenciosa con conexión. Banner desde 4 días antes del vencimiento pidiendo conectarse | **Cierra CA-2** (sin lote de tickets prefirmados; lease con llave sellada al dispositivo). Se documenta la tensión lease largo / revocación rápida | **§9.7bis nuevo**, §9.3 (`exp`), §9.4, §9.7, §9.11, §13 (R19); doc 19: LIC-07, LIC-13, **LIC-17 y LIC-18 nuevos**, MCP-22, QP-03; tareas C1, C5 |
 | DD-3 | **El día de cuota se cuenta en UTC** | Anula la zona horaria de la cuenta (D6, Q2 cerrada); `zona` solo sirve para mostrar la hora local del reinicio | §1, §2 (D6), §3.2, §5.4 (`dia_utc`), §7.2, R8, S3; doc 19: LIC-05, LIC-08; tarea C2 |
 | DD-4 | **Los 2 videos extra son del invitado.** El dueño no premium recibe 1 día de premium a elegir; el invitado de un código premium recibe 3 días de premium. Premium referente: cupón 30 % al 5.º canje y 40 % si alguno de esos canjeadores luego se suscribe. Sin acumulación; **un solo canje por tipo de código por instalación o cuenta** | Confirma D7 y D8 (Q5 cerrada); el código tipo P solo lo da una suscripción pagada (no un pase) | §8.2, §8.7, S4, S6, S7 |
-| DD-5 | **IP con hash y sal rotativa: aprobada**, con retención corta | D9 aprobado (Q9 cerrada salvo la telemetría, CA-5). **Cambio requerido** en la política de privacidad (aún sin redactar) | §4.3, §10.1, **§10.8 nuevo**, §13 (#11); [`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md) y [05](05-modelo-datos-mongodb.md) §10 (cambio requerido, no hecho aquí); tarea X4 |
+| DD-5 | **IP con hash y sal rotativa: aprobada**, con retención corta | D9 aprobado (Q9 cerrada salvo la telemetría, CA-5). Aplicado en el borrador de la política de privacidad (2026-11-20) | §4.3, §10.1, **§10.8 nuevo**, §13 (#11); [`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md) (hecho en el borrador) y [05](05-modelo-datos-mongodb.md) §10 (ajuste pendiente); tarea X4 |
 | DD-6 | **No se necesitan 2 hosts al inicio.** Fase A = un solo host pequeño «Ferimenty Cloud» (cuentas premium, licencias, tickets, Stripe, referidos). El VPS de IA solo se renta si la lista de registro anticipado muestra demanda. **Fase W (web)**: página de información con lista de registro anticipado (solo correo + consentimiento, doble confirmación por Resend), cupo de 50, acceso inicial para 10 usuarios activos a la vez, dos planes web | D2 y Q6/Q7 se reencuadran; la «Fase B» pasa a llamarse Fase W; S17 sustituido | §0, §2, §3.1, §4.3, §5.1, §5.3, §6.3, §6.7, **§6.8 nuevo**, §12; **tarea W1 nueva**; CA-6 nueva |
 | DD-7 | **Aún no hay firma oficial** en macOS ni Windows: DMG sin firmar con instrucciones (y en Windows instalador o portable sin firma). La app no se ha probado en Windows | La firma/notarización pasa de «crítico del MVP» a **riesgo aceptado temporalmente**; Q13 y Q14 diferidas; nueva tarea **X6**. **Contradicción con el [21](21-pagos-latam-usa-y-fiscal.md) §4.3 (firmar macOS antes del primer cobro): CA-7, sección «Firma: decisión pendiente»** | §9.11, §9.12, §9.13, §13 (#18), §14, S30; doc 19: RE-07, RE-08, RE-13, RE-16, RE-19, **§7.4 nuevo con RE-40..RE-45**, §10, R-8, QP-01; tareas C4b, X3, **X6** |
 | DD-8 | **Reembolsos y baja por piratería**: borrador en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y análisis en [22](22-politica-reembolsos-y-piratería-análisis.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md). Datos mínimos: `install_id`, IP con hash y sal rotativa (TTL corto), versión de la app, resultado binario de integridad, contadores; en premium correo, usuario e ID de cliente de Stripe. Sin contenido de videos ni guiones, sin huella de hardware | Q8 delegada a esos documentos; nueva tabla de datos mínimos; **CA-5** (máscara RE-17 frente a resultado binario) | §6.1, §10.6, **§10.8 nuevo**, S14, LIC-15; tarea X4 |
@@ -26,30 +26,69 @@ El dueño respondió las preguntas abiertas con las ocho decisiones siguientes (
 
 ---
 
+## Preguntas abiertas del dueño (lista única)
+
+Solo lo que el dueño debe decidir; el texto completo de cada pregunta está en §16 y las contradicciones `CA-n` en la sección siguiente. «Espera» indica qué trabajo y de quién detiene la decisión. Cada fila tiene una recomendación: sin respuesta se trabaja con ella como valor provisional.
+
+### Bloquean trabajo (decidir primero)
+
+| # | Decisión | Recomendación | Espera |
+|---|---|---|---|
+| 1 | **CA-1 y CA-4** (Q19): cuándo se acuña el ticket `video` y su caducidad | A en CA-1 (ticket por proyecto, al primer paso que necesita activos P1); en CA-4, 15 min para activar y 12 h para cerrar | **C1 (Claude)** no puede congelar `FTK1` ni la API; detrás esperan C4b, C5 y X2 |
+| 2 | **CA-3** (Q19): quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación | B: tarea C6 (Claude), reparto 27/27 | **X1 (Codex)**, que no sabe si incluye esos endpoints, y C6 |
+| 3 | **CA-5 y Q23**: qué telemetría de manipulación se guarda | B: solo `integridad_ok` y `build_id`; la máscara RE-17 se evalúa y se descarta | **C1** (esquema de `instalaciones` y `dispositivos`), C4b (RE-17), X4 (privacidad) |
+| 4 | **Q24**: ¿se conserva `huella_tarjeta_hmac`? | Sí: HMAC de la huella de Stripe, vida de la cuenta, declarada en privacidad (sirve contra autoreferidos y antifraude) | **C1** (esquema `suscripciones`), C3, X4 |
+| 5 | **Q1 (con Q3, Q4 y Q11)**: entidad fiscal, pasarela, precios, divisa y países de venta | Stripe México como persona física con actividad empresarial (confirmar RFC y alta; llevar las 8 preguntas de [21](21-pagos-latam-usa-y-fiscal.md) §2.5 a un contador); PayPal micropagos como segundo método a solicitar; USD 1.99 / 14.99 y MXN 35 / 269; vender solo en México y EE. UU. al inicio | **X2 (Codex)**, las pantallas de precios de X4 y la apertura del cobro |
+| 6 | **Q25 (Q8)**: aprobar la política de reembolsos y bajas ([22](22-politica-reembolsos-y-piratería-análisis.md)) | Aprobar: garantía de 7 días del primer cobro sin penalización; sin reembolso por «no me gustó» después; anual días 8-30 discrecional con ≈ 7 %; escala aviso → suspensión → baja con dos señales y revisión humana; apelación de 30 días. «No reembolsar nunca» es inviable en México, Argentina, Brasil y la UE | **X4** (legal definitivo), **X2** (reembolsos y avisos), C1 (`reembolsos`, `bajas`) |
+| 7 | **CA-7, «Firma: decisión pendiente»** (absorbe Q13 y Q14): opción A, B o C; ¿se publica el nombre legal como firmante?; Windows por Store, OV o sin firma | El análisis del [21](21-pagos-latam-usa-y-fiscal.md) recomienda B para macOS y Store si X6 confirma MSIX; si el dueño mantiene DD-7 a la letra, A | **C4b** (RE-07/08/19 dentro o fuera del MVP), **X6** (empaquetado), X3 (secretos de firma) y la apertura del cobro. No bloquea C1, C2, C3, C4a, X1, X5 ni W1 |
+| 8 | **Q12**: custodia de la llave raíz | El dueño, en una llave de hardware, con copia offline cifrada en dos lugares | **X3** (procedimiento) y la ceremonia de llaves de C1 |
+
+### Se pueden decidir después (con valor provisional)
+
+| Decisión | Recomendación | Hace falta antes de |
+|---|---|---|
+| **CA-6 y Q20**: planes web (precios y topes) | A de §6.8: limitado USD 1.49 con 20 créditos al mes; ilimitado (Premium) con 40 | La Fase W |
+| **Q21**: umbral para rentar el VPS de IA | 25 pagantes sostenidos y 40 de 50 cupos (el equilibrio de la Fase W es 41-47, §6.5) | Rentar el VPS |
+| **Q22**: quién prueba la app en Windows y cuándo | El dueño, antes de anunciar soporte | Cerrar X6 (criterio f) |
+| **Q10**: Turnstile o ALTCHA | Turnstile; X1 lo implementa detrás de un puerto | Abrir el registro |
+| **Q15**: tolerancia a la piratería y activación de F3 | Los disparadores de [19](19-antiingenieria-inversa-y-mcp.md) §10 | Tras F1 |
+| **Q16**: MCP por stdio por defecto y HTTP opcional con TLS | Sí (C4a lo asume mientras tanto) | Ofrecer HTTP |
+| **Q17**: presupuesto de un pentest externo | Sí, tras F2 | Escalar |
+| **Q18**: ¿la web expone MCP? | No al inicio | La Fase W |
+| **Q26**: datos del titular, jurisdicción y correos de los textos legales | Decidir tras Q1; X4 redacta sin ellos | Publicar los textos legales |
+
+Cerradas o absorbidas: Q2, Q5, Q6, Q7, Q9 (salvo Q23), Q13 y Q14 (en CA-7).
+
+---
+
 ## Instrucciones para Codex
 
-**Qué leer, en este orden:** (0) la sección «Decisiones del dueño (2026-11-19)» de arriba; (1) este documento completo (18); (2) [19](19-antiingenieria-inversa-y-mcp.md) (controles `LIC-xx`, `MCP-xx`, `RE-xx`; §9.13 de este plan los mapea); (3) [05](05-modelo-datos-mongodb.md) y [06](06-plan-de-seguridad.md) (datos y seguridad que X1 y X3 implementan). Contexto opcional: [10](10-almacenamiento-costos-y-proveedores.md) y [11](11-modo-local-y-mcp.md) §3 y §7.
+**Qué leer, en este orden:** (0) este bloque, «Decisiones del dueño», «Preguntas abiertas del dueño» y «Firma: decisión pendiente»; (1) este documento (18) completo; (2) [19](19-antiingenieria-inversa-y-mcp.md) (controles `LIC-xx`, `MCP-xx`, `RE-xx`; §9.13 de este plan los mapea); (3) [21](21-pagos-latam-usa-y-fiscal.md) (pagos, fiscal, firma); (4) [22](22-politica-reembolsos-y-piratería-análisis.md) (reembolsos, baja por piratería, aceptación); (5) [05](05-modelo-datos-mongodb.md) (§3.20-3.21 aceptaciones, §10) y [06](06-plan-de-seguridad.md); (6) los borradores de `docs/legal/` (términos, contrato y licencia, uso aceptable, privacidad y política de reembolsos). Contexto opcional: [10](10-almacenamiento-costos-y-proveedores.md) y [11](11-modo-local-y-mcp.md) §3 y §7.
 
-**Qué te toca (X1..X6) y cuándo empezar:**
+**Qué te toca (X1..X6), qué puede empezar ya y qué espera:**
 
 | Tarea | Estado | Espera a |
 |---|---|---|
-| X1 Auth de Cloud | **Empieza ya** (registro premium, login, A2F, límites, CAPTCHA, hash de IP, registro de dispositivos; **alta de instalaciones anónimas** y tope de nuevas instalaciones por hash de IP, DD-1; endpoints de la lista de registro anticipado, DD-6) | Los endpoints de licencias, tickets y llaves esperan al contrato **C1** y a la decisión **CA-3** (quién los escribe) |
-| X2 Stripe | Espera | **C1** (`suscripciones`, `derechos`, `eventos_pago`) y **Q1** (país de Stripe) |
-| X3 Despliegue y operaciones | **Parcial ya** (VPS, Mongo, TLS, secretos, backups) | X1/X2 para alertas de fraude; **Q12** para la custodia de la raíz |
-| X4 Legal y pantallas | **Legal ya**; pantallas esperan | **C1, C2 y C3** (contratos y motores) |
-| X5 Revisión crítica | **Empieza ya** | Nada |
-| X6 Portabilidad Windows/Linux de la app local | **Empieza ya** (inventario, rutas, CI); la prueba real en Windows la hace el dueño (nunca se ha probado) | El motor de TTS alternativo espera la decisión de [12](12-voces-incluidas.md) |
+| X1 Auth de Cloud | **Empieza ya** (registro premium, login, A2F, límites, hash de IP, registro de dispositivos; **alta de instalaciones anónimas** con tope por hash de IP y prueba de trabajo, DD-1; lista de registro anticipado, DD-6; CAPTCHA detrás de un puerto, valor provisional Turnstile) | Los endpoints de licencias, tickets, llaves y revocación esperan a **C1** y a **CA-3** (quién los escribe) |
+| X2 Stripe | **Espera** | **C1** (`suscripciones`, `derechos`, `eventos_pago`, `reembolsos`), **Q1** (pasarela, entidad y precios) y **Q25** (reembolsos y avisos de §10.9). PayPal queda como interfaz hasta aprobar los micropagos |
+| X3 Despliegue y operaciones | **Parcial ya** (VPS, Mongo, TLS, secretos, backups) | X1/X2 para alertas de fraude y de disputas; **Q12** para la custodia de la raíz; **CA-7** para los secretos de firma |
+| X4 Legal y pantallas | **Legal ya**: los cinco borradores recibieron los cambios de los docs 18, 21 y 22 (2026-11-20); completar y ajustar. Los `[POR COMPLETAR]` de datos del titular esperan **Q1 y Q26**. **Pantallas** (precios, facturación, referidos y las siete casillas de §10.9) | **C1, C2 y C3** (contratos y motores) y **Q25** |
+| X5 Revisión crítica | **Empieza ya** (alcance ampliado: también 21, 22, los borradores legales y las contradicciones CA-1, CA-3..CA-7) | Nada |
+| X6 Portabilidad Windows/Linux de la app local | **Empieza ya** (inventario, rutas, CI); la prueba real en Windows la hace el dueño (nunca se ha probado) | El motor de TTS alternativo espera [12](12-voces-incluidas.md); el empaquetado (punto 7) espera **CA-7** |
 
-**Qué debes devolver:** una **revisión crítica de lo que se te pasó** (docs 18 y 19, incluidas las `CA-n`, las decisiones DD-1..DD-8, §7.5, §9.7bis, los números de §6 y el reparto de §12) en un archivo nuevo, `docs/20-revision-codex-plan-suscripcion.md`, con hallazgos agrupados por severidad (**crítico, alto, medio, bajo, informativo**). Cada hallazgo lleva: ID (`H-n`), sección afectada, descripción con evidencia, riesgo, propuesta (aceptar, cambiar o preguntar al dueño) y, si aplica, la `CA-n`, `S#` o `Q#` relacionada. Cierra con una lista de preguntas nuevas para el dueño, sin repetir las de §16.
+**Qué espera a C1:** X2, las pantallas de X4, C4b, C5, C6 (si CA-3 = B) y, en X1, los dispositivos y los endpoints de licencia. **Pueden empezar ya:** C1 (en borrador; no se congela sin CA-1, CA-4, CA-5 y Q24), C2, C3, C4a, X1 (auth, instalaciones, lista de registro), X3-infra, X4-legal, X5, X6 (inventario y CI) y la maqueta de W1.
 
-**Reglas:** no edites los docs 18 ni 19 (propón los cambios en el 20); no cambies las reglas del dueño (§3.1, §8.1); no implementes antes de que exista C1; escribe solo en las áreas que posees (§12.2).
+**Cambios en otros documentos aún no hechos** (X5 los verifica y propone): [05](05-modelo-datos-mongodb.md) §10 y 06 PRX-05 («no se persiste IP», matizado por DD-5), 09 §14 y 13 (reembolso a menores, prioridad de menores sobre la escala de piratería), 10 (costos: Cloud VPS, Stripe, avisos de renovación) y 11 §3.
+
+**Qué debes devolver:** una **revisión crítica de lo que se te pasó** (docs 18, 19, 21 y 22, los borradores legales, las `CA-n`, DD-1..DD-8, §7.5, §9.7bis, §10.9, los números de §6 y el reparto de §12) en un archivo nuevo, `docs/20-revision-codex-plan-suscripcion.md`, con hallazgos agrupados por severidad (**crítico, alto, medio, bajo, informativo**). Cada hallazgo lleva: ID (`H-n`), sección afectada, descripción con evidencia, riesgo, propuesta (aceptar, cambiar o preguntar al dueño) y, si aplica, la `CA-n`, `S#` o `Q#` relacionada. Cierra con una lista de preguntas nuevas para el dueño, sin repetir las de «Preguntas abiertas del dueño» ni las de §16.
+
+**Reglas:** no edites los docs 18, 19, 21, 22 ni 05 (propón los cambios en el 20); `docs/legal/` sí es del área de X4; no cambies las reglas del dueño (§3.1, §8.1); no implementes antes de que exista C1; escribe solo en las áreas que posees (§12.2).
 
 ---
 
 ## Contradicciones abiertas
 
-Contradicciones de fondo entre este plan y el doc 19 que **no se decidieron al reconciliar**: el dueño elige. Mientras tanto, el texto de ambos documentos sigue la opción marcada «vigente» y lleva la marca `[CA-n]`.
+Contradicciones de fondo entre este plan y el doc 19 que **el dueño debe decidir**. Mientras tanto, el texto de ambos documentos sigue la opción marcada «vigente» y lleva la marca `[CA-n]`.
 
 | ID | Tema | Opción A | Opción B | Recomendación |
 |---|---|---|---|---|
@@ -222,7 +261,7 @@ flowchart LR
 |---|---|
 | 11 §3, §12 | «Local sin cuentas, sin cuotas de negocio» pasa a **local con instalación registrada (anónima, `install_id`) y tickets**; la cuenta solo es obligatoria para premium (D12, DD-1). Sin instalación registrada o sin licencia vigente no se genera (sí se puede abrir y editar proyectos existentes). La declaración 18+ y el texto de consentimiento del primer arranque (11 §3) se registran contra `install_id` (§7.5). |
 | 04 / 05 | «Todo en UN solo VPS» se mantiene en la **Fase A** (un solo host «Ferimenty Cloud»: identidad, derechos, tickets, referidos, lista de registro) y pasa a **dos hosts** (Cloud y VPS de IA: proyectos, trabajos) solo si la Fase W se justifica (DD-6, §6.8). `usuarios`, `credenciales`, `sesiones`, `tokens_verificacion`, `cuotas_uso` y `uso_eventos` se alojan en la BD de Cloud; `proyectos` y demás referencian `usuario_id`. Alternativa de un solo host: §5.3. |
-| 05 §10 y 06 PRX-05 | «No se persiste IP»: se matiza con D9, **aprobado por el dueño (DD-5)**: IP con hash y sal rotativa, TTL corto (§10.1). **Cambio requerido, aún no hecho:** política de privacidad ([`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md)). |
+| 05 §10 y 06 PRX-05 | «No se persiste IP»: se matiza con D9, **aprobado por el dueño (DD-5)**: IP con hash y sal rotativa, TTL corto (§10.1). Política de privacidad: **aplicado en el borrador** ([`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md)); el ajuste de 05 §10 y de 06 PRX-05 sigue pendiente. |
 | 05 §3.20-3.21 y §3.1 | `aceptaciones` hoy se indexa por `usuario_id`: añadir `sujeto_tipo` (`usuario`/`instalacion`) y `sujeto_id` (el `install_id` opaco) manteniendo la cadena de hashes y sin IP; nuevas acciones `instalacion` (primer arranque), `pago` y `aviso_renovacion_enviado`; nuevos documentos `reembolsos_bajas`, `renovacion_automatica` y `ejecucion_inmediata` con `obligatorio_en = pago`; el borrado por cuenta no cubre instalaciones: ver §7.5 (borrar instalación) y §10.9. Cambio requerido (X4/C1). |
 | 09 / 13 | Pagos: edad contractual (MVP 18+, ya decidido), consumidor, devoluciones (X4; política en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y análisis en [22](22-politica-reembolsos-y-piratería-análisis.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md)). Menores: reembolso de lo no consumido a quien pagó, y no entran en la escala de piratería (§10.9). |
 | 10 | Costos: añadir Cloud VPS, Stripe y el modelo de §6. |
@@ -396,7 +435,7 @@ Neto mensual por pagante con la **cuenta mexicana** ([21](21-pagos-latam-usa-y-f
 | + Apple + Store + contador | 45.45 | **35** |
 | + Apple + OV + contador | 55.03 | **42** |
 
-Fase W (F = 53.2 sin firma ni contador): **41** pagantes; con Apple Developer (61.45) **47**; con Apple y contador (91.45) **70**. **El equilibrio de referencia del plan pasa a 12 pagantes** (Apple + Store, el escenario que recomienda el [21](21-pagos-latam-usa-y-fiscal.md)); **6 solo vale si el dueño no firma ni paga contador** (CA-7, Q1). Sensibilidad en Fase W: a USD 2.49 el neto sube ≈ 0.45 por pagante y el equilibrio baja ≈ un tercio (cálculo propio, sin recalcular las comisiones).
+Fase W (F = 53.2 sin firma ni contador): **41** pagantes; con Apple Developer (61.45) **47**; con Apple y contador (91.45) **70**. **El equilibrio de referencia del plan pasa a 12 pagantes** (Apple + Store, el escenario que recomienda el [21](21-pagos-latam-usa-y-fiscal.md)); **6 solo vale si el dueño no firma ni paga contador** (CA-7, Q1). Sensibilidad en Fase W: a USD 2.49 el neto mensual con tarjeta de EE. UU. pasa de 1.64 a ≈ 2.10, c sube a ≈ 1.64 (70 % mensual) y el equilibrio baja a ≈ 33 pagantes sin firma (fórmula de [21](21-pagos-latam-usa-y-fiscal.md) §1.2) [ESTIMACIÓN].
 
 ### 6.6 Tope de «uso justo» en la web y cómo comunicarlo
 
@@ -424,7 +463,7 @@ Costo esperado de la generosidad: **días regalados** (3 días premium al invita
 
 ### 6.8 Fase W (web con IA integrada) y umbral para rentar el VPS [DD-6]
 
-**Fase A (ahora).** Un solo host pequeño «Ferimenty Cloud»: cuentas premium, licencias, tickets, Stripe, referidos, página de información y lista de registro anticipado. Costo fijo ≈ USD 7.2/mes (§6.3) y equilibrio en ~6 pagantes. No hay VPS de IA.
+**Fase A (ahora).** Un solo host pequeño «Ferimenty Cloud»: cuentas premium, licencias, tickets, Stripe, referidos, página de información y lista de registro anticipado. Costo fijo ≈ USD 7.2/mes (§6.3) y equilibrio en 6 pagantes sin firma ni contador (12 con Apple Developer y Microsoft Store, §6.5). No hay VPS de IA.
 
 **W0, lista de registro anticipado (dentro de la Fase A).** Página o pestaña de información de Ferimenty con un formulario que recoge **solo correo + consentimiento** (texto versionado con hash, como en 05 §3.21). Doble confirmación por Resend: correo 1 con enlace de confirmación (caduca a las 48 h y libera el cupo), sin otros datos. **Cupo: los primeros 50 registrados confirmados.** Al llenarse se muestra «cupo lleno» y se cuenta, en un contador agregado sin datos personales, cuántas visitas ven ese aviso (señal de demanda sin guardar más correos). El anti-abuso del formulario usa el hash de IP de 24 h (§10.1). Baja con un enlace en cada correo. Retención y base de privacidad: §10.8. Tarea **W1**.
 
@@ -803,7 +842,7 @@ Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `
 
 Se apoya en 06 (AUT-01..13, ADM-01..12, PRX-04/05, CUO-02, IPC) y 05 (usuarios, credenciales, sesiones, tokens). Este plan no cambia el login de 06 (contraseña Argon2id + código de 8 dígitos por correo, A2F para todos); añade protección anti-fraude y la integración con licencias.
 
-### 10.1 Reconciliación con «solo correo y usuario, sin guardar IP» [DD-5: aprobado por el dueño]
+### 10.1 Señales antifraude frente a «solo correo y usuario, sin guardar IP» [DD-5: aprobado por el dueño]
 
 05 §10 y 06 PRX-05 prohíben persistir IP; pero limitar tasas, bloquear IPs y frenar el farmeo de referidos exige alguna señal. Esquema de **mínimos**:
 
@@ -815,7 +854,7 @@ Se apoya en 06 (AUT-01..13, ADM-01..12, PRX-04/05, CUO-02, IPC) y 05 (usuarios, 
 | Qué se asocia | Contadores por `(h, evento)` y, solo en la ventana del bloqueo, pares `(cuenta, h)` para AUT-07. No se perfila ni se enlaza entre días (la rotación lo impide). |
 | Qué no se hace | Ni geolocalización, ni huella pasiva del navegador, ni venta o cesión. |
 | Logs del proxy | Rotados ≤ 14 días y anonimizados (05 §10, ya vigente). |
-| Cambio de política | **Aprobado (DD-5). Cambio requerido, aún no redactado:** la política de privacidad debe citar: IP tratada de forma efímera con hash para seguridad; base legítima: interés legítimo (seguridad y antifraude). Hasheada sigue siendo dato personal a efectos del RGPD [PREVIO]; X4 lo redacta, el abogado lo valida. |
+| Cambio de política | **Aprobado (DD-5).** La política de privacidad (borrador) cita la IP tratada de forma efímera con hash para seguridad; base: interés legítimo (seguridad y antifraude). Hasheada sigue siendo dato personal a efectos del RGPD [PREVIO]; el abogado lo valida. |
 | Banderas de manipulación (RE-17) | Máscara de bits dentro de las peticiones de ticket y licencia, ligada al `jti` opaco; sin IP, rutas ni procesos. El servidor persiste solo `integridad_ok` y `build_id` (CA-5, DD-8). Mención en la política de privacidad |
 | Huella de dispositivo propia | La clave pública del dispositivo es creada por la app y no es un identificador de hardware; se revoca con la cuenta. |
 | Huella de tarjeta | Se guarda `HMAC(card.fingerprint de Stripe)`, solo para detectar autoreferidos; sin datos de tarjeta. |
@@ -919,7 +958,7 @@ Principio: el mínimo para operar, limitar abuso y cobrar. **Nunca** contenido d
 | Correo + consentimiento (lista de registro) | Avisar la apertura de la web | `lista_registro` | Hasta 30 días tras la apertura o la baja [D]; pendientes 48 h | Consentimiento (doble confirmación) |
 | *Pendiente de confirmar:* `huella_tarjeta_hmac` (§10.1) | Detectar autoreferidos con tarjeta | `suscripciones` | Cuenta | No figura en la lista del dueño: decidir si se conserva (Q24) |
 
-Fuera de la lista y por tanto **no se guardan**: contenido de videos y guiones, huella de hardware, IP en claro, ubicación, máscara de banderas RE-17 (CA-5). Cambios requeridos aún no hechos: política de privacidad, términos y 05 §3.21 (§4.3).
+Fuera de la lista y por tanto **no se guardan**: contenido de videos y guiones, huella de hardware, IP en claro, ubicación, máscara de banderas RE-17 (CA-5). Aplicados en los borradores legales y en 05 §3.21 (2026-11-20), pendientes del abogado; sigue pendiente el ajuste de 05 §10 y 06 PRX-05 (§4.3).
 
 ### 10.9 Reembolsos, avisos de renovación, bajas y aceptación al suscribirse [DD-8, doc 22]
 
@@ -1014,7 +1053,7 @@ Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6; las cifras nuevas son [ESTIMACIÓN]). *
 
 | Tarea | Dueño | Entregables | Posee (archivos/áreas) | Criterio de salida verificable | Depende de | ¿Puede empezar ya? |
 |---|---|---|---|---|---|---|
-| **C1** Contrato de derechos y tickets + modelo de datos Mongo | Claude (orquesta agentes) | Especificación de `FRL1` (con lease premium, §9.7bis), `FTK1`, alta de instalación anónima (§7.5), día UTC, API app↔Cloud (OpenAPI), claves y rotación; colecciones, índices, TTL y `$jsonSchema` de §5.4; semillas de pruebas | `docs/contratos/CLOUD-*.md`, `crates/ferimenty-cloud-contract/` (propuesto) | Esquemas validan con ejemplos buenos y malos; pruebas de firma/verificación Ed25519 con vectores; revisión cruzada de Codex (X5) sin hallazgos críticos | Ninguna | **Sí (primero)** |
+| **C1** Contrato de derechos y tickets + modelo de datos Mongo | Claude (orquesta agentes) | Especificación de `FRL1` (con lease premium, §9.7bis), `FTK1`, alta de instalación anónima (§7.5), día UTC, API app↔Cloud (OpenAPI), claves y rotación; colecciones, índices, TTL y `$jsonSchema` de §5.4 (incluidas `reembolsos`, `bajas` y `lista_antifraude`) y el esquema de aceptaciones de 05 §3.21; semillas de pruebas | `docs/contratos/CLOUD-*.md`, `crates/ferimenty-cloud-contract/` (propuesto) | Esquemas validan con ejemplos buenos y malos; pruebas de firma/verificación Ed25519 con vectores; revisión cruzada de Codex (X5) sin hallazgos críticos | Ninguna | **Sí (primero)** |
 | **C2** Motor de cuotas (dominio puro) | Claude | Crate `ferimenty-entitlements`: reglas Q-01..Q-09, día por zona con reloj inyectado, esfuerzo, créditos | `crates/ferimenty-entitlements/` | Pruebas de propiedades (p. ej. con `proptest`): nunca > 4 gratis/día; día y DST correctos; unión de fuentes; idempotencia; `high` imposible en gratis; cobertura de los ejemplos R1-R13 | Tipos de C1 (puede usar tipos propios al inicio) | **Sí** |
 | **C3** Motor de referidos (dominio puro) | Claude | Crate `ferimenty-referrals`: tipos P/F, canje por `install_id` o cuenta, elegibilidad, ciclos, cupón 30/40, pases, topes mensuales y anuales, antifraude (§8.7) | `crates/ferimenty-referrals/` | Pruebas de propiedades: un canje por tipo en la vida; topes anuales; nunca 30+40 apilados; cupón anual como saldo; R1-R13 | Tipos de C1 | **Sí** |
 | **C4a** Anti-ingeniería inversa del cliente y MCP, sin servidor (F0 del doc 19) | Claude | Perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `cargo deny` y `cargo audit` (RE-30, RE-31); confirmación fuera de banda, catálogo fijo y anotaciones del MCP (MCP-09, MCP-01, MCP-10, MCP-21); ámbitos, también en stdio (MCP-05, MCP-25); topes y texto fijo (MCP-07, MCP-08, MCP-12, MCP-18); clasificación P0/P1 (MCP-15) | `crates/ferimenty-adapter-mcp/`, `Cargo.toml` (perfiles), `deploy/`, `scripts/` de build | `delete_project` no borra sin aprobación; `--scope read` rechaza `assemble_video`; `strings` sin rutas del usuario; `tools/list` igual al catálogo | Ninguna (las skills ya se aplicaron, 19 §13) | **Sí**
@@ -1085,7 +1124,7 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | 8 | Dependencia de Stripe y cuentas congeladas | Pérdida de cobro | Reconciliación, exportes mensuales, plan B Paddle/Polar |
 | 9 | Cambio de comisiones | Margen | Revisar trimestralmente; marcas [VERIFICADO] con fecha |
 | 10 | Caída de Cloud | Nadie genera | Gracia de 72 h en gratis (solo edición) y lease de hasta 35 días en premium (generan sin red); Cloud pequeño y simple; alertas; backups |
-| 11 | Privacidad: hash de IP | Reclamo regulatorio | Aprobado (DD-5), TTL corto, **política de privacidad por actualizar (cambio requerido)**, sin perfilado |
+| 11 | Privacidad: hash de IP | Reclamo regulatorio | Aprobado (DD-5), TTL corto, política de privacidad actualizada en el borrador (falta el abogado), sin perfilado |
 | 12 | Menores | Pagos y edad | MVP 18+ (09), edad contractual, 13 §3 |
 | 13 | Resend 100 correos/día | A2F no llega | Respaldo (Brevo/SES) o Pro |
 | 14 | Pérdida de la llave raíz | Pérdida de control de firmas | Copia offline cifrada en dos lugares |
@@ -1193,32 +1232,36 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 
 ## 16. Preguntas que solo el dueño puede responder
 
+Catálogo de las preguntas con su texto completo. **La lista vigente, con recomendación y con quién espera cada una, está al inicio del documento** («Preguntas abiertas del dueño»).
+
 | # | Pregunta |
 |---|---|
-| Q1 | ¿En qué país y con qué entidad fiscal (persona física o empresa) se abrirá Stripe? Define comisiones, impuestos y si se vende en la UE. |
+| Q1 | ¿En qué país y con qué entidad fiscal (persona física o empresa) se abrirá Stripe? Define comisiones, impuestos y si se vende en la UE. **Recomendación del [21](21-pagos-latam-usa-y-fiscal.md):** México, persona física con actividad empresarial (la persona moral no es obligatoria), con PayPal micropagos como segundo método; además: ¿el alta fiscal (RFC) ya está hecha y habrá contador? |
 | Q2 | **[CERRADA por DD-3: UTC.]** ~~¿El día de cuota es por zona horaria del usuario o UTC?~~ |
-| Q3 | ¿Confirmas los precios 1.99 mensual / 14.99 anual, o prefieres 2.49-2.99 por la tarifa fija? |
-| Q4 | ¿Divisa única en USD, o precios locales (MXN, EUR)? |
+| Q3 | ¿Confirmas los precios 1.99 mensual / 14.99 anual, o prefieres 2.49-2.99 por la tarifa fija? (El [21](21-pagos-latam-usa-y-fiscal.md) recomienda 1.99 / 14.99: el mínimo viable es ~USD 1.50.) |
+| Q4 | ¿Divisa única en USD, o precios locales? (Recomendación: USD global y MXN 35 / 269 para tarjetas mexicanas; Europa solo con el IVA UE resuelto.) |
 | Q5 | **[CERRADA por DD-4: del invitado.]** |
 | Q6 | **[CERRADA por DD-6]**, con el umbral nuevo de §6.8 (≥ 40 de 50 cupos y ≥ 25 pagantes). |
 | Q7 | **[CERRADA por DD-1 y DD-6]**: un solo host en Fase A; la app local no exige cuenta en gratis (sí en premium). |
 | Q8 | **[REDACTADA, DD-8: [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y [22](22-politica-reembolsos-y-piratería-análisis.md); falta la aprobación del dueño: Q25.]** ¿Política de reembolsos (propuesta: 7 días del primer cobro) y de baja por piratería (propuesta: sin reembolso por fraude demostrado; aviso previo salvo abuso grave)? |
 | Q9 | **[CERRADA por DD-5 salvo la telemetría: ver CA-5 y Q23.]** ¿Apruebas el cambio de política de privacidad: IP hasheada con sal rotativa y TTL de 24 h / 7 d, y banderas de manipulación del cliente (RE-17) sin IP? |
 | Q10 | ¿Turnstile (tercero) o ALTCHA (autoalojado)? |
-| Q11 | ¿En qué países se vende al inicio (afecta impuestos)? |
+| Q11 | ¿En qué países se vende al inicio (afecta impuestos)? (Recomendación: México y EE. UU., más los que autorice el contador.) |
 | Q12 | ¿Quién custodia la llave raíz de firmas (offline, idealmente en llave de hardware)? |
-| Q13 | **[DIFERIDA por DD-7: no por ahora; criterio en doc 19 §7.4.]** ¿Contratas ya la cuenta Apple Developer (99 USD al año) para Developer ID y notarización en macOS? Recomendación: sí, es requisito antes del primer cobro. |
-| Q14 | **[DIFERIDA por DD-7.]** ¿Con qué entidad (persona o empresa) y país se firmará el instalador de Windows? Azure Artifact Signing exige organización en EE. UU., Canadá, UE o Reino Unido; si no, un certificado OV de ~150-300 USD al año. Va después de macOS. |
+| Q13 | **[ABSORBIDA por CA-7, «Firma: decisión pendiente».]** ¿Contratas la cuenta Apple Developer (99 USD al año, persona física con nombre legal exacto) para Developer ID y notarización en macOS, y cuándo? |
+| Q14 | **[ABSORBIDA por CA-7.]** ¿Cómo se firma Windows? Azure Artifact Signing **no está disponible para una persona física en México**; rutas: Microsoft Store (MSIX) u OV (~100-300 USD al año). Va después de macOS. |
 | Q15 | ¿Qué tolerancia a la piratería aceptas (p. ej. % de ingresos) y cuándo se activa la escalada (doc 19 §10, F3)? |
 | Q16 | ¿El MCP por stdio por defecto y HTTP solo opcional con TLS? Recomendación: sí. |
 | Q17 | ¿Presupuesto para un pentest externo tras la fase de endurecimiento (doc 19 F2)? Recomendación: sí. |
 | Q18 | ¿La web expondrá MCP? Recomendación: solo UI al principio; si lo expone, OAuth 2.1 y los controles MCP-xx. |
-| Q19 | Decidir **CA-1, CA-3, CA-4, CA-5 y CA-6** (sección «Contradicciones abiertas»): A o B en cada una (CA-2 cerrada por DD-2). |
+| Q19 | Decidir **CA-1, CA-3, CA-4, CA-5, CA-6 y CA-7** (sección «Contradicciones abiertas»; CA-7 en «Firma: decisión pendiente»): A o B en cada una (CA-2 cerrada por DD-2). |
 | Q20 | Precios y topes de los dos planes web (limitado e ilimitado, §6.8, CA-6): ¿el limitado con 20 créditos al mes o con otro tope? |
-| Q21 | ¿Umbral para rentar el VPS: 25 pagantes y 40 de 50 cupos (recomendado) o el equilibrio de 42 pagantes (§6.8)? |
+| Q21 | ¿Umbral para rentar el VPS: 25 pagantes y 40 de 50 cupos (recomendado) o el equilibrio de la Fase W, 41 pagantes sin firma o 47 con Apple Developer (§6.5, §6.8)? |
 | Q22 | ¿Quién prueba la app en Windows y cuándo (X6, criterio f)? |
 | Q23 | ¿La telemetría se limita al resultado binario de integridad (CA-5, recomendado)? |
 | Q24 | ¿Se conserva `huella_tarjeta_hmac` para detectar autoreferidos aunque no esté en la lista de datos mínimos (§10.8)? |
+| Q25 | ¿Apruebas la política de reembolsos y bajas de [22](22-politica-reembolsos-y-piratería-análisis.md) y del [borrador](legal/politica-de-reembolsos-y-bajas.md) (garantía de 7 días sin penalización, sin reembolso después, anual días 8-30 discrecional con ≈ 7 %, escala de baja con dos señales y apelación de 30 días)? «No reembolsar nunca» es inviable (§10.9). |
+| Q26 | ¿Cuáles son el titular, el domicilio, la jurisdicción y los correos (contacto, privacidad, reembolsos, seguridad, derechos de autor) para completar los `[POR COMPLETAR]` de los textos legales? |
 
 ---
 
