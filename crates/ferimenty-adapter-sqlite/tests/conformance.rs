@@ -160,3 +160,109 @@ fn v6_project_without_scene_authoring_opens_as_single() {
         );
     });
 }
+
+/// Contrato v8: un proyecto guardado por v4 a v7 (sin `esfuerzo`, con `modo_guion` y sin
+/// `continuity`) abre sin migrar datos y el esfuerzo efectivo sale de `modo_guion`; al guardarlo de
+/// nuevo no se inventa un `esfuerzo` ni una `continuity`.
+#[test]
+fn v7_project_without_effort_opens_and_derives_it_from_the_legacy_mode() {
+    block_on(async {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v7.db");
+        let at = FixedClock::default_instant();
+        let clock = || Arc::new(FixedClock::default());
+        {
+            let r = SqliteRepository::open(&path, clock()).unwrap();
+            r.create(&sample_project("p7", "Viejo", at)).await.unwrap();
+            r.create(&sample_project("p7t", "Razonado", at))
+                .await
+                .unwrap();
+        }
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute(
+            "UPDATE projects SET doc = json_remove(doc, '$.ajustes.esfuerzo') WHERE id IN ('p7','p7t')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE projects SET doc = json_set(doc, '$.ajustes.modo_guion', 'thinking') WHERE id = 'p7t'",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        let r = SqliteRepository::open(&path, clock()).unwrap();
+        let fast = ProjectRepository::get(&r, &ProjectId::new("p7"))
+            .await
+            .unwrap();
+        let thinking = ProjectRepository::get(&r, &ProjectId::new("p7t"))
+            .await
+            .unwrap();
+        assert_eq!(fast.ajustes.esfuerzo, None);
+        assert_eq!(
+            fast.ajustes.effective_effort(),
+            ferimenty_domain::ScriptEffort::Low
+        );
+        assert_eq!(
+            thinking.ajustes.effective_effort(),
+            ferimenty_domain::ScriptEffort::Medium
+        );
+        assert!(fast.guion.versiones.iter().all(|v| v.continuity.is_none()));
+        // Reescribirlo no añade `esfuerzo`: sigue siendo un documento legible por v7.
+        let again = fast.clone();
+        let v = ProjectRepository::save(&r, &again, fast.version)
+            .await
+            .unwrap();
+        assert!(v > fast.version);
+        let doc: serde_json::Value = serde_json::from_str(
+            &rusqlite::Connection::open(&path)
+                .unwrap()
+                .query_row("SELECT doc FROM projects WHERE id = 'p7'", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(doc["ajustes"].get("esfuerzo").is_none());
+    });
+}
+
+/// Contrato v8: un proyecto con esfuerzo y memoria enriquecida se guarda y se lee idéntico, y un
+/// lector v7 (que ignora campos desconocidos de `ScriptVersion`) conserva el resto.
+#[test]
+fn v8_effort_and_continuity_round_trip_through_sqlite() {
+    block_on(async {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v8.db");
+        let at = FixedClock::default_instant();
+        let r = SqliteRepository::open(&path, Arc::new(FixedClock::default())).unwrap();
+        let mut p = sample_project("p8", "Nuevo", at);
+        p.ajustes.esfuerzo = Some(ferimenty_domain::ScriptEffort::High);
+        p.guion.versiones.push(ferimenty_domain::ScriptVersion {
+            version: 1,
+            texto: "Marta subió al faro.".into(),
+            feedback: None,
+            story_memory: None,
+            continuity: Some(
+                serde_json::from_value(serde_json::json!({
+                    "protagonist": {"name": "Marta"},
+                    "meta": {"text_sha256": "x", "depth": "profunda", "extractor": "m",
+                             "architecture": "B", "created_at": "2026-11-19T00:00:00Z"}
+                }))
+                .unwrap(),
+            ),
+            creado_en: at,
+        });
+        r.create(&p).await.unwrap();
+        let back = ProjectRepository::get(&r, &ProjectId::new("p8"))
+            .await
+            .unwrap();
+        assert_eq!(
+            back.ajustes.esfuerzo,
+            Some(ferimenty_domain::ScriptEffort::High)
+        );
+        assert_eq!(
+            back.guion.versiones[0].continuity,
+            p.guion.versiones[0].continuity
+        );
+    });
+}

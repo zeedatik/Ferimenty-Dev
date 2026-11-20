@@ -59,6 +59,10 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/proyectos/{id}/correr-automatico", post(api::run_all))
         .route("/proyectos/{id}/cancelar", post(api::cancel))
         .route("/proyectos/{id}/guion/aprobar", post(api::approve))
+        .route(
+            "/proyectos/{id}/guion/memoria",
+            get(api::script_memory).post(api::refresh_memory),
+        )
         .route("/proyectos/{id}/reabrir", post(api::reopen))
         .route("/proyectos/{id}/nodos", post(api::add_beat))
         .route("/proyectos/{id}/nodos/reordenar", post(api::reorder_beats))

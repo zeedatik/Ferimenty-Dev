@@ -148,6 +148,13 @@ pub(crate) fn script_view(
         .is_some_and(|version| version.version == selected.version);
     let mut result =
         json!({"script_version":selected.version, "paragraphs":paragraphs, "approved":approved});
+    // Memoria enriquecida (contrato v8): vista fusionada con `memory_schema` y aviso de obsolescencia.
+    if let Some(view) = merged_memory_view(selected) {
+        result["memory"] = view;
+        result["memory_stale"] = json!(selected.continuity.as_ref().is_none_or(|c| {
+            c.meta.text_sha256 != ferimenty_domain::logic::hash::script_text_hash(&selected.texto)
+        }));
+    }
     if approved && let Some(memory) = &selected.story_memory {
         let mut context = json!(memory);
         if memory.style.preset != project.ajustes.estilo.preset
@@ -255,10 +262,28 @@ where
                     "Etapa reabierta.",
                 )
             }
-            "run_stage" => (
-                stage_job(self.app.run_stage(&project()?, arg(args, "stage")?).await?),
-                "Etapa encolada.",
-            ),
+            "run_stage" => {
+                let stage: Stage = arg(args, "stage")?;
+                if args["memory_only"].as_bool().unwrap_or(false) {
+                    if stage != Stage::Script {
+                        return Err(invalid(
+                            "memory_only_needs_script",
+                            "/memory_only",
+                            "memory_only solo se combina con stage=script.",
+                            "Usa stage=script o quita memory_only.",
+                        ));
+                    }
+                    (
+                        stage_job(self.app.refresh_memory(&project()?, None).await?),
+                        "Extracción de memoria encolada.",
+                    )
+                } else {
+                    (
+                        stage_job(self.app.run_stage(&project()?, stage).await?),
+                        "Etapa encolada.",
+                    )
+                }
+            }
             "run_all" => (
                 stage_job(
                     self.app
@@ -499,7 +524,13 @@ where
         if let Some(subtitles) = args["subtitles"].as_str() {
             settings.incluir_subtitulos = subtitles == "karaoke";
         }
-        settings.modo_guion = arg::<Option<ScriptMode>>(args, "script_mode")?.unwrap_or_default();
+        // `effort` manda; el alias heredado `script_mode` se traduce (fast = low, thinking = medium).
+        if let Some(effort) = arg::<Option<ScriptEffort>>(args, "effort")? {
+            settings.esfuerzo = Some(effort);
+        } else if let Some(mode) = arg::<Option<ScriptMode>>(args, "script_mode")? {
+            settings.esfuerzo = Some(ScriptEffort::from_mode(mode));
+        }
+        settings.sync_legacy_mode();
         if let Some(mode) = arg::<Option<SceneAuthoring>>(args, "scene_authoring")? {
             settings.scene_authoring = mode;
         }

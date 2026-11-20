@@ -124,6 +124,13 @@ impl PipelineService for Mock {
     ) -> Result<PipelineState, FerimentyError> {
         self.project(id).map(|_| PipelineState::GuionAprobado)
     }
+    async fn refresh_memory(
+        &self,
+        id: &ProjectId,
+        _: Option<u32>,
+    ) -> Result<JobId, FerimentyError> {
+        self.project(id).map(|_| JobId::new("j1"))
+    }
     async fn reopen_from(
         &self,
         id: &ProjectId,
@@ -320,6 +327,7 @@ impl CatalogService for Mock {
             version: "0".into(),
             adapters: BTreeMap::new(),
             tools: BTreeMap::new(),
+            esfuerzos_disponibles: vec![],
         }
     }
 }

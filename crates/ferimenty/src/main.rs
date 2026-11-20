@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
 use ferimenty_adapter_mcp::{McpServer, serve_stdio};
-use ferimenty_domain::{SceneAuthoring, ScriptMode};
+use ferimenty_domain::{SceneAuthoring, ScriptEffort, ScriptMode};
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
@@ -31,6 +31,23 @@ impl From<ScriptModeArg> for ScriptMode {
         match mode {
             ScriptModeArg::Fast => Self::Fast,
             ScriptModeArg::Thinking => Self::Thinking,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum EffortArg {
+    Low,
+    Medium,
+    High,
+}
+
+impl From<EffortArg> for ScriptEffort {
+    fn from(effort: EffortArg) -> Self {
+        match effort {
+            EffortArg::Low => Self::Low,
+            EffortArg::Medium => Self::Medium,
+            EffortArg::High => Self::High,
         }
     }
 }
@@ -97,9 +114,13 @@ enum Command {
         /// Nodos (escenas) objetivo; por defecto ~1 por cada 3 s.
         #[arg(long)]
         nodes: Option<u32>,
-        /// Modo del guion: rápido o razonamiento acotado con un perfil que lo habilite.
-        #[arg(long, value_enum, default_value = "fast")]
-        script_mode: ScriptModeArg,
+        /// Esfuerzo del guion: `low` (rápido, predeterminado), `medium` (razona antes de escribir) o
+        /// `high` (más razonamiento y revisiones). Solo cambia el guion; las imágenes se generan igual.
+        #[arg(long, value_enum)]
+        effort: Option<EffortArg>,
+        /// Alias heredado de `--effort`: `fast` = low, `thinking` = medium. Se ignora si hay `--effort`.
+        #[arg(long, value_enum)]
+        script_mode: Option<ScriptModeArg>,
         /// Autoría de escenas: una llamada por escena (`single`) o dirección y spec (`two-stage`).
         /// Sin la opción se usa el valor predeterminado de los proyectos nuevos.
         #[arg(long, value_enum)]
@@ -162,6 +183,7 @@ async fn main() -> std::process::ExitCode {
             prompt,
             seconds,
             nodes,
+            effort,
             script_mode,
             scene_authoring,
             force_approve,
@@ -182,7 +204,8 @@ async fn main() -> std::process::ExitCode {
                 seconds: seconds as f32,
                 force_approve,
                 nodes,
-                script_mode: script_mode.into(),
+                script_mode: script_mode.map(Into::into),
+                effort: effort.map(Into::into),
                 scene_authoring: scene_authoring.map(Into::into),
             };
             match run(&built, opts).await {
@@ -215,19 +238,42 @@ mod tests {
     }
 
     #[test]
-    fn run_parses_the_script_mode() {
-        for (args, expected) in [
-            (vec!["ferimenty", "run"], ScriptMode::Fast),
+    fn run_parses_the_effort_and_the_legacy_script_mode() {
+        for (args, expected_mode, expected_effort) in [
+            (vec!["ferimenty", "run"], None, None),
             (
                 vec!["ferimenty", "run", "--script-mode", "thinking"],
-                ScriptMode::Thinking,
+                Some(ScriptMode::Thinking),
+                None,
+            ),
+            (
+                vec!["ferimenty", "run", "--effort", "high"],
+                None,
+                Some(ScriptEffort::High),
+            ),
+            (
+                vec![
+                    "ferimenty",
+                    "run",
+                    "--effort",
+                    "low",
+                    "--script-mode",
+                    "thinking",
+                ],
+                Some(ScriptMode::Thinking),
+                Some(ScriptEffort::Low),
             ),
         ] {
-            let Command::Run { script_mode, .. } = Cli::try_parse_from(args).unwrap().command
+            let Command::Run {
+                script_mode,
+                effort,
+                ..
+            } = Cli::try_parse_from(args).unwrap().command
             else {
                 panic!("se esperaba el subcomando run");
             };
-            assert_eq!(ScriptMode::from(script_mode), expected);
+            assert_eq!(script_mode.map(ScriptMode::from), expected_mode);
+            assert_eq!(effort.map(ScriptEffort::from), expected_effort);
         }
     }
 

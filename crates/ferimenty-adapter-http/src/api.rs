@@ -169,6 +169,52 @@ pub async fn approve(
     Ok(Json(json!({"estado": estado})))
 }
 
+#[derive(Deserialize, Default)]
+pub struct MemoryQuery {
+    version: Option<u32>,
+}
+
+/// `GET .../guion/memoria?version=N`: memoria enriquecida de la versión (vista fusionada, solo
+/// lectura) y si quedó obsoleta respecto del texto. Sin `version`: la aprobada o la última.
+pub async fn script_memory(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Query(query): Query<MemoryQuery>,
+) -> Result<Json<Value>, Problem> {
+    let project = s.projects.get(&id).await?;
+    let script = &project.guion;
+    let version = query
+        .version
+        .or(script.version_aprobada)
+        .or_else(|| script.versiones.last().map(|v| v.version));
+    let selected = version
+        .and_then(|v| script.versiones.iter().find(|item| item.version == v))
+        .ok_or_else(|| FerimentyError::NotFound("versión del guion".into()))?;
+    let stale = selected.continuity.as_ref().is_none_or(|c| {
+        c.meta.text_sha256 != ferimenty_domain::logic::hash::script_text_hash(&selected.texto)
+    });
+    Ok(Json(json!({
+        "version": selected.version,
+        "memoria": ferimenty_domain::merged_memory_view(selected),
+        "obsoleta": stale,
+    })))
+}
+
+#[derive(Deserialize, Default)]
+pub struct RefreshMemory {
+    #[serde(default)]
+    version: Option<u32>,
+}
+
+/// `POST .../guion/memoria`: vuelve a extraer la memoria sin tocar el texto (job de la etapa guion).
+pub async fn refresh_memory(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(body): Payload<RefreshMemory>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(launch(s.pipeline.refresh_memory(&id, body.version).await?))
+}
+
 #[derive(Deserialize)]
 pub struct Reopen {
     desde: Stage,
