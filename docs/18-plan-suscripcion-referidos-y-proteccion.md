@@ -1,8 +1,8 @@
 # 18 - Plan de suscripción, referidos y protección
 
-> Alcance: SOLO PLANEACIÓN. Este documento no implementa nada ni modifica código ni otros documentos (salvo las filas del README y la reconciliación con el doc 19). Fecha: **2026-11-19**. Complementa 04 (arquitectura), 05 (datos), 06 (seguridad), 09 y 13 (legal y menores), 10 (costos, correo, VPS) y 11 (modo local y MCP). Protección profunda del cliente y del MCP: [19](19-antiingenieria-inversa-y-mcp.md), **reconciliado con este documento** (mismos nombres de campos, IDs y valores; §9.13 mapea sus controles).
+> Alcance: SOLO PLANEACIÓN. Este documento no implementa nada ni modifica código ni otros documentos (salvo las filas del README y la integración de los docs 19, 21 y 22). Fecha: **2026-11-19**. Complementa 04 (arquitectura), 05 (datos), 06 (seguridad), 09 y 13 (legal y menores), 10 (costos, correo, VPS) y 11 (modo local y MCP). Protección profunda del cliente y del MCP: [19](19-antiingenieria-inversa-y-mcp.md) (usa los mismos nombres de campos, IDs y valores que este documento; §9.13 mapea sus controles). Pagos, fiscal y firma de código: [21](21-pagos-latam-usa-y-fiscal.md). Reembolsos y baja por piratería: [22](22-politica-reembolsos-y-piratería-análisis.md) y la [política](legal/politica-de-reembolsos-y-bajas.md).
 >
-> Marcas: **[VERIFICADO fuente, 2026-11-19]** = página oficial leída ese día (las comisiones cambian; reconfirmar antes de cobrar). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo, no re-verificado hoy. **[D]** = decisión tomada en este plan (el dueño o Codex pueden corregirla). **S#** = supuesto numerado (§15). **Q#** = pregunta que solo el dueño puede responder (§16). **CA-n** = contradicción abierta entre este plan y el doc 19 que decide el dueño (sección siguiente). Ojo: `Q-01..Q-09` (con guion) son las reglas del motor de cuotas (§7.1), no preguntas. **DD-n** = decisión del dueño del 2026-11-19 (sección siguiente); prevalece sobre el texto anterior. Los archivos `docs/21-pagos-latam-usa-y-fiscal.md` y `docs/legal/politica-de-reembolsos-y-bajas.md` los redactan otros agentes en paralelo.
+> Marcas: **[VERIFICADO fuente, 2026-11-19]** = página oficial leída ese día (las comisiones cambian; reconfirmar antes de cobrar). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo, no re-verificado hoy. **[D]** = decisión tomada en este plan (el dueño o Codex pueden corregirla). **S#** = supuesto numerado (§15). **Q#** = pregunta que solo el dueño puede responder (§16). **CA-n** = contradicción abierta entre este plan y el doc 19 que decide el dueño (sección siguiente). Ojo: `Q-01..Q-09` (con guion) son las reglas del motor de cuotas (§7.1), no preguntas. **DD-n** = decisión del dueño del 2026-11-19 (sección siguiente); prevalece sobre el texto anterior. **Integración del 2026-11-20:** el [21](21-pagos-latam-usa-y-fiscal.md) (pagos, fiscal, firma) está integrado en §0, §6, §9.12, §10.4, §10.7, §13, §15, §16 y §17; las cifras traídas de ese documento conservan sus propias marcas **[VERIFICADO]** y **[ESTIMACIÓN]** (tipo de cambio 18 MXN/USD, IVA 16 % sobre comisiones, mezcla de tarjetas: S22, S38-S40).
 
 
 ---
@@ -19,10 +19,10 @@ El dueño respondió las preguntas abiertas con las ocho decisiones siguientes (
 | DD-4 | **Los 2 videos extra son del invitado.** El dueño no premium recibe 1 día de premium a elegir; el invitado de un código premium recibe 3 días de premium. Premium referente: cupón 30 % al 5.º canje y 40 % si alguno de esos canjeadores luego se suscribe. Sin acumulación; **un solo canje por tipo de código por instalación o cuenta** | Confirma D7 y D8 (Q5 cerrada); el código tipo P solo lo da una suscripción pagada (no un pase) | §8.2, §8.7, S4, S6, S7 |
 | DD-5 | **IP con hash y sal rotativa: aprobada**, con retención corta | D9 aprobado (Q9 cerrada salvo la telemetría, CA-5). **Cambio requerido** en la política de privacidad (aún sin redactar) | §4.3, §10.1, **§10.8 nuevo**, §13 (#11); [`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md) y [05](05-modelo-datos-mongodb.md) §10 (cambio requerido, no hecho aquí); tarea X4 |
 | DD-6 | **No se necesitan 2 hosts al inicio.** Fase A = un solo host pequeño «Ferimenty Cloud» (cuentas premium, licencias, tickets, Stripe, referidos). El VPS de IA solo se renta si la lista de registro anticipado muestra demanda. **Fase W (web)**: página de información con lista de registro anticipado (solo correo + consentimiento, doble confirmación por Resend), cupo de 50, acceso inicial para 10 usuarios activos a la vez, dos planes web | D2 y Q6/Q7 se reencuadran; la «Fase B» pasa a llamarse Fase W; S17 sustituido | §0, §2, §3.1, §4.3, §5.1, §5.3, §6.3, §6.7, **§6.8 nuevo**, §12; **tarea W1 nueva**; CA-6 nueva |
-| DD-7 | **Aún no hay firma oficial** en macOS ni Windows: DMG sin firmar con instrucciones (y en Windows instalador o portable sin firma). La app no se ha probado en Windows | La firma/notarización pasa de «crítico del MVP» a **riesgo aceptado temporalmente**; Q13 y Q14 diferidas; nueva tarea **X6** | §9.11, §9.12, §9.13, §13 (#18), §14, S30; doc 19: RE-07, RE-08, RE-13, RE-16, RE-19, **§7.4 nuevo con RE-40..RE-45**, §10, R-8, QP-01; tareas C4b, X3, **X6** |
-| DD-8 | **Reembolsos y baja por piratería** los redacta otro agente en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y el análisis de pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md). Datos mínimos: `install_id`, IP con hash y sal rotativa (TTL corto), versión de la app, resultado binario de integridad, contadores; en premium correo, usuario e ID de cliente de Stripe. Sin contenido de videos ni guiones, sin huella de hardware | Q8 delegada a esos documentos; nueva tabla de datos mínimos; **CA-5** (máscara RE-17 frente a resultado binario) | §6.1, §10.6, **§10.8 nuevo**, S14, LIC-15; tarea X4 |
+| DD-7 | **Aún no hay firma oficial** en macOS ni Windows: DMG sin firmar con instrucciones (y en Windows instalador o portable sin firma). La app no se ha probado en Windows | La firma/notarización pasa de «crítico del MVP» a **riesgo aceptado temporalmente**; Q13 y Q14 diferidas; nueva tarea **X6**. **Contradicción con el [21](21-pagos-latam-usa-y-fiscal.md) §4.3 (firmar macOS antes del primer cobro): CA-7, sección «Firma: decisión pendiente»** | §9.11, §9.12, §9.13, §13 (#18), §14, S30; doc 19: RE-07, RE-08, RE-13, RE-16, RE-19, **§7.4 nuevo con RE-40..RE-45**, §10, R-8, QP-01; tareas C4b, X3, **X6** |
+| DD-8 | **Reembolsos y baja por piratería**: borrador en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y análisis en [22](22-politica-reembolsos-y-piratería-análisis.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md). Datos mínimos: `install_id`, IP con hash y sal rotativa (TTL corto), versión de la app, resultado binario de integridad, contadores; en premium correo, usuario e ID de cliente de Stripe. Sin contenido de videos ni guiones, sin huella de hardware | Q8 delegada a esos documentos; nueva tabla de datos mínimos; **CA-5** (máscara RE-17 frente a resultado binario) | §6.1, §10.6, **§10.8 nuevo**, S14, LIC-15; tarea X4 |
 
-**Contradicciones cerradas por estas decisiones:** CA-2 (DD-2); además Q2 (DD-3), Q5 (DD-4), Q6 y Q7 (DD-1, DD-6), Q9 salvo la telemetría (DD-5), Q13 y Q14 (DD-7). **Siguen abiertas, con recomendación:** CA-1, CA-3 (la recomendación cambia a B por el reparto), CA-4 (sin los tickets de 72 h). **Nuevas:** CA-5 y CA-6. Preguntas nuevas: Q20-Q24 (§16).
+**Contradicciones cerradas por estas decisiones:** CA-2 (DD-2); además Q2 (DD-3), Q5 (DD-4), Q6 y Q7 (DD-1, DD-6), Q9 salvo la telemetría (DD-5), Q13 y Q14 (DD-7). **Siguen abiertas, con recomendación:** CA-1, CA-3 (la recomendación cambia a B por el reparto), CA-4 (sin los tickets de 72 h). **Nuevas:** CA-5, CA-6 (con resolución numérica propuesta) y CA-7 (firma, detectada al integrar el 21). Preguntas nuevas: Q20-Q26 (§16).
 
 ---
 
@@ -58,18 +58,37 @@ Contradicciones de fondo entre este plan y el doc 19 que **no se decidieron al r
 | CA-3 | Quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación (hueco de reparto) | Ampliar **X1 (Codex)**: +2 puntos (con los puntos de §12.1 tras DD-1, DD-6 y DD-7: Codex 29, Claude 25 ≈ 54/46) | Nueva tarea **C6 (Claude)**: +2 puntos (Claude 27, Codex 27 = 50/50) | **B (cambia por DD-1, DD-6 y DD-7).** X1 ya suma el alta de instalaciones y la lista de registro, y X6 (Codex, +5) desequilibra: la opción A dejaría 29/25. Con C6 el reparto queda 27/27. A sigue siendo válida si el dueño prefiere que Codex posea todo el servicio |
 | CA-4 | Caducidad del ticket | **(vigente, §7.4)** `emitido` expira a las 6 h sin activar; `activado`, a las 12 h sin cierre | (doc 19 original LIC-04) `exp` ≤ 15 min y reserva de 15 min sin recibo | **15 min para activar** (se activa al iniciar), y 12 h para cerrar (DD-2 elimina los tickets prefirmados de 72 h). Reduce la ventana de intercepción sin cortar videos largos |
 | CA-5 | Telemetría de manipulación (nueva, DD-5/DD-8) | (doc 19 RE-17 y §9.11) Máscara de bits (`sig_invalid`, `pack_hash_mismatch`, `debugger_seen`, `dyld_env`, `clock_tamper`, `unsigned_build`) guardada en `dispositivos.banderas` | (lista de datos mínimos del dueño) Solo un **resultado binario de integridad** y `build_id` | **B.** Se persiste solo `integridad_ok` (binario) y `build_id`; la máscara se evalúa al recibirla y se descarta. Menos diagnóstico (se pierde saber qué falló) a cambio de minimización; si hace falta, activar la máscara por cohortes con aviso. Vigente en el texto: B |
-| CA-6 | Planes web (nueva, DD-6) | El dueño pidió dos planes web: uno **limitado** (p. ej. 6 videos/día) y uno **ilimitado** con el tope de uso justo ya definido (40 créditos/mes, §6.6) | Diferenciar por tope mensual y prioridad, no por tope diario | **B (propuesta, §6.8).** 6 videos/día por 30 días son 180 créditos, más que los 40 del «ilimitado»: sin tope mensual el plan limitado costaría más que el ilimitado (peor caso ≈ USD 4.97 frente a 1.10, §6.8). Hace falta que el dueño fije precios (Q20) |
+| CA-6 | Planes web (nueva, DD-6) | El dueño pidió dos planes web: uno **limitado** (p. ej. 6 videos/día) y uno **ilimitado** con el tope de uso justo ya definido (40 créditos/mes, §6.6) | Diferenciar por tope mensual y prioridad, no por tope diario | **B, con números (§6.8):** ambos planes llevan **tope mensual de créditos**: limitado **20 créditos/mes** (los 6 videos/día solo como freno de ráfagas) a **USD 1.49/mes**; ilimitado = Premium, **40 créditos/mes**, USD 1.99/mes o 14.99/año. «6 videos/día» sin tope mensual son 180 créditos (peor caso ≈ USD 4.97), 4.5 veces el del ilimitado (≈ 1.10). Alternativas (un solo plan web; 6/día literal a ≥ USD 5.99) en §6.8. Decide el dueño (Q20); no bloquea trabajo hasta la Fase W |
+| CA-7 | Firma de código antes de cobrar (nueva; DD-7 frente al [21](21-pagos-latam-usa-y-fiscal.md) §4.3) | (DD-7 y [19 §7.4](19-antiingenieria-inversa-y-mcp.md)) Lanzar, y según el 19 también cobrar, sin firma oficial; firmar al llegar a X pagantes (macOS 10; Windows 25 y X6) | ([21](21-pagos-latam-usa-y-fiscal.md) §0.5 y §4.3) Pagar Apple Developer (USD 99/año) y notarizar **antes del primer cobro**; Windows por Microsoft Store (MSIX) u OV | **Sin recomendación vinculante: lo decide el dueño.** Opciones A-C, consecuencias y qué trabajo espera: sección siguiente «Firma: decisión pendiente» |
 
 Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 dispositivos gratis (sustituido por DD-1: una instalación = un derecho), día de cuota por zona de la cuenta (sustituido por DD-3: UTC), nombres de campos (`tid`, `did`, `jti`, `sub`), `completar` en lugar de «recibo»; el detalle está en [19 §0.3](19-antiingenieria-inversa-y-mcp.md).
 
 ---
 
+## Firma: decisión pendiente
+
+**Qué se contradice.** (1) **DD-7 (2026-11-19):** lanzar con un DMG sin firmar con instrucciones (y en Windows, instalador o portable sin firma); la firma pasa a «riesgo aceptado temporalmente». El texto del dueño **no dice** si se cobra antes de firmar. (2) **[21](21-pagos-latam-usa-y-fiscal.md) §0.5 y §4.3:** Apple Developer (USD 99/año) y notarización **antes del primer cobro**, porque sin firma Gatekeeper «rompe la compra»; el costo en conversión y soporte «es alto y no está cuantificado». (3) **[19](19-antiingenieria-inversa-y-mcp.md) §7.4, RE-45 y QP-01:** dan por aceptado cobrar sin firma y firmar a los 10 pagantes sostenidos (macOS) o 25 más X6 (Windows). Nadie ha decidido entre ellas: **elige el dueño**.
+
+**Hechos para decidir** (de [21](21-pagos-latam-usa-y-fiscal.md) §4, con sus marcas): Apple Developer Program USD 99/año **[VERIFICADO developer.apple.com, 2026-11-19]**; persona física con **nombre legal exacto**, que aparece como firmante; la notarización va incluida **[ESTIMACIÓN]**. **Azure Artifact Signing no está disponible para una persona física en México** **[VERIFICADO learn.microsoft.com, 2026-11-10]**; rutas en Windows: Microsoft Store (MSIX, firma gratis, requiere probar la compatibilidad) o certificado OV (~USD 100-300/año), que además arranca sin reputación en SmartScreen. Sin firma, desde macOS Sequoia el usuario debe ir a Ajustes > Privacidad y seguridad > «Abrir de todos modos» (ya no hay Control-clic) **[secundarias]**.
+
+| Opción | Qué implica | Costo y punto de equilibrio (c = 1.32, §6.5) | Confianza y cuotas de cobro |
+|---|---|---|---|
+| **A. Lanzar sin firma solo con el plan gratis; no cobrar hasta firmar** | Se firma (Apple; Windows por Store u OV) justo antes de abrir el cobro | Hasta el cobro, solo la Fase A (USD 7.2/mes) sin ingresos. Desde el cobro, equilibrio **12** pagantes (Apple + Store) o **19** (Apple + OV) | Nadie paga con una instalación que advierte. Sin comisiones ni disputas mientras no hay cobro; el gratis pierde parte de las instalaciones por las advertencias (no medido) |
+| **B. Firmar antes del primer cobro** | Apple Developer y notarización (RE-07, RE-08 vuelven a MVP; P-04 y P-22 en el criterio de salida); Windows por Store u OV | USD 99/año ≈ 8.25/mes: equilibrio **12** (Store) o **19** (OV); con contador **42** | Mejor: sin advertencia de Gatekeeper, integridad verificada por el sistema. Hay que decidir si se publica el nombre legal como firmante |
+| **C. Cobrar sin firma y firmar al llegar a un umbral** (el de 19 §7.4: 10 pagantes macOS, 25 Windows + X6) | Se cobra con el DMG sin firmar y las medidas RE-40..RE-45 | Equilibrio inicial **6** pagantes (sin contador), **29** con contador; al firmar macOS sube a 12 | Peor: los primeros pagantes instalan con «Abrir de todos modos» y sin verificación del sistema; posible aumento de reembolsos por fallo de instalación (cada reembolso pierde la comisión no devuelta: USD 0.29-0.35 en mensual, 0.94-1.38 en anual, [21](21-pagos-latam-usa-y-fiscal.md) §1.3) y de disputas (MXN 150 ≈ USD 8.33, 4.2 cobros de USD 1.99). Visa marca «no conforme» desde 5 casos y 0.5 % ([22](22-politica-reembolsos-y-piratería-análisis.md) §4.2) |
+
+Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo fijo (equilibrio), el riesgo de disputas y la confianza. **Análisis, no decisión:** el [21](21-pagos-latam-usa-y-fiscal.md) recomienda B para macOS (USD 99 son ≈ 6-7 pagantes de equilibrio frente a una fricción mayor sin cuantificar) y Windows por Store solo si X6 confirma la compatibilidad MSIX; si el dueño mantiene DD-7 a la letra, A es coherente con él y C exige avisar en la pantalla de pago.
+
+**Qué trabajo espera esta decisión:** C4b (RE-07, RE-08, RE-19 dentro o fuera del MVP), X6 punto 7 (empaquetado: portable o instalador sin firma, o MSIX), X3 (custodia de los secretos de firma, Q12), X4 (texto de instalación y de confianza), X2 (apertura del cobro) y los costos fijos de §6.3 y §6.5. **No la esperan:** C1, C2, C3, C4a, X1, X5, W1. Preguntas: (1) ¿A, B o C? (2) ¿Se publica el nombre legal de la persona física como firmante en Apple? (3) ¿Windows por Store, OV o sin firma hasta X6? **Q13 y Q14 quedan absorbidas por esta decisión (CA-7).**
+
+---
+
 ## 0. Resumen ejecutivo
 
-1. **Precio recomendado: Premium USD 1.99/mes o USD 14.99/año** (equivale a 1.25/mes, 37 % menos). Gratis: 4 videos al día, regeneración limitada, esfuerzo solo `low` y `medium`, **sin cuenta** (derecho anónimo por instalación, DD-1). [D]
-2. **El precio mensual de 1-2 USD es viable solo con Stripe directo**: la tarifa fija por cobro pesa 15-20 % a USD 1.99 (§6.1). Con un «merchant of record» (MoR) como Paddle o Polar (5 % + USD 0.50) se pierde ~30 % del cobro mensual; Lemon Squeezy cierra el 2027-03-31. Los MoR solo salen a cuenta en el plan anual (~8 %).
+1. **Precio recomendado: Premium USD 1.99/mes o USD 14.99/año** (equivale a 1.25/mes, 37 % menos); **MXN 35/mes y MXN 269/año con tarjeta mexicana**, cobrado en MXN sin conversión ([21](21-pagos-latam-usa-y-fiscal.md) §3). Gratis: 4 videos al día, regeneración limitada, esfuerzo solo `low` y `medium`, **sin cuenta** (derecho anónimo por instalación, DD-1). [D]
+2. **El precio mensual de 1-2 USD es viable con pasarela directa, no con un MoR**: la tarifa fija pesa 15-20 % a USD 1.99 (§6.1). **Pasarela principal: Stripe México** (persona física con actividad empresarial, sin persona moral, [21](21-pagos-latam-usa-y-fiscal.md) §2.2), con **PayPal micropagos como segundo método a solicitar** (a USD 1.99 deja un neto de 1.73-1.84 frente a 1.64-1.70 de Stripe, §6.1b; PayPal la aprueba caso por caso y la aplica a todos los cobros de la cuenta). Con un «merchant of record» (MoR) como Paddle o Polar (5 % + USD 0.50) se pierde ~30 % del cobro mensual; Lemon Squeezy cierra el 2027-03-31. Los MoR solo salen a cuenta en el plan anual (~8 %).
 3. **Autoridad en el servidor**: nace un servicio externo **«Ferimenty Cloud»** (cuentas, A2F, suscripción, cuotas, referidos, licencias y tickets), en **un solo host pequeño** en la Fase A (el VPS de IA es un segundo host solo si la Fase W se justifica, DD-6), con **Mongo propio** (replica set de un nodo + backups cifrados). **Atlas M0 se descarta para producción** (sin backups estables, 512 MB, 100 ops/s, pausa a los 30 días sin conexiones; §5.2). El cliente (web o local) nunca decide cuotas: pide **tickets de un solo uso** firmados.
-4. **Infraestructura por fases**: Fase A (solo Cloud + app local, costo fijo ~USD 7/mes, punto de equilibrio **~6 pagantes**) y Fase B (añade el VPS de IA para la web, ~USD 53/mes, equilibrio **~42 pagantes**). La Fase B se llama ahora **Fase W (web)** y se abre con el umbral de §6.8. [ESTIMACIÓN]
+4. **Infraestructura por fases**: Fase A (solo Cloud + app local, costo fijo ~USD 7/mes) y Fase B (añade el VPS de IA para la web, ~USD 53/mes). **Punto de equilibrio** (c = 1.32, §6.5): Fase A **12 pagantes** con Apple Developer y Microsoft Store, **19** con certificado OV en vez de Store, **42** si además se paga contador (~USD 30/mes, supuesto); **6 solo si no hay firma ni contador** (decisión CA-7, «Firma: decisión pendiente»). Fase W: **41** sin firma y **47** con Apple Developer. La Fase B se llama ahora **Fase W (web)** y se abre con el umbral de §6.8. [ESTIMACIÓN]
 5. **«Ilimitado» honesto**: sin tope en la app local (el cómputo lo pone el usuario); en la web, **40 créditos de servidor al mes** (≈ 40 videos `low`, 26 `medium` o 20 `high`) y se comunica como «uso creativo generoso» (§6.6).
 6. **Referidos**: reglas del dueño aplicadas literalmente, con antifraude (canje «elegible» solo si el invitado espera 24 h, completa ≥ 1 video por ticket y no es la misma instalación ni el mismo hash de IP; DD-1, DD-4) y topes (§8).
 7. **Protección local**: honestidad primero. Un binario local no es inviolable. Se mueve el valor al servidor: licencia Ed25519 vinculada a dispositivo, tickets de un solo uso, ledger en servidor y **activos internos (P1) cifrados cuyas llaves solo entrega el servidor al activar el ticket** (§9). El MCP se trata como superficie hostil (§9.8) y los controles del doc 19 se mapean en §9.13.
@@ -106,8 +125,8 @@ Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 disposi
 |---|---|---|
 | D1 | Servicio externo «Ferimenty Cloud» como única autoridad de cuentas, derechos, cuotas y referidos | 4 |
 | D2 | Cloud en VPS pequeño separado del VPS de IA; Mongo propio con backups; Atlas M0 solo dev/staging | 5 |
-| D3 | Stripe directo (Checkout + Billing + Customer Portal + webhooks); MoR descartado salvo decisión fiscal del dueño (Q1) | 6 |
-| D4 | Precios 1.99 mensual / 14.99 anual en USD; impuestos mediante Stripe Tax en modo sin código (0.5 %) | 6 |
+| D3 | **Stripe México** (Checkout + Billing + Customer Portal + webhooks; persona física con actividad empresarial) como pasarela principal; **PayPal con micropagos** como segundo método a solicitar; MoR descartado salvo decisión fiscal del dueño (Q1) | 6 |
+| D4 | Precios USD 1.99 mensual / 14.99 anual globales y MXN 35 / 269 con tarjeta mexicana; venta inicial solo en México y EE. UU. más los países que autorice el contador; impuestos: Stripe Tax en modo sin código (0.5 %) donde el dueño se registre | 6 |
 | D5 | Tope web premium: 40 créditos/mes; local sin tope | 6.6 |
 | D6 | Día de cuota en **UTC**, reloj del servidor (DD-3; sustituye la zona de la cuenta) | 7.2 |
 | D7 | Interpretación de «mismo tipo de código»: un P y un F en la vida (la estricta es un interruptor) | 8.2 |
@@ -123,6 +142,7 @@ Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 disposi
 | D17 | Derecho anónimo por instalación (`install_id`) con riesgo de reinstalación aceptado | 7.5 |
 | D18 | Lease premium de 35 días, gracia de 3 días, banner a 4 días | 9.7bis |
 | D19 | Fase A en un solo host; Fase W (web) con lista de registro, cupo de 50 y 10 usuarios activos | 6.8 |
+| D20 | Dos proveedores de pago posibles (Stripe y PayPal) en el mismo motor de derechos, con idempotencia por proveedor; una suscripción activa por cuenta | 5.4, 10.4 |
 
 ---
 
@@ -132,7 +152,7 @@ Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 disposi
 
 | | **Gratis** | **Premium** |
 |---|---|---|
-| Precio | 0 | USD 1.99/mes o USD 14.99/año [D] |
+| Precio | 0 | USD 1.99/mes o USD 14.99/año; MXN 35/269 con tarjeta mexicana [D] |
 | Cuenta | **No**: derecho anónimo por instalación (§7.5) [DD-1] | **Sí**: correo + usuario, y Stripe |
 | Videos | Máximo **4 al día** (día de cuota, §7.2) | Uso libre e «ilimitado» (local sin tope; web con uso justo, §6.6) |
 | Regeneración de escenas | Limitada: **6 por video y 20 por día** [D, S10] | Libre (tope técnico anti-bucle: 100 por video) |
@@ -245,9 +265,9 @@ Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estricto
 
 | Colección | Propósito | Índices clave | Retención/TTL |
 |---|---|---|---|
-| `suscripciones` | Espejo del estado Stripe: `usuario_id`, `stripe_customer_id`, `stripe_subscription_id`, `estado`, `plan` (`mensual`/`anual`), `periodo_fin`, `cancela_al_final`, `gracia_hasta`, `huella_tarjeta_hmac` | único `{usuario_id}`; único `{stripe_subscription_id}` | mientras exista la cuenta |
+| `suscripciones` | Espejo del estado del proveedor de pago: `usuario_id`, `proveedor` (`stripe`/`paypal`), `stripe_customer_id`, `stripe_subscription_id`, `paypal_subscription_id?` (solo si se activa PayPal), `estado`, `plan` (`mensual`/`anual`), `moneda` (`USD`/`MXN`), `periodo_fin`, `cancela_al_final`, `gracia_hasta`, `huella_tarjeta_hmac` | único `{usuario_id}` (una suscripción activa por cuenta); único `{proveedor, stripe_subscription_id}` | mientras exista la cuenta |
 | `derechos` | Instantánea calculada: `plan_efectivo`, `esfuerzo_max`, `premium_hasta`, `fuentes[]`, `videos_extra`, `version` | único `{usuario_id}` | cuenta |
-| `eventos_pago` | Idempotencia de webhooks: `stripe_event_id`, `tipo`, `recibido_en`, `estado`, `resultado` | único `{stripe_event_id}` | TTL 400 días |
+| `eventos_pago` | Idempotencia de webhooks: `proveedor`, `evento_id` (el `stripe_event_id` o el id del evento de PayPal), `tipo`, `recibido_en`, `estado`, `resultado` | único `{proveedor, evento_id}` | TTL 400 días |
 | `cuotas_dia` | Contador por día UTC: `{sujeto_id, dia_utc}`, `videos`, `regen`, `creditos_web` | único `{sujeto_id, dia_utc}` | TTL 40 días |
 | `ledger_uso` | Libro append-only: `tipo` (`ticket_emitido`, `ticket_completado`, `ticket_anulado`, `regen`, `bono`, `ajuste`), `ticket_id`, `idem`, `instante`, `dia_utc`, `modo`, `esfuerzo`, `creditos` | único `{usuario_id, idem}`; `{usuario_id, instante}` | TTL 400 días |
 | `tickets` | `ticket_id` (= `tid` de `FTK1`), `usuario_id` (= `sub`), `dispositivo_id` (= `did`), `tipo` (`video`/`regen`), `padre_ticket_id?` (de `regen`), `proyecto_ref`, `esfuerzo`, `modo`, `build_id`, `estado` (§7.4), `emitido_en`, `expira_en`, `llave_entregada_en`, `huella_ensamblado?`, `completado_en?` | único `{ticket_id}`; `{usuario_id, estado}` | TTL 35 días tras cierre |
@@ -272,7 +292,7 @@ Validación: `$jsonSchema` por colección con enumeraciones cerradas de estado; 
 
 ### 6.1 Comisiones de la pasarela
 
-Todas **[VERIFICADO stripe.com/{mx,us,ie}/pricing, 2026-11-19]** salvo lo marcado. Dependen del **país de la cuenta de Stripe del dueño (Q1)**; por eso se muestran tres cuentas posibles.
+Todas **[VERIFICADO stripe.com/{mx,us,ie}/pricing, 2026-11-19]** salvo lo marcado. Dependen del **país de la cuenta de Stripe del dueño (Q1)**; por eso se muestran tres cuentas posibles. **Cuenta recomendada: México** ([21](21-pagos-latam-usa-y-fiscal.md) §2.1-2.2); las de EE. UU. e Irlanda se conservan como comparación.
 
 | Concepto | Cuenta México | Cuenta EE. UU. | Cuenta Irlanda/UE |
 |---|---|---|---|
@@ -285,7 +305,7 @@ Todas **[VERIFICADO stripe.com/{mx,us,ie}/pricing, 2026-11-19]** salvo lo marcad
 | Disputa recibida | MXN 150.00 | USD 15.00 | EUR 20.00 (contestar: otros EUR 20, reembolsable si se gana) |
 | Cobro mínimo | MXN 10 | USD 0.50 | EUR 0.50 |
 
-Notas: (1) las comisiones de Radar, Billing y Tax en México excluyen IVA; el IVA sobre las comisiones de Stripe México es probable pero no verificado hoy [PREVIO] y se modela como 16 % sobre comisiones. (2) El cobro mínimo viene de docs.stripe.com/currencies [VERIFICADO, 2026-11-19]; las suscripciones admiten cobros de importe cero por cupones, pero los importes distintos de cero deben superar el mínimo: 40 % de 1.99 = 1.19, válido. (3) Si Stripe devuelve o no sus comisiones en un reembolso no está verificado [PREVIO: no las devuelve]; X4 debe confirmarlo antes de fijar la política de reembolsos (la redacta otro agente en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md); el análisis de pagos y fiscal está en [21](21-pagos-latam-usa-y-fiscal.md)).
+Notas: (1) las comisiones de Radar, Billing y Tax en México excluyen IVA; el IVA sobre las comisiones de Stripe México es probable pero no verificado hoy [PREVIO] y se modela como 16 % sobre comisiones. (2) El cobro mínimo viene de docs.stripe.com/currencies [VERIFICADO, 2026-11-19]; las suscripciones admiten cobros de importe cero por cupones, pero los importes distintos de cero deben superar el mínimo: 40 % de 1.99 = 1.19, válido. (3) Si Stripe devuelve o no sus comisiones en un reembolso no está verificado [PREVIO: no las devuelve]; Quedó **verificado** en [22](22-politica-reembolsos-y-piratería-análisis.md) §4.2 [VERIFICADO docs.stripe.com/refunds, 2026-11-20]: Stripe **no devuelve** las comisiones del cobro original (las anulaciones inmediatas sí); la política está en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md). (4) **PayPal México:** la tarifa publicada está en disputa entre fuentes (3.95 % + MXN 4.00 en la página oficial MX vista por el buscador, frente a 3.40 % nacional y 4.40 % + tarifa fija internacional en el PDF es-MX del 2026-05-28): **no verificado**, confirmar en la cuenta ([21](21-pagos-latam-usa-y-fiscal.md) §1.1). (5) **OXXO no admite recurrencia** (solo pago único del anual, 4 % + MXN 3.00); **SPEI y MSI en Billing: no verificado**, tratarlos como pago único hasta confirmar con Stripe.
 
 **El efecto de la tarifa fija a precios de 1-2 USD** (Stripe EE. UU., tarjeta nacional, con Billing 0.7 % y Tax 0.5 %, cálculo propio):
 
@@ -301,18 +321,37 @@ Notas: (1) las comisiones de Radar, Billing y Tax en México excluyen IVA; el IV
 
 Con tarjeta internacional (+1.5 %): USD 1.99 pierde 20.7 % (neto 1.579); anual 14.99 pierde 7.6 %. Cuenta México con tarjeta nacional y IVA sobre comisiones: 15.3 % a USD 1.99 y 6.9 % a USD 14.99 (tipo de cambio supuesto 18 MXN/USD [ESTIMACIÓN]); con conversión del 2 %, 17.6 % y 9.2 %. Cuenta Irlanda (EEE, EUR 1 = USD 1.15 [ESTIMACIÓN]): 17.1 % y 4.6 %. **Stripe Tax por API a USD 1.99 costaría MXN 9.43 (≈ USD 0.52, 26 % del cobro): descartado**; solo modo sin código (0.5 %).
 
+### 6.1b Neto por cobro con la cuenta mexicana (USD)
+
+Cálculo de [21](21-pagos-latam-usa-y-fiscal.md) §1.2-§1.3: tipo de cambio 18 MXN/USD y **IVA 16 % sobre las comisiones** (supuesto prudente) **[ESTIMACIÓN]**; las tarifas de Stripe están **[VERIFICADO]** (§6.1) y las de PayPal micropagos **[VERIFICADO paypalobjects.com es-MX, 2026-05-28]**; «PayPal estándar» tiene la contradicción de la nota 4.
+
+| Opción | USD 1.99, tarjeta MX | USD 1.99, tarjeta EE. UU. o LATAM | USD 14.99, tarjeta MX | USD 14.99, tarjeta EE. UU. o LATAM |
+|---|---|---|---|---|
+| **Stripe México** | 1.70 (14.7 %) | 1.64 (17.6 %) | 14.05 (6.3 %) | 13.61 (9.2 %) |
+| **PayPal micropagos** (conversión 4 %; se solicita) | **1.84 (7.6 %)** | **1.73 (13.3 %)** | 14.09 (6.0 %) | 13.38 (10.8 %) |
+| PayPal estándar (conversión 4 %) | 1.64 | 1.46 | 14.05 | 13.28 |
+| MoR clásico (Paddle, Polar) | 1.39 (30 %) | 1.39 | 13.74 | 13.74 |
+| Stripe + Managed Payments (+3.5 %) | 1.60 | 1.56 | ~13.5 | ~13.1 |
+| Tienda (15 %) | 1.69 | 1.69 | 12.74 | 12.74 |
+
+Lectura: a USD 1.99 el orden es micropagos de PayPal > Stripe > tienda > MoR clásico; a USD 14.99 las diferencias se reducen a 6-11 %. PayPal micropagos exige **solicitarlos** («contáctenos», aprobación previa), se aplican a **todos** los cobros comerciales de la cuenta y su ventaja se pierde sobre ~USD 10-12 de ticket promedio; PayPal no sustituye a Stripe (menos pagantes LATAM con saldo PayPal, retenciones y disputas más severas) **[ESTIMACIÓN]**. Mercado Pago queda descartado como pasarela LATAM (cuentas por país). **Estas cifras no incluyen impuestos de venta/IVA ni el ISR del dueño.**
+
+**Alta fiscal (Q1):** cobrar por internet genera ingresos que declarar con Stripe o con PayPal; para Stripe México basta una **persona física con actividad empresarial (RFC)**, con el nombre legal idéntico al del RFC, una CLABE de cuenta en MXN y domicilio en México; la persona moral **no** es obligatoria **[VERIFICADO support.stripe.com, 2026-11-19]**. Régimen (RESICO u otro), IVA en exportación de servicios, CFDI, tratamiento de referidos y reembolsos, y obligaciones en otros países: **8 preguntas para un contador** en [21](21-pagos-latam-usa-y-fiscal.md) §2.5, sin responder aquí (no es asesoría fiscal).
+
 ### 6.2 Alternativas
 
 | Opción | Costo en USD 1.99 | Costo en USD 14.99 | Comentario |
 |---|---|---|---|
-| **Stripe directo** | ~19-21 % | ~6-8 % | El dueño es responsable de impuestos (IVA/ventas) y facturación. **Elegida** [D]. |
-| Paddle (MoR) | 5 % + USD 0.50 = **30 %** [VERIFICADO paddle.com/pricing, 2026-11-19] | 8.3 % | Gestiona impuestos. La página sugiere contactar para productos de menos de USD 10 (precio a medida). Opción si Q1 revela que el dueño no puede gestionar impuestos. |
+| **Stripe directo (cuenta México)** | ~15-18 % con IVA sobre comisiones (§6.1b) | ~6-9 % | El dueño es responsable de impuestos (IVA/ventas) y facturación. **Elegida** [D]. |
+| **PayPal micropagos** (segundo método) | **~8-13 %** (§6.1b) | ~6-11 % | Hay que **solicitarlos** y PayPal los aprueba caso por caso; retenciones y disputas más severas. Se activa solo si aprueban y el saldo no se retiene [D]. |
+| Paddle (MoR) | 5 % + USD 0.50 = **30 %** [VERIFICADO paddle.com/pricing, 2026-11-19] | 8.3 % | Gestiona impuestos. **Bajo USD 10 exige contactar** para precio a medida. Opción si Q1 revela que el dueño no puede gestionar impuestos. |
+| **Stripe Managed Payments** (MoR de Stripe) | +3.5 % sobre las comisiones de Stripe (~21-22 %) [VERIFICADO stripe.com/managed-payments, 2026-11-19, extracto de búsqueda] | ~9-10 % | **Plan B fiscal**: impuestos indirectos en 75+ países. **No verificado** que una cuenta mexicana sea elegible ni qué países cubre; no incluye PayPal. Es el destino que Stripe ofrece a Lemon Squeezy ([21](21-pagos-latam-usa-y-fiscal.md) §1.1). |
 | Polar (MoR) | Starter 5 % + USD 0.50 (**30 %**) + 1.5 % tarjetas no EE. UU. + comisiones de pago de Stripe (USD 2/mes con retiros activos, 0.25 % + USD 0.25 por retiro); Pro (USD 20/mes) 3.8 % + 0.40; disputa USD 15 [VERIFICADO polar.sh/docs/merchant-of-record/fees, 2026-11-19] | ~8-9 % | México figura en la lista de países de retiro (según la página de países; confirmar en soporte). |
-| Lemon Squeezy | 5 % + USD 0.50 [VERIFICADO lemonsqueezy.com/pricing, 2026-11-19] | 8.3 % | **Descartado: la propia página indica que ya no acepta altas y cerrará el 2027-03-31.** |
+| Lemon Squeezy | 5 % + USD 0.50 [VERIFICADO lemonsqueezy.com/pricing, 2026-11-19] | 8.3 % | **Descartado: no admite altas desde 2026-11-16 y deja de procesar el 2027-03-31** (la propia página y fuentes secundarias coherentes entre sí). |
 | Regalar tiempo (días premium) | Costo en efectivo 0 | 0 | Solo cuesta cómputo web en Fase B y reduce urgencia de pago; es la palanca de referidos (§8). |
 | Paquetes prepago (p. ej. 3 meses) | Una tarifa fija en vez de tres | | Se descarta en el MVP: el anual ya diluye la tarifa fija. Revisar con datos (S16). |
 
-Conclusión [D]: **Stripe directo, con el plan anual como ancla** (la tarifa fija pesa 6 % en vez de 19 %). Los MoR son un plan B fiscal, solo defendibles en anual.
+Conclusión [D]: **Stripe México como principal, con PayPal micropagos como segundo método una vez que Stripe funcione, y el plan anual como ancla sin esconder el mensual** (la tarifa fija pesa ~1 % en el anual y ~8-10 % en el mensual; una conversión mayor del mensual puede valer más que un anual poco elegido). Los MoR (incluido Managed Payments) son un plan B fiscal. Si Stripe no acepta la cuenta: reintentar con RFC y nombre exactos y descripción clara del producto, escribir a soporte, abrir PayPal con micropagos como único método temporal (neto 1.46-1.54 sin ellos), Polar con el anual como oferta principal, o tiendas (15 %); Stripe vía entidad estadounidense solo con asesoría transfronteriza ([21](21-pagos-latam-usa-y-fiscal.md) §3).
 
 ### 6.3 Costos fijos
 
@@ -325,7 +364,11 @@ Conclusión [D]: **Stripe directo, con el plan anual como ancla** (la tarifa fij
 | Correo | 0 | 0 | Resend gratis: **100 correos/día y 3000/mes** [VERIFICADO resend.com/pricing, 2026-11-19]; con A2F en cada login el límite diario se cruza con ~50 inicios de sesión/día: respaldo de 10 §4.5 o Pro (USD 20/mes, 50 000) |
 | CAPTCHA | 0 | 0 | Turnstile Free: gratis, 20 widgets, sin tope de verificaciones indicado [VERIFICADO developers.cloudflare.com/turnstile/plans, 2026-11-19] |
 | Stripe: cuota fija mensual | 0 (pago por uso; sin Radar de plan) | 0 | [VERIFICADO] |
-| **Total** (EUR 1 = USD 1.15) | **≈ USD 7.2/mes** | **≈ USD 53.2/mes** | [ESTIMACIÓN] |
+| **Total base** (EUR 1 = USD 1.15) | **≈ USD 7.2/mes** | **≈ USD 53.2/mes** | [ESTIMACIÓN] |
+| Apple Developer Program (**si CA-7 = A o B**; en C, al firmar) | 8.25 (USD 99/año) | 8.25 | [VERIFICADO developer.apple.com, 2026-11-19; [21](21-pagos-latam-usa-y-fiscal.md) §4.1] |
+| Windows: Microsoft Store (MSIX) o certificado OV | Store 0; OV ~9.58 (~USD 115/año con Certum, secundaria; 100-300 según proveedor) | igual | [21](21-pagos-latam-usa-y-fiscal.md) §4.1; el OV solo si hay ventas directas de `.exe` |
+| Contador (**opcional**, supuesto sin base) | ~30 (MXN 540) | ~30 | [ESTIMACIÓN] [21](21-pagos-latam-usa-y-fiscal.md) §5; se paga aunque solo se use PayPal |
+| **Total con firma y contador** | 7.2 + 8.25 = **15.45** (Apple + Store); **25.03** (Apple + OV); **55.03** (+ contador) | 53.2 + 8.25 = **61.45**; con contador **91.45** | [ESTIMACIÓN] |
 
 ### 6.4 Costo marginal por usuario según modo
 
@@ -337,31 +380,42 @@ Conclusión [D]: **Stripe directo, con el plan anual como ancla** (la tarifa fij
 
 ### 6.5 Neto por pagante y punto de equilibrio
 
-Neto mensual por pagante = mezcla 70 % mensual (1.579) y 30 % anual (14.99 con tarjeta internacional 13.851 / 12 = 1.154): **1.45**; menos reembolsos/disputas (≈ 0.10: 3 % de ingresos reembolsados y 0.3 % de disputas a USD 15) y variable (correo, uso web medio ≈ 0.08): **c ≈ USD 1.27 por pagante-mes** [ESTIMACIÓN].
+Neto mensual por pagante con la **cuenta mexicana** ([21](21-pagos-latam-usa-y-fiscal.md) §5; mezcla de tarjetas 25 % México / 50 % EE. UU. / 25 % otros LATAM, 70 % mensual con netos 1.70 y 1.64, 30 % anual con 14.05 y 13.61): **1.50** (el cálculo anterior usaba cuenta de EE. UU. con tarjeta internacional: 1.45); menos reembolsos y disputas (≈ 0.10) y variable (correo, uso web medio ≈ 0.08): **c ≈ USD 1.32 por pagante-mes** (antes 1.27) [ESTIMACIÓN]. Con la política de reembolsos de 7 días ([22](22-politica-reembolsos-y-piratería-análisis.md) §5.3, 8 % de descontentos en la primera semana: hipótesis sin datos) el reembolso medio cuesta ≈ 0.13 por pagante nuevo, del orden del 0.10 supuesto. **El plan anual da flujo de caja y menos disputas, no margen por pagante** (por mes rinde ≈ 1.13-1.17 frente a 1.64-1.70 del mensual: con 50 % anual c baja a ≈ 1.22). Si PayPal micropagos se aprueba y se desvía la mitad de los pagantes, c sube ~0.05-0.07.
 
-`Equilibrio = F / c`: Fase A `7.2 / 1.27 = 5.7` ⇒ **6 pagantes**; Fase B `53.2 / 1.27 = 41.9` ⇒ **42 pagantes**. Sensibilidad en Fase B: a USD 2.49, 31 pagantes; a USD 2.99, 24.
+`Equilibrio N* = ceil(F / c)`, con los costos de §6.3 (el contador es opcional y la firma está en decisión, CA-7):
+
+| Escenario de costos fijos | F (USD/mes) | Equilibrio Fase A |
+|---|---|---|
+| Solo Cloud: sin firma ni contador (el «6 pagantes» anterior) | 7.2 | **6** (5.5) |
+| + contador | 37.2 | **29** |
+| + Apple Developer, Windows por Microsoft Store | 15.45 | **12** |
+| + Apple Developer y certificado OV en vez de Store | 25.03 | **19** |
+| + Apple + Store + contador | 45.45 | **35** |
+| + Apple + OV + contador | 55.03 | **42** |
+
+Fase W (F = 53.2 sin firma ni contador): **41** pagantes; con Apple Developer (61.45) **47**; con Apple y contador (91.45) **70**. **El equilibrio de referencia del plan pasa a 12 pagantes** (Apple + Store, el escenario que recomienda el [21](21-pagos-latam-usa-y-fiscal.md)); **6 solo vale si el dueño no firma ni paga contador** (CA-7, Q1). Sensibilidad en Fase W: a USD 2.49 el neto sube ≈ 0.45 por pagante y el equilibrio baja ≈ un tercio (cálculo propio, sin recalcular las comisiones).
 
 ### 6.6 Tope de «uso justo» en la web y cómo comunicarlo
 
-El peor caso de un premium en web: 40 créditos × EUR 0.024 × 1.15 ≈ **USD 1.10**, por debajo del neto (1.27). Con 60 créditos serían USD 1.66 y se perdería dinero con cada usuario intensivo. Decisión [D]: **40 créditos/mes**, ventana mensual desde la fecha de renovación, sin acumulación, más el mecanismo dinámico de 10 §3.5 (si el sistema está ocioso, no se corta al usuario honesto). Comunicación: «uso creativo generoso en la nube» y «sin tope en tu app local» (§3.2). Al agotarse: sugerir la app local o, en el futuro, un paquete de créditos (S16). El tope se mide con el ledger (créditos) y el aviso sale al 80 %.
+El peor caso de un premium en web: 40 créditos × EUR 0.024 × 1.15 ≈ **USD 1.10**, por debajo del neto (1.32). Con 60 créditos serían USD 1.66 y se perdería dinero con cada usuario intensivo. Decisión [D]: **40 créditos/mes**, ventana mensual desde la fecha de renovación, sin acumulación, más el mecanismo dinámico de 10 §3.5 (si el sistema está ocioso, no se corta al usuario honesto). Comunicación: «uso creativo generoso en la nube» y «sin tope en tu app local» (§3.2). Al agotarse: sugerir la app local o, en el futuro, un paquete de créditos (S16). El tope se mide con el ledger (créditos) y el aviso sale al 80 %.
 
 ### 6.7 Escenarios
 
-Supuestos: c = 1.27, 30 % de pagantes anuales, tarjeta internacional en parte. Fila de referidos: la proporción de pagantes que gana un cupón (30 %: 0.60 USD; 40 %: 0.80; mezcla 0.65) cada 3 meses. Margen = ingreso neto − cupones − costo fijo. **[ESTIMACIÓN: todas las conversiones son hipótesis, no medidas.]**
+Supuestos: c = 1.32 (§6.5), 30 % de pagantes anuales, tarjeta internacional en parte. Fila de referidos: la proporción de pagantes que gana un cupón (30 %: 0.60 USD; 40 %: 0.80; mezcla 0.65) cada 3 meses. Margen = ingreso neto − cupones − costo fijo (sin contador). **[ESTIMACIÓN: todas las conversiones son hipótesis, no medidas.]**
 
-| Registrados | Conversión | Pagantes | Aporte neto/mes | Cupones (25 % ganan) | Margen Fase A (F=7.2) | Margen Fase B (F=53.2) |
-|---|---|---|---|---|---|---|
-| 20 | 10 % | 2 | 2.5 | 0.1 | **-4.8** | -50.8 |
-| 50 | 6 % | 3 | 3.8 | 0.2 | **-3.6** | -49.6 |
-| 50 | 10 % | 5 | 6.3 | 0.3 | -1.1 | -47.1 |
-| 200 | 3 % | 6 | 7.6 | 0.3 | **+0.1** | -45.9 |
-| 200 | 6 % | 12 | 15.2 | 0.7 | **+7.4** | -38.6 |
-| 200 | 10 % | 20 | 25.4 | 1.1 | +17.1 | -28.9 |
-| 1000 | 3 % | 30 | 38.1 | 1.6 | +29.3 | **-16.7** |
-| 1000 | 6 % | 60 | 76.2 | 3.2 | +65.8 | **+19.8** |
-| 1000 | 10 % | 100 | 127.0 | 5.4 | +114.4 | +68.4 |
+| Registrados | Conversión | Pagantes | Aporte neto/mes | Cupones (25 % ganan) | Margen Fase A (F=7.2) | Margen Fase A + Apple + Store (F=15.45) | Margen Fase B (F=53.2) |
+|---|---|---|---|---|---|---|---|
+| 20 | 10 % | 2 | 2.6 | 0.1 | **-4.7** | -12.9 | -50.7 |
+| 50 | 6 % | 3 | 4.0 | 0.2 | **-3.4** | -11.7 | -49.4 |
+| 50 | 10 % | 5 | 6.6 | 0.3 | -0.9 | -9.2 | -46.9 |
+| 200 | 3 % | 6 | 7.9 | 0.3 | **+0.4** | -7.8 | -45.6 |
+| 200 | 6 % | 12 | 15.8 | 0.7 | **+7.9** | -0.3 | -38.1 |
+| 200 | 10 % | 20 | 26.4 | 1.1 | +18.1 | +9.9 | -27.9 |
+| 1000 | 3 % | 30 | 39.6 | 1.6 | +30.8 | +22.6 | **-15.2** |
+| 1000 | 6 % | 60 | 79.2 | 3.2 | +68.8 | +60.6 | **+22.8** |
+| 1000 | 10 % | 100 | 132.0 | 5.4 | +119.4 | +111.2 | +73.4 |
 
-Lectura honesta: con USD 1.99 el negocio ya sostiene la Fase A con ~200 registrados; la Fase B (web con IA integrada) solo se sostiene con ~1000 registrados y 5-6 % de conversión. **Por eso el VPS de IA no se renta hasta cumplir el umbral de §6.8** (lista de registro con ≥ 40 de los 50 cupos confirmados y ≥ 25 pagantes sostenidos dos meses) [D, S17 sustituido por DD-6]. Hasta entonces la web es una página de producto y descarga de la app local.
+Lectura honesta: con USD 1.99 el negocio sostiene la Fase A pura con ~200 registrados (6 pagantes) y, con firma de macOS, con ~200 registrados al 6 % (12 pagantes); la Fase B (web con IA integrada) solo se sostiene con ~1000 registrados y 5-6 % de conversión. **Por eso el VPS de IA no se renta hasta cumplir el umbral de §6.8** (lista de registro con ≥ 40 de los 50 cupos confirmados y ≥ 25 pagantes sostenidos dos meses) [D, S17 sustituido por DD-6]. Hasta entonces la web es una página de producto y descarga de la app local.
 
 Costo esperado de la generosidad: **días regalados** (3 días premium al invitado, pase de 1 día al dueño): efectivo 0; en web cuestan créditos de servidor (los días de regalo dan un tope de 3 créditos/día en la nube, S13). **Cupones**: máximo 4 por cuenta por año (S21): costo máximo por referente 4 × 0.80 = **USD 3.20/año**, comparado con un neto anual de 15-17 por referente. Un fraude de cinco cuentas falsas por un cupón de 0.60 es antieconómico para el atacante incluso sin controles; el riesgo real es el abuso de cómputo web, que se acota por el tope de 3 créditos/día.
 
@@ -373,22 +427,31 @@ Costo esperado de la generosidad: **días regalados** (3 días premium al invita
 
 **W2, piloto web (solo si se cumple el umbral).** Se renta el VPS de IA y se abre el acceso **solo a los 50 registrados, con un máximo de 10 usuarios activos a la vez** (activo = sesión con trabajo en cola o ejecución en los últimos 15 minutos [D]; el resto espera en cola con ETA, CUO-01). Justificación de 10: un VPS rinde 3-6 videos/hora (03) y 1400-2100 videos/mes al 50 % de utilización (10 §3.2) [ESTIMACIÓN], es decir ~47-70 al día; 10 usuarios con el tope de 6 videos/día son 60 al día, al límite de esa capacidad.
 
-**Planes web** (precios por decidir, Q20; ver CA-6):
+**Planes web: resolución numérica propuesta de CA-6** (precios y topes por confirmar, Q20). **Ambos planes llevan tope mensual de créditos**; el tope diario del limitado solo frena ráfagas.
 
-| | **Web limitado** | **Web ilimitado (uso justo)** |
+| | **Web limitado** | **Web ilimitado (uso justo) = Premium** |
 |---|---|---|
-| Tope diario | 6 videos por día UTC (ejemplo del dueño) | Sin tope diario fijo; lo limita el uso justo |
-| Tope mensual | **20 créditos** [D, propuesta] | **40 créditos** (§6.6, ya definido) |
+| Precio | **USD 1.49/mes** (sin plan anual) [D, propuesta]: es el mínimo viable por la tarifa fija (§6.1) | USD 1.99/mes o 14.99/año (MXN 35/269 con tarjeta mexicana) |
+| Tope mensual | **20 créditos** (≈ 20 videos `low`, 13 `medium` o 10 `high`) | **40 créditos** (§6.6) |
+| Tope diario | 6 videos por día UTC (ejemplo del dueño), dentro del mensual | Sin tope diario fijo |
 | Prioridad | Baja | Normal |
-| Peor caso de costo (créditos × EUR 0.024 × 1.15 = USD 0.0276 por crédito, §6.6) | 20 × 0.0276 = **USD 0.55** | 40 × 0.0276 = **USD 1.10** |
-| Si no hubiera tope mensual | 6 × 30 = 180 créditos ≈ **USD 4.97**: exigiría un precio de unos USD 5.5 o más (con comisión de Stripe EE. UU. de 4.1 % + USD 0.30, §6.1) [ESTIMACIÓN] | — |
+| Peor caso de costo (créditos × EUR 0.024 × 1.15 = USD 0.0276 por crédito) | 20 × 0.0276 = **USD 0.55** | 40 × 0.0276 = **USD 1.10** |
+| Neto del cobro (cuenta México, tarjeta de EE. UU.; fórmula de [21](21-pagos-latam-usa-y-fiscal.md) §1.2) | ≈ USD 1.18 | ≈ 1.50 mezclado (§6.5) |
+| Margen en el peor caso, tras 0.10 de reembolsos | ≈ **USD 0.5** | ≈ **USD 0.3** |
 
-El «ilimitado» es el premium actual (USD 1.99, neto ≈ USD 1.27, §6.5); con 40 créditos el peor caso queda por debajo del neto. El «limitado» solo es coherente con un precio menor si se mantiene el tope mensual (CA-6). El gratis web conserva 1 video/día con prioridad baja (S11).
+**Sin tope mensual**, 6 videos al día durante 30 días son 180 créditos ≈ **USD 4.97** de peor caso (4.5 veces el del ilimitado): el «limitado» costaría más que el «ilimitado».
+
+Opciones para el dueño (Q20):
+- **A (recomendada, la de la tabla):** dos planes, ambos con tope mensual; el limitado a USD 1.49 con 20 créditos.
+- **B:** un solo plan web de pago (el Premium de 40 créditos) y el gratis de 1 video/día; sin plan a USD 1.49, que cede USD 0.50 por pagante y fragmenta la oferta.
+- **C:** limitado con 6 videos/día literales (180 créditos/mes) a **≥ USD 5.99** (neto ≈ 5.32, margen en el peor caso ≈ 0.25): un plan «limitado» que cuesta tres veces el Premium, poco coherente.
+
+La capacidad no es el límite: 10 usuarios activos con 40 créditos al mes son ≤ 400 créditos, muy por debajo de los 1400-2100 videos/mes de un VPS (10 §3.2); el límite es el costo. El gratis web conserva 1 video/día con prioridad baja (S11).
 
 **Umbral para rentar el VPS [D, ESTIMACIÓN]: se cumplen A y B.**
 - **A. ≥ 40 de los 50 cupos confirmados** (80 %) en los 60 días siguientes a publicar la lista: demanda real, con doble confirmación.
-- **B. ≥ 25 pagantes sostenidos durante dos meses** (S17, que se conserva): aporte neto 25 × 1.27 = USD 31.75 al mes frente al costo fijo de la Fase W de USD 53.2 (§6.3): cubre ~60 % y deja un déficit de ≈ USD 21.5 al mes, ≈ USD 64 en tres meses de piloto.
-- **Por qué no basta la lista:** 50 registrados con conversión de 3-10 % (hipótesis, S25) son 2-5 pagantes y no pagan el VPS; este lo sostienen los pagantes de la app local. **Por qué 25 y no 42:** 42 es el equilibrio (§6.5) y exigirlo retrasa la web; 25 acota la pérdida del piloto. Revisión a los 3 meses del piloto contra el equilibrio de 42; si la tendencia no lo alcanza, se devuelve el VPS (verificar permanencia mínima del proveedor, 10 §3.1). La alternativa conservadora es exigir 42.
+- **B. ≥ 25 pagantes sostenidos durante dos meses** (S17, que se conserva): aporte neto 25 × 1.32 = USD 33.0 al mes frente al costo fijo de la Fase W de USD 53.2 (§6.3): cubre ~62 % y deja un déficit de ≈ USD 20.2 al mes, ≈ USD 61 en tres meses de piloto.
+- **Por qué no basta la lista:** 50 registrados con conversión de 3-10 % (hipótesis, S25) son 2-5 pagantes y no pagan el VPS; este lo sostienen los pagantes de la app local. **Por qué 25 y no 41-47:** 41 (sin firma) o 47 (con Apple Developer) es el equilibrio de la Fase W (§6.5) y exigirlo retrasa la web; 25 acota la pérdida del piloto. Revisión a los 3 meses del piloto contra ese equilibrio; si la tendencia no lo alcanza, se devuelve el VPS (verificar permanencia mínima del proveedor, 10 §3.1). La alternativa conservadora es exigir el equilibrio (41-47, según CA-7).
 - La regla antigua «lista de espera ≥ 400» (S17) queda sin efecto: con cupo de 50 la lista no puede medir ese umbral.
 
 ---
@@ -698,7 +761,7 @@ Autoridad total en servidor: el front web no tiene licencia ni activos; cada acc
 
 ### 9.12 Build, firma y release
 
-Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `--locked`, `cargo deny` y `cargo audit` (RE-30, RE-31); SBOM y atestación de procedencia (RE-33, RE-35); secretos de firma fuera del repo y raíz offline (RE-36); **[DD-7] no hay firma oficial**: Developer ID, hardened runtime y notarización en macOS (RE-07, RE-08) y Authenticode en Windows (RE-19) pasan de «crítico del MVP» a **riesgo aceptado temporalmente**. Se lanza un DMG sin firmar con instrucciones (en Windows, instalador o portable sin firma). Medidas compensatorias (canal oficial único, SHA-256, firma propia Ed25519 con minisign o equivalente, instrucciones sin desactivar protecciones, criterio para firmar): [19 §7.4](19-antiingenieria-inversa-y-mcp.md), RE-40..RE-45. La cuenta Apple Developer (99 USD al año) y el certificado de Windows se contratan al cumplirse el criterio de §7.4 (Q13 y Q14 diferidas). La app aún no se ha probado en Windows: tarea X6. Aún no se ofuscan flujos ni se usa `PT_DENY_ATTACH` (RE-05, RE-12): disparadores en 19 §10.
+Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `--locked`, `cargo deny` y `cargo audit` (RE-30, RE-31); SBOM y atestación de procedencia (RE-33, RE-35); secretos de firma fuera del repo y raíz offline (RE-36); **[DD-7] no hay firma oficial**: Developer ID, hardened runtime y notarización en macOS (RE-07, RE-08) y Authenticode en Windows (RE-19) pasan de «crítico del MVP» a **riesgo aceptado temporalmente**. Se lanza un DMG sin firmar con instrucciones (en Windows, instalador o portable sin firma). Medidas compensatorias (canal oficial único, SHA-256, firma propia Ed25519 con minisign o equivalente, instrucciones sin desactivar protecciones, criterio para firmar): [19 §7.4](19-antiingenieria-inversa-y-mcp.md), RE-40..RE-45. **Contradicción abierta con el [21](21-pagos-latam-usa-y-fiscal.md) (CA-7, «Firma: decisión pendiente»):** el 21 recomienda contratar Apple Developer (USD 99/año, persona física con nombre legal exacto, Developer ID y notarización) **antes del primer cobro**; Windows no puede usar Azure Artifact Signing desde México como persona física (ruta: Microsoft Store/MSIX u OV); y sin firma Sequoia exige «Abrir de todos modos». Q13 y Q14 quedan absorbidas por esa decisión. La app aún no se ha probado en Windows: tarea X6. Aún no se ofuscan flujos ni se usa `PT_DENY_ATTACH` (RE-05, RE-12): disparadores en 19 §10.
 
 ### 9.13 Mapa de controles del doc 19 en este plan
 
@@ -715,7 +778,7 @@ Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `
 | LIC-13, RE-18 | Revocación y versiones mínimas (§9.11) | C1, X3 |
 | LIC-15 | Baja por fraude sin reembolso: política en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) (Q8 delegada, DD-8) | X4 |
 | RE-01..RE-06 | Compilación endurecida (§9.12) | C4a |
-| RE-07, RE-08, RE-19 | Firma y notarización: **riesgo aceptado temporalmente (DD-7)** (§9.12) | C4b |
+| RE-07, RE-08, RE-19 | Firma y notarización: **riesgo aceptado temporalmente (DD-7); decisión pendiente CA-7** (§9.12) | C4b |
 | RE-40..RE-45 | Medidas compensatorias sin firma oficial (§9.12) | C4b, X3, X6 |
 | RE-09, RE-10, RE-14, RE-20 | Paquete cifrado y marca de agua (§9.5) | C4b |
 | RE-11, RE-12, RE-13, RE-15, RE-17 | Integridad y telemetría (§9.11) | C4b |
@@ -791,6 +854,7 @@ Las IPs compartidas (CGNAT, escuelas) hacen que los límites por IP sean laxos y
 5. Eventos mínimos: `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created|closed`.
 6. Responder 2xx rápido; trabajo pesado asíncrono; reintentos de Stripe tolerados; una tarea periódica reconcilia suscripciones activas contra Stripe cada noche.
 7. Claves restringidas (Restricted API Key) con permisos mínimos; secretos en el gestor del VPS (06 SEC).
+8. **Segundo proveedor (PayPal, si se activa)**: mismo flujo con verificación de la firma de sus webhooks y consulta del objeto a su API; `eventos_pago` es único por `{proveedor, evento_id}`; los `derechos` se recalculan por unión de fuentes (Q-05) con idempotencia por proveedor; una cuenta no puede tener dos suscripciones activas (se rechaza la segunda) [D, [21](21-pagos-latam-usa-y-fiscal.md) §6.9].
 
 ### 10.5 Flujo: webhook → derechos
 
@@ -831,7 +895,7 @@ sequenceDiagram
 
 ### 10.7 Qué se monitorea (alertas a canal interno, 06 LOG-04)
 
-Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con más dispositivos de los permitidos o tickets inusuales; banderas RE-17 repetidas por 1000 licencias; intentos de reutilizar un `tid`; lecturas masivas de recursos MCP; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día; tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día); altas de instalación por hash y día (picos = farmeo); confirmaciones de la lista de registro.
+Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con más dispositivos de los permitidos o tickets inusuales; banderas RE-17 repetidas por 1000 licencias; intentos de reutilizar un `tid`; lecturas masivas de recursos MCP; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día y **tasa de disputas mensual** (alerta desde 0.3 %; Visa marca «no conforme» con 5 casos y 0.5 %, [22](22-politica-reembolsos-y-piratería-análisis.md) §4.2 [VERIFICADO docs.stripe.com, 2026-11-20]); tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día); altas de instalación por hash y día (picos = farmeo); confirmaciones de la lista de registro.
 
 ### 10.8 Datos mínimos que se usarían [DD-8]
 
@@ -984,10 +1048,14 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | 14 | Pérdida de la llave raíz | Pérdida de control de firmas | Copia offline cifrada en dos lugares |
 | 15 | Fuga de la llave de servicio | Licencias falsas | Rotación 90 días; revocación firmada por la raíz |
 | 16 | Parche local de la comprobación | Video sin pagar | Sin ticket no hay llave de P1 (RE-09); sin `if licensed` central (RE-14); banderas y degradación (§9.11) |
-| 17 | Contradicciones CA-1, CA-3, CA-4, CA-5 y CA-6 sin cerrar (CA-2 cerrada por DD-2) | Retrabajo en C1 y C5 | El dueño decide antes de que C1 congele `FTK1` y la API |
-| 18 | Distribución sin firma oficial (DD-7) | Advertencias de Gatekeeper y SmartScreen que frenan la instalación; builds manipulados distribuidos por terceros; menos garantía de integridad | **Aceptado temporalmente.** Canal oficial único, SHA-256, firma minisign propia, instrucciones sin desactivar protecciones, criterio para firmar (doc 19 §7.4) |
+| 17 | Contradicciones CA-1, CA-3, CA-4, CA-5, CA-6 y CA-7 sin cerrar (CA-2 cerrada por DD-2) | Retrabajo en C1 y C5 | El dueño decide antes de que C1 congele `FTK1` y la API |
+| 18 | Distribución sin firma oficial (DD-7) | Advertencias de Gatekeeper y SmartScreen que frenan la instalación; builds manipulados distribuidos por terceros; menos garantía de integridad | **Aceptado temporalmente por el dueño; si se cobra sin firmar, CA-7 está pendiente.** Canal oficial único, SHA-256, firma minisign propia, instrucciones sin desactivar protecciones, criterio para firmar (doc 19 §7.4) |
 | 19 | Lease premium largo frente a revocación rápida (DD-2) | Hasta 35 días de uso tras un reembolso o baja si el usuario no se conecta; llave P1 más tiempo en el equipo | §9.7bis: revocación al reconectar, lease adaptable de 7 días para cuentas de riesgo, marca de agua en MVP, rotación mensual; pérdida acotada a ≈ un período |
 | 20 | La web no se usa en Windows ni se ha probado la app allí (DD-7) | Fallos de portabilidad al abrir a más usuarios | X6; el dueño prueba en Windows antes de anunciar soporte |
+| 21 | Rechazo o restricción de la cuenta de Stripe México ([21](21-pagos-latam-usa-y-fiscal.md) §3) | Sin cobro | RFC y nombre exactos, descripción clara, soporte de Stripe; plan B: PayPal micropagos, Polar o tiendas |
+| 22 | Retención de fondos y disputas más severas en PayPal | Flujo de caja | Stripe como principal; PayPal solo como segundo método y con la misma política de reembolsos |
+| 23 | IVA o nexo económico en el país del comprador (EE. UU. por estado; LATAM) | Obligaciones de registro no cumplidas | Vender solo en México y EE. UU. al inicio y los países que autorice el contador (Q11); Managed Payments como plan B fiscal; contador (Q1) |
+| 24 | SmartScreen sin reputación y advertencias de Gatekeeper | Instalaciones perdidas y soporte | CA-7 (firma de macOS, Store/OV en Windows); RE-40..RE-45 |
 
 ---
 
@@ -1029,8 +1097,8 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 
 | # | Supuesto |
 |---|---|
-| S1 | El dueño abrirá cuenta de Stripe en un país por decidir (Q1); las cifras se muestran para México, EE. UU. e Irlanda. |
-| S2 | El precio se cobra en **USD**; si la cuenta liquida en MXN, aplica +2 % de conversión. |
+| S1 | La cuenta de Stripe será de **México** (persona física con actividad empresarial) si el dueño lo confirma (Q1); las cifras de EE. UU. e Irlanda son comparación. |
+| S2 | El precio global se cobra en **USD**; si la cuenta liquida en MXN, aplica +2 % de conversión. Las tarjetas mexicanas se cobran en MXN (35 / 269) sin conversión. |
 | S3 | El día de cuota es **UTC**, con el reloj del servidor (D6, DD-3). |
 | S4 | El tipo de código (P/F) depende de si el dueño tiene una **suscripción pagada** vigente al canjear (no los pases ni los días regalados) [DD-4]. |
 | S5 | «Un solo código del mismo tipo» = un P y un F por vida; existe un interruptor para «uno en total». |
@@ -1050,13 +1118,13 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | S19 | El MVP es 18+ (09 §5), por lo que no se cobra a menores. |
 | S20 | La mezcla de pagantes es 70 % mensual / 30 % anual. |
 | S21 | Máx. 4 cupones de referido por cuenta al año. |
-| S22 | El tipo de cambio es 18 MXN/USD y 1.15 USD/EUR (ambos [ESTIMACIÓN]). |
+| S22 | El tipo de cambio es 18 MXN/USD y 1.15 USD/EUR (ambos [ESTIMACIÓN]); el cálculo de neto de §6.1b y §6.5 usa 18. |
 | S23 | El Cloud VPS pequeño cuesta ~EUR 5 al mes (sin verificar). |
 | S24 | El cálculo base de §6.5 usa la fila de tarjeta internacional de EE. UU. (peor caso, +1.5 %) para mensual y anual; la proporción real de tarjetas internacionales no está medida [ESTIMACIÓN]. |
 | S25 | Las conversiones de gratis a premium (3-10 %) son hipótesis sin medir. |
 | S26 | **[DD-1]** Local y MCP exigen una instalación registrada (`install_id`) para generar; la cuenta solo es obligatoria para premium. |
 | S27 | Turnstile se acepta como tercero; si no, ALTCHA. |
-| S28 | Precios sin impuestos incluidos; Stripe Tax añade el impuesto donde el dueño esté registrado. La obligación de mostrar precios con impuestos a consumidores de la UE queda a revisar por X4. |
+| S28 | Precios sin impuestos incluidos; Stripe Tax añade el impuesto donde el dueño esté registrado. La obligación de mostrar precios con impuestos a consumidores de la UE queda a revisar por X4. Europa no se activa hasta resolver el IVA UE o contar con un MoR ([21](21-pagos-latam-usa-y-fiscal.md) §3). |
 | S29 | La `FRL1` gratis dura 48 h con gracia de 72 h desde el último `iat`; la premium es un lease de hasta 35 días con gracia de 3 días (DD-2; ajustar con datos de uso). |
 | S30 | **[DD-7]** No hay firma oficial al lanzar; la cuenta Apple Developer (99 USD al año) y el certificado de Windows se contratan al cumplirse el criterio de doc 19 §7.4. |
 | S31 | Los activos P0 (los que el LLM lee) se asumen copiables; solo los P1 se protegen con cifrado. |
@@ -1066,6 +1134,9 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | S35 | La IP con hash usa TTL de 24 h (login e instalaciones) y 7 d (referidos); retención corta aprobada por el dueño (DD-5). |
 | S36 | La lista de registro tiene cupo de 50 y la web abre con 10 usuarios activos a la vez (DD-6). |
 | S37 | Los topes mensuales de referidos (3 pases al mes; 10 canjes elegibles al mes) y las 5 altas por hash de IP son valores iniciales calibrables [D]. |
+| S38 | **Cálculo de neto:** IVA del 16 % sobre todas las comisiones de Stripe y PayPal (supuesto prudente, no verificado) y mezcla de tarjetas 25 % México / 50 % EE. UU. / 25 % otros LATAM ([21](21-pagos-latam-usa-y-fiscal.md) §1.2) [ESTIMACIÓN]. |
+| S39 | El contador cuesta ~USD 30/mes (MXN 540), sin base, y es opcional en el cálculo; un contador sigue siendo necesario aunque se use solo PayPal ([21](21-pagos-latam-usa-y-fiscal.md) §5) [ESTIMACIÓN]. |
+| S40 | Precios MXN 35 (mensual) y MXN 269 (anual) para tarjetas mexicanas, sin descuento por país en el resto de LATAM (el mínimo viable es ~USD 1.50 por la tarifa fija). |
 
 ---
 
@@ -1104,4 +1175,6 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 
 La integración de las decisiones del dueño (2026-11-19) no consultó fuentes web nuevas: las cifras nuevas son [ESTIMACIÓN] derivadas de las de este documento y de 03, 10 y 05; las afirmaciones de plataforma [PREVIO] (SAPI5, comportamiento de Gatekeeper y SmartScreen) no se verificaron.
 
-Leídas el **2026-11-19**: stripe.com/mx/pricing, stripe.com/us/pricing, stripe.com/ie/pricing, docs.stripe.com/currencies, mongodb.com/docs/atlas/reference/free-shared-limitations, mongodb.com/pricing, paddle.com/pricing, lemonsqueezy.com/pricing, polar.sh/docs/merchant-of-record/fees, developers.cloudflare.com/turnstile y /turnstile/plans, resend.com/pricing. Las páginas se leyeron con un extractor automático: reconfirmar antes de cobrar. Pendientes de verificación: precios de VPS pequeños, IVA sobre comisiones de Stripe México, devolución de comisiones en reembolsos, Atlas Flex (backups, regiones), ALTCHA, obligaciones fiscales por país. Documentos internos usados: 19 (controles LIC, MCP, RE; fuentes y verificaciones propias en su §14), 03 (videos por hora), 05 (§0, 3.16, 6.3, 10, 11), 06 (AUT, ADM, PRX, CUO, IPC, LOG), 10 (§1, 3), 11 (§3, 7, 12), GUION-ESFUERZO, ESCENAS-DOS-ETAPAS, 15-17.
+Leídas el **2026-11-19**: stripe.com/mx/pricing, stripe.com/us/pricing, stripe.com/ie/pricing, docs.stripe.com/currencies, mongodb.com/docs/atlas/reference/free-shared-limitations, mongodb.com/pricing, paddle.com/pricing, lemonsqueezy.com/pricing, polar.sh/docs/merchant-of-record/fees, developers.cloudflare.com/turnstile y /turnstile/plans, resend.com/pricing. Las páginas se leyeron con un extractor automático: reconfirmar antes de cobrar. Pendientes de verificación: precios de VPS pequeños, IVA sobre comisiones de Stripe México, Atlas Flex (backups, regiones), ALTCHA, obligaciones fiscales por país.
+
+**Pagos, fiscal y firma** (todas leídas o consultadas el 2026-11-19; detalle, marcas y fuentes secundarias en [21](21-pagos-latam-usa-y-fiscal.md) §7): support.stripe.com (requisitos de cuenta en México); paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf (actualizado 2026-05-28); páginas de tarifas de PayPal MX y EE. UU. (403: solo extractos de buscador); developer.apple.com/programs/enroll; learn.microsoft.com (opciones de firma de código, actualizada 2026-11-10); polar.sh/docs; docs.stripe.com/payments/oxxo; cabforum.org y knowledge.digicert.com. Secundarias sin confirmar en oficial: blogs contables sobre RESICO, umbrales de nexo de EE. UU., IVA digital en LATAM, cierre de Lemon Squeezy, Stripe Managed Payments, Small Business Program de Apple, Gatekeeper en Sequoia, precio de Certum. **Datos no verificados que condicionan decisiones:** tarifa real de PayPal México y su micropago; reservas de PayPal; IVA sobre comisiones; SPEI/MSI en suscripciones; elegibilidad de México en Managed Payments; precio y plazo de la inscripción de Apple en México; precio real del certificado OV; compatibilidad MSIX de la app. Documentos internos usados: 19 (controles LIC, MCP, RE; fuentes y verificaciones propias en su §14), 03 (videos por hora), 05 (§0, 3.16, 6.3, 10, 11), 06 (AUT, ADM, PRX, CUO, IPC, LOG), 10 (§1, 3), 11 (§3, 7, 12), GUION-ESFUERZO, ESCENAS-DOS-ETAPAS, 15-17.

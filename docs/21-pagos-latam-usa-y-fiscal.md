@@ -2,7 +2,7 @@
 
 > Solo investigación y planeación (2026-11-19). **No es asesoría fiscal ni legal**: lo fiscal se marca para llevarlo a un contador (§2.5). No se supone la situación fiscal del dueño; se exponen opciones. Etiquetas: **[VERIFICADO fuente, fecha]** = leído en la fuente indicada; **[ESTIMACIÓN]** = cálculo o inferencia propia o dato de fuente secundaria sin confirmar. Las páginas se leyeron con extractor automático y buscador: reconfirmar en la página oficial antes de contratar.
 >
-> Complementa el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) §5-§6 y §9.12 (Q1, Q13, Q14) y el [doc 10](10-almacenamiento-costos-y-proveedores.md). No edita el 18; la lista de cambios que debe recibir está en §6.
+> Complementa el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) §5-§6 y §9.12 (Q1, Q13, Q14) y el [doc 10](10-almacenamiento-costos-y-proveedores.md). Los 12 cambios de §6 se integraron en el doc 18 el 2026-11-20. **Contradicción abierta con DD-7 (el dueño decidió lanzar sin firma): el punto 5 de §0 y §4.3 recomiendan firmar antes de cobrar; la decisión está pendiente en el doc 18, sección «Firma: decisión pendiente» (CA-7).**
 
 ## 0. Resumen y decisiones recomendadas
 
@@ -10,7 +10,7 @@
 2. **Hallazgo clave: la tarifa de micropagos de PayPal existe y a USD 1.99 sale más barata que Stripe** (~13 % frente a ~18 % con tarjeta de EE. UU., §1.3). Pero hay que solicitarla, PayPal la aprueba caso por caso, y se aplica a **todos** los cobros comerciales de la cuenta [VERIFICADO paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf, actualizado 2026-05-28]. PayPal no sustituye a Stripe: en LATAM menos gente paga con saldo PayPal, y su régimen de retenciones y disputas es más severo [ESTIMACIÓN].
 3. **Fase 1 recomendada**: Stripe México (tarjetas) como método principal + **solicitar micropagos y activar PayPal como segundo método** una vez que Stripe funcione. Precios: USD 1.99/mes y USD 14.99/año globales; MXN 35/mes y MXN 269/año para tarjetas mexicanas (cobro en MXN, sin conversión). El plan anual se destaca como ancla pero no se oculta el mensual.
 4. **Impuestos**: no hay manera barata de cumplir el IVA digital de cada país de LATAM con un producto de USD 2. Opciones y riesgos en §2.6; recomendación: abrir en Fase 1 solo México y EE. UU. (más LATAM tras la revisión del contador) y evaluar **Stripe Managed Payments** (MoR de Stripe, +3.5 %) como alternativa al MoR clásico de 30 %.
-5. **Firma**: Apple Developer Program (USD 99/año) antes del primer cobro real en Mac. En Windows **Azure Artifact Signing no está disponible para una persona física en México** [VERIFICADO learn.microsoft.com code-signing-options, actualizado 2026-11-10]; la ruta más barata es **Microsoft Store (MSIX), que firma gratis**, o un certificado OV (~USD 100-300/año).
+5. **Firma** (recomendación de este análisis; el dueño aún no ha decidido, CA-7): Apple Developer Program (USD 99/año) antes del primer cobro real en Mac. En Windows **Azure Artifact Signing no está disponible para una persona física en México** [VERIFICADO learn.microsoft.com code-signing-options, actualizado 2026-11-10]; la ruta más barata es **Microsoft Store (MSIX), que firma gratis**, o un certificado OV (~USD 100-300/año).
 6. **Punto de equilibrio** con esta recomendación: **12 pagantes** (Mac firmado + Windows por Store) o **19** (con certificado OV de pago); con contador de pago (~USD 30/mes, supuesto) sube a **42** (§5).
 
 ## 1. Comparativa de pasarelas (cobros recurrentes de ~USD 2)
@@ -214,7 +214,7 @@ Doc 18 Fase A sin firma ni contador: 7.2 / 1.32 = 5.5 → 6 pagantes (igual al 1
 
 Sensibilidad: si PayPal micropagos se aprueba y se desvía la mitad de los pagantes, c sube ~0.05-0.07 por pagante (neto mensual 1.73 frente a 1.64). Si la mezcla es 50 % anual, el neto mezclado baja a ~1.40 y c a ~1.22 (el mensual rinde más por mes que el anual: 1.64 contra 1.13 por mes), aunque mejora el flujo de caja y reduce la rotación. El anual no mejora el equilibrio mensual: **ayuda en fiabilidad (cobro adelantado, menos disputas), no en margen por pagante**.
 
-## 6. Cambios que debe recibir el doc 18 (no se editan aquí)
+## 6. Cambios que debía recibir el doc 18 (integrados el 2026-11-20)
 
 1. **§0 punto 2 y §6.1-§6.2**: reformular «solo Stripe directo» → Stripe México como principal, **PayPal micropagos como alternativa más barata a USD 1.99** (hay que solicitarla); incorporar la tabla §1.3 de este documento (neto por tipo de tarjeta) y la cuenta mexicana con tipo de cambio 18 y IVA sobre comisiones (supuesto).
 2. **§6.1 nota 1 y fila de PayPal**: PayPal México tiene tarifa en disputa entre fuentes (3.95 % + MXN 4.00 en la página oficial MX frente a 3.40 % en el PDF 2026-05-28); marcar como **no verificado** hasta consultar la cuenta.
