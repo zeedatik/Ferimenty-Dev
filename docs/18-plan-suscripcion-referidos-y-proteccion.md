@@ -1,8 +1,44 @@
 # 18 - Plan de suscripción, referidos y protección
 
-> Alcance: SOLO PLANEACIÓN. Este documento no implementa nada ni modifica código ni otros documentos (salvo la fila en el README). Fecha: **2026-11-19**. Complementa 04 (arquitectura), 05 (datos), 06 (seguridad), 09 y 13 (legal y menores), 10 (costos, correo, VPS) y 11 (modo local y MCP). Protección profunda del cliente: [19](19-antiingenieria-inversa-y-mcp.md) (esqueleto).
+> Alcance: SOLO PLANEACIÓN. Este documento no implementa nada ni modifica código ni otros documentos (salvo las filas del README y la reconciliación con el doc 19). Fecha: **2026-11-19**. Complementa 04 (arquitectura), 05 (datos), 06 (seguridad), 09 y 13 (legal y menores), 10 (costos, correo, VPS) y 11 (modo local y MCP). Protección profunda del cliente y del MCP: [19](19-antiingenieria-inversa-y-mcp.md), **reconciliado con este documento** (mismos nombres de campos, IDs y valores; §9.13 mapea sus controles).
 >
-> Marcas: **[VERIFICADO fuente, 2026-11-19]** = página oficial leída ese día (las comisiones cambian; reconfirmar antes de cobrar). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo, no re-verificado hoy. **[D]** = decisión tomada en este plan (el dueño o Codex pueden corregirla). **S#** = supuesto numerado (§15). **Q#** = pregunta que solo el dueño puede responder (§16).
+> Marcas: **[VERIFICADO fuente, 2026-11-19]** = página oficial leída ese día (las comisiones cambian; reconfirmar antes de cobrar). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo, no re-verificado hoy. **[D]** = decisión tomada en este plan (el dueño o Codex pueden corregirla). **S#** = supuesto numerado (§15). **Q#** = pregunta que solo el dueño puede responder (§16). **CA-n** = contradicción abierta entre este plan y el doc 19 que decide el dueño (sección siguiente). Ojo: `Q-01..Q-09` (con guion) son las reglas del motor de cuotas (§7.1), no preguntas.
+
+
+---
+
+## Instrucciones para Codex
+
+**Qué leer, en este orden:** (1) este documento completo (18); (2) [19](19-antiingenieria-inversa-y-mcp.md) (controles `LIC-xx`, `MCP-xx`, `RE-xx`; §9.13 de este plan los mapea); (3) [05](05-modelo-datos-mongodb.md) y [06](06-plan-de-seguridad.md) (datos y seguridad que X1 y X3 implementan). Contexto opcional: [10](10-almacenamiento-costos-y-proveedores.md) y [11](11-modo-local-y-mcp.md) §3 y §7.
+
+**Qué te toca (X1..X5) y cuándo empezar:**
+
+| Tarea | Estado | Espera a |
+|---|---|---|
+| X1 Auth de Cloud | **Empieza ya** (registro, login, A2F, límites, CAPTCHA, hash de IP, registro de dispositivos) | Los endpoints de licencias, tickets y llaves esperan al contrato **C1** y a la decisión **CA-3** (quién los escribe) |
+| X2 Stripe | Espera | **C1** (`suscripciones`, `derechos`, `eventos_pago`) y **Q1** (país de Stripe) |
+| X3 Despliegue y operaciones | **Parcial ya** (VPS, Mongo, TLS, secretos, backups) | X1/X2 para alertas de fraude; **Q12** para la custodia de la raíz |
+| X4 Legal y pantallas | **Legal ya**; pantallas esperan | **C1, C2 y C3** (contratos y motores) |
+| X5 Revisión crítica | **Empieza ya** | Nada |
+
+**Qué debes devolver:** una **revisión crítica de lo que se te pasó** (docs 18 y 19, incluidas las `CA-n`, los números de §6 y el reparto de §12) en un archivo nuevo, `docs/20-revision-codex-plan-suscripcion.md`, con hallazgos agrupados por severidad (**crítico, alto, medio, bajo, informativo**). Cada hallazgo lleva: ID (`H-n`), sección afectada, descripción con evidencia, riesgo, propuesta (aceptar, cambiar o preguntar al dueño) y, si aplica, la `CA-n`, `S#` o `Q#` relacionada. Cierra con una lista de preguntas nuevas para el dueño, sin repetir las de §16.
+
+**Reglas:** no edites los docs 18 ni 19 (propón los cambios en el 20); no cambies las reglas del dueño (§3.1, §8.1); no implementes antes de que exista C1; escribe solo en las áreas que posees (§12.2).
+
+---
+
+## Contradicciones abiertas
+
+Contradicciones de fondo entre este plan y el doc 19 que **no se decidieron al reconciliar**: el dueño elige. Mientras tanto, el texto de ambos documentos sigue la opción marcada «vigente» y lleva la marca `[CA-n]`.
+
+| ID | Tema | Opción A | Opción B | Recomendación |
+|---|---|---|---|---|
+| CA-1 | Cuándo se acuña el ticket `video` y qué cuenta como video | **(vigente, este plan §7.1 Q-02, §11)** Un ticket `video` por proyecto (`proyecto_ref`), emitido al primer paso que necesita activos P1 (guion con prompts del autor, escenas o ensamblado). Cuenta una unidad al emitirse; se devuelve si vence sin activar. Re-ensamblar o exportar con el ticket vigente no cuenta | (doc 19 original §3.2) El ticket se acuña solo al llegar a `assemble_video` o al ensamblado de `run_all`, con reserva y cierre; las etapas previas no consumen cuota | **A.** El compilador de escenas necesita las llaves P1 antes del ensamblado, así que B obligaría a entregarlas sin ticket o a partir el paquete en dos; además B permite gastar LLM y escenas sin cuota |
+| CA-2 | Generación sin conexión | **(vigente)** Lote de tickets prefirmados (premium hasta 6, gratis hasta 2, válidos 72 h) y, para poder generar, sus llaves de contenido selladas al dispositivo y guardadas hasta 72 h | (doc 19 LIC-07 / QP-03) Sin generación sin red: la gracia de 72 h solo permite editar, consultar y exportar; sin lote en el MVP | **A solo para premium y lote de 3**, llaves selladas a `clave_cifrado`, un uso y borrado al vencer; gratis sin lote (B). Así el costo de la fuga es acotado y el premium no pierde trabajo por una caída de Cloud |
+| CA-3 | Quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación (hueco de reparto) | Ampliar **X1 (Codex)**: +2 puntos (Codex 21, Claude 20 ≈ 49/51) | Nueva tarea **C6 (Claude)**: +2 puntos (Claude 22, Codex 19 ≈ 54/46) | **A.** El servicio Cloud es de Codex y consume los crates `ferimenty-entitlements` y `ferimenty-referrals` de Claude; mantiene el reparto ≈ 50/50 |
+| CA-4 | Caducidad del ticket | **(vigente, §7.4)** `emitido` expira a las 6 h sin activar; `activado`, a las 12 h sin cierre | (doc 19 original LIC-04) `exp` ≤ 15 min y reserva de 15 min sin recibo | **15 min para activar** (se activa al iniciar), 12 h para cerrar y 72 h solo en tickets prefirmados. Reduce la ventana de intercepción sin cortar videos largos |
+
+Resueltas **sin** decisión del dueño (solo redacción): día de cuota por zona de la cuenta (no UTC), 2 dispositivos gratis (no 1), AES-256-GCM, nombres de campos (`tid`, `did`, `jti`, `sub`), `completar` en lugar de «recibo»; el detalle está en [19 §0.3](19-antiingenieria-inversa-y-mcp.md).
 
 ---
 
@@ -14,8 +50,8 @@
 4. **Infraestructura por fases**: Fase A (solo Cloud + app local, costo fijo ~USD 7/mes, punto de equilibrio **~6 pagantes**) y Fase B (añade el VPS de IA para la web, ~USD 53/mes, equilibrio **~42 pagantes**). La Fase B se abre al cruzar un umbral de pagantes (§6.7). [ESTIMACIÓN]
 5. **«Ilimitado» honesto**: sin tope en la app local (el cómputo lo pone el usuario); en la web, **40 créditos de servidor al mes** (≈ 40 videos `low`, 26 `medium` o 20 `high`) y se comunica como «uso creativo generoso» (§6.6).
 6. **Referidos**: reglas del dueño aplicadas literalmente, con antifraude (canje «elegible» solo si el invitado verifica correo, espera 24 h y completa un video por ticket) y topes (§8).
-7. **Protección local**: honestidad primero. Un binario local no es inviolable. Se mueve el valor al servidor: licencia Ed25519 vinculada a dispositivo, tickets de un solo uso, ledger en servidor y **activos críticos cifrados cuyas llaves solo entrega el servidor al validar el ticket** (§9).
-8. **Reparto**: Claude C1-C5, Codex X1-X5, ~50/50 por esfuerzo; empiezan ya C1 (fundacional), C2, C3, X1, X4-legal y parte de X3 (§12).
+7. **Protección local**: honestidad primero. Un binario local no es inviolable. Se mueve el valor al servidor: licencia Ed25519 vinculada a dispositivo, tickets de un solo uso, ledger en servidor y **activos internos (P1) cifrados cuyas llaves solo entrega el servidor al activar el ticket** (§9). El MCP se trata como superficie hostil (§9.8) y los controles del doc 19 se mapean en §9.13.
+8. **Reparto**: Claude C1-C5 (C4 = C4a + C4b), Codex X1-X5, ~50/50 por esfuerzo; empiezan ya C1 (fundacional), C2, C3, C4a, X1, X4-legal, X5 y parte de X3 (§12).
 
 ---
 
@@ -35,6 +71,8 @@
 | Crédito de servidor | Unidad de cómputo web: `low` = 1, `medium` = 1.5, `high` = 2 (S12). |
 | MoR | Merchant of record: el proveedor vende en nombre del dueño y gestiona impuestos (Paddle, Polar). |
 | Señal antifraude | Dato mínimo efímero (IP hasheada con sal rotativa, huella de dispositivo propia). |
+| Gracia | Ventana de **72 h** desde el último `iat` de la licencia en la que se puede editar, consultar y exportar sin conexión (§9.7). No amplía derechos. |
+| Activos P0 / P1 | **P0**: lo que el LLM debe leer (esquemas, fichas, prompts de mentor); copiable por diseño. **P1**: internos (HTML/CSS, estilos, símbolos, prompts internos), cifrados en el paquete (§9.5). |
 
 ---
 
@@ -51,9 +89,13 @@
 | D7 | Interpretación de «mismo tipo de código»: un P y un F en la vida (la estricta es un interruptor) | 8.2 |
 | D8 | Videos extra del free-code al **invitado**; el dueño recibe 1 pase de día | 8.3 |
 | D9 | Señales antifraude mínimas: IP hasheada con sal rotativa, TTL corto, sin perfilado (requiere aprobación del dueño) | 10.1 |
-| D10 | Licencia Ed25519 de 48 h, vinculada a dispositivo; tickets prefirmados para ausencia de conexión | 9 |
-| D11 | Todo prompt/playbook/plantilla del pipeline viaja cifrado; llave por ticket | 9.5 |
+| D10 | Licencia `FRL1` Ed25519 de 48 h, vinculada a dispositivo; gracia sin conexión de 72 h; tickets prefirmados para ausencia de conexión (`[CA-2]`) | 9 |
+| D11 | Los activos **internos (P1)** del pipeline viajan cifrados y su llave se entrega al activar el ticket; los que el LLM debe leer (P0) se sirven solo con licencia válida y se asumen copiables | 9.5 |
 | D12 | Cuentas obligatorias también en la app local (cambia doc 11 §3) | 4.3 |
+| D13 | Un único `EntitlementGate` en `ferimenty-app`; MCP con 24 herramientas clasificadas, ámbitos (también en stdio) y confirmación fuera de banda para acciones destructivas | 9.8 |
+| D14 | Respuestas de Cloud firmadas, tiempo del servidor, revocación con `rev_epoch` y `min_version` | 9.3, 9.11 |
+| D15 | Telemetría mínima de manipulación (banderas RE-17) dentro de las peticiones de ticket y licencia (requiere Q9) | 9.11 |
+| D16 | Build y release endurecidos; firma Developer ID y notarización en macOS antes del primer cobro (Q13) | 9.12 |
 
 ---
 
@@ -135,6 +177,7 @@ flowchart LR
 | 05 §10 y 06 PRX-05 | «No se persiste IP»: se matiza con D9 (§10.1). |
 | 09 / 13 | Pagos: edad contractual (MVP 18+, ya decidido), consumidor, devoluciones (X4). |
 | 10 | Costos: añadir Cloud VPS, Stripe y el modelo de §6. |
+| 11 §6.3, §7, LOC-07, LOC-11 | El token HTTP del MCP pasa a ámbitos y caducidad, TLS siempre y confirmación fuera de banda (MCP-02, MCP-03, MCP-09 del doc 19). `delete_project` hoy borra sin confirmar: corrección prioritaria (C4a). |
 
 ---
 
@@ -169,7 +212,7 @@ Ahorra ~USD 6/mes: todo en el VPS de IA con un grupo `cgroup` reservado (2 vCPU 
 
 ### 5.4 Modelo de datos de Cloud (alcance de C1; detalle en el contrato)
 
-Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estrictos). Colecciones **nuevas** (las de cuentas y sesiones ya existen en 05):
+Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estrictos). Colecciones **nuevas** (las de cuentas y sesiones ya existen en 05). Equivalencias con los documentos firmados: `usuario_id` = `sub` (opaco), `ticket_id` = `tid`, `dispositivo_id` = `did`, `cnf` = SHA-256 de `clave_publica`.
 
 | Colección | Propósito | Índices clave | Retención/TTL |
 |---|---|---|---|
@@ -178,15 +221,17 @@ Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estricto
 | `eventos_pago` | Idempotencia de webhooks: `stripe_event_id`, `tipo`, `recibido_en`, `estado`, `resultado` | único `{stripe_event_id}` | TTL 400 días |
 | `cuotas_dia` | Contador por día local: `{usuario_id, dia_local}`, `videos`, `regen`, `creditos_web` | único `{usuario_id, dia_local}` | TTL 40 días |
 | `ledger_uso` | Libro append-only: `tipo` (`ticket_emitido`, `ticket_completado`, `ticket_anulado`, `regen`, `bono`, `ajuste`), `ticket_id`, `idem`, `instante`, `dia_local`, `modo`, `esfuerzo`, `creditos` | único `{usuario_id, idem}`; `{usuario_id, instante}` | TTL 400 días |
-| `tickets` | `ticket_id`, `usuario_id`, `dispositivo_id`, `tipo` (`video`/`regen`), `esfuerzo`, `modo`, `estado` (§7.4), `emitido_en`, `expira_en`, `llave_entregada_en` | único `{ticket_id}`; `{usuario_id, estado}` | TTL 35 días tras cierre |
-| `dispositivos` | `dispositivo_id`, `usuario_id`, `clave_publica`, `creado_en`, `ultimo_uso_dia`, `revocado` | `{usuario_id}`; único `{clave_publica_hash}` | cuenta; máx. 2 activos gratis / 3 premium (S9) |
+| `tickets` | `ticket_id` (= `tid` de `FTK1`), `usuario_id` (= `sub`), `dispositivo_id` (= `did`), `tipo` (`video`/`regen`), `padre_ticket_id?` (de `regen`), `proyecto_ref`, `esfuerzo`, `modo`, `build_id`, `estado` (§7.4), `emitido_en`, `expira_en`, `llave_entregada_en`, `huella_ensamblado?`, `completado_en?` | único `{ticket_id}`; `{usuario_id, estado}` | TTL 35 días tras cierre |
+| `dispositivos` | `dispositivo_id`, `usuario_id`, `clave_publica` (Ed25519, firma de peticiones), `clave_cifrado` (X25519, sellado de llaves), `creado_en`, `ultimo_uso_dia`, `build_id`, `banderas` (máscara RE-17), `revocado` | `{usuario_id}`; único `{clave_publica_hash}` | cuenta; máx. 2 activos gratis / 3 premium (S9) |
+| `licencias` | Registro de `FRL1` emitidas: `jti`, `usuario_id`, `dispositivo_id`, `kid`, `iat`, `exp`, `rev_epoch`, `revocada` | único `{jti}`; `{usuario_id, dispositivo_id}` | TTL 60 días tras `exp` |
+| `revocaciones` | Lista firmada de revocación: `rev_epoch`, `tipo` (`jti`/`did`/`kid`/`build`), `valor`, `motivo`, `creado_en` | `{rev_epoch}` | permanente |
 | `codigos_referido` | Uno por cuenta: `codigo`, `usuario_id`, `creado_en`, `activo` | único `{codigo}`; único `{usuario_id}` | cuenta |
 | `canjes` | `invitado_id`, `codigo`, `dueno_id`, `tipo` (`P`/`F`), `estado` (§8.4), `elegible_en`, `recompensa_invitado`, `recompensa_dueno`, `hash_senal` | único `{invitado_id, tipo}` (una vez en la vida por tipo) | cuenta + 13 meses |
 | `recompensas` | `usuario_id`, `tipo` (`pase_dia`, `dias_premium`, `videos_extra`, `cupon_30`, `cupon_40`), `cantidad`, `estado` (`pendiente`/`activa`/`usada`/`caducada`), `caduca_en`, `origen_canje_ids[]` | `{usuario_id, estado}` | TTL 90 d tras cierre |
 | `ciclos_referido` | Conteo del dueño premium: `usuario_id`, `ciclo`, `canjes_elegibles[]`, `cupon_id?` | único `{usuario_id, ciclo}` | 13 meses |
 | `senales_tmp` | Contadores efímeros por hash de IP (§10.1) | único `{clave}` | **TTL 24 h (login) / 7 d (referidos)** |
-| `llaves_servicio` | Registro de `kid` públicos de firma, fechas de rotación, llaves de bundles (cifradas) | único `{kid}` | permanente |
-| `bundles_activos` | Metadatos de bundles cifrados: versión, hash, `esfuerzo_min`, `kid_llave` | único `{version}` | permanente |
+| `llaves_servicio` | Registro de `kid` públicos de firma (licencias y tickets), llave de **actualizaciones** (distinta), fechas de rotación, llaves de bundles (cifradas) | único `{kid}` | permanente |
+| `bundles_activos` | Metadatos de bundles cifrados: versión, hash, `esfuerzo_min` (P1: `low`; P1-premium: `high`), `kid_llave` | único `{version}` | permanente |
 
 Validación: `$jsonSchema` por colección con enumeraciones cerradas de estado; el dominio Rust valida de nuevo. Los contadores se actualizan con `findOneAndUpdate` condicional y `$inc` (05 §6.3, sin transacción): p. ej. `cuotas_dia` solo incrementa `videos` si `videos < tope_efectivo`. Las operaciones multi-documento (canje que crea recompensas y actualiza el ciclo) usan transacción en el replica set.
 
@@ -338,7 +383,7 @@ stateDiagram-v2
   expirado --> [*]
 ```
 
-Notas: (a) reclamar «fallo» manualmente no devuelve el uso salvo diagnóstico verificable (firma del módulo de captura/ensamblado con el `ticket_id`); tope de 2 anulaciones por día. (b) Un ticket expirado tras activarse cuenta como usado: el contenido ya se descifró. (c) Cada regeneración usa un ticket `regen` ligado al de video.
+Notas: (a) reclamar «fallo» manualmente no devuelve el uso salvo diagnóstico verificable (firma del módulo de captura/ensamblado con el `ticket_id`); tope de 2 anulaciones por día. (b) Un ticket expirado tras activarse cuenta como usado: el contenido ya se descifró. (c) Cada regeneración usa un ticket `regen` ligado al de video. (d) Endpoints: `POST /v1/tickets`, `POST /v1/tickets/{tid}/activar` y `POST /v1/tickets/{tid}/completar`. (e) Los TTL de 6 h y 12 h están en discusión `[CA-4]`; el momento de emitir el ticket del proyecto, en `[CA-1]`.
 
 ---
 
@@ -461,16 +506,28 @@ Formato compacto `FRL1` (cabecera, carga útil JSON canónico, firma Ed25519), a
 | `zona` | IANA |
 | `iat`, `exp` | `exp = iat + 48 h` |
 | `bundle_min` | Versión mínima de activos cifrados exigida (rotación) |
+| `rev_epoch` | Versión de la lista de revocación que el cliente debe tener (LIC-13) |
+| `min_version` | Versión mínima del binario; `blocked_builds` viaja en la lista de revocación (RE-18) |
 
-Reglas: la licencia **no concede nada por sí sola**: sirve para pintar la UI y para validar sin red que no se alteró. La autoridad es el ticket. Se renueva en silencio al arrancar y cada 12 h con conexión. Llaves: llave raíz Ed25519 **fuera de línea** (la custodia el dueño), que firma un conjunto de llaves de servicio (`kid`); el binario incluye la llave raíz y acepta conjuntos firmados. Rotación de la llave de servicio cada 90 días con solapamiento de 30; revocación por lista (`jti`, `dispositivo`) descargada con la licencia. Compromiso de la llave de servicio: se emite un conjunto nuevo firmado con la raíz y se sube `bundle_min`.
+Reglas: la licencia **no concede nada por sí sola**: sirve para pintar la UI y para validar sin red que no se alteró. La autoridad es el ticket. Se renueva en silencio al arrancar y cada 12 h con conexión. Llaves: llave raíz Ed25519 **fuera de línea** (la custodia el dueño), que firma un conjunto de llaves de servicio (`kid`); el binario incluye la llave raíz y acepta conjuntos firmados. Rotación de la llave de servicio cada 90 días con solapamiento de 30; revocación por lista (`jti`, `dispositivo`) descargada con la licencia. Compromiso de la llave de servicio: se emite un conjunto nuevo firmado con la raíz y se sube `bundle_min`. Cada respuesta de Cloud (licencia, ticket, llave, lista de revocación, error de cuota) va **firmada con Ed25519 además de TLS** y lleva `hora_servidor` (LIC-06, LIC-08): un MITM con una CA instalada no puede falsificarla. El binario lleva solo claves públicas (la actual y la siguiente, por `kid`) y verifica con `verify_strict` (LIC-01). La clave de **actualizaciones** es distinta de la de licencias (RE-16). Custodia de la raíz: Q12.
 
 ### 9.4 Tickets de video [D]
 
-`FTK1` = firma Ed25519 sobre `{tid, sub, did, tipo, esfuerzo, modo, proyecto_ref (hash opaco), emitido, exp, nonce, idx_ledger}`. Emisión: `POST /v1/tickets` con prueba de posesión del dispositivo (firma de la petición con la clave del dispositivo, marca de tiempo y `nonce`; ventana ±2 min; anti-replay por `nonce` en memoria con TTL), `client_request_id` para idempotencia, y transacción atómica en servidor. Un ticket vale para **un proyecto/video**; no se transfiere a otro dispositivo (`did`). En web, el `back` solicita el ticket a Cloud por mTLS en nombre del usuario autenticado.
+`FTK1` = firma Ed25519 sobre `{tid, sub, did, tipo, esfuerzo, modo, proyecto_ref (hash opaco), emitido, exp, nonce, idx_ledger}`. Emisión: `POST /v1/tickets` con prueba de posesión del dispositivo (firma de la petición con la clave del dispositivo, marca de tiempo y `nonce`; ventana ±2 min; anti-replay por `nonce` en memoria con TTL), `client_request_id` para idempotencia, y transacción atómica en servidor. Un ticket vale para **un proyecto/video**; no se transfiere a otro dispositivo (`did`). En web, el `back` solicita el ticket a Cloud por mTLS en nombre del usuario autenticado. Endpoints: `POST /v1/tickets` (emitir), `POST /v1/tickets/{tid}/activar` (entrega la llave de contenido sellada al dispositivo) y `POST /v1/tickets/{tid}/completar` (huella de ensamblado). La petición añade `build_id` y `flags` (banderas RE-17, §9.11), que no entran en la firma del ticket. Caducidades: §7.4 `[CA-4]`; momento de emisión dentro del pipeline: `[CA-1]`.
 
 ### 9.5 Activos críticos cifrados [D]
 
 Los **prompts, playbook de escenas, plantillas y presets** (el valor que 11 §12 reconoce en el playbook) **no viajan en claro en el binario**: van en un *bundle* cifrado (AES-256-GCM, versionado `bundle_vN`). La llave de contenido se entrega **solo** al activar un ticket válido, envuelta para la clave pública X25519 del dispositivo (sealed box), con TTL de uso de una sesión de generación. Por esfuerzo, hay sub-bundles (`high` solo con ticket `high`). El motor (validadores, renderizador, ffmpeg) sí está en el binario: sin los activos no produce escenas útiles. Mitigaciones adicionales: marcas de agua determinísticas por ticket en textos de plantilla (rastreo de fugas); rotación mensual de bundles con `bundle_min` (un volcado queda obsoleto); fragmentos por etapa con llaves separadas. **Limitación reconocida:** quien pague una vez puede volcar los activos descifrados de memoria; la defensa es la rotación y la marca de agua, no la imposibilidad.
+
+**Clasificación honesta de activos (doc 19 §2.3, MCP-15):** el LLM del usuario necesita *leer* parte del playbook, y eso no puede ser secreto frente al dueño del cliente MCP.
+
+| Clase | Contenido | Tratamiento |
+|---|---|---|
+| **P0** (expuesto al LLM) | Índice, esquemas, anti-patrones, fichas de plantilla (slots y límites), prompts MCP | Copiable por diseño. Se sirve solo con licencia válida, con tope de volumen y marca de agua (MCP-14, RE-10) |
+| **P1** (interno) | HTML/CSS de plantillas, tokens de estilo, símbolos/SVG, prompts internos, autofix | Va en `bundle_vN` cifrado (AES-256-GCM, RE-09); ninguna herramienta MCP lo devuelve |
+| **P1-premium** | Prompts y parámetros de `high` | Sub-bundle con otra llave, solo con ticket de `esfuerzo = high` (`bundles_activos.esfuerzo_min`, LIC-11) |
+
+Los datos del usuario nunca entran en el paquete ni se cifran con claves de licencia: revocar una licencia no secuestra proyectos (RE-20). Tarea previa de C4a: clasificar cada recurso hoy servido por MCP.
 
 ### 9.6 Ledger y servidor autoritativo
 
@@ -478,24 +535,74 @@ El ledger append-only (`ledger_uso`) es la verdad. Reglas: `idem` único por usu
 
 ### 9.7 Modo sin conexión con gracia limitada
 
-La licencia dura 48 h. Para ausencias breves, Cloud puede entregar un **lote de tickets prefirmados** (premium: hasta 6; gratis: hasta 2), ya descontados del ledger al emitirlos, válidos 72 h y usables sin red; los no usados se devuelven al expirar. Sin renovación en **72 h**: se pueden abrir y editar proyectos y exportar lo ya generado, pero **no generar**. Con licencia premium vigente al desconectarse, la gracia no amplía derechos: solo evita cortar el trabajo en curso. El tiempo local no autoriza nada (los tickets llevan `exp` absoluto y la validación usa un reloj monótono + último `iat` visto para detectar retrocesos).
+La `FRL1` dura **48 h** y se renueva en silencio (al arrancar y cada 12 h con conexión). La **gracia sin conexión es de 72 h desde el último `iat`** (LIC-07, MCP-22): dentro de ella se puede abrir, editar, consultar y exportar lo ya generado. Para generar sin red, Cloud puede entregar un **lote de tickets prefirmados** (premium: hasta 6; gratis: hasta 2), ya descontados del ledger al emitirlos, válidos 72 h y usables sin red; los no usados se devuelven al expirar. `[CA-2]`: entregar con el lote las llaves de contenido (necesarias para descifrar P1 sin red) no se implementa hasta que el dueño decida. Sin renovación en **72 h**: no se genera. La gracia no amplía derechos: solo evita cortar el trabajo en curso. **El tiempo local no autoriza nada**: cada respuesta lleva `hora_servidor`; el cliente guarda el ancla `(hora_servidor, reloj monótono)` y el máximo reloj de pared visto; un retroceso de más de 5 min o un salto sospechoso exige renovar en línea y levanta la bandera `clock_tamper` (LIC-08). Sin red, la UI y el MCP muestran el modo «lectura + edición»; nunca se falla abierto ni se borran datos.
 
 ### 9.8 Riesgo propio del MCP
 
 El LLM conectado por MCP es un cliente **no confiable** (11 §7.1) que ahora además puede **gastar cuota**. Decisiones [D]:
 
 1. El LLM **nunca** posee la clave de dispositivo ni la licencia: solo llama herramientas; el proceso Ferimenty firma.
-2. Herramientas que consumen cuota (`run_all`, inicio de video, regeneración) usan el patrón **propuesta + confirmación** de 11 §7.3 con confirmación humana en la UI de la app; el modo «confirmar automáticamente» existe solo para premium y con tope de 3 tickets por hora por sesión MCP.
+2. Herramientas que consumen cuota (`run_all`, inicio de video, regeneración) usan el patrón **propuesta + confirmación** de 11 §7.3. La **primera `run_all` de cada proyecto** y toda acción destructiva exigen **confirmación fuera de banda** (código de un solo uso que el LLM no ve; MCP-09); la clase D no tiene modo automático. Solo después un premium puede activar la confirmación automática de las herramientas costosas, con tope de 3 tickets por hora por sesión MCP.
 3. Idempotencia por `client_request_id` y `expected_version` (LOC-08): un reintento del LLM no cobra dos veces.
 4. Mensajes de error al LLM breves y sin datos de licencia, llaves ni rutas (evita inyección y fuga).
 5. Límite de llamadas por minuto (LOC-06) más límite de tickets por hora por dispositivo en servidor.
 6. Un contenido hostil leído por el LLM no puede aumentar los topes: viven en el servidor.
+7. Las 24 herramientas se clasifican en R/W/C/D/E (doc 19 §5.1). El token HTTP lleva ámbitos `read`, `write`, `cost` y caduca (MCP-02, MCP-05); en **stdio** el ámbito se fija al lanzar con `--scope` (MCP-25).
+8. HTTP solo con TLS, `Host`/`Origin` estrictos y límite de conexiones (MCP-03, MCP-04, MCP-24); stdio por defecto (Q16).
+9. El playbook P0 se sirve solo con licencia válida y con tope de volumen; el P1 nunca sale por MCP (MCP-14, MCP-15).
+10. Todo texto del proyecto es dato no confiable en campos de datos, con resúmenes fijos (MCP-12, MCP-18); catálogo de herramientas fijado con `catalog_hash` (MCP-21); auditoría encadenada por hash (MCP-20); sin ruta absoluta ni secretos en respuestas (MCP-13, MCP-16).
+11. Hallazgo H-6 del doc 19: `delete_project` hoy borra sin confirmación; se corrige en C4a antes que cualquier otra cosa.
 
-Detalle de amenazas, pruebas ofensivas y pipeline de build: [doc 19](19-antiingenieria-inversa-y-mcp.md), tarea C4 (pendiente de las skills BEA/SkillGuard/Agent Security).
+Detalle de amenazas, pruebas ofensivas y pipeline de build: [doc 19](19-antiingenieria-inversa-y-mcp.md), tareas C4a y C4b. Las skills de seguridad ya se aplicaron a mano a ese plan (19 §13).
 
 ### 9.9 Cómo se aplican los límites en la web
 
 Autoridad total en servidor: el front web no tiene licencia ni activos; cada acción pasa por la sesión del usuario → `back` → Cloud (ticket por mTLS). Los activos viven solo en el VPS de IA. Las cuotas, el esfuerzo y los créditos se aplican igual que en 7.1 sin posibilidad de parche en el cliente.
+
+### 9.10 Dispositivos y cuentas compartidas
+
+Máximo **2 dispositivos activos en gratis y 3 en premium** (S9; `dispositivos`), con espera de 7 días para cambiar uno (LIC-09). La clave de dispositivo se crea en la app, se guarda en el almacén del SO (Keychain, Credential Manager o archivo cifrado 0600; LIC-02) y no es exportable cuando el SO lo permite. **No se usa huella de hardware** en el MVP. Señales de abuso sin IP persistente (LIC-12): dispositivos por licencia, tasa de tickets, ratio de tickets activados frente a completados, banderas RE-17 y uso simultáneo; una licencia compartida por muchos equipos se marca para revisión.
+
+### 9.11 Integridad, telemetría, revocación y actualizaciones
+
+- **Revocación (LIC-13):** lista firmada de `jti`, `did`, `kid` y builds con `rev_epoch`, descargada con cada renovación de la licencia y cada ticket; `min_version` y `blocked_builds` fuerzan la actualización (RE-18). Revocar detiene la emisión de tickets y la entrega de llaves; no bloquea el acceso del usuario a sus proyectos.
+- **Integridad (RE-13, RE-14):** el cliente verifica su firma de código, el hash del paquete P1 y los de ffmpeg/Chromium. El resultado no se muestra como «manipulado»: se convierte en bandera para Cloud y, si se repite, en degradación no obvia sin tocar datos del usuario. No hay un `if licensed` central: la dependencia real es descifrar P1.
+- **Telemetría mínima (RE-17, D15):** máscara de bits (`sig_invalid`, `pack_hash_mismatch`, `debugger_seen`, `dyld_env`, `clock_tamper`, `unsigned_build`), `build_id` y versión, solo dentro de las peticiones de ticket y licencia; sin IP, rutas, procesos ni contenido. Se documenta en la política de privacidad (interés legítimo) y requiere la aprobación de **Q9**.
+- **Actualizaciones (RE-16):** manifiesto firmado con la clave de actualizaciones (`version`, `sha256`, `tamaño`, `fecha_expira`, `min_supported`), con frescura y anti-rollback.
+- **Rotación (LIC-14):** firma en línea cada 90 días con solape de 30; paquete P1 con rotación mensual; un `kid` desconocido fuerza renovación.
+
+### 9.12 Build, firma y release
+
+Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `--locked`, `cargo deny` y `cargo audit` (RE-30, RE-31); SBOM y atestación de procedencia (RE-33, RE-35); secretos de firma fuera del repo y raíz offline (RE-36); firma Developer ID, hardened runtime, entitlements vacíos y notarización en macOS (RE-07, RE-08), lo que exige la cuenta Apple Developer de **99 USD al año** (**Q13**); Windows y Linux después (RE-19, **Q14**). Aún no se ofuscan flujos ni se usa `PT_DENY_ATTACH` (RE-05, RE-12): disparadores en 19 §10.
+
+### 9.13 Mapa de controles del doc 19 en este plan
+
+| Controles del doc 19 | Decisión / sección aquí | Tarea |
+|---|---|---|
+| LIC-01, LIC-06, LIC-14 | Claves públicas, respuestas firmadas, rotación (§9.3, §9.11) | C1, C4b |
+| LIC-02, LIC-03 | Almacén seguro y `EntitlementGate` único (§4.2, §9.8, §9.10) | C4b, C5 |
+| LIC-04, LIC-05 | Ticket de un solo uso y ledger (§7.4, §9.4, §9.6) | C1, C2, CA-3 |
+| LIC-07, LIC-08, MCP-22 | Gracia de 72 h y tiempo del servidor (§9.7) | C5 |
+| LIC-09, LIC-12 | Dispositivos y señales (§9.10, §10.1) | X1, C2 |
+| LIC-10 | Referidos sin fraude (§8.3) | C3 |
+| LIC-11 | Derechos por funcionalidad (§7.1 Q-03, §9.5) | C2, C4b |
+| LIC-13, RE-18 | Revocación y versiones mínimas (§9.11) | C1, X3 |
+| LIC-15 | Baja por fraude sin reembolso (Q8) | X4 |
+| RE-01..RE-06 | Compilación endurecida (§9.12) | C4a |
+| RE-07, RE-08, RE-19 | Firma y notarización (§9.12) | C4b |
+| RE-09, RE-10, RE-14, RE-20 | Paquete cifrado y marca de agua (§9.5) | C4b |
+| RE-11, RE-12, RE-13, RE-15, RE-17 | Integridad y telemetría (§9.11) | C4b |
+| RE-16 | Actualizaciones firmadas (§9.11) | C4b, X3 |
+| RE-30..RE-39 | Build y release (§9.12) | C4a (MVP), C4b |
+| MCP-01, MCP-10, MCP-21 | Catálogo cerrado y anotaciones (§9.8) | C4a |
+| MCP-02..MCP-05, MCP-24, MCP-25 | Token, TLS, Host/Origin, ámbitos (§9.8) | C4a |
+| MCP-06 | Gate con ticket para herramientas C (§9.8) | C5 |
+| MCP-07, MCP-08, MCP-11, MCP-13, MCP-17 | Límites, entradas y rutas (§9.8) | C4a |
+| MCP-09 | Confirmación fuera de banda (§9.8) | C4a |
+| MCP-12, MCP-16, MCP-18, MCP-20 | Datos no confiables, anti-exfiltración, auditoría (§9.8) | C4a |
+| MCP-14, MCP-15 | Playbook P0/P1 (§9.5) | C4a, C4b |
+| MCP-19, MCP-23 | `doctor` e idempotencia durable (§9.8) | C4a, C4b |
+| P-01..P-22 | Pruebas ofensivas (§14) | C4b, X5 |
 
 ---
 
@@ -516,6 +623,7 @@ Se apoya en 06 (AUT-01..13, ADM-01..12, PRX-04/05, CUO-02, IPC) y 05 (usuarios, 
 | Qué no se hace | Ni geolocalización, ni huella pasiva del navegador, ni venta o cesión. |
 | Logs del proxy | Rotados ≤ 14 días y anonimizados (05 §10, ya vigente). |
 | Cambio de política | La política de privacidad debe citar: IP tratada de forma efímera con hash para seguridad; base legítima: interés legítimo (seguridad y antifraude). Hasheada sigue siendo dato personal a efectos del RGPD [PREVIO]; X4 lo redacta, el abogado lo valida. |
+| Banderas de manipulación (RE-17) | Máscara de bits dentro de las peticiones de ticket y licencia, ligada al `jti` opaco; sin IP, rutas ni procesos. Requiere Q9 y mención en la política de privacidad |
 | Huella de dispositivo propia | La clave pública del dispositivo es creada por la app y no es un identificador de hardware; se revoca con la cuenta. |
 | Huella de tarjeta | Se guarda `HMAC(card.fingerprint de Stripe)`, solo para detectar autoreferidos; sin datos de tarjeta. |
 
@@ -594,7 +702,7 @@ sequenceDiagram
 
 ### 10.7 Qué se monitorea (alertas a canal interno, 06 LOG-04)
 
-Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con > 4 dispositivos o tickets inusuales; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día; tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día).
+Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con más dispositivos de los permitidos o tickets inusuales; banderas RE-17 repetidas por 1000 licencias; intentos de reutilizar un `tid`; lecturas masivas de recursos MCP; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día; tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día).
 
 ---
 
@@ -642,7 +750,7 @@ sequenceDiagram
 
 Reparto fijo del dueño («tú eliges la mitad y Codex la otra»), ejecutado en paralelo. No se encontró dependencia circular, así que **no se ajusta el reparto**. La unión entre ambos lados es el **contrato C1** (formatos y API) y puertos Rust: `ferimenty-cloud-contract` (tipos y esquemas), `ferimenty-entitlements` (C2) y `ferimenty-referrals` (C3) como crates de dominio puro, que X1 consume desde el servicio. Los nombres de crates son propuestas.
 
-Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6): **Claude 20** (C1=4, C2=3, C3=3, C4=6, C5=4), **Codex 19** (X1=6, X2=4, X3=3, X4=5, X5=1). Equilibrio ≈ 51/49.
+Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6): **Claude 20** (C1=4, C2=3, C3=3, C4=6 [C4a=2, C4b=4], C5=4), **Codex 19** (X1=6, X2=4, X3=3, X4=5, X5=1). Equilibrio ≈ 51/49. Las tareas del doc 19 ya estaban contadas en C4; el hueco de los endpoints de Cloud (`[CA-3]`) añadiría 2 puntos a quien se decida.
 
 ### 12.2 Tabla
 
@@ -651,13 +759,14 @@ Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6): **Claude 20** (C1=4, C2=3, C3=3, C4=6,
 | **C1** Contrato de derechos y tickets + modelo de datos Mongo | Claude (orquesta agentes) | Especificación de `FRL1`, `FTK1`, API app↔Cloud (OpenAPI), claves y rotación; colecciones, índices, TTL y `$jsonSchema` de §5.4; semillas de pruebas | `docs/contratos/CLOUD-*.md`, `crates/ferimenty-cloud-contract/` (propuesto) | Esquemas validan con ejemplos buenos y malos; pruebas de firma/verificación Ed25519 con vectores; revisión cruzada de Codex (X5) sin hallazgos críticos | Ninguna | **Sí (primero)** |
 | **C2** Motor de cuotas (dominio puro) | Claude | Crate `ferimenty-entitlements`: reglas Q-01..Q-09, día por zona con reloj inyectado, esfuerzo, créditos | `crates/ferimenty-entitlements/` | Pruebas de propiedades (p. ej. con `proptest`): nunca > 4 gratis/día; día y DST correctos; unión de fuentes; idempotencia; `high` imposible en gratis; cobertura de los ejemplos R1-R13 | Tipos de C1 (puede usar tipos propios al inicio) | **Sí** |
 | **C3** Motor de referidos (dominio puro) | Claude | Crate `ferimenty-referrals`: tipos P/F, canje, elegibilidad, ciclos, cupón 30/40, pases, topes, antifraude | `crates/ferimenty-referrals/` | Pruebas de propiedades: un canje por tipo en la vida; topes anuales; nunca 30+40 apilados; cupón anual como saldo; R1-R13 | Tipos de C1 | **Sí** |
-| **C4** Anti-ingeniería inversa del cliente local y MCP (doc 19) + build endurecido | Claude (con otro agente para el doc 19) | Doc 19 completo; bundles cifrados; verificación de licencia; pipeline de build; pruebas ofensivas | `docs/19-*`, `deploy/`, `scripts/` de build | Informe de pruebas ofensivas con las skills; parchear el contador local no produce videos; ticket repetido falla | C1 (formatos y llaves) y skills instaladas | Parcial: modelo de amenazas sí; implementación tras C1 |
-| **C5** Integración en el cliente local | Claude | Cliente de tickets/licencias, mensajes de límite en front y MCP, degradación sin conexión, confirmación del MCP | `crates/ferimenty-adapter-http`, `-mcp`, `-app`, `front/` (puntos de integración) | E2E: sin cuota el MCP devuelve error legible; offline 72 h; sin red no genera | C1, C2 y los endpoints de X1 (login) | No: tras C1 y X1-login |
-| **X1** Servicio Ferimenty Cloud de autenticación | Codex | Registro, login, A2F, sesiones, límites, bloqueo de IP, CAPTCHA, hash de IP (§10) | `crates/ferimenty-cloud/` (propuesto) y su `deploy/` | Pasan los tests de 06 (AUT-01..12, ADM-02/03/07): respuesta uniforme, 429, bloqueo progresivo, A2F, anti-enumeración | Docs 05/06 | **Sí (independiente)** |
+| **C4a** Anti-ingeniería inversa del cliente y MCP, sin servidor (F0 del doc 19) | Claude | Perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `cargo deny` y `cargo audit` (RE-30, RE-31); confirmación fuera de banda, catálogo fijo y anotaciones del MCP (MCP-09, MCP-01, MCP-10, MCP-21); ámbitos, también en stdio (MCP-05, MCP-25); topes y texto fijo (MCP-07, MCP-08, MCP-12, MCP-18); clasificación P0/P1 (MCP-15) | `crates/ferimenty-adapter-mcp/`, `Cargo.toml` (perfiles), `deploy/`, `scripts/` de build | `delete_project` no borra sin aprobación; `--scope read` rechaza `assemble_video`; `strings` sin rutas del usuario; `tools/list` igual al catálogo | Ninguna (las skills ya se aplicaron, 19 §13) | **Sí**
+| **C4b** Anti-ingeniería inversa: gate, paquete cifrado y release (F1 del doc 19) | Claude | `EntitlementGate` en `ferimenty-app` (LIC-03); paquete P1 cifrado y llaves por ticket (RE-09, LIC-11); verificación de licencia y respuestas firmadas (LIC-01, LIC-06); integridad y banderas (RE-13, RE-17); firma y notarización macOS (RE-07, RE-08); canal de actualización (RE-16); SBOM y atestación (RE-33, RE-35); pruebas ofensivas P-01..P-22 | `crates/ferimenty-app/` (gate), `crates/ferimenty-playbook/`, `deploy/`, `scripts/` | Informe de pruebas ofensivas y criterio de salida F1 del doc 19 §10; parchear el contador local no produce videos; ticket repetido falla | C1 (formatos y llaves), Q13 | No: tras C1
+| **C5** Integración en el cliente local | Claude | Cliente de tickets y licencias (almacén seguro LIC-02, renovación, `hora_servidor`, gracia de 72 h, lote prefirmado), mensajes de límite en front y MCP, integración con el `EntitlementGate` de C4b | `crates/ferimenty-adapter-http`, `-mcp` (solo la parte de tickets), `-app`, `front/` (puntos de integración) | E2E: sin cuota el MCP devuelve error legible; sin conexión 73 h no genera y sí edita; sin red no se falla abierto | C1, C2, C4b (gate) y los endpoints de X1 (login) | No: tras C1 y X1-login
+| **X1** Servicio Ferimenty Cloud de autenticación | Codex | Registro, login, A2F, sesiones, límites, bloqueo de IP, CAPTCHA, hash de IP (§10); registro de dispositivos (`dispositivos`, máx. 2 gratis / 3 premium). Los endpoints de licencias, tickets y llaves, según `[CA-3]` | `crates/ferimenty-cloud/` (propuesto) y su `deploy/` | Pasan los tests de 06 (AUT-01..12, ADM-02/03/07): respuesta uniforme, 429, bloqueo progresivo, A2F, anti-enumeración; un 3.er dispositivo gratis es rechazado | Docs 05/06; C1 para dispositivos y endpoints de licencia | **Sí** (auth); endpoints de licencia tras C1
 | **X2** Integración Stripe | Codex | Checkout, Customer Portal, webhooks firmados e idempotentes, cupones 30/40, ciclo de vida, impuestos | `crates/ferimenty-cloud/` módulo pagos | Pruebas con Stripe CLI/modo prueba: firma inválida rechazada, reentrega idempotente, estados §10.6, cupón en la siguiente factura, reconciliación nocturna | **C1** (tablas `suscripciones`, `derechos`, `eventos_pago`) y Q1 | No: tras C1 |
-| **X3** Despliegue y operaciones | Codex | Cloud VPS, Mongo, TLS, secretos, backups, observabilidad, alertas de fraude (§10.7) | `deploy/cloud/`, scripts de operación | Restauración de prueba, alertas disparadas, renovación TLS, restic cifrado verificado | Decisión de infraestructura (D2) | Parcial: ya (VPS/Mongo/backups); alertas tras X1/X2 |
-| **X4** Legal/comercial + front de precios, facturación y referidos | Codex | Términos de suscripción, reembolsos, términos de referidos, privacidad (Stripe, señales), textos de precios; pantallas de precios, facturación y referidos | `docs/legal/`, `front/` (pantallas) | Borradores sin `[POR COMPLETAR]` salvo datos del dueño; pantallas con las capturas de 07 y contrato probado | Legal: ninguna. UI: contratos C1/C2/C3 | Legal **sí**; UI tras C1-C3 |
-| **X5** Revisión crítica de este plan | Codex | Informe de hallazgos con prioridad | `docs/18-*` (comentarios por PR) | Cada hallazgo mapeado a decisión/supuesto aceptado o cambiado | Este documento | **Sí** |
+| **X3** Despliegue y operaciones | Codex | Cloud VPS, Mongo, TLS, secretos, backups, observabilidad, alertas de fraude (§10.7) y de banderas RE-17; hospedaje del manifiesto de actualización firmado y de la lista de revocación (RE-16, LIC-13); procedimiento de custodia de la raíz (Q12) | `deploy/cloud/`, scripts de operación | Restauración de prueba, alertas disparadas, renovación TLS, restic cifrado verificado; la raíz no está en el servidor | Decisión de infraestructura (D2) | Parcial: ya (VPS/Mongo/backups); alertas tras X1/X2
+| **X4** Legal/comercial + front de precios, facturación y referidos | Codex | Términos de suscripción, reembolsos (con baja por fraude demostrado sin reembolso, LIC-15), términos de referidos, privacidad (Stripe, señales, banderas RE-17), textos de precios; pantallas de precios, facturación y referidos | `docs/legal/`, `front/` (pantallas) | Borradores sin `[POR COMPLETAR]` salvo datos del dueño; pantallas con las capturas de 07 y contrato probado | Legal: ninguna. UI: contratos C1/C2/C3 | Legal **sí**; UI tras C1-C3
+| **X5** Revisión crítica de este plan y del doc 19 | Codex | Informe de hallazgos por severidad | `docs/20-revision-codex-plan-suscripcion.md` (nuevo) | Cada hallazgo mapeado a decisión/supuesto aceptado o cambiado; las `CA-n` comentadas | Documentos 18 y 19 | **Sí**
 
 ### 12.3 Dependencias
 
@@ -666,7 +775,8 @@ flowchart LR
   C1["C1 contrato y datos (fundacional)"]
   C2["C2 cuotas"]
   C3["C3 referidos"]
-  C4["C4 anti-RE + doc 19"]
+  C4a["C4a anti-RE sin servidor"]
+  C4b["C4b gate, paquete cifrado y release"]
   C5["C5 integracion cliente"]
   X1["X1 auth Cloud"]
   X2["X2 Stripe"]
@@ -676,7 +786,9 @@ flowchart LR
   X5["X5 revision critica"]
   X5 -.-> C1
   C1 --> X2
-  C1 --> C4
+  C1 --> C4b
+  C4b --> C5
+  X5 -.-> C4b
   C1 --> C5
   C1 --> C2
   C1 --> C3
@@ -690,7 +802,7 @@ flowchart LR
   X4L -.-> X2
 ```
 
-Orden recomendado: **ola 1** (ya): C1, C2, C3, X1, X4-legal, X3-infra, X5. **Ola 2**: X2, C4, X4-pantallas. **Ola 3**: C5 e integración E2E. Hito común de integración: login (X1) → licencia (C1) → ticket (C2) → pago (X2) → canje (C3) verificados de punta a punta.
+Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5. **Ola 2**: X2, C4b, X4-pantallas. **Ola 3**: C5 e integración E2E. Hito común de integración: login (X1) → licencia (C1) → ticket (C2) → pago (X2) → canje (C3) verificados de punta a punta.
 
 ---
 
@@ -701,8 +813,8 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, X1, X4-legal, X3-infra, X5. **Ola
 | 1 | Fraude de referidos (cuentas falsas, autoreferidos) | Cupones y días regalados | Elegibilidad (§8.3), topes anuales, huella de tarjeta, señales de IP, revisión manual |
 | 2 | Cuentas múltiples sin guardar IP | Evadir 4/día con N cuentas | Verificación de correo, CAPTCHA, límites por hash (24 h), clave de dispositivo (máx. 2 gratis), bloqueo de dominios desechables; aceptado como pérdida residual |
 | 3 | Devoluciones y disputas | A USD 1.99 una disputa de USD 15 equivale a 7.5 meses de ingreso | Reembolso fácil y pronto (X4), descriptor claro del cobro, Radar si crece, cancelación en un clic |
-| 4 | Piratería del binario | Pérdida de ingreso | §9; precio bajo reduce el incentivo; rotación de bundles |
-| 5 | Abuso del MCP (bucles, inyección) | Quema de cuota o cómputo | §9.8: confirmación, topes, idempotencia |
+| 4 | Piratería del binario | Pérdida de ingreso | §9 y doc 19: valor en el servidor, paquete P1 cifrado con rotación mensual, marca de agua, revocación; precio bajo reduce el incentivo. Riesgo residual aceptado: un pagante extrae la llave y redistribuye (19 R-1) |
+| 5 | Abuso del MCP (bucles, inyección) | Quema de cuota o cómputo; borrado de proyectos (hoy `delete_project` no pide confirmación) | §9.8: clases y ámbitos, confirmación fuera de banda, topes, idempotencia, texto fijo; C4a lo corrige antes del cobro |
 | 6 | Costo del tope web | Pérdida por usuarios intensivos en Fase B | 40 créditos; 3 créditos/día en regalos; Fase B condicionada; mecanismo dinámico |
 | 7 | Cambios fiscales | IVA/ventas digitales; registro en UE/EE. UU. | Stripe Tax sin código; restringir países; plan B MoR en anual; Q1 |
 | 8 | Dependencia de Stripe y cuentas congeladas | Pérdida de cobro | Reconciliación, exportes mensuales, plan B Paddle/Polar |
@@ -713,6 +825,8 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, X1, X4-legal, X3-infra, X5. **Ola
 | 13 | Resend 100 correos/día | A2F no llega | Respaldo (Brevo/SES) o Pro |
 | 14 | Pérdida de la llave raíz | Pérdida de control de firmas | Copia offline cifrada en dos lugares |
 | 15 | Fuga de la llave de servicio | Licencias falsas | Rotación 90 días; revocación firmada por la raíz |
+| 16 | Parche local de la comprobación | Video sin pagar | Sin ticket no hay llave de P1 (RE-09); sin `if licensed` central (RE-14); banderas y degradación (§9.11) |
+| 17 | Contradicciones CA-1..CA-4 sin cerrar | Retrabajo en C1 y C5 | El dueño decide antes de que C1 congele `FTK1` y la API |
 
 ---
 
@@ -731,7 +845,20 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, X1, X4-legal, X3-infra, X5. **Ola
 - [ ] Contadores recalculados desde el ledger coinciden con `cuotas_dia`.
 - [ ] Restauración de backup probada con el replay de lápidas (05 §11).
 - [ ] La política de privacidad y los términos publicados antes de cobrar.
-- [ ] Revisión X5 sin hallazgos críticos abiertos.
+- [ ] `delete_project` por MCP no borra sin aprobación fuera de banda; el código no sirve para otra acción, vencido ni reusado (MCP-09, P-13).
+- [ ] Con `--scope read` en stdio, `assemble_video` devuelve 403; token HTTP `read` tampoco puede llamar herramientas `cost` (MCP-05, MCP-25).
+- [ ] `tools/list` coincide con el catálogo aprobado de 24 herramientas y con su `catalog_hash` (MCP-01, MCP-21).
+- [ ] Binario sin ticket activado: el compilador no carga P1 y `strings` no encuentra plantillas ni rutas del usuario (RE-09, RE-02, P-01).
+- [ ] Parchear la comprobación local no produce video (RE-14, P-05, P-11).
+- [ ] Respuesta de Cloud alterada por un proxy con CA instalada: rechazada (LIC-06, P-06).
+- [ ] Reloj atrasado o adelantado no extiende la gracia de 72 h ni reinicia cuota; levanta `clock_tamper` (LIC-08, P-08).
+- [ ] 3.er dispositivo en gratis y 4.º en premium rechazados; copiar el directorio de datos no activa otro equipo (LIC-09, P-09, P-10).
+- [ ] Licencia revocada: no renueva ni activa tickets; los proyectos del usuario siguen abriéndose (LIC-13, RE-20).
+- [ ] Rotar el paquete P1 con `bundle_min` deja inservible el anterior (LIC-14).
+- [ ] Manifiesto de actualización alterado, vencido o más antiguo: rechazado (RE-16, P-19).
+- [ ] Bundle macOS firmado, notarizado y con entitlements vacíos: `codesign`, `spctl` y `stapler` en verde (RE-07, RE-08, P-04).
+- [ ] Pruebas ofensivas P-01..P-12, P-14..P-18, P-21 y P-22 del doc 19 ejecutadas sobre la versión candidata, con informe firmado.
+- [ ] Revisión X5 (docs 18 y 19) sin hallazgos críticos abiertos y `CA-1..CA-4` decididas.
 
 ---
 
@@ -767,6 +894,10 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, X1, X4-legal, X3-infra, X5. **Ola
 | S26 | Local y MCP exigen cuenta para generar (D12). |
 | S27 | Turnstile se acepta como tercero; si no, ALTCHA. |
 | S28 | Precios sin impuestos incluidos; Stripe Tax añade el impuesto donde el dueño esté registrado. La obligación de mostrar precios con impuestos a consumidores de la UE queda a revisar por X4. |
+| S29 | La `FRL1` dura 48 h y la gracia sin conexión es de 72 h desde el último `iat` (ajustar con datos de uso). |
+| S30 | La cuenta Apple Developer (99 USD al año) se contrata antes del primer cobro; Windows y Linux van después. |
+| S31 | Los activos P0 (los que el LLM lee) se asumen copiables; solo los P1 se protegen con cifrado. |
+| S32 | Ferimenty se distribuye fuera de la Mac App Store (sin App Sandbox obligatorio). |
 
 ---
 
@@ -781,14 +912,21 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, X1, X4-legal, X3-infra, X5. **Ola
 | Q5 | ¿Las videos extra son del invitado (recomendado) o del dueño del código? |
 | Q6 | ¿Aceptas el modelo de dos fases (Cloud primero, VPS de IA después de ≥ 25 pagantes)? |
 | Q7 | ¿Aceptas el cambio de «todo en un VPS» a dos hosts y que la app local exija cuenta? |
-| Q8 | ¿Política de reembolsos (propuesta: 7 días)? |
-| Q9 | ¿Apruebas el cambio de política de privacidad (IP hasheada con sal rotativa y TTL de 24 h / 7 d)? |
+| Q8 | ¿Política de reembolsos (propuesta: 7 días del primer cobro) y de baja por piratería (propuesta: sin reembolso por fraude demostrado; aviso previo salvo abuso grave)? |
+| Q9 | ¿Apruebas el cambio de política de privacidad: IP hasheada con sal rotativa y TTL de 24 h / 7 d, y banderas de manipulación del cliente (RE-17) sin IP? |
 | Q10 | ¿Turnstile (tercero) o ALTCHA (autoalojado)? |
 | Q11 | ¿En qué países se vende al inicio (afecta impuestos)? |
-| Q12 | ¿Quién custodia la llave raíz de firmas? |
+| Q12 | ¿Quién custodia la llave raíz de firmas (offline, idealmente en llave de hardware)? |
+| Q13 | ¿Contratas ya la cuenta Apple Developer (99 USD al año) para Developer ID y notarización en macOS? Recomendación: sí, es requisito antes del primer cobro. |
+| Q14 | ¿Con qué entidad (persona o empresa) y país se firmará el instalador de Windows? Azure Artifact Signing exige organización en EE. UU., Canadá, UE o Reino Unido; si no, un certificado OV de ~150-300 USD al año. Va después de macOS. |
+| Q15 | ¿Qué tolerancia a la piratería aceptas (p. ej. % de ingresos) y cuándo se activa la escalada (doc 19 §10, F3)? |
+| Q16 | ¿El MCP por stdio por defecto y HTTP solo opcional con TLS? Recomendación: sí. |
+| Q17 | ¿Presupuesto para un pentest externo tras la fase de endurecimiento (doc 19 F2)? Recomendación: sí. |
+| Q18 | ¿La web expondrá MCP? Recomendación: solo UI al principio; si lo expone, OAuth 2.1 y los controles MCP-xx. |
+| Q19 | Decidir **CA-1..CA-4** (sección «Contradicciones abiertas»): A o B en cada una. |
 
 ---
 
 ## 17. Fuentes y fechas
 
-Leídas el **2026-11-19**: stripe.com/mx/pricing, stripe.com/us/pricing, stripe.com/ie/pricing, docs.stripe.com/currencies, mongodb.com/docs/atlas/reference/free-shared-limitations, mongodb.com/pricing, paddle.com/pricing, lemonsqueezy.com/pricing, polar.sh/docs/merchant-of-record/fees, developers.cloudflare.com/turnstile y /turnstile/plans, resend.com/pricing. Las páginas se leyeron con un extractor automático: reconfirmar antes de cobrar. Pendientes de verificación: precios de VPS pequeños, IVA sobre comisiones de Stripe México, devolución de comisiones en reembolsos, Atlas Flex (backups, regiones), ALTCHA, obligaciones fiscales por país. Documentos internos usados: 03 (videos por hora), 05 (§0, 3.16, 6.3, 10, 11), 06 (AUT, ADM, PRX, CUO, IPC, LOG), 10 (§1, 3), 11 (§3, 7, 12), GUION-ESFUERZO, ESCENAS-DOS-ETAPAS, 15-17.
+Leídas el **2026-11-19**: stripe.com/mx/pricing, stripe.com/us/pricing, stripe.com/ie/pricing, docs.stripe.com/currencies, mongodb.com/docs/atlas/reference/free-shared-limitations, mongodb.com/pricing, paddle.com/pricing, lemonsqueezy.com/pricing, polar.sh/docs/merchant-of-record/fees, developers.cloudflare.com/turnstile y /turnstile/plans, resend.com/pricing. Las páginas se leyeron con un extractor automático: reconfirmar antes de cobrar. Pendientes de verificación: precios de VPS pequeños, IVA sobre comisiones de Stripe México, devolución de comisiones en reembolsos, Atlas Flex (backups, regiones), ALTCHA, obligaciones fiscales por país. Documentos internos usados: 19 (controles LIC, MCP, RE; fuentes y verificaciones propias en su §14), 03 (videos por hora), 05 (§0, 3.16, 6.3, 10, 11), 06 (AUT, ADM, PRX, CUO, IPC, LOG), 10 (§1, 3), 11 (§3, 7, 12), GUION-ESFUERZO, ESCENAS-DOS-ETAPAS, 15-17.
