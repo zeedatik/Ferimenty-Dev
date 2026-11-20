@@ -32,7 +32,7 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 - [Dos planos y tope de PNG](contratos/CAMBIO-6.md). Cada beat conserva un WAV y puede sumar un segundo PNG solo para un antes/después alineado y con presupuesto disponible. Las exportaciones usan el mismo corte.
 
-- [Diseño de esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md). Propuesta (no implementada, sin pruebas con modelos): tres modos bajo/medio/alto, validadores de protagonista, gancho y longitud, memoria v2 y extractor separado (B recomendada). Contrato v8 aditivo tras v7.
+- [Diseño de esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md). Propuesta (no implementada, sin pruebas con modelos): tres modos bajo/medio/alto, validadores de protagonista, gancho y longitud, memoria v2 y extractor separado (B recomendada). Contrato v8 aditivo tras v7. Decisiones del dueño (2026-11-19): alto = thinking 4096 con crítico thinking 1024, memoria en dos pasos (B), esfuerzo por defecto bajo, 2,7 palabras/s, `continuity` como campo hermano.
 
 ## Decisiones de producto (2026-11-18)
 

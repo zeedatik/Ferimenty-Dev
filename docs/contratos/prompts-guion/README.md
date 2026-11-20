@@ -11,3 +11,5 @@ Borradores de diseño de [GUION-ESFUERZO.md](../GUION-ESFUERZO.md). No son asset
 | [extractor-memoria.md](extractor-memoria.md) | Extractor de memoria (arquitectura B) | los tres, con profundidad distinta |
 
 Marcadores `{{...}}`: los rellena código Rust antes de enviar el prompt; el modelo nunca los ve sin sustituir. Los bloques `<!-- SOLO A -->` y `<!-- SOLO B -->` de los escritores indican la salida según la arquitectura elegida (la recomendada es B, solo texto).
+
+Decisión del dueño (2026-11-19): se implementa la arquitectura B. Los bloques `SOLO A` de los escritores se descartan al copiar los prompts al producto, y el rango de palabras viene del código (2,7 palabras por segundo).
