@@ -4,6 +4,8 @@
 >
 > Marcas: **[VERIFICADO fuente, fecha]** = página oficial o resumen oficial leído en esta sesión. **[SECUNDARIO]** = despacho, prensa o blog (no oficial). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo sin re-verificar. **[NO VERIFICADO]** = no se pudo confirmar. **[J]** = decide o revisa un abogado.
 >
+> **Aprobación del dueño (2026-11-20, DD-11 del [doc 18](18-plan-suscripcion-referidos-y-proteccion.md)):** esta propuesta fue aprobada como propuesta (Q25 cerrada), sujeta a revisión de un abogado.
+>
 > **Estado de la integración (2026-11-20):** el plan gratis anónimo por `install_id` y el lease premium de hasta 35 días son decisiones del dueño (DD-1, DD-2) ya recogidas en el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) (§7.5, §9.7bis); la ejecución técnica de reembolsos, avisos y bajas está en su §10.9, y los cambios de §10 de este documento se aplicaron a los borradores legales y al doc 05. El [doc 21](21-pagos-latam-usa-y-fiscal.md) se leyó e integró: sus comisiones netas (§1.3) confirman la penalización de costo de ≈ 7 % (6.3-9.2 % en el anual). Pendiente: la aprobación del dueño (18 Q25).
 
 ## 1. Recomendación en una pantalla

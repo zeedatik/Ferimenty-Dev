@@ -1,5 +1,7 @@
 # Política de Reembolsos, Cancelación, Renovación y Bajas de Ferimenty
 
+> **Estado: aprobado por el dueño como propuesta (DD-11, 2026-11-20), pendiente de revisión legal.**
+>
 > **BORRADOR. NO ES ASESORÍA LEGAL.** Debe revisarlo un abogado con práctica en consumo y comercio electrónico en México, EE. UU., la UE/Reino Unido y los países de LATAM donde se venda **antes de publicarse** ([J]). Los textos entre `[POR COMPLETAR]` son datos o decisiones que faltan. Fundamento, cifras y fuentes: `docs/22-politica-reembolsos-y-piratería-análisis.md`. Contexto técnico: `docs/18` (suscripción, licencias y tickets; ejecución en su §10.9), `docs/19` y `docs/21` (pagos y fiscal). Los plazos de aceptación y registro siguen `docs/05` §3.20-3.21.
 
 **Versión:** [POR COMPLETAR: p. ej. 2026-11-borrador] · **Última actualización:** [POR COMPLETAR]
