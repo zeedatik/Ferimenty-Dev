@@ -519,7 +519,7 @@ Ejecutar en macOS (arm64 y x86_64), Linux (x86_64 y arm64) y Windows (x86_64; ar
 |---|---|---|---|
 | **Binario `ferimenty`** (descarga directa, Homebrew, winget/scoop, `cargo install`) | Un ejecutable Rust con MCP, panel web local opcional, dominio y adaptadores sqlite/fs | Mayoría de usuarios | Requiere resolver **dependencias externas pesadas**: Chromium y ffmpeg, modelos TTS |
 | **Docker Compose** (`ferimenty` + `render` + `tts` opcional) | Imágenes multi-arch, red interna sin salida para el render, volumen de datos | Usuarios técnicos, servidores caseros | Reutiliza el endurecimiento de doc 04 §8 y doc 06 §4.11; MCP por HTTPS |
-| **Instaladores nativos** (.dmg/.pkg, .msi, .deb/.rpm, AppImage) | El binario + dependencias + acceso directo/servicio | Usuarios no técnicos | Posterior; firmar y notarizar (macOS) y firmar Authenticode (Windows) |
+| **Instaladores nativos** (.dmg/.pkg, .msi, .deb/.rpm, AppImage) | El binario + dependencias + acceso directo/servicio | Usuarios no técnicos | Posterior; **sin firma oficial (DD-14 del doc 18: no habrá firma ni notarización)**, con SHA-256 y minisign |
 
 ### 10.3 Dependencias externas y cómo se resuelven
 
@@ -538,7 +538,7 @@ Comando de verificación `ferimenty doctor`: comprueba ffmpeg, libass, Chromium,
 
 - Matriz de CI: `{macos-arm64, macos-x86_64, linux-x86_64, linux-arm64, windows-x86_64}` con `cargo build --release`, pruebas, y prueba de humo MCP (arranca el servidor, llama `server/discover`, `tools/list`, crea un proyecto y captura una escena de ejemplo).
 - Linux: enlazar contra `musl` donde se pueda (portabilidad), o *glibc* mínima documentada; `ort` y Chromium complican `musl`, así que se acepta *glibc* con versión mínima.
-- Firma: macOS (Developer ID + notarización), Windows (Authenticode); Linux con firma `minisign`/`cosign` y SBOM. Actualización con verificación de firma.
+- Firma: **no habrá firma de código oficial (DD-14 del doc 18)**: todas las plataformas con SHA-256 y firma `minisign` propia (Linux también `cosign` y SBOM). Diseño de referencia histórico: macOS (Developer ID + notarización), Windows (Authenticode). Actualización con verificación de firma.
 - Tamaño: binario base pequeño (<~50 MB); descargas pesadas (Chromium, modelos) en `setup`, con progreso y reanudación.
 
 ### 10.5 Configuración para el cliente MCP
@@ -619,7 +619,7 @@ Se numeran con prefijo **L** y se intercalan sin alterar M0-M10. **El orden de c
 | **L5 Voz, ensamblado y video completo por MCP** | `register_voice`, `generate_voice`, `assemble_video`, tareas largas (job + extensión de tareas opcional), entrega de archivos (§5.4) | L3, M6 | Video completo de 60 s con voz clonada local desde un LLM externo |
 | **L6 Transporte HTTP seguro y modelo de seguridad local** | TLS con CA local, token, `Origin`/`Host`, límites, confirmación fuera de banda, rutas acotadas, auditoría; pruebas hostiles por el camino MCP (inyección, rutas, DNS rebinding, tamaños) | L3 (inicio); M9 (cierre; reutiliza doc 06) | Checklist LOC-01..LOC-15 en `[x]`; corpus hostil de REN y PI ejecutado vía MCP |
 | **L7 Binario único y perfiles** | `ferimenty-local` (raíz de composición), `ferimenty setup`/`doctor`/`serve`/`mcp`, perfil `render=docker` y `native-sandboxed`, panel web local opcional (reusa el front, doc 07; solo por HTTPS, §6.2) | L2, L3, L5 | Un usuario instala, ejecuta `setup`, conecta su cliente y genera un video en una plataforma |
-| **L8 Empaquetado multiplataforma** | Matriz CI de 5 objetivos, build LGPL de ffmpeg, Chromium fijado, firmado/notarizado, instaladores, `docker compose` local con TLS entre contenedores, SBOM y auditoría de licencias | L7 | Instalación y prueba de humo en macOS arm64, Linux x86_64 y Windows x86_64 desde artefactos de CI |
+| **L8 Empaquetado multiplataforma** | Matriz CI de 5 objetivos, build LGPL de ffmpeg, Chromium fijado, sin firma oficial (DD-14; SHA-256 y minisign), instaladores, `docker compose` local con TLS entre contenedores, SBOM y auditoría de licencias | L7 | Instalación y prueba de humo en macOS arm64, Linux x86_64 y Windows x86_64 desde artefactos de CI |
 | **L9 Benchmarks del modo local** | Extender `ferimenty-bench` (doc 08): tasa de éxito de specs válidas por modelo (4B, 8B, grande, API), nº de reintentos por escena, tiempo por etapa por plataforma, sandbox nativo vs Docker | L4, L7 | Tabla de modelos soportados y recomendados |
 | **L10 Beta local y cierre** | Beta cerrada con usuarios técnicos; ajuste de prompts/errores/plantillas; documentación de usuario; decisión sobre licencia y reparto gratis/pago | L6, L8, L9 | Métricas reales sustituyen estimaciones; decisiones de §15 tomadas; LOC-01..LOC-15 cerrados antes de publicar el binario |
 | **L11 (opcional) Perfil local-integrado** | `LlmBackend` `openai-compatible` y Ollama en el binario local, para quien no use cliente MCP | L7, M4 | Generación de video sin cliente MCP |

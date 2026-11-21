@@ -5,7 +5,7 @@ Ferimenty tendrá dos entregas sobre el mismo núcleo Rust. La web para un solo 
 | Destino | Piezas disponibles | Trabajo para la entrega |
 | --- | --- | --- |
 | Web en Docker y VPS | El binario Rust sirve la API, SSE, el front y los archivos del proyecto. Están disponibles los adaptadores de Ollama, TTS HTTP, Chromium y ffmpeg. | Empaquetar imagen y Compose, crear perfil Linux con TTS real, fijar navegador/modelos, configurar volúmenes y ejecutar el pipeline en Linux sin GPU dedicada. La publicación web requiere proxy TLS, comunicación interna cifrada y las capas web acordadas. |
-| Aplicación para Apple Silicon | El [bundle local arm64](../deploy/macos/README.md) usa el perfil `dev-mac`, diagnostica las dependencias, guarda proyectos en Application Support y abre el front en el navegador de sistema. El MCP por stdio se ejecuta mediante el binario incluido. | La distribución pública incluye firma y notarización. Pendientes el formato de descarga y la prueba de actualización de un paquete instalado. |
+| Aplicación para Apple Silicon | El [bundle local arm64](../deploy/macos/README.md) usa el perfil `dev-mac`, diagnostica las dependencias, guarda proyectos en Application Support y abre el front en el navegador de sistema. El MCP por stdio se ejecuta mediante el binario incluido. | La distribución pública es **sin firma ni notarización** (DD-14, permanente por ahora): SHA-256, firma minisign propia, canal oficial único y la [guía de instalación](guia-instalacion-sin-firma.md). Pendientes el formato de descarga y la prueba de actualización de un paquete instalado. |
 
 ## Apple Silicon y memoria
 
