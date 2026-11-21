@@ -2,7 +2,7 @@
 
 > Solo investigación y planeación (2026-11-19). **No es asesoría fiscal ni legal**: lo fiscal se marca para llevarlo a un contador (§2.5). No se supone la situación fiscal del dueño; se exponen opciones. Etiquetas: **[VERIFICADO fuente, fecha]** = leído en la fuente indicada; **[ESTIMACIÓN]** = cálculo o inferencia propia o dato de fuente secundaria sin confirmar. Las páginas se leyeron con extractor automático y buscador: reconfirmar en la página oficial antes de contratar.
 >
-> Complementa el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) §5-§6 y §9.12 (Q1, Q13, Q14) y el [doc 10](10-almacenamiento-costos-y-proveedores.md). Los 12 cambios de §6 se integraron en el doc 18 el 2026-11-20. **Contradicción abierta con DD-7 (el dueño decidió lanzar sin firma): el punto 5 de §0 y §4.3 recomiendan firmar antes de cobrar; la decisión está pendiente en el doc 18, sección «Firma: decisión pendiente» (CA-7).**
+> Complementa el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) §5-§6 y §9.12 (Q1, Q13, Q14) y el [doc 10](10-almacenamiento-costos-y-proveedores.md). Los 12 cambios de §6 se integraron en el doc 18 el 2026-11-20. **Firma, contradicción resuelta en dos pasos:** DD-9 (2026-11-20) exigió firmar antes del primer cobro y **DD-13 (2026-11-20) la enmienda: la cuenta y el cobro ocurren solo en la web (la app no procesa pagos), así que la firma es recomendación y el dueño decide cuándo (§0.5, §4.4; doc 18, «Firma: decisión pendiente», Q28)**. **Sitio web para Stripe:** DD-13 convierte el sitio oficial en parte del producto y Stripe puede revisarlo: §2.7.
 
 ## 0. Resumen y decisiones recomendadas
 
@@ -10,8 +10,8 @@
 2. **Hallazgo clave: la tarifa de micropagos de PayPal existe y a USD 1.99 sale más barata que Stripe** (~13 % frente a ~18 % con tarjeta de EE. UU., §1.3). Pero hay que solicitarla, PayPal la aprueba caso por caso, y se aplica a **todos** los cobros comerciales de la cuenta [VERIFICADO paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf, actualizado 2026-05-28]. PayPal no sustituye a Stripe: en LATAM menos gente paga con saldo PayPal, y su régimen de retenciones y disputas es más severo [ESTIMACIÓN].
 3. **Fase 1 recomendada**: Stripe México (tarjetas) como método principal + **solicitar micropagos y activar PayPal como segundo método** una vez que Stripe funcione. Precios: USD 1.99/mes y USD 14.99/año globales; MXN 35/mes y MXN 269/año para tarjetas mexicanas (cobro en MXN, sin conversión). El plan anual se destaca como ancla pero no se oculta el mensual.
 4. **Impuestos**: no hay manera barata de cumplir el IVA digital de cada país de LATAM con un producto de USD 2. Opciones y riesgos en §2.6; recomendación: abrir en Fase 1 solo México y EE. UU. (más LATAM tras la revisión del contador) y evaluar **Stripe Managed Payments** (MoR de Stripe, +3.5 %) como alternativa al MoR clásico de 30 %.
-5. **Firma** (recomendación de este análisis; **el dueño decidió con DD-9, 2026-11-20: sin firma solo mientras la app sea gratis; Apple Developer y firma antes del primer cobro**, CA-7 cerrada): Apple Developer Program (USD 99/año) antes del primer cobro real en Mac. En Windows **Azure Artifact Signing no está disponible para una persona física en México** [VERIFICADO learn.microsoft.com code-signing-options, actualizado 2026-11-10]; la ruta más barata es **Microsoft Store (MSIX), que firma gratis**, o un certificado OV (~USD 100-300/año).
-6. **Punto de equilibrio** con esta recomendación: **12 pagantes** (Mac firmado + Windows por Store) o **19** (con certificado OV de pago); con contador de pago (~USD 30/mes, supuesto) sube a **42** (§5).
+5. **Firma** (recomendación de este análisis; DD-9 la había vuelto requisito previo al cobro y **DD-13 (2026-11-20) la enmienda: la compra y la cuenta ocurren solo en la web, así que la firma ya no es requisito técnico de cobro; es recomendación y el dueño decide cuándo firmar**, §4.4): Apple Developer Program (USD 99/año) recomendado para Mac. En Windows **Azure Artifact Signing no está disponible para una persona física en México** [VERIFICADO learn.microsoft.com code-signing-options, actualizado 2026-11-10]; la ruta más barata es **Microsoft Store (MSIX), que firma gratis**, o un certificado OV (~USD 100-300/año).
+6. **Punto de equilibrio** con esta recomendación (**sin firma ni contador son 6 pagantes**; DD-13 permite cobrar antes de firmar, §4.4): **12 pagantes** (Mac firmado + Windows por Store) o **19** (con certificado OV de pago); con contador de pago (~USD 30/mes, supuesto) sube a **42** (§5).
 
 ## 1. Comparativa de pasarelas (cobros recurrentes de ~USD 2)
 
@@ -19,7 +19,7 @@
 
 | Opción | Tarifa (cuenta del dueño en México) | Recurrente | Notas y límites |
 |---|---|---|---|
-| **Stripe México** | Nacional 3.6 % + MXN 3.00; +0.5 % tarjeta internacional; +2 % conversión; **Billing 0.7 %**; disputa MXN 150; cobro mínimo MXN 10 [VERIFICADO stripe.com/mx/pricing y docs.stripe.com/currencies, 2026-11-19, vía doc 18 §6.1] | Sí (Billing) | Liquida en MXN a una CLABE. IVA 16 % sobre comisiones: probable, **no verificado** [ESTIMACIÓN]. |
+| **Stripe México** | Nacional 3.6 % + MXN 3.00; +0.5 % tarjeta internacional; +2 % conversión; **Billing 0.7 %**; disputa MXN 150; cobro mínimo MXN 10 [VERIFICADO stripe.com/mx/pricing y docs.stripe.com/currencies, 2026-11-19, vía doc 18 §6.1] | Sí (Billing; **Checkout alojado y Customer Portal** desde el sitio web, DD-13) | Liquida en MXN a una CLABE. IVA 16 % sobre comisiones: probable, **no verificado** [ESTIMACIÓN]. |
 | Stripe: OXXO | 4 % + MXN 3.00 (secundaria) | **No** | OXXO «no es un método recurrente»; solo pagos únicos, MXN 10 a 10 000; excluye negocios de «suscripción de marketing directo» [VERIFICADO docs.stripe.com/payments/oxxo vía búsqueda, 2026-11-19]. Útil solo para vender el **plan anual por única vez** (no renueva solo). |
 | Stripe: SPEI, MSI | SPEI 4 % + MXN 3.00 (secundaria); MSI hasta 24 meses con tarjetas de crédito mexicanas | SPEI/MSI en suscripción: **no verificado** | No hay documento oficial leído que permita SPEI o MSI en Billing; tratarlos como pago único del anual hasta confirmar con Stripe. |
 | **PayPal (México)** | Estándar nacional: **3.95 % + MXN 4.00** (página oficial MX vía búsqueda); el PDF oficial es-MX del 2026-05-28 (mercados «todos los demás») muestra 3.40 % nacional y **4.40 % + fija internacional** (USD 0.30 / MXN 4.00). **Contradicción: confirmar en la cuenta.** Conversión de divisa: 3.0-4.5 % según tabla (MXN: 4.00 % [ESTIMACIÓN]) | Sí (Suscripciones, sin cargo mensual adicional en la página de EE. UU.: 0 USD mensual) | Disputa: MXN 110 / USD 10 (tabla «otros mercados», **no** confirmada para MX); máximo según tipo. Retención de fondos/reservas: **no verificado**; es un riesgo conocido en cuentas nuevas de bienes digitales [ESTIMACIÓN]. |
@@ -87,7 +87,7 @@ Un producto de USD 2 con tasa de disputa de 0.3 % cuesta ~0.025 USD por cobro; *
 - Tipos de negocio: S. de R.L., S.A., **Persona Física con Actividad Empresarial** y organización sin fines de lucro.
 - **Nombre legal exactamente igual al del RFC.** RFC de persona física: 13 caracteres; en una persona física con actividad empresarial el RFC de empresa es **opcional**, pero **no** se debe escribir el personal en su lugar (da error).
 - **CLABE de una cuenta bancaria mexicana en MXN**.
-- Domicilio comercial en México, teléfono de soporte, descripción del negocio (uso interno), sitio web **opcional** (sirve el enlace de una tienda de aplicaciones o un perfil social).
+- Domicilio comercial en México, teléfono de soporte, descripción del negocio (uso interno), sitio web **opcional** según esa página (sirve el enlace de una tienda de aplicaciones o un perfil social); **con DD-13 el sitio oficial es parte del producto y Stripe puede revisarlo (§2.7)**.
 - Del representante: % de propiedad, nombre legal, RFC personal, fecha de nacimiento y domicilio.
 - La página no menciona constancia de situación fiscal ni el plazo de verificación; blogs sugieren que se pide documentación según normas del SAT: **confirmar al registrarse** [ESTIMACIÓN].
 
@@ -139,11 +139,28 @@ Las plataformas digitales intermediarias de bienes/servicios entre terceros tien
 
 El impuesto lo paga el comprador (se suma o se incluye en el precio). Si el precio es «con impuesto incluido» y el dueño decide absorber el 13-21 %, el neto de USD 1.99 cae a ~1.3-1.4 en esos países.
 
+### 2.7 Qué pide Stripe para aprobar el sitio y activar la cuenta (DD-13)
+
+Con DD-13 la suscripción se compra en el sitio web oficial, no en la app: el sitio es lo que Stripe ve. Lectura del 2026-11-20 de la documentación oficial (extractor automático: reconfirmar al activar).
+
+| Qué pide Stripe | Fuente | Dónde se cubre en el plan |
+|---|---|---|
+| **Verificar la empresa en el Dashboard** con información de la empresa, del producto y de su relación con el negocio (KYC); Stripe puede pedir más información o verificación al usar más servicios | **[VERIFICADO docs.stripe.com/get-started/account/activate, 2026-11-20]** | Q1, §2.1-§2.2 |
+| **Información pública** que ven los clientes en extractos y recibos: nombre del negocio y **URL del sitio web**, correo, teléfono y domicilio de soporte, **URL del sitio de soporte** y texto de descripción del cargo | **[VERIFICADO]** activate | W1 (contacto), X7 (correo del dominio), 18 §10.10 |
+| **Descripción del cargo en el extracto** de 5 a 22 caracteres, con al menos 5 letras y sin algunos caracteres especiales; Stripe recomienda publicar en el sitio lo que verá el cliente | **[VERIFICADO]** docs.stripe.com/get-started/account/checklist | W1 (página de planes), X2 |
+| Lo que el **sitio** debe tener: descripción clara de lo que se vende; **moneda** explícita en los precios; **contacto** de atención con canales directos (correo, teléfono o chat, no solo formularios); **políticas de reembolso y de cancelación de suscripciones**; restricciones legales o de exportación; **política de privacidad**; **dirección comercial**; **condiciones de promociones y descuentos**; HTTPS y protección contra pruebas de tarjetas; logotipos de tarjetas aceptadas. Si el sitio no es claro, Stripe puede contactar y pedir cambios | **[VERIFICADO docs.stripe.com/get-started/checklist/website, 2026-11-20]** | **W1** (landing, planes, legales, contacto, descarga), X4 (textos) |
+| Revisar la **lista de negocios restringidos y prohibidos**: los restringidos requieren diligencia adicional. La lista menciona contenido generado por IA **solo** dentro de contenido para adultos (prohibido); no menciona clonación de voz ni deepfakes ni suscripciones de software como categoría | **[VERIFICADO stripe.com/legal/restricted-businesses, 2026-11-20]** | Política de uso aceptable (doc 09, 13): dejar explícito que no se produce contenido para adultos [ESTIMACIÓN: describir el producto como generador de videos de historias] |
+| 2FA en la cuenta de Stripe (se recomienda llave de acceso o de seguridad), claves API restringidas, revisar disputas y fraude | **[VERIFICADO]** account/checklist y activate | X2, X3 |
+
+**Lo que no se verificó:** si Stripe México exige el sitio para activar la cuenta (la página de requisitos de México lo marcaba opcional el 2026-11-19, §2.2); las reglas de las redes de tarjetas para cobros recurrentes (la lista de Stripe remite a Visa y Mastercard) [PREVIO: términos de renovación claros antes del pago, ver 18 §10.9]; el alcance PCI de Checkout alojado [PREVIO: el mínimo, porque los datos de tarjeta no tocan los servidores de Ferimenty].
+
+**Orden consecuente:** comprar el dominio (A0, acción del dueño) → DNS, TLS y correo (X7) → publicar el sitio con planes, políticas y contacto (W1, textos de X4) → activar Stripe y completar la verificación → cobrar. Hasta tener el dominio, el sitio y la verificación, X2 trabaja en modo de prueba.
+
 ## 3. Recomendación por fases
 
 | Fase | Qué se activa | Condición de entrada | Notas |
 |---|---|---|---|
-| **0. Antes de cobrar** | Alta fiscal (§2.1) con contador; cuenta bancaria MXN con CLABE; Apple Developer (§4); revisar §2.5 | — | Sin esto no hay cobro legal ni licencia comprobada |
+| **0. Antes de cobrar** | Alta fiscal (§2.1) con contador; cuenta bancaria MXN con CLABE; **dominio y sitio web oficial (§2.7)**; revisar §2.5. Apple Developer (§4) es **recomendación, no requisito** (DD-13) | — | Sin esto no hay cobro legal ni licencia comprobada |
 | **1. Lanzamiento** | **Stripe México** con Billing: tarjetas en USD (global) y en MXN (México); plan anual como ancla; checkout limitado a **México + EE. UU.** y los países que el contador autorice; Radar básico | Cuenta Stripe aprobada | Si Stripe pide UN solo país de liquidación: MXN. El +2 % de conversión afecta a todo cobro en USD |
 | **1b. En paralelo** | **Solicitar micropagos en PayPal Business** (contactar a PayPal; quedan para todos los cobros) | Cuenta Business verificada; ticket promedio < ~USD 10 (si el anual pesa mucho, revisar) | A USD 1.99 ahorra ~4-5 puntos frente a Stripe; usar **solo si** aprueban y el saldo no se retiene. Suscripciones de PayPal y las de Stripe se sincronizan al motor de derechos (doc 18 §10.5) |
 | **2. Con tracción (≥ 20 pagantes)** | Reabrir países LATAM tras la revisión fiscal; evaluar Stripe Managed Payments o Polar para el impuesto; certificado OV si hay ventas directas de `.exe` | Contador + pagantes | |
@@ -183,18 +200,32 @@ El impuesto lo paga el comprador (se suma o se incluye en el precio). Si el prec
 
 - **macOS**: un binario descargado y no notarizado muestra «no se puede abrir» o «está dañado». Desde macOS Sequoia **se eliminó el atajo de Control-clic**: hay que intentar abrir, ir a Ajustes del Sistema > Privacidad y seguridad y pulsar «Abrir de todos modos» (el botón aparece un tiempo limitado tras el intento) [secundarias: macworld, mjtsai, 2024-2026; sin documento oficial de Apple leído]. En Apple Silicon un binario arm64 sin firma ni ad-hoc no se ejecuta [ESTIMACIÓN].
 - **Windows**: SmartScreen muestra «Windows protegió su PC»; hay que pulsar «Más información > Ejecutar de todas formas». Los bloqueos son más duros sin firma y en equipos de empresa. Con certificado nuevo **el aviso también aparece hasta que se acumule reputación** (OV, EV y Artifact Signing; ya no hay salto instantáneo) [VERIFICADO MS Learn 2026-11-10].
-- Para un público general que paga USD 2 el costo en conversión y soporte es alto y no está cuantificado: tratarlo como bloqueante para macOS.
+- Para un público general que paga USD 2 el costo en conversión y soporte es alto y no está cuantificado. **Con DD-13 ya no es bloqueante del cobro** (la compra ocurre en el navegador, no en la app): se trata como fricción de instalación y de confianza y como riesgo de builds manipulados (§4.4).
 
 ### 4.3 Recomendación y umbral
 
 | Decisión | Cuándo | Costo anual | Razón |
 |---|---|---|---|
-| **Apple Developer + notarización** | **Antes de abrir el cobro** (no por umbral; **confirmado por DD-9**: equilibrio de referencia 12 pagantes con Apple + Store y 19 con OV): ya con el primer cobro conviene firmar | USD 99 (~8.25/mes) ≈ **6-7 pagantes** de equilibrio | Sin firma Gatekeeper rompe la compra de mac; el costo es menor que la fricción |
+| **Apple Developer + notarización** | **Recomendado, no requisito** (DD-9 lo exigía antes del cobro; **DD-13 lo enmienda**: el dueño decide cuándo; sugerido a los 12 pagantes sostenidos (equilibrio con Apple + Store; 19 con OV) o ante un disparador, §4.4) | USD 99 (~8.25/mes) ≈ **6-7 pagantes** de equilibrio | Antes, Gatekeeper «rompía la compra» en la app; con DD-13 la compra es en la web, y la firma reduce la fricción de instalación y el riesgo de builds manipulados |
 | **Windows por Microsoft Store (MSIX) con cobro propio** | Desde el lanzamiento en Windows, si la app cumple la certificación | 0 (comisión 0 % si se usa cobro propio, según MS Learn) | No hay certificado ni aviso de SmartScreen |
 | Windows `.exe` directo con certificado OV | A partir de **~20 pagantes** o cuando soporte reporte que SmartScreen frena las descargas | ~USD 100-300 | Se amortiza con ~7-20 pagantes; la reputación tarda en acumularse, así que empezar el trámite antes |
 | EV | No | — | Sin ventaja desde 2024 |
 
 Riesgo: la app Windows empaquetada en MSIX que lanza procesos y servidores locales requiere pruebas de compatibilidad (capacidad `runFullTrust`) [ESTIMACIÓN]. Probar antes de prometerlo.
+
+### 4.4 Cobrar antes de firmar, y firmar después (DD-13)
+
+El dueño quiere poder cobrar antes de firmar y DD-13 lo permite: el pago ocurre en la web (Checkout alojado) y la app no cobra. Qué cambia:
+
+| Tema | Sin firma (cobrando) | Con firma |
+|---|---|---|
+| Costos fijos (Fase A, doc 18 §6.3) | USD 7.2/mes (incluye dominio, ~EUR 1.25 por verificar) | + USD 8.25 (Apple) → 15.45 con Store; 25.03 con OV |
+| **Equilibrio de pagantes** (c = 1.32; doc 18 §6.5) | **6** sin contador; **29** con contador | **12** (Apple + Store) y **19** (Apple + OV); con contador **35** y **42** |
+| Instalación | Advertencias de Gatekeeper y SmartScreen; instrucciones RE-43; aviso «la app aún no está firmada» en la página de planes | Sin advertencia de Gatekeeper; SmartScreen sigue sin reputación al inicio |
+| Riesgo de builds manipulados | Mayor; compensado con RE-40..RE-45 y con que la app nunca pide contraseña ni datos de pago | Menor (el sistema verifica el firmante) |
+| Reembolsos y disputas por fallos de instalación | Posible aumento, no cuantificado | Menor |
+
+Disparadores sugeridos para firmar (decide el dueño, Q28) [ESTIMACIÓN]: 12 pagantes sostenidos dos meses, un build manipulado de terceros, caída medible de instalaciones por las advertencias, o un antivirus o medio que marque la app. Las cifras salen de §5 y del doc 18 §6.5; no se añaden cifras nuevas.
 
 ## 5. Impacto en la economía del doc 18
 
@@ -214,6 +245,8 @@ Doc 18 Fase A sin firma ni contador: 7.2 / 1.32 = 5.5 → 6 pagantes (igual al 1
 
 Sensibilidad: si PayPal micropagos se aprueba y se desvía la mitad de los pagantes, c sube ~0.05-0.07 por pagante (neto mensual 1.73 frente a 1.64). Si la mezcla es 50 % anual, el neto mezclado baja a ~1.40 y c a ~1.22 (el mensual rinde más por mes que el anual: 1.64 contra 1.13 por mes), aunque mejora el flujo de caja y reduce la rotación. El anual no mejora el equilibrio mensual: **ayuda en fiabilidad (cobro adelantado, menos disputas), no en margen por pagante**.
 
+**Con y sin firma (DD-13):** los escenarios de la tabla ya cubren ambos casos; sin firma ni contador el equilibrio es 6 (F = 7.2) y con contador 29 (F = 37.2); firmar lo sube a 12 (Apple + Store) o 19 (Apple + OV), y con contador a 35 y 42. **Premium local sin tope (DD-12):** el costo marginal por pagante en local es ≈ 0 sin importar el uso, por lo que `c` no depende de cuántos videos genere; el equilibrio depende solo de costos fijos, comisiones y reembolsos. El sitio web no suma costo fijo propio si se sirve desde el host de Cloud [ESTIMACIÓN].
+
 ## 6. Cambios que debía recibir el doc 18 (integrados el 2026-11-20)
 
 1. **§0 punto 2 y §6.1-§6.2**: reformular «solo Stripe directo» → Stripe México como principal, **PayPal micropagos como alternativa más barata a USD 1.99** (hay que solicitarla); incorporar la tabla §1.3 de este documento (neto por tipo de tarjeta) y la cuenta mexicana con tipo de cambio 18 y IVA sobre comisiones (supuesto).
@@ -231,7 +264,7 @@ Sensibilidad: si PayPal micropagos se aprueba y se desvía la mitad de los pagan
 
 ## 7. Fuentes y fechas (todas leídas o consultadas 2026-11-19)
 
-Oficiales leídas: support.stripe.com (requisitos de cuenta en México); stripe.com/mx/pricing e docs.stripe.com/currencies (vía doc 18 §6.1); paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf (actualizado 2026-05-28; contenido de «todos los demás mercados», no se confirmó el cuadro específico de México); paypal.com/mx y /us fee pages (403: solo extractos del buscador); developer.apple.com/programs/enroll; learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options (actualizada 2026-11-10); paddle.com/pricing; polar.sh/docs/merchant-of-record/fees y /supported-countries (extractos de búsqueda); docs.stripe.com/payments/oxxo (extracto); cabforum.org y knowledge.digicert.com (validez 460/459 días).
+Oficiales leídas: support.stripe.com (requisitos de cuenta en México); **(2026-11-20)** docs.stripe.com/get-started/account/activate, /account/checklist y /checklist/website, y stripe.com/legal/restricted-businesses (§2.7); stripe.com/mx/pricing e docs.stripe.com/currencies (vía doc 18 §6.1); paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf (actualizado 2026-05-28; contenido de «todos los demás mercados», no se confirmó el cuadro específico de México); paypal.com/mx y /us fee pages (403: solo extractos del buscador); developer.apple.com/programs/enroll; learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options (actualizada 2026-11-10); paddle.com/pricing; polar.sh/docs/merchant-of-record/fees y /supported-countries (extractos de búsqueda); docs.stripe.com/payments/oxxo (extracto); cabforum.org y knowledge.digicert.com (validez 460/459 días).
 Secundarias (sin confirmar en oficial): blogs contables 2026 sobre RESICO (alegra, carbajalcontadores, pluxee); mysalestaxfirm, taxcloud (nexo EE. UU.); trykintsugi, 1d3, vatcalc, CIAT 2025 (IVA digital LATAM); makatea y atempora (Mercado Pago y PayPal MX); checkoutpage.com, freemius.com y techstartups.com (cierre de Lemon Squeezy, 2026-11-16); dodopayments, paymentreview (Stripe Managed Payments); adapty y revenuecat (Small Business Program); macworld, mjtsai (Gatekeeper en Sequoia); my-ssl.com y datassl.com (precio Certum); wnhub.io y techcrunch (registro gratis en Microsoft Store).
 
 **Datos no verificados que condicionan decisiones**: tarifa real de PayPal México (nacional e internacional) y su micropago; reservas de PayPal; IVA sobre comisiones de Stripe y PayPal; SPEI/MSI en suscripciones; elegibilidad de México en Stripe Managed Payments; tarifa de suscripciones de Mercado Pago y su alcance LATAM; umbrales y gravabilidad por estado y país; precio y plazo de la inscripción de Apple en México; precio real del certificado OV; compatibilidad MSIX de la app.

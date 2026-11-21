@@ -7,6 +7,8 @@
 > **Aprobación del dueño (2026-11-20, DD-11 del [doc 18](18-plan-suscripcion-referidos-y-proteccion.md)):** esta propuesta fue aprobada como propuesta (Q25 cerrada), sujeta a revisión de un abogado.
 >
 > **Estado de la integración (2026-11-20):** el plan gratis anónimo por `install_id` y el lease premium de hasta 35 días son decisiones del dueño (DD-1, DD-2) ya recogidas en el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) (§7.5, §9.7bis); la ejecución técnica de reembolsos, avisos y bajas está en su §10.9, y los cambios de §10 de este documento se aplicaron a los borradores legales y al doc 05. El [doc 21](21-pagos-latam-usa-y-fiscal.md) se leyó e integró: sus comisiones netas (§1.3) confirman la penalización de costo de ≈ 7 % (6.3-9.2 % en el anual). Pendiente: la aprobación del dueño (18 Q25).
+>
+> **Segunda tanda del 2026-11-20 (DD-12 y DD-13 del doc 18):** (1) el premium local y el MCP del premium **no tienen cuotas** (DD-12): «evadir cuotas» solo aplica al plan gratis y a los créditos de la web, y el anti-abuso del premium se limita a revocación, dispositivos, licencias compartidas y lease; (2) la cuenta y el cobro ocurren **solo en el sitio web** (DD-13): la solicitud de reembolso, la cancelación y las aceptaciones de pago se hacen en la web, la app solo abre el sitio oficial y consulta el estado, y las casillas (§8) se muestran allí.
 
 ## 1. Recomendación en una pantalla
 
@@ -125,7 +127,7 @@ Con volúmenes pequeños, **cinco disputas en un mes ya alcanzan el umbral "no c
 1. **Prueba real = plan gratis** (4 videos al día, sin tarjeta): no hay conversión automática de prueba a pago, lo que evita las reglas de "prueba gratuita con renovación" (aviso de fin de prueba).
 2. **Aviso claro antes del pago**: plan, precio, moneda, periodicidad, fecha del primer cobro, renovación automática y cómo cancelar; casilla propia de autorización de renovación; recibo por correo en cada cobro; **descriptor** reconocible.
 3. **Aviso previo a la renovación**: mensual **7 días** antes (mínimo legal en México: 5 naturales); anual **30 días** antes. Cuesta un correo por mes por pagante; si el presupuesto de correo del doc 10 es ajustado, **ofrecer el mensual con aviso 7 días**; no se puede omitir.
-4. **Cancelación en un clic** con acceso hasta el fin del período, **sin pantallas obligatorias de retención** (solo opcionales).
+4. **Cancelación en un clic** con acceso hasta el fin del período, **sin pantallas obligatorias de retención** (solo opcionales); se hace **en la web** (Cuenta > Suscripción o Customer Portal) y el botón de la app solo la abre (DD-13).
 5. **Garantía de 7 días** (primer cobro, un reembolso por cuenta, método de pago e `install_id`), con mínimos locales.
 6. **Sin reembolso por insatisfacción** después, con excepciones de ley y falla.
 7. **Reembolso o crédito proporcional por falla atribuible** (criterios medibles: más de 48 h seguidas o 3 veces).
@@ -135,7 +137,7 @@ Con volúmenes pequeños, **cinco disputas en un mes ya alcanzan el umbral "no c
 ## 7. Baja por piratería: diseño y ejecución
 
 ### 7.1 Conductas
-Manipular o parchear el binario o la licencia; compartir, revender o alquilar licencias o cuentas; forjar tickets o códigos; abusar de referidos con cuentas falsas; extraer o redistribuir activos protegidos; abusar del MCP para evadir cuota; fraude de pago. **No es piratería**: dispositivos propios dentro del límite, fallos técnicos y la investigación de buena fe (§10 del borrador).
+Manipular o parchear el binario o la licencia; compartir, revender o alquilar licencias o cuentas; forjar tickets o códigos; abusar de referidos con cuentas falsas; extraer o redistribuir activos protegidos; evadir las cuotas del plan gratis o de los créditos de la web por MCP o automatización (el premium local no tiene cuotas, DD-12); fraude de pago. **No es piratería**: dispositivos propios dentro del límite, fallos técnicos y la investigación de buena fe (§10 del borrador).
 
 ### 7.2 Proceso graduado
 Observación (sin efecto), **aviso con plazo de 7 días**, **suspensión (14 días)** con bloqueo del `install_id` y la cuenta y acceso a los datos del usuario, y **baja** con revocación (inmediata en casos flagrantes). **Dos señales independientes más revisión humana** antes de la baja; las banderas RE-17 de la telemetría (doc 18 §9.11) **no bastan solas** (privacidad y proporcionalidad). **Apelación en 30 días**, resuelta por otra persona en 10 días hábiles.
@@ -159,7 +161,7 @@ HMAC del correo, del `install_id` y la huella de pago si el procesador la entreg
 ## 8. Aceptación y registro
 
 ### 8.1 Premium con cuenta (antes del pago)
-Casillas **separadas** (ninguna premarcada), cada una con su versión y huella (doc 05 §3.20-3.21). `canal` = `web` o `app_local`; **sin IP**; fecha **UTC** del servidor.
+Casillas **separadas** (ninguna premarcada), cada una con su versión y huella (doc 05 §3.20-3.21). `canal` = `web` (DD-13: la app no muestra formularios de pago; `app_local` solo queda para la aceptación del primer arranque por `install_id`); **sin IP**; fecha **UTC** del servidor.
 
 | # | `documento_codigo` | Modo | Casilla |
 |---|---|---|---|
@@ -175,6 +177,8 @@ Casillas **separadas** (ninguna premarcada), cada una con su versión y huella (
 Casillas 1 a 3 y 5 (y la de mayoría de edad `mayoria_edad`), registradas contra `install_id` (sujeto `install`, hash de cadena por sujeto). Al crear cuenta o suscribirse se **vuelve a aceptar** (la aceptación de la instalación no sustituye la del pago).
 
 ### 8.3 Textos (español)
+
+Los textos se muestran **en el sitio web** (DD-13): la app no los muestra ni procesa pagos.
 
 **Casilla 4 (reembolsos y bajas):** "He leído y acepto la **Política de reembolsos, cancelación y bajas** (versión {version}). Entiendo que tengo una garantía de 7 días en mi primer cobro, que puedo cancelar en cualquier momento y que, después de esa ventana, no hay reembolso por insatisfacción, salvo lo que la ley me reconozca."
 
@@ -237,6 +241,7 @@ Cada texto exacto vive en `documentos_legales` (versión inmutable). Aceptación
 | **Doc 18** | §10.6: **reembolsada = revocar licencia** y ventana de 7 días; §3.2: mensaje "Cancela cuando quieras" + garantía; S14/Q8: marcar como **resueltas por este análisis**; §9.3/9.7: **lease premium** (35 días, ya en 18 §9.7bis); `install_id` y plan gratis anónimo (no existen en el doc); R13/estado disputado: Premium suspendido, no baja; §5.4: añadir `bajas` (motivo, nivel, fecha, apelación, retención) y la lista antifraude hasheada; correo de renovación en §10; LIC-15 y QP-04 con la escala; X4 en §12.2: entregables de este doc; **Stripe Tax/IVA** y recordatorios (7 días mensual, 30 anual) |
 | **Doc 05** | `documentos_legales.codigo`: añadir `reembolsos_bajas`, `renovacion_automatica`, `ejecucion_inmediata` (y `obligatorio_en` = `pago`); `aceptaciones`: **sujeto `install`** (hoy solo `usuario_id`) y acción `pago`; retención del sujeto anónimo |
 | **Doc 09 / 13** | 09 §14: actualizar con la política de reembolsos y el desistimiento; 13: indicar el **reembolso a menores** y la prioridad de menores sobre la escala de piratería |
+| **Doc 18 (DD-12, DD-13)** | Hecho (2026-11-20): premium sin topes; cuenta y pago solo en la web (reembolso, cancelación y aceptaciones en el sitio); `canal` `web` en las aceptaciones de pago; ejecución en 18 §10.9 y §10.10 |
 | **README** | Filas añadidas y actualizadas (hecho) |
 
 ## 11. Lo no verificado y lo que falta
