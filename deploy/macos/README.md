@@ -11,7 +11,7 @@ deploy/macos/build-app.sh
 open target/macos/Ferimenty.app
 ```
 
-El script compila el binario Rust en modo release. Para elegir ubicación usa `--out /ruta/Ferimenty.app`. `--bin /ruta/ferimenty` reutiliza un binario arm64 ya compilado. El paquete resultante se guarda fuera del historial Git. Para distribuirlo públicamente quedan pendientes la firma Developer ID, la notarización y el formato de descarga.
+El script compila el binario Rust en modo release. Para elegir ubicación usa `--out /ruta/Ferimenty.app`. `--bin /ruta/ferimenty` reutiliza un binario arm64 ya compilado. El paquete resultante se guarda fuera del historial Git. Para distribuirlo públicamente **no habrá firma Developer ID ni notarización** (decisión DD-14 del [plan 18](../../docs/18-plan-suscripcion-referidos-y-proteccion.md), permanente por ahora); quedan pendientes el formato de descarga, el SHA-256 y la firma minisign propia, y se sigue la [guía de instalación sin firma](../../docs/guia-instalacion-sin-firma.md).
 
 ## Requisitos de ejecución
 
