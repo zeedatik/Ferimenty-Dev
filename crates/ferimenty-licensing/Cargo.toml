@@ -1,0 +1,21 @@
+[package]
+name = "ferimenty-licensing"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Formatos y criptografia de licencias (FRL1), tickets (FTK1), revocacion y motor de cuotas. Dominio puro: sin IO ni reloj del sistema."
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
