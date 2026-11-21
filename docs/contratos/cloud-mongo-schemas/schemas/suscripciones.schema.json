@@ -85,7 +85,7 @@
       },
       "paypal_subscription_id": {
         "bsonType": "string",
-        "maxLength": 64
+        "pattern": "^I-[A-Za-z0-9]{6,40}$"
       },
       "pais_facturacion": {
         "bsonType": "string",
@@ -171,9 +171,50 @@
           "long"
         ],
         "minimum": 1
+      },
+      "paypal_plan_id": {
+        "bsonType": "string",
+        "pattern": "^P-[A-Za-z0-9]{6,40}$"
+      },
+      "estado_proveedor_raw": {
+        "bsonType": "string",
+        "maxLength": 40
+      },
+      "huella_pagador_hmac": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "sucede_a": {
+        "bsonType": "objectId"
       }
     },
     "additionalProperties": false,
-    "description": "Contrato de suscripción (espejo del proveedor). NO concede derechos por sí solo: derechos = f(estado) usa facturas pagadas (H-02)."
+    "description": "Contrato de suscripción (espejo del proveedor). NO concede derechos por sí solo: derechos = f(estado) usa facturas pagadas (H-02). PayPal (DD-16): solo se guardan IDs (`paypal_subscription_id`, `paypal_plan_id`) y `huella_pagador_hmac` (HMAC del payer_id); NUNCA el correo, el nombre ni la dirección del pagador. `estado_proveedor` es el estado de dominio; `estado_proveedor_raw` conserva el estado original del proveedor (p. ej. APPROVAL_PENDING, SUSPENDED). `sucede_a` enlaza la suscripción sucesora en un cambio de proveedor o de plan.",
+    "anyOf": [
+      {
+        "properties": {
+          "proveedor": {
+            "enum": [
+              "stripe"
+            ]
+          }
+        },
+        "required": [
+          "stripe_subscription_id"
+        ]
+      },
+      {
+        "properties": {
+          "proveedor": {
+            "enum": [
+              "paypal"
+            ]
+          }
+        },
+        "required": [
+          "paypal_subscription_id"
+        ]
+      }
+    ]
   }
 }

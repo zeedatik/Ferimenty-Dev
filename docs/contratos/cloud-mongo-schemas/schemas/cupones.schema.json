@@ -39,7 +39,8 @@
         "bsonType": "string",
         "enum": [
           "cupon_proveedor",
-          "saldo_cuenta"
+          "saldo_cuenta",
+          "dias_credito"
         ]
       },
       "estado": {
@@ -86,6 +87,13 @@
         "bsonType": "date"
       },
       "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      },
+      "dias_credito": {
         "bsonType": [
           "int",
           "long"

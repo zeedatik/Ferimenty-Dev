@@ -122,9 +122,16 @@
           "long"
         ],
         "minimum": 1
+      },
+      "proveedor_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "retorno_visto_en": {
+        "bsonType": "date"
       }
     },
     "additionalProperties": false,
-    "description": "Intento de Checkout (§10.10). Un solo intento pagable por cuenta, sin importar el proveedor (H-01)."
+    "description": "Intento de Checkout (§10.10). Un solo intento pagable por cuenta, sin importar el proveedor (H-01). `proveedor_ref` = id de la suscripción de PayPal (`I-...`) creada para este intento; `retorno_visto_en` solo informa que el navegador volvió de PayPal y NUNCA confirma el pago."
   }
 }
