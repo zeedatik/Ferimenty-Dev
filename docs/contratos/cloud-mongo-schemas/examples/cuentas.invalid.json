@@ -1,0 +1,107 @@
+[
+  {
+    "caso": "falta el campo requerido 'usuario'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "correo": "ana@example.com",
+      "estado": "activa",
+      "rol": "usuario",
+      "a2f_requerido": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "correo_verificado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "usuario": "ana",
+      "correo": "ana@example.com",
+      "estado": "activa",
+      "rol": "usuario",
+      "a2f_requerido": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "correo_verificado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'estado'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "usuario": "ana",
+      "correo": "ana@example.com",
+      "estado": "valor_fuera_de_enum",
+      "rol": "usuario",
+      "a2f_requerido": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "correo_verificado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'correo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "usuario": "ana",
+      "correo": "!!",
+      "estado": "activa",
+      "rol": "usuario",
+      "a2f_requerido": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "correo_verificado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "v": 1
+    }
+  },
+  {
+    "caso": "A2F no obligatoria",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "usuario": "ana",
+      "correo": "ana@example.com",
+      "estado": "activa",
+      "rol": "usuario",
+      "a2f_requerido": false,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "correo_verificado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,133 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "nivel",
+      "estado",
+      "conductas",
+      "senales",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "nivel": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 3
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "aviso",
+          "suspendida",
+          "baja",
+          "apelada",
+          "revertida"
+        ]
+      },
+      "conductas": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "string",
+          "pattern": "^[a-h]$"
+        },
+        "minItems": 1
+      },
+      "senales": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "object",
+          "required": [
+            "codigo",
+            "clase",
+            "origen"
+          ],
+          "properties": {
+            "codigo": {
+              "bsonType": "string",
+              "maxLength": 40
+            },
+            "clase": {
+              "bsonType": "string",
+              "enum": [
+                "uso",
+                "integridad",
+                "referidos",
+                "pago"
+              ]
+            },
+            "origen": {
+              "bsonType": "string",
+              "enum": [
+                "cliente",
+                "servidor"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "revisor": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "evidencia_directa": {
+        "bsonType": "bool"
+      },
+      "aviso_en": {
+        "bsonType": "date"
+      },
+      "corregir_hasta": {
+        "bsonType": "date"
+      },
+      "suspension_hasta": {
+        "bsonType": "date"
+      },
+      "apelacion_hasta": {
+        "bsonType": "date"
+      },
+      "apelacion_resultado": {
+        "bsonType": "string",
+        "enum": [
+          "prospera",
+          "rechazada"
+        ]
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Escala de piratería (§10.9, H-15): una sola señal nunca basta."
+  }
+}

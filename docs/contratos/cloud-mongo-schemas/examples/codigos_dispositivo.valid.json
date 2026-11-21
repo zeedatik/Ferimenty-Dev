@@ -1,0 +1,27 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000005"
+      },
+      "device_code_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "user_code_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "estado": "pendiente",
+      "intentos": 0,
+      "intervalo_s": 5,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  }
+]

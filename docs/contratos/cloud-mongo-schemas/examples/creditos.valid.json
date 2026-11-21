@@ -1,0 +1,27 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000017"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "ventana_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ventana_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "tope_semi": 80,
+      "reservado_semi": 0,
+      "consumido_semi": 3,
+      "plan_origen": "premium_web",
+      "actualizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

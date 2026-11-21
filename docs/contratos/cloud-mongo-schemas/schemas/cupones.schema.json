@@ -1,0 +1,99 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "dueno_id",
+      "ciclo",
+      "porcentaje",
+      "forma",
+      "estado",
+      "canjes_ids",
+      "caduca_en",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "dueno_id": {
+        "bsonType": "objectId"
+      },
+      "ciclo": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      },
+      "porcentaje": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 30,
+        "maximum": 40
+      },
+      "forma": {
+        "bsonType": "string",
+        "enum": [
+          "cupon_proveedor",
+          "saldo_cuenta"
+        ]
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente",
+          "aplicado",
+          "caducado",
+          "revocado"
+        ]
+      },
+      "canjes_ids": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "objectId"
+        },
+        "minItems": 5,
+        "maxItems": 5
+      },
+      "caduca_en": {
+        "bsonType": "date"
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "mejorado_a_40_en": {
+        "bsonType": "date"
+      },
+      "proveedor_cupon_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "aplicado_factura_id": {
+        "bsonType": "objectId"
+      },
+      "monto_saldo_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Cupón de referente premium 30/40 (§8.5). Nunca se apilan."
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "cuenta_id",
+      "proveedor",
+      "estado_proveedor",
+      "cancel_at_period_end",
+      "plan",
+      "moneda",
+      "renovacion_diferida",
+      "version_objeto",
+      "sincronizado_en",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "stripe",
+          "paypal"
+        ]
+      },
+      "estado_proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "incomplete",
+          "incomplete_expired",
+          "trialing",
+          "active",
+          "past_due",
+          "canceled",
+          "unpaid",
+          "paused"
+        ]
+      },
+      "cancel_at_period_end": {
+        "bsonType": "bool"
+      },
+      "plan": {
+        "bsonType": "string",
+        "enum": [
+          "mensual",
+          "anual"
+        ]
+      },
+      "moneda": {
+        "bsonType": "string",
+        "enum": [
+          "USD",
+          "MXN"
+        ]
+      },
+      "renovacion_diferida": {
+        "bsonType": "bool"
+      },
+      "version_objeto": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "sincronizado_en": {
+        "bsonType": "date"
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "stripe_customer_id": {
+        "bsonType": "string",
+        "pattern": "^cus_[A-Za-z0-9]+$"
+      },
+      "stripe_subscription_id": {
+        "bsonType": "string",
+        "pattern": "^sub_[A-Za-z0-9]+$"
+      },
+      "paypal_subscription_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "pais_facturacion": {
+        "bsonType": "string",
+        "pattern": "^[A-Z]{2}$"
+      },
+      "primer_cobro_en": {
+        "bsonType": "date"
+      },
+      "cancelada_en": {
+        "bsonType": "date"
+      },
+      "periodo_actual_inicio": {
+        "bsonType": "date"
+      },
+      "periodo_actual_fin": {
+        "bsonType": "date"
+      },
+      "huella_tarjeta_hmac": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "proximo_aviso": {
+        "bsonType": "object",
+        "required": [
+          "ciclo",
+          "programado_para",
+          "estado",
+          "monto_minor",
+          "moneda",
+          "version_texto"
+        ],
+        "properties": {
+          "ciclo": {
+            "bsonType": [
+              "int",
+              "long"
+            ],
+            "minimum": 1
+          },
+          "programado_para": {
+            "bsonType": "date"
+          },
+          "estado": {
+            "bsonType": "string",
+            "enum": [
+              "programado",
+              "enviado",
+              "rebotado",
+              "omitido"
+            ]
+          },
+          "monto_minor": {
+            "bsonType": [
+              "int",
+              "long"
+            ],
+            "minimum": 0
+          },
+          "moneda": {
+            "bsonType": "string",
+            "enum": [
+              "USD",
+              "MXN"
+            ]
+          },
+          "version_texto": {
+            "bsonType": "string",
+            "maxLength": 40
+          },
+          "mensaje_id": {
+            "bsonType": "string",
+            "maxLength": 128
+          },
+          "enviado_en": {
+            "bsonType": "date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Contrato de suscripción (espejo del proveedor). NO concede derechos por sí solo: derechos = f(estado) usa facturas pagadas (H-02)."
+  }
+}

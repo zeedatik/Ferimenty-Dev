@@ -1,0 +1,18 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000013"
+      },
+      "codigo": "K7M2Q9X4TB",
+      "dueno_tipo": "instalacion",
+      "dueno_id": "0123456789abcdef0123456789abcdef",
+      "activo": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

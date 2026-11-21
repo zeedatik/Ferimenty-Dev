@@ -1,0 +1,130 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "intento_id",
+      "cuenta_id",
+      "canal",
+      "proveedor",
+      "plan",
+      "moneda",
+      "oferta_id",
+      "importe_visible_minor",
+      "estado",
+      "idem_checkout",
+      "discrepancia_importe",
+      "creado_en",
+      "expira_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "intento_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "canal": {
+        "bsonType": "string",
+        "enum": [
+          "app",
+          "web"
+        ]
+      },
+      "proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "stripe",
+          "paypal"
+        ]
+      },
+      "plan": {
+        "bsonType": "string",
+        "enum": [
+          "mensual",
+          "anual"
+        ]
+      },
+      "moneda": {
+        "bsonType": "string",
+        "enum": [
+          "USD",
+          "MXN"
+        ]
+      },
+      "oferta_id": {
+        "bsonType": "string",
+        "maxLength": 40
+      },
+      "importe_visible_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "creado",
+          "en_navegador",
+          "pagado_pendiente_webhook",
+          "confirmado",
+          "cancelado",
+          "expirado",
+          "fallido"
+        ]
+      },
+      "idem_checkout": {
+        "bsonType": "string",
+        "maxLength": 255
+      },
+      "discrepancia_importe": {
+        "bsonType": "bool"
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "expira_en": {
+        "bsonType": "date"
+      },
+      "vinculo_id": {
+        "bsonType": "objectId"
+      },
+      "checkout_session_id": {
+        "bsonType": "string",
+        "pattern": "^cs_[A-Za-z0-9_]+$"
+      },
+      "importe_final_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "ultima_consulta_proveedor_en": {
+        "bsonType": "date"
+      },
+      "cerrado_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Intento de Checkout (§10.10). Un solo intento pagable por cuenta, sin importar el proveedor (H-01)."
+  }
+}

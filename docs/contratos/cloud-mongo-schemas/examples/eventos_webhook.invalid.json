@@ -1,0 +1,142 @@
+[
+  {
+    "caso": "falta el campo requerido 'proveedor'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000010"
+      },
+      "evento_id": "evt_1Abc",
+      "tipo": "charge.refunded",
+      "objeto_tipo": "charge",
+      "objeto_ref": "ch_Abc123",
+      "clave_economica": "stripe:charge:ch_Abc123:refunds",
+      "recibido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "estado": "pendiente",
+      "intentos": 0,
+      "siguiente_intento_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "origen": "webhook",
+      "payload_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "alerta_emitida": false,
+      "efectos": [],
+      "livemode": false,
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000010"
+      },
+      "proveedor": "stripe",
+      "evento_id": "evt_1Abc",
+      "tipo": "charge.refunded",
+      "objeto_tipo": "charge",
+      "objeto_ref": "ch_Abc123",
+      "clave_economica": "stripe:charge:ch_Abc123:refunds",
+      "recibido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "estado": "pendiente",
+      "intentos": 0,
+      "siguiente_intento_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "origen": "webhook",
+      "payload_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "alerta_emitida": false,
+      "efectos": [],
+      "livemode": false,
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'proveedor'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000010"
+      },
+      "proveedor": "valor_fuera_de_enum",
+      "evento_id": "evt_1Abc",
+      "tipo": "charge.refunded",
+      "objeto_tipo": "charge",
+      "objeto_ref": "ch_Abc123",
+      "clave_economica": "stripe:charge:ch_Abc123:refunds",
+      "recibido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "estado": "pendiente",
+      "intentos": 0,
+      "siguiente_intento_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "origen": "webhook",
+      "payload_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "alerta_emitida": false,
+      "efectos": [],
+      "livemode": false,
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'intentos' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000010"
+      },
+      "proveedor": "stripe",
+      "evento_id": "evt_1Abc",
+      "tipo": "charge.refunded",
+      "objeto_tipo": "charge",
+      "objeto_ref": "ch_Abc123",
+      "clave_economica": "stripe:charge:ch_Abc123:refunds",
+      "recibido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "estado": "pendiente",
+      "intentos": "texto",
+      "siguiente_intento_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "origen": "webhook",
+      "payload_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "alerta_emitida": false,
+      "efectos": [],
+      "livemode": false,
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'payload_hash'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000010"
+      },
+      "proveedor": "stripe",
+      "evento_id": "evt_1Abc",
+      "tipo": "charge.refunded",
+      "objeto_tipo": "charge",
+      "objeto_ref": "ch_Abc123",
+      "clave_economica": "stripe:charge:ch_Abc123:refunds",
+      "recibido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "estado": "pendiente",
+      "intentos": 0,
+      "siguiente_intento_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "origen": "webhook",
+      "payload_hash": "!!",
+      "alerta_emitida": false,
+      "efectos": [],
+      "livemode": false,
+      "v": 1
+    }
+  }
+]

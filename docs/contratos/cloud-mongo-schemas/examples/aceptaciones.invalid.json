@@ -1,0 +1,127 @@
+[
+  {
+    "caso": "falta el campo requerido 'sujeto_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "seq": 1,
+      "documento_codigo": "mayoria_edad",
+      "version": "2026-11-17.1",
+      "idioma": "es",
+      "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "modo": "aceptacion",
+      "accion": "instalacion",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "canal": "app_local",
+      "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "ctx": null,
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "seq": 1,
+      "documento_codigo": "mayoria_edad",
+      "version": "2026-11-17.1",
+      "idioma": "es",
+      "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "modo": "aceptacion",
+      "accion": "instalacion",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "canal": "app_local",
+      "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "ctx": null,
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'sujeto_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "sujeto_tipo": "valor_fuera_de_enum",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "seq": 1,
+      "documento_codigo": "mayoria_edad",
+      "version": "2026-11-17.1",
+      "idioma": "es",
+      "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "modo": "aceptacion",
+      "accion": "instalacion",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "canal": "app_local",
+      "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "ctx": null,
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'seq' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "seq": "texto",
+      "documento_codigo": "mayoria_edad",
+      "version": "2026-11-17.1",
+      "idioma": "es",
+      "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "modo": "aceptacion",
+      "accion": "instalacion",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "canal": "app_local",
+      "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "ctx": null,
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'sha256'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "seq": 1,
+      "documento_codigo": "mayoria_edad",
+      "version": "2026-11-17.1",
+      "idioma": "es",
+      "sha256": "!!",
+      "modo": "aceptacion",
+      "accion": "instalacion",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "canal": "app_local",
+      "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "ctx": null,
+      "v": 1
+    }
+  }
+]

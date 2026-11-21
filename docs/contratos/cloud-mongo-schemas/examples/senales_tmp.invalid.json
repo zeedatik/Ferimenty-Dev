@@ -1,0 +1,78 @@
+[
+  {
+    "caso": "falta el campo requerido 'clave'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000022"
+      },
+      "tipo": "login_ip",
+      "contador": 3,
+      "ventana_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "sal_id": "s-2026-11-20",
+      "purgar_en": {
+        "$date": "2026-11-21T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000022"
+      },
+      "clave": "login_ip:2026-11-20:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "tipo": "login_ip",
+      "contador": 3,
+      "ventana_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "sal_id": "s-2026-11-20",
+      "purgar_en": {
+        "$date": "2026-11-21T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000022"
+      },
+      "clave": "login_ip:2026-11-20:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "tipo": "valor_fuera_de_enum",
+      "contador": 3,
+      "ventana_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "sal_id": "s-2026-11-20",
+      "purgar_en": {
+        "$date": "2026-11-21T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'contador' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000022"
+      },
+      "clave": "login_ip:2026-11-20:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "tipo": "login_ip",
+      "contador": "texto",
+      "ventana_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "sal_id": "s-2026-11-20",
+      "purgar_en": {
+        "$date": "2026-11-21T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

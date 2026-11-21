@@ -1,0 +1,134 @@
+[
+  {
+    "caso": "falta el campo requerido 'install_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000002"
+      },
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "clave_cifrado_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "estado": "activa",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "build_id": "1.0.0+abc123",
+      "aceptacion_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "integridad_ultima": {
+        "mascara_v": 1,
+        "mascara": 0,
+        "observada_en": {
+          "$date": "2026-11-20T10:00:00Z"
+        },
+        "expira_en": {
+          "$date": "2027-02-18T10:00:00Z"
+        },
+        "origen": "cliente"
+      },
+      "cuenta_id": null,
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000002"
+      },
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "clave_cifrado_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "estado": "activa",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "build_id": "1.0.0+abc123",
+      "aceptacion_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "integridad_ultima": {
+        "mascara_v": 1,
+        "mascara": 0,
+        "observada_en": {
+          "$date": "2026-11-20T10:00:00Z"
+        },
+        "expira_en": {
+          "$date": "2027-02-18T10:00:00Z"
+        },
+        "origen": "cliente"
+      },
+      "cuenta_id": null,
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'estado'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000002"
+      },
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "clave_cifrado_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "estado": "valor_fuera_de_enum",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "build_id": "1.0.0+abc123",
+      "aceptacion_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "integridad_ultima": {
+        "mascara_v": 1,
+        "mascara": 0,
+        "observada_en": {
+          "$date": "2026-11-20T10:00:00Z"
+        },
+        "expira_en": {
+          "$date": "2027-02-18T10:00:00Z"
+        },
+        "origen": "cliente"
+      },
+      "cuenta_id": null,
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'install_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000002"
+      },
+      "install_id": "!!",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "clave_cifrado_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "estado": "activa",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "build_id": "1.0.0+abc123",
+      "aceptacion_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "integridad_ultima": {
+        "mascara_v": 1,
+        "mascara": 0,
+        "observada_en": {
+          "$date": "2026-11-20T10:00:00Z"
+        },
+        "expira_en": {
+          "$date": "2027-02-18T10:00:00Z"
+        },
+        "origen": "cliente"
+      },
+      "cuenta_id": null,
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,73 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "dia_utc",
+      "videos",
+      "regen",
+      "creditos_web_semi",
+      "actualizado_en",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "dia_utc": {
+        "bsonType": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "videos": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "regen": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "creditos_web_semi": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "actualizado_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Contador por día UTC; solo gratis y web (DD-12). Incremento condicional dentro de la transacción de emisión."
+  }
+}

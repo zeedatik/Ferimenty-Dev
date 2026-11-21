@@ -1,0 +1,23 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000008"
+      },
+      "rev_epoch": 8,
+      "publicado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "kid": "k-2026-11",
+      "entradas_n": 3,
+      "entradas_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "firma": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "min_version": "1.0.0",
+      "blocked_builds": [
+        "0.9.0+bad"
+      ],
+      "v": 1
+    }
+  }
+]

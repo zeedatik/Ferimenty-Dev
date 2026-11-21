@@ -1,0 +1,125 @@
+[
+  {
+    "caso": "falta el campo requerido 'cuenta_id'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000f"
+      },
+      "dispute_ref": "dp_Abc123",
+      "charge_ref": "ch_Abc123",
+      "estado": "abierta",
+      "motivo_proveedor": "fraudulent",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "abierta_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "efecto_aplicado": "suspendida",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000f"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "dispute_ref": "dp_Abc123",
+      "charge_ref": "ch_Abc123",
+      "estado": "abierta",
+      "motivo_proveedor": "fraudulent",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "abierta_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "efecto_aplicado": "suspendida",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'estado'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000f"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "dispute_ref": "dp_Abc123",
+      "charge_ref": "ch_Abc123",
+      "estado": "valor_fuera_de_enum",
+      "motivo_proveedor": "fraudulent",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "abierta_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "efecto_aplicado": "suspendida",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'monto_minor' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000f"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "dispute_ref": "dp_Abc123",
+      "charge_ref": "ch_Abc123",
+      "estado": "abierta",
+      "motivo_proveedor": "fraudulent",
+      "monto_minor": "texto",
+      "moneda": "USD",
+      "abierta_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "efecto_aplicado": "suspendida",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'dispute_ref'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000f"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "dispute_ref": "!!",
+      "charge_ref": "ch_Abc123",
+      "estado": "abierta",
+      "motivo_proveedor": "fraudulent",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "abierta_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "efecto_aplicado": "suspendida",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

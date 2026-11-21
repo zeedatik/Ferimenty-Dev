@@ -1,0 +1,218 @@
+[
+  {
+    "caso": "falta el campo requerido 'ticket_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "emitido",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "44444444444444444444444444444444",
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "emitido",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'sujeto_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "44444444444444444444444444444444",
+      "sujeto_tipo": "valor_fuera_de_enum",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "emitido",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'derecho_version' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "44444444444444444444444444444444",
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "emitido",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": "texto",
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'ticket_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "!!",
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "emitido",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1
+    }
+  },
+  {
+    "caso": "estado terminal sin cambio de enum",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "44444444444444444444444444444444",
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "activo",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1
+    }
+  }
+]

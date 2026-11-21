@@ -1,0 +1,97 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "cuenta_id",
+      "install_id",
+      "dispositivo_id",
+      "refresh_hash",
+      "familia_id",
+      "estado",
+      "creado_en",
+      "rotado_en",
+      "ultimo_uso_dia",
+      "expira_idle_en",
+      "expira_abs_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "install_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "dispositivo_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "refresh_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "familia_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "activo",
+          "revocado",
+          "reuso_detectado"
+        ]
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "rotado_en": {
+        "bsonType": "date"
+      },
+      "ultimo_uso_dia": {
+        "bsonType": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "expira_idle_en": {
+        "bsonType": "date"
+      },
+      "expira_abs_en": {
+        "bsonType": "date"
+      },
+      "revocado_en": {
+        "bsonType": "date"
+      },
+      "motivo_revocacion": {
+        "bsonType": "string",
+        "enum": [
+          "cierre_sesion",
+          "reuso_token",
+          "cambio_credenciales",
+          "dispositivos_web",
+          "reembolso",
+          "disputa",
+          "baja",
+          "codigo_replay",
+          "admin"
+        ]
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Vínculo cuenta<->instalación/dispositivo (§7.6). Solo el hash del token de actualización."
+  }
+}

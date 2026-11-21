@@ -1,0 +1,66 @@
+[
+  {
+    "caso": "falta el campo requerido 'codigo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000013"
+      },
+      "dueno_tipo": "instalacion",
+      "dueno_id": "0123456789abcdef0123456789abcdef",
+      "activo": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000013"
+      },
+      "codigo": "K7M2Q9X4TB",
+      "dueno_tipo": "instalacion",
+      "dueno_id": "0123456789abcdef0123456789abcdef",
+      "activo": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'dueno_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000013"
+      },
+      "codigo": "K7M2Q9X4TB",
+      "dueno_tipo": "valor_fuera_de_enum",
+      "dueno_id": "0123456789abcdef0123456789abcdef",
+      "activo": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'codigo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000013"
+      },
+      "codigo": "!!",
+      "dueno_tipo": "instalacion",
+      "dueno_id": "0123456789abcdef0123456789abcdef",
+      "activo": true,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,65 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "clave",
+      "tipo",
+      "contador",
+      "ventana_inicio",
+      "sal_id",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "clave": {
+        "bsonType": "string",
+        "maxLength": 160
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "login_ip",
+          "alta_instalacion",
+          "canje",
+          "registro",
+          "lista_registro",
+          "vinculacion",
+          "codigo_dispositivo",
+          "estado_suscripcion",
+          "cuenta_fallos",
+          "par_cuenta_ip"
+        ]
+      },
+      "contador": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "ventana_inicio": {
+        "bsonType": "date"
+      },
+      "sal_id": {
+        "bsonType": "string",
+        "maxLength": 24
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Contadores efímeros por HMAC de IP (DD-5) y límites de login que deben sobrevivir a un reinicio (H-09)."
+  }
+}

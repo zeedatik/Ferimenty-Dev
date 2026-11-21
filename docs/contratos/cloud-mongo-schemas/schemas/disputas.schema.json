@@ -1,0 +1,98 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "cuenta_id",
+      "dispute_ref",
+      "charge_ref",
+      "estado",
+      "motivo_proveedor",
+      "monto_minor",
+      "moneda",
+      "abierta_en",
+      "efecto_aplicado",
+      "sincronizado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "dispute_ref": {
+        "bsonType": "string",
+        "pattern": "^dp_[A-Za-z0-9]+$"
+      },
+      "charge_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "abierta",
+          "evidencia_enviada",
+          "ganada",
+          "perdida",
+          "retirada",
+          "advertencia"
+        ]
+      },
+      "motivo_proveedor": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "monto_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "moneda": {
+        "bsonType": "string",
+        "enum": [
+          "USD",
+          "MXN"
+        ]
+      },
+      "abierta_en": {
+        "bsonType": "date"
+      },
+      "efecto_aplicado": {
+        "bsonType": "string",
+        "enum": [
+          "ninguno",
+          "suspendida",
+          "restaurada",
+          "revocada"
+        ]
+      },
+      "sincronizado_en": {
+        "bsonType": "date"
+      },
+      "factura_id": {
+        "bsonType": "objectId"
+      },
+      "cerrada_en": {
+        "bsonType": "date"
+      },
+      "fuente_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Disputa/contracargo (H-02)."
+  }
+}

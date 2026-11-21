@@ -1,0 +1,26 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000016"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "tipo": "videos_extra",
+      "cantidad": 2,
+      "restante": 2,
+      "estado": "activa",
+      "caduca_en": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "origen_canje_id": {
+        "$oid": "000000000000000000000014"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,47 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "version": 12,
+      "plan_efectivo": "premium",
+      "esfuerzo_max": "high",
+      "premium_hasta_nominal": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "lease_hasta_max": {
+        "$date": "2026-12-23T10:00:00Z"
+      },
+      "fuentes": [
+        {
+          "tipo": "suscripcion_pagada",
+          "ref": "in_Abc123",
+          "desde": {
+            "$date": "2026-11-20T10:00:00Z"
+          },
+          "hasta": {
+            "$date": "2026-12-20T10:00:00Z"
+          },
+          "gracia_s": 259200,
+          "alcance": [
+            "online",
+            "offline"
+          ],
+          "estado": "activa"
+        }
+      ],
+      "bloqueos": [],
+      "videos_extra": 0,
+      "calculado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "entrada_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,107 @@
+[
+  {
+    "caso": "falta el campo requerido 'sujeto_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000b"
+      },
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dia_utc": "2026-11-20",
+      "videos": 1,
+      "regen": 0,
+      "creditos_web_semi": 0,
+      "actualizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-12-30T00:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000b"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dia_utc": "2026-11-20",
+      "videos": 1,
+      "regen": 0,
+      "creditos_web_semi": 0,
+      "actualizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-12-30T00:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'sujeto_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000b"
+      },
+      "sujeto_tipo": "valor_fuera_de_enum",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dia_utc": "2026-11-20",
+      "videos": 1,
+      "regen": 0,
+      "creditos_web_semi": 0,
+      "actualizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-12-30T00:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'videos' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000b"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dia_utc": "2026-11-20",
+      "videos": "texto",
+      "regen": 0,
+      "creditos_web_semi": 0,
+      "actualizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-12-30T00:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'dia_utc'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000b"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dia_utc": "!!",
+      "videos": 1,
+      "regen": 0,
+      "creditos_web_semi": 0,
+      "actualizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-12-30T00:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

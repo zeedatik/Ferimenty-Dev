@@ -1,0 +1,22 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000007"
+      },
+      "rev_epoch": 8,
+      "accion": "revocar",
+      "tipo": "did",
+      "valor": "11111111111111111111111111111111",
+      "motivo": "reembolso",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "v": 1
+    }
+  }
+]

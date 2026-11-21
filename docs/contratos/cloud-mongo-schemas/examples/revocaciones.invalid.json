@@ -1,0 +1,82 @@
+[
+  {
+    "caso": "falta el campo requerido 'rev_epoch'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000007"
+      },
+      "accion": "revocar",
+      "tipo": "did",
+      "valor": "11111111111111111111111111111111",
+      "motivo": "reembolso",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000007"
+      },
+      "rev_epoch": 8,
+      "accion": "revocar",
+      "tipo": "did",
+      "valor": "11111111111111111111111111111111",
+      "motivo": "reembolso",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'accion'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000007"
+      },
+      "rev_epoch": 8,
+      "accion": "valor_fuera_de_enum",
+      "tipo": "did",
+      "valor": "11111111111111111111111111111111",
+      "motivo": "reembolso",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'rev_epoch' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000007"
+      },
+      "rev_epoch": "texto",
+      "accion": "revocar",
+      "tipo": "did",
+      "valor": "11111111111111111111111111111111",
+      "motivo": "reembolso",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "v": 1
+    }
+  }
+]

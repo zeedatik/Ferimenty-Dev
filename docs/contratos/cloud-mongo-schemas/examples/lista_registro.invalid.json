@@ -1,0 +1,128 @@
+[
+  {
+    "caso": "falta el campo requerido 'correo'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001f"
+      },
+      "estado": "pendiente",
+      "token_confirmacion_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "consentimiento": {
+        "texto_version": "2026-11-20.1",
+        "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "en": {
+          "$date": "2026-11-20T10:00:00Z"
+        }
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-22T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001f"
+      },
+      "correo": "luz@example.com",
+      "estado": "pendiente",
+      "token_confirmacion_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "consentimiento": {
+        "texto_version": "2026-11-20.1",
+        "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "en": {
+          "$date": "2026-11-20T10:00:00Z"
+        }
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-22T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'estado'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001f"
+      },
+      "correo": "luz@example.com",
+      "estado": "valor_fuera_de_enum",
+      "token_confirmacion_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "consentimiento": {
+        "texto_version": "2026-11-20.1",
+        "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "en": {
+          "$date": "2026-11-20T10:00:00Z"
+        }
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-22T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'correo'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001f"
+      },
+      "correo": "!!",
+      "estado": "pendiente",
+      "token_confirmacion_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "consentimiento": {
+        "texto_version": "2026-11-20.1",
+        "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "en": {
+          "$date": "2026-11-20T10:00:00Z"
+        }
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-22T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "cupo_n fuera de 1..50",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001f"
+      },
+      "correo": "luz@example.com",
+      "estado": "pendiente",
+      "token_confirmacion_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "consentimiento": {
+        "texto_version": "2026-11-20.1",
+        "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "en": {
+          "$date": "2026-11-20T10:00:00Z"
+        }
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-22T10:00:00Z"
+      },
+      "v": 1,
+      "cupo_n": 51
+    }
+  }
+]

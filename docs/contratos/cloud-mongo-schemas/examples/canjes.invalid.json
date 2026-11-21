@@ -1,0 +1,65 @@
+[
+  {
+    "caso": "falta el campo requerido 'invitado_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000014"
+      },
+      "invitado_id": "0123456789abcdef0123456789abcdef",
+      "codigo": "K7M2Q9X4TB",
+      "dueno_tipo": "cuenta",
+      "dueno_id": "000000000000000000000002",
+      "tipo": "F",
+      "estado": "registrado",
+      "idem": "canje:0123456789abcdef0123456789abcdef:F",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "fusion": "ninguna",
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000014"
+      },
+      "invitado_tipo": "instalacion",
+      "invitado_id": "0123456789abcdef0123456789abcdef",
+      "codigo": "K7M2Q9X4TB",
+      "dueno_tipo": "cuenta",
+      "dueno_id": "000000000000000000000002",
+      "tipo": "F",
+      "estado": "registrado",
+      "idem": "canje:0123456789abcdef0123456789abcdef:F",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "fusion": "ninguna",
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'invitado_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000014"
+      },
+      "invitado_tipo": "valor_fuera_de_enum",
+      "invitado_id": "0123456789abcdef0123456789abcdef",
+      "codigo": "K7M2Q9X4TB",
+      "dueno_tipo": "cuenta",
+      "dueno_id": "000000000000000000000002",
+      "tipo": "F",
+      "estado": "registrado",
+      "idem": "canje:0123456789abcdef0123456789abcdef:F",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "fusion": "ninguna",
+      "v": 1
+    }
+  }
+]

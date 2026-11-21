@@ -1,0 +1,180 @@
+[
+  {
+    "caso": "falta el campo requerido 'cuenta_id'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "proveedor": "stripe",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "stripe_subscription_id": "sub_Abc123",
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "stripe",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "stripe_subscription_id": "sub_Abc123",
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'proveedor'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "valor_fuera_de_enum",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "stripe_subscription_id": "sub_Abc123",
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'version_objeto' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "stripe",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": "texto",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "stripe_subscription_id": "sub_Abc123",
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'stripe_customer_id'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "stripe",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "!!",
+      "stripe_subscription_id": "sub_Abc123",
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "stripe",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "stripe_customer_id": "cus_Abc123",
+      "stripe_subscription_id": "sub_Abc123",
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

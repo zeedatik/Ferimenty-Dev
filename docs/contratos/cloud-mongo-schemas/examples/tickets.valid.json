@@ -1,0 +1,81 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "44444444444444444444444444444444",
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "emitido",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1
+    }
+  },
+  {
+    "caso": "ticket activado con cierre_hasta",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "ticket_id": "44444444444444444444444444444444",
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "tipo": "video",
+      "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "esfuerzo": "medium",
+      "modo": "local",
+      "build_id": "1.0.0+abc123",
+      "estado": "activado",
+      "operacion_emitir_id": "6f1c2d3e-0000-4000-8000-000000000001",
+      "emitido_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp_activacion": {
+        "$date": "2026-11-20T10:15:00Z"
+      },
+      "ledger_asiento_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "derecho_version": 1,
+      "v": 1,
+      "activado_en": {
+        "$date": "2026-11-20T10:05:00Z"
+      },
+      "cierre_hasta": {
+        "$date": "2026-11-20T22:05:00Z"
+      },
+      "operacion_activar_id": "6f1c2d3e-0000-4000-8000-000000000002"
+    }
+  }
+]

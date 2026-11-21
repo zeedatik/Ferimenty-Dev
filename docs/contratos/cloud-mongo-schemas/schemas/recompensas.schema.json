@@ -1,0 +1,97 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "tipo",
+      "cantidad",
+      "estado",
+      "caduca_en",
+      "origen_canje_id",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "pase_dia",
+          "dias_premium",
+          "videos_extra"
+        ]
+      },
+      "cantidad": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente",
+          "activa",
+          "usada",
+          "caducada",
+          "migrada",
+          "revocada"
+        ]
+      },
+      "caduca_en": {
+        "bsonType": "date"
+      },
+      "origen_canje_id": {
+        "bsonType": "objectId"
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "restante": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "dia_activacion_utc": {
+        "bsonType": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "migrada_de_id": {
+        "bsonType": "objectId"
+      },
+      "migracion_vinculo_id": {
+        "bsonType": "objectId"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Pases, días premium y videos extra (DD-4). La migración instalación->cuenta es de una sola vez (H-07)."
+  }
+}

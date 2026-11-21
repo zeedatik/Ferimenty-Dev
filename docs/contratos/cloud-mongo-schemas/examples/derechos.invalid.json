@@ -1,0 +1,225 @@
+[
+  {
+    "caso": "falta el campo requerido 'cuenta_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "version": 12,
+      "plan_efectivo": "premium",
+      "esfuerzo_max": "high",
+      "premium_hasta_nominal": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "lease_hasta_max": {
+        "$date": "2026-12-23T10:00:00Z"
+      },
+      "fuentes": [
+        {
+          "tipo": "suscripcion_pagada",
+          "ref": "in_Abc123",
+          "desde": {
+            "$date": "2026-11-20T10:00:00Z"
+          },
+          "hasta": {
+            "$date": "2026-12-20T10:00:00Z"
+          },
+          "gracia_s": 259200,
+          "alcance": [
+            "online",
+            "offline"
+          ],
+          "estado": "activa"
+        }
+      ],
+      "bloqueos": [],
+      "videos_extra": 0,
+      "calculado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "entrada_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "version": 12,
+      "plan_efectivo": "premium",
+      "esfuerzo_max": "high",
+      "premium_hasta_nominal": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "lease_hasta_max": {
+        "$date": "2026-12-23T10:00:00Z"
+      },
+      "fuentes": [
+        {
+          "tipo": "suscripcion_pagada",
+          "ref": "in_Abc123",
+          "desde": {
+            "$date": "2026-11-20T10:00:00Z"
+          },
+          "hasta": {
+            "$date": "2026-12-20T10:00:00Z"
+          },
+          "gracia_s": 259200,
+          "alcance": [
+            "online",
+            "offline"
+          ],
+          "estado": "activa"
+        }
+      ],
+      "bloqueos": [],
+      "videos_extra": 0,
+      "calculado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "entrada_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'plan_efectivo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "version": 12,
+      "plan_efectivo": "valor_fuera_de_enum",
+      "esfuerzo_max": "high",
+      "premium_hasta_nominal": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "lease_hasta_max": {
+        "$date": "2026-12-23T10:00:00Z"
+      },
+      "fuentes": [
+        {
+          "tipo": "suscripcion_pagada",
+          "ref": "in_Abc123",
+          "desde": {
+            "$date": "2026-11-20T10:00:00Z"
+          },
+          "hasta": {
+            "$date": "2026-12-20T10:00:00Z"
+          },
+          "gracia_s": 259200,
+          "alcance": [
+            "online",
+            "offline"
+          ],
+          "estado": "activa"
+        }
+      ],
+      "bloqueos": [],
+      "videos_extra": 0,
+      "calculado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "entrada_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'version' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "version": "texto",
+      "plan_efectivo": "premium",
+      "esfuerzo_max": "high",
+      "premium_hasta_nominal": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "lease_hasta_max": {
+        "$date": "2026-12-23T10:00:00Z"
+      },
+      "fuentes": [
+        {
+          "tipo": "suscripcion_pagada",
+          "ref": "in_Abc123",
+          "desde": {
+            "$date": "2026-11-20T10:00:00Z"
+          },
+          "hasta": {
+            "$date": "2026-12-20T10:00:00Z"
+          },
+          "gracia_s": 259200,
+          "alcance": [
+            "online",
+            "offline"
+          ],
+          "estado": "activa"
+        }
+      ],
+      "bloqueos": [],
+      "videos_extra": 0,
+      "calculado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "entrada_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'entrada_hash'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "version": 12,
+      "plan_efectivo": "premium",
+      "esfuerzo_max": "high",
+      "premium_hasta_nominal": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "lease_hasta_max": {
+        "$date": "2026-12-23T10:00:00Z"
+      },
+      "fuentes": [
+        {
+          "tipo": "suscripcion_pagada",
+          "ref": "in_Abc123",
+          "desde": {
+            "$date": "2026-11-20T10:00:00Z"
+          },
+          "hasta": {
+            "$date": "2026-12-20T10:00:00Z"
+          },
+          "gracia_s": 259200,
+          "alcance": [
+            "online",
+            "offline"
+          ],
+          "estado": "activa"
+        }
+      ],
+      "bloqueos": [],
+      "videos_extra": 0,
+      "calculado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "entrada_hash": "!!",
+      "v": 1
+    }
+  }
+]

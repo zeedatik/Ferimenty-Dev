@@ -1,0 +1,81 @@
+[
+  {
+    "caso": "falta el campo requerido 'motivo_codigo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000020"
+      },
+      "hmac_correo": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000020"
+      },
+      "hmac_correo": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "motivo_codigo": "licencia_compartida",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'hmac_correo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000020"
+      },
+      "hmac_correo": "!!",
+      "motivo_codigo": "licencia_compartida",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "sin ningún HMAC (anyOf)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000020"
+      },
+      "motivo_codigo": "licencia_compartida",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,56 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "codigo",
+      "dueno_tipo",
+      "dueno_id",
+      "activo",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "codigo": {
+        "bsonType": "string",
+        "pattern": "^[0-9A-HJKMNP-TV-Z]{10}$"
+      },
+      "dueno_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "dueno_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "activo": {
+        "bsonType": "bool"
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "redirige_a": {
+        "bsonType": "string",
+        "pattern": "^[0-9A-HJKMNP-TV-Z]{10}$"
+      },
+      "retirado_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Un código activo por sujeto (cuenta o instalación). Al vincular, el de la instalación se retira y redirige (H-07)."
+  }
+}

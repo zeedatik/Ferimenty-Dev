@@ -1,0 +1,72 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "motivo_codigo",
+      "creado_en",
+      "expira_en",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "motivo_codigo": {
+        "bsonType": "string",
+        "maxLength": 40
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "expira_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "hmac_correo": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "hmac_install_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "hmac_huella_pago": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "baja_id": {
+        "bsonType": "objectId"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "HMAC de identificadores de baja por abuso; sin IP (§10.9). Al menos un HMAC (anyOf).",
+    "anyOf": [
+      {
+        "required": [
+          "hmac_correo"
+        ]
+      },
+      {
+        "required": [
+          "hmac_install_id"
+        ]
+      },
+      {
+        "required": [
+          "hmac_huella_pago"
+        ]
+      }
+    ]
+  }
+}
