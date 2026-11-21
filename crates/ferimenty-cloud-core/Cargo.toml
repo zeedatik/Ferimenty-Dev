@@ -1,0 +1,24 @@
+[package]
+name = "ferimenty-cloud-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Ferimenty Cloud fase 1: dominio, puertos y casos de uso (cuentas, enlace de la app, licencias, tickets). Sin IO propio: todo lo externo entra por puertos."
+
+[lints]
+workspace = true
+
+[dependencies]
+ferimenty-licensing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+hmac.workspace = true
+argon2.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
