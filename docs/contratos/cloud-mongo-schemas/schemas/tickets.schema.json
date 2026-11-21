@@ -111,11 +111,13 @@
           "tipo": {
             "bsonType": "string",
             "enum": [
-              "cuota_dia",
-              "bono",
-              "creditos",
-              "premium_sin_cuota"
-            ]
+              "dia",
+              "extra",
+              "regen",
+              "credito",
+              "libre"
+            ],
+            "description": "Nombres de reserva.fuente de FTK1 (crate ferimenty-licensing): dia, extra, regen, credito, libre. cantidad_original: videos o regeneraciones (1), o semicreditos en credito (2/3/4); libre = 0."
           },
           "ref": {
             "bsonType": "string",
@@ -144,7 +146,8 @@
       },
       "padre_ticket_id": {
         "bsonType": "string",
-        "pattern": "^[0-9a-f]{32}$"
+        "pattern": "^[0-9a-f]{32}$",
+        "description": "= FTK1.parent_tid"
       },
       "operacion_activar_id": {
         "bsonType": "string",
@@ -206,6 +209,19 @@
           "long"
         ],
         "minimum": 1
+      },
+      "nonce": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32,128}$",
+        "description": "FTK1.nonce (aleatorio del cliente)"
+      },
+      "idx_ledger": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "description": "FTK1.idx_ledger"
       }
     },
     "additionalProperties": false,

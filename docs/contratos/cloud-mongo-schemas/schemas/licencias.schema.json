@@ -13,7 +13,7 @@
       "iat",
       "exp",
       "fuente_hasta",
-      "gracia_s",
+      "gracia_dias",
       "bundle_min",
       "bundle_max",
       "rev_epoch",
@@ -43,18 +43,20 @@
       },
       "dispositivo_id": {
         "bsonType": "string",
-        "pattern": "^[0-9a-f]{32}$"
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "did = SHA-256 (hex, 64) de la clave publica Ed25519 del dispositivo (FTK1.did, FRL1.cnf)"
       },
       "kid": {
         "bsonType": "string",
-        "maxLength": 32
+        "maxLength": 64
       },
       "tipo": {
         "bsonType": "string",
         "enum": [
           "corto",
           "lease"
-        ]
+        ],
+        "description": "Proyeccion del servidor, no es un claim de FRL1: lease si FRL1.lease.fuente = suscripcion; corto en gratis y en pase/referido"
       },
       "alcance": {
         "bsonType": "array",
@@ -67,7 +69,8 @@
           ]
         },
         "minItems": 1,
-        "uniqueItems": true
+        "uniqueItems": true,
+        "description": "Proyeccion del servidor, no es un claim: p1_online siempre; premium_ui si plan premium; generar_offline si FRL1.lease.generacion_offline"
       },
       "iat": {
         "bsonType": "date"
@@ -79,15 +82,8 @@
         "bsonType": [
           "date",
           "null"
-        ]
-      },
-      "gracia_s": {
-        "bsonType": [
-          "int",
-          "long"
         ],
-        "minimum": 0,
-        "maximum": 259200
+        "description": "FRL1.lease.fuente_hasta (fin del periodo SIN gracia)"
       },
       "bundle_min": {
         "bsonType": [
@@ -115,7 +111,8 @@
           "int",
           "long"
         ],
-        "minimum": 0
+        "minimum": 0,
+        "description": "Solo servidor (auditoria): version de derechos con la que se emitio; no viaja en FRL1"
       },
       "estado": {
         "bsonType": "string",
@@ -129,10 +126,6 @@
       "creado_en": {
         "bsonType": "date"
       },
-      "llave_lease_hash": {
-        "bsonType": "string",
-        "pattern": "^[0-9a-f]{64}$"
-      },
       "revocada_en": {
         "bsonType": "date"
       },
@@ -145,9 +138,23 @@
           "long"
         ],
         "minimum": 1
+      },
+      "gracia_dias": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 3,
+        "description": "FRL1.lease.gracia_dias: gracia unica (0..3 dias)"
+      },
+      "llave_sellada_sha256": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "FRL1.lease.llave_sellada_sha256"
       }
     },
     "additionalProperties": false,
-    "description": "Registro de FRL1 emitidas (formato de bytes: crate de C1b). Claims contractuales de H-05."
+    "description": "Registro de FRL1 emitidas. Bytes y claims: docs/contratos/LICENCIAS-FORMATOS.md (crate ferimenty-licensing); tabla de correspondencia en CLOUD-C1 §4.4"
   }
 }

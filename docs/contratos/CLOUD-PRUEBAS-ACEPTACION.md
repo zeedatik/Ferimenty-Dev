@@ -89,7 +89,7 @@ Criterio de salida común: cada caso pasa de forma repetible 20 veces seguidas; 
 | CT-LS-4 | Lease con `premium_hasta_nominal` en 10 d y `exp` en 6 d | Se evalúa el banner | Aparece a los 2 d antes de `exp` (4 d antes del menor) |
 | CT-LS-5 | Lease vigente | Reinicio del equipo sin red | Sigue autorizando offline dentro de `exp`; sin red no hay renovación |
 | CT-LS-6 | Licencia revocada en el servidor; fecha aún vigente | Primera reconexión | `403 licencia_revocada` firmado; el cliente borra la autorización local y rechaza `rev_epoch` menor |
-| CT-LS-7 | Solo pase de día o días de referido | Se pide licencia | `tipo = corto`, `alcance` sin `generar_offline`, `exp <= hasta` |
+| CT-LS-7 | Solo pase de día o días de referido | Se pide licencia | `lease.fuente ≠ suscripcion`, `generacion_offline = false`, `exp <= iat + 48 h` (proyección: `tipo = corto`, `alcance` sin `generar_offline`) |
 | CT-LS-8 | Vectores de C1b | Se altera método, destino, cuerpo, operación o vigencia | Cada alteración invalida la prueba de posesión; mensajes de una clave no valen para la otra |
 | CT-LS-9 | Anual pagado | Se emite lease | `exp <= iat + 35 d` |
 
@@ -194,7 +194,7 @@ Criterio de salida común: cada caso pasa de forma repetible 20 veces seguidas; 
 | ID | Given | When | Then |
 |---|---|---|---|
 | CT-IN-1 | Servicio arrancado de forma integrada (X1+X8+X2+C6) | Alta → licencia → vinculación → pago de prueba → ticket → activación → cierre | El recorrido completo funciona; pago, reembolso y canje se prueban por separado |
-| CT-IN-2 | OpenAPI | Se recorren las 57 operaciones | Todas tienen `x-owner`, `x-rate-limit` y respuestas de error `problem+json` |
+| CT-IN-2 | OpenAPI | Se recorren las 58 operaciones | Todas tienen `x-owner`, `x-rate-limit` y respuestas de error `problem+json` |
 | CT-IN-3 | Sin firma de código (DD-14) | Se abre un Checkout de prueba | El cobro no consulta ningún estado de firma; la integridad se evalúa por `build_id`, SHA-256 y minisign |
 
 ## Créditos web (H-18)

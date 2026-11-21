@@ -9,13 +9,15 @@ Marcas: **[VERIFICADO fuente, fecha]** lectura de página oficial ese día; **[E
 | Entregable | Archivo |
 |---|---|
 | Este contrato (actores, confianza, reglas, resolución de H-01..H-19) | `docs/contratos/CLOUD-C1.md` |
-| API (OpenAPI 3.1, 57 operaciones; validada con `@redocly/cli lint`) | [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml) |
+| API (OpenAPI 3.1, 58 operaciones; validada con `@redocly/cli lint`) | [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml) |
 | 29 `$jsonSchema`, índices, TTL y ejemplos válidos/inválidos | [`cloud-mongo-schemas/`](cloud-mongo-schemas/) (`python3 -I check_schemas.py`) |
 | Máquinas de estado con Mermaid y tablas | [`cloud-state-machines.md`](cloud-state-machines.md) |
+| Formatos y criptografía de licencias (crate `ferimenty-licensing`, vectores) | [`LICENCIAS-FORMATOS.md`](LICENCIAS-FORMATOS.md) |
+| Reconciliación con el código y trabajo diferido | [`CLOUD-C1-PENDIENTES.md`](CLOUD-C1-PENDIENTES.md) |
 | Casos Given/When/Then y trazabilidad hallazgo → prueba | [`CLOUD-PRUEBAS-ACEPTACION.md`](CLOUD-PRUEBAS-ACEPTACION.md) |
 | Cambios que exige en docs 05/18/19/21/22 | [`CLOUD-C1-CAMBIOS-REQUERIDOS.md`](CLOUD-C1-CAMBIOS-REQUERIDOS.md) |
 
-**Frontera con C1b.** Los bytes de `FRL1` (licencia), `FTK1` (ticket), la firma de peticiones y sus vectores los define el crate `crates/ferimenty-licensing` (C1b). Este contrato **no los redefine**: fija qué *claims y campos* deben existir, sus reglas de vigencia y qué cubre cada prueba de posesión. Si el código de C1b difiere en un nombre o en el orden de un bit, **prevalece el código** y se corrige este texto. La API los transporta como cadenas opacas (`frl1`, `ftk1`).
+**Frontera con C1b.** Los bytes de `FRL1` (licencia), `FTK1` (ticket), la firma de peticiones y sus vectores los define el crate `crates/ferimenty-licensing` (C1b). Este contrato **no los redefine**: fija qué *claims y campos* deben existir, sus reglas de vigencia y qué cubre cada prueba de posesión. Si el código de C1b difiere en un nombre o en el orden de un bit, **prevalece el código** y se corrige este texto (reconciliación hecha en la integración de C1a+C1b: ver §4.4 y [`CLOUD-C1-PENDIENTES.md`](CLOUD-C1-PENDIENTES.md)). La API los transporta como cadenas opacas con la forma `MAGIC.kid.carga.firma` (`frl1`, `ftk1`, `fta1`, `frv1`, `fks1`; las respuestas incluyen ejemplos generados de `crates/ferimenty-licensing/tests/vectors/`). Formatos: [`LICENCIAS-FORMATOS.md`](LICENCIAS-FORMATOS.md).
 
 **No alcance.** No hay código Rust de producción. Quedan fuera de C1a: `llaves_servicio` y `bundles_activos` (custodia y rotación: C1b/X3), `credenciales`/`sesiones`/`tokens_verificacion` (ya en 05), H-10 (portabilidad, X6) y H-20/H-21 (índice y línea base: se tratan en CAMBIOS).
 
@@ -102,10 +104,10 @@ Las filas marcadas son *propuestas*: el contrato queda congelable con ellas, per
 - Idempotencia con proveedores: clave determinista `<objeto>:<id>:<efecto>` como `Idempotency-Key` de Stripe. Stripe conserva las claves al menos 24 h y rechaza una clave reutilizada con otros parámetros [VERIFICADO docs.stripe.com/api/idempotent_requests, 2026-11-20]; por eso una reconciliación posterior a 24 h se apoya además en la clave natural (`refund_ref`, `dispute_ref`) y no solo en la clave de idempotencia.
 
 ### 3.3 Prueba de posesión (lo que debe cubrir la firma; H-05)
-Cada petición firmada con la clave Ed25519 del dispositivo cubre, como mínimo y en orden canónico fijado por C1b: **método, host+ruta+query, SHA-256 del cuerpo en bruto, `Ferimenty-Operation`, `Ferimenty-Timestamp`, vigencia (≤ 2 min respecto de `hora_servidor`), `did` y `kid` del contexto**. Un mensaje firmado para otro método, destino, cuerpo u operación no valida (vectores en C1b; casos `CT-LS-8`). El dispositivo tiene **dos claves**: Ed25519 (firma/posesión) y X25519 (sellado de llaves); `instalaciones` y `licencias` guardan sus hashes. Las respuestas de la app van firmadas por el servicio (`Ferimenty-Response-Signature`) e incluyen `hora_servidor`.
+Cada petición lleva en `Ferimenty-Signature` un token **FPP1** (crate C1b, `possession.rs`) firmado con la clave Ed25519 del dispositivo. Su carga canónica liga **`method`, `dest` (host en minúsculas + ruta + query, sin esquema), `body_sha256` (cuerpo en bruto), `op_id` (= `Ferimenty-Operation`), `did`, `kid` (`dev-` + 16 primeros hex del `did`), `iat` y `exp`**; ventana `exp − iat ≤ 240 s` y tolerancia de 120 s hacia el futuro en `iat` (sustituye el «≤ 2 min» provisional; `Ferimenty-Timestamp` pasa a ser informativo). El servidor reconstruye método, destino, cuerpo y operación de la petición real y los compara con la prueba. Un mensaje firmado para otro método, destino, cuerpo u operación no valida (vectores `tickets.json › possession`; casos `CT-LS-8`). El dispositivo tiene **dos claves**: Ed25519 (firma/posesión) y X25519 (sellado de llaves); `instalaciones` y `licencias` guardan sus hashes. Las respuestas de la app van firmadas por el servicio (`Ferimenty-Response-Signature`) e incluyen `hora_servidor`.
 
 ### 3.4 Errores uniformes
-`application/problem+json` con `type` (`https://ferimenty.<dominio>/errores/<code>`), `title`, `status`, `code` estable, `detail` fijo y `request_id`. Códigos: `validacion`, `no_autenticado`, `firma_invalida`, `posesion_invalida`, `replay`, `operacion_distinta`, `clave_discordante`, `instalacion_eliminada`, `limite_altas`, `limite_tasa`, `aceptaciones_faltantes`, `cuota_diaria_agotada`, `esfuerzo_no_permitido`, `creditos_agotados`, `ticket_ya_activado`, `ticket_expirado`, `ticket_estado_invalido`, `licencia_revocada`, `dispositivos_maximos`, `intento_en_curso`, `suscripcion_activa`, `disputa_abierta`, `cupo_lleno`, `codigo_invalido`, `fase_w_no_habilitada`, `mantenimiento`. `429` + `Retry-After` solo por límites de red (H-09).
+`application/problem+json` con `type` (`https://ferimenty.<dominio>/errores/<code>`), `title`, `status`, `code` estable, `detail` fijo y `request_id`. Códigos: `validacion`, `no_autenticado`, `firma_invalida`, `posesion_invalida`, `replay`, `operacion_distinta`, `clave_discordante`, `instalacion_eliminada`, `limite_altas`, `limite_tasa`, `aceptaciones_faltantes`, `cuota_diaria_agotada`, `esfuerzo_no_permitido`, `creditos_agotados`, `ticket_ya_activado`, `ticket_expirado`, `ticket_estado_invalido`, `licencia_revocada`, `dispositivos_maximos`, `intento_en_curso`, `suscripcion_activa`, `disputa_abierta`, `cupo_lleno`, `codigo_invalido`, `fase_w_no_habilitada`, `mantenimiento`, `version_obsoleta` (HTTP 426: `min_version` de la licencia o de FRV1, o `build_id` bloqueado; equivale al estado `VersionTooOld` del cliente), `429` + `Retry-After` solo por límites de red (H-09).
 
 ### 3.5 Límites de tasa
 Cada operación del OpenAPI lleva `x-rate-limit` con los valores de 18 §10.2 (iniciales, calibrables). `red` = por HMAC de IP (puede dar 429). `sujeto` = por cuenta/instalación/dispositivo. Los límites que protejan la existencia de cuentas **no** cambian la respuesta (§6, H-09). Los contadores viven en `senales_tmp` (sobreviven a un reinicio).
@@ -143,16 +145,40 @@ fuente   = { tipo: suscripcion_pagada|dias_referido|pase_dia|ajuste_admin, ref, 
 - **Apelación de baja que prospera:** se borra la baja (24 meses) y se restablece por la misma vía.
 
 ### 4.4 Lease y vigencia (H-05)
-- `fuente_hasta` = mayor `hasta` entre fuentes con `alcance ∋ offline` (solo `suscripcion_pagada`).
-- **`exp = min(fuente_hasta + gracia_s, iat + 35 d)`** con `gracia_s = 3 d` aplicada una sola vez (la mora no suma otros 3 días). Cuentas con baja nivel 1, disputa o banderas repetidas: `exp ≤ iat + 7 d` [PD-5]. Nunca `exp > periodo_fin + 3 d`.
-- Fuentes promocionales: licencia `corto` con `alcance = [p1_online, premium_ui]` y `exp = min(hasta, iat + 48 h)`; **sin generación offline** [PD-6 respondiendo la pregunta nueva 1 de doc 20].
-- Banner: 4 días antes del **menor** entre `premium_hasta_nominal` y `exp`.
-- Un `403 licencia_revocada` firmado obliga al cliente a **borrar la autorización local** aunque `exp` siga vigente; el cliente también rechaza cualquier licencia con `rev_epoch` menor al mayor visto (H-05).
-- Claims contractuales de `FRL1` (nombres y semántica; bytes en C1b): `ver, iss, sub, sub_tipo, jti, kid, cnf_firma, cnf_cifrado, plan, esfuerzo_max, tipo (corto|lease), alcance[], premium_hasta_nominal, fuente_hasta, gracia_s, iat, exp, bundle_min, bundle_max, llave_lease_hash, rev_epoch, min_version, derechos_version, zona (solo presentación), tope_dia/regen_por_video (nulos en premium)`. `FTK1`: `tid, sub, sub_tipo, did, tipo, esfuerzo, modo, proyecto_ref, emitido, exp (= exp_activacion), nonce, idx_ledger`; el plazo de cierre **no** va en `FTK1` sino, firmado, en la respuesta de activación.
+- `fuente_hasta` = mayor `hasta` entre fuentes con `alcance ∋ offline` (solo `suscripcion_pagada`); en FRL1 viaja como `lease.fuente_hasta` (fin del periodo **sin** gracia).
+- **`exp = min(lease.fuente_hasta + gracia_dias·86400, iat + 35 d)`** con `gracia_dias = 3` aplicada una sola vez (la mora no suma otros 3 días). Cuentas con baja nivel 1, disputa o banderas repetidas: `lease.adaptable = true` y `exp ≤ iat + 7 d` [PD-5]. Nunca `exp > periodo_fin + 3 d`. El crate rechaza al firmar y al verificar cualquier `exp` que exceda esa fórmula, y gratis usa `exp ≤ iat + 48 h`.
+- Fuentes promocionales (`pase`, `referido`): `lease.fuente` distinta de `suscripcion`, `gracia_dias = 0`, `generacion_offline = false` y **`exp ≤ iat + 48 h`** (regla añadida al crate en la integración, con pruebas) [PD-6 respondiendo la pregunta nueva 1 de doc 20].
+- Banner: 4 días antes del **menor** entre `premium_hasta` y `exp`.
+- Un `403 licencia_revocada` firmado obliga al cliente a **borrar la autorización local** aunque `exp` siga vigente; el cliente también rechaza cualquier licencia con `rev_epoch` menor al mayor visto (H-05) y queda en `RevocationListStale` si su lista local es más vieja que el `rev_epoch` que exige la licencia (no falla abierto).
+- **Claims de `FRL1` (fuente de verdad: `LICENCIAS-FORMATOS.md §2.1` y `license.rs`)**: `ver, iss, kid, sub, sub_tipo, jti, cnf, plan, esfuerzo_max, premium_hasta, tope_dia, regen_por_video, zona, iat, exp, bundle_min, rev_epoch, min_version, lease` (+ `crit` opcional); `lease = {fuente, fuente_hasta, gracia_dias, generacion_offline, adaptable, bundle_max, llave_sellada_sha256, cnf_cifrado}` o `null` en gratis. `FTK1`: `ver, iss, kid, tid, sub, sub_tipo, did, tipo, esfuerzo, modo, proyecto_ref, parent_tid, nonce, idx_ledger, emitido, activar_hasta, min_version, rev_epoch, reserva{fuente, periodo, cantidad, grant_id}`. El plazo de cierre **no** va en `FTK1` sino, firmado, en el recibo `FTA1.cerrar_hasta` (`ActivarRespuesta.fta1`). `FRV1`: `rev_epoch, iat, jtis, dids, kids, blocked_builds, min_version`. `FKS1`: `serial, iat, keys[{kid, pk, status, verify_until}]` firmado por la raíz.
+
+**Correspondencia contrato anterior → código (la columna derecha manda).** Los campos de Mongo y de la API que no son claims se conservan como lectura del servidor.
+
+| Nombre previo en este contrato | Nombre en el código / FRL1·FTK1 | Nota |
+|---|---|---|
+| `cnf_firma`, `dispositivo_id` | `cnf` (= `did`, SHA-256 hex **64** de la clave Ed25519) | `dispositivo_id` en Mongo/API pasa de 32 a 64 hex |
+| `cnf_cifrado` | `lease.cnf_cifrado` | huella de la clave X25519 |
+| `premium_hasta_nominal` | `premium_hasta` | en `derechos` (Mongo) se conserva `premium_hasta_nominal` como nombre interno de la función `f` |
+| `fuente_hasta`, `bundle_max` | `lease.fuente_hasta`, `lease.bundle_max` | dentro de `lease` |
+| `gracia_s` (segundos) | `lease.gracia_dias` (0..3) | `licencias.gracia_dias`; `derechos.fuentes[].gracia_s` sigue en segundos (interno de `f`) |
+| `llave_lease_hash` | `lease.llave_sellada_sha256` | |
+| `tipo (corto\|lease)`, `alcance[]` | **no son claims** | proyección del servidor: `tipo = lease` si `lease.fuente = suscripcion`; `alcance` = `p1_online` + `premium_ui` (premium) + `generar_offline` si `lease.generacion_offline` |
+| `derechos_version` | **no viaja en FRL1** | solo columna de auditoría en `licencias` |
+| `FTK1.exp`, `exp_activacion` | `FTK1.activar_hasta` | Mongo/API conservan `exp_activacion`; igual valor |
+| `cierre_hasta` | `FTA1.cerrar_hasta` | Mongo/API conservan `cierre_hasta` |
+| `fuente.tipo`: `cuota_dia`/`bono`/`creditos`/`premium_sin_cuota` | `reserva.fuente`: `dia`/`extra`/`credito`/`libre` y **`regen`** (nuevo) | `cantidad_original` en `credito` son semicréditos |
+| `ListaRevocacion.entradas[]`+`firma` | `FRV1` (`jtis`, `dids`, `kids`, `blocked_builds`) en `frv1` | la lista firmada es el estado vigente; no hay `levantar` |
+| `padre_ticket_id` | `FTK1.parent_tid` | y `nonce`/`idx_ledger` se guardan en `tickets` |
+| `exp_activacion` ≤ 6 h | `MAX_ACTIVATE_WINDOW_SECS = 6 h`; valor operativo `ACTIVATE_WINDOW_SECS = 15 min` | CA-4 provisional |
+
+### 4.5 Estados de evaluación y códigos
+Estados del cliente (`LicenseState`, orden de evaluación: revocación → reloj → versión → lista obsoleta → tiempo): `Valid`, `ExpiringSoon{days_left}`, `InGrace`, `Expired`, `Revoked`, `ClockTampered`, `UnknownKey`, `BadSignature`, `VersionTooOld`, `RevocationListStale`. Correspondencia con la nube: `Revoked` ↔ `403 licencia_revocada` o entrada en FRV1; `VersionTooOld` ↔ `426 version_obsoleta`; `UnknownKey` ↔ el cliente descarga `GET /v1/claves` (FKS1) y reintenta; `RevocationListStale` ↔ el cliente descarga `GET /v1/revocaciones/lista` (FRV1); `ClockTampered` y `BadSignature` no tienen código de servidor (se detectan en el cliente; el servidor solo ve `posesion_invalida`/`firma_invalida` en peticiones). Errores de verificación del crate (`VerifyError`): `Malformed`, `UnsupportedVersion`, `UnknownCriticalField`, `NonCanonical`, `UnknownKey`, `KeyRevoked`, `KeyRetired`, `BadSignature`, `InvalidClaims`; hacia la API se proyectan en `firma_invalida` (peticiones) o en el estado anterior (licencias).
+
+**Máscara de integridad v1** (RE-17/DD-10), posiciones verificadas contra `crates/ferimenty-licensing/src/integrity.rs`: bit0 `sig_invalid`, bit1 `pack_hash_mismatch`, bit2 `debugger_seen`, bit3 `dyld_env`, bit4 `clock_tamper`, bit5 `unsigned_build`; `mascara_v = 1`, valor máximo 63; otra versión o bits mayores se rechazan.
 
 ## 5. Mapa de datos y API
 - Colecciones: 29, cada una con `$jsonSchema`, índices y ejemplos en [`cloud-mongo-schemas/`](cloud-mongo-schemas/) ([`indexes.md`](cloud-mongo-schemas/indexes.md)). Las de H-01..H-19 que importan: `eventos_webhook`, `facturas`, `reembolsos`, `disputas`, `derechos`, `tickets`, `ledger_uso`, `creditos`, `vinculos_app`, `canjes`, `aceptaciones`, `integridad_obs`.
-- API: 57 operaciones en [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml). Propietario por operación (`x-owner`): X1 (cuentas web, instalaciones, aceptaciones, lista W0), X8 (enlace), X2 (Checkout, Portal, reembolsos, webhooks), C6 (licencias, tickets, referidos, recibos), W1 (lista W0 de cara al sitio), X3 (salud).
+- API: 58 operaciones en [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml). Propietario por operación (`x-owner`): X1 (cuentas web, instalaciones, aceptaciones, lista W0), X8 (enlace), X2 (Checkout, Portal, reembolsos, webhooks), C6 (licencias, tickets, referidos, recibos), W1 (lista W0 de cara al sitio), X3 (salud).
 
 ## 6. Resolución de hallazgos
 
@@ -177,7 +203,7 @@ Formato: **Problema** → **Resolución** → **Dónde** (colección, endpoint, 
 ### H-03 · Vigencias y consumo del ticket (alto) [PD-1, PD-3]
 **Resolución.**
 - **CA-1 = A**: un ticket `video` por `proyecto_ref`, emitido al **primer paso que carga activos P1**. Los pasos que cargan P1 los declara el catálogo firmado (`bundles_activos.pasos_p1[]`); hoy: `run_stage` de etapas con P1, `run_all`, `assemble_video` y `regenerate_scene` (este usa un ticket `regen` hijo). Leer, editar guion, listar, `get_scene_preview`, `export_project` y `generate_voice` **no** consumen.
-- **CA-4**: `emitido` vence a los **15 min** (`exp_activacion`, firmado en `FTK1.exp`); `activado` vence a las **12 h** desde la **primera** activación (`cierre_hasta`, firmado en la respuesta de activación).
+- **CA-4**: `emitido` vence a los **15 min** (`exp_activacion` en Mongo/API = `FTK1.activar_hasta`); `activado` vence a las **12 h** desde la **primera** activación (`cierre_hasta` en Mongo/API = `FTA1.cerrar_hasta`, firmado en el recibo `fta1` de la respuesta de activación).
 - **Volver a usar el proyecto con ticket vigente** (emitido o activado, mismo proyecto y dispositivo): `POST /v1/tickets` devuelve el mismo ticket (`reutilizado = true`) sin nuevo descuento. Con ticket `completado`, otro paso P1 emite un ticket **nuevo y cuenta otra unidad** (en gratis); las exportaciones de resultados ya generados siguen disponibles sin ticket. Una regeneración (`regen`) hija se acepta mientras el padre esté `activado` o `completado` hace menos de 72 h [PD-7].
 - **Misma operación = mismo resultado**: reintentar la activación con el mismo `Ferimenty-Operation` devuelve la respuesta guardada (`respuesta_activacion_sellada`, ya sellada al dispositivo) con `reintento_idempotente = true`, sin transición ni descuento. Otra operación sobre un ticket ya `activado` → 409 `ticket_ya_activado`. El mismo criterio rige para `completar`.
 - **Carrera activar/expirar**: activar es `findOneAndUpdate({estado: emitido, exp_activacion > ahora})` y expirar es `{estado: emitido, exp_activacion ≤ ahora}`: son excluyentes; el reloj es el del servidor.
@@ -305,12 +331,12 @@ C1a (este contrato) → X5 revisa → dueño decide PD-1..PD-12 → C1b alinea n
 |---|---|---|
 | PD-1 | CA-1 = A | B parte el bundle o entrega llaves sin ticket: rehacer §H-03 y `pasos_p1` |
 | PD-2 | CA-3 = B | A: `x-owner` C6 → X1; sin otros cambios |
-| PD-3 | CA-4: 15 min / 12 h | Solo cambia el plazo (parámetro) y `FTK1.exp` |
+| PD-3 | CA-4: 15 min / 12 h | Solo cambia el plazo (constantes `ACTIVATE_WINDOW_SECS`/`CLOSE_WINDOW_SECS`) y `FTK1.activar_hasta` |
 | PD-4 | Q24: conservar `huella_tarjeta_hmac` | Quitar el campo, el índice `garantia_7d` por huella y la señal `mismo_pago` |
 | PD-5 | Lease de 7 días para cuentas de riesgo | Una constante |
 | PD-6 | Pase/días promocionales solo en línea (sin offline) | Añadir `offline` al alcance de esas fuentes |
 | PD-7 | `regen` hasta 72 h tras `completado` | Constante |
-| PD-8 | Posiciones de bits de la máscara v1 | Alinear con C1b/RE-17 antes de congelar |
+| PD-8 | Posiciones de bits de la máscara v1 | **Alineado con el crate** (`integrity.rs`, pruebas de posiciones); solo queda que el dueño las confirme: cambiar una posición exige `mascara_v = 2` |
 | PD-9 | Backups ≤ 35 d o sin campos de integridad | Subir/bajar retención |
 | PD-10 | Impuestos incluidos; discrepancia → ruta `legal` | Ajusta texto y alerta |
 | PD-11 | Rebote del aviso aplaza la renovación | Alternativa: seguir cobrando y reembolsar |

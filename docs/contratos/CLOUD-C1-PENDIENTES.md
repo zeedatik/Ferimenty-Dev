@@ -1,0 +1,34 @@
+# CLOUD-C1 - Pendientes tras la reconciliación con `ferimenty-licensing`
+
+Origen: integración de `slice/c1-formatos` (código) y `slice/c1-contrato` (documentos), 2026-11-20. El código y los vectores mandan en bytes y nombres. Aquí queda lo que **no** se resolvió en la integración. Ninguno bloquea congelar el contrato provisional; todos bloquean la implementación indicada.
+
+## Resuelto en la integración (resumen)
+
+| Discrepancia | Resolución |
+|---|---|
+| Claims de FRL1/FTK1 con nombres distintos (`cnf_firma`, `gracia_s`, `llave_lease_hash`, `FTK1.exp`, `tipo/alcance`, `derechos_version`) | Documentos corregidos; tabla de correspondencia en CLOUD-C1 §4.4; `tipo`/`alcance`/`derechos_version` quedan como proyección o columna de servidor, no claims |
+| `dispositivo_id` de 32 hex frente a `did` de 64 hex | Esquemas, OpenAPI y ejemplos a 64 hex |
+| `fuente.tipo` (`cuota_dia`, `bono`, `creditos`, `premium_sin_cuota`) | Ahora `dia`, `extra`, `regen`, `credito`, `libre` (como `reserva.fuente` de FTK1) |
+| Patrón de tokens `^[A-Za-z0-9_-]+$` (sin los puntos del sobre) | Patrón `MAGIC.kid.carga.firma` para `frl1`, `ftk1`, `fta1`, `frv1`, `fks1` |
+| Falta el recibo FTA1 en la activación | `ActivarRespuesta.fta1` (requerido); `cierre_hasta` = `FTA1.cerrar_hasta` |
+| `ListaRevocacion` con `entradas[]`/`firma` y acciones `levantar` | Sustituida por el token `frv1` (estado vigente completo); en Mongo `firma` pasa a `frv1` |
+| Sin endpoint para el conjunto de claves FKS1 | Nueva operación `GET /v1/claves` (58 operaciones) |
+| Falta `nonce` en la petición de ticket | `TicketSolicitud.nonce` requerido; `tickets.nonce`/`idx_ledger` opcionales |
+| Prueba de posesión descrita con «≤ 2 min» y cabeceras sueltas | Descrita como token FPP1 en `Ferimenty-Signature`: `dest`, ventana ≤ 240 s, tolerancia 120 s |
+| Estado `RevocationListStale` y códigos de error sin correspondencia | CLOUD-C1 §4.5; nuevo código `version_obsoleta` (426) |
+| Pase/referido sin tope de 48 h en el código | Añadido `PROMO_LEASE_SECS` en `license.rs` con pruebas (`tests/promo_lease.rs`) |
+| Máscara RE-17 sin código | Nuevo `integrity.rs` (posiciones fijas, versión, rechazo de bits desconocidos) |
+
+## Pendientes (para un slice posterior)
+
+| # | Pendiente | Quién / cuándo | Criterio de salida |
+|---|---|---|---|
+| P-1 | **Constructor y verificador de `dest`** a partir de la URL real (host en minúsculas + ruta + query ordenada o literal). El crate trata `dest` como cadena opaca; hoy solo el texto del contrato la define | C6/C5, antes del E2E | Vector nuevo en `tickets.json › possession` con URL real; mismo resultado en cliente y servidor |
+| P-2 | **Vectores de máscara** `integrity.json` consumibles por otro lenguaje (hoy solo pruebas unitarias en `integrity.rs`) | C1b ampliado, antes de X1 | Archivo regenerado por `vectors_are_up_to_date` y leído por el verificador de Node |
+| P-3 | **Cuentas de riesgo y lease de 7 días**: el crate valida `adaptable`, pero la decisión de cuándo emitirlo es de la función `f` y de las señales de baja (C6) | C6 | Pruebas CT-LS-* con baja nivel 1, disputa y banderas repetidas |
+| P-4 | **Regeneración web como un video del mismo esfuerzo** (marcada [D] en LICENCIAS-FORMATOS §6) frente a la ventana de 72 h (PD-7) | Dueño y C6 | Decisión escrita; caso en `quota.json` |
+| P-5 | **Cierre y reposición de `credito`** con la unidad en medios créditos: el ledger Mongo usa `cantidad_original` en semicréditos, el motor de cuotas usa `WebPeriod`; falta el mapa de periodo de crédito (`periodo` de FTK1 es el día UTC de emisión) | C6 | Prueba CT-CR-* que reponga al periodo de créditos original |
+| P-6 | **Alcance offline de pase y referido** (F-8, PD-6): el contrato lo fija solo en línea; cambiarlo implica `generacion_offline` por fuente y quitar el tope de 48 h | Dueño | Decisión PD-6 |
+| P-7 | **Verificación de `Ferimenty-Timestamp`**: pasó a informativo; decidir si se elimina de las operaciones | X1 | OpenAPI sin el parámetro o con regla explícita |
+| P-8 | **Custodia y rotación de la raíz** (`llaves_servicio`, ceremonia Q12) y servicio que emite el FKS1 | X3/C1b | Ceremonia documentada; FKS1 de producción firmado fuera de línea |
+| P-9 | **Cifrado de bundles** (AES-GCM, sellado X25519): el crate solo firma las huellas | C4b | Vectores de sellado y apertura |

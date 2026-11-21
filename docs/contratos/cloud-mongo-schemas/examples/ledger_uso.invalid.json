@@ -15,7 +15,7 @@
       "delta": 1,
       "ticket_id": "44444444444444444444444444444444",
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1
@@ -43,7 +43,7 @@
       "delta": 1,
       "ticket_id": "44444444444444444444444444444444",
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1
@@ -72,7 +72,7 @@
       "delta": 1,
       "ticket_id": "44444444444444444444444444444444",
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1
@@ -100,7 +100,7 @@
       "delta": "texto",
       "ticket_id": "44444444444444444444444444444444",
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1
@@ -128,7 +128,7 @@
       "delta": 1,
       "ticket_id": "44444444444444444444444444444444",
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1

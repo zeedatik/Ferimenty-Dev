@@ -8,7 +8,7 @@
       "kid",
       "entradas_n",
       "entradas_hash",
-      "firma",
+      "frv1",
       "min_version",
       "blocked_builds",
       "v"
@@ -29,7 +29,7 @@
       },
       "kid": {
         "bsonType": "string",
-        "maxLength": 32
+        "maxLength": 64
       },
       "entradas_n": {
         "bsonType": [
@@ -41,11 +41,6 @@
       "entradas_hash": {
         "bsonType": "string",
         "pattern": "^[0-9a-f]{64}$"
-      },
-      "firma": {
-        "bsonType": "string",
-        "minLength": 64,
-        "maxLength": 200
       },
       "min_version": {
         "bsonType": "string",
@@ -64,6 +59,12 @@
           "long"
         ],
         "minimum": 1
+      },
+      "frv1": {
+        "bsonType": "string",
+        "pattern": "^FRV1\\.[a-z0-9_-]{1,64}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+        "maxLength": 65536,
+        "description": "Token FRV1 completo (jtis, dids, kids ordenados; ver LICENCIAS-FORMATOS §2.4). La firma va dentro del token."
       }
     },
     "additionalProperties": false,

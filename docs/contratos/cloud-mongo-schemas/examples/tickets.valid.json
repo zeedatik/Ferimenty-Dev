@@ -8,7 +8,7 @@
       "ticket_id": "44444444444444444444444444444444",
       "sujeto_tipo": "instalacion",
       "sujeto_id": "0123456789abcdef0123456789abcdef",
-      "dispositivo_id": "11111111111111111111111111111111",
+      "dispositivo_id": "1111111111111111111111111111111111111111111111111111111111111111",
       "tipo": "video",
       "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
       "esfuerzo": "medium",
@@ -26,7 +26,7 @@
         "$oid": "00000000000000000000000a"
       },
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1
@@ -44,7 +44,7 @@
       "ticket_id": "44444444444444444444444444444444",
       "sujeto_tipo": "instalacion",
       "sujeto_id": "0123456789abcdef0123456789abcdef",
-      "dispositivo_id": "11111111111111111111111111111111",
+      "dispositivo_id": "1111111111111111111111111111111111111111111111111111111111111111",
       "tipo": "video",
       "proyecto_ref": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
       "esfuerzo": "medium",
@@ -62,7 +62,7 @@
         "$oid": "00000000000000000000000a"
       },
       "fuente": {
-        "tipo": "cuota_dia",
+        "tipo": "dia",
         "ref": "cuotas_dia",
         "periodo": "2026-11-20",
         "cantidad_original": 1

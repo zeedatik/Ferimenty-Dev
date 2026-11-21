@@ -96,11 +96,13 @@
           "tipo": {
             "bsonType": "string",
             "enum": [
-              "cuota_dia",
-              "bono",
-              "creditos",
-              "premium_sin_cuota"
-            ]
+              "dia",
+              "extra",
+              "regen",
+              "credito",
+              "libre"
+            ],
+            "description": "Nombres de reserva.fuente de FTK1 (crate ferimenty-licensing): dia, extra, regen, credito, libre. cantidad_original: videos o regeneraciones (1), o semicreditos en credito (2/3/4); libre = 0."
           },
           "ref": {
             "bsonType": "string",

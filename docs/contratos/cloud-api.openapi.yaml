@@ -252,7 +252,7 @@ paths:
                   id: "000000000000000000000001"
                   usuario: "ana"
                 licencia:
-                  frl1: "AAAA"
+                  frl1: "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
                   tipo: "lease"
                   exp: "2026-12-20T10:00:00Z"
                   alcance:
@@ -977,7 +977,7 @@ paths:
       tags:
         - "licencias"
       summary: "Lista firmada de revocación"
-      description: "Firmada con la clave de servicio. Acepta If-None-Match con ETag = rev_epoch."
+      description: "Devuelve el token FRV1 firmado con una clave de servicio activa. Acepta If-None-Match con ETag = rev_epoch. Un cliente con `rev_epoch` local menor que el exigido por su licencia queda en `RevocationListStale` hasta descargarla."
       security: []
       x-owner: "C6"
       x-rate-limit:
@@ -996,6 +996,26 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/ListaRevocacion"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/claves":
+    get:
+      operationId: "conjuntoClaves"
+      tags:
+        - "licencias"
+      summary: "Conjunto de claves de servicio (FKS1)"
+      description: "Devuelve el FKS1 vigente firmado por la raíz. Un cliente que recibe una licencia con `kid` desconocido (`UnknownKey`) lo descarga y lo aplica antes de renovar. Sin autenticación: es público y verificable con la clave raíz embebida."
+      security: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ConjuntoClaves"
         "429":
           "$ref": "#/components/responses/E429"
   "/v1/recibos":
@@ -1069,20 +1089,20 @@ paths:
                 "$ref": "#/components/schemas/TicketRespuesta"
               example:
                 ticket_id: "44444444444444444444444444444444"
-                ftk1: "AAAA"
+                ftk1: "FTK1.svc-2026-11.eyJhY3RpdmFyX2hhc3RhIjoxNzk1MTc2OTAwLCJkaWQiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZW1pdGlkbyI6MTc5NTE3NjAwMCwiZXNmdWVyem8iOiJtZWRpdW0iLCJpZHhfbGVkZ2VyIjoxLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJraWQiOiJzdmMtMjAyNi0xMSIsIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJtb2RvIjoibG9jYWwiLCJub25jZSI6IjAwMTEyMjMzNDQ1NTY2Nzc4ODk5YWFiYmNjZGRlZWZmIiwicGFyZW50X3RpZCI6bnVsbCwicHJveWVjdG9fcmVmIjoiYTMzZTM1ZDMwMjEyNWJiZDhlNjQ3MDQzYTQwMjViMjlmNjU5YWFkNTFjNGE4MGQ2MjQ0YTQ1ZmFiY2RjZDIzNSIsInJlc2VydmEiOnsiY2FudGlkYWQiOjEsImZ1ZW50ZSI6ImRpYSIsImdyYW50X2lkIjpudWxsLCJwZXJpb2RvIjoiMjAyNi0xMS0yMCJ9LCJyZXZfZXBvY2giOjAsInN1YiI6Imluc3QtM2Y5YTFjMGU1YjdkNGEyOCIsInN1Yl90aXBvIjoiaW5zdGFsYWNpb24iLCJ0aWQiOiJ0a3QtMDAwMSIsInRpcG8iOiJ2aWRlbyIsInZlciI6MX0.dzO3yaEBX0XxO5JRZYm6Je-rg2dOM6tAOMzQuRgsXqSD9tfGOX-EdmhoIPNFvxF5BuhmzG37H7XWd4zE1aUJBw"
                 estado: "emitido"
                 reutilizado: false
-                exp_activacion: "2026-11-20T10:15:00Z"
+                exp_activacion: "2026-11-20T12:15:00Z"
                 cierre_hasta: null
                 fuente:
-                  tipo: "cuota_dia"
+                  tipo: "dia"
                   periodo: "2026-11-20"
                   cantidad_original: 1
                 cuota:
                   restante_hoy: 3
                   reinicio_utc: "2026-11-21T00:00:00Z"
-                rev_epoch: 7
-                hora_servidor: "2026-11-20T10:00:00Z"
+                rev_epoch: 0
+                hora_servidor: "2026-11-20T12:00:00Z"
           headers:
             Ferimenty-Response-Signature:
               "$ref": "#/components/headers/ResponseSignature"
@@ -1960,7 +1980,7 @@ components:
       type: "apiKey"
       in: "header"
       name: "Ferimenty-Signature"
-      description: "Ed25519 del dispositivo sobre: método, host+ruta+query, SHA-256 del cuerpo, Ferimenty-Operation, Ferimenty-Timestamp, vigencia (<= 2 min) y did. Complementa `Ferimenty-Device` y `Ferimenty-Signature-Input`."
+      description: "Token FPP1 del crate ferimenty-licensing (`FPP1.dev-<16 hex del did>.<carga>.<firma>`, Ed25519 del dispositivo). La carga canónica liga `method`, `dest` (= `host` en minúsculas + ruta + query, sin esquema, p. ej. `api.ferimenty.<dominio>/v1/tickets`), `body_sha256` (SHA-256 del cuerpo en bruto), `op_id` (= `Ferimenty-Operation`), `did`, `iat` y `exp` (ventana <= 240 s; el servidor admite `iat` hasta 120 s en el futuro). El servidor reconstruye lo esperado de la petición real y compara; `kid`/`did` se derivan de la clave registrada, no de cabeceras. Vectores: tests/vectors/tickets.json (possession)."
     tokenAcceso:
       type: "http"
       scheme: "bearer"
@@ -1997,7 +2017,7 @@ components:
       schema:
         type: "string"
         format: "date-time"
-      description: "Ventana de +-2 min respecto de hora_servidor"
+      description: "Instante local de la petición (informativo y para diagnóstico). La vigencia que cuenta es `iat`/`exp` dentro de FPP1 (<= 240 s, tolerancia de -120 s)"
     Tid:
       name: "tid"
       in: "path"
@@ -2153,7 +2173,7 @@ components:
           type: "integer"
         code:
           type: "string"
-          description: "Código estable de máquina (catálogo en CLOUD-C1.md §4.4)"
+          description: "Código estable de máquina (catálogo en CLOUD-C1.md §3.4)"
         detail:
           type: "string"
           description: "Texto fijo; nunca eco de entrada ni datos de licencia, llaves o rutas"
@@ -2283,7 +2303,7 @@ components:
       properties:
         frl1:
           type: "string"
-          pattern: "^[A-Za-z0-9_-]+$"
+          pattern: "^FRL1\\.[a-z0-9_-]{1,64}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
         tipo:
           type: "string"
           enum:
@@ -2316,7 +2336,17 @@ components:
         - "alcance"
         - "rev_epoch"
         - "hora_servidor"
-      description: "FRL1 opaca (bytes definidos por el crate de C1b). La respuesta completa va firmada (cabecera Ferimenty-Response-Signature, LIC-06)."
+      description: "FRL1 (bytes y claims: docs/contratos/LICENCIAS-FORMATOS.md). `tipo` y `alcance` son proyecciones del servidor para la UI, no claims: `tipo = lease` solo si `lease.fuente = suscripcion`; `alcance` incluye `generar_offline` solo si `lease.generacion_offline`. La respuesta completa va firmada (cabecera Ferimenty-Response-Signature, LIC-06)."
+      example:
+        frl1: "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+        tipo: "lease"
+        exp: "2026-12-24T12:00:00Z"
+        alcance:
+          - "p1_online"
+          - "generar_offline"
+          - "premium_ui"
+        rev_epoch: 0
+        hora_servidor: "2026-11-20T13:00:00Z"
     AltaRespuesta:
       type: "object"
       properties:
@@ -2602,58 +2632,49 @@ components:
       properties:
         rev_epoch:
           type: "integer"
+          minimum: 0
         publicado_en:
           type: "string"
           format: "date-time"
         kid:
           type: "string"
-        entradas:
-          type: "array"
-          items:
-            type: "object"
-            properties:
-              tipo:
-                type: "string"
-                enum:
-                  - "jti"
-                  - "did"
-                  - "kid"
-                  - "build"
-                  - "vinculo"
-              valor:
-                type: "string"
-              accion:
-                type: "string"
-                enum:
-                  - "revocar"
-                  - "levantar"
-            additionalProperties: false
-            required:
-              - "tipo"
-              - "valor"
-              - "accion"
-        entradas_hash:
+        frv1:
           type: "string"
-          pattern: "^[0-9a-f]{64}$"
-        min_version:
-          type: "string"
-        blocked_builds:
-          type: "array"
-          items:
-            type: "string"
-        firma:
-          type: "string"
-          pattern: "^[A-Za-z0-9_-]+$"
+          pattern: "^FRV1\\.[a-z0-9_-]{1,64}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+          description: "Lista FRV1 firmada: jtis, dids, kids y blocked_builds ordenados y sin repetidos, min_version, iat. Contiene el estado vigente completo (una revocación levantada simplemente deja de aparecer)."
       additionalProperties: false
       required:
         - "rev_epoch"
         - "publicado_en"
         - "kid"
-        - "entradas"
-        - "entradas_hash"
-        - "min_version"
-        - "blocked_builds"
-        - "firma"
+        - "frv1"
+      example:
+        rev_epoch: 3
+        publicado_en: "2026-11-20T11:00:00Z"
+        kid: "svc-2026-11"
+        frv1: "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjozLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw"
+    ConjuntoClaves:
+      type: "object"
+      properties:
+        serial:
+          type: "integer"
+          minimum: 1
+        fks1:
+          type: "string"
+          pattern: "^FKS1\\.root\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+          description: "Conjunto de claves de servicio firmado por la raíz fuera de línea (active / retiring / revoked). El cliente solo lo aplica si su serial no retrocede (TrustStore::apply_keyset)."
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "serial"
+        - "fks1"
+        - "hora_servidor"
+      example:
+        serial: 7
+        fks1: "FKS1.root.eyJpYXQiOjE3OTUwODk2MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImtleXMiOlt7ImtpZCI6InN2Yy0yMDI2LTEwIiwicGsiOiJlZGMzZDY1ZWUwMWU0YzdlZDBmMmJjMGJmZWY4NzU3ZDg5ZWQ4YTdiM2I4MjkwY2FmYTBjY2Q1ZGJhMWQyMmFmIiwic3RhdHVzIjoicmV0aXJpbmciLCJ2ZXJpZnlfdW50aWwiOjE3OTc3NjgwMDB9LHsia2lkIjoic3ZjLTIwMjYtMTEiLCJwayI6ImMyNjI2NDlmMTU3NmIxNWMyZDRhNmZmYjdlYzFkZmJhZDIzMTc4NWZkOTI2Yjc4N2M0MzM5ZTJjY2ZkNDE1YzciLCJzdGF0dXMiOiJhY3RpdmUiLCJ2ZXJpZnlfdW50aWwiOm51bGx9LHsia2lkIjoic3ZjLWxlYWtlZCIsInBrIjoiOWVjMDEzZWViOGRhODM1ZTk2MGQxZjdjZjdlZmNiYzE3NzFlNDFhNTY1NmI5MmVhNDI0ODlmM2Y4ZjExNjlmZiIsInN0YXR1cyI6InJldm9rZWQiLCJ2ZXJpZnlfdW50aWwiOm51bGx9XSwia2lkIjoicm9vdCIsInNlcmlhbCI6NywidmVyIjoxfQ.yKF-aBXeu2mcj4x1FD5ypIJZctr2RPQ9DYFMowRx1XwgQzsLUMHPw65Pj_PSve3FME2a2Poc6y-WCoOi84-lCg"
+        hora_servidor: "2026-11-20T12:00:00Z"
     TicketSolicitud:
       type: "object"
       properties:
@@ -2676,6 +2697,11 @@ components:
         padre_ticket_id:
           type: "string"
           pattern: "^[0-9a-f]{32}$"
+          description: "= FTK1.parent_tid; obligatorio en `regen`, prohibido en `video`"
+        nonce:
+          type: "string"
+          pattern: "^[0-9a-f]{32,128}$"
+          description: "Aleatorio del cliente (>= 32 hex) que el servidor copia a FTK1.nonce; ata la emisión a la petición y alimenta el anti-replay"
         accion_hash:
           type: "string"
           pattern: "^[0-9a-f]{64}$"
@@ -2690,6 +2716,7 @@ components:
         - "esfuerzo"
         - "modo"
         - "proyecto_ref"
+        - "nonce"
         - "integridad"
       description: "`client_request_id` viaja en la cabecera Ferimenty-Operation (idempotencia y posesión). `accion_hash`: SHA-256 del JSON canónico de la acción aprobada (H-13)."
     Fuente:
@@ -2698,15 +2725,18 @@ components:
         tipo:
           type: "string"
           enum:
-            - "cuota_dia"
-            - "bono"
-            - "creditos"
-            - "premium_sin_cuota"
+            - "dia"
+            - "extra"
+            - "regen"
+            - "credito"
+            - "libre"
+          description: "Igual que FTK1.reserva.fuente (crate ferimenty-licensing)"
         periodo:
           type: "string"
-          description: "dia_utc o ventana de créditos"
+          description: "Día UTC AAAA-MM-DD de la emisión (FTK1.reserva.periodo); la reposición vuelve a ese día"
         cantidad_original:
           type: "integer"
+          description: "1 video o regeneración; en `credito`, semicréditos (2/3/4); `libre` = 0"
       additionalProperties: false
       required:
         - "tipo"
@@ -2720,7 +2750,7 @@ components:
           pattern: "^[0-9a-f]{32}$"
         ftk1:
           type: "string"
-          pattern: "^[A-Za-z0-9_-]+$"
+          pattern: "^FTK1\\.[a-z0-9_-]{1,64}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
         estado:
           type: "string"
           enum:
@@ -2781,6 +2811,10 @@ components:
         cierre_hasta:
           type: "string"
           format: "date-time"
+        fta1:
+          type: "string"
+          pattern: "^FTA1\\.[a-z0-9_-]{1,64}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+          description: "Recibo de activación firmado (FTA1: tid, did, op_id, activado_en, cerrar_hasta). Es el segundo vencimiento firmado de H-03; el cliente lo conserva como prueba."
         llave_contenido_sellada:
           type: "string"
           pattern: "^[A-Za-z0-9_-]+$"
@@ -2796,11 +2830,12 @@ components:
         - "ticket_id"
         - "estado"
         - "cierre_hasta"
+        - "fta1"
         - "llave_contenido_sellada"
         - "bundle_version"
         - "reintento_idempotente"
         - "hora_servidor"
-      description: "`cierre_hasta` (12 h desde la primera activación, CA-4 propuesta) viaja firmado en esta respuesta (H-03)."
+      description: "`cierre_hasta` (12 h desde la primera activación, CA-4 propuesta) viaja firmado en `fta1` (FTA1.cerrar_hasta, H-03)."
     CompletarSolicitud:
       type: "object"
       properties:
@@ -3705,7 +3740,8 @@ components:
           type: "string"
         dispositivo_id:
           type: "string"
-          pattern: "^[0-9a-f]{32}$"
+          pattern: "^[0-9a-f]{64}$"
+          description: "did: SHA-256 (hex) de la clave pública Ed25519 del dispositivo"
         razon:
           type: "string"
           enum:

@@ -29,7 +29,8 @@
       },
       "dispositivo_id": {
         "bsonType": "string",
-        "pattern": "^[0-9a-f]{32}$"
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "did = SHA-256 (hex, 64) de la clave publica Ed25519 del dispositivo (FTK1.did, FRL1.cnf)"
       },
       "refresh_hash": {
         "bsonType": "string",
