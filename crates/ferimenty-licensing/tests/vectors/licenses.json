@@ -1,0 +1,620 @@
+{
+  "_warning": "Claves de prueba (keys.json). `trust` = conjunto de claves de keys.json::keyset_token verificado con la raiz.",
+  "cases": [
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "tope_dia 4 -> null con la firma original",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "altered_field",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOm51bGwsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "plan gratis -> premium con la firma original",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "altered_plan",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6InByZW1pdW0iLCJwcmVtaXVtX2hhc3RhIjpudWxsLCJyZWdlbl9wb3JfdmlkZW8iOjYsInJldl9lcG9jaCI6MCwic3ViIjoiaW5zdC0zZjlhMWMwZTViN2Q0YTI4Iiwic3ViX3RpcG8iOiJpbnN0YWxhY2lvbiIsInRvcGVfZGlhIjo0LCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "ultimo caracter de la firma cambiado",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "altered_signature",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "anual: exp topado a iat+35 d; banner 3 dias antes del tope",
+      "expect": {
+        "days_left": 3,
+        "state": "ExpiringSoon"
+      },
+      "last_seen_time": null,
+      "name": "annual_lease_capped_banner",
+      "now": 1797940800,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5ODIwMDAwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTgyNjcxMjAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE4MjY3MTIwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.WDleN8i2ToUwkzMiVvMYGO5wcnqXbFCMwrfzlOK6ZTysva3K8ZHIZW1m6mRlJ6uNt7AyF8OgmMaxww96m4IjAA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "anual: vencido a los 35 dias aunque la suscripcion siga",
+      "expect": {
+        "days_left": null,
+        "state": "Expired"
+      },
+      "last_seen_time": null,
+      "name": "annual_lease_capped_expired",
+      "now": 1798200000,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5ODIwMDAwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTgyNjcxMjAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE4MjY3MTIwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.WDleN8i2ToUwkzMiVvMYGO5wcnqXbFCMwrfzlOK6ZTysva3K8ZHIZW1m6mRlJ6uNt7AyF8OgmMaxww96m4IjAA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "sub_tipo instalacion con plan premium: reglas estructurales",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "anonymous_premium_rejected",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOm51bGwsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.LwLtzDUcrSXz9b-Jkezc0oaAqTqPoVaNW0sxPNP-6poRGjY4NiLUpf-kM5KL_y7MvzZ9yCYM0v39UT_FB5d2BA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "retroceso de 2 min: dentro de la tolerancia de 5 min",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": 1795179720,
+      "name": "clock_back_within_tolerance",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "reloj local 10 min por detras del servidor",
+      "expect": {
+        "days_left": null,
+        "state": "ClockTampered"
+      },
+      "last_seen_time": null,
+      "name": "clock_behind_server",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": 1795180200,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "reloj local adelantado 2 dias, el servidor dice que es T0+1d",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "clock_forward_uses_server",
+      "now": 1795435200,
+      "revocation_list": null,
+      "server_time_hint": 1795262400,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "last_seen_time 1 h por delante de now: reloj retrocedido",
+      "expect": {
+        "days_left": null,
+        "state": "ClockTampered"
+      },
+      "last_seen_time": 1795183200,
+      "name": "clock_rolled_back",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "atacante atrasa el reloj 2 dias para alargar el lease: el ancla del servidor lo delata",
+      "expect": {
+        "days_left": null,
+        "state": "ClockTampered"
+      },
+      "last_seen_time": null,
+      "name": "clock_set_back_two_days",
+      "now": 1795694400,
+      "revocation_list": null,
+      "server_time_hint": 1795867200,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "exp = fuente_hasta + 6 d (gracia sumada dos veces)",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "double_grace_rejected",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjU1ODQwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.XiLWm0KlUGvK3SBndybIlBYlPR8WdRO4K06TCErI5VWoRWnGzH_9Kcq4G66zhN_Y33Vd4DhIH0Jzp7KRvDZmDw"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "numero no entero en la carga",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "float_in_payload",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjEuNSwiaXNzIjoiZmVyaW1lbnR5LWNsb3VkIiwianRpIjoibGljLWZyZWUtMDAwMSIsImtpZCI6InN2Yy0yMDI2LTExIiwibGVhc2UiOm51bGwsIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoiZ3JhdGlzIiwicHJlbWl1bV9oYXN0YSI6bnVsbCwicmVnZW5fcG9yX3ZpZGVvIjo2LCJyZXZfZXBvY2giOjAsInN1YiI6Imluc3QtM2Y5YTFjMGU1YjdkNGEyOCIsInN1Yl90aXBvIjoiaW5zdGFsYWNpb24iLCJ0b3BlX2RpYSI6NCwidmVyIjoxLCJ6b25hIjoiQW1lcmljYS9NZXhpY29fQ2l0eSJ9.tq6m50nS8XwDYJTHM3CCG4g1vapPIPulP6djt8kB_bqf663qMV2Nf3kjT5Rv7Pjjet8pALj1PzUN7wNVHLekAg"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "gratis a 80 h: fuera de la gracia de 72 h",
+      "expect": {
+        "days_left": null,
+        "state": "Expired"
+      },
+      "last_seen_time": null,
+      "name": "free_expired",
+      "now": 1795464000,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "gratis a 60 h: paso exp (48 h) y sigue dentro de iat+72 h",
+      "expect": {
+        "days_left": null,
+        "state": "InGrace"
+      },
+      "last_seen_time": null,
+      "name": "free_in_grace",
+      "now": 1795392000,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "gratis recien emitida",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "free_valid",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "licencia emitida en el futuro respecto a la referencia",
+      "expect": {
+        "days_left": null,
+        "state": "ClockTampered"
+      },
+      "last_seen_time": null,
+      "name": "iat_in_the_future",
+      "now": 1795172400,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.sPuq7d822OdsiNbf741KUFHdTXo2RPPFtAKxGixokofh7x8dpd2zWFnrql5w_h1UoiS3e1Yqo_4YSc2wU6-EAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "kid svc-2026-11 firmado con otra clave",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "kid_known_but_wrong_key",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.ErOjJJB9aCKasCdeJmPK-S4cqGS6gWj95ddoUwSYwEaIpqspotDngcrv84JTR6odli9-QfIcmSfDcw_Sl5ZDCg"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "exp = iat + 40 d con suscripcion anual",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "lease_over_35_days_rejected",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5ODYzMjAwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTgyNjcxMjAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE4MjY3MTIwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.csETJpG5SXojKfDLmoV-1BvJKzqiBFrOiGsPH_6SHPdUCTFUiovwy9JKduHbkZabgA65XMXu08nkdcgFfWSQDA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "bien firmada pero con espacios: no canonica",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "non_canonical_payload",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.ewogICJidW5kbGVfbWluIjogMSwKICAiY25mIjogIjA5ZDAyZjZjMmU5NzgzMDkyNjRiNzgxZjkzYmMxMGFhNzZiMGNlODNkOGIzNTk2ZDUxNjdiZDI5NzUzYjgxYTUiLAogICJlc2Z1ZXJ6b19tYXgiOiAibWVkaXVtIiwKICAiZXhwIjogMTc5NTM0ODgwMCwKICAiaWF0IjogMTc5NTE3NjAwMCwKICAiaXNzIjogImZlcmltZW50eS1jbG91ZCIsCiAgImp0aSI6ICJsaWMtZnJlZS0wMDAxIiwKICAia2lkIjogInN2Yy0yMDI2LTExIiwKICAibGVhc2UiOiBudWxsLAogICJtaW5fdmVyc2lvbiI6ICIwLjEuMCIsCiAgInBsYW4iOiAiZ3JhdGlzIiwKICAicHJlbWl1bV9oYXN0YSI6IG51bGwsCiAgInJlZ2VuX3Bvcl92aWRlbyI6IDYsCiAgInJldl9lcG9jaCI6IDAsCiAgInN1YiI6ICJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLAogICJzdWJfdGlwbyI6ICJpbnN0YWxhY2lvbiIsCiAgInRvcGVfZGlhIjogNCwKICAidmVyIjogMSwKICAiem9uYSI6ICJBbWVyaWNhL01leGljb19DaXR5Igp9.oFFT-zMIQQMTxB-h8TL1_oXJez_nfHYiFy3GAMXjI2S_SOxiSOId-iJI-Ym9oizsU9-EG1OF24PVP01bUMLrCQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "premium a 3 dias de premium_hasta: banner",
+      "expect": {
+        "days_left": 3,
+        "state": "ExpiringSoon"
+      },
+      "last_seen_time": null,
+      "name": "premium_banner_3_days",
+      "now": 1795780800,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "exactamente 4 dias antes de premium_hasta",
+      "expect": {
+        "days_left": 4,
+        "state": "ExpiringSoon"
+      },
+      "last_seen_time": null,
+      "name": "premium_banner_edge_4_days",
+      "now": 1795694400,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "paso exp = premium_hasta + 3 d",
+      "expect": {
+        "days_left": null,
+        "state": "Expired"
+      },
+      "last_seen_time": null,
+      "name": "premium_expired",
+      "now": 1796299200,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "paso premium_hasta, dentro de la gracia unica de 3 dias",
+      "expect": {
+        "days_left": null,
+        "state": "InGrace"
+      },
+      "last_seen_time": null,
+      "name": "premium_in_grace",
+      "now": 1796126400,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "4 dias y 1 s antes: aun sin banner",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "premium_just_before_banner",
+      "now": 1795694399,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "premium a 1 dia de emitida",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "premium_valid",
+      "now": 1795262400,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "svc-2026-10 despues de verify_until (T0+30 d)",
+      "expect": {
+        "days_left": null,
+        "state": "UnknownKey"
+      },
+      "last_seen_time": null,
+      "name": "retiring_key_after_window",
+      "now": 1797854400,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-10.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTgwMDYxOTIwMCwiaWF0IjoxNzk3NjgxNjAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTAiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTgwMDM2MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE4MDAzNjAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.dnrMdx23oJBrKOrQppA9QwKnPtuDwARZ1AK-6OpUHzpZjLYcBITRiVALx3pb8ZwyTTr2jQ6b9CDPlBiGNKxCDA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "svc-2026-10 en retiro verifica hasta verify_until",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "retiring_key_still_verifies",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-10.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMCIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.8k-Nu5HfCnmqJEOfpEfweDkEDpFtf-wuBohQhHU4EwweIzpqE0AiNEhjSp76psOHhOkTZoyNEztyit78ZTxsDQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "rev_epoch 3 con lista de epoch 3",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "revocation_epoch_current",
+      "now": 1795179600,
+      "revocation_list": "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjozLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw",
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjozLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.IMEO3-0CS9YHoRGjPZJ2-smDD5wv7ySqzaJ-Q0zVgsvqao2JjGlG1D8n3e9gBbHnGPzr3Lgwf26XdZu61ZWHDw"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "la licencia exige rev_epoch 1 y no hay lista: no se falla abierto",
+      "expect": {
+        "days_left": null,
+        "state": "RevocationListStale"
+      },
+      "last_seen_time": null,
+      "name": "revocation_list_missing",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjoxLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.veMDcS9Xj89cIVlALPBJ2yScSyaHbvkr3X1MpAUcDlo1RPPg5e64DO5Xj4h-fNijvRxZ7ZJLnC2Jutfb5LFfCA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "la licencia exige rev_epoch 5 y el cliente tiene la lista 3",
+      "expect": {
+        "days_left": null,
+        "state": "RevocationListStale"
+      },
+      "last_seen_time": null,
+      "name": "revocation_list_stale",
+      "now": 1795179600,
+      "revocation_list": "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjozLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw",
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjo1LCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.9h_rIuNzRtTNulJ8-7ZlLVn0evI-847s3mcQANeFtB3uB-PmCYUUxlYVK7eEv-FhFjIp5PZP4OKjBOBsMNvTAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "did (cnf) en la lista de revocacion",
+      "expect": {
+        "days_left": null,
+        "state": "Revoked"
+      },
+      "last_seen_time": null,
+      "name": "revoked_device",
+      "now": 1795179600,
+      "revocation_list": "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjozLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw",
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiJlZjhjMDBjZmI2MjMzM2NiZTc2ZGNjNGRmMmU1NjQzZTRmOWU0ODlhYmJlMDk4ZTk1NWFmNThkNGM4YzljMzc0IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.Ur5Kfy6Er5Shz7g4sVWjS-6l3aE2W0eeqCeD2p8Y5_Y9A7IajbJ3ZtUNWd8t2ByrUmaSv7jl4nZGykZc0JstAA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "jti en la lista de revocacion",
+      "expect": {
+        "days_left": null,
+        "state": "Revoked"
+      },
+      "last_seen_time": null,
+      "name": "revoked_jti",
+      "now": 1795179600,
+      "revocation_list": "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjozLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw",
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1yZXZva2VkLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.IK877OJu5VPqZBOJeoRb-LzvQ1Ea3_jJfMmVBv4MFnKbcDGqHAukatYqTGXg7lHD7bZXTwegMwJNczWClotAAQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "con ancla del servidor, los dias restantes se cuentan contra su hora (2 d - 60 s => 2)",
+      "expect": {
+        "days_left": 2,
+        "state": "ExpiringSoon"
+      },
+      "last_seen_time": null,
+      "name": "server_time_is_reference",
+      "now": 1795867200,
+      "revocation_list": null,
+      "server_time_hint": 1795867260,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "firmada por svc-leaked (clave revocada)",
+      "expect": {
+        "days_left": null,
+        "state": "Revoked"
+      },
+      "last_seen_time": null,
+      "name": "signed_by_revoked_key",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-leaked.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtbGVha2VkIiwibGVhc2UiOm51bGwsIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoiZ3JhdGlzIiwicHJlbWl1bV9oYXN0YSI6bnVsbCwicmVnZW5fcG9yX3ZpZGVvIjo2LCJyZXZfZXBvY2giOjAsInN1YiI6Imluc3QtM2Y5YTFjMGU1YjdkNGEyOCIsInN1Yl90aXBvIjoiaW5zdGFsYWNpb24iLCJ0b3BlX2RpYSI6NCwidmVyIjoxLCJ6b25hIjoiQW1lcmljYS9NZXhpY29fQ2l0eSJ9.qTRe_A6aC3vv2nRy6VDrBmgilZAtWBVFaIwQHALlfkMfmoN5W-ibR3hV9NEZRroKIrkDuH50vQLvQm6eqK30DQ"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "kid svc-rogue ausente del conjunto de claves",
+      "expect": {
+        "days_left": null,
+        "state": "UnknownKey"
+      },
+      "last_seen_time": null,
+      "name": "signed_by_unknown_kid",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-rogue.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtcm9ndWUiLCJsZWFzZSI6bnVsbCwibWluX3ZlcnNpb24iOiIwLjEuMCIsInBsYW4iOiJncmF0aXMiLCJwcmVtaXVtX2hhc3RhIjpudWxsLCJyZWdlbl9wb3JfdmlkZW8iOjYsInJldl9lcG9jaCI6MCwic3ViIjoiaW5zdC0zZjlhMWMwZTViN2Q0YTI4Iiwic3ViX3RpcG8iOiJpbnN0YWxhY2lvbiIsInRvcGVfZGlhIjo0LCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.Dim-cw-pH2fg16US5GEv_pCfk8nksboZkg7J909JOCN1WPsB54jkSlqZ-QQLhpojkNk0zi2InXSe-jZIg6RbCA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "un FTK1 presentado como licencia",
+      "expect": {
+        "days_left": null,
+        "state": "BadSignature"
+      },
+      "last_seen_time": null,
+      "name": "ticket_token_as_license",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FTK1.svc-2026-11.eyJhY3RpdmFyX2hhc3RhIjoxNzk1MTc2OTAwLCJkaWQiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZW1pdGlkbyI6MTc5NTE3NjAwMCwiZXNmdWVyem8iOiJtZWRpdW0iLCJpZHhfbGVkZ2VyIjoxLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJraWQiOiJzdmMtMjAyNi0xMSIsIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJtb2RvIjoibG9jYWwiLCJub25jZSI6IjAwMTEyMjMzNDQ1NTY2Nzc4ODk5YWFiYmNjZGRlZWZmIiwicGFyZW50X3RpZCI6bnVsbCwicHJveWVjdG9fcmVmIjoiYTMzZTM1ZDMwMjEyNWJiZDhlNjQ3MDQzYTQwMjViMjlmNjU5YWFkNTFjNGE4MGQ2MjQ0YTQ1ZmFiY2RjZDIzNSIsInJlc2VydmEiOnsiY2FudGlkYWQiOjEsImZ1ZW50ZSI6ImRpYSIsImdyYW50X2lkIjpudWxsLCJwZXJpb2RvIjoiMjAyNi0xMS0yMCJ9LCJyZXZfZXBvY2giOjAsInN1YiI6Imluc3QtM2Y5YTFjMGU1YjdkNGEyOCIsInN1Yl90aXBvIjoiaW5zdGFsYWNpb24iLCJ0aWQiOiJ0a3QtMDAwMSIsInRpcG8iOiJ2aWRlbyIsInZlciI6MX0.dzO3yaEBX0XxO5JRZYm6Je-rg2dOM6tAOMzQuRgsXqSD9tfGOX-EdmhoIPNFvxF5BuhmzG37H7XWd4zE1aUJBw"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "crit lista x_future, que este cliente no entiende",
+      "expect": {
+        "days_left": null,
+        "state": "VersionTooOld"
+      },
+      "last_seen_time": null,
+      "name": "unknown_critical_field",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiY3JpdCI6WyJ4X2Z1dHVyZSJdLCJlc2Z1ZXJ6b19tYXgiOiJtZWRpdW0iLCJleHAiOjE3OTUzNDg4MDAsImlhdCI6MTc5NTE3NjAwMCwiaXNzIjoiZmVyaW1lbnR5LWNsb3VkIiwianRpIjoibGljLWZyZWUtMDAwMSIsImtpZCI6InN2Yy0yMDI2LTExIiwibGVhc2UiOm51bGwsIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoiZ3JhdGlzIiwicHJlbWl1bV9oYXN0YSI6bnVsbCwicmVnZW5fcG9yX3ZpZGVvIjo2LCJyZXZfZXBvY2giOjAsInN1YiI6Imluc3QtM2Y5YTFjMGU1YjdkNGEyOCIsInN1Yl90aXBvIjoiaW5zdGFsYWNpb24iLCJ0b3BlX2RpYSI6NCwidmVyIjoxLCJ4X2Z1dHVyZSI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.wT5yMY6N8M6uEC7lfo6x5AonkRAh-HRpTlZSd5DUoVIlmh0npUPY71X5UVlPZzIX4DvNKYjUimpwEm2E8DkUCw"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "campo desconocido no critico: se ignora (compatibilidad hacia adelante)",
+      "expect": {
+        "days_left": null,
+        "state": "Valid"
+      },
+      "last_seen_time": null,
+      "name": "unknown_noncritical_field_ignored",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwieF9ub3RlIjoiaG9sYSIsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.WWw_oFfFXQ2GsjOLZygTemVbB4TVtwGYWzmUSIHNc1pZlzn3ja5gjcOdN2iET5Lxy-2SOB6GwEj2FE6OMUY3Cg"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "ver = 2",
+      "expect": {
+        "days_left": null,
+        "state": "VersionTooOld"
+      },
+      "last_seen_time": null,
+      "name": "unsupported_format_version",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6Miwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.y6O5jnr0F6twf0MUM4VtYSqfMm3u4gUrpJgYi2XYT_LvOCd1SnPXaJtvcehJBAgbEYkgZNKETF7Z3iAmBXp1BA"
+    },
+    {
+      "app_version": "0.1.0",
+      "build_id": "build-ok",
+      "description": "min_version de la licencia 9.0.0 con app 0.1.0",
+      "expect": {
+        "days_left": null,
+        "state": "VersionTooOld"
+      },
+      "last_seen_time": null,
+      "name": "version_too_old",
+      "now": 1795179600,
+      "revocation_list": null,
+      "server_time_hint": null,
+      "token": "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoibWVkaXVtIiwiZXhwIjoxNzk1MzQ4ODAwLCJpYXQiOjE3OTUxNzYwMDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aSI6ImxpYy1mcmVlLTAwMDEiLCJraWQiOiJzdmMtMjAyNi0xMSIsImxlYXNlIjpudWxsLCJtaW5fdmVyc2lvbiI6IjkuMC4wIiwicGxhbiI6ImdyYXRpcyIsInByZW1pdW1faGFzdGEiOm51bGwsInJlZ2VuX3Bvcl92aWRlbyI6NiwicmV2X2Vwb2NoIjowLCJzdWIiOiJpbnN0LTNmOWExYzBlNWI3ZDRhMjgiLCJzdWJfdGlwbyI6Imluc3RhbGFjaW9uIiwidG9wZV9kaWEiOjQsInZlciI6MSwiem9uYSI6IkFtZXJpY2EvTWV4aWNvX0NpdHkifQ.S51JLTVYVLdSrrlGh-iNYKzjwOe-LlxKKK4zOlRWFRmNiyi6PkW_DYN9mij8pGl-ni_UFqfSzlzC2wwzEADyAg"
+    }
+  ]
+}

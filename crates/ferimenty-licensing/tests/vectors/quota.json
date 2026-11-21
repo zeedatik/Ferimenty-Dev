@@ -1,0 +1,3134 @@
+{
+  "_note": "Cada escenario parte de un ledger vacio. Pasos: grant | decide (si Allow no replayed se registra) | refund.",
+  "scenarios": [
+    {
+      "description": "Q-01: 4 por dia UTC; a las 00:00 UTC reinicia",
+      "name": "free_four_per_utc_day",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v1",
+            "tid": "tid-v1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v2",
+            "tid": "tid-v2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v3",
+            "tid": "tid-v3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176004,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v4",
+            "tid": "tid-v4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "daily_video_limit",
+            "retry_at": 1795219200
+          },
+          "now": 1795176010,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v5",
+            "tid": "tid-v5"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20778,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219200,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v6",
+            "tid": "tid-v6"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-03: gratis no obtiene high",
+      "name": "free_never_high",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "effort_not_allowed"
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-h1",
+            "tid": "tid-h1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-l1",
+            "tid": "tid-l1"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-06: videos_extra solo tras agotar los 4 del dia",
+      "name": "free_extra_after_day_exhausted",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "grant": {
+            "expires_at": 1797768000,
+            "grant_id": "gr-1",
+            "granted_at": 1795176000,
+            "units": 2
+          },
+          "op": "grant"
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v1",
+            "tid": "tid-v1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v2",
+            "tid": "tid-v2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v3",
+            "tid": "tid-v3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176004,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v4",
+            "tid": "tid-v4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": "gr-1",
+              "source": "extra",
+              "units": 1
+            }
+          },
+          "now": 1795176005,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-e1",
+            "tid": "tid-e1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": "gr-1",
+              "source": "extra",
+              "units": 1
+            }
+          },
+          "now": 1795176006,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-e2",
+            "tid": "tid-e2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "daily_video_limit",
+            "retry_at": 1795219200
+          },
+          "now": 1795176007,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-e3",
+            "tid": "tid-e3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "effort_not_allowed"
+          },
+          "now": 1795176008,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-eh",
+            "tid": "tid-eh"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-06: la concesion caduco a los 30 dias",
+      "name": "extra_expired_after_30_days",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "grant": {
+            "expires_at": 1797768000,
+            "grant_id": "gr-2",
+            "granted_at": 1795176000,
+            "units": 2
+          },
+          "op": "grant"
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20808,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1797811201,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-w1",
+            "tid": "tid-w1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20808,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1797811202,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-w2",
+            "tid": "tid-w2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20808,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1797811203,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-w3",
+            "tid": "tid-w3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20808,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1797811204,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-w4",
+            "tid": "tid-w4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "daily_video_limit",
+            "retry_at": 1797897600
+          },
+          "now": 1797811209,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-w5",
+            "tid": "tid-w5"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-04: 6 regeneraciones por video",
+      "name": "free_regen_six_per_video",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-p",
+            "tid": "tid-p"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r1",
+            "tid": "tid-r1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r2",
+            "tid": "tid-r2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r3",
+            "tid": "tid-r3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176004,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r4",
+            "tid": "tid-r4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176005,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r5",
+            "tid": "tid-r5"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176006,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r6",
+            "tid": "tid-r6"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "regen_per_video_limit"
+          },
+          "now": 1795176007,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p",
+            "request_id": "req-r7",
+            "tid": "tid-r7"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "unknown_parent"
+          },
+          "now": 1795176008,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-nope",
+            "request_id": "req-rx",
+            "tid": "tid-rx"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-04: 20 regeneraciones por dia",
+      "name": "free_regen_twenty_per_day",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-p0",
+            "tid": "tid-p0"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-p1",
+            "tid": "tid-p1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-p2",
+            "tid": "tid-p2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-p3",
+            "tid": "tid-p3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176101,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p0",
+            "request_id": "req-q1",
+            "tid": "tid-q1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176102,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p0",
+            "request_id": "req-q2",
+            "tid": "tid-q2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176103,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p0",
+            "request_id": "req-q3",
+            "tid": "tid-q3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176104,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p0",
+            "request_id": "req-q4",
+            "tid": "tid-q4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176105,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p0",
+            "request_id": "req-q5",
+            "tid": "tid-q5"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176106,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p0",
+            "request_id": "req-q6",
+            "tid": "tid-q6"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176107,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p1",
+            "request_id": "req-q7",
+            "tid": "tid-q7"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176108,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p1",
+            "request_id": "req-q8",
+            "tid": "tid-q8"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176109,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p1",
+            "request_id": "req-q9",
+            "tid": "tid-q9"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176110,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p1",
+            "request_id": "req-q10",
+            "tid": "tid-q10"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176111,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p1",
+            "request_id": "req-q11",
+            "tid": "tid-q11"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176112,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p1",
+            "request_id": "req-q12",
+            "tid": "tid-q12"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176113,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p2",
+            "request_id": "req-q13",
+            "tid": "tid-q13"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176114,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p2",
+            "request_id": "req-q14",
+            "tid": "tid-q14"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176115,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p2",
+            "request_id": "req-q15",
+            "tid": "tid-q15"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176116,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p2",
+            "request_id": "req-q16",
+            "tid": "tid-q16"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176117,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p2",
+            "request_id": "req-q17",
+            "tid": "tid-q17"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176118,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p2",
+            "request_id": "req-q18",
+            "tid": "tid-q18"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176119,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p3",
+            "request_id": "req-q19",
+            "tid": "tid-q19"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "regen",
+              "units": 1
+            }
+          },
+          "now": 1795176120,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p3",
+            "request_id": "req-q20",
+            "tid": "tid-q20"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "regen_per_day_limit",
+            "retry_at": 1795219200
+          },
+          "now": 1795176200,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-p3",
+            "request_id": "req-q21",
+            "tid": "tid-q21"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-12: sin topes en local ni MCP, high permitido",
+      "name": "premium_local_unlimited",
+      "rights": {
+        "sources": [
+          {
+            "desde": 1795089600,
+            "hasta": 1797768000,
+            "kind": "suscripcion"
+          }
+        ],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv0",
+            "tid": "tid-pv0"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv1",
+            "tid": "tid-pv1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv2",
+            "tid": "tid-pv2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv3",
+            "tid": "tid-pv3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176004,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv4",
+            "tid": "tid-pv4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176005,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv5",
+            "tid": "tid-pv5"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176006,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv6",
+            "tid": "tid-pv6"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176007,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv7",
+            "tid": "tid-pv7"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176008,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv8",
+            "tid": "tid-pv8"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176009,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv9",
+            "tid": "tid-pv9"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176010,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv10",
+            "tid": "tid-pv10"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176011,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv11",
+            "tid": "tid-pv11"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176012,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv12",
+            "tid": "tid-pv12"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176013,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv13",
+            "tid": "tid-pv13"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176014,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv14",
+            "tid": "tid-pv14"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176015,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv15",
+            "tid": "tid-pv15"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176016,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv16",
+            "tid": "tid-pv16"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176017,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv17",
+            "tid": "tid-pv17"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176018,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv18",
+            "tid": "tid-pv18"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176019,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv19",
+            "tid": "tid-pv19"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176020,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv20",
+            "tid": "tid-pv20"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176021,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv21",
+            "tid": "tid-pv21"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176022,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv22",
+            "tid": "tid-pv22"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176023,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv23",
+            "tid": "tid-pv23"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176024,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv24",
+            "tid": "tid-pv24"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176025,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv25",
+            "tid": "tid-pv25"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176026,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv26",
+            "tid": "tid-pv26"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176027,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv27",
+            "tid": "tid-pv27"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176028,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-pv28",
+            "tid": "tid-pv28"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176029,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "mcp",
+            "parent_tid": null,
+            "request_id": "req-pv29",
+            "tid": "tid-pv29"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176099,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": "tid-pv0",
+            "request_id": "req-prg",
+            "tid": "tid-prg"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-07: 20 videos high = 40 creditos; el 21 se deniega; local sigue libre",
+      "name": "premium_web_credit_cap",
+      "rights": {
+        "sources": [
+          {
+            "desde": 1795089600,
+            "hasta": 1797768000,
+            "kind": "suscripcion"
+          }
+        ],
+        "web_period": {
+          "end_day": 20801,
+          "start_day": 20772
+        }
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc1",
+            "tid": "tid-wc1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc2",
+            "tid": "tid-wc2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc3",
+            "tid": "tid-wc3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176004,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc4",
+            "tid": "tid-wc4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176005,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc5",
+            "tid": "tid-wc5"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176006,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc6",
+            "tid": "tid-wc6"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176007,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc7",
+            "tid": "tid-wc7"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176008,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc8",
+            "tid": "tid-wc8"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176009,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc9",
+            "tid": "tid-wc9"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176010,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc10",
+            "tid": "tid-wc10"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176011,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc11",
+            "tid": "tid-wc11"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176012,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc12",
+            "tid": "tid-wc12"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176013,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc13",
+            "tid": "tid-wc13"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176014,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc14",
+            "tid": "tid-wc14"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176015,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc15",
+            "tid": "tid-wc15"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176016,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc16",
+            "tid": "tid-wc16"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176017,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc17",
+            "tid": "tid-wc17"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176018,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc18",
+            "tid": "tid-wc18"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176019,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc19",
+            "tid": "tid-wc19"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 4
+            }
+          },
+          "now": 1795176020,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc20",
+            "tid": "tid-wc20"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "web_credits_exhausted",
+            "retry_at": 1797292800
+          },
+          "now": 1795176030,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-wc21",
+            "tid": "tid-wc21"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176031,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-loc",
+            "tid": "tid-loc"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-07: en dias de regalo, 3 creditos/dia en web",
+      "name": "gift_days_three_credits_per_day",
+      "rights": {
+        "sources": [
+          {
+            "desde": 1795089600,
+            "hasta": 1795435200,
+            "kind": "pase_dia"
+          }
+        ],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 2
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-g1",
+            "tid": "tid-g1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 2
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-g2",
+            "tid": "tid-g2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "credito",
+              "units": 2
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-g3",
+            "tid": "tid-g3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "web_credits_exhausted",
+            "retry_at": 1795219200
+          },
+          "now": 1795176010,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-g4",
+            "tid": "tid-g4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20778,
+              "grant_id": null,
+              "source": "credito",
+              "units": 3
+            }
+          },
+          "now": 1795219200,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "web",
+            "parent_tid": null,
+            "request_id": "req-g5",
+            "tid": "tid-g5"
+          }
+        }
+      ]
+    },
+    {
+      "description": "H-04: reponer libera su dia original",
+      "name": "refund_returns_to_original_day",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v1",
+            "tid": "tid-v1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v2",
+            "tid": "tid-v2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176003,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v3",
+            "tid": "tid-v3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176004,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v4",
+            "tid": "tid-v4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "daily_video_limit",
+            "retry_at": 1795219200
+          },
+          "now": 1795176010,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v5",
+            "tid": "tid-v5"
+          }
+        },
+        {
+          "at": 1795176020,
+          "cause": "expired",
+          "op": "refund",
+          "tid": "tid-v3"
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176030,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v6",
+            "tid": "tid-v6"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "daily_video_limit",
+            "retry_at": 1795219200
+          },
+          "now": 1795176031,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-v7",
+            "tid": "tid-v7"
+          }
+        }
+      ]
+    },
+    {
+      "description": "H-04: reposicion tras 00:00 UTC no suma al dia nuevo",
+      "name": "refund_across_midnight_gives_no_extra",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219101,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-a1",
+            "tid": "tid-a1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219102,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-a2",
+            "tid": "tid-a2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219103,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-a3",
+            "tid": "tid-a3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219104,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-a4",
+            "tid": "tid-a4"
+          }
+        },
+        {
+          "at": 1795219260,
+          "cause": "expired",
+          "op": "refund",
+          "tid": "tid-a4"
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20778,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219301,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-b1",
+            "tid": "tid-b1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20778,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219302,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-b2",
+            "tid": "tid-b2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20778,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219303,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-b3",
+            "tid": "tid-b3"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20778,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795219304,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-b4",
+            "tid": "tid-b4"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "daily_video_limit",
+            "retry_at": 1795305600
+          },
+          "now": 1795219400,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-b5",
+            "tid": "tid-b5"
+          }
+        }
+      ]
+    },
+    {
+      "description": "mismo request_id: misma reserva, sin descontar",
+      "name": "idempotent_request",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-i1",
+            "tid": "tid-i1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": true,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176001,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-i1",
+            "tid": "tid-i1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795176002,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-i2",
+            "tid": "tid-i2"
+          }
+        }
+      ]
+    },
+    {
+      "description": "regen sin parent o video con parent",
+      "name": "bad_requests",
+      "rights": {
+        "sources": [],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "bad_request"
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "regen",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-b1",
+            "tid": "tid-b1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "bad_request"
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "low",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": "x",
+            "request_id": "req-b2",
+            "tid": "tid-b2"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Q-05: premium_hasta = max(fuentes); tras el max vuelve a gratis y los usos premium no cuentan",
+      "name": "union_of_sources_is_max_not_sum",
+      "rights": {
+        "sources": [
+          {
+            "desde": 1795089600,
+            "hasta": 1795262400,
+            "kind": "pase_dia"
+          },
+          {
+            "desde": 1794312000,
+            "hasta": 1795608000,
+            "kind": "suscripcion"
+          }
+        ],
+        "web_period": null
+      },
+      "steps": [
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20777,
+              "grant_id": null,
+              "source": "libre",
+              "units": 0
+            }
+          },
+          "now": 1795176000,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-u1",
+            "tid": "tid-u1"
+          }
+        },
+        {
+          "expect": {
+            "decision": "allow",
+            "replayed": false,
+            "reserve": {
+              "day": 20782,
+              "grant_id": null,
+              "source": "dia",
+              "units": 1
+            }
+          },
+          "now": 1795608000,
+          "op": "decide",
+          "request": {
+            "effort": "medium",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-u2",
+            "tid": "tid-u2"
+          }
+        },
+        {
+          "expect": {
+            "decision": "deny",
+            "reason": "effort_not_allowed"
+          },
+          "now": 1795608001,
+          "op": "decide",
+          "request": {
+            "effort": "high",
+            "kind": "video",
+            "mode": "local",
+            "parent_tid": null,
+            "request_id": "req-u3",
+            "tid": "tid-u3"
+          }
+        }
+      ]
+    }
+  ]
+}

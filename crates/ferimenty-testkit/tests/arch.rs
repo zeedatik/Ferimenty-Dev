@@ -24,6 +24,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
         &["domain", "ports", "playbook", "scene"],
     ),
     ("ferimenty-config", &[]),
+    ("ferimenty-licensing", &[]),
     ("ferimenty-adapter-sqlite", &["domain", "ports"]),
     ("ferimenty-adapter-fs", &["domain", "ports"]),
     ("ferimenty-adapter-llm-ollama", &["domain", "ports"]),
@@ -120,6 +121,18 @@ const EXTERNAL: &[(&str, &[&str])] = &[
         ],
     ),
     ("ferimenty-config", &["serde", "toml", "thiserror"]),
+    (
+        "ferimenty-licensing",
+        &[
+            "serde",
+            "serde_json",
+            "thiserror",
+            "sha2",
+            "hex",
+            "base64",
+            "ed25519-dalek",
+        ],
+    ),
     (
         "ferimenty-adapter-sqlite",
         &["rusqlite", "tokio", "serde_json", "async-trait"],
@@ -220,6 +233,7 @@ const PURE_CRATES: &[&str] = &[
     "ferimenty-scene",
     "ferimenty-render-plan",
     "ferimenty-playbook",
+    "ferimenty-licensing",
 ];
 const FORBIDDEN_TRANSITIVE: &[&str] = &[
     "tokio",

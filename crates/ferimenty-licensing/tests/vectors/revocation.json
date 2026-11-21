@@ -1,0 +1,24 @@
+{
+  "_warning": "Claves de prueba. Lista firmada por svc-2026-11.",
+  "payload": {
+    "blocked_builds": [
+      "build-evil"
+    ],
+    "dids": [
+      "ef8c00cfb62333cbe76dcc4df2e5643e4f9e489abbe098e955af58d4c8c9c374"
+    ],
+    "iat": 1795172400,
+    "iss": "ferimenty-cloud",
+    "jtis": [
+      "lic-revoked-0001"
+    ],
+    "kid": "svc-2026-11",
+    "kids": [],
+    "min_version": "0.1.0",
+    "rev_epoch": 3,
+    "ver": 1
+  },
+  "signed_by_unknown_key_token": "FRV1.svc-rogue.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtcm9ndWUiLCJraWRzIjpbXSwibWluX3ZlcnNpb24iOiIwLjEuMCIsInJldl9lcG9jaCI6MywidmVyIjoxfQ._tKQSQJO-PJl_xEXuNB1_55JduMesHWG3xqK0wrtceR_1pX4H0IzHnVxicmG6gk2JxQ4jybQZk2ei45XsgdwDg",
+  "tampered_token": "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjoxLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw",
+  "token": "FRV1.svc-2026-11.eyJibG9ja2VkX2J1aWxkcyI6WyJidWlsZC1ldmlsIl0sImRpZHMiOlsiZWY4YzAwY2ZiNjIzMzNjYmU3NmRjYzRkZjJlNTY0M2U0ZjllNDg5YWJiZTA5OGU5NTVhZjU4ZDRjOGM5YzM3NCJdLCJpYXQiOjE3OTUxNzI0MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImp0aXMiOlsibGljLXJldm9rZWQtMDAwMSJdLCJraWQiOiJzdmMtMjAyNi0xMSIsImtpZHMiOltdLCJtaW5fdmVyc2lvbiI6IjAuMS4wIiwicmV2X2Vwb2NoIjozLCJ2ZXIiOjF9.Z7XCTF-QVSNPm-w10G8N_hG4KnhlwhwRpMKB0M6BNIbVus6TPWRMAOBz0c_R7U4m81kfudr5APbDNHHeYR3CBw"
+}

@@ -1,0 +1,80 @@
+{
+  "T0": 1795176000,
+  "T0_iso": "2026-11-20T12:00:00Z",
+  "_warning": "CLAVES DE PRUEBA PUBLICAS. Derivadas de la etiqueta 'FERIMENTY TEST ONLY KEY :: <etiqueta>' (SHA-256 = semilla Ed25519). NUNCA usar en produccion.",
+  "devices": {
+    "device-A": {
+      "did": "09d02f6c2e978309264b781f93bc10aa76b0ce83d8b3596d5167bd29753b81a5",
+      "pk_hex": "0fbde17d79134a1f269c9ee51de3be97481571b559149527113befea848a624c",
+      "seed_hex": "49d1eacd475ecb249c48e8d64ef2c7fdd50dd8a6cc809b71a929bc3ec9cdce0f"
+    },
+    "device-B": {
+      "did": "8e07b25360ba798ae3ab9c32ae3991832aa67cd0fe3409aaaeceed6f4a6a2ec3",
+      "pk_hex": "b90809f6a9f4e24d0ab5a3e2040e6e3c7f270960c1548dd40b3e3c6709805448",
+      "seed_hex": "eb8a2d88e9c536146b0f34a2b54e1e1320ad56d89e1368215287f65f14023f98"
+    },
+    "device-revoked": {
+      "did": "ef8c00cfb62333cbe76dcc4df2e5643e4f9e489abbe098e955af58d4c8c9c374",
+      "pk_hex": "7d10808ae78b924551784f3b514f10fb3c34d772c307b886560a5defcd833486",
+      "seed_hex": "8d94938e1d6bb942350c0433fbf70fef57c00f4103ba217a9065c19fbbd44151"
+    }
+  },
+  "keyset_payload": {
+    "iat": 1795089600,
+    "iss": "ferimenty-cloud",
+    "keys": [
+      {
+        "kid": "svc-2026-10",
+        "pk": "edc3d65ee01e4c7ed0f2bc0bfef8757d89ed8a7b3b8290cafa0ccd5dba1d22af",
+        "status": "retiring",
+        "verify_until": 1797768000
+      },
+      {
+        "kid": "svc-2026-11",
+        "pk": "c262649f1576b15c2d4a6ffb7ec1dfbad231785fd926b787c4339e2ccfd415c7",
+        "status": "active",
+        "verify_until": null
+      },
+      {
+        "kid": "svc-leaked",
+        "pk": "9ec013eeb8da835e960d1f7cf7efcbc1771e41a5656b92ea42489f3f8f1169ff",
+        "status": "revoked",
+        "verify_until": null
+      }
+    ],
+    "kid": "root",
+    "serial": 7,
+    "ver": 1
+  },
+  "keyset_rollback_token": "FKS1.root.eyJpYXQiOjE3OTUwODk2MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImtleXMiOlt7ImtpZCI6InN2Yy0yMDI2LTEwIiwicGsiOiJlZGMzZDY1ZWUwMWU0YzdlZDBmMmJjMGJmZWY4NzU3ZDg5ZWQ4YTdiM2I4MjkwY2FmYTBjY2Q1ZGJhMWQyMmFmIiwic3RhdHVzIjoicmV0aXJpbmciLCJ2ZXJpZnlfdW50aWwiOjE3OTc3NjgwMDB9LHsia2lkIjoic3ZjLTIwMjYtMTEiLCJwayI6ImMyNjI2NDlmMTU3NmIxNWMyZDRhNmZmYjdlYzFkZmJhZDIzMTc4NWZkOTI2Yjc4N2M0MzM5ZTJjY2ZkNDE1YzciLCJzdGF0dXMiOiJhY3RpdmUiLCJ2ZXJpZnlfdW50aWwiOm51bGx9LHsia2lkIjoic3ZjLWxlYWtlZCIsInBrIjoiOWVjMDEzZWViOGRhODM1ZTk2MGQxZjdjZjdlZmNiYzE3NzFlNDFhNTY1NmI5MmVhNDI0ODlmM2Y4ZjExNjlmZiIsInN0YXR1cyI6InJldm9rZWQiLCJ2ZXJpZnlfdW50aWwiOm51bGx9XSwia2lkIjoicm9vdCIsInNlcmlhbCI6MywidmVyIjoxfQ.WKU0afoyZKfDruxQfY53VG8a2dlyj7FbLkqSrFjd3JCLaYBqWhGZplvORJzhPz70WeDHMQUqppnBpbriiUymCw",
+  "keyset_signed_by_service_key_token": "FKS1.root.eyJpYXQiOjE3OTUwODk2MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImtleXMiOlt7ImtpZCI6InN2Yy0yMDI2LTEwIiwicGsiOiJlZGMzZDY1ZWUwMWU0YzdlZDBmMmJjMGJmZWY4NzU3ZDg5ZWQ4YTdiM2I4MjkwY2FmYTBjY2Q1ZGJhMWQyMmFmIiwic3RhdHVzIjoicmV0aXJpbmciLCJ2ZXJpZnlfdW50aWwiOjE3OTc3NjgwMDB9LHsia2lkIjoic3ZjLTIwMjYtMTEiLCJwayI6ImMyNjI2NDlmMTU3NmIxNWMyZDRhNmZmYjdlYzFkZmJhZDIzMTc4NWZkOTI2Yjc4N2M0MzM5ZTJjY2ZkNDE1YzciLCJzdGF0dXMiOiJhY3RpdmUiLCJ2ZXJpZnlfdW50aWwiOm51bGx9LHsia2lkIjoic3ZjLWxlYWtlZCIsInBrIjoiOWVjMDEzZWViOGRhODM1ZTk2MGQxZjdjZjdlZmNiYzE3NzFlNDFhNTY1NmI5MmVhNDI0ODlmM2Y4ZjExNjlmZiIsInN0YXR1cyI6InJldm9rZWQiLCJ2ZXJpZnlfdW50aWwiOm51bGx9XSwia2lkIjoicm9vdCIsInNlcmlhbCI6NywidmVyIjoxfQ.q-f-_MoR0whnHAmVcbbMX9McWoKkr1YM77QdUaIlCMmONdNQhOvtL6bM2HFLll-SbVUmq2EhsFQTjF5iW6h7DQ",
+  "keyset_token": "FKS1.root.eyJpYXQiOjE3OTUwODk2MDAsImlzcyI6ImZlcmltZW50eS1jbG91ZCIsImtleXMiOlt7ImtpZCI6InN2Yy0yMDI2LTEwIiwicGsiOiJlZGMzZDY1ZWUwMWU0YzdlZDBmMmJjMGJmZWY4NzU3ZDg5ZWQ4YTdiM2I4MjkwY2FmYTBjY2Q1ZGJhMWQyMmFmIiwic3RhdHVzIjoicmV0aXJpbmciLCJ2ZXJpZnlfdW50aWwiOjE3OTc3NjgwMDB9LHsia2lkIjoic3ZjLTIwMjYtMTEiLCJwayI6ImMyNjI2NDlmMTU3NmIxNWMyZDRhNmZmYjdlYzFkZmJhZDIzMTc4NWZkOTI2Yjc4N2M0MzM5ZTJjY2ZkNDE1YzciLCJzdGF0dXMiOiJhY3RpdmUiLCJ2ZXJpZnlfdW50aWwiOm51bGx9LHsia2lkIjoic3ZjLWxlYWtlZCIsInBrIjoiOWVjMDEzZWViOGRhODM1ZTk2MGQxZjdjZjdlZmNiYzE3NzFlNDFhNTY1NmI5MmVhNDI0ODlmM2Y4ZjExNjlmZiIsInN0YXR1cyI6InJldm9rZWQiLCJ2ZXJpZnlfdW50aWwiOm51bGx9XSwia2lkIjoicm9vdCIsInNlcmlhbCI6NywidmVyIjoxfQ.yKF-aBXeu2mcj4x1FD5ypIJZctr2RPQ9DYFMowRx1XwgQzsLUMHPw65Pj_PSve3FME2a2Poc6y-WCoOi84-lCg",
+  "root": {
+    "kid": "root",
+    "pk_hex": "75c677f29f60c9bb041192c10657febe4abd91973d43ecce3a250ee1bc06fcc9",
+    "seed_hex": "81e1abe669906a2cc5ad0c979b9d04a8a4e79601a8fbfb996b6799c54aa6feb6"
+  },
+  "service_keys": {
+    "svc-2026-10": {
+      "pk_hex": "edc3d65ee01e4c7ed0f2bc0bfef8757d89ed8a7b3b8290cafa0ccd5dba1d22af",
+      "seed_hex": "890487b5fdc1de96cb3851381631449fb0d6fec1bb17066ded6dcbf90f2a61a3",
+      "status": "retiring"
+    },
+    "svc-2026-11": {
+      "pk_hex": "c262649f1576b15c2d4a6ffb7ec1dfbad231785fd926b787c4339e2ccfd415c7",
+      "seed_hex": "86468d68a3a6c31fe9b3f8aa70dde1b19a3ac8f881a14ef0be0f3ccfcb4a995b",
+      "status": "active"
+    },
+    "svc-leaked": {
+      "pk_hex": "9ec013eeb8da835e960d1f7cf7efcbc1771e41a5656b92ea42489f3f8f1169ff",
+      "seed_hex": "f83ee1db87dd1eaee77f871e20d3f4f2d658ffab08817c54f103755c342e6957",
+      "status": "revoked"
+    },
+    "svc-rogue": {
+      "pk_hex": "683d0339feb078a72e9c686d190cc86a199e68ea35664e310a7465514353b2c3",
+      "seed_hex": "14111d6a37b8799dfb12a26872abaeb4a78ca241e0445d7a32542a78616f33ad",
+      "status": "not in key set"
+    }
+  },
+  "test_only": true
+}

@@ -1,0 +1,93 @@
+{
+  "_note": "RFC 8785 restringido a enteros |n|<=2^53-1; claves por unidades UTF-16 (U+1F600 antes que U+E000).",
+  "cases": [
+    {
+      "canonical": "{\"a\":1,\"b\":2}",
+      "input": {
+        "a": 1,
+        "b": 2
+      },
+      "sha256": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+    },
+    {
+      "canonical": "{\"k\":\"a\\\"b\\\\c\\n\\t\\u0001\",\"z\":[1,2,{\"x\":true,\"y\":null}]}",
+      "input": {
+        "k": "a\"b\\c\n\t\u0001",
+        "z": [
+          1,
+          2,
+          {
+            "x": true,
+            "y": null
+          }
+        ]
+      },
+      "sha256": "5275a1aeff9209451aac7bf00151843b7b290de18d005edf87776055074cef42"
+    },
+    {
+      "canonical": "{\"a\":3,\"😀\":1,\"\":2}",
+      "input": {
+        "a": 3,
+        "": 2,
+        "😀": 1
+      },
+      "sha256": "a901d5c9340048b768183fd6fb82e7d0f7792049a0aafa9d2c7ccd845d984ad3"
+    },
+    {
+      "canonical": "{\"m\":0,\"n\":-9007199254740991,\"txt\":\"ñandú  \"}",
+      "input": {
+        "m": 0,
+        "n": -9007199254740991,
+        "txt": "ñandú  "
+      },
+      "sha256": "59000ce4f84cd578080c94ee94b7a52ca4570501491f7def628c38ea4e08f2c1"
+    },
+    {
+      "canonical": "{\"bundle_min\":1,\"cnf\":\"09d02f6c2e978309264b781f93bc10aa76b0ce83d8b3596d5167bd29753b81a5\",\"esfuerzo_max\":\"medium\",\"exp\":1795348800,\"iat\":1795176000,\"iss\":\"ferimenty-cloud\",\"jti\":\"lic-free-0001\",\"kid\":\"svc-2026-11\",\"lease\":null,\"min_version\":\"0.1.0\",\"plan\":\"gratis\",\"premium_hasta\":null,\"regen_por_video\":6,\"rev_epoch\":0,\"sub\":\"inst-3f9a1c0e5b7d4a28\",\"sub_tipo\":\"instalacion\",\"tope_dia\":4,\"ver\":1,\"zona\":\"America/Mexico_City\"}",
+      "input": {
+        "bundle_min": 1,
+        "cnf": "09d02f6c2e978309264b781f93bc10aa76b0ce83d8b3596d5167bd29753b81a5",
+        "esfuerzo_max": "medium",
+        "exp": 1795348800,
+        "iat": 1795176000,
+        "iss": "ferimenty-cloud",
+        "jti": "lic-free-0001",
+        "kid": "svc-2026-11",
+        "lease": null,
+        "min_version": "0.1.0",
+        "plan": "gratis",
+        "premium_hasta": null,
+        "regen_por_video": 6,
+        "rev_epoch": 0,
+        "sub": "inst-3f9a1c0e5b7d4a28",
+        "sub_tipo": "instalacion",
+        "tope_dia": 4,
+        "ver": 1,
+        "zona": "America/Mexico_City"
+      },
+      "sha256": "e36547df467bf6f1b8520006ba3e93bdd1f46f644ce7922d7d936ccbe6dcd5ed"
+    }
+  ],
+  "rejected": [
+    {
+      "json": "{\"x\":1.5}",
+      "why": "decimal"
+    },
+    {
+      "json": "{\"x\":1.0}",
+      "why": "decimal con .0"
+    },
+    {
+      "json": "{\"x\":9007199254740992}",
+      "why": "supera 2^53-1"
+    },
+    {
+      "json": "{\"a\": 1}",
+      "why": "no canonico: espacio"
+    },
+    {
+      "json": "{\"b\":1,\"a\":2}",
+      "why": "no canonico: orden"
+    }
+  ]
+}

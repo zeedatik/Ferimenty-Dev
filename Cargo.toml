@@ -29,6 +29,7 @@ ferimenty-adapter-tts-http = { path = "crates/ferimenty-adapter-tts-http" }
 ferimenty-adapter-align-proportional = { path = "crates/ferimenty-adapter-align-proportional" }
 ferimenty-adapter-http = { path = "crates/ferimenty-adapter-http" }
 ferimenty-adapter-mcp = { path = "crates/ferimenty-adapter-mcp" }
+ferimenty-licensing = { path = "crates/ferimenty-licensing" }
 
 # -- dominio / serde --
 serde = { version = "1.0.229", features = ["derive"] }
@@ -37,6 +38,8 @@ thiserror = "2.0.21"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
 sha2 = "0.11.1"
 hex = "0.4.3"
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 regex = "1.13.1"
 toml = "1.2.1"
 schemars = "1.2.3"
