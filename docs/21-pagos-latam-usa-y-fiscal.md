@@ -17,7 +17,7 @@
 
 ## 1. Comparativa de pasarelas (cobros recurrentes de ~USD 2)
 
-**[C1, contrato provisional]** El contrato modela un `ProveedorPago` con **capacidades verificables** (`micropagos`, `recurrencia`, `reembolso`, `divisa`) y `metodos_pago_habilitados = [card]` al inicio (H-16): OXXO queda fuera (sin recurrencia ni reembolso nativo; MCC 6538) y PayPal solo como interfaz con `x-habilitado: false` hasta verificar micropagos, FX y disputas. Managed Payments (MoR) y el MCC de OXXO por verificar con el proveedor.
+**[C1, contrato provisional]** El contrato modela un `ProveedorPago` con **capacidades verificables** (`micropagos`, `recurrencia`, `reembolso`, `divisa`) y `metodos_pago_habilitados = [card]` al inicio (H-16). OXXO queda fuera (sin recurrencia ni reembolso nativo; MCC 6538). DD-16 incorpora **PayPal Subscriptions** como segundo método. El adaptador se puede desarrollar con un proveedor simulado y probar en sandbox con credenciales de prueba. El webhook permanece deshabilitado para producción hasta superar los casos de aceptación y verificar la cuenta Business, las credenciales y el webhook live. La aprobación de micropagos es opcional. Managed Payments (MoR) y el MCC de OXXO quedan por verificar con el proveedor.
 
 ### 1.1 Datos de cada opción
 
@@ -76,6 +76,8 @@ Un producto de USD 2 con tasa de disputa de 0.3 % cuesta ~0.025 USD por cobro; *
 ### 1.5 PayPal como segundo método decidido (DD-16, 2026-11-21)
 
 **Qué se integra.** PayPal Subscriptions: Catalog Products, Billing Plans y Subscriptions por API REST con las credenciales de una cuenta **Business**, aprobación del usuario en PayPal y webhooks verificados. **No sirve** un enlace PayPal.me ni un botón de pago único. Flujo y contrato: [doc 18 DD-16](18-plan-suscripcion-referidos-y-proteccion.md), [`CLOUD-C1.md` H-20](contratos/CLOUD-C1.md).
+
+**Vigencia de las cifras (2026-11-21).** La tabla y los importes de esta sección conservan los supuestos históricos de §1.3. La edición del 13 de octubre de 2026 para comercios en México distingue la comisión estándar nacional y el recargo internacional, los micropagos digitales sujetos a aprobación y la conversión de pagos recibidos. También indica que PayPal conserva la comisión original al reembolsar una transacción comercial. Queda por comprobar planes, monedas y flujo de pago en sandbox y confirmar las condiciones efectivas de Subscriptions en la cuenta Business del titular antes de habilitar el cobro. [Tarifas oficiales de PayPal México](https://www.paypal.com/mx/business/paypal-business-fees).
 
 **Neto por cobro** (de §1.3, mismo método de cálculo; IVA 16 % sobre comisiones y conversión 4 %: [ESTIMACIÓN]):
 
