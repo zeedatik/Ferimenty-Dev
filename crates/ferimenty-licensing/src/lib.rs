@@ -12,11 +12,13 @@
 //! - [`lifecycle`]: maquina de estados del ticket y guardia anti-replay.
 //! - [`revocation`]: lista de revocacion firmada FRV1.
 //! - [`eval`]: evaluacion pura del estado de una licencia y derechos efectivos.
+//! - [`integrity`]: mascara de bits de integridad RE-17 v1 (posiciones fijas).
 //! - [`quota`]: motor de cuotas Q-01..Q-12 (tarea C2).
 
 pub mod canon;
 pub mod error;
 pub mod eval;
+pub mod integrity;
 pub mod keys;
 pub mod license;
 pub mod lifecycle;

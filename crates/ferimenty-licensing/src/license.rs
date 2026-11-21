@@ -19,6 +19,8 @@ pub const FREE_GRACE_FROM_IAT_SECS: i64 = 72 * SECS_PER_HOUR;
 pub const MAX_LEASE_SECS: i64 = 35 * SECS_PER_DAY;
 /// Lease adaptable para cuentas de riesgo (§9.7bis, [D]).
 pub const ADAPTIVE_LEASE_SECS: i64 = 7 * SECS_PER_DAY;
+/// Pases y dias de referido (sin generacion offline): vida maxima de la licencia, `exp <= iat + 48 h` (PD-6).
+pub const PROMO_LEASE_SECS: i64 = 48 * SECS_PER_HOUR;
 /// Gracia maxima, UNICA (mora de Stripe): nunca se suma dos veces (H-05).
 pub const MAX_GRACE_DAYS: u32 = 3;
 /// Aviso de vencimiento (LIC-18).
@@ -208,9 +210,14 @@ impl License {
         } else {
             derived
         };
+        let derived = if l.fuente != LeaseSource::Suscripcion {
+            derived.min(self.iat + PROMO_LEASE_SECS)
+        } else {
+            derived
+        };
         if self.exp > derived {
             return Err(bad(
-                "exp excede min(fuente_hasta + gracia, iat + 35 d [, iat + 7 d])",
+                "exp excede min(fuente_hasta + gracia, iat + 35 d [, iat + 7 d | iat + 48 h en pase/referido])",
             ));
         }
         // La fuente no puede superar a la union.
