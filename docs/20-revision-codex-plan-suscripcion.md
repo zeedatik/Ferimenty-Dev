@@ -2,6 +2,8 @@
 
 ## Seguimiento X5 · 2026-11-21
 
+> **IOP-1 completado después de esta revisión.** El servicio Cloud usa Rust con Axum. Node es el verificador independiente y pasó los seis conjuntos de vectores en `7df2a71`. La integración con HTTP/Mongo y los casos CT del servicio conservan sus criterios. [Evidencia y comandos](../services/cloud/README.md)
+
 Revisión de `main` en `9d73bcd` y de los cambios locales de DD-16. La [revisión original](#revisión-original--2026-11-20) conserva las observaciones, prioridades y propuestas de su fecha. Para el trabajo actual rigen las decisiones del dueño, el [contrato provisional C1](contratos/CLOUD-C1.md), su [OpenAPI](contratos/cloud-api.openapi.yaml), los [esquemas Mongo](contratos/cloud-mongo-schemas/) y el [handoff](contratos/HANDOFF-CODEX-CLOUD.md). Los formatos firmados y el dominio puro tienen implementación en [`ferimenty-licensing`](../crates/ferimenty-licensing/). Las pruebas CT del contrato describen lo que debe verificarse en el servicio. En esta revisión se ejecutaron las validaciones locales indicadas abajo.
 
 ### Qué cambió en las decisiones y el contrato
