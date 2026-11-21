@@ -1,0 +1,3721 @@
+# Generado y revisado: contrato OpenAPI 3.1 de Ferimenty Cloud (CLOUD_CONTRACT_VERSION = 1).
+openapi: "3.1.0"
+info:
+  title: "Ferimenty Cloud API"
+  version: "1.0.0"
+  summary: "Contrato de la nube C1 (CLOUD_CONTRACT_VERSION = 1)"
+  description: "Contrato del servicio Ferimenty Cloud: cuentas web, enlace de la app (PKCE + loopback y código de dispositivo), licencias, tickets, suscripción (Stripe Checkout/Portal alojados), referidos, aceptaciones, lista W0, webhooks y salud.\n\nReglas transversales (detalle en docs/contratos/CLOUD-C1.md):\n- Errores `application/problem+json` con `code` estable.\n- Día de cuota = UTC con reloj del servidor.\n- Peticiones de la app: prueba de posesión que cubre método, destino, hash del cuerpo, `Ferimenty-Operation`, marca de tiempo y vigencia (bytes canónicos: crate de C1b). Respuestas de la app: cabecera `Ferimenty-Response-Signature` (Ed25519 sobre el cuerpo en bruto) y `hora_servidor`.\n- `x-owner` indica quién implementa cada operación (CA-3 propuesta B: X1 auth, X8 enlace, X2 pagos, C6 licencias/tickets/referidos; pendiente del dueño).\n- `x-rate-limit` documenta límites de §10.2 de docs/18; `red` = por HMAC de IP (puede dar 429), `sujeto` = por cuenta/instalación (silencioso en login).\n- El dominio `ferimenty.<dominio>` es un marcador: aún no existe (A0)."
+  license:
+    name: "Proprietary"
+    identifier: "LicenseRef-Ferimenty"
+servers:
+  - url: "https://api.ferimenty.<dominio>"
+    description: "Producción (marcador de dominio)"
+  - url: "http://127.0.0.1:8787"
+    description: "Desarrollo local (ausente del perfil release-dist)"
+tags:
+  - name: "instalaciones"
+    description: "Alta anónima y eliminación de instalaciones (DD-1)"
+  - name: "enlace"
+    description: "Vinculación de la app con la cuenta web (PKCE + loopback, código de dispositivo)"
+  - name: "web"
+    description: "Cuenta, sesión y consentimientos del sitio oficial"
+  - name: "licencias"
+    description: "FRL1: emitir, refrescar, revocar y lista de revocación"
+  - name: "tickets"
+    description: "FTK1: emitir, activar, completar y anular"
+  - name: "suscripciones"
+    description: "Checkout/Portal alojados, estado, confirmación y reembolsos"
+  - name: "referidos"
+    description: "Código propio, canje, estado y pases"
+  - name: "aceptaciones"
+    description: "Catálogo vigente y evidencia de aceptación"
+  - name: "registro-anticipado"
+    description: "Lista W0 con doble confirmación"
+  - name: "webhooks"
+    description: "Entrada durable de eventos de proveedores"
+  - name: "admin"
+    description: "Operaciones con factor independiente"
+  - name: "salud"
+    description: "Vivo, listo y versión del contrato"
+paths:
+  "/v1/instalaciones":
+    post:
+      operationId: "altaInstalacion"
+      tags:
+        - "instalaciones"
+      summary: "Alta anónima de instalación (DD-1)"
+      description: "Autentica la posesión de la clave del dispositivo (no requiere cuenta). Inserta en una sola transacción: instalación, una fila de `aceptaciones` por documento (más `mayoria_edad` aparte, sin IP) y la licencia gratis. Mismo `install_id` y misma clave: 200 con `creada=false` y la misma licencia. Otra clave: 409 `clave_discordante`. Instalación eliminada: 410 `instalacion_eliminada` (la identidad no se revive; generar un install_id nuevo). Falta una aceptación vigente: 422 `aceptaciones_faltantes`. La renovación es otro endpoint (`/v1/licencia/renovar`)."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "5 altas nuevas/día por HMAC de IP (Q-10)"
+        sujeto: "1 alta por install_id (idempotente)"
+        nota: "Los reintentos idempotentes no cuentan. 429 con Retry-After solo por límite de red."
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AltaInstalacion"
+            example:
+              install_id: "0123456789abcdef0123456789abcdef"
+              claves:
+                firma_ed25519: "q3J1b0xk0m3m8mC1v2s6y0Vv0wQeX4m0m1m2m3m4m5k"
+                cifrado_x25519: "yH0jT3u9m2m1m0m9m8m7m6m5m4m3m2m1m0mAm9m8m7k"
+              aceptaciones:
+                - documento_codigo: "mayoria_edad"
+                  version: "2026-11-17.1"
+                  idioma: "es"
+                  sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                - documento_codigo: "terminos"
+                  version: "2026-11-17.1"
+                  idioma: "es"
+                  sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              integridad:
+                build_id: "1.0.0+abc123"
+                mascara_v: 1
+                mascara: 0
+              prueba_trabajo:
+                desafio: "d1"
+                solucion: "s1"
+      responses:
+        "201":
+          description: "Alta creada"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AltaRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/instalaciones/{install_id}":
+    delete:
+      operationId: "eliminarInstalacion"
+      tags:
+        - "instalaciones"
+      summary: "Eliminar mi instalación"
+      description: "Petición firmada con la clave de la instalación. En una transacción: marca `eliminada`, anula tickets abiertos (`anulado/instalacion_eliminada`, sin reponer cuota porque el sujeto desaparece), revoca licencias y vínculos, borra contadores y canjes pendientes y deja la lápida `instalacion_eliminada` en `aceptaciones` (con hash de la clave pública y del token de constancia). Devuelve un recibo firmado. La evidencia de aceptación se conserva su plazo [J]."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "20/día por HMAC de IP"
+        sujeto: "1 por install_id"
+      parameters:
+        - "$ref": "#/components/parameters/InstallId"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "200":
+          description: "Recibo firmado"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ReciboEliminacion"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/constancias":
+    post:
+      operationId: "pedirConstancia"
+      tags:
+        - "instalaciones"
+      summary: "Constancia de aceptación tras eliminar o con sesión"
+      description: "Prueba posterior a la eliminación (H-08): token del recibo o firma con la clave anterior cuyo hash coincide con la lápida."
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "10/día por HMAC de IP"
+        sujeto: "3/día por install_id"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ConstanciaSolicitud"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "Filas de aceptación (sin IP) y hash de cadena, firmadas"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/autorizaciones":
+    post:
+      operationId: "appAutorizar"
+      tags:
+        - "enlace"
+      summary: "Registrar solicitud PKCE (antes de abrir el navegador)"
+      description: "`code_challenge_method` solo `S256`. El `redirect_uri` no viaja: queda implícito `http://127.0.0.1:<puerto_loopback>/callback`. La respuesta no incluye ninguna URL (LIC-21)."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "20/día por HMAC de IP"
+        sujeto: "10/hora por install_id"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AutorizacionAppSolicitud"
+      responses:
+        "201":
+          description: "Solicitud registrada"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AutorizacionAppRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/token":
+    post:
+      operationId: "appToken"
+      tags:
+        - "enlace"
+      summary: "Canjear el código (PKCE) y vincular la app"
+      description: "Transacción única: valida code (un uso, 60 s), PKCE, install_id y firma; crea `vinculos_app`; liga `instalaciones.cuenta_id`; aplica la fusión de H-07 una sola vez; entrega tokens y la licencia. Un segundo canje del mismo code revoca el vínculo creado (replay). Error uniforme `codigo_invalido` ante code/verifier/instalación incorrectos. 409 `dispositivos_maximos` si ya hay 3 (se detecta antes, en el consentimiento web)."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "20/hora por HMAC de IP"
+        sujeto: "5 fallos por req_id"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/TokenSolicitud"
+      responses:
+        "200":
+          description: "Vínculo creado"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TokenRespuesta"
+              example:
+                token_actualizacion: "rt_opaco"
+                token_acceso: "at_opaco"
+                token_acceso_expira_en: "2026-11-20T10:10:00Z"
+                vinculo_id: "v1"
+                cuenta:
+                  id: "000000000000000000000001"
+                  usuario: "ana"
+                licencia:
+                  frl1: "AAAA"
+                  tipo: "lease"
+                  exp: "2026-12-20T10:00:00Z"
+                  alcance:
+                    - "p1_online"
+                  rev_epoch: 7
+                  hora_servidor: "2026-11-20T10:00:00Z"
+                fusion:
+                  recompensas_migradas: 1
+                  canjes_heredados: 1
+                  canjes_en_conflicto: 0
+                  usos_del_dia_sumados: 2
+                  tickets_abiertos_conservados: 0
+                hora_servidor: "2026-11-20T10:00:00Z"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/token/renovar":
+    post:
+      operationId: "appTokenRenovar"
+      tags:
+        - "enlace"
+      summary: "Rotar el token de actualización"
+      description: "Rota en cada uso. Presentar uno ya rotado revoca toda la familia (`reuso_detectado`)."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+        sujeto: "10/hora por vínculo"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RenovarToken"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TokenRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/dispositivo/autorizar":
+    post:
+      operationId: "appDispositivoAutorizar"
+      tags:
+        - "enlace"
+      summary: "Respaldo RFC 8628: pedir código de dispositivo"
+      description: "Cuerpo vacío; la identidad es la firma del dispositivo. La app ignora cualquier URI y muestra la dirección fija compilada."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "30/hora por HMAC de IP"
+        sujeto: "5 intentos por user_code"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DispositivoAutorizarRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/dispositivo/token":
+    post:
+      operationId: "appDispositivoToken"
+      tags:
+        - "enlace"
+      summary: "Consultar el código de dispositivo"
+      description: "Mientras esté pendiente responde 400 con `code` = `authorization_pending` o `slow_down` (problem+json). Vencido: `expired_token`. Rechazado: `access_denied`."
+      security:
+        - firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "cada >= 5 s por device_code"
+        sujeto: "slow_down suma 5 s"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/DispositivoTokenSolicitud"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TokenRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/cerrar-sesion":
+    post:
+      operationId: "appCerrarSesion"
+      tags:
+        - "enlace"
+      summary: "Cerrar sesión en la app (revoca el vínculo)"
+      description: "Borra el token de actualización, revoca el `did` y la licencia premium. Un lease ya emitido no se des-emite: se cubre con `rev_epoch` en la próxima conexión."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "10/hora por vínculo"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "204":
+          description: "Vínculo revocado"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/suscripcion/intento":
+    post:
+      operationId: "appSuscripcionIntento"
+      tags:
+        - "enlace"
+      summary: "Abrir un intento de pago (la app abrirá la web)"
+      description: "409 `intento_en_curso` devuelve el existente en `instance`; 409 `suscripcion_activa` lleva a la web al Portal. Un solo intento pagable por cuenta (índice único parcial)."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "10/hora por vínculo"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/IntentoApp"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/IntentoAppRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/app/suscripcion/estado":
+    get:
+      operationId: "appSuscripcionEstado"
+      tags:
+        - "enlace"
+      summary: "Consultar el estado del pago (long-poll)"
+      description: "La app consulta con backoff 2-4-8-16-30 s y jitter, tope total de 15 min por intento. Al `confirmado` llama `/v1/licencia/renovar`. `success_url` de Checkout no confirma nada."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "120/hora por HMAC de IP"
+        sujeto: "1 cada 2 s por vínculo; long-poll <= 25 s"
+      parameters:
+        - name: "intento"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-f]{32}$"
+        - name: "esperar_s"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 0
+            maximum: 25
+          description: "Long-poll"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/EstadoSuscripcionApp"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/registro":
+    post:
+      operationId: "webRegistro"
+      tags:
+        - "web"
+      summary: "Registro de cuenta (solo en el sitio)"
+      description: "Respuesta uniforme: idéntica para correo nuevo o existente (AUT-06). Inserta en una transacción cuenta, credencial y aceptaciones de `registro`."
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "5/día por HMAC de IP; CAPTCHA desde el 3.º"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/WebRegistro"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/login/paso1":
+    post:
+      operationId: "webLoginPaso1"
+      tags:
+        - "web"
+      summary: "Login, paso 1"
+      description: "Respuesta, estado, cabeceras y latencia idénticos para cuenta existente, inexistente y bloqueada (H-09). El límite por cuenta o por par cuenta/red nunca cambia la respuesta: el desafío simplemente no se entrega. Solo el límite de red puede dar 429 con Retry-After, evaluado antes de cualquier consulta de cuenta."
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "10/15 min por HMAC de IP (429 solo por red)"
+        sujeto: "5 fallos/15 min por cuenta: silencioso"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LoginPaso1"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/LoginDesafio"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/login/paso2":
+    post:
+      operationId: "webLoginPaso2"
+      tags:
+        - "web"
+      summary: "Login, paso 2 (código por correo)"
+      description: "El correo es un desafío de acceso, sin garantía AAL2. Administradores: además factor independiente (ADM-05) en `/v1/admin/*`."
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "20/hora por HMAC de IP"
+        sujeto: "5 intentos por desafío"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LoginPaso2"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Sesion"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/logout":
+    post:
+      operationId: "webLogout"
+      tags:
+        - "web"
+      summary: "Cerrar sesión web"
+      security:
+        - sesionWeb: []
+      x-owner: "X1"
+      x-rate-limit: {}
+      responses:
+        "204":
+          description: "Sin contenido"
+        "401":
+          "$ref": "#/components/responses/E401"
+  "/v1/web/sesion":
+    get:
+      operationId: "webSesion"
+      tags:
+        - "web"
+      summary: "Estado de la sesión web"
+      security:
+        - sesionWeb: []
+      x-owner: "X1"
+      x-rate-limit: {}
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Sesion"
+        "401":
+          "$ref": "#/components/responses/E401"
+  "/v1/web/recuperar":
+    post:
+      operationId: "webRecuperar"
+      tags:
+        - "web"
+      summary: "Recuperar contraseña"
+      description: "Respuesta uniforme."
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "10/hora por HMAC de IP"
+        sujeto: "3/hora por cuenta: silencioso"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Recuperar"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/recuperar/confirmar":
+    post:
+      operationId: "webRecuperarConfirmar"
+      tags:
+        - "web"
+      summary: "Confirmar nueva contraseña"
+      description: "Revoca todas las sesiones y todos los vínculos de la app de la cuenta."
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "10/hora por HMAC de IP"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RecuperarConfirmar"
+      responses:
+        "204":
+          description: "Sin contenido"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/app/autorizaciones/{req_id}":
+    get:
+      operationId: "webAppConsentimiento"
+      tags:
+        - "web"
+      summary: "Datos del consentimiento de vinculación"
+      security:
+        - sesionWeb: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "60/hora por cuenta"
+      parameters:
+        - name: "req_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ConsentimientoVinculo"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/app/autorizaciones/{req_id}/decision":
+    post:
+      operationId: "webAppDecision"
+      tags:
+        - "web"
+      summary: "Aprobar o rechazar la vinculación"
+      description: "No existe parámetro de redirección editable. 409 `dispositivos_maximos` si ya hay 3 vínculos activos. Rechazar devuelve 303 a la loopback con `error=access_denied`."
+      security:
+        - sesionWeb: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "20/hora por cuenta"
+      parameters:
+        - name: "req_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/DecisionVinculo"
+      responses:
+        "303":
+          description: "Redirige solo a la loopback registrada: Location http://127.0.0.1:<puerto>/callback?code&state"
+          headers:
+            Location:
+              schema:
+                type: "string"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/vincular/codigo":
+    post:
+      operationId: "webVincularCodigo"
+      tags:
+        - "web"
+      summary: "Introducir el user_code de dispositivo"
+      security:
+        - sesionWeb: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "30/hora por HMAC de IP"
+        sujeto: "10/hora por cuenta; 5 intentos por user_code"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CodigoUsuario"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ConsentimientoVinculo"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/vincular/codigo/decision":
+    post:
+      operationId: "webVincularDecision"
+      tags:
+        - "web"
+      summary: "Aprobar o rechazar el código de dispositivo"
+      security:
+        - sesionWeb: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "20/hora por cuenta"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/DecisionVinculo"
+      responses:
+        "204":
+          description: "Sin contenido"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/dispositivos":
+    get:
+      operationId: "webDispositivos"
+      tags:
+        - "web"
+      summary: "Mis dispositivos"
+      security:
+        - sesionWeb: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "60/hora por cuenta"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Dispositivo"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/web/dispositivos/{vinculo_id}":
+    delete:
+      operationId: "webDispositivoRevocar"
+      tags:
+        - "web"
+      summary: "Revocar un dispositivo"
+      description: "Revoca el vínculo, entra el `did` en `revocaciones` y sube `rev_epoch`."
+      security:
+        - sesionWeb: []
+      x-owner: "X8"
+      x-rate-limit:
+        red: "20/hora por cuenta"
+      parameters:
+        - name: "vinculo_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "Sin contenido"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/licencia/emitir":
+    post:
+      operationId: "licenciaEmitir"
+      tags:
+        - "licencias"
+      summary: "Emitir licencia (interno, servicio a servicio)"
+      description: "Lo invocan X8 (tras vincular) y X2 (tras confirmar un pago). Aplica `derechos = f(estado)` y las reglas de exp de H-05. No expuesto a Internet."
+      security:
+        - mtlsServicio: []
+      x-owner: "C6"
+      x-rate-limit: {}
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/EmitirLicenciaInterna"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Licencia"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "409":
+          "$ref": "#/components/responses/E409"
+  "/v1/licencia/renovar":
+    post:
+      operationId: "licenciaRenovar"
+      tags:
+        - "licencias"
+      summary: "Refrescar la licencia"
+      description: "Gratis: firma de la instalación. Premium: token de acceso + firma. `403 licencia_revocada` (firmado) obliga al cliente a retirar la autorización local aunque `exp` siga vigente (H-05). Cuentas de riesgo reciben lease de 7 días."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+        sujeto: "10/hora por dispositivo"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LicenciaSolicitud"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Licencia"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/licencia/revocar":
+    post:
+      operationId: "licenciaRevocar"
+      tags:
+        - "licencias"
+      summary: "Revocar licencia, dispositivo o vínculo"
+      description: "Cuenta (sobre lo propio, sesión web) o servicio interno. La revocación por reembolso, disputa o baja la emite el trabajador de webhooks, no este endpoint."
+      security:
+        - sesionWeb: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "20/hora por cuenta"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RevocarSolicitud"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RevocarRespuesta"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/revocaciones/lista":
+    get:
+      operationId: "listaRevocacion"
+      tags:
+        - "licencias"
+      summary: "Lista firmada de revocación"
+      description: "Firmada con la clave de servicio. Acepta If-None-Match con ETag = rev_epoch."
+      security: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+      parameters:
+        - name: "desde"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 0
+          description: "rev_epoch ya conocido; 304 si no cambió"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ListaRevocacion"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/recibos":
+    post:
+      operationId: "recibosSubir"
+      tags:
+        - "licencias"
+      summary: "Subir recibos locales encadenados del lease"
+      description: "Alimentan LIC-12. No cobran ni descuentan. Un recibo no cuenta para el ciclo de referidos (H-07)."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "10/hora por dispositivo"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RecibosOffline"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/tickets":
+    post:
+      operationId: "ticketEmitir"
+      tags:
+        - "tickets"
+      summary: "Emitir ticket (reserva + ledger + bonos en una transacción)"
+      description: "Idempotente por `Ferimenty-Operation`. Si hay un ticket vigente (emitido o activado) para el mismo proyecto y dispositivo se devuelve con `reutilizado=true` y sin nuevo descuento. Errores de cuota: 403 `cuota_diaria_agotada` o `esfuerzo_no_permitido` o `creditos_agotados`. Premium no se rechaza por cuota (DD-12)."
+      security:
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "Gratis: 120/hora por HMAC de IP; premium: sin tope (DD-12)"
+        sujeto: "Gratis: 30/hora por dispositivo"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/TicketSolicitud"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TicketRespuesta"
+              example:
+                ticket_id: "44444444444444444444444444444444"
+                ftk1: "AAAA"
+                estado: "emitido"
+                reutilizado: false
+                exp_activacion: "2026-11-20T10:15:00Z"
+                cierre_hasta: null
+                fuente:
+                  tipo: "cuota_dia"
+                  periodo: "2026-11-20"
+                  cantidad_original: 1
+                cuota:
+                  restante_hoy: 3
+                  reinicio_utc: "2026-11-21T00:00:00Z"
+                rev_epoch: 7
+                hora_servidor: "2026-11-20T10:00:00Z"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/tickets/{tid}/activar":
+    post:
+      operationId: "ticketActivar"
+      tags:
+        - "tickets"
+      summary: "Activar el ticket y recibir la llave de contenido"
+      description: "Dentro de `exp_activacion` (15 min desde la emisión, CA-4 propuesta). La misma operación reintentada devuelve la misma respuesta (`reintento_idempotente=true`) sin otra transición. Otra operación sobre un ticket ya activado: 409 `ticket_ya_activado`. Fuera de plazo: 410 `ticket_expirado`."
+      security:
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por dispositivo"
+      parameters:
+        - "$ref": "#/components/parameters/Tid"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ActivarRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/tickets/{tid}/completar":
+    post:
+      operationId: "ticketCompletar"
+      tags:
+        - "tickets"
+      summary: "Cerrar el ticket con la huella de ensamblado"
+      description: "Dentro de `cierre_hasta`. Reintento de la misma operación tras cerrar: mismo resultado. Un cierre fija un solo resultado terminal (actualización condicional)."
+      security:
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por dispositivo"
+      parameters:
+        - "$ref": "#/components/parameters/Tid"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CompletarSolicitud"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TicketEstado"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/tickets/{tid}/anular":
+    post:
+      operationId: "ticketAnular"
+      tags:
+        - "tickets"
+      summary: "Anular por fallo del sistema verificable"
+      description: "Repone como máximo una vez en la fuente y periodo originales; nunca en el periodo actual si ya cambió."
+      security:
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "2 por día UTC por sujeto"
+      parameters:
+        - "$ref": "#/components/parameters/Tid"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AnularSolicitud"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TicketEstado"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/tickets/{tid}":
+    get:
+      operationId: "ticketEstado"
+      tags:
+        - "tickets"
+      summary: "Estado del ticket"
+      security:
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "120/hora por dispositivo"
+      parameters:
+        - "$ref": "#/components/parameters/Tid"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TicketEstado"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/checkout":
+    post:
+      operationId: "checkoutCrear"
+      tags:
+        - "suscripciones"
+      summary: "Crear la sesión de Checkout alojada"
+      description: "Solo web (DD-13). En una transacción: reserva el único intento pagable de la cuenta, inserta las filas de `aceptaciones` (`accion=pago`, ctx con importe visible y `intento_id`) y crea la sesión con Idempotency-Key `intento:<id>` (Stripe conserva claves 24 h [VERIFICADO docs.stripe.com/api/idempotent_requests, 2026-11-20]). 422 `aceptaciones_faltantes`."
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "10/hora por cuenta"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CheckoutSolicitud"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CheckoutRespuesta"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/portal":
+    post:
+      operationId: "portalCrear"
+      tags:
+        - "suscripciones"
+      summary: "Crear sesión del Customer Portal"
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "10/hora por cuenta"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PortalRespuesta"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/mia":
+    get:
+      operationId: "suscripcionMia"
+      tags:
+        - "suscripciones"
+      summary: "Mi suscripción y derechos"
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "60/hora por cuenta"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuscripcionMia"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/confirmacion/{intento_id}":
+    get:
+      operationId: "suscripcionConfirmacion"
+      tags:
+        - "suscripciones"
+      summary: "Confirmación conservable del pago"
+      description: "Disponible solo tras `confirmado`. Contiene el importe final real de la primera factura (H-14)."
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "20/hora por cuenta"
+      parameters:
+        - name: "intento_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-f]{32}$"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ConfirmacionPago"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/reembolso":
+    post:
+      operationId: "reembolsoSolicitar"
+      tags:
+        - "suscripciones"
+      summary: "Solicitar reembolso (solo web)"
+      description: "Rutas y elegibilidad en CLOUD-C1.md H-15. 409 `disputa_abierta` si el cargo está en disputa. La ruta `renovacion_olvidada_anual` está deshabilitada salvo aprobación del dueño."
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "5/día por cuenta"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ReembolsoSolicitud"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ReembolsoRespuesta"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/creditos/estado":
+    get:
+      operationId: "creditosEstado"
+      tags:
+        - "suscripciones"
+      summary: "Créditos web de la ventana (Fase W)"
+      description: "Solo con la Fase W habilitada; antes responde 404 `fase_w_no_habilitada`."
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "60/hora por cuenta"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Creditos"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/referidos/codigo":
+    get:
+      operationId: "referidoCodigo"
+      tags:
+        - "referidos"
+      summary: "Mi código de referido"
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ReferidoCodigo"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/referidos/canjear":
+    post:
+      operationId: "referidoCanjear"
+      tags:
+        - "referidos"
+      summary: "Canjear un código"
+      description: "Un canje por tipo (P/F) por sujeto, heredado a la cuenta al vincular. Plazo de 14 días. Transacción: canje + recompensa del invitado + contador del ciclo del dueño."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "20/día por HMAC de IP"
+        sujeto: "5/hora por sujeto"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CanjeSolicitud"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CanjeRespuesta"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/referidos/estado":
+    get:
+      operationId: "referidoEstado"
+      tags:
+        - "referidos"
+      summary: "Estado de mis referidos"
+      description: "Incluye `avisos` (p. ej. `hash_compartido_no_cuenta`) para comunicar por qué un canje no cuenta (H-07)."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+      parameters:
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ReferidoEstado"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/referidos/pases/{pase_id}/activar":
+    post:
+      operationId: "referidoPaseActivar"
+      tags:
+        - "referidos"
+      summary: "Activar un pase de día (día UTC)"
+      description: "El día es UTC, dentro de 90 días; el pase vence a las 00:00 UTC (H-19)."
+      security:
+        - tokenAcceso: []
+          firmaDispositivo: []
+        - firmaDispositivo: []
+      x-owner: "C6"
+      x-rate-limit:
+        red: "10/hora por sujeto"
+      parameters:
+        - name: "pase_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - "$ref": "#/components/parameters/Operation"
+        - "$ref": "#/components/parameters/Timestamp"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PaseActivar"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/legal/documentos/vigentes":
+    get:
+      operationId: "legalVigentes"
+      tags:
+        - "aceptaciones"
+      summary: "Documentos vigentes por momento"
+      security: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "120/hora por HMAC de IP"
+      parameters:
+        - name: "momento"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            enum:
+              - "registro"
+              - "instalacion"
+              - "pago"
+              - "reaceptacion"
+        - name: "idioma"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "es"
+              - "en"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/DocumentoVigente"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/aceptaciones":
+    post:
+      operationId: "aceptacionesReaceptar"
+      tags:
+        - "aceptaciones"
+      summary: "Registrar reaceptación"
+      description: "Solo la versión vigente exacta con su SHA-256; una fila por documento, cadena de hashes."
+      security:
+        - sesionWeb: []
+      x-owner: "X1"
+      x-rate-limit:
+        red: "30/hora por cuenta"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AceptacionesEnvio"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/registro-anticipado":
+    post:
+      operationId: "registroAnticipado"
+      tags:
+        - "registro-anticipado"
+      summary: "Apuntarse a la lista W0"
+      description: "Respuesta uniforme (no revela si el correo ya estaba). Doble confirmación; pendientes caducan a las 48 h. Cupo duro de 50 confirmados."
+      security: []
+      x-owner: "W1"
+      x-rate-limit:
+        red: "5/día por HMAC de IP"
+        sujeto: "1 por correo"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RegistroAnticipado"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/registro-anticipado/confirmar":
+    post:
+      operationId: "registroConfirmar"
+      tags:
+        - "registro-anticipado"
+      summary: "Confirmar el correo"
+      description: "POST (no GET) para que los prefetch de correo no confirmen. 409 `cupo_lleno`."
+      security: []
+      x-owner: "W1"
+      x-rate-limit:
+        red: "20/hora por HMAC de IP"
+      parameters:
+        - name: "token"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "410":
+          "$ref": "#/components/responses/E410"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/registro-anticipado/baja":
+    post:
+      operationId: "registroBaja"
+      tags:
+        - "registro-anticipado"
+      summary: "Darse de baja"
+      security: []
+      x-owner: "W1"
+      x-rate-limit:
+        red: "20/hora por HMAC de IP"
+      parameters:
+        - name: "token"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/webhooks/stripe":
+    post:
+      operationId: "webhookStripe"
+      tags:
+        - "webhooks"
+      summary: "Webhook de Stripe"
+      description: "Cuerpo en bruto y `Stripe-Signature` con tolerancia de 300 s. Persiste el evento autenticado como `pendiente` (writeConcern majority, j) y SOLO ENTONCES responde 2xx; una reentrega de un evento `pendiente`/`en_proceso` responde 2xx sin duplicar y lo reencola si su lease venció; si Mongo no está disponible responde 503 para que Stripe reintente (hasta 3 días en modo live [VERIFICADO docs.stripe.com/webhooks, 2026-11-20]). El trabajador aplica el efecto (CLOUD-C1.md H-01)."
+      security:
+        - stripeSignature: []
+      x-owner: "X2"
+      x-rate-limit:
+        nota: "Sin límite por IP; cuerpo máx. 256 KiB; verificación de firma antes de cualquier trabajo"
+      responses:
+        "200":
+          description: "Evento persistido como trabajo durable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WebhookAck"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/webhooks/paypal":
+    post:
+      operationId: "webhookPaypal"
+      tags:
+        - "webhooks"
+      summary: "Webhook de PayPal (opcional; deshabilitado hasta aprobar micropagos)"
+      description: "Misma máquina de estados; `x-habilitado: false` hasta la aprobación comercial (H-16)."
+      security:
+        - paypalSignature: []
+      x-owner: "X2"
+      x-rate-limit:
+        nota: "Igual que Stripe"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WebhookAck"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/admin/reembolsos/{reembolso_id}/decision":
+    post:
+      operationId: "adminReembolsoDecision"
+      tags:
+        - "admin"
+      summary: "Aprobar o rechazar un reembolso discrecional o legal"
+      description: "Requiere factor independiente (ADM-05). Queda en `auditoria_admin`."
+      security:
+        - sesionWeb: []
+          adminMfa: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "60/hora por admin"
+      parameters:
+        - name: "reembolso_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AdminReembolsoDecision"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ReembolsoRespuesta"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/admin/eventos/{evento_id}/reencolar":
+    post:
+      operationId: "adminEventoReencolar"
+      tags:
+        - "admin"
+      summary: "Reencolar un evento fallido"
+      security:
+        - sesionWeb: []
+          adminMfa: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "60/hora por admin"
+      parameters:
+        - name: "evento_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ReencolarSolicitud"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/admin/reconciliacion":
+    post:
+      operationId: "adminReconciliar"
+      tags:
+        - "admin"
+      summary: "Lanzar reconciliación completa"
+      security:
+        - sesionWeb: []
+          adminMfa: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "6/hora por admin"
+      responses:
+        "202":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/healthz":
+    get:
+      operationId: "healthz"
+      tags:
+        - "salud"
+      summary: "Vivo"
+      security: []
+      x-owner: "X3"
+      x-rate-limit:
+        red: "sin límite; no expone datos"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Salud"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/readyz":
+    get:
+      operationId: "readyz"
+      tags:
+        - "salud"
+      summary: "Listo (Mongo, replica set, cola de webhooks)"
+      description: "Solo red interna / monitor. Un Mongo sin replica set o sin transacciones devuelve 503: el servicio no debe aceptar emisión de tickets."
+      security:
+        - mtlsServicio: []
+      x-owner: "X3"
+      x-rate-limit: {}
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Listo"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/estado":
+    get:
+      operationId: "estadoPublico"
+      tags:
+        - "salud"
+      summary: "Estado público y versión del contrato"
+      security: []
+      x-owner: "X3"
+      x-rate-limit:
+        red: "60/hora por HMAC de IP"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Salud"
+        "429":
+          "$ref": "#/components/responses/E429"
+components:
+  securitySchemes:
+    sesionWeb:
+      type: "apiKey"
+      in: "cookie"
+      name: "__Host-fsid"
+      description: "Sesión del sitio; CSRF por doble envío (`X-CSRF-Token`)"
+    firmaDispositivo:
+      type: "apiKey"
+      in: "header"
+      name: "Ferimenty-Signature"
+      description: "Ed25519 del dispositivo sobre: método, host+ruta+query, SHA-256 del cuerpo, Ferimenty-Operation, Ferimenty-Timestamp, vigencia (<= 2 min) y did. Complementa `Ferimenty-Device` y `Ferimenty-Signature-Input`."
+    tokenAcceso:
+      type: "http"
+      scheme: "bearer"
+      description: "Opaco, 10 min, solo en memoria de la app"
+    mtlsServicio:
+      type: "mutualTLS"
+      description: "Servicio a servicio (X8/X2 a C6; monitor a /readyz)"
+    stripeSignature:
+      type: "apiKey"
+      in: "header"
+      name: "Stripe-Signature"
+    paypalSignature:
+      type: "apiKey"
+      in: "header"
+      name: "Paypal-Transmission-Sig"
+    adminMfa:
+      type: "apiKey"
+      in: "header"
+      name: "X-Admin-Step-Up"
+      description: "Factor independiente del correo (ADM-05)"
+  parameters:
+    Operation:
+      name: "Ferimenty-Operation"
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        format: "uuid"
+      description: "Identificador de operación (client_request_id): idempotencia y parte de lo firmado"
+    Timestamp:
+      name: "Ferimenty-Timestamp"
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        format: "date-time"
+      description: "Ventana de +-2 min respecto de hora_servidor"
+    Tid:
+      name: "tid"
+      in: "path"
+      required: true
+      schema:
+        type: "string"
+        pattern: "^[0-9a-f]{32}$"
+    InstallId:
+      name: "install_id"
+      in: "path"
+      required: true
+      schema:
+        type: "string"
+        pattern: "^[0-9a-f]{32}$"
+  headers:
+    ResponseSignature:
+      description: "Ed25519 (kid de servicio) sobre el cuerpo en bruto"
+      schema:
+        type: "string"
+  responses:
+    E400:
+      description: "Solicitud inválida"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/validacion"
+            title: "Solicitud inválida"
+            status: 400
+            code: "validacion"
+            detail: "La solicitud no cumple el esquema."
+            request_id: "req_01"
+    E401:
+      description: "No autenticado o prueba de posesión inválida"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/no_autenticado"
+            title: "No autenticado o prueba de posesión inválida"
+            status: 401
+            code: "no_autenticado"
+            detail: "Autenticación requerida."
+            request_id: "req_01"
+    E403:
+      description: "Prohibido o regla de negocio"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/cuota_diaria_agotada"
+            title: "Prohibido o regla de negocio"
+            status: 403
+            code: "cuota_diaria_agotada"
+            detail: "Se agotó el cupo del día UTC."
+            request_id: "req_01"
+    E404:
+      description: "No encontrado"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/no_encontrado"
+            title: "No encontrado"
+            status: 404
+            code: "no_encontrado"
+            detail: "Recurso inexistente."
+            request_id: "req_01"
+    E409:
+      description: "Conflicto de estado"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/conflicto"
+            title: "Conflicto de estado"
+            status: 409
+            code: "conflicto"
+            detail: "El recurso está en un estado incompatible."
+            request_id: "req_01"
+    E410:
+      description: "Recurso expirado o eliminado"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/ticket_expirado"
+            title: "Recurso expirado o eliminado"
+            status: 410
+            code: "ticket_expirado"
+            detail: "El plazo venció."
+            request_id: "req_01"
+    E422:
+      description: "No procesable"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/aceptaciones_faltantes"
+            title: "No procesable"
+            status: 422
+            code: "aceptaciones_faltantes"
+            detail: "Faltan aceptaciones obligatorias vigentes."
+            request_id: "req_01"
+    E429:
+      description: "Límite de red (solo depende del tráfico de esa red; nunca revela cuentas)"
+      headers:
+        Retry-After:
+          schema:
+            type: "integer"
+            minimum: 1
+          description: "Segundos"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/limite_tasa"
+            title: "Demasiadas solicitudes"
+            status: 429
+            code: "limite_tasa"
+            retry_after_s: 60
+    E503:
+      description: "Servicio no disponible"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "https://ferimenty.<dominio>/errores/mantenimiento"
+            title: "Servicio no disponible"
+            status: 503
+            code: "mantenimiento"
+            detail: "Reintenta más tarde."
+            request_id: "req_01"
+  schemas:
+    Problem:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          format: "uri-reference"
+        title:
+          type: "string"
+        status:
+          type: "integer"
+        code:
+          type: "string"
+          description: "Código estable de máquina (catálogo en CLOUD-C1.md §4.4)"
+        detail:
+          type: "string"
+          description: "Texto fijo; nunca eco de entrada ni datos de licencia, llaves o rutas"
+        instance:
+          type: "string"
+        retry_after_s:
+          type: "integer"
+          minimum: 0
+        request_id:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "type"
+        - "title"
+        - "status"
+        - "code"
+    SujetoTipo:
+      type: "string"
+      enum:
+        - "instalacion"
+        - "cuenta"
+    Esfuerzo:
+      type: "string"
+      enum:
+        - "low"
+        - "medium"
+        - "high"
+    Moneda:
+      type: "string"
+      enum:
+        - "USD"
+        - "MXN"
+    Plan:
+      type: "string"
+      enum:
+        - "mensual"
+        - "anual"
+    ClavesDispositivo:
+      type: "object"
+      properties:
+        firma_ed25519:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        cifrado_x25519:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+      additionalProperties: false
+      required:
+        - "firma_ed25519"
+        - "cifrado_x25519"
+      description: "Claves públicas (base64url, 32 bytes). Las privadas nunca salen del almacén seguro (LIC-02)."
+    Integridad:
+      type: "object"
+      properties:
+        build_id:
+          type: "string"
+          maxLength: 64
+        mascara_v:
+          type: "integer"
+          enum:
+            - 1
+        mascara:
+          type: "integer"
+          minimum: 0
+          maximum: 63
+          description: "Bits RE-17 v1; posiciones en CLOUD-C1.md §6 H-06. Afirmación del cliente, no evidencia"
+      additionalProperties: false
+      required:
+        - "build_id"
+    AceptacionEnvio:
+      type: "object"
+      properties:
+        documento_codigo:
+          type: "string"
+        version:
+          type: "string"
+        idioma:
+          type: "string"
+          enum:
+            - "es"
+            - "en"
+        sha256:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+      additionalProperties: false
+      required:
+        - "documento_codigo"
+        - "version"
+        - "idioma"
+        - "sha256"
+    AltaInstalacion:
+      type: "object"
+      properties:
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        claves:
+          "$ref": "#/components/schemas/ClavesDispositivo"
+        aceptaciones:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AceptacionEnvio"
+          minItems: 1
+          description: "Catálogo vigente `obligatorio_en=instalacion`: una fila por documento; `mayoria_edad` va como documento propio"
+        integridad:
+          "$ref": "#/components/schemas/Integridad"
+        prueba_trabajo:
+          type: "object"
+          properties:
+            desafio:
+              type: "string"
+            solucion:
+              type: "string"
+          additionalProperties: false
+          required:
+            - "desafio"
+            - "solucion"
+      additionalProperties: false
+      required:
+        - "install_id"
+        - "claves"
+        - "aceptaciones"
+        - "integridad"
+        - "prueba_trabajo"
+    Licencia:
+      type: "object"
+      properties:
+        frl1:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        tipo:
+          type: "string"
+          enum:
+            - "corto"
+            - "lease"
+        exp:
+          type: "string"
+          format: "date-time"
+        alcance:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "p1_online"
+              - "generar_offline"
+              - "premium_ui"
+        rev_epoch:
+          type: "integer"
+        llave_lease_sellada:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "frl1"
+        - "tipo"
+        - "exp"
+        - "alcance"
+        - "rev_epoch"
+        - "hora_servidor"
+      description: "FRL1 opaca (bytes definidos por el crate de C1b). La respuesta completa va firmada (cabecera Ferimenty-Response-Signature, LIC-06)."
+    AltaRespuesta:
+      type: "object"
+      properties:
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        estado:
+          type: "string"
+          enum:
+            - "activa"
+        creada:
+          type: "boolean"
+          description: "true la primera vez; false en un reintento idempotente"
+        licencia:
+          "$ref": "#/components/schemas/Licencia"
+        recibo_aceptacion_hash:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+      additionalProperties: false
+      required:
+        - "install_id"
+        - "estado"
+        - "creada"
+        - "licencia"
+    ReciboEliminacion:
+      type: "object"
+      properties:
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        eliminada_en:
+          type: "string"
+          format: "date-time"
+        hash_cadena_aceptaciones:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        token_constancia:
+          type: "string"
+          description: "Secreto de un solo ver; el servidor guarda solo su hash"
+        conservar_evidencia_hasta:
+          type: "string"
+          format: "date-time"
+        tickets_anulados:
+          type: "integer"
+        firma:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        kid:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "install_id"
+        - "eliminada_en"
+        - "hash_cadena_aceptaciones"
+        - "token_constancia"
+        - "conservar_evidencia_hasta"
+        - "firma"
+        - "kid"
+    AutorizacionAppSolicitud:
+      type: "object"
+      properties:
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        code_challenge:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]{43}$"
+        code_challenge_method:
+          type: "string"
+          enum:
+            - "S256"
+        state_hash:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        puerto_loopback:
+          type: "integer"
+          minimum: 49152
+          maximum: 65535
+      additionalProperties: false
+      required:
+        - "install_id"
+        - "code_challenge"
+        - "code_challenge_method"
+        - "state_hash"
+        - "puerto_loopback"
+    AutorizacionAppRespuesta:
+      type: "object"
+      properties:
+        req_id:
+          type: "string"
+          description: "Opaco, 10 min, un uso. La app construye ella misma la URL del sitio; no se devuelve ninguna URL (LIC-21)"
+        expira_en:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "req_id"
+        - "expira_en"
+    TokenSolicitud:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        code_verifier:
+          type: "string"
+          minLength: 43
+          maxLength: 128
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        claves:
+          "$ref": "#/components/schemas/ClavesDispositivo"
+        integridad:
+          "$ref": "#/components/schemas/Integridad"
+      additionalProperties: false
+      required:
+        - "code"
+        - "code_verifier"
+        - "install_id"
+        - "claves"
+    TokenRespuesta:
+      type: "object"
+      properties:
+        token_actualizacion:
+          type: "string"
+        token_acceso:
+          type: "string"
+        token_acceso_expira_en:
+          type: "string"
+          format: "date-time"
+        vinculo_id:
+          type: "string"
+        cuenta:
+          type: "object"
+          properties:
+            id:
+              type: "string"
+            usuario:
+              type: "string"
+          additionalProperties: false
+          required:
+            - "id"
+            - "usuario"
+        licencia:
+          "$ref": "#/components/schemas/Licencia"
+        fusion:
+          "$ref": "#/components/schemas/ResultadoFusion"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "token_actualizacion"
+        - "token_acceso"
+        - "token_acceso_expira_en"
+        - "vinculo_id"
+        - "licencia"
+        - "fusion"
+        - "hora_servidor"
+    ResultadoFusion:
+      type: "object"
+      properties:
+        recompensas_migradas:
+          type: "integer"
+        canjes_heredados:
+          type: "integer"
+        canjes_en_conflicto:
+          type: "integer"
+        usos_del_dia_sumados:
+          type: "integer"
+        tickets_abiertos_conservados:
+          type: "integer"
+      additionalProperties: false
+      required:
+        - "recompensas_migradas"
+        - "canjes_heredados"
+        - "canjes_en_conflicto"
+        - "usos_del_dia_sumados"
+        - "tickets_abiertos_conservados"
+      description: "Reglas de fusión H-07 (CLOUD-C1.md §6)."
+    RenovarToken:
+      type: "object"
+      properties:
+        token_actualizacion:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "token_actualizacion"
+    DispositivoAutorizarRespuesta:
+      type: "object"
+      properties:
+        device_code:
+          type: "string"
+        user_code:
+          type: "string"
+          pattern: "^[B-DF-HJ-NP-TV-Z2-9]{4}-[B-DF-HJ-NP-TV-Z2-9]{4}$"
+        expires_in:
+          type: "integer"
+          enum:
+            - 600
+        interval:
+          type: "integer"
+          enum:
+            - 5
+      additionalProperties: false
+      required:
+        - "device_code"
+        - "user_code"
+        - "expires_in"
+        - "interval"
+      description: "Sin `verification_uri`: la app muestra siempre la dirección fija compilada (RFC 8628 §5.2)"
+    DispositivoTokenSolicitud:
+      type: "object"
+      properties:
+        device_code:
+          type: "string"
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        claves:
+          "$ref": "#/components/schemas/ClavesDispositivo"
+      additionalProperties: false
+      required:
+        - "device_code"
+        - "install_id"
+        - "claves"
+    LicenciaSolicitud:
+      type: "object"
+      properties:
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        integridad:
+          "$ref": "#/components/schemas/Integridad"
+        recibos_offline:
+          type: "boolean"
+          description: "true si hay recibos pendientes que subir en POST /v1/recibos"
+      additionalProperties: false
+      required:
+        - "install_id"
+        - "integridad"
+    RevocarSolicitud:
+      type: "object"
+      properties:
+        tipo:
+          type: "string"
+          enum:
+            - "jti"
+            - "did"
+            - "vinculo"
+            - "cuenta"
+        valor:
+          type: "string"
+        motivo:
+          type: "string"
+          enum:
+            - "cierre_sesion"
+            - "cambio_credenciales"
+            - "dispositivos_web"
+            - "reembolso"
+            - "disputa"
+            - "baja_pirateria"
+            - "menor"
+            - "manual"
+      additionalProperties: false
+      required:
+        - "tipo"
+        - "valor"
+        - "motivo"
+    RevocarRespuesta:
+      type: "object"
+      properties:
+        rev_epoch:
+          type: "integer"
+        revocadas:
+          type: "integer"
+      additionalProperties: false
+      required:
+        - "rev_epoch"
+        - "revocadas"
+    ListaRevocacion:
+      type: "object"
+      properties:
+        rev_epoch:
+          type: "integer"
+        publicado_en:
+          type: "string"
+          format: "date-time"
+        kid:
+          type: "string"
+        entradas:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              tipo:
+                type: "string"
+                enum:
+                  - "jti"
+                  - "did"
+                  - "kid"
+                  - "build"
+                  - "vinculo"
+              valor:
+                type: "string"
+              accion:
+                type: "string"
+                enum:
+                  - "revocar"
+                  - "levantar"
+            additionalProperties: false
+            required:
+              - "tipo"
+              - "valor"
+              - "accion"
+        entradas_hash:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        min_version:
+          type: "string"
+        blocked_builds:
+          type: "array"
+          items:
+            type: "string"
+        firma:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+      additionalProperties: false
+      required:
+        - "rev_epoch"
+        - "publicado_en"
+        - "kid"
+        - "entradas"
+        - "entradas_hash"
+        - "min_version"
+        - "blocked_builds"
+        - "firma"
+    TicketSolicitud:
+      type: "object"
+      properties:
+        tipo:
+          type: "string"
+          enum:
+            - "video"
+            - "regen"
+        esfuerzo:
+          "$ref": "#/components/schemas/Esfuerzo"
+        modo:
+          type: "string"
+          enum:
+            - "local"
+            - "mcp"
+            - "web"
+        proyecto_ref:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        padre_ticket_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        accion_hash:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        aprobacion_hash:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        integridad:
+          "$ref": "#/components/schemas/Integridad"
+      additionalProperties: false
+      required:
+        - "tipo"
+        - "esfuerzo"
+        - "modo"
+        - "proyecto_ref"
+        - "integridad"
+      description: "`client_request_id` viaja en la cabecera Ferimenty-Operation (idempotencia y posesión). `accion_hash`: SHA-256 del JSON canónico de la acción aprobada (H-13)."
+    Fuente:
+      type: "object"
+      properties:
+        tipo:
+          type: "string"
+          enum:
+            - "cuota_dia"
+            - "bono"
+            - "creditos"
+            - "premium_sin_cuota"
+        periodo:
+          type: "string"
+          description: "dia_utc o ventana de créditos"
+        cantidad_original:
+          type: "integer"
+      additionalProperties: false
+      required:
+        - "tipo"
+        - "periodo"
+        - "cantidad_original"
+    TicketRespuesta:
+      type: "object"
+      properties:
+        ticket_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        ftk1:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        estado:
+          type: "string"
+          enum:
+            - "emitido"
+            - "activado"
+        reutilizado:
+          type: "boolean"
+          description: "true si ya existía un ticket vigente para el proyecto: no hay nuevo descuento"
+        exp_activacion:
+          type: "string"
+          format: "date-time"
+        cierre_hasta:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+        fuente:
+          "$ref": "#/components/schemas/Fuente"
+        cuota:
+          type: "object"
+          properties:
+            restante_hoy:
+              type:
+                - "integer"
+                - "null"
+            reinicio_utc:
+              type: "string"
+              format: "date-time"
+          additionalProperties: false
+          required:
+            - "restante_hoy"
+            - "reinicio_utc"
+        rev_epoch:
+          type: "integer"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "ticket_id"
+        - "ftk1"
+        - "estado"
+        - "reutilizado"
+        - "exp_activacion"
+        - "fuente"
+        - "rev_epoch"
+        - "hora_servidor"
+    ActivarRespuesta:
+      type: "object"
+      properties:
+        ticket_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        estado:
+          type: "string"
+          enum:
+            - "activado"
+        cierre_hasta:
+          type: "string"
+          format: "date-time"
+        llave_contenido_sellada:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        bundle_version:
+          type: "integer"
+        reintento_idempotente:
+          type: "boolean"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "ticket_id"
+        - "estado"
+        - "cierre_hasta"
+        - "llave_contenido_sellada"
+        - "bundle_version"
+        - "reintento_idempotente"
+        - "hora_servidor"
+      description: "`cierre_hasta` (12 h desde la primera activación, CA-4 propuesta) viaja firmado en esta respuesta (H-03)."
+    CompletarSolicitud:
+      type: "object"
+      properties:
+        huella_ensamblado:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        integridad:
+          "$ref": "#/components/schemas/Integridad"
+      additionalProperties: false
+      required:
+        - "huella_ensamblado"
+    AnularSolicitud:
+      type: "object"
+      properties:
+        motivo:
+          type: "string"
+          enum:
+            - "fallo_sistema"
+        diagnostico_firmado:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+      additionalProperties: false
+      required:
+        - "motivo"
+        - "diagnostico_firmado"
+    TicketEstado:
+      type: "object"
+      properties:
+        ticket_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        estado:
+          type: "string"
+          enum:
+            - "emitido"
+            - "activado"
+            - "completado"
+            - "anulado"
+            - "expirado_sin_activar"
+            - "expirado_activado"
+        exp_activacion:
+          type: "string"
+          format: "date-time"
+        cierre_hasta:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+        repuesto:
+          type: "boolean"
+      additionalProperties: false
+      required:
+        - "ticket_id"
+        - "estado"
+        - "exp_activacion"
+        - "repuesto"
+    RecibosOffline:
+      type: "object"
+      properties:
+        recibos:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              seq:
+                type: "integer"
+                minimum: 1
+              ts_local:
+                type: "string"
+                format: "date-time"
+              hash_prev:
+                type: "string"
+                pattern: "^[0-9a-f]{64}$"
+              hash:
+                type: "string"
+                pattern: "^[0-9a-f]{64}$"
+              firma:
+                type: "string"
+                pattern: "^[A-Za-z0-9_-]+$"
+              tipo:
+                type: "string"
+                enum:
+                  - "video"
+                  - "regen"
+              esfuerzo:
+                "$ref": "#/components/schemas/Esfuerzo"
+            additionalProperties: false
+            required:
+              - "seq"
+              - "hash_prev"
+              - "hash"
+              - "firma"
+              - "tipo"
+          minItems: 1
+          maxItems: 200
+      additionalProperties: false
+      required:
+        - "recibos"
+    EstadoSuscripcionApp:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        estado:
+          type: "string"
+          enum:
+            - "creado"
+            - "en_navegador"
+            - "pagado_pendiente_webhook"
+            - "confirmado"
+            - "cancelado"
+            - "expirado"
+            - "fallido"
+        derechos_version:
+          type: "integer"
+        plan_efectivo:
+          type: "string"
+          enum:
+            - "gratis"
+            - "premium"
+        premium_hasta:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+        sugerir_renovar_licencia:
+          type: "boolean"
+        siguiente_consulta_s:
+          type: "integer"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "intento_id"
+        - "estado"
+        - "derechos_version"
+        - "plan_efectivo"
+        - "hora_servidor"
+      description: "Solo `confirmado` implica derechos premium; lo fija el webhook o la reconciliación, nunca `success_url`."
+    IntentoApp:
+      type: "object"
+      properties:
+        plan:
+          "$ref": "#/components/schemas/Plan"
+      additionalProperties: false
+      required:
+        - "plan"
+    IntentoAppRespuesta:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        expira_en:
+          type: "string"
+          format: "date-time"
+        ruta_web:
+          type: "string"
+          enum:
+            - "/cuenta/suscripcion"
+          description: "Ruta relativa; la app antepone su host fijo compilado"
+      additionalProperties: false
+      required:
+        - "intento_id"
+        - "expira_en"
+        - "ruta_web"
+    CheckoutSolicitud:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        plan:
+          "$ref": "#/components/schemas/Plan"
+        moneda:
+          "$ref": "#/components/schemas/Moneda"
+        oferta_id:
+          type: "string"
+        idioma:
+          type: "string"
+          enum:
+            - "es"
+            - "en"
+        aceptaciones:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AceptacionEnvio"
+          minItems: 4
+        importe_visible_minor:
+          type: "integer"
+          minimum: 0
+      additionalProperties: false
+      required:
+        - "plan"
+        - "moneda"
+        - "oferta_id"
+        - "idioma"
+        - "aceptaciones"
+        - "importe_visible_minor"
+      description: "Sin las aceptaciones obligatorias de `obligatorio_en=pago` (incluida `renovacion_automatica` con su ctx de importe) no se crea sesión de pago (H-14)."
+    CheckoutRespuesta:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        checkout_url:
+          type: "string"
+          format: "uri"
+          description: "Dominio de Stripe; solo la web la sigue"
+        expira_en:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "intento_id"
+        - "checkout_url"
+        - "expira_en"
+    PortalRespuesta:
+      type: "object"
+      properties:
+        portal_url:
+          type: "string"
+          format: "uri"
+      additionalProperties: false
+      required:
+        - "portal_url"
+    SuscripcionMia:
+      type: "object"
+      properties:
+        estado_proveedor:
+          type: "string"
+        plan:
+          "$ref": "#/components/schemas/Plan"
+        moneda:
+          "$ref": "#/components/schemas/Moneda"
+        periodo_actual_fin:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+        cancel_at_period_end:
+          type: "boolean"
+        derechos:
+          "$ref": "#/components/schemas/Derechos"
+        proximo_aviso:
+          type:
+            - "object"
+            - "null"
+        reembolso_elegible:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "garantia_7d"
+              - "discrecional_anual"
+              - "renovacion_olvidada_anual"
+      additionalProperties: false
+      required:
+        - "estado_proveedor"
+        - "derechos"
+    Derechos:
+      type: "object"
+      properties:
+        version:
+          type: "integer"
+        plan_efectivo:
+          type: "string"
+          enum:
+            - "gratis"
+            - "premium"
+        esfuerzo_max:
+          type: "string"
+          enum:
+            - "medium"
+            - "high"
+        premium_hasta_nominal:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+        lease_hasta_max:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+        bloqueos:
+          type: "array"
+          items:
+            type: "string"
+        videos_extra:
+          type: "integer"
+      additionalProperties: false
+      required:
+        - "version"
+        - "plan_efectivo"
+        - "esfuerzo_max"
+        - "bloqueos"
+        - "videos_extra"
+    ReembolsoSolicitud:
+      type: "object"
+      properties:
+        ruta:
+          type: "string"
+          enum:
+            - "garantia_7d"
+            - "discrecional_anual"
+            - "renovacion_olvidada_anual"
+            - "legal"
+            - "falla"
+            - "menor"
+        factura_ref:
+          type: "string"
+        motivo_codigo:
+          type: "string"
+          maxLength: 40
+        comentario:
+          type: "string"
+          maxLength: 1000
+      additionalProperties: false
+      required:
+        - "ruta"
+        - "motivo_codigo"
+    ReembolsoRespuesta:
+      type: "object"
+      properties:
+        reembolso_id:
+          type: "string"
+        estado:
+          type: "string"
+          enum:
+            - "solicitado"
+            - "aprobado"
+            - "pendiente_proveedor"
+            - "exitoso"
+            - "fallido"
+            - "cancelado"
+            - "rechazado"
+        monto_minor:
+          type: "integer"
+        moneda:
+          "$ref": "#/components/schemas/Moneda"
+        derecho_termina_en:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "reembolso_id"
+        - "estado"
+    ConfirmacionPago:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        plan:
+          "$ref": "#/components/schemas/Plan"
+        moneda:
+          "$ref": "#/components/schemas/Moneda"
+        importe_final_minor:
+          type: "integer"
+        impuesto_minor:
+          type: "integer"
+        descuento_minor:
+          type: "integer"
+        fecha_primer_cobro:
+          type: "string"
+          format: "date-time"
+        fecha_renovacion:
+          type: "string"
+          format: "date-time"
+        descriptor:
+          type: "string"
+        aceptaciones_hash:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        firma:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        kid:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "intento_id"
+        - "plan"
+        - "moneda"
+        - "importe_final_minor"
+        - "fecha_primer_cobro"
+        - "fecha_renovacion"
+        - "descriptor"
+        - "firma"
+        - "kid"
+      description: "Confirmación conservable (también se envía por correo). Se firma con la clave de servicio."
+    ReferidoCodigo:
+      type: "object"
+      properties:
+        codigo:
+          type: "string"
+          pattern: "^[0-9A-HJKMNP-TV-Z]{10}$"
+        tipo_actual:
+          type: "string"
+          enum:
+            - "P"
+            - "F"
+        dueno_tipo:
+          "$ref": "#/components/schemas/SujetoTipo"
+      additionalProperties: false
+      required:
+        - "codigo"
+        - "tipo_actual"
+        - "dueno_tipo"
+    CanjeSolicitud:
+      type: "object"
+      properties:
+        codigo:
+          type: "string"
+          pattern: "^[0-9A-HJKMNP-TV-Z]{10}$"
+      additionalProperties: false
+      required:
+        - "codigo"
+    CanjeRespuesta:
+      type: "object"
+      properties:
+        canje_id:
+          type: "string"
+        tipo:
+          type: "string"
+          enum:
+            - "P"
+            - "F"
+        recompensa:
+          type: "object"
+          properties:
+            tipo:
+              type: "string"
+              enum:
+                - "videos_extra"
+                - "dias_premium"
+            cantidad:
+              type: "integer"
+            caduca_en:
+              type: "string"
+              format: "date-time"
+          additionalProperties: false
+          required:
+            - "tipo"
+            - "cantidad"
+            - "caduca_en"
+      additionalProperties: false
+      required:
+        - "canje_id"
+        - "tipo"
+        - "recompensa"
+      description: "Errores uniformes: código inexistente, propio, ya canjeado del mismo tipo o fuera de plazo devuelven el mismo `codigo_invalido` salvo `ya_canjeado_tipo`, que solo ve el propio canjeador."
+    ReferidoEstado:
+      type: "object"
+      properties:
+        codigo:
+          type: "string"
+        canjes_contados:
+          type: "integer"
+        ciclo_actual:
+          type: "object"
+          properties:
+            n:
+              type: "integer"
+            de:
+              type: "integer"
+              enum:
+                - 5
+          additionalProperties: false
+          required:
+            - "n"
+            - "de"
+        cupon:
+          type:
+            - "object"
+            - "null"
+        pases:
+          type: "object"
+          properties:
+            inventario:
+              type: "integer"
+            ganados_este_mes:
+              type: "integer"
+          additionalProperties: false
+          required:
+            - "inventario"
+            - "ganados_este_mes"
+        avisos:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "hash_compartido_no_cuenta"
+              - "pendiente_24h"
+              - "pendiente_video"
+      additionalProperties: false
+      required:
+        - "codigo"
+        - "canjes_contados"
+        - "ciclo_actual"
+        - "pases"
+    PaseActivar:
+      type: "object"
+      properties:
+        dia_utc:
+          type: "string"
+          format: "date"
+      additionalProperties: false
+      required:
+        - "dia_utc"
+    DocumentoVigente:
+      type: "object"
+      properties:
+        documento_codigo:
+          type: "string"
+        version:
+          type: "string"
+        idioma:
+          type: "string"
+        sha256:
+          type: "string"
+          pattern: "^[0-9a-f]{64}$"
+        modo:
+          type: "string"
+          enum:
+            - "aceptacion"
+            - "informativo"
+        texto_md:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "documento_codigo"
+        - "version"
+        - "idioma"
+        - "sha256"
+        - "modo"
+    AceptacionesEnvio:
+      type: "object"
+      properties:
+        aceptaciones:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AceptacionEnvio"
+          minItems: 1
+      additionalProperties: false
+      required:
+        - "aceptaciones"
+    ConstanciaSolicitud:
+      type: "object"
+      properties:
+        install_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        token_constancia:
+          type: "string"
+        clave_publica:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+        firma:
+          type: "string"
+          pattern: "^[A-Za-z0-9_-]+$"
+      additionalProperties: false
+      required:
+        - "install_id"
+      description: "Dos vías de prueba posterior a la eliminación: `token_constancia` del recibo, o `clave_publica` cuya SHA-256 coincide con la lápida y `firma` con esa clave (H-08)."
+    RegistroAnticipado:
+      type: "object"
+      properties:
+        correo:
+          type: "string"
+          format: "email"
+        consentimiento:
+          type: "object"
+          properties:
+            texto_version:
+              type: "string"
+            sha256:
+              type: "string"
+              pattern: "^[0-9a-f]{64}$"
+          additionalProperties: false
+          required:
+            - "texto_version"
+            - "sha256"
+        captcha_token:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "correo"
+        - "consentimiento"
+        - "captcha_token"
+    Aceptado:
+      type: "object"
+      properties:
+        ok:
+          type: "boolean"
+      additionalProperties: false
+      required:
+        - "ok"
+      description: "Respuesta uniforme: idéntica exista o no el recurso"
+    WebRegistro:
+      type: "object"
+      properties:
+        correo:
+          type: "string"
+          format: "email"
+        usuario:
+          type: "string"
+          minLength: 3
+          maxLength: 32
+        contrasena:
+          type: "string"
+          minLength: 12
+          maxLength: 256
+        aceptaciones:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AceptacionEnvio"
+          minItems: 1
+        captcha_token:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "correo"
+        - "usuario"
+        - "contrasena"
+        - "aceptaciones"
+    LoginPaso1:
+      type: "object"
+      properties:
+        correo:
+          type: "string"
+          format: "email"
+        contrasena:
+          type: "string"
+          maxLength: 256
+        captcha_token:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "correo"
+        - "contrasena"
+    LoginDesafio:
+      type: "object"
+      properties:
+        desafio_id:
+          type: "string"
+        mensaje:
+          type: "string"
+          enum:
+            - "Si los datos son correctos, recibirás un código por correo."
+      additionalProperties: false
+      required:
+        - "desafio_id"
+        - "mensaje"
+      description: "Siempre presente y con la misma forma (AUT-06/AUT-09)"
+    LoginPaso2:
+      type: "object"
+      properties:
+        desafio_id:
+          type: "string"
+        codigo:
+          type: "string"
+          pattern: "^[0-9]{8}$"
+      additionalProperties: false
+      required:
+        - "desafio_id"
+        - "codigo"
+    Sesion:
+      type: "object"
+      properties:
+        autenticado:
+          type: "boolean"
+        usuario:
+          type: "string"
+        rol:
+          type: "string"
+          enum:
+            - "usuario"
+            - "admin"
+        expira_en:
+          type: "string"
+          format: "date-time"
+        csrf_token:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "autenticado"
+    Recuperar:
+      type: "object"
+      properties:
+        correo:
+          type: "string"
+          format: "email"
+        captcha_token:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "correo"
+    RecuperarConfirmar:
+      type: "object"
+      properties:
+        token:
+          type: "string"
+        contrasena_nueva:
+          type: "string"
+          minLength: 12
+          maxLength: 256
+      additionalProperties: false
+      required:
+        - "token"
+        - "contrasena_nueva"
+    ConsentimientoVinculo:
+      type: "object"
+      properties:
+        equipo:
+          type: "string"
+          description: "Sufijo del install_id y hora; sin hardware"
+        solicitado_en:
+          type: "string"
+          format: "date-time"
+        dispositivos_activos:
+          type: "integer"
+        dispositivos_max:
+          type: "integer"
+          enum:
+            - 3
+      additionalProperties: false
+      required:
+        - "equipo"
+        - "solicitado_en"
+        - "dispositivos_activos"
+        - "dispositivos_max"
+    DecisionVinculo:
+      type: "object"
+      properties:
+        decision:
+          type: "string"
+          enum:
+            - "aprobar"
+            - "rechazar"
+      additionalProperties: false
+      required:
+        - "decision"
+    CodigoUsuario:
+      type: "object"
+      properties:
+        user_code:
+          type: "string"
+      additionalProperties: false
+      required:
+        - "user_code"
+    Dispositivo:
+      type: "object"
+      properties:
+        vinculo_id:
+          type: "string"
+        equipo:
+          type: "string"
+        creado_en:
+          type: "string"
+          format: "date-time"
+        ultimo_uso_dia:
+          type: "string"
+          format: "date"
+      additionalProperties: false
+      required:
+        - "vinculo_id"
+        - "equipo"
+        - "creado_en"
+    Creditos:
+      type: "object"
+      properties:
+        ventana_inicio:
+          type: "string"
+          format: "date-time"
+        ventana_fin:
+          type: "string"
+          format: "date-time"
+        tope_creditos:
+          type: "number"
+        reservado_creditos:
+          type: "number"
+        consumido_creditos:
+          type: "number"
+        pesos:
+          type: "object"
+          properties:
+            low:
+              type: "number"
+              const: 1
+            medium:
+              type: "number"
+              const: 1.5
+            high:
+              type: "number"
+              const: 2
+          additionalProperties: false
+          required:
+            - "low"
+            - "medium"
+            - "high"
+      additionalProperties: false
+      required:
+        - "ventana_inicio"
+        - "ventana_fin"
+        - "tope_creditos"
+        - "consumido_creditos"
+        - "pesos"
+      description: "Presentación en créditos; el almacenamiento es en semicréditos enteros (H-18)."
+    WebhookAck:
+      type: "object"
+      properties:
+        recibido:
+          type: "boolean"
+      additionalProperties: false
+      required:
+        - "recibido"
+    Salud:
+      type: "object"
+      properties:
+        estado:
+          type: "string"
+          enum:
+            - "ok"
+            - "degradado"
+        version_contrato:
+          type: "integer"
+          enum:
+            - 1
+        hora_servidor:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "estado"
+        - "version_contrato"
+        - "hora_servidor"
+    Listo:
+      type: "object"
+      properties:
+        mongo:
+          type: "string"
+          enum:
+            - "ok"
+            - "caido"
+        replica_set:
+          type: "string"
+          enum:
+            - "ok"
+            - "sin_transacciones"
+        cola_webhooks_pendientes:
+          type: "integer"
+        webhooks_fallidos:
+          type: "integer"
+        reconciliacion_ultima:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "mongo"
+        - "replica_set"
+    ReencolarSolicitud:
+      type: "object"
+      properties:
+        motivo:
+          type: "string"
+          maxLength: 200
+      additionalProperties: false
+      required:
+        - "motivo"
+    AdminReembolsoDecision:
+      type: "object"
+      properties:
+        decision:
+          type: "string"
+          enum:
+            - "aprobar"
+            - "rechazar"
+        motivo:
+          type: "string"
+          maxLength: 200
+        penalizacion_pct:
+          type: "integer"
+          minimum: 0
+          maximum: 100
+      additionalProperties: false
+      required:
+        - "decision"
+        - "motivo"
+    EmitirLicenciaInterna:
+      type: "object"
+      properties:
+        sujeto_tipo:
+          "$ref": "#/components/schemas/SujetoTipo"
+        sujeto_id:
+          type: "string"
+        dispositivo_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        razon:
+          type: "string"
+          enum:
+            - "vinculacion"
+            - "pago_confirmado"
+            - "renovacion_forzada"
+      additionalProperties: false
+      required:
+        - "sujeto_tipo"
+        - "sujeto_id"
+        - "dispositivo_id"
+        - "razon"
+      description: "Solo servicio a servicio (mTLS): X8 y X2 piden a C6 emitir tras vincular o confirmar un pago."
