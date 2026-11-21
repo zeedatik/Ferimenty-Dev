@@ -963,8 +963,12 @@ name = "ferimenty-cloud-testkit"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "ed25519-dalek",
  "ferimenty-cloud-core",
+ "ferimenty-licensing",
+ "hex",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

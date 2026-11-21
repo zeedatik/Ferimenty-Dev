@@ -26,7 +26,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-config", &[]),
     ("ferimenty-licensing", &[]),
     ("ferimenty-cloud-core", &["licensing"]),
-    ("ferimenty-cloud-testkit", &["cloud-core"]),
+    ("ferimenty-cloud-testkit", &["cloud-core", "licensing"]),
     ("ferimenty-adapter-sqlite", &["domain", "ports"]),
     ("ferimenty-adapter-fs", &["domain", "ports"]),
     ("ferimenty-adapter-llm-ollama", &["domain", "ports"]),
@@ -154,7 +154,14 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-cloud-testkit",
-        &["async-trait", "serde_json", "tokio"],
+        &[
+            "async-trait",
+            "serde_json",
+            "tokio",
+            "ed25519-dalek",
+            "sha2",
+            "hex",
+        ],
     ),
     (
         "ferimenty-adapter-sqlite",

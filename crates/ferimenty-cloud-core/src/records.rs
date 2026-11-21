@@ -473,6 +473,8 @@ pub struct WaitlistEntry {
     pub confirmado_en: Option<Instant>,
     pub confirm_hash: Option<String>,
     pub baja_hash: String,
+    #[serde(default)]
+    pub cupo_n: Option<u8>,
     pub purgar_en: Option<Instant>,
     #[serde(default)]
     pub v: u64,

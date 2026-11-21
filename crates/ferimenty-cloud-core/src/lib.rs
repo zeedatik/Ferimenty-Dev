@@ -24,6 +24,7 @@ pub mod store;
 pub mod time;
 mod usage_ledger;
 pub mod util;
+pub mod waitlist;
 
 pub use error::ApiError;
 pub use service::Cloud;

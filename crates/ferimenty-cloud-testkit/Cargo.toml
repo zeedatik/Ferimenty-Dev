@@ -13,5 +13,10 @@ ferimenty-cloud-core.workspace = true
 async-trait.workspace = true
 serde_json.workspace = true
 
+ferimenty-licensing.workspace = true
+ed25519-dalek.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
 [dev-dependencies]
 tokio.workspace = true

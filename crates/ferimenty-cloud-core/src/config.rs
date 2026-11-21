@@ -1,6 +1,7 @@
 //! Configuracion de negocio. Los valores marcados PD-n / CA-n son PROVISIONALES (CLOUD-C1 §8):
 //! el dueno puede cambiarlos y solo se toca esta tabla (o el TOML del binario).
 
+use crate::dto::Consentimiento;
 use crate::ports::Argon2Params;
 use ferimenty_licensing::ticket::{ACTIVATE_WINDOW_SECS, CLOSE_WINDOW_SECS};
 
@@ -120,6 +121,8 @@ pub struct CloudConfig {
     pub verify_ttl_secs: i64,
     pub waitlist_confirm_ttl_secs: i64,
     pub waitlist_cap: i64,
+    /// Versión y hash del texto publicado. Sin ellos el alta W0 permanece cerrada.
+    pub waitlist_consent: Option<Consentimiento>,
     /// Piso de latencia del login (el adaptador HTTP lo aplica; H-09).
     pub login_latency_floor_ms: u64,
     /// Bloqueo de red: fallos/hora para bloquear, y duraciones (18 §10.2).
@@ -178,6 +181,7 @@ impl Default for CloudConfig {
             verify_ttl_secs: 24 * 3_600,
             waitlist_confirm_ttl_secs: 48 * 3_600,
             waitlist_cap: 50,
+            waitlist_consent: None,
             login_latency_floor_ms: 400,
             ip_block_fail_threshold: 30,
             ip_block_secs: 3_600,

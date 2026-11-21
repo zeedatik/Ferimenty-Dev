@@ -27,6 +27,8 @@ pub enum MailKind {
     PasswordChanged,
     /// Confirmacion de la lista de registro anticipado (W0).
     WaitlistConfirm,
+    /// Bienvenida tras confirmar el correo W0.
+    WaitlistWelcome,
     /// Aviso de que se vinculo un equipo (sin enlaces de acceso).
     DeviceLinked,
 }

@@ -239,3 +239,5 @@ mod tests {
         assert!(db.transact(vec![stale]).await.unwrap_err().is_conflict());
     }
 }
+
+pub mod fixture;
