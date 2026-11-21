@@ -1,6 +1,7 @@
 import { api, ApiError } from '../api.js';
-import { $, h, clear, aviso, ocultar, ocupado, mensajeError, exigirSesion, fecha, fechaHora, pintarAceptaciones, LEGAL_SLUGS, LEGAL_LABELS } from '../ui.js';
+import { $, h, clear, aviso, ocultar, ocupado, mensajeError, exigirSesion, almacen, fecha, fechaHora, pintarAceptaciones, LEGAL_SLUGS, LEGAL_LABELS } from '../ui.js';
 
+const mem = almacen();
 const PLAN = { mensual: 'Premium mensual', anual: 'Premium anual' };
 
 function seccionError(cont, e) { clear(cont); cont.append(h('p', { class: 'hint', text: mensajeError(e) })); }
@@ -22,21 +23,63 @@ async function suscripcion() {
   if (s) {
     cont.append(h('dl', { class: 'kv' },
       h('dt', { text: 'Estado del cobro' }), h('dd', { text: s.estado_proveedor }),
+      s.proveedor ? [h('dt', { text: 'Método de pago' }), h('dd', { text: s.proveedor === 'paypal' ? 'PayPal' : 'Tarjeta (Stripe)' })] : null,
       s.plan ? [h('dt', { text: 'Plan' }), h('dd', { text: `${PLAN[s.plan] || s.plan} (${s.moneda})` })] : null,
       s.periodo_actual_fin ? [h('dt', { text: s.cancel_at_period_end ? 'Premium hasta' : 'Próxima renovación' }), h('dd', { text: fecha(s.periodo_actual_fin) })] : null));
     if (s.cancel_at_period_end) cont.append(h('p', { class: 'hint', text: 'Tu suscripción no se renovará. Conservas Premium hasta esa fecha.' }));
   } else cont.append(h('p', { text: 'Usas el plan gratis: 4 videos al día (día UTC), sin cuenta necesaria.' }));
   const acciones = h('div', { class: 'actions' });
   if (!premium) acciones.append(h('a', { class: 'button', href: '/cuenta/suscripcion/', text: 'Suscribirme a Premium' }));
-  if (s && s.estado_proveedor !== 'ninguna') {
+  const intento = mem.get('intento');
+  if (/^[0-9a-f]{32}$/.test(intento ?? '')) acciones.append(h('a', {
+    class: 'button button--outline', href: '/cuenta/suscripcion/estado/?intento=' + intento, text: 'Comprobar un pago en curso',
+  }));
+  if (s?.proveedor === 'stripe') {
     const b = h('button', { type: 'button', class: 'button button--outline', text: 'Administrar suscripción y facturas' });
     b.addEventListener('click', async () => {
       ocupado(b, true);
-      try { const r = await api.portal(); const u = new URL(r.portal_url); if (u.protocol !== 'https:' && u.hostname !== location.hostname) throw new Error('url'); location.assign(u.href); }
-      catch (e) { aviso($('#msg-suscripcion'), 'error', 'No pudimos abrir el portal', e instanceof ApiError ? mensajeError(e, { 404: 'Aún no tienes una suscripción que administrar.' }) : 'Respuesta no válida.'); ocupado(b, false); }
+      try {
+        const r = await api.portal();
+        const u = new URL(r.portal_url);
+        const mock = u.origin === location.origin && location.hostname === '127.0.0.1' && u.pathname === '/cuenta/';
+        if (!mock && (u.protocol !== 'https:' || u.hostname !== 'billing.stripe.com' || u.username || u.password || u.port)) throw new Error('url');
+        location.assign(u.href);
+      } catch (e) {
+        aviso($('#msg-suscripcion'), 'error', 'No pudimos abrir el portal', e instanceof ApiError ? mensajeError(e) : 'Respuesta no válida.');
+        ocupado(b, false);
+      }
     });
     acciones.append(b);
-    if (s.reembolso_elegible?.length) acciones.append(h('a', { class: 'button button--outline', href: '/cuenta/suscripcion/#reembolso', text: 'Pedir reembolso' }));
+  } else if (s?.proveedor === 'paypal' && !s.cancel_at_period_end) {
+    const b = h('button', { type: 'button', class: 'button button--outline', text: 'Cancelar renovación de PayPal' });
+    b.addEventListener('click', async () => {
+      const fin = s.periodo_actual_fin ? ` hasta el ${fecha(s.periodo_actual_fin)}` : ' hasta el final del período pagado';
+      if (!confirm(`¿Cancelar la renovación de PayPal? Conservas Premium${fin}.`)) return;
+      ocupado(b, true);
+      try {
+        await api.cancelarSuscripcion();
+        await suscripcion();
+        aviso($('#msg-suscripcion'), 'ok', 'Solicitud de cancelación recibida', 'El estado se actualizará cuando el servidor la confirme.');
+      } catch (e) {
+        aviso($('#msg-suscripcion'), 'error', 'No pudimos solicitar la cancelación', mensajeError(e));
+        ocupado(b, false);
+      }
+    });
+    acciones.append(b);
+  }
+  if (s?.reembolso_elegible?.includes('garantia_7d')) {
+    const b = h('button', { type: 'button', class: 'button button--outline', text: 'Solicitar devolución del primer cobro' });
+    b.addEventListener('click', async () => {
+      ocupado(b, true);
+      try {
+        await api.reembolso({ ruta: 'garantia_7d', motivo_codigo: 'garantia_sin_motivo' });
+        aviso($('#msg-suscripcion'), 'ok', 'Solicitud recibida', 'Te informaremos cuando se resuelva.');
+      } catch (e) {
+        aviso($('#msg-suscripcion'), 'error', 'No pudimos solicitar el reembolso', mensajeError(e));
+        ocupado(b, false);
+      }
+    });
+    acciones.append(b);
   }
   cont.append(acciones);
 }
@@ -75,6 +118,7 @@ async function referidos() {
       h('dt', { text: 'Canjes que cuentan' }), h('dd', { text: String(r.canjes_contados) }),
       r.ciclo_actual ? [h('dt', { text: 'Ciclo actual' }), h('dd', { text: `${r.ciclo_actual.n} de ${r.ciclo_actual.de}` })] : null,
       r.pases ? [h('dt', { text: 'Pases de día' }), h('dd', { text: `${r.pases.inventario} en inventario · ${r.pases.ganados_este_mes} ganados este mes` })] : null));
+  if (Number.isInteger(r.dias_credito) && r.dias_credito > 0) cont.append(h('p', { text: `Crédito de referidos: ${r.dias_credito} días de Premium.` }));
   for (const a of r.avisos || []) {
     const t = { hash_compartido_no_cuenta: 'Un canje no cuenta porque comparte equipo con tu cuenta.', pendiente_24h: 'Un canje cuenta tras 24 horas de antigüedad.', pendiente_video: 'Un canje cuenta cuando tu invitado complete un video.' }[a];
     if (t) cont.append(h('p', { class: 'hint', text: t }));

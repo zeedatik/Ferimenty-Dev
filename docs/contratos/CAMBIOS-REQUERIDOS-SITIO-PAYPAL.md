@@ -47,6 +47,10 @@ Fecha: 2026-11-21. Para quien construye `web/` (slice `sitio-web`) y el servicio
 
 La app local (no tiene formularios de pago ni nuevas URLs: abre el mismo `…/cuenta/suscripcion`), la licencia, los tickets, el motor de derechos (`derechos = f(estado)`) y el polling `GET /v1/app/suscripcion/estado`.
 
+## Estado de W3 (2026-11-21)
+
+La rama del sitio reproduce S-1 a S-6 y S-10 contra Cloud simulado, con interfaz en español. El OpenAPI añade `SuscripcionMia.proveedores_habilitados` opcional y `GET /v1/suscripciones/estado/{intento_id}`, autenticada por sesión web. Esta consulta exige el titular del intento, da 404 uniforme para un intento ajeno o inexistente y devuelve `Cache-Control: no-store`. Los retornos mantienen el 303 a la página de estado. El adaptador Cloud real, los cambios programados de S-7, el contrato web para referidos de S-8, las versiones legales aprobadas de S-9 y el inglés de S-11 quedan pendientes. [Pruebas y comandos](../../web/README.md).
+
 ## 5. Orden sugerido
 
 1. Servicio: N-1, N-2 y el adaptador falso (se pueden empezar ya). 2. Sitio: maqueta de S-1, S-4 y S-6 contra respuestas simuladas. 3. Sandbox de PayPal cuando el dueño entregue las credenciales sandbox. 4. Producción: cuenta Business verificada, webhook live y pruebas CT-PP-* en verde.

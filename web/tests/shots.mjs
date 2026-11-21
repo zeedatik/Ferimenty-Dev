@@ -11,15 +11,12 @@ const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(WEB, 'tests/shots'); mkdirSync(OUT, { recursive: true });
 const BRAVE = process.env.BRAVE || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const { createMock } = await import(pathToFileURL(join(WEB, 'mocks/server.mjs')));
-const { server } = createMock({ autologin: true, confirmMs: 1500, decision: '303' });
+const { server } = createMock({ autologin: true, paypal: true, confirmMs: 1500, decision: '303' });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
-// intento de pago previo para la pagina de exito
-const co = await (await fetch(base + '/v1/suscripciones/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'csrf-autologin' }, body: JSON.stringify({ plan: 'anual', moneda: 'USD', oferta_id: 'x', idioma: 'es', importe_visible_minor: 1499, aceptaciones: [1, 2, 3, 4].map(() => ({ documento_codigo: 'renovacion_automatica' })) }) })).json();
-
 const PAGES = [
   ['inicio', '/'], ['planes', '/planes/'], ['descarga', '/descarga/'], ['registro', '/registro/'], ['entrar', '/entrar/'],
-  ['cuenta', '/cuenta/'], ['suscripcion', '/cuenta/suscripcion/'], ['exito', `/cuenta/suscripcion/exito/?intento=${co.intento_id}`],
+  ['cuenta', '/cuenta/'], ['suscripcion', '/cuenta/suscripcion/'], ['exito', '/cuenta/suscripcion/estado/'],
   ['activar', '/activar/'], ['app-acceso', '/app/acceso/?req=demo-req-0001'], ['lista', '/lista-de-espera/'],
   ['legal-terminos', '/legal/terminos/'], ['instalacion', '/instalacion/'], ['404', '/nada/'],
 ];
@@ -49,12 +46,42 @@ try {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Page.enable', {}, sessionId); await send('Runtime.enable', {}, sessionId); await send('Log.enable', {}, sessionId);
+  let estadoPago = '';
+  const evaluar = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value;
+  async function esperarExpresion(expression, problema) {
+    for (let intento = 0; intento < 40; intento++) {
+      if (await evaluar(expression)) return;
+      await dormir(200);
+    }
+    throw new Error(problema);
+  }
+  async function checkoutPayPal() {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true }, sessionId);
+    await send('Page.navigate', { url: base + '/cuenta/suscripcion/' }, sessionId);
+    await esperarExpresion("!document.querySelector('#form-pago')?.hidden && !document.querySelector('#opcion-paypal')?.hidden && !!document.querySelector('#acepta-renovacion_automatica')", 'PayPal no aparece con la capacidad habilitada');
+    if (!await evaluar(`(() => {
+      const renovacion = document.querySelector('#acepta-renovacion_automatica');
+      renovacion.click();
+      document.querySelector('#opcion-paypal input').click();
+      return !renovacion.checked && document.querySelector('label[for=acepta-renovacion_automatica]').textContent.includes('PayPal');
+    })()`)) throw new Error('Cambiar proveedor debe requerir reaceptar la renovación');
+    await evaluar("document.querySelector('#pagar').click()");
+    await esperarExpresion("document.querySelector('#resultado')?.textContent.includes('Faltan aceptaciones')", 'Checkout siguió sin aceptaciones');
+    await evaluar("document.querySelectorAll('#aceptaciones input').forEach(e => { if (!e.checked) e.click(); }); document.querySelector('#pagar').click()");
+    await esperarExpresion("location.pathname.startsWith('/__mock/pago/') && document.querySelector('h1')?.textContent === 'Pago simulado'", 'No se abrió la aprobación simulada');
+    await evaluar("document.querySelector('form button').click()");
+    await esperarExpresion("location.pathname === '/cuenta/suscripcion/estado/'", 'El proveedor no devolvió al estado');
+    await esperarExpresion("document.querySelector('#resultado')?.textContent.includes('Pago confirmado') && [...document.querySelectorAll('#resultado button')].some(b => b.textContent.includes('Descargar confirmación'))", 'El sitio no mostró el comprobante tras la confirmación');
+    estadoPago = await evaluar('location.pathname + location.search');
+    console.log('Navegador: PayPal habilitado, aceptación por proveedor y confirmación de Cloud verificados con el mock');
+  }
   for (const [nombre, ruta] of PAGES) {
     if (filtro && !nombre.includes(filtro)) continue;
+    if (nombre === 'exito') await checkoutPayPal();
     for (const w of WIDTHS) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 }, sessionId);
       eventos.length = 0;
-      await send('Page.navigate', { url: base + ruta }, sessionId);
+      await send('Page.navigate', { url: base + (nombre === 'exito' ? estadoPago : ruta) }, sessionId);
       await dormir(nombre === 'exito' ? 3500 : 1300);
       const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const de = document.documentElement; const anchos = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap,pre')).slice(0,3).map(e => e.tagName + '.' + e.className); return { sw: de.scrollWidth, iw: innerWidth, h: de.scrollHeight, anchos, pequeno: [...document.querySelectorAll('body *')].filter(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).slice(0,3).map(e => e.tagName + ':' + getComputedStyle(e).fontSize) }; })()` }, sessionId);
       const v = result.value; const errs = eventos.filter((e) => (e.method === 'Runtime.exceptionThrown') || (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/status of 40[149]|status of 429/.test(e.params.entry.text)));

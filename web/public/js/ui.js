@@ -76,6 +76,7 @@ export function errorCampo(input, msg) {
 /** `next` solo admite rutas internas conocidas (sin open redirect). */
 export function nextSeguro(valor) {
   if (typeof valor !== 'string') return null;
+  if (/^\/cuenta\/suscripcion(?:\/(?:estado|exito|cancelado))?\/?\?intento=[0-9a-f]{32}$/.test(valor)) return valor;
   return /^\/(cuenta|activar|vincular|app\/acceso)\/?(\?[A-Za-z0-9_=&.\-]*)?$|^\/cuenta\/[a-z\/-]*$/.test(valor) && !valor.startsWith('//') ? valor : null;
 }
 export function irAEntrar() {

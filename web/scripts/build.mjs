@@ -117,7 +117,7 @@ function layout(meta, body) {
   <title>${t}</title>
   <meta name="description" content="${esc(meta.description)}">${robots}${canon}
   <meta name="ferimenty-api-base" content="">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f8f6ef">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ferimenty">
@@ -153,7 +153,7 @@ function vars(s) {
     : '<tr><th scope="row"><span class="pending">[POR PUBLICAR]</span></th><td>macOS (Apple Silicon)</td><td class="hash"><span class="pending">[POR PUBLICAR]</span></td><td>Aún no hay versión publicada</td></tr><tr><th scope="row"><span class="pending">[POR PUBLICAR]</span></th><td>Windows (sin probar)</td><td class="hash"><span class="pending">[POR PUBLICAR]</span></td><td>Aún no hay versión publicada</td></tr>';
   const clave = release.clave_minisign ? `<code class="hash">${esc(release.clave_minisign)}</code>` : '<span class="pending">[POR PUBLICAR]</span>';
   return s
-    .replaceAll('{{DOMINIO}}', esc(cfg.dominio_marcador))
+    .replaceAll('{{DOMINIO}}', esc(cfg.dominio_objetivo))
     .replaceAll('{{USD_M}}', P.USD.mensual).replaceAll('{{USD_A}}', P.USD.anual)
     .replaceAll('{{MXN_M}}', P.MXN.mensual).replaceAll('{{MXN_A}}', P.MXN.anual)
     .replaceAll('{{PRECIOS_JSON}}', JSON.stringify(P))
@@ -204,7 +204,7 @@ ${html}
 // ---- Guia de instalacion sin firma ----
 {
   const raw = readFileSync(join(REPO, 'docs/guia-instalacion-sin-firma.md'), 'utf8');
-  const { html } = renderMarkdown(raw.replaceAll('ferimenty.<dominio>', cfg.dominio_marcador));
+  const { html } = renderMarkdown(raw.replaceAll('ferimenty.<dominio>', cfg.dominio_objetivo));
   const body = `<article class="section legal"><div class="container prose">
 <p class="meta"><a href="/descarga/">Descargar</a></p>
 ${html}
@@ -227,7 +227,7 @@ write('_headers', `# Referencia para hosting estatico; en produccion las cabecer
   Content-Security-Policy: ${CSP}
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
+  Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /assets/fonts/*

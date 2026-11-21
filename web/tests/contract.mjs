@@ -64,7 +64,7 @@ check(fetches === 1, `api.js debe tener exactamente un fetch (hay ${fetches})`);
 console.log('B. un unico fetch (api.js); sin localStorage, cookies por JS ni innerHTML');
 
 // ---- C. escenario contra el mock, validando contra el esquema
-const { server, outbox } = createMock({ confirmMs: 300 });
+const { server, outbox } = createMock({ confirmMs: 300, paypal: true });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const jar = new Map(); const vistos = new Set(); let negativo = false;
@@ -101,6 +101,23 @@ async function fetchValidado(url, init) {
 configure({ fetch: fetchValidado, base });
 const esperar = async (fn, status) => { try { await fn(); check(false, `se esperaba error ${status}`); } catch (e) { check(e instanceof ApiError && e.status === status, `se esperaba ${status}, llego ${e.status ?? e.message}`); } };
 const aceptar = (docs) => docs.filter((d) => d.modo !== 'informativo').map((d) => ({ documento_codigo: d.documento_codigo, version: d.version, idioma: d.idioma, sha256: d.sha256 }));
+const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+const checkoutBody = (proveedor, intento_id, docs) => ({
+  proveedor, intento_id, plan: 'mensual', moneda: 'USD', oferta_id: 'premium-mensual-usd',
+  idioma: 'es', aceptaciones: aceptar(docs), importe_visible_minor: 199,
+});
+async function simularAprobacion(checkout) {
+  const aprobacion = await fetch(checkout.checkout_url + '/aprobar', { method: 'POST', redirect: 'manual', headers: { Cookie: cookie() } });
+  check(aprobacion.status === 303, 'el proveedor simulado devuelve 303 tras aprobar');
+  return aprobacion;
+}
+async function consultarRetorno(ruta, id) {
+  const resp = await fetch(`${base}/v1/suscripciones/paypal/${ruta}?intento=${id}`, { redirect: 'manual' });
+  check(resp.status === 303, `PayPal ${ruta}: debe devolver 303`);
+  check(new URL(resp.headers.get('location')).pathname === '/cuenta/suscripcion/estado', `PayPal ${ruta}: redirige solo al estado`);
+  check(resp.headers.get('referrer-policy') === 'no-referrer', `PayPal ${ruta}: protege el identificador del intento`);
+}
+
 
 try {
   const reg = await api.legalVigentes('registro', 'es');
@@ -123,9 +140,16 @@ try {
   negativo = true;
   await esperar(() => api.checkout({ plan: 'mensual', moneda: 'USD', oferta_id: 'o', idioma: 'es', aceptaciones: aceptar(pago).slice(0, 2), importe_visible_minor: 199 }), 422);
   negativo = false;
-  const co = await api.checkout({ intento_id: intento, plan: 'mensual', moneda: 'USD', oferta_id: 'premium-mensual-usd', idioma: 'es', aceptaciones: aceptar(pago), importe_visible_minor: 199 });
+  check(sub0.proveedores_habilitados.includes('paypal'), 'PayPal se anuncia solo si se habilita en el mock');
+  const co = await api.checkout(checkoutBody('stripe', intento, pago));
+  check(co.proveedor === 'stripe', 'checkout devuelve el proveedor solicitado');
+  check((await api.estadoPago(co.intento_id)).estado === 'en_navegador', 'checkout abierto no concede acceso');
   await esperar(() => api.confirmacion(co.intento_id), 409);
+  await esperar(() => api.checkout(checkoutBody('paypal', 'b'.repeat(32), pago)), 409);
+  await simularAprobacion(co);
+  check((await api.estadoPago(co.intento_id)).estado === 'pagado_pendiente_webhook', 'aprobación espera confirmación');
   await new Promise((r) => setTimeout(r, 400));
+  check((await api.estadoPago(co.intento_id)).estado === 'confirmado', 'el estado refleja la confirmación del proveedor simulado');
   const conf = await api.confirmacion(co.intento_id); check(conf.importe_final_minor === 199, 'confirmacion con importe final');
   check((await api.suscripcion()).derechos.plan_efectivo === 'premium', 'tras confirmar debe ser premium');
   await api.portal(); await api.reembolso({ ruta: 'garantia_7d', motivo_codigo: 'prueba' });
@@ -150,6 +174,40 @@ try {
   await esperar(() => api.borrarCuenta(), 409); // propuesta: con suscripcion activa
   await api.logout();
   await esperar(() => api.sesion(), 401);
+  await esperar(() => api.estadoPago(intento), 401);
+  const desafio = await api.loginPaso1({ correo: 'nueva@example.test', contrasena: 'una-contrasena-larga-1' });
+  await api.loginPaso2({ desafio_id: desafio.desafio_id, codigo: '12345678' });
+  check((await api.suscripcion()).derechos.plan_efectivo === 'gratis', 'el pago de otra cuenta no concede acceso');
+  for (const id of [intento, 'f'.repeat(32)]) {
+    await esperar(() => api.estadoPago(id), 404);
+    await esperar(() => api.confirmacion(id), 404);
+  }
+  const respuestaEstado = await fetch(base + '/v1/suscripciones/estado/' + intento, { headers: { Cookie: cookie() } });
+  check(respuestaEstado.headers.get('cache-control') === 'no-store', 'estado: cache desactivada también en 404');
+  const cancelado = await api.checkout(checkoutBody('paypal', 'b'.repeat(32), pago));
+  await consultarRetorno('retorno', cancelado.intento_id);
+  check((await api.estadoPago(cancelado.intento_id)).estado === 'en_navegador', 'retorno de PayPal por sí solo no mueve derechos');
+  await consultarRetorno('cancelacion', cancelado.intento_id);
+  check((await api.estadoPago(cancelado.intento_id)).estado === 'cancelado', 'cancelación inicial se refleja en estado');
+  check((await api.suscripcion()).derechos.plan_efectivo === 'gratis', 'cancelar intento no concede derechos');
+  const pp = await api.checkout(checkoutBody('paypal', 'c'.repeat(32), pago));
+  check(pp.proveedor === 'paypal' && new URL(pp.checkout_url).origin === base, 'PayPal usa el proveedor solicitado y un destino local de prueba');
+  const rr = await simularAprobacion(pp);
+  check(new URL(rr.headers.get('location')).pathname === '/v1/suscripciones/paypal/retorno', 'el mock vuelve por la URL pactada');
+  await consultarRetorno('retorno', pp.intento_id);
+  await esperar(() => api.confirmacion(pp.intento_id), 409);
+  await new Promise((r) => setTimeout(r, 400));
+  check((await api.estadoPago(pp.intento_id)).estado === 'confirmado', 'PayPal confirmado tras el evento simulado');
+  await consultarRetorno('cancelacion', pp.intento_id);
+  check((await api.estadoPago(pp.intento_id)).estado === 'confirmado', 'cancelación tardía no retrocede el pago confirmado');
+  check((await api.confirmacion(pp.intento_id)).intento_id === pp.intento_id, 'confirmación conservable de PayPal');
+  check((await api.suscripcion()).proveedor === 'paypal', 'la cuenta informa el proveedor de su suscripción');
+  await esperar(() => api.portal(), 409);
+  await api.reembolso({ ruta: 'garantia_7d', motivo_codigo: 'garantia_sin_motivo' });
+  await api.cancelarSuscripcion();
+  const sinRenovacion = await api.suscripcion();
+  check(sinRenovacion.cancel_at_period_end && sinRenovacion.derechos.plan_efectivo === 'premium', 'cancelar PayPal preserva el período pagado');
+  await esperar(() => api.checkout(checkoutBody('stripe', 'd'.repeat(32), pago)), 409);
 } catch (e) { check(false, 'escenario interrumpido: ' + (e.stack || e)); }
 server.close();
 for (const id of usadas) check(vistos.has(id), `${id}: el escenario no ejercito esta operacion`);

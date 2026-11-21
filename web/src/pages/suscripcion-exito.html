@@ -1,18 +1,16 @@
 ---
-title: Pago recibido
-description: Estamos esperando la confirmación de tu pago de Ferimenty Premium.
+title: Estado de la suscripción
+description: Consulta el estado de tu suscripción de Ferimenty Premium.
 path: /cuenta/suscripcion/exito/
 nav: cuenta
-page: suscripcion-exito
+page: suscripcion-estado
 noindex: true
 scripts: pages/subscribe.js
 ---
 <section class="section">
   <div class="container prose">
-    <h1>Gracias por tu pago</h1>
+    <h1>Estado de tu suscripción</h1>
     <div id="resultado" class="notice" role="status"><strong>Comprobando…</strong></div>
     <p><button id="comprobar" class="button" type="button" hidden>Comprobar ahora</button></p>
-    <p class="hint">Puedes cerrar esta pestaña: la app de Ferimenty detecta la confirmación por su cuenta.</p>
   </div>
-  <script type="application/json" id="precios-json">{{PRECIOS_JSON}}</script>
 </section>

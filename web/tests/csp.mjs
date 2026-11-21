@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUB = join(WEB, 'public');
+const baseCanonica = new URL(JSON.parse(readFileSync(join(WEB, 'site.config.json'), 'utf8')).canonical_base);
 const { createMock, CSP } = await import(pathToFileURL(join(WEB, 'mocks/server.mjs')));
 let fallos = 0, n = 0;
 const bad = (m) => { fallos++; console.error('  FALLO:', m); };
@@ -20,7 +21,10 @@ for (const f of files.filter((x) => x.endsWith('.html'))) {
   ok(!/\sstyle\s*=/i.test(t), `${rel}: atributo style`);
   ok(!/\son[a-z]+\s*=/i.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), `${rel}: manejador on*=`);
   ok(!/javascript:/i.test(t), `${rel}: URL javascript:`);
-  for (const m of t.matchAll(/<(?:link|script|img|iframe|source|video|audio)\b[^>]*?\s(?:href|src)="(https?:)?\/\/[^"]*"/g)) ok(false, `${rel}: recurso de terceros ${m[0].slice(0, 80)}`);
+  for (const m of t.matchAll(/<(link|script|img|iframe|source|video|audio)\b[^>]*?\s(?:href|src)="((?:https?:)?\/\/[^"]*)"/g)) {
+    const mismaCanonica = m[1] === 'link' && /\srel="canonical"(?:\s|$)/.test(m[0]) && new URL(m[2], baseCanonica).origin === baseCanonica.origin;
+    ok(mismaCanonica, `${rel}: recurso externo o canónica no válida ${m[0].slice(0, 80)}`);
+  }
   ok(!/<(iframe|object|embed|form[^>]*\saction=)/i.test(t), `${rel}: iframe/object/embed/form action`);
 }
 for (const f of files.filter((x) => x.endsWith('.css'))) {
@@ -34,10 +38,11 @@ for (const f of files.filter((x) => x.endsWith('.js'))) ok(!/\bimport\(\s*['"]ht
 const { server } = createMock({});
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
-for (const p of ['/', '/planes/', '/registro/', '/cuenta/', '/legal/terminos/', '/pagina-que-no-existe/']) {
+for (const p of ['/', '/planes/', '/registro/', '/cuenta/', '/cuenta/suscripcion/estado/', '/legal/terminos/', '/pagina-que-no-existe/']) {
   const r = await fetch(base + p);
   ok(r.headers.get('content-security-policy') === CSP, `${p}: CSP ausente o distinta`);
   ok(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('x-frame-options') === 'DENY', `${p}: cabeceras de seguridad`);
+  ok(r.headers.get('referrer-policy') === 'no-referrer', `${p}: la política de referencia debe ocultar el intento`);
   if (p.includes('que-no')) ok(r.status === 404, `${p}: debe dar 404`);
 }
 server.close();

@@ -95,7 +95,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | X4 | Borradores disponibles. Quedan integración de PayPal en textos, datos del titular y revisión jurídica. Las pantallas corresponden a W3. |
 | X5 | Revisión documental con seguimiento del avance de C1 y pagos. [Informe](20-revision-codex-plan-suscripcion.md). |
 | X6 | Inventario de portabilidad. Faltan pruebas nativas Windows y Linux con instalación, video, voz y MCP. Hay una prueba histórica parcial de Docker Linux arm64. |
-| W1 / W3 | Sitio en desarrollo en `slice/sitio-web` (`098bdc0`). Build, enlaces y pruebas con Cloud simulado pasaron. CSP, publicación, integración y suscripciones de extremo a extremo quedan pendientes. |
+| W1 / W3 | Build, enlaces y CSP comprobados. El checkout PayPal se verificó en navegador con Cloud simulado. Faltan conectar Cloud real, probar las pasarelas en sandbox y verificar la publicación. [Sitio y comandos](../web/README.md). |
 
 La evidencia por entorno y los pendientes de publicación están en el [registro del 21 de noviembre](continuidad.md#cloud-contract-v1-sitio-y-pagos-2026-11-21).
 

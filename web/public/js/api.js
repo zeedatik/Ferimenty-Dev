@@ -20,9 +20,11 @@ export const ROUTES = {
   webVincularDecision: { method: 'POST', path: '/v1/web/vincular/codigo/decision', auth: 'sesionWeb', body: ['decision'] },
   webDispositivos: { method: 'GET', path: '/v1/web/dispositivos', auth: 'sesionWeb' },
   webDispositivoRevocar: { method: 'DELETE', path: '/v1/web/dispositivos/{vinculo_id}', auth: 'sesionWeb' },
-  checkoutCrear: { method: 'POST', path: '/v1/suscripciones/checkout', auth: 'sesionWeb', body: ['plan', 'moneda', 'oferta_id', 'idioma', 'aceptaciones', 'importe_visible_minor', 'intento_id'] },
+  checkoutCrear: { method: 'POST', path: '/v1/suscripciones/checkout', auth: 'sesionWeb', body: ['proveedor', 'plan', 'moneda', 'oferta_id', 'idioma', 'aceptaciones', 'importe_visible_minor', 'intento_id'] },
   portalCrear: { method: 'POST', path: '/v1/suscripciones/portal', auth: 'sesionWeb' },
   suscripcionMia: { method: 'GET', path: '/v1/suscripciones/mia', auth: 'sesionWeb' },
+  suscripcionEstadoWeb: { method: 'GET', path: '/v1/suscripciones/estado/{intento_id}', auth: 'sesionWeb' },
+  suscripcionCancelar: { method: 'POST', path: '/v1/suscripciones/cancelar', auth: 'sesionWeb' },
   suscripcionConfirmacion: { method: 'GET', path: '/v1/suscripciones/confirmacion/{intento_id}', auth: 'sesionWeb' },
   reembolsoSolicitar: { method: 'POST', path: '/v1/suscripciones/reembolso', auth: 'sesionWeb', body: ['ruta', 'motivo_codigo', 'comentario'] },
   legalVigentes: { method: 'GET', path: '/v1/legal/documentos/vigentes', auth: 'ninguna', query: ['momento', 'idioma'] },
@@ -33,7 +35,6 @@ export const ROUTES = {
   // ---- Propuestas: NO existen en el OpenAPI (ver web/README.md, "Divergencias") ----
   webReferidos: { method: 'GET', path: '/v1/web/referidos', auth: 'sesionWeb', proposed: true },
   webCuentaBorrar: { method: 'DELETE', path: '/v1/web/cuenta', auth: 'sesionWeb', proposed: true },
-  paypalCrear: { method: 'POST', path: '/v1/suscripciones/paypal', auth: 'sesionWeb', body: ['plan', 'moneda', 'oferta_id', 'idioma', 'aceptaciones', 'importe_visible_minor', 'intento_id'], proposed: true },
   webVerificarCorreo: { method: 'POST', path: '/v1/web/verificar-correo', auth: 'ninguna', body: ['token'], proposed: true },
 };
 
@@ -130,9 +131,10 @@ export const api = {
   revocarDispositivo: (id) => request('webDispositivoRevocar', { params: { vinculo_id: id } }),
   // Suscripcion
   checkout: (b) => request('checkoutCrear', { body: b }),
-  paypal: (b) => request('paypalCrear', { body: b }), // propuesta: suscripcion PayPal por API (aprobacion alojada en PayPal)
   portal: () => request('portalCrear'),
   suscripcion: () => request('suscripcionMia'),
+  estadoPago: (intentoId) => request('suscripcionEstadoWeb', { params: { intento_id: intentoId } }),
+  cancelarSuscripcion: () => request('suscripcionCancelar'),
   confirmacion: (intentoId) => request('suscripcionConfirmacion', { params: { intento_id: intentoId } }),
   reembolso: (b) => request('reembolsoSolicitar', { body: b }),
   // Legal
