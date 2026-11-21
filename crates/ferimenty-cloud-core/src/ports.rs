@@ -161,7 +161,10 @@ pub struct PaymentError(pub String);
 pub trait PaymentProvider: Send + Sync {
     fn name(&self) -> &'static str;
     async fn create_checkout(&self, req: CheckoutRequest) -> Result<CheckoutSession, PaymentError>;
-    async fn fetch_subscription(&self, sub_ref: &str) -> Result<Option<ProviderSubscription>, PaymentError>;
+    async fn fetch_subscription(
+        &self,
+        sub_ref: &str,
+    ) -> Result<Option<ProviderSubscription>, PaymentError>;
 }
 
 /// Evento de proveedor ya autenticado (la verificacion de firma es del adaptador del webhook).
@@ -185,9 +188,17 @@ pub struct Argon2Params {
 
 impl Argon2Params {
     /// Minimo OWASP (19 MiB, t=2, p=1).
-    pub const OWASP_MIN: Argon2Params = Argon2Params { m_kib: 19 * 1024, t: 2, p: 1 };
+    pub const OWASP_MIN: Argon2Params = Argon2Params {
+        m_kib: 19 * 1024,
+        t: 2,
+        p: 1,
+    };
     /// Solo para pruebas.
-    pub const TEST: Argon2Params = Argon2Params { m_kib: 64, t: 1, p: 1 };
+    pub const TEST: Argon2Params = Argon2Params {
+        m_kib: 64,
+        t: 1,
+        p: 1,
+    };
 }
 
 pub type SharedClock = Arc<dyn Clock>;

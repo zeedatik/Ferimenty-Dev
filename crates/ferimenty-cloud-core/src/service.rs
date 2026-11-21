@@ -105,7 +105,8 @@ impl PasswordHasher {
     }
 
     fn argon(params: Argon2Params) -> Argon2<'static> {
-        let p = Params::new(params.m_kib, params.t, params.p, Some(32)).expect("parametros Argon2 validos");
+        let p = Params::new(params.m_kib, params.t, params.p, Some(32))
+            .expect("parametros Argon2 validos");
         Argon2::new(Algorithm::Argon2id, Version::V0x13, p)
     }
 
@@ -152,7 +153,15 @@ impl PasswordHasher {
         if it.next().is_some() {
             return None;
         }
-        Some((Argon2Params { m_kib: m?, t: t?, p: p? }, salt, hash))
+        Some((
+            Argon2Params {
+                m_kib: m?,
+                t: t?,
+                p: p?,
+            },
+            salt,
+            hash,
+        ))
     }
 
     pub async fn hash(&self, pw: &str) -> String {
@@ -202,6 +211,9 @@ mod tests {
         assert!(phc.starts_with("$argon2id$v=19$m=64,t=1,p=1$"));
         assert!(h.verify("correct horse battery", Some(&phc)).await);
         assert!(!h.verify("otra cosa", Some(&phc)).await);
-        assert!(!h.verify("correct horse battery", None).await, "el hash ficticio nunca valida");
+        assert!(
+            !h.verify("correct horse battery", None).await,
+            "el hash ficticio nunca valida"
+        );
     }
 }

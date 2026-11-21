@@ -19,7 +19,14 @@ pub struct LegalDoc {
 }
 
 impl LegalDoc {
-    pub fn new(codigo: &str, version: &str, idioma: &str, modo: &str, momentos: &[&str], texto: &str) -> Self {
+    pub fn new(
+        codigo: &str,
+        version: &str,
+        idioma: &str,
+        modo: &str,
+        momentos: &[&str],
+        texto: &str,
+    ) -> Self {
         Self {
             codigo: codigo.into(),
             version: version.into(),
@@ -45,15 +52,46 @@ impl LegalCatalog {
         let mut docs = Vec::new();
         for (idioma, pre) in [("es", "TEXTO PROVISIONAL"), ("en", "PROVISIONAL TEXT")] {
             let d = |codigo: &str, modo: &str, m: &[&str]| {
-                LegalDoc::new(codigo, "0.1.0", idioma, modo, m, &format!("# {pre}: {codigo}\n"))
+                LegalDoc::new(
+                    codigo,
+                    "0.1.0",
+                    idioma,
+                    modo,
+                    m,
+                    &format!("# {pre}: {codigo}\n"),
+                )
             };
-            docs.push(d("mayoria_edad", "aceptacion", &["registro", "instalacion", "reaceptacion"]));
-            docs.push(d("terminos", "aceptacion", &["registro", "instalacion", "pago", "reaceptacion"]));
-            docs.push(d("contrato_licencia", "aceptacion", &["instalacion", "pago", "reaceptacion"]));
-            docs.push(d("uso_aceptable", "aceptacion", &["registro", "instalacion", "pago", "reaceptacion"]));
-            docs.push(d("reembolsos_bajas", "aceptacion", &["pago", "reaceptacion"]));
+            docs.push(d(
+                "mayoria_edad",
+                "aceptacion",
+                &["registro", "instalacion", "reaceptacion"],
+            ));
+            docs.push(d(
+                "terminos",
+                "aceptacion",
+                &["registro", "instalacion", "pago", "reaceptacion"],
+            ));
+            docs.push(d(
+                "contrato_licencia",
+                "aceptacion",
+                &["instalacion", "pago", "reaceptacion"],
+            ));
+            docs.push(d(
+                "uso_aceptable",
+                "aceptacion",
+                &["registro", "instalacion", "pago", "reaceptacion"],
+            ));
+            docs.push(d(
+                "reembolsos_bajas",
+                "aceptacion",
+                &["pago", "reaceptacion"],
+            ));
             docs.push(d("renovacion_automatica", "aceptacion", &["pago"]));
-            docs.push(d("privacidad", "informativo", &["registro", "instalacion", "pago"]));
+            docs.push(d(
+                "privacidad",
+                "informativo",
+                &["registro", "instalacion", "pago"],
+            ));
         }
         Self { docs }
     }
@@ -76,10 +114,18 @@ impl LegalCatalog {
 
     /// Exige UNA aceptacion exacta (codigo, version, idioma, sha256) por cada documento de modo
     /// `aceptacion` del momento. Devuelve los documentos aceptados; no crea nada.
-    pub fn require(&self, momento: &str, enviadas: &[AceptacionEnvio]) -> Result<Vec<LegalDoc>, ApiError> {
+    pub fn require(
+        &self,
+        momento: &str,
+        enviadas: &[AceptacionEnvio],
+    ) -> Result<Vec<LegalDoc>, ApiError> {
         let mut out: Vec<LegalDoc> = Vec::new();
         let mut codigos = std::collections::BTreeSet::new();
-        for d in self.docs.iter().filter(|d| d.modo == "aceptacion" && d.obligatorio_en.iter().any(|m| m == momento)) {
+        for d in self
+            .docs
+            .iter()
+            .filter(|d| d.modo == "aceptacion" && d.obligatorio_en.iter().any(|m| m == momento))
+        {
             codigos.insert(d.codigo.clone());
         }
         for codigo in &codigos {

@@ -20,7 +20,11 @@ pub struct ServiceKeys {
 
 impl std::fmt::Debug for ServiceKeys {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "ServiceKeys(kid={}, serial={})", self.kid, self.keyset_serial)
+        write!(
+            f,
+            "ServiceKeys(kid={}, serial={})",
+            self.kid, self.keyset_serial
+        )
     }
 }
 
@@ -35,11 +39,17 @@ impl ServiceKeys {
         now: Instant,
     ) -> Result<Self, VerifyError> {
         if master_secret.len() < 32 {
-            return Err(VerifyError::InvalidClaims("secreto maestro < 32 bytes".into()));
+            return Err(VerifyError::InvalidClaims(
+                "secreto maestro < 32 bytes".into(),
+            ));
         }
         let doc = open_keyset(fks1, &root_pk, now)?;
         let mut trust = TrustStore::new();
-        trust.insert(ferimenty_licensing::keys::ROOT_KID, root_pk, KeyStatus::Active);
+        trust.insert(
+            ferimenty_licensing::keys::ROOT_KID,
+            root_pk,
+            KeyStatus::Active,
+        );
         trust.apply_keyset(fks1, &root_pk, now)?;
         let entry = trust
             .get(kid)
@@ -66,6 +76,9 @@ impl ServiceKeys {
 
     /// Subclave derivada por proposito (HMAC de IP, codigos, CSRF...). Separacion de dominio.
     pub fn derive(&self, purpose: &str) -> [u8; 32] {
-        crate::util::hmac_sha256(&self.master_secret, &[b"ferimenty/derive/v1/", purpose.as_bytes()])
+        crate::util::hmac_sha256(
+            &self.master_secret,
+            &[b"ferimenty/derive/v1/", purpose.as_bytes()],
+        )
     }
 }

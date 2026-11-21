@@ -50,12 +50,29 @@ pub enum Expect {
 #[derive(Debug, Clone)]
 pub enum Op {
     /// Falla con `Duplicate` si existe.
-    Insert { coll: &'static str, id: String, doc: Doc },
+    Insert {
+        coll: &'static str,
+        id: String,
+        doc: Doc,
+    },
     /// Reemplaza (o crea, segun `expect`); la `v` resultante es `anterior + 1`.
-    Put { coll: &'static str, id: String, doc: Doc, expect: Expect },
-    Delete { coll: &'static str, id: String, expect: Expect },
+    Put {
+        coll: &'static str,
+        id: String,
+        doc: Doc,
+        expect: Expect,
+    },
+    Delete {
+        coll: &'static str,
+        id: String,
+        expect: Expect,
+    },
     /// Solo comprueba la precondicion.
-    Assert { coll: &'static str, id: String, expect: Expect },
+    Assert {
+        coll: &'static str,
+        id: String,
+        expect: Expect,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,19 +94,39 @@ pub struct Cond {
 
 impl Cond {
     pub fn eq(field: &'static str, v: impl Into<Value>) -> Self {
-        Self { field, cmp: Cmp::Eq, value: v.into() }
+        Self {
+            field,
+            cmp: Cmp::Eq,
+            value: v.into(),
+        }
     }
     pub fn lt(field: &'static str, v: impl Into<Value>) -> Self {
-        Self { field, cmp: Cmp::Lt, value: v.into() }
+        Self {
+            field,
+            cmp: Cmp::Lt,
+            value: v.into(),
+        }
     }
     pub fn lte(field: &'static str, v: impl Into<Value>) -> Self {
-        Self { field, cmp: Cmp::Lte, value: v.into() }
+        Self {
+            field,
+            cmp: Cmp::Lte,
+            value: v.into(),
+        }
     }
     pub fn gt(field: &'static str, v: impl Into<Value>) -> Self {
-        Self { field, cmp: Cmp::Gt, value: v.into() }
+        Self {
+            field,
+            cmp: Cmp::Gt,
+            value: v.into(),
+        }
     }
     pub fn ne(field: &'static str, v: impl Into<Value>) -> Self {
-        Self { field, cmp: Cmp::Ne, value: v.into() }
+        Self {
+            field,
+            cmp: Cmp::Ne,
+            value: v.into(),
+        }
     }
 }
 
@@ -112,7 +149,13 @@ pub trait DocStore: Send + Sync {
     /// Aplica todas las operaciones o ninguna.
     async fn transact(&self, ops: Vec<Op>) -> Result<(), StoreError>;
     /// Contador atomico en `coll/id.n`; lo crea con `purgar_en` si no existe. Devuelve el valor nuevo.
-    async fn incr(&self, coll: &'static str, id: &str, by: i64, purgar_en: i64) -> Result<i64, StoreError>;
+    async fn incr(
+        &self,
+        coll: &'static str,
+        id: &str,
+        by: i64,
+        purgar_en: i64,
+    ) -> Result<i64, StoreError>;
     /// `true` si el almacen puede ejecutar transacciones (se exige para emitir tickets).
     async fn ready(&self) -> Result<bool, StoreError>;
 }
@@ -133,28 +176,55 @@ pub fn to_doc<R: Record>(r: &R) -> Doc {
 }
 
 pub fn from_doc<R: Record>(d: Doc) -> Result<R, StoreError> {
-    serde_json::from_value(d).map_err(|e| StoreError::Backend(format!("documento ilegible en {}: {e}", R::COLL)))
+    serde_json::from_value(d)
+        .map_err(|e| StoreError::Backend(format!("documento ilegible en {}: {e}", R::COLL)))
 }
 
 pub fn ins<R: Record>(r: &R) -> Op {
-    Op::Insert { coll: R::COLL, id: r.id(), doc: to_doc(r) }
+    Op::Insert {
+        coll: R::COLL,
+        id: r.id(),
+        doc: to_doc(r),
+    }
 }
 /// Reemplazo con control de version optimista (`r.v` leida del almacen).
 pub fn put<R: Record>(r: &R) -> Op {
-    Op::Put { coll: R::COLL, id: r.id(), doc: to_doc(r), expect: Expect::Version(r.ver()) }
+    Op::Put {
+        coll: R::COLL,
+        id: r.id(),
+        doc: to_doc(r),
+        expect: Expect::Version(r.ver()),
+    }
 }
 pub fn upsert<R: Record>(r: &R) -> Op {
-    Op::Put { coll: R::COLL, id: r.id(), doc: to_doc(r), expect: Expect::Any }
+    Op::Put {
+        coll: R::COLL,
+        id: r.id(),
+        doc: to_doc(r),
+        expect: Expect::Any,
+    }
 }
 pub fn del<R: Record>(id: &str) -> Op {
-    Op::Delete { coll: R::COLL, id: id.to_string(), expect: Expect::Any }
+    Op::Delete {
+        coll: R::COLL,
+        id: id.to_string(),
+        expect: Expect::Any,
+    }
 }
 /// Borra un documento por coleccion e id.
 pub fn del_key(coll: &'static str, id: &str) -> Op {
-    Op::Delete { coll, id: id.to_string(), expect: Expect::Any }
+    Op::Delete {
+        coll,
+        id: id.to_string(),
+        expect: Expect::Any,
+    }
 }
 pub fn absent(coll: &'static str, id: &str) -> Op {
-    Op::Assert { coll, id: id.to_string(), expect: Expect::Absent }
+    Op::Assert {
+        coll,
+        id: id.to_string(),
+        expect: Expect::Absent,
+    }
 }
 /// Reserva de una clave unica secundaria (coleccion `uniq`) que apunta a `target` (id del dueno).
 pub fn reserve(key: &str, target: &str) -> Op {
@@ -188,7 +258,11 @@ pub async fn lookup(s: &dyn DocStore, key: &str) -> Result<Option<String>, Store
         .and_then(|d| d.get("ref").and_then(Value::as_str).map(String::from)))
 }
 pub fn release(key: &str) -> Op {
-    Op::Delete { coll: "uniq", id: key.to_string(), expect: Expect::Any }
+    Op::Delete {
+        coll: "uniq",
+        id: key.to_string(),
+        expect: Expect::Any,
+    }
 }
 
 pub async fn load<R: Record>(s: &dyn DocStore, id: &str) -> Result<Option<R>, StoreError> {
@@ -208,7 +282,10 @@ pub async fn find<R: Record>(
         .collect()
 }
 
-pub async fn find_one<R: Record>(s: &dyn DocStore, filter: &[Cond]) -> Result<Option<R>, StoreError> {
+pub async fn find_one<R: Record>(
+    s: &dyn DocStore,
+    filter: &[Cond],
+) -> Result<Option<R>, StoreError> {
     Ok(find::<R>(s, filter, None, 1).await?.pop())
 }
 

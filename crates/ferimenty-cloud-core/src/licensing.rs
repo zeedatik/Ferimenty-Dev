@@ -10,7 +10,9 @@ use crate::service::Cloud;
 use crate::store::{self, Cond, Expect, Op};
 use crate::time::{Instant, rfc3339};
 use crate::util::*;
-use ferimenty_licensing::license::{ADAPTIVE_LEASE_SECS, Lease, LeaseSource, License, MAX_LEASE_SECS, seal_license};
+use ferimenty_licensing::license::{
+    ADAPTIVE_LEASE_SECS, Lease, LeaseSource, License, MAX_LEASE_SECS, seal_license,
+};
 use ferimenty_licensing::revocation::{RevocationList, seal_revocation};
 use ferimenty_licensing::time::SECS_PER_DAY;
 use ferimenty_licensing::{Effort, FORMAT_VERSION, ISSUER, Plan, SubjectKind};
@@ -25,27 +27,52 @@ pub struct AccountRights {
 pub type RevItem = (String, String, String);
 
 impl Cloud {
-    pub(crate) async fn account_rights(&self, cuenta_id: &str, now: Instant) -> Result<AccountRights, ApiError> {
+    pub(crate) async fn account_rights(
+        &self,
+        cuenta_id: &str,
+        now: Instant,
+    ) -> Result<AccountRights, ApiError> {
         let acc = store::load::<Account>(self.store.as_ref(), cuenta_id).await?;
         let sub = store::load::<Subscription>(self.store.as_ref(), cuenta_id).await?;
-        let blocked = acc.as_ref().is_none_or(|a| matches!(a.estado.as_str(), "suspendida" | "cerrada"));
+        let blocked = acc
+            .as_ref()
+            .is_none_or(|a| matches!(a.estado.as_str(), "suspendida" | "cerrada"));
         let ent = entitlements(
             now,
-            &EntitlementInput { subscription: sub.as_ref(), blocked, terminated_at: None, dispute_open: false },
+            &EntitlementInput {
+                subscription: sub.as_ref(),
+                blocked,
+                terminated_at: None,
+                dispute_open: false,
+            },
         );
-        let version = store::load::<EntitlementsRec>(self.store.as_ref(), cuenta_id).await?.map(|r| r.version).unwrap_or(0);
-        Ok(AccountRights { ent, version, riesgo: acc.is_some_and(|a| a.riesgo) })
+        let version = store::load::<EntitlementsRec>(self.store.as_ref(), cuenta_id)
+            .await?
+            .map(|r| r.version)
+            .unwrap_or(0);
+        Ok(AccountRights {
+            ent,
+            version,
+            riesgo: acc.is_some_and(|a| a.riesgo),
+        })
     }
 
     pub async fn rev_epoch(&self) -> Result<u64, ApiError> {
-        Ok(store::load::<Meta>(self.store.as_ref(), "rev_epoch").await?.map(|m| m.n).unwrap_or(0))
+        Ok(store::load::<Meta>(self.store.as_ref(), "rev_epoch")
+            .await?
+            .map(|m| m.n)
+            .unwrap_or(0))
     }
 
     pub(crate) async fn active_link(&self, install_id: &str) -> Result<Option<AppLink>, ApiError> {
-        let Some(id) = store::lookup(self.store.as_ref(), &format!("vinc_inst:{install_id}")).await? else {
+        let Some(id) =
+            store::lookup(self.store.as_ref(), &format!("vinc_inst:{install_id}")).await?
+        else {
             return Ok(None);
         };
-        Ok(store::load::<AppLink>(self.store.as_ref(), &id).await?.filter(|l| l.estado == "activo"))
+        Ok(store::load::<AppLink>(self.store.as_ref(), &id)
+            .await?
+            .filter(|l| l.estado == "activo"))
     }
 
     /// Construye (sin persistir) la licencia: premium solo con vinculo activo y suscripcion vigente.
@@ -90,7 +117,8 @@ impl Cloud {
                 && hasta > now
             {
                 derechos_version = r.version;
-                let mut exp = (hasta + i64::from(r.ent.gracia_dias) * SECS_PER_DAY).min(now + MAX_LEASE_SECS);
+                let mut exp =
+                    (hasta + i64::from(r.ent.gracia_dias) * SECS_PER_DAY).min(now + MAX_LEASE_SECS);
                 if r.riesgo {
                     exp = exp.min(now + ADAPTIVE_LEASE_SECS); // PD-5
                 }
@@ -108,7 +136,9 @@ impl Cloud {
                     adaptable: r.riesgo,
                     bundle_max: self.cfg.bundle_max,
                     // Marcador (P-9): el sellado real de la llave de contenido es de C4b.
-                    llave_sellada_sha256: sha256_hex(format!("ferimenty/lease-key/v1|{}|{jti}", inst.did).as_bytes()),
+                    llave_sellada_sha256: sha256_hex(
+                        format!("ferimenty/lease-key/v1|{}|{jti}", inst.did).as_bytes(),
+                    ),
                     cnf_cifrado: inst.clave_cifrado_hash.clone(),
                 });
             }
@@ -117,7 +147,12 @@ impl Cloud {
         let premium = lic.plan == Plan::Premium;
         let rec = LicenseRecord {
             jti,
-            sujeto_tipo: if sub_tipo == SubjectKind::Cuenta { "cuenta" } else { "instalacion" }.into(),
+            sujeto_tipo: if sub_tipo == SubjectKind::Cuenta {
+                "cuenta"
+            } else {
+                "instalacion"
+            }
+            .into(),
             sujeto_id: sub,
             dispositivo_id: inst.did.clone(),
             plan: if premium { "premium" } else { "gratis" }.into(),
@@ -142,7 +177,11 @@ impl Cloud {
             tipo: rec.tipo.clone(),
             exp: rfc3339(rec.exp),
             alcance: if premium {
-                vec!["p1_online".into(), "generar_offline".into(), "premium_ui".into()]
+                vec![
+                    "p1_online".into(),
+                    "generar_offline".into(),
+                    "premium_ui".into(),
+                ]
             } else {
                 vec!["p1_online".into()]
             },
@@ -170,7 +209,9 @@ impl Cloud {
         }
         let link = self.active_link(&inst.install_id).await?;
         let (rec, dto) = self.build_license(inst, link.as_ref(), now).await?;
-        self.store.transact(vec![store::ins(&rec), store::retarget(&key, &rec.jti)]).await?;
+        self.store
+            .transact(vec![store::ins(&rec), store::retarget(&key, &rec.jti)])
+            .await?;
         Ok((rec, dto))
     }
 
@@ -183,8 +224,14 @@ impl Cloud {
         req: LicenciaSolicitud,
     ) -> Result<LicenciaDto, ApiError> {
         let now = self.clock.now();
-        self.hit_net("lic_renovar", net, self.cfg.rates.licencia_renovar_red).await?;
-        self.hit_subject("lic_renovar_d", &ctx.did, self.cfg.rates.licencia_renovar_dispositivo).await?;
+        self.hit_net("lic_renovar", net, self.cfg.rates.licencia_renovar_red)
+            .await?;
+        self.hit_subject(
+            "lic_renovar_d",
+            &ctx.did,
+            self.cfg.rates.licencia_renovar_dispositivo,
+        )
+        .await?;
         if req.install_id != ctx.installation.install_id {
             return Err(ApiError::new(Code::PosesionInvalida));
         }
@@ -196,7 +243,9 @@ impl Cloud {
             Some(b) => Some(self.authenticate_app_token(ctx, b).await?),
             None => None,
         };
-        let (rec, dto) = self.build_license(&ctx.installation, link.as_ref(), now).await?;
+        let (rec, dto) = self
+            .build_license(&ctx.installation, link.as_ref(), now)
+            .await?;
         let key = format!("liccur:{}", ctx.did);
         let op = if store::lookup(self.store.as_ref(), &key).await?.is_some() {
             store::retarget(&key, &rec.jti)
@@ -208,7 +257,11 @@ impl Cloud {
     }
 
     pub(crate) async fn is_revoked(&self, tipo: &str, valor: &str) -> Result<bool, ApiError> {
-        Ok(self.store.get("revocaciones", &format!("{tipo}:{valor}")).await?.is_some())
+        Ok(self
+            .store
+            .get("revocaciones", &format!("{tipo}:{valor}"))
+            .await?
+            .is_some())
     }
 
     /// Operaciones que revocan un vinculo y los `jti` premium vigentes de su dispositivo.
@@ -223,11 +276,18 @@ impl Cloud {
         l.revocado_en = Some(now);
         l.motivo_revocacion = Some(motivo.into());
         l.purgar_en = Some(now + 30 * SECS_PER_DAY);
-        let mut ops = vec![store::put(&l), store::del_key("uniq", &format!("vinc_inst:{}", link.install_id))];
+        let mut ops = vec![
+            store::put(&l),
+            store::del_key("uniq", &format!("vinc_inst:{}", link.install_id)),
+        ];
         let mut items = Vec::new();
         let lics = store::find::<LicenseRecord>(
             self.store.as_ref(),
-            &[Cond::eq("dispositivo_id", link.dispositivo_id.as_str()), Cond::eq("plan", "premium"), Cond::eq("estado", "vigente")],
+            &[
+                Cond::eq("dispositivo_id", link.dispositivo_id.as_str()),
+                Cond::eq("plan", "premium"),
+                Cond::eq("estado", "vigente"),
+            ],
             None,
             200,
         )
@@ -262,7 +322,14 @@ impl Cloud {
     ) -> Result<(Vec<Op>, Vec<RevItem>), ApiError> {
         let mut ops = Vec::new();
         let mut items = Vec::new();
-        for mut s in store::find::<WebSession>(self.store.as_ref(), &[Cond::eq("cuenta_id", cuenta_id)], None, 500).await? {
+        for mut s in store::find::<WebSession>(
+            self.store.as_ref(),
+            &[Cond::eq("cuenta_id", cuenta_id)],
+            None,
+            500,
+        )
+        .await?
+        {
             if !s.revocada {
                 s.revocada = true;
                 ops.push(store::put(&s));
@@ -270,7 +337,10 @@ impl Cloud {
         }
         for l in store::find::<AppLink>(
             self.store.as_ref(),
-            &[Cond::eq("cuenta_id", cuenta_id), Cond::eq("estado", "activo")],
+            &[
+                Cond::eq("cuenta_id", cuenta_id),
+                Cond::eq("estado", "activo"),
+            ],
             None,
             50,
         )
@@ -284,7 +354,11 @@ impl Cloud {
     }
 
     /// Aplica `ops` y las entradas de revocacion con un `rev_epoch` nuevo, de forma atomica.
-    pub(crate) async fn commit_with_revocations(&self, ops: Vec<Op>, items: Vec<RevItem>) -> Result<u64, ApiError> {
+    pub(crate) async fn commit_with_revocations(
+        &self,
+        ops: Vec<Op>,
+        items: Vec<RevItem>,
+    ) -> Result<u64, ApiError> {
         if items.is_empty() {
             self.store.transact(ops).await?;
             return self.rev_epoch().await;
@@ -293,12 +367,21 @@ impl Cloud {
         for _ in 0..8 {
             let meta = store::load::<Meta>(self.store.as_ref(), "rev_epoch").await?;
             let n = meta.as_ref().map(|m| m.n).unwrap_or(0) + 1;
-            let m = Meta { name: "rev_epoch".into(), n, v: meta.as_ref().map(|m| m.v).unwrap_or(0) };
+            let m = Meta {
+                name: "rev_epoch".into(),
+                n,
+                v: meta.as_ref().map(|m| m.v).unwrap_or(0),
+            };
             let mut all = ops.clone();
             all.push(if meta.is_some() {
                 store::put(&m)
             } else {
-                Op::Put { coll: "meta", id: "rev_epoch".into(), doc: store::to_doc(&m), expect: Expect::Absent }
+                Op::Put {
+                    coll: "meta",
+                    id: "rev_epoch".into(),
+                    doc: store::to_doc(&m),
+                    expect: Expect::Absent,
+                }
             });
             for (tipo, valor, motivo) in &items {
                 let r = Revocation {
@@ -323,18 +406,34 @@ impl Cloud {
     }
 
     /// `POST /v1/licencia/revocar` (sobre lo propio, sesion web).
-    pub async fn licencia_revocar(&self, cuenta_id: &str, req: RevocarSolicitud) -> Result<RevocarRespuesta, ApiError> {
+    pub async fn licencia_revocar(
+        &self,
+        cuenta_id: &str,
+        req: RevocarSolicitud,
+    ) -> Result<RevocarRespuesta, ApiError> {
         let now = self.clock.now();
-        self.hit_subject("revocar", cuenta_id, self.cfg.rates.web_cuenta_escritura).await?;
-        if !["cierre_sesion", "cambio_credenciales", "dispositivos_web", "reembolso", "disputa", "baja_pirateria", "menor", "manual"]
-            .contains(&req.motivo.as_str())
+        self.hit_subject("revocar", cuenta_id, self.cfg.rates.web_cuenta_escritura)
+            .await?;
+        if ![
+            "cierre_sesion",
+            "cambio_credenciales",
+            "dispositivos_web",
+            "reembolso",
+            "disputa",
+            "baja_pirateria",
+            "menor",
+            "manual",
+        ]
+        .contains(&req.motivo.as_str())
         {
             return Err(ApiError::validation());
         }
         let owns_install = |i: &Installation| i.cuenta_id.as_deref() == Some(cuenta_id);
         let (ops, items) = match req.tipo.as_str() {
             "vinculo" => {
-                let l = store::load::<AppLink>(self.store.as_ref(), &req.valor).await?.ok_or(ApiError::new(Code::NoEncontrado))?;
+                let l = store::load::<AppLink>(self.store.as_ref(), &req.valor)
+                    .await?
+                    .ok_or(ApiError::new(Code::NoEncontrado))?;
                 if l.cuenta_id != cuenta_id {
                     return Err(ApiError::new(Code::Prohibido));
                 }
@@ -342,41 +441,70 @@ impl Cloud {
             }
             "did" | "jti" => {
                 let did = if req.tipo == "jti" {
-                    store::load::<LicenseRecord>(self.store.as_ref(), &req.valor).await?.ok_or(ApiError::new(Code::NoEncontrado))?.dispositivo_id
+                    store::load::<LicenseRecord>(self.store.as_ref(), &req.valor)
+                        .await?
+                        .ok_or(ApiError::new(Code::NoEncontrado))?
+                        .dispositivo_id
                 } else {
                     req.valor.clone()
                 };
-                let iid = store::lookup(self.store.as_ref(), &format!("did:{did}")).await?.ok_or(ApiError::new(Code::NoEncontrado))?;
-                let inst = store::load::<Installation>(self.store.as_ref(), &iid).await?.ok_or(ApiError::new(Code::NoEncontrado))?;
+                let iid = store::lookup(self.store.as_ref(), &format!("did:{did}"))
+                    .await?
+                    .ok_or(ApiError::new(Code::NoEncontrado))?;
+                let inst = store::load::<Installation>(self.store.as_ref(), &iid)
+                    .await?
+                    .ok_or(ApiError::new(Code::NoEncontrado))?;
                 if !owns_install(&inst) {
                     return Err(ApiError::new(Code::Prohibido));
                 }
-                self.revoke_device_access(&did, &iid, &req.motivo, now).await?
+                self.revoke_device_access(&did, &iid, &req.motivo, now)
+                    .await?
             }
             "cuenta" => {
                 if req.valor != cuenta_id {
                     return Err(ApiError::new(Code::Prohibido));
                 }
-                self.revoke_account_access(cuenta_id, &req.motivo, now).await?
+                self.revoke_account_access(cuenta_id, &req.motivo, now)
+                    .await?
             }
             _ => return Err(ApiError::validation()),
         };
         let n = items.len() as u32;
         let epoch = self.commit_with_revocations(ops, items).await?;
-        self.audit("licencia_revocada", &cuenta_id[..8.min(cuenta_id.len())], &[("tipo", &req.tipo), ("motivo", &req.motivo)]).await;
-        Ok(RevocarRespuesta { rev_epoch: epoch, revocadas: n })
+        self.audit(
+            "licencia_revocada",
+            &cuenta_id[..8.min(cuenta_id.len())],
+            &[("tipo", &req.tipo), ("motivo", &req.motivo)],
+        )
+        .await;
+        Ok(RevocarRespuesta {
+            rev_epoch: epoch,
+            revocadas: n,
+        })
     }
 
     /// `GET /v1/revocaciones/lista`: `None` = 304 (el cliente ya conoce ese epoch).
-    pub async fn lista_revocacion(&self, net: &NetId, desde: Option<u64>) -> Result<Option<ListaRevocacion>, ApiError> {
+    pub async fn lista_revocacion(
+        &self,
+        net: &NetId,
+        desde: Option<u64>,
+    ) -> Result<Option<ListaRevocacion>, ApiError> {
         let now = self.clock.now();
-        self.hit_net("consulta", net, self.cfg.rates.consulta_red).await?;
+        self.hit_net("consulta", net, self.cfg.rates.consulta_red)
+            .await?;
         let epoch = self.rev_epoch().await?;
         if desde.is_some_and(|d| d >= epoch && epoch > 0) {
             return Ok(None);
         }
         let mut l = RevocationList::new(&self.keys.kid, epoch, now);
-        for r in store::find::<Revocation>(self.store.as_ref(), &[Cond::gt("purgar_en", now)], None, 100_000).await? {
+        for r in store::find::<Revocation>(
+            self.store.as_ref(),
+            &[Cond::gt("purgar_en", now)],
+            None,
+            100_000,
+        )
+        .await?
+        {
             match r.tipo.as_str() {
                 "jti" => l.jtis.push(r.valor),
                 "did" => l.dids.push(r.valor),
@@ -387,11 +515,21 @@ impl Cloud {
         l.min_version = self.cfg.min_version.clone();
         l.normalize();
         let frv1 = seal_revocation(&l, self.keys.signing()).map_err(|_| ApiError::unavailable())?;
-        Ok(Some(ListaRevocacion { rev_epoch: epoch, publicado_en: rfc3339(now), kid: self.keys.kid.clone(), frv1 }))
+        Ok(Some(ListaRevocacion {
+            rev_epoch: epoch,
+            publicado_en: rfc3339(now),
+            kid: self.keys.kid.clone(),
+            frv1,
+        }))
     }
 
     pub async fn conjunto_claves(&self, net: &NetId) -> Result<ConjuntoClaves, ApiError> {
-        self.hit_net("consulta", net, self.cfg.rates.consulta_red).await?;
-        Ok(ConjuntoClaves { serial: self.keys.keyset_serial, fks1: self.keys.fks1.clone(), hora_servidor: rfc3339(self.clock.now()) })
+        self.hit_net("consulta", net, self.cfg.rates.consulta_red)
+            .await?;
+        Ok(ConjuntoClaves {
+            serial: self.keys.keyset_serial,
+            fks1: self.keys.fks1.clone(),
+            hora_servidor: rfc3339(self.clock.now()),
+        })
     }
 }

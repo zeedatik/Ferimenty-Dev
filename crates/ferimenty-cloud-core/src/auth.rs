@@ -14,8 +14,16 @@ use crate::util::*;
 use std::collections::BTreeMap;
 
 const COMMON_PASSWORDS: &[&str] = &[
-    "password1234", "123456789012", "qwertyuiop12", "contrasena123", "passwordpassword", "iloveyou1234",
-    "administrator1", "letmein123456", "welcome12345", "123456789abc",
+    "password1234",
+    "123456789012",
+    "qwertyuiop12",
+    "contrasena123",
+    "passwordpassword",
+    "iloveyou1234",
+    "administrator1",
+    "letmein123456",
+    "welcome12345",
+    "123456789abc",
 ];
 
 pub fn normalize_email(s: &str) -> String {
@@ -23,12 +31,22 @@ pub fn normalize_email(s: &str) -> String {
 }
 
 pub fn valid_email(s: &str) -> bool {
-    let Some((l, d)) = s.split_once('@') else { return false };
-    s.len() <= 254 && !l.is_empty() && d.contains('.') && !d.starts_with('.') && !d.ends_with('.') && !s.chars().any(|c| c.is_whitespace() || c.is_control()) && !d.contains('@')
+    let Some((l, d)) = s.split_once('@') else {
+        return false;
+    };
+    s.len() <= 254
+        && !l.is_empty()
+        && d.contains('.')
+        && !d.starts_with('.')
+        && !d.ends_with('.')
+        && !s.chars().any(|c| c.is_whitespace() || c.is_control())
+        && !d.contains('@')
 }
 
 pub fn valid_username(s: &str) -> bool {
-    (3..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+    (3..=32).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
 #[derive(Debug, Clone)]
@@ -51,13 +69,23 @@ impl Cloud {
     }
 
     fn mail(&self, to: &str, kind: MailKind, vars: &[(&str, &str)], idem: String) {
-        let vars: BTreeMap<String, String> = vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let vars: BTreeMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
         // Anti-enumeracion: el resultado del envio nunca cambia la respuesta.
-        let _ = self.mailer.enqueue(Mail { to: to.into(), kind, lang: "es", vars, idem });
+        let _ = self.mailer.enqueue(Mail {
+            to: to.into(),
+            kind,
+            lang: "es",
+            vars,
+            idem,
+        });
     }
 
     async fn account_by_email(&self, correo: &str) -> Result<Option<Account>, ApiError> {
-        let Some(id) = store::lookup(self.store.as_ref(), &format!("correo:{correo}")).await? else {
+        let Some(id) = store::lookup(self.store.as_ref(), &format!("correo:{correo}")).await?
+        else {
             return Ok(None);
         };
         Ok(store::load::<Account>(self.store.as_ref(), &id).await?)
@@ -66,9 +94,13 @@ impl Cloud {
     /// `POST /v1/web/registro`: respuesta uniforme exista o no el correo (AUT-06).
     pub async fn web_registro(&self, net: &NetId, b: WebRegistro) -> Result<(), ApiError> {
         let now = self.clock.now();
-        self.hit_net("registro", net, self.cfg.rates.registro_red).await?;
+        self.hit_net("registro", net, self.cfg.rates.registro_red)
+            .await?;
         let correo = normalize_email(&b.correo);
-        if !valid_email(&correo) || !valid_username(&b.usuario) || !self.password_ok(&b.contrasena, &correo, &b.usuario) {
+        if !valid_email(&correo)
+            || !valid_username(&b.usuario)
+            || !self.password_ok(&b.contrasena, &correo, &b.usuario)
+        {
             return Err(ApiError::validation());
         }
         let docs = self.legal.require("registro", &b.aceptaciones)?;
@@ -87,7 +119,12 @@ impl Cloud {
             riesgo: false,
             v: 0,
         };
-        let cred = Credential { cuenta_id: id.clone(), phc, actualizado_en: now, v: 0 };
+        let cred = Credential {
+            cuenta_id: id.clone(),
+            phc,
+            actualizado_en: now,
+            v: 0,
+        };
         let mut ops = vec![
             store::ins(&acc),
             store::ins(&cred),
@@ -107,7 +144,8 @@ impl Cloud {
     /// inexistente, bloqueada o limitada por cuenta; solo el limite de RED da 429 (H-09).
     pub async fn web_login1(&self, net: &NetId, b: LoginPaso1) -> Result<LoginDesafio, ApiError> {
         let now = self.clock.now();
-        self.hit_net("login1", net, self.cfg.rates.login1_red).await?;
+        self.hit_net("login1", net, self.cfg.rates.login1_red)
+            .await?;
         if b.contrasena.chars().count() > 256 || b.correo.len() > 254 {
             return Err(ApiError::validation());
         }
@@ -117,7 +155,10 @@ impl Cloud {
             Some(a) => store::load::<Credential>(self.store.as_ref(), &a.id).await?,
             None => None,
         };
-        let pw_ok = self.hasher.verify(&b.contrasena, cred.as_ref().map(|c| c.phc.as_str())).await;
+        let pw_ok = self
+            .hasher
+            .verify(&b.contrasena, cred.as_ref().map(|c| c.phc.as_str()))
+            .await;
         let desafio_id = random_hex(self.rng.as_ref(), 16);
         let mut deliver = false;
         if let Some(a) = &acc {
@@ -139,7 +180,10 @@ impl Cloud {
             let ch = LoginChallenge {
                 desafio_id: desafio_id.clone(),
                 cuenta_id: a.id.clone(),
-                code_mac: hmac_hex(&self.keys.derive("login-code"), &[desafio_id.as_bytes(), code.as_bytes()]),
+                code_mac: hmac_hex(
+                    &self.keys.derive("login-code"),
+                    &[desafio_id.as_bytes(), code.as_bytes()],
+                ),
                 intentos: 0,
                 expira_en: now + self.cfg.login_code_ttl_secs,
                 usado: false,
@@ -147,20 +191,38 @@ impl Cloud {
                 v: 0,
             };
             self.store.transact(vec![store::ins(&ch)]).await?;
-            self.mail(&a.correo, MailKind::LoginCode, &[("codigo", &code)], format!("login:{desafio_id}"));
+            self.mail(
+                &a.correo,
+                MailKind::LoginCode,
+                &[("codigo", &code)],
+                format!("login:{desafio_id}"),
+            );
         }
-        Ok(LoginDesafio { desafio_id, mensaje: MENSAJE_LOGIN.into() })
+        Ok(LoginDesafio {
+            desafio_id,
+            mensaje: MENSAJE_LOGIN.into(),
+        })
     }
 
     /// `POST /v1/web/login/paso2`: devuelve el identificador opaco de sesion (cookie) y la sesion.
-    pub async fn web_login2(&self, net: &NetId, b: LoginPaso2) -> Result<(String, Sesion), ApiError> {
+    pub async fn web_login2(
+        &self,
+        net: &NetId,
+        b: LoginPaso2,
+    ) -> Result<(String, Sesion), ApiError> {
         let now = self.clock.now();
-        self.hit_net("login2", net, self.cfg.rates.login2_red).await?;
-        if !is_hex(&b.desafio_id, 32) || b.codigo.len() != 8 || !b.codigo.bytes().all(|c| c.is_ascii_digit()) {
+        self.hit_net("login2", net, self.cfg.rates.login2_red)
+            .await?;
+        if !is_hex(&b.desafio_id, 32)
+            || b.codigo.len() != 8
+            || !b.codigo.bytes().all(|c| c.is_ascii_digit())
+        {
             return Err(ApiError::validation());
         }
         let fail = || ApiError::new(Code::NoAutenticado);
-        let Some(mut ch) = store::load::<LoginChallenge>(self.store.as_ref(), &b.desafio_id).await? else {
+        let Some(mut ch) =
+            store::load::<LoginChallenge>(self.store.as_ref(), &b.desafio_id).await?
+        else {
             self.record_net_failure(net).await?;
             return Err(fail());
         };
@@ -169,7 +231,11 @@ impl Cloud {
         }
         ch.intentos += 1;
         let good = ct_eq(
-            hmac_hex(&self.keys.derive("login-code"), &[b.desafio_id.as_bytes(), b.codigo.as_bytes()]).as_bytes(),
+            hmac_hex(
+                &self.keys.derive("login-code"),
+                &[b.desafio_id.as_bytes(), b.codigo.as_bytes()],
+            )
+            .as_bytes(),
             ch.code_mac.as_bytes(),
         );
         if good {
@@ -182,7 +248,9 @@ impl Cloud {
             self.record_net_failure(net).await?;
             return Err(fail());
         }
-        let mut acc = store::load::<Account>(self.store.as_ref(), &ch.cuenta_id).await?.ok_or_else(fail)?;
+        let mut acc = store::load::<Account>(self.store.as_ref(), &ch.cuenta_id)
+            .await?
+            .ok_or_else(fail)?;
         if !matches!(acc.estado.as_str(), "pendiente_verificacion" | "activa") {
             return Err(fail());
         }
@@ -219,11 +287,18 @@ impl Cloud {
     }
 
     fn session_limits(&self, rol: &str) -> (i64, i64) {
-        if rol == "admin" { (8 * 3_600, 3_600) } else { (self.cfg.session_abs_secs, self.cfg.session_idle_secs) }
+        if rol == "admin" {
+            (8 * 3_600, 3_600)
+        } else {
+            (self.cfg.session_abs_secs, self.cfg.session_idle_secs)
+        }
     }
 
     pub fn csrf_for(&self, sid_hash: &str) -> String {
-        b64url(&hmac_sha256(&self.keys.derive("csrf"), &[sid_hash.as_bytes()]))
+        b64url(&hmac_sha256(
+            &self.keys.derive("csrf"),
+            &[sid_hash.as_bytes()],
+        ))
     }
 
     pub fn verify_csrf(&self, ctx: &SessionCtx, token: Option<&str>) -> Result<(), ApiError> {
@@ -239,12 +314,16 @@ impl Cloud {
         let un = || ApiError::new(Code::NoAutenticado);
         let sid = sid.ok_or_else(un)?;
         let h = sha256_hex(sid.as_bytes());
-        let mut s = store::load::<WebSession>(self.store.as_ref(), &h).await?.ok_or_else(un)?;
+        let mut s = store::load::<WebSession>(self.store.as_ref(), &h)
+            .await?
+            .ok_or_else(un)?;
         let (_, idle) = self.session_limits(&s.rol);
         if s.revocada || now >= s.expira_abs_en || now - s.ultimo_uso > idle {
             return Err(un());
         }
-        let acc = store::load::<Account>(self.store.as_ref(), &s.cuenta_id).await?.ok_or_else(un)?;
+        let acc = store::load::<Account>(self.store.as_ref(), &s.cuenta_id)
+            .await?
+            .ok_or_else(un)?;
         if acc.estado != "activa" {
             return Err(un());
         }
@@ -252,7 +331,13 @@ impl Cloud {
             s.ultimo_uso = now;
             let _ = self.store.transact(vec![store::put(&s)]).await;
         }
-        Ok(SessionCtx { cuenta_id: acc.id, usuario: acc.usuario, rol: acc.rol, sid_hash: h, expira_en: s.expira_abs_en })
+        Ok(SessionCtx {
+            cuenta_id: acc.id,
+            usuario: acc.usuario,
+            rol: acc.rol,
+            sid_hash: h,
+            expira_en: s.expira_abs_en,
+        })
     }
 
     pub fn web_sesion(&self, c: &SessionCtx) -> Sesion {
@@ -276,14 +361,17 @@ impl Cloud {
     /// `POST /v1/web/recuperar`: respuesta uniforme.
     pub async fn web_recuperar(&self, net: &NetId, b: Recuperar) -> Result<(), ApiError> {
         let now = self.clock.now();
-        self.hit_net("recuperar", net, self.cfg.rates.recuperar_red).await?;
+        self.hit_net("recuperar", net, self.cfg.rates.recuperar_red)
+            .await?;
         let correo = normalize_email(&b.correo);
         if !valid_email(&correo) {
             return Err(ApiError::validation());
         }
         if let Some(a) = self.account_by_email(&correo).await?
             && a.estado == "activa"
-            && self.hit_silent("recuperar_c", &a.id, self.cfg.rates.recuperar_cuenta).await?
+            && self
+                .hit_silent("recuperar_c", &a.id, self.cfg.rates.recuperar_cuenta)
+                .await?
         {
             let token = random_token(self.rng.as_ref());
             let t = OneTimeToken {
@@ -296,56 +384,109 @@ impl Cloud {
                 v: 0,
             };
             self.store.transact(vec![store::ins(&t)]).await?;
-            self.mail(&a.correo, MailKind::Recovery, &[("token", &token)], format!("rec:{}", t.token_hash));
+            self.mail(
+                &a.correo,
+                MailKind::Recovery,
+                &[("token", &token)],
+                format!("rec:{}", t.token_hash),
+            );
         }
         Ok(())
     }
 
     /// `POST /v1/web/recuperar/confirmar`: revoca TODAS las sesiones y vinculos de la cuenta (AUT-04).
-    pub async fn web_recuperar_confirmar(&self, net: &NetId, b: RecuperarConfirmar) -> Result<(), ApiError> {
+    pub async fn web_recuperar_confirmar(
+        &self,
+        net: &NetId,
+        b: RecuperarConfirmar,
+    ) -> Result<(), ApiError> {
         let now = self.clock.now();
-        self.hit_net("recuperar_conf", net, self.cfg.rates.recuperar_conf_red).await?;
+        self.hit_net("recuperar_conf", net, self.cfg.rates.recuperar_conf_red)
+            .await?;
         if b.token.is_empty() || b.token.len() > 200 {
             return Err(ApiError::validation());
         }
         let gone = || ApiError::new(Code::Gone);
-        let mut t = store::load::<OneTimeToken>(self.store.as_ref(), &sha256_hex(b.token.as_bytes()))
-            .await?
-            .ok_or_else(gone)?;
+        let mut t =
+            store::load::<OneTimeToken>(self.store.as_ref(), &sha256_hex(b.token.as_bytes()))
+                .await?
+                .ok_or_else(gone)?;
         if t.usado || now > t.expira_en || t.kind != "recuperar" {
             return Err(gone());
         }
-        let acc = store::load::<Account>(self.store.as_ref(), &t.cuenta_id).await?.ok_or_else(gone)?;
+        let acc = store::load::<Account>(self.store.as_ref(), &t.cuenta_id)
+            .await?
+            .ok_or_else(gone)?;
         if !self.password_ok(&b.contrasena_nueva, &acc.correo, &acc.usuario) {
             return Err(ApiError::validation());
         }
         let phc = self.hasher.hash(&b.contrasena_nueva).await;
-        let mut cred = store::load::<Credential>(self.store.as_ref(), &acc.id).await?.ok_or_else(gone)?;
+        let mut cred = store::load::<Credential>(self.store.as_ref(), &acc.id)
+            .await?
+            .ok_or_else(gone)?;
         cred.phc = phc;
         cred.actualizado_en = now;
         t.usado = true;
-        let (mut ops, items) = self.revoke_account_access(&acc.id, "cambio_credenciales", now).await?;
+        let (mut ops, items) = self
+            .revoke_account_access(&acc.id, "cambio_credenciales", now)
+            .await?;
         ops.push(store::put(&cred));
         ops.push(store::put(&t));
-        self.commit_with_revocations(ops, items).await.map_err(|e| if e.code == Code::Mantenimiento { e } else { gone() })?;
-        self.mail(&acc.correo, MailKind::PasswordChanged, &[], format!("pwd:{}:{now}", acc.id));
+        self.commit_with_revocations(ops, items)
+            .await
+            .map_err(|e| {
+                if e.code == Code::Mantenimiento {
+                    e
+                } else {
+                    gone()
+                }
+            })?;
+        self.mail(
+            &acc.correo,
+            MailKind::PasswordChanged,
+            &[],
+            format!("pwd:{}:{now}", acc.id),
+        );
         self.audit("contrasena_cambiada", &acc.id[..8], &[]).await;
         Ok(())
     }
 
     /// `POST /v1/aceptaciones` (reaceptacion): solo la version vigente exacta.
-    pub async fn aceptaciones_reaceptar(&self, c: &SessionCtx, b: AceptacionesEnvio) -> Result<(), ApiError> {
+    pub async fn aceptaciones_reaceptar(
+        &self,
+        c: &SessionCtx,
+        b: AceptacionesEnvio,
+    ) -> Result<(), ApiError> {
         let now = self.clock.now();
-        self.hit_subject("aceptar", &c.cuenta_id, self.cfg.rates.web_cuenta_escritura).await?;
+        self.hit_subject("aceptar", &c.cuenta_id, self.cfg.rates.web_cuenta_escritura)
+            .await?;
         let docs = self.legal.require("reaceptacion", &b.aceptaciones)?;
-        let rows = acceptance_rows(self, "cuenta", &c.cuenta_id, "reaceptacion", &docs, None, now).await?;
-        self.store.transact(rows.iter().map(store::ins).collect()).await?;
+        let rows = acceptance_rows(
+            self,
+            "cuenta",
+            &c.cuenta_id,
+            "reaceptacion",
+            &docs,
+            None,
+            now,
+        )
+        .await?;
+        self.store
+            .transact(rows.iter().map(store::ins).collect())
+            .await?;
         Ok(())
     }
 
-    pub async fn legal_vigentes(&self, net: &NetId, momento: &str, idioma: Option<&str>) -> Result<Vec<DocumentoVigente>, ApiError> {
+    pub async fn legal_vigentes(
+        &self,
+        net: &NetId,
+        momento: &str,
+        idioma: Option<&str>,
+    ) -> Result<Vec<DocumentoVigente>, ApiError> {
         self.hit_net("legal", net, self.cfg.rates.legal_red).await?;
-        if !crate::legal::MOMENTOS.contains(&momento) || idioma.is_some_and(|i| i != "es" && i != "en") {
+        if !crate::legal::MOMENTOS.contains(&momento)
+            || idioma.is_some_and(|i| i != "es" && i != "en")
+        {
             return Err(ApiError::validation());
         }
         Ok(self.legal.vigentes(momento, idioma))
@@ -355,7 +496,10 @@ impl Cloud {
     pub(crate) async fn active_links(&self, cuenta_id: &str) -> Result<Vec<AppLink>, ApiError> {
         Ok(store::find::<AppLink>(
             self.store.as_ref(),
-            &[Cond::eq("cuenta_id", cuenta_id), Cond::eq("estado", "activo")],
+            &[
+                Cond::eq("cuenta_id", cuenta_id),
+                Cond::eq("estado", "activo"),
+            ],
             None,
             50,
         )

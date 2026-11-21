@@ -52,12 +52,16 @@ pub fn parse_pk(b64: &str) -> Option<VerifyingKey> {
 fn kid_of_token(token: &str) -> Option<&str> {
     let mut it = token.split('.');
     let (magic, kid) = (it.next()?, it.next()?);
-    (magic == "FPP1" && kid.len() == 20 && kid.starts_with("dev-") && is_hex(&kid[4..], 16)).then_some(kid)
+    (magic == "FPP1" && kid.len() == 20 && kid.starts_with("dev-") && is_hex(&kid[4..], 16))
+        .then_some(kid)
 }
 
 impl Cloud {
     /// Para un dispositivo ya registrado (kid en el token).
-    pub async fn authenticate_device(&self, req: &DeviceRequest<'_>) -> Result<DeviceCtx, ApiError> {
+    pub async fn authenticate_device(
+        &self,
+        req: &DeviceRequest<'_>,
+    ) -> Result<DeviceCtx, ApiError> {
         let token = req.signature.ok_or(ApiError::new(Code::FirmaInvalida))?;
         let kid = kid_of_token(token).ok_or(ApiError::new(Code::FirmaInvalida))?;
         let device = store::load::<Device>(self.store.as_ref(), kid)
@@ -73,7 +77,13 @@ impl Cloud {
             _ => return Err(ApiError::new(Code::LicenciaRevocada)),
         }
         let (did, kid, op_id) = self.verify_with_key(&pk, req).await?;
-        let ctx = DeviceCtx { kid, did, pk, op_id, installation: inst };
+        let ctx = DeviceCtx {
+            kid,
+            did,
+            pk,
+            op_id,
+            installation: inst,
+        };
         self.touch_installation(&ctx).await;
         Ok(ctx)
     }
@@ -91,7 +101,12 @@ impl Cloud {
         };
         let token = req.signature.ok_or(ApiError::new(Code::FirmaInvalida))?;
         let dest = build_dest(&self.cfg.api_host, req.path_and_query);
-        let expected = Expected { method: req.method, dest: &dest, body: req.body, op_id };
+        let expected = Expected {
+            method: req.method,
+            dest: &dest,
+            body: req.body,
+            op_id,
+        };
         let proof = verify_possession(token, pk, &expected, now)
             .map_err(|_| ApiError::new(Code::PosesionInvalida))?;
         let did = proof.did;
@@ -103,15 +118,21 @@ impl Cloud {
     }
 
     /// Misma operacion con otro metodo, destino o cuerpo -> 409 `operacion_distinta`.
-    async fn check_operation(&self, did: &str, op_id: &str, req: &DeviceRequest<'_>) -> Result<(), ApiError> {
+    async fn check_operation(
+        &self,
+        did: &str,
+        op_id: &str,
+        req: &DeviceRequest<'_>,
+    ) -> Result<(), ApiError> {
         let now = self.clock.now();
         let dest = build_dest(&self.cfg.api_host, req.path_and_query);
         let body_sha = sha256_hex(req.body);
         let key = format!("{did}:{op_id}");
-        let same = |r: &OpRecord| r.method == req.method && r.dest == dest && r.body_sha256 == body_sha;
-        if let Some(r) = store::load::<OpRecord>(self.store.as_ref(), &key).await? {
-            return if same(&r) { Ok(()) } else { Err(ApiError::new(Code::OperacionDistinta)) };
-        }
+        let same = |r: &OpRecord, expected: &OpRecord| {
+            r.method == expected.method
+                && r.dest == expected.dest
+                && r.body_sha256 == expected.body_sha256
+        };
         let rec = OpRecord {
             key: key.clone(),
             method: req.method.to_string(),
@@ -128,7 +149,11 @@ impl Cloud {
                 let r = store::load::<OpRecord>(self.store.as_ref(), &key)
                     .await?
                     .ok_or_else(ApiError::unavailable)?;
-                if same(&r) { Ok(()) } else { Err(ApiError::new(Code::OperacionDistinta)) }
+                if same(&r, &rec) {
+                    Ok(())
+                } else {
+                    Err(ApiError::new(Code::OperacionDistinta))
+                }
             }
             Err(e) => Err(e.into()),
         }
@@ -150,12 +175,18 @@ mod tests {
 
     #[test]
     fn dest_is_lowercase_host_plus_literal_path() {
-        assert_eq!(build_dest("API.Ferimenty.TEST", "/v1/tickets?b=2&a=1"), "api.ferimenty.test/v1/tickets?b=2&a=1");
+        assert_eq!(
+            build_dest("API.Ferimenty.TEST", "/v1/tickets?b=2&a=1"),
+            "api.ferimenty.test/v1/tickets?b=2&a=1"
+        );
     }
 
     #[test]
     fn kid_extraction() {
-        assert_eq!(kid_of_token("FPP1.dev-0123456789abcdef.x.y"), Some("dev-0123456789abcdef"));
+        assert_eq!(
+            kid_of_token("FPP1.dev-0123456789abcdef.x.y"),
+            Some("dev-0123456789abcdef")
+        );
         assert_eq!(kid_of_token("FRL1.dev-0123456789abcdef.x.y"), None);
         assert_eq!(kid_of_token("FPP1.dev-0123456789ABCDEF.x.y"), None);
         assert_eq!(kid_of_token("FPP1.svc-2026-11.x.y"), None);

@@ -17,40 +17,40 @@ const fn r(limit: i64, window_s: i64) -> Rule {
 /// Limites de tasa (18 §10.2, `x-rate-limit` del OpenAPI). Calibrables.
 #[derive(Debug, Clone)]
 pub struct RateRules {
-    pub alta_red: Rule,            // 5 altas nuevas/dia por HMAC de IP (Q-10)
-    pub eliminar_red: Rule,        // 20/dia
-    pub constancia_red: Rule,      // 10/dia
-    pub constancia_sujeto: Rule,   // 3/dia por install_id
-    pub registro_red: Rule,        // 5/dia
-    pub login1_red: Rule,          // 10/15 min (429 solo por red)
-    pub login1_cuenta: Rule,       // 5 fallos/15 min por cuenta (silencioso)
-    pub login2_red: Rule,          // 20/hora
-    pub recuperar_red: Rule,       // 10/hora
-    pub recuperar_cuenta: Rule,    // 3/hora (silencioso)
-    pub recuperar_conf_red: Rule,  // 10/hora
-    pub autorizar_red: Rule,       // 20/dia
-    pub autorizar_sujeto: Rule,    // 10/hora por install_id
-    pub token_red: Rule,           // 20/hora
-    pub renovar_red: Rule,         // 60/hora
-    pub renovar_vinculo: Rule,     // 10/hora
-    pub dispositivo_auth_red: Rule, // 30/hora
-    pub vincular_codigo_red: Rule, // 30/hora
-    pub vincular_codigo_cuenta: Rule, // 10/hora
-    pub cerrar_sesion: Rule,       // 10/hora por vinculo
-    pub intento_vinculo: Rule,     // 10/hora
-    pub estado_red: Rule,          // 120/hora
-    pub licencia_renovar_red: Rule, // 60/hora
+    pub alta_red: Rule,                     // 5 altas nuevas/dia por HMAC de IP (Q-10)
+    pub eliminar_red: Rule,                 // 20/dia
+    pub constancia_red: Rule,               // 10/dia
+    pub constancia_sujeto: Rule,            // 3/dia por install_id
+    pub registro_red: Rule,                 // 5/dia
+    pub login1_red: Rule,                   // 10/15 min (429 solo por red)
+    pub login1_cuenta: Rule,                // 5 fallos/15 min por cuenta (silencioso)
+    pub login2_red: Rule,                   // 20/hora
+    pub recuperar_red: Rule,                // 10/hora
+    pub recuperar_cuenta: Rule,             // 3/hora (silencioso)
+    pub recuperar_conf_red: Rule,           // 10/hora
+    pub autorizar_red: Rule,                // 20/dia
+    pub autorizar_sujeto: Rule,             // 10/hora por install_id
+    pub token_red: Rule,                    // 20/hora
+    pub renovar_red: Rule,                  // 60/hora
+    pub renovar_vinculo: Rule,              // 10/hora
+    pub dispositivo_auth_red: Rule,         // 30/hora
+    pub vincular_codigo_red: Rule,          // 30/hora
+    pub vincular_codigo_cuenta: Rule,       // 10/hora
+    pub cerrar_sesion: Rule,                // 10/hora por vinculo
+    pub intento_vinculo: Rule,              // 10/hora
+    pub estado_red: Rule,                   // 120/hora
+    pub licencia_renovar_red: Rule,         // 60/hora
     pub licencia_renovar_dispositivo: Rule, // 10/hora
-    pub tickets_gratis_red: Rule,  // 120/hora
-    pub tickets_gratis_dispositivo: Rule, // 30/hora
-    pub ticket_ops_dispositivo: Rule, // 60/hora
-    pub anular_sujeto: Rule,       // 2/dia (tambien lo impone el ledger)
-    pub consulta_red: Rule,        // 60/hora (claves, lista, estado)
-    pub legal_red: Rule,           // 120/hora
-    pub web_cuenta: Rule,          // 60/hora por cuenta (lecturas web)
-    pub web_cuenta_escritura: Rule, // 20/hora
-    pub lista_red: Rule,           // 5/dia
-    pub lista_confirmar_red: Rule, // 20/hora
+    pub tickets_gratis_red: Rule,           // 120/hora
+    pub tickets_gratis_dispositivo: Rule,   // 30/hora
+    pub ticket_ops_dispositivo: Rule,       // 60/hora
+    pub anular_sujeto: Rule,                // 2/dia (tambien lo impone el ledger)
+    pub consulta_red: Rule,                 // 60/hora (claves, lista, estado)
+    pub legal_red: Rule,                    // 120/hora
+    pub web_cuenta: Rule,                   // 60/hora por cuenta (lecturas web)
+    pub web_cuenta_escritura: Rule,         // 20/hora
+    pub lista_red: Rule,                    // 5/dia
+    pub lista_confirmar_red: Rule,          // 20/hora
 }
 
 impl Default for RateRules {

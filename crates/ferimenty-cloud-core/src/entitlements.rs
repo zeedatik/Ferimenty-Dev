@@ -67,11 +67,22 @@ pub fn entitlements(now: Instant, input: &EntitlementInput<'_>) -> Entitlements 
     if let Some(sub) = input.subscription {
         // P6: la mora (past_due) conserva la fuente del ultimo periodo PAGADO con una sola gracia;
         // unpaid/canceled/incomplete_expired: hasta el fin del periodo ya pagado, sin gracia.
-        let grace = matches!(sub.estado_proveedor.as_str(), "active" | "past_due" | "incomplete");
-        for f in sub.facturas.iter().filter(|f| f.estado == InvoiceStatus::Pagada) {
+        let grace = matches!(
+            sub.estado_proveedor.as_str(),
+            "active" | "past_due" | "incomplete"
+        );
+        for f in sub
+            .facturas
+            .iter()
+            .filter(|f| f.estado == InvoiceStatus::Pagada)
+        {
             // P5 se cumple solo: una factura no pagada no genera fuente.
             let mut hasta = f.periodo_fin;
-            let mut estado = if hasta <= now { SourceState::Vencida } else { SourceState::Activa };
+            let mut estado = if hasta <= now {
+                SourceState::Vencida
+            } else {
+                SourceState::Activa
+            };
             if let Some(t) = input.terminated_at {
                 hasta = hasta.min(t);
                 if t <= now {
@@ -89,28 +100,43 @@ pub fn entitlements(now: Instant, input: &EntitlementInput<'_>) -> Entitlements 
                 reference: f.invoice_ref.clone(),
                 desde: f.periodo_inicio,
                 hasta,
-                gracia_s: if grace { i64::from(GRACE_DAYS) * SECS_PER_DAY } else { 0 },
+                gracia_s: if grace {
+                    i64::from(GRACE_DAYS) * SECS_PER_DAY
+                } else {
+                    0
+                },
                 estado,
             });
         }
     }
-    let active_now = |s: &&Source| s.estado == SourceState::Activa && s.desde <= now && now < s.hasta;
+    let active_now =
+        |s: &&Source| s.estado == SourceState::Activa && s.desde <= now && now < s.hasta;
     let premium = fuentes.iter().any(|s| active_now(&s));
     let premium_hasta_nominal = if premium {
         // Union (Q-05): el mayor `hasta` entre las fuentes activas (incluida una renovacion pagada por adelantado).
-        fuentes.iter().filter(|s| s.estado == SourceState::Activa).map(|s| s.hasta).max()
+        fuentes
+            .iter()
+            .filter(|s| s.estado == SourceState::Activa)
+            .map(|s| s.hasta)
+            .max()
     } else {
         None
     };
     if let Some(h) = premium_hasta_nominal
-        && let Some(s) = fuentes.iter().find(|s| s.estado == SourceState::Activa && s.hasta == h)
+        && let Some(s) = fuentes
+            .iter()
+            .find(|s| s.estado == SourceState::Activa && s.hasta == h)
     {
         gracia_dias = (s.gracia_s / SECS_PER_DAY) as u32;
     }
     let lease_hasta_max = premium_hasta_nominal.map(|h| h + i64::from(gracia_dias) * SECS_PER_DAY);
     Entitlements {
         premium,
-        esfuerzo_max: if premium { Effort::High } else { Effort::Medium },
+        esfuerzo_max: if premium {
+            Effort::High
+        } else {
+            Effort::Medium
+        },
         premium_hasta_nominal,
         lease_hasta_max,
         gracia_dias,
@@ -167,10 +193,21 @@ mod tests {
         }
     }
     fn inv(r: &str, estado: InvoiceStatus, ini: Instant, fin: Instant) -> InvoiceRec {
-        InvoiceRec { invoice_ref: r.into(), estado, total_minor: 500, periodo_inicio: ini, periodo_fin: fin }
+        InvoiceRec {
+            invoice_ref: r.into(),
+            estado,
+            total_minor: 500,
+            periodo_inicio: ini,
+            periodo_fin: fin,
+        }
     }
     fn input<'a>(s: Option<&'a Subscription>) -> EntitlementInput<'a> {
-        EntitlementInput { subscription: s, blocked: false, terminated_at: None, dispute_open: false }
+        EntitlementInput {
+            subscription: s,
+            blocked: false,
+            terminated_at: None,
+            dispute_open: false,
+        }
     }
 
     #[test]
@@ -183,13 +220,29 @@ mod tests {
 
     #[test]
     fn p5_active_with_unpaid_invoice_gives_no_premium() {
-        let s = sub("active", vec![inv("in_1", InvoiceStatus::Abierta, T0 - 10, T0 + 30 * 86_400)]);
+        let s = sub(
+            "active",
+            vec![inv(
+                "in_1",
+                InvoiceStatus::Abierta,
+                T0 - 10,
+                T0 + 30 * 86_400,
+            )],
+        );
         assert!(!entitlements(T0, &input(Some(&s))).premium);
     }
 
     #[test]
     fn paid_active_has_grace_3_days_for_lease_only() {
-        let s = sub("active", vec![inv("in_1", InvoiceStatus::Pagada, T0 - 10, T0 + 30 * 86_400)]);
+        let s = sub(
+            "active",
+            vec![inv(
+                "in_1",
+                InvoiceStatus::Pagada,
+                T0 - 10,
+                T0 + 30 * 86_400,
+            )],
+        );
         let e = entitlements(T0, &input(Some(&s)));
         assert!(e.premium);
         assert_eq!(e.esfuerzo_max, Effort::High);
@@ -202,20 +255,37 @@ mod tests {
         let s = sub(
             "past_due",
             vec![
-                inv("in_1", InvoiceStatus::Pagada, T0 - 40 * 86_400, T0 + 5 * 86_400),
-                inv("in_2", InvoiceStatus::Abierta, T0 + 5 * 86_400, T0 + 35 * 86_400),
+                inv(
+                    "in_1",
+                    InvoiceStatus::Pagada,
+                    T0 - 40 * 86_400,
+                    T0 + 5 * 86_400,
+                ),
+                inv(
+                    "in_2",
+                    InvoiceStatus::Abierta,
+                    T0 + 5 * 86_400,
+                    T0 + 35 * 86_400,
+                ),
             ],
         );
         let e = entitlements(T0, &input(Some(&s)));
         assert!(e.premium);
         assert_eq!(e.premium_hasta_nominal, Some(T0 + 5 * 86_400));
-        assert_eq!(e.lease_hasta_max, Some(T0 + 8 * 86_400), "una sola gracia de 3 dias");
+        assert_eq!(
+            e.lease_hasta_max,
+            Some(T0 + 8 * 86_400),
+            "una sola gracia de 3 dias"
+        );
     }
 
     #[test]
     fn unpaid_and_canceled_end_at_paid_period_without_grace() {
         for st in ["unpaid", "canceled"] {
-            let s = sub(st, vec![inv("in_1", InvoiceStatus::Pagada, T0 - 86_400, T0 + 86_400)]);
+            let s = sub(
+                st,
+                vec![inv("in_1", InvoiceStatus::Pagada, T0 - 86_400, T0 + 86_400)],
+            );
             let e = entitlements(T0, &input(Some(&s)));
             assert!(e.premium);
             assert_eq!(e.lease_hasta_max, Some(T0 + 86_400));
@@ -224,7 +294,15 @@ mod tests {
 
     #[test]
     fn expired_paid_period_grants_nothing_late_invoice() {
-        let s = sub("active", vec![inv("in_1", InvoiceStatus::Pagada, T0 - 40 * 86_400, T0 - 10 * 86_400)]);
+        let s = sub(
+            "active",
+            vec![inv(
+                "in_1",
+                InvoiceStatus::Pagada,
+                T0 - 40 * 86_400,
+                T0 - 10 * 86_400,
+            )],
+        );
         let e = entitlements(T0, &input(Some(&s)));
         assert!(!e.premium);
         assert_eq!(e.fuentes[0].estado, SourceState::Vencida);
@@ -232,7 +310,15 @@ mod tests {
 
     #[test]
     fn p3_extinguishing_refund_ends_the_source_at_approval() {
-        let s = sub("active", vec![inv("in_1", InvoiceStatus::Pagada, T0 - 86_400, T0 + 29 * 86_400)]);
+        let s = sub(
+            "active",
+            vec![inv(
+                "in_1",
+                InvoiceStatus::Pagada,
+                T0 - 86_400,
+                T0 + 29 * 86_400,
+            )],
+        );
         let mut i = input(Some(&s));
         i.terminated_at = Some(T0 - 60);
         let e = entitlements(T0, &i);
@@ -242,7 +328,15 @@ mod tests {
 
     #[test]
     fn p2_open_dispute_suspends_and_p1_block_revokes() {
-        let s = sub("active", vec![inv("in_1", InvoiceStatus::Pagada, T0 - 86_400, T0 + 29 * 86_400)]);
+        let s = sub(
+            "active",
+            vec![inv(
+                "in_1",
+                InvoiceStatus::Pagada,
+                T0 - 86_400,
+                T0 + 29 * 86_400,
+            )],
+        );
         let mut i = input(Some(&s));
         i.dispute_open = true;
         let e = entitlements(T0, &i);

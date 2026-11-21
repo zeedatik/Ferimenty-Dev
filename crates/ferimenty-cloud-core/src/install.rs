@@ -29,8 +29,14 @@ pub(crate) async fn acceptance_rows(
 ) -> Result<Vec<Acceptance>, ApiError> {
     let last = store::find::<Acceptance>(
         c.store.as_ref(),
-        &[Cond::eq("sujeto_tipo", sujeto_tipo), Cond::eq("sujeto_id", sujeto_id)],
-        Some(Sort { field: "seq", desc: true }),
+        &[
+            Cond::eq("sujeto_tipo", sujeto_tipo),
+            Cond::eq("sujeto_id", sujeto_id),
+        ],
+        Some(Sort {
+            field: "seq",
+            desc: true,
+        }),
         1,
     )
     .await?
@@ -106,7 +112,9 @@ impl Cloud {
             return Err(ApiError::validation());
         }
         let pk = parse_pk(&body.claves.firma_ed25519).ok_or_else(ApiError::validation)?;
-        let xk = b64url_decode(&body.claves.cifrado_x25519).filter(|b| b.len() == 32).ok_or_else(ApiError::validation)?;
+        let xk = b64url_decode(&body.claves.cifrado_x25519)
+            .filter(|b| b.len() == 32)
+            .ok_or_else(ApiError::validation)?;
         let did = device_id(&pk);
         let kid = device_kid(&did);
         // Posesion de la clave del cuerpo (FPP1 sobre la peticion real).
@@ -114,7 +122,9 @@ impl Cloud {
         self.check_build(&body.integridad.build_id)?;
 
         // Reintento idempotente / conflictos ANTES de contar la alta nueva.
-        if let Some(inst) = store::load::<Installation>(self.store.as_ref(), &body.install_id).await? {
+        if let Some(inst) =
+            store::load::<Installation>(self.store.as_ref(), &body.install_id).await?
+        {
             if inst.estado == "eliminada" {
                 return Err(ApiError::new(Code::InstalacionEliminada));
             }
@@ -135,19 +145,35 @@ impl Cloud {
         }
         self.hit_net("alta", net, self.cfg.rates.alta_red)
             .await
-            .map_err(|e| if e.code == Code::LimiteTasa && e.retry_after_s.is_some() { ApiError::new(Code::LimiteAltas).retry_after(e.retry_after_s.unwrap_or(1)) } else { e })?;
+            .map_err(|e| {
+                if e.code == Code::LimiteTasa && e.retry_after_s.is_some() {
+                    ApiError::new(Code::LimiteAltas).retry_after(e.retry_after_s.unwrap_or(1))
+                } else {
+                    e
+                }
+            })?;
         // Prueba de trabajo (hoy o ayer UTC).
         let hoy = day_of(now);
         let ayer = day_of(now - 86_400);
         let sol = &body.prueba_trabajo;
         let ok_pow = [hoy, ayer].iter().any(|d| {
-            sol.desafio == pow_challenge(&body.install_id, d) && pow_ok(&sol.desafio, &sol.solucion, self.cfg.pow_bits)
+            sol.desafio == pow_challenge(&body.install_id, d)
+                && pow_ok(&sol.desafio, &sol.solucion, self.cfg.pow_bits)
         });
         if !ok_pow {
             return Err(ApiError::validation());
         }
         let docs = self.legal.require("instalacion", &body.aceptaciones)?;
-        let accs = acceptance_rows(self, "instalacion", &body.install_id, "instalacion", &docs, None, now).await?;
+        let accs = acceptance_rows(
+            self,
+            "instalacion",
+            &body.install_id,
+            "instalacion",
+            &docs,
+            None,
+            now,
+        )
+        .await?;
         let inst = Installation {
             install_id: body.install_id.clone(),
             did: did.clone(),
@@ -168,7 +194,13 @@ impl Cloud {
             purgar_en: None,
             v: 0,
         };
-        let dev = Device { kid, did: did.clone(), install_id: inst.install_id.clone(), clave_ed25519: inst.clave_ed25519.clone(), v: 0 };
+        let dev = Device {
+            kid,
+            did: did.clone(),
+            install_id: inst.install_id.clone(),
+            clave_ed25519: inst.clave_ed25519.clone(),
+            v: 0,
+        };
         let (rec, lic) = self.build_license(&inst, None, now).await?;
         let mut ops = vec![
             store::ins(&inst),
@@ -183,7 +215,8 @@ impl Cloud {
             Err(e) if e.is_duplicate() => return Err(ApiError::new(Code::ClaveDiscordante)),
             Err(e) => return Err(e.into()),
         }
-        self.audit("instalacion_alta", &inst.install_id[..8], &[]).await;
+        self.audit("instalacion_alta", &inst.install_id[..8], &[])
+            .await;
         Ok((
             201,
             AltaRespuesta {
@@ -212,37 +245,37 @@ impl Cloud {
         install_id: &str,
     ) -> Result<ReciboEliminacion, ApiError> {
         let now = self.clock.now();
-        self.hit_net("eliminar", net, self.cfg.rates.eliminar_red).await?;
+        self.hit_net("eliminar", net, self.cfg.rates.eliminar_red)
+            .await?;
         if install_id != ctx.installation.install_id {
             return Err(ApiError::new(Code::NoEncontrado));
         }
         let mut inst = ctx.installation.clone();
-        let tickets = store::find::<TicketRec>(
-            self.store.as_ref(),
-            &[Cond::eq("sujeto_id", install_id)],
-            None,
-            1000,
-        )
-        .await?;
-        let mut ops = Vec::new();
-        let mut anulados = 0u32;
-        for mut t in tickets {
-            if matches!(t.estado.as_str(), "emitido" | "activado") {
-                // Sin reposicion: el sujeto desaparece.
-                ops.extend(self.release_ticket_keys(&t));
-                t.estado = "anulado".into();
-                t.terminal_en = Some(now);
-                t.purgar_en = Some(now + self.cfg.ticket_retention_secs);
-                ops.push(store::put(&t));
-                anulados += 1;
-            }
+        let tickets = self.pending_installation_tickets(install_id).await?;
+        let anulados = tickets.len() as u32;
+        let mut ops = Vec::with_capacity(tickets.len());
+        for mut ticket in tickets {
+            // Al eliminar el sujeto, se anulan sus tickets pendientes sin reposición.
+            ticket.estado = "anulado".into();
+            ticket.terminal_en = Some(now);
+            ticket.purgar_en = Some(now + self.cfg.ticket_retention_secs);
+            ops.push(store::put(&ticket));
         }
         // Vinculos y licencias premium del dispositivo.
-        let (link_ops, items) = self.revoke_device_access(&ctx.did, install_id, "cierre_sesion", now).await?;
+        let (link_ops, items) = self
+            .revoke_device_access(&ctx.did, install_id, "cierre_sesion", now)
+            .await?;
         ops.extend(link_ops);
         let token = random_token(self.rng.as_ref());
         let constancia_hash = sha256_hex(token.as_bytes());
-        let lap = LegalDoc::new("instalacion_eliminada", "1", "es", "aceptacion", &[], "lapida");
+        let lap = LegalDoc::new(
+            "instalacion_eliminada",
+            "1",
+            "es",
+            "aceptacion",
+            &[],
+            "lapida",
+        );
         let accs = acceptance_rows(
             self,
             "instalacion",
@@ -264,7 +297,12 @@ impl Cloud {
         ops.push(store::put(&inst));
         ops.push(store::del::<Device>(&ctx.kid));
         self.commit_with_revocations(ops, items).await?;
-        self.audit("instalacion_eliminada", &install_id[..8], &[("tickets_anulados", &anulados.to_string())]).await;
+        self.audit(
+            "instalacion_eliminada",
+            &install_id[..8],
+            &[("tickets_anulados", &anulados.to_string())],
+        )
+        .await;
         let hasta = now + EVIDENCE_RETENTION_SECS;
         let mut r = ReciboEliminacion {
             install_id: install_id.into(),
@@ -276,10 +314,13 @@ impl Cloud {
             firma: String::new(),
             kid: self.keys.kid.clone(),
         };
-        r.firma = self.sign_blob("recibo-eliminacion", &json!({
-            "install_id": r.install_id, "eliminada_en": r.eliminada_en,
-            "hash": r.hash_cadena_aceptaciones, "tickets": anulados,
-        }));
+        r.firma = self.sign_blob(
+            "recibo-eliminacion",
+            &json!({
+                "install_id": r.install_id, "eliminada_en": r.eliminada_en,
+                "hash": r.hash_cadena_aceptaciones, "tickets": anulados,
+            }),
+        );
         Ok(r)
     }
 
@@ -298,25 +339,38 @@ impl Cloud {
         req: ConstanciaSolicitud,
     ) -> Result<serde_json::Value, ApiError> {
         let now = self.clock.now();
-        self.hit_net("constancia", net, self.cfg.rates.constancia_red).await?;
+        self.hit_net("constancia", net, self.cfg.rates.constancia_red)
+            .await?;
         if !is_hex(&req.install_id, 32) {
             return Err(ApiError::validation());
         }
-        self.hit_subject("constancia_i", &req.install_id, self.cfg.rates.constancia_sujeto).await?;
+        self.hit_subject(
+            "constancia_i",
+            &req.install_id,
+            self.cfg.rates.constancia_sujeto,
+        )
+        .await?;
         let inst = store::load::<Installation>(self.store.as_ref(), &req.install_id)
             .await?
             .filter(|i| i.estado == "eliminada")
             .ok_or(ApiError::new(Code::NoEncontrado))?;
         let authed = if let Some(t) = &req.token_constancia {
-            inst.constancia_hash.as_deref().is_some_and(|h| ct_eq(h.as_bytes(), sha256_hex(t.as_bytes()).as_bytes()))
+            inst.constancia_hash
+                .as_deref()
+                .is_some_and(|h| ct_eq(h.as_bytes(), sha256_hex(t.as_bytes()).as_bytes()))
         } else if let (Some(pkb), Some(sig)) = (&req.clave_publica, &req.firma) {
             let pk = parse_pk(pkb);
-            let sig = b64url_decode(sig).and_then(|b| <[u8; 64]>::try_from(b).ok()).map(|b| Signature::from_bytes(&b));
+            let sig = b64url_decode(sig)
+                .and_then(|b| <[u8; 64]>::try_from(b).ok())
+                .map(|b| Signature::from_bytes(&b));
             match (pk, sig) {
                 (Some(pk), Some(sig)) => {
                     device_id(&pk) == inst.did
                         && pk
-                            .verify(format!("ferimenty/constancia/v1\n{}", inst.install_id).as_bytes(), &sig)
+                            .verify(
+                                format!("ferimenty/constancia/v1\n{}", inst.install_id).as_bytes(),
+                                &sig,
+                            )
                             .is_ok()
                 }
                 _ => false,
@@ -329,8 +383,14 @@ impl Cloud {
         }
         let filas = store::find::<Acceptance>(
             self.store.as_ref(),
-            &[Cond::eq("sujeto_tipo", "instalacion"), Cond::eq("sujeto_id", req.install_id.as_str())],
-            Some(Sort { field: "seq", desc: false }),
+            &[
+                Cond::eq("sujeto_tipo", "instalacion"),
+                Cond::eq("sujeto_id", req.install_id.as_str()),
+            ],
+            Some(Sort {
+                field: "seq",
+                desc: false,
+            }),
             200,
         )
         .await?;
@@ -340,7 +400,12 @@ impl Cloud {
                 "sha256": a.sha256, "accion": a.accion, "momento": a.momento, "hash_prev": a.hash_prev, "hash": a.hash}))
             .collect();
         let cadena = inst.hash_cadena_final.clone().unwrap_or_default();
-        let firma = self.sign_blob("constancia", &json!({"install_id": inst.install_id, "hash": cadena, "n": rows.len() as i64}));
-        Ok(json!({"install_id": inst.install_id, "filas": rows, "hash_cadena": cadena, "emitida_en": rfc3339(now), "kid": self.keys.kid, "firma": firma}))
+        let firma = self.sign_blob(
+            "constancia",
+            &json!({"install_id": inst.install_id, "hash": cadena, "n": rows.len() as i64}),
+        );
+        Ok(
+            json!({"install_id": inst.install_id, "filas": rows, "hash_cadena": cadena, "emitida_en": rfc3339(now), "kid": self.keys.kid, "firma": firma}),
+        )
     }
 }

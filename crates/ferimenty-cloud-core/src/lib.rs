@@ -1,4 +1,4 @@
-//! Ferimenty Cloud, fase 1 (docs/contratos/CLOUD-FASE1.md).
+//! Ferimenty Cloud, fase 1 (docs/contratos/CLOUD-C1.md).
 //!
 //! Dominio, puertos y casos de uso. Este crate NO abre sockets ni toca disco: el tiempo, el azar, el
 //! correo, el cobro y la persistencia entran por los puertos de [`ports`] y [`store`].
@@ -21,11 +21,9 @@ pub mod ratelimit;
 pub mod records;
 pub mod service;
 pub mod store;
-pub mod subscriptions;
-pub mod tickets;
 pub mod time;
+mod usage_ledger;
 pub mod util;
-pub mod waitlist;
 
 pub use error::ApiError;
 pub use service::Cloud;

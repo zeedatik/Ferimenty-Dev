@@ -52,14 +52,16 @@ impl Cloud {
     }
 
     /// Incrementa el contador `event` del sujeto y devuelve `(cuenta, segundos hasta el fin)`.
-    pub async fn count_hit(&self, event: &str, who: &str, rule: Rule) -> Result<(i64, i64), ApiError> {
+    pub async fn count_hit(
+        &self,
+        event: &str,
+        who: &str,
+        rule: Rule,
+    ) -> Result<(i64, i64), ApiError> {
         let now = self.clock.now();
         let (start, end) = Self::window(now, rule);
         let id = format!("ctr:{event}:{who}:{start}");
-        let n = self
-            .store
-            .incr("senales_tmp", &id, 1, end + 3_600)
-            .await?;
+        let n = self.store.incr("senales_tmp", &id, 1, end + 3_600).await?;
         Ok((n, (end - now).max(1)))
     }
 
@@ -104,7 +106,8 @@ impl Cloud {
     /// Bloqueo temporal de red vigente -> 429.
     pub async fn check_block(&self, net: &NetId) -> Result<(), ApiError> {
         let now = self.clock.now();
-        if let Some(b) = store::load::<Block>(self.store.as_ref(), &format!("blk:{}", net.as_str())).await?
+        if let Some(b) =
+            store::load::<Block>(self.store.as_ref(), &format!("blk:{}", net.as_str())).await?
             && b.hasta > now
         {
             return Err(ApiError::rate_limited((b.hasta - now) as u64));
@@ -115,7 +118,10 @@ impl Cloud {
     /// Registra un fallo de red; al alcanzar el umbral por hora bloquea 1 h y, si reincide, 24 h
     /// (tope; nunca permanente).
     pub async fn record_net_failure(&self, net: &NetId) -> Result<(), ApiError> {
-        let rule = Rule { limit: self.cfg.ip_block_fail_threshold, window_s: 3_600 };
+        let rule = Rule {
+            limit: self.cfg.ip_block_fail_threshold,
+            window_s: 3_600,
+        };
         let (n, _) = self.count_hit("fallos", net.as_str(), rule).await?;
         if n < rule.limit {
             return Ok(());
@@ -124,7 +130,11 @@ impl Cloud {
         let key = format!("blk:{}", net.as_str());
         let prev = store::load::<Block>(self.store.as_ref(), &key).await?;
         let nivel = prev.as_ref().map(|b| b.nivel + 1).unwrap_or(1);
-        let dur = if nivel > 1 { self.cfg.ip_block_repeat_secs } else { self.cfg.ip_block_secs };
+        let dur = if nivel > 1 {
+            self.cfg.ip_block_repeat_secs
+        } else {
+            self.cfg.ip_block_secs
+        };
         // Un bloqueo vigente no se extiende (evita que la victima de un atacante quede bloqueada de continuo).
         if prev.as_ref().is_some_and(|b| b.hasta > now) {
             return Ok(());
@@ -137,7 +147,12 @@ impl Cloud {
             v: prev.map(|p| p.v).unwrap_or(0),
         };
         let op = if b.v == 0 {
-            Op::Put { coll: "senales_tmp", id: b.key.clone(), doc: store::to_doc(&b), expect: Expect::Any }
+            Op::Put {
+                coll: "senales_tmp",
+                id: b.key.clone(),
+                doc: store::to_doc(&b),
+                expect: Expect::Any,
+            }
         } else {
             store::put(&b)
         };

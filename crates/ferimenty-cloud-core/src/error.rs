@@ -127,8 +127,14 @@ impl Code {
     pub const fn texts(self) -> (&'static str, &'static str) {
         match self {
             Code::Validacion => ("Solicitud invalida", "La solicitud no cumple el esquema."),
-            Code::NoAutenticado => ("No autenticado", "Se requiere una sesion o credencial valida."),
-            Code::FirmaInvalida => ("Firma invalida", "Falta la firma del dispositivo o es invalida."),
+            Code::NoAutenticado => (
+                "No autenticado",
+                "Se requiere una sesion o credencial valida.",
+            ),
+            Code::FirmaInvalida => (
+                "Firma invalida",
+                "Falta la firma del dispositivo o es invalida.",
+            ),
             Code::PosesionInvalida => (
                 "Posesion invalida",
                 "La prueba de posesion no corresponde a esta peticion.",
@@ -138,7 +144,9 @@ impl Code {
                 "Operacion distinta",
                 "La misma operacion se envio con un cuerpo distinto.",
             ),
-            Code::ClaveDiscordante => ("Clave discordante", "La instalacion existe con otra clave."),
+            Code::ClaveDiscordante => {
+                ("Clave discordante", "La instalacion existe con otra clave.")
+            }
             Code::InstalacionEliminada => ("Instalacion eliminada", "La identidad no se reactiva."),
             Code::LimiteAltas => ("Limite de altas", "Se alcanzo el limite diario de altas."),
             Code::LimiteTasa => ("Demasiadas peticiones", "Intenta de nuevo mas tarde."),
@@ -146,31 +154,65 @@ impl Code {
                 "Aceptaciones faltantes",
                 "Faltan documentos vigentes o su version no coincide.",
             ),
-            Code::CuotaDiariaAgotada => ("Cuota diaria agotada", "Se agotaron los videos del dia UTC."),
-            Code::EsfuerzoNoPermitido => ("Esfuerzo no permitido", "Tu plan no admite ese esfuerzo."),
-            Code::CreditosAgotados => ("Creditos agotados", "Se agotaron los creditos de la ventana."),
-            Code::TicketYaActivado => ("Ticket ya activado", "El ticket se activo con otra operacion."),
+            Code::CuotaDiariaAgotada => (
+                "Cuota diaria agotada",
+                "Se agotaron los videos del dia UTC.",
+            ),
+            Code::EsfuerzoNoPermitido => {
+                ("Esfuerzo no permitido", "Tu plan no admite ese esfuerzo.")
+            }
+            Code::CreditosAgotados => (
+                "Creditos agotados",
+                "Se agotaron los creditos de la ventana.",
+            ),
+            Code::TicketYaActivado => (
+                "Ticket ya activado",
+                "El ticket se activo con otra operacion.",
+            ),
             Code::TicketExpirado => ("Ticket expirado", "El ticket vencio."),
-            Code::TicketEstadoInvalido => ("Estado invalido", "El ticket no esta en un estado que admita esto."),
+            Code::TicketEstadoInvalido => (
+                "Estado invalido",
+                "El ticket no esta en un estado que admita esto.",
+            ),
             Code::LicenciaRevocada => ("Licencia revocada", "Retira la autorizacion local."),
-            Code::DispositivosMaximos => ("Dispositivos maximos", "La cuenta ya tiene tres dispositivos."),
+            Code::DispositivosMaximos => (
+                "Dispositivos maximos",
+                "La cuenta ya tiene tres dispositivos.",
+            ),
             Code::IntentoEnCurso => ("Intento en curso", "Ya hay un intento de pago pendiente."),
-            Code::SuscripcionActiva => ("Suscripcion activa", "Gestiona la suscripcion desde el portal."),
+            Code::SuscripcionActiva => (
+                "Suscripcion activa",
+                "Gestiona la suscripcion desde el portal.",
+            ),
             Code::DisputaAbierta => ("Disputa abierta", "El cargo tiene una disputa abierta."),
             Code::CupoLleno => ("Cupo lleno", "La lista alcanzo su cupo."),
-            Code::CodigoInvalido => ("Codigo invalido", "Codigo, verificador o instalacion incorrectos."),
-            Code::FaseWNoHabilitada => ("Fase W no habilitada", "Esta funcion aun no esta disponible."),
+            Code::CodigoInvalido => (
+                "Codigo invalido",
+                "Codigo, verificador o instalacion incorrectos.",
+            ),
+            Code::FaseWNoHabilitada => (
+                "Fase W no habilitada",
+                "Esta funcion aun no esta disponible.",
+            ),
             Code::Mantenimiento => ("En mantenimiento", "Servicio no disponible por ahora."),
             Code::VersionObsoleta => ("Version obsoleta", "Actualiza la aplicacion."),
             Code::NoEncontrado => ("No encontrado", "El recurso no existe."),
             Code::Prohibido => ("Prohibido", "No tienes permiso para esta accion."),
-            Code::NoImplementado => ("No implementado", "Operacion prevista para una fase posterior."),
+            Code::NoImplementado => (
+                "No implementado",
+                "Operacion prevista para una fase posterior.",
+            ),
             Code::Gone => ("Caducado", "El recurso caduco."),
-            Code::AuthorizationPending => ("Autorizacion pendiente", "Aun no se aprueba el codigo."),
+            Code::AuthorizationPending => {
+                ("Autorizacion pendiente", "Aun no se aprueba el codigo.")
+            }
             Code::SlowDown => ("Mas despacio", "Consulta con menor frecuencia."),
             Code::ExpiredToken => ("Codigo vencido", "El codigo vencio."),
             Code::AccessDenied => ("Acceso denegado", "El usuario rechazo la solicitud."),
-            Code::YaVinculada => ("Ya vinculada", "La instalacion ya esta vinculada a una cuenta."),
+            Code::YaVinculada => (
+                "Ya vinculada",
+                "La instalacion ya esta vinculada a una cuenta.",
+            ),
             Code::ReusoDetectado => ("Reuso detectado", "Se revoco la familia de tokens."),
         }
     }
