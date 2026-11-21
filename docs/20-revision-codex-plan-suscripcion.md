@@ -2,6 +2,8 @@
 
 Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18-plan-suscripcion-referidos-y-proteccion.md#instrucciones-para-codex) y [18 §12](18-plan-suscripcion-referidos-y-proteccion.md#12-reparto-y-orden). Revisión documental y estática del árbol local. La severidad indica el impacto de implementar el diseño como está escrito. Esta revisión deja propuestas para los responsables del diseño y de su implementación.
 
+> **Actualización del 2026-11-20 (DD-14): no habrá firma de código.** El dueño no contrata Apple Developer ni certificados de Windows; la distribución sin firma es permanente por ahora y el cobro no depende de la firma. **DD-14 deroga DD-9.** Los hallazgos **H-12** y **H-20** y las filas de CA-7, DD-7, DD-9, X2, X3 y X6 que condicionan el cobro a la firma quedan **superados**; se conservan como historial de la revisión. Plan vigente: [18 DD-14](18-plan-suscripcion-referidos-y-proteccion.md#decisiones-del-dueño-2026-11-19) y [guía de instalación](guia-instalacion-sin-firma.md).
+
 ## Crítico
 
 ### H-01 · La confirmación del webhook puede perder revocaciones y reembolsos
@@ -40,7 +42,7 @@ Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18
 
 - **Evidencia.** La máscara se incluye en filas cuya retención es la cuenta o 13 meses, aunque §10.8 propone 90 días para la máscara. `dispositivos.banderas` e `instalaciones.banderas_integridad` tienen nombres distintos. RE-17 reserva `unsigned_build` para un build fuera del manifiesto en la etapa gratis. 18 debe adoptar esa definición al derivar `integridad_ok` de «máscara cero y build oficial». El contrato de usuario decía «resultado binario» pendiente de aprobación. Los dos borradores afectados se ajustaron durante esta revisión. [18 DD-9/DD-10, §5.4, §9.11 y §10.8](18-plan-suscripcion-referidos-y-proteccion.md#108-datos-mínimos-que-se-usarían-dd-8) · [19 RE-17 y RE-44](19-antiingenieria-inversa-y-mcp.md#72-firma-notarización-y-entorno-de-ejecución) · [Contrato de usuario §2.7](legal/contrato-de-usuario-licencia-de-uso.md#2-licencia-que-te-damos-sobre-el-servicio)
 - **Riesgo.** Retención superior a la aprobada, builds legítimos marcados como manipulados o decisiones de suspensión basadas en datos expirados o ausentes.
-- **Cambiar · DD-5, DD-8/DD-10, CA-5 cerrada, Q23 cerrada, C1/C4b/X4.** Contratar nombre, versión y posiciones de bits fijos. Registrar hora de observación, purga por campo o colección efímera y tratamiento de copias. Representar ausencia y caducidad. Aplicar el vencimiento en lectura aunque la purga física del TTL sea posterior. Verificar el manifiesto oficial durante la distribución gratis y marcar la falta de firma como fallo cuando la política del build exige firma. Distinguir afirmación de cliente y evidencia del servidor. El contrato de usuario y la política de privacidad ahora describen la máscara, sus límites y su retención provisional. [MongoDB, índices TTL](https://www.mongodb.com/docs/manual/core/index-ttl/)
+- **Cambiar · DD-5, DD-8/DD-10, CA-5 cerrada, Q23 cerrada, C1/C4b/X4.** Contratar nombre, versión y posiciones de bits fijos. Registrar hora de observación, purga por campo o colección efímera y tratamiento de copias. Representar ausencia y caducidad. Aplicar el vencimiento en lectura aunque la purga física del TTL sea posterior. Verificar el manifiesto oficial durante la distribución gratis y marcar la falta de firma como fallo cuando la política del build exige firma (con DD-14 ninguna política exige firma oficial: `unsigned_build` significa «build no oficial», RE-17). Distinguir afirmación de cliente y evidencia del servidor. El contrato de usuario y la política de privacidad ahora describen la máscara, sus límites y su retención provisional. [MongoDB, índices TTL](https://www.mongodb.com/docs/manual/core/index-ttl/)
 
 ### H-07 · Vincular una instalación a una cuenta puede duplicar usos y canjes
 
@@ -74,7 +76,9 @@ Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18
 
 ### H-12 · Los criterios históricos de firma pueden abrir el cobro antes de DD-9
 
-- **Evidencia.** §14 de 18 admite la salida con SHA-256 y minisign, S30 remite al criterio de §7.4 de 19, y el texto histórico de 19 conserva 10/25 pagantes. DD-9 cierra la decisión y exige pasar por firma oficial antes del primer cobro. [18 DD-9 y §14–15](18-plan-suscripcion-referidos-y-proteccion.md#14-checklist-de-verificación) · [19 §7.4](19-antiingenieria-inversa-y-mcp.md#74-riesgo-aceptado-temporalmente-distribución-sin-firma-oficial-dd-7)
+> **SUPERADO por DD-14 (2026-11-20).** Ya no hay firma oficial que verificar antes del cobro: el cobro no depende de la firma (DD-13) y DD-9 está derogada. El riesgo de fondo (un checklist de la etapa gratuita que se lea como autorización de Checkout real) se resuelve de otro modo: el cobro lo gobierna Q1/X2, no la firma, y el checklist de §14 de 18 sigue exigiendo SHA-256 y minisign (RE-40..RE-45, permanentes). Texto original conservado abajo.
+
+- **Evidencia.** §14 de 18 admite la salida con SHA-256 y minisign, S30 remite al criterio de §7.4 de 19, y el texto histórico de 19 conserva 10/25 pagantes. DD-9 cierra la decisión y exige pasar por firma oficial antes del primer cobro. [18 DD-9 y §14–15](18-plan-suscripcion-referidos-y-proteccion.md#14-checklist-de-verificación) · [19 §7.4](19-antiingenieria-inversa-y-mcp.md#74-distribución-sin-firma-oficial-permanente-por-ahora-dd-7-dd-9-dd-13-dd-14)
 - **Riesgo.** Un checklist aprobado en la etapa gratuita puede interpretarse como autorización para activar Checkout real.
 - **Cambiar · DD-7/DD-9, CA-7 cerrada, S30, X2/X3/X6/C4b.** Registrar dos entregas con evidencias distintas: artefacto gratis con canal oficial, SHA-256 y minisign, y apertura del cobro tras verificar firma/notarización en macOS y la ruta Store/MSIX u OV en Windows según el alcance autorizado. Mantener las credenciales de prueba separadas de producción.
 
@@ -126,6 +130,8 @@ Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18
 
 ### H-20 · El índice y las referencias de estado conservan decisiones antiguas
 
+> **ACTUALIZADO por DD-14 (2026-11-20).** Las referencias a «firma previa al primer cobro», al criterio antiguo de firma (S30) y a CA-7/Q13/Q14/Q28 como pendientes quedan sustituidas: no habrá firma; S30 se reescribió y Q13, Q14 y Q28 están cerradas. El resto del hallazgo (QP-04, Q25) no cambia. Texto original conservado abajo.
+
 - **Evidencia.** El índice documentaba CA-7 como pendiente en 19 y 21 pese a DD-9, y la lista de decisiones decía que Q25 aún esperaba aprobación. 19 QP-04 sigue indicando aprobación del dueño pendiente, mientras 18 la cierra bajo DD-11 como propuesta sujeta a abogado. S30 remite al criterio antiguo de firma sin mencionar DD-9. [Índice](README.md#estado-de-la-documentación) · [18 DD-9–DD-11 y §15](18-plan-suscripcion-referidos-y-proteccion.md#15-supuestos-numerados-confirmar-o-corregir) · [19 §11.3](19-antiingenieria-inversa-y-mcp.md#113-preguntas-y-decisiones-para-el-dueño)
 - **Riesgo.** Un equipo puede reabrir preguntas cerradas o leer plazos históricos como requisitos de entrega vigentes.
 - **Cambiar · DD-7/DD-9/DD-10/DD-11, CA-5/CA-7, Q23/Q25, S30.** El índice ya refleja firma previa al primer cobro, máscara RE-17 con límites y aprobación de reembolsos como propuesta. Actualizar después las referencias históricas de 18 y 19. El registro legal definitivo sigue sujeto a revisión.
@@ -148,7 +154,7 @@ Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18
 | CA-4 | Abierta. Propuesta provisional 15 min para activar y 12 h desde activación para cerrar. H-03 y H-04. |
 | CA-5 | Cerrada por DD-10. Máscara RE-17 con minimización y caducidad. H-06. |
 | CA-6 | Diferida a Fase W. Opción A de §6.8 provisional y corrección de costes/precios visibles. H-18. |
-| CA-7 | Cerrada por DD-9. Distribución inicial sin firma oficial mientras sea gratis y firma previa al primer cobro. H-06, H-12 y H-20. |
+| CA-7 | Cerrada por DD-9; **DD-9 derogada por DD-14 (2026-11-20): no habrá firma de código.** (Historial: distribución inicial sin firma mientras sea gratis y firma previa al primer cobro.) H-06, H-12 y H-20. |
 
 | Decisión | Criterio aplicado |
 | --- | --- |
@@ -158,9 +164,9 @@ Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18
 | DD-4 | Dos videos extra del invitado, un pase del referente gratis, premio P con tres días al invitado y cupón 30/40 para el referente pagado. Un canje por tipo, sin acumulación. H-04, H-07. |
 | DD-5 | IP por HMAC rotativo y retención corta. H-06, H-08, H-09. |
 | DD-6 | Un Cloud inicial. Lista de 50 y tope de 10 activos para el piloto de IA si se justifica. H-18 y H-11. |
-| DD-7 | Riesgo de distribución inicial sin firma oficial aceptado con las condiciones de DD-9. Windows pendiente de prueba real. H-20, H-10 y H-12. |
+| DD-7 | Riesgo de distribución sin firma oficial aceptado; **permanente por DD-14** (ya no con las condiciones de DD-9). Windows pendiente de prueba real. H-20, H-10 y H-12. |
 | DD-8 | Minimización de datos, reembolsos y baja por piratería. Prevalecen DD-10 para integridad y DD-11 para la propuesta. H-06, H-08 y H-15. |
-| DD-9 | Firma oficial antes del primer cobro, con minisign y SHA-256 en el periodo previo gratis. H-06, H-12 y H-20. |
+| DD-9 | **Derogada por DD-14 (2026-11-20).** (Historial: firma oficial antes del primer cobro, con minisign y SHA-256 en el periodo previo gratis.) H-06, H-12 y H-20. |
 | DD-10 | Persiste la máscara de integridad dentro de límites enumerados. H-06. |
 | DD-11 | Propuesta de política aceptada, pendiente de revisión legal. H-01, H-02, H-14, H-15 y H-20. |
 
@@ -171,11 +177,11 @@ La regla previa a C1 de Instrucciones para Codex rige esta ejecución. Las filas
 | Trabajo | Preparación con el árbol actual | Qué habilita implementación o integración |
 | --- | --- | --- |
 | **X1 Auth Cloud** | Especificar respuesta genérica, precedencia de límites, pruebas de sesiones y administración y frontera con C6. Inventariar modelos de 05 y controles de 06. | C1 fija identidad, esquema, OpenAPI, aceptación, enlace instalación/cuenta y prueba de posesión. CA-3 asigna licencias, llaves, ticket y revocación. W1 integra correo y cupo con los endpoints. |
-| **X2 Stripe** | Revisar transiciones y criterios de reentrega, reembolsos y disputas. | C1 con pagos/derechos/aceptación y Q1 habilitan integración en modo prueba. DD-9 condiciona la apertura de producción. DD-11 requiere revisión legal de la propuesta antes de publicarla. |
-| **X3 Infra y operaciones** | Planificar TLS, Mongo, secretos, backups, rotación, restauración y pruebas de retención. | C1 para contrato operativo de llaves, Q12 para custodia raíz y X1/X2 para alertas verificadas. DD-9 rige la preparación de secretos de firma. |
+| **X2 Stripe** | Revisar transiciones y criterios de reentrega, reembolsos y disputas. | C1 con pagos/derechos/aceptación y Q1 habilitan integración en modo prueba. (Superado por DD-14: la firma ya no condiciona la apertura de producción.) DD-11 requiere revisión legal de la propuesta antes de publicarla. |
+| **X3 Infra y operaciones** | Planificar TLS, Mongo, secretos, backups, rotación, restauración y pruebas de retención. | C1 para contrato operativo de llaves, Q12 para custodia raíz y X1/X2 para alertas verificadas. (DD-14: no hay secretos de firma de plataforma; solo las claves minisign y de actualizaciones.) |
 | **X4 Legal y pantallas** | Revisar borradores, preparar cambios de texto y criterios de aceptación. | C1/C2/C3 para pantallas e integración. Q1/Q26 para identidad y jurisdicción de textos, Q24 para huella de tarjeta y revisión del abogado para publicación. |
 | **X5 Revisión** | Este informe y verificación documental. | Se replantea con la propuesta de C1, antes de congelar formatos y contratos. |
-| **X6 Portabilidad** | Inventariar dependencias de macOS y diseñar la matriz de pruebas. | C1/C5 para almacén y licencias y resultados en plataformas reales para anunciar soporte. DD-9 para el artefacto de cobro. |
+| **X6 Portabilidad** | Inventariar dependencias de macOS y diseñar la matriz de pruebas. | C1/C5 para almacén y licencias y resultados en plataformas reales para anunciar soporte. (DD-14: el artefacto es sin firma, permanente.) |
 
 Para congelar C1, resolver CA-1/CA-4 y Q24, incorporar las pruebas de pagos, tickets, cuotas, privacidad e identidad descritas en los hallazgos críticos y altos y publicar formatos firmados, OpenAPI, esquemas e índices con casos válidos e inválidos. X1 y el responsable de licencias necesitan acordar su frontera antes de integrar. C1 no depende de decidir precios de Fase W.
 
@@ -241,7 +247,7 @@ py -3 scripts/verify-render.py $FerimentyX6Data --min-scenes 8
 - La rama permite el listener de contenedor mediante opt-in y con MCP HTTP deshabilitado. Compose publica en loopback del host y usa HTTP en la red interna. El router del núcleo conserva la comprobación de `Host` y `Origin` de un servicio local. La rama sirve para preparar el smoke Linux con voz y medios. Para Fase W quedan proxy con frontera de confianza explícita, mTLS por enlaces internos, autorización por usuario, aislamiento del navegador y medición en VPS. La rama usa Chromium con `--no-sandbox` en un contenedor restringido. Al adaptar el Dockerfile a la rama actual, comprobar los recursos embebidos, las versiones de runtime y repetir los smokes con el contrato v8. [Listener actual](../crates/ferimenty/src/serve.rs#L12) · [Router](../crates/ferimenty-adapter-http/src/lib.rs#L103) · [TLS](06-plan-de-seguridad.md#L417)
 - Antes de C1, X3 puede preparar el diagrama y mapa de puertos del host Cloud, la matriz de accesos y secretos, el procedimiento de backup cifrado externo y restauración, los criterios de observabilidad y un plan de smoke aislado con datos sintéticos. En un entorno local aislado con daemon, `docker compose -f deploy/docker/compose.yaml config --quiet` desde `slice/docker` y el smoke de su `docs/16-docker-vps.md` sirven para comprobar el empaquetado privado. Tras generarlo, conservar un MP4 descargado por HTTP y un registro de recreación del servicio con el volumen intacto. La evidencia de X3 Cloud requiere su propio servicio, datos y TLS.
 - Para X3 Cloud, restaurar Mongo en un entorno aislado y medir RPO 24 h y RTO 2 h propuestos. Comprobar la alerta por backup de más de 26 h, la de caducidad TLS, la renovación y permisos. Antes de reabrir, unir lápidas y revocaciones actuales con el volcado y reconciliar Stripe, eventos y ledger para evitar restaurar derechos revocados o repetir efectos de pagos y canjes. El procedimiento necesita una fuente durable para lápidas y revocaciones posteriores al backup, credenciales de backup de escritura append-only y accesos separados para restauración y retención. La verificación de estados y alertas de negocio depende de C1 y X1/X2. [05 §11](05-modelo-datos-mongodb.md#L1229) · [Alertas](18-plan-suscripcion-referidos-y-proteccion.md#L945) · [X3](18-plan-suscripcion-referidos-y-proteccion.md#L1070)
-- Preparar la custodia documental sin generar llaves reales. Q12 confirma quién custodia y recupera la raíz Ed25519 de licencias fuera de línea. Inventariar por separado CA interna y hojas TLS, llaves en línea de servicio, clave minisign de publicación, clave de actualizaciones y secretos de firma de plataforma. DD-9 define un criterio verificable de firma oficial previo al cobro, además de las comprobaciones de SHA-256 y minisign del release gratuito. [DD-9](18-plan-suscripcion-referidos-y-proteccion.md#L24) · [Q12](18-plan-suscripcion-referidos-y-proteccion.md#L49) · [RE-42](19-antiingenieria-inversa-y-mcp.md#L498)
+- Preparar la custodia documental sin generar llaves reales. Q12 confirma quién custodia y recupera la raíz Ed25519 de licencias fuera de línea. Inventariar por separado CA interna y hojas TLS, llaves en línea de servicio, clave minisign de publicación, clave de actualizaciones y secretos de firma de plataforma. (Superado por DD-14: no hay firma oficial; las comprobaciones de SHA-256 y minisign de RE-40..RE-45 son permanentes y no hay secretos de firma de plataforma.) [DD-9](18-plan-suscripcion-referidos-y-proteccion.md#L24) · [Q12](18-plan-suscripcion-referidos-y-proteccion.md#L49) · [RE-42](19-antiingenieria-inversa-y-mcp.md#L498)
 
 ## Verificación de esta revisión
 
@@ -258,7 +264,7 @@ git diff --check
 
 - Cuando una instalación o cuenta recibe un pase de un día o tres días premium por un referido, ¿ese beneficio también debe habilitar generación sin conexión durante su vigencia? La propuesta provisional concede lease offline a la suscripción pagada y conserva las funciones premium en línea para el premio temporal. [H-05](#h-05--el-lease-necesita-claims-y-vigencias-propias)
 
-- Si el lanzamiento pagado se anuncia únicamente para macOS, ¿se puede abrir el cobro con el artefacto macOS firmado y notarizado mientras Windows sigue fuera de la oferta? Esta aclaración se puede diferir hasta fijar el alcance del primer lanzamiento pagado. [H-12](#h-12--los-criterios-históricos-de-firma-pueden-abrir-el-cobro-antes-de-dd-9)
+- **[Sin objeto por DD-14: no hay artefacto firmado.]** Si el lanzamiento pagado se anuncia únicamente para macOS, ¿se puede abrir el cobro con el artefacto macOS firmado y notarizado mientras Windows sigue fuera de la oferta? Esta aclaración se puede diferir hasta fijar el alcance del primer lanzamiento pagado. [H-12](#h-12--los-criterios-históricos-de-firma-pueden-abrir-el-cobro-antes-de-dd-9)
 
 - ¿La renovación anual olvidada sin uso debe ser una excepción voluntaria? Si se conserva, falta fijar qué actividad la invalida cuando los recibos del lease aún no se han sincronizado. [H-15](#h-15--las-excepciones-de-reembolso-necesitan-rutas-propias-incluso-tras-un-cierre)
 
