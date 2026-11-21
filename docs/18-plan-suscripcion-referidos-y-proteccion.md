@@ -1,15 +1,15 @@
 # 18 - Plan de suscripción, referidos y protección
 
-> Alcance: SOLO PLANEACIÓN. Este documento no implementa nada ni modifica código ni otros documentos (salvo las filas del README y la integración de los docs 19, 21 y 22). Fecha: **2026-11-19**. Complementa 04 (arquitectura), 05 (datos), 06 (seguridad), 09 y 13 (legal y menores), 10 (costos, correo, VPS) y 11 (modo local y MCP). Protección profunda del cliente y del MCP: [19](19-antiingenieria-inversa-y-mcp.md) (usa los mismos nombres de campos, IDs y valores que este documento; §9.13 mapea sus controles). Pagos, fiscal y firma de código: [21](21-pagos-latam-usa-y-fiscal.md). Reembolsos y baja por piratería: [22](22-politica-reembolsos-y-piratería-análisis.md) y la [política](legal/politica-de-reembolsos-y-bajas.md).
+> Alcance: SOLO PLANEACIÓN. Este documento no implementa nada ni modifica código ni otros documentos (salvo las filas del README y la integración de los docs 19, 21 y 22). Fecha: **2026-11-19** (actualizado el **2026-11-20** con DD-9..DD-13). Complementa 04 (arquitectura), 05 (datos), 06 (seguridad), 09 y 13 (legal y menores), 10 (costos, correo, VPS) y 11 (modo local y MCP). Protección profunda del cliente y del MCP: [19](19-antiingenieria-inversa-y-mcp.md) (usa los mismos nombres de campos, IDs y valores que este documento; §9.13 mapea sus controles). Pagos, fiscal y firma de código: [21](21-pagos-latam-usa-y-fiscal.md). Reembolsos y baja por piratería: [22](22-politica-reembolsos-y-piratería-análisis.md) y la [política](legal/politica-de-reembolsos-y-bajas.md).
 >
-> Marcas: **[VERIFICADO fuente, 2026-11-19]** = página oficial leída ese día (las comisiones cambian; reconfirmar antes de cobrar). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo, no re-verificado hoy. **[D]** = decisión tomada en este plan (el dueño o Codex pueden corregirla). **S#** = supuesto numerado (§15). **Q#** = pregunta que solo el dueño puede responder (§16). **CA-n** = contradicción abierta entre este plan y el doc 19 que decide el dueño (sección siguiente). Ojo: `Q-01..Q-09` (con guion) son las reglas del motor de cuotas (§7.1), no preguntas. **DD-n** = decisión del dueño del 2026-11-19 (sección siguiente); prevalece sobre el texto anterior. **Integración del 2026-11-20:** el [21](21-pagos-latam-usa-y-fiscal.md) (pagos, fiscal, firma) está integrado en §0, §6, §9.12, §10.4, §10.7, §13, §15, §16 y §17; las cifras traídas de ese documento conservan sus propias marcas **[VERIFICADO]** y **[ESTIMACIÓN]** (tipo de cambio 18 MXN/USD, IVA 16 % sobre comisiones, mezcla de tarjetas: S22, S38-S40).
+> Marcas: **[VERIFICADO fuente, 2026-11-19]** = página oficial leída ese día (las comisiones cambian; reconfirmar antes de cobrar). **[ESTIMACIÓN]** = cálculo o supuesto propio. **[PREVIO]** = conocimiento previo, no re-verificado hoy. **[D]** = decisión tomada en este plan (el dueño o Codex pueden corregirla). **S#** = supuesto numerado (§15). **Q#** = pregunta que solo el dueño puede responder (§16). **CA-n** = contradicción abierta entre este plan y el doc 19 que decide el dueño (sección siguiente). Ojo: `Q-01..Q-12` (con guion) son las reglas del motor de cuotas (§7.1), no preguntas. **DD-n** = decisión del dueño del 2026-11-19 (sección siguiente); prevalece sobre el texto anterior. **Integración del 2026-11-20:** el [21](21-pagos-latam-usa-y-fiscal.md) (pagos, fiscal, firma) está integrado en §0, §6, §9.12, §10.4, §10.7, §13, §15, §16 y §17; las cifras traídas de ese documento conservan sus propias marcas **[VERIFICADO]** y **[ESTIMACIÓN]** (tipo de cambio 18 MXN/USD, IVA 16 % sobre comisiones, mezcla de tarjetas: S22, S38-S40). **Segunda tanda del 2026-11-20:** **DD-12** (premium ilimitado en local; los topes solo en la web) y **DD-13** (cuenta y cobro solo por la web; enmienda DD-9). `ferimenty.<dominio>` es el marcador del dominio oficial, que **aún no existe** (acción previa del dueño, tarea **A0**). **A0, C7, W3, X7 y X8** son tareas nuevas.
 
 
 ---
 
 ## Decisiones del dueño (2026-11-19)
 
-El dueño respondió las preguntas abiertas con las ocho decisiones del 2026-11-19 (**DD-1..DD-8**) y, el **2026-11-20**, con tres más (**DD-9..DD-11**: firma, telemetría y reembolsos). Prevalecen sobre cualquier texto anterior de este documento y del [19](19-antiingenieria-inversa-y-mcp.md). En el cuerpo, **[DD-n]** marca el cambio que introduce cada una. Cifras nuevas: **[ESTIMACIÓN]** o **[D]** (propuesta calibrable); no se consultaron fuentes web nuevas para esta integración, por lo que no hay marcas **[VERIFICADO]** nuevas salvo lecturas del repositorio.
+El dueño respondió las preguntas abiertas con las ocho decisiones del 2026-11-19 (**DD-1..DD-8**) y, el **2026-11-20**, con cinco más (**DD-9..DD-13**: firma, telemetría, reembolsos, premium ilimitado en local, y cuenta y cobro solo por la web). Prevalecen sobre cualquier texto anterior de este documento y del [19](19-antiingenieria-inversa-y-mcp.md). En el cuerpo, **[DD-n]** marca el cambio que introduce cada una. Cifras nuevas: **[ESTIMACIÓN]** o **[D]** (propuesta calibrable); no se consultaron fuentes web nuevas para esta integración, por lo que no hay marcas **[VERIFICADO]** nuevas salvo lecturas del repositorio.
 
 | ID | Decisión del dueño | Efecto | Cambia (secciones, controles, tareas) |
 |---|---|---|---|
@@ -19,15 +19,19 @@ El dueño respondió las preguntas abiertas con las ocho decisiones del 2026-11-
 | DD-4 | **Los 2 videos extra son del invitado.** El dueño no premium recibe 1 día de premium a elegir; el invitado de un código premium recibe 3 días de premium. Premium referente: cupón 30 % al 5.º canje y 40 % si alguno de esos canjeadores luego se suscribe. Sin acumulación; **un solo canje por tipo de código por instalación o cuenta** | Confirma D7 y D8 (Q5 cerrada); el código tipo P solo lo da una suscripción pagada (no un pase) | §8.2, §8.7, S4, S6, S7 |
 | DD-5 | **IP con hash y sal rotativa: aprobada**, con retención corta | D9 aprobado (Q9 cerrada salvo la telemetría, CA-5). Aplicado en el borrador de la política de privacidad (2026-11-20) | §4.3, §10.1, **§10.8 nuevo**, §13 (#11); [`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md) (hecho en el borrador) y [05](05-modelo-datos-mongodb.md) §10 (ajuste pendiente); tarea X4 |
 | DD-6 | **No se necesitan 2 hosts al inicio.** Fase A = un solo host pequeño «Ferimenty Cloud» (cuentas premium, licencias, tickets, Stripe, referidos). El VPS de IA solo se renta si la lista de registro anticipado muestra demanda. **Fase W (web)**: página de información con lista de registro anticipado (solo correo + consentimiento, doble confirmación por Resend), cupo de 50, acceso inicial para 10 usuarios activos a la vez, dos planes web | D2 y Q6/Q7 se reencuadran; la «Fase B» pasa a llamarse Fase W; S17 sustituido | §0, §2, §3.1, §4.3, §5.1, §5.3, §6.3, §6.7, **§6.8 nuevo**, §12; **tarea W1 nueva**; CA-6 nueva |
-| DD-7 | **Aún no hay firma oficial** en macOS ni Windows: DMG sin firmar con instrucciones (y en Windows instalador o portable sin firma). La app no se ha probado en Windows | La firma/notarización pasa de «crítico del MVP» a **riesgo aceptado temporalmente**; Q13 y Q14 diferidas; nueva tarea **X6**. **Contradicción con el [21](21-pagos-latam-usa-y-fiscal.md) §4.3 (firmar macOS antes del primer cobro): resuelta por DD-9 (CA-7): sin firma solo mientras la app sea gratis** | §9.11, §9.12, §9.13, §13 (#18), §14, S30; doc 19: RE-07, RE-08, RE-13, RE-16, RE-19, **§7.4 nuevo con RE-40..RE-45**, §10, R-8, QP-01; tareas C4b, X3, **X6** |
+| DD-7 | **Aún no hay firma oficial** en macOS ni Windows: DMG sin firmar con instrucciones (y en Windows instalador o portable sin firma). La app no se ha probado en Windows | La firma/notarización pasa de «crítico del MVP» a **riesgo aceptado temporalmente**; Q13 y Q14 diferidas; nueva tarea **X6**. **Contradicción con el [21](21-pagos-latam-usa-y-fiscal.md) §4.3 (firmar macOS antes del primer cobro): resuelta por DD-9 (CA-7) y enmendada por DD-13: la firma es recomendación y el dueño decide cuándo, aunque ya se cobre** | §9.11, §9.12, §9.13, §13 (#18), §14, S30; doc 19: RE-07, RE-08, RE-13, RE-16, RE-19, **§7.4 nuevo con RE-40..RE-45**, §10, R-8, QP-01; tareas C4b, X3, **X6** |
 | DD-8 | **Reembolsos y baja por piratería**: borrador en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y análisis en [22](22-politica-reembolsos-y-piratería-análisis.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md). Datos mínimos: `install_id`, IP con hash y sal rotativa (TTL corto), versión de la app, resultado binario de integridad, contadores; en premium correo, usuario e ID de cliente de Stripe. Sin contenido de videos ni guiones, sin huella de hardware | Q8 delegada a esos documentos; nueva tabla de datos mínimos; **CA-5** (máscara RE-17 frente a resultado binario) | §6.1, §10.6, **§10.8 nuevo**, S14, LIC-15; tarea X4 |
-| DD-9 | **Firma (cierra CA-7): opción A.** Sin firma **solo mientras la app sea gratis**: el lanzamiento va con DMG/instalador sin firma, instrucciones de instalación, SHA-256 publicado, firma propia minisign y canal oficial único. **Antes del primer cobro** se paga Apple Developer (USD 99/año) y se firma y notariza macOS; Windows va por Microsoft Store (MSIX, firma gratuita) u OV | El control de firma/notarización vuelve a ser **requisito previo al cobro** (ya no «riesgo aceptado» después de cobrar). Punto de equilibrio de referencia: **12 pagantes** (Apple + Store) y **19** con OV ([21](21-pagos-latam-usa-y-fiscal.md)). La apertura del cobro (X2/Stripe en producción) queda **condicionada a la firma**. RE-40..RE-45 siguen para el periodo gratis. Sustituye en parte a DD-7 | §6.3, §6.5, §9.12, §13 (#17, #18), CA-7 y «Firma: decisión pendiente»; doc 19: RE-07, RE-08, RE-19, RE-45, §7.4, R-8, QP-01, F1; doc 21 §0.5; tareas C4b, X2, X3, X6 |
+| DD-9 | **Firma (cierra CA-7): opción A.** Sin firma **solo mientras la app sea gratis**: el lanzamiento va con DMG/instalador sin firma, instrucciones de instalación, SHA-256 publicado, firma propia minisign y canal oficial único. **Antes del primer cobro** se paga Apple Developer (USD 99/año) y se firma y notariza macOS; Windows va por Microsoft Store (MSIX, firma gratuita) u OV | El control de firma/notarización vuelve a ser **requisito previo al cobro** (ya no «riesgo aceptado» después de cobrar) **[enmendado por DD-13: pasa a recomendación; el dueño decide cuándo firmar]**. Punto de equilibrio de referencia: **12 pagantes** (Apple + Store) y **19** con OV ([21](21-pagos-latam-usa-y-fiscal.md)). ~~La apertura del cobro (X2/Stripe en producción) queda condicionada a la firma~~ **(sustituido por DD-13: el cobro no se condiciona a la firma; la decide el dueño)**. RE-40..RE-45 siguen para el periodo gratis. Sustituye en parte a DD-7 | §6.3, §6.5, §9.12, §13 (#17, #18), CA-7 y «Firma: decisión pendiente»; doc 19: RE-07, RE-08, RE-19, RE-45, §7.4, R-8, QP-01, F1; doc 21 §0.5; tareas C4b, X2, X3, X6 |
 | DD-10 | **Telemetría de manipulación (cierra CA-5 y Q23): se guarda la máscara de bits** de los controles de integridad que fallaron (RE-17), no solo un binario (el dueño eligió la opción no recomendada por el agente). Límites de privacidad y minimización: sin rutas, sin nombres de archivo y sin identificadores de hardware; solo **bits fijos con significado enumerado** en el doc 19; **retención corta** (90 días [D], por confirmar con el abogado); asociada al `install_id` o a la cuenta; sin contenido de proyectos | Sustituye la regla «solo `integridad_ok` y `build_id`» de DD-8. `integridad_ok` pasa a ser derivado (máscara = 0 y build oficial). La política de privacidad debe mencionar la máscara (hecho en el borrador) | §5.4 (`instalaciones`, `dispositivos`), §9.11, §10.8, §13; doc 19: RE-17, RE-44, QP-07; [`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md); tareas C1, C4b, X4 |
 | DD-11 | **Reembolsos (cierra Q25): se aprueba la propuesta del [22](22-politica-reembolsos-y-piratería-análisis.md)** como propuesta: primer cobro, reembolso sin preguntas dentro de 7 días con 0 % de penalización; después, sin reembolso por «no me gustó» (cancelación sin nuevos cobros y acceso hasta fin del periodo); anual días 8-30 prorrateado menos la comisión de la pasarela (≈ 7 %, por confirmar); baja por piratería con aviso, suspensión y baja, con dos señales más revisión humana y apelación de 30 días. **Todo sujeto a revisión de un abogado**. El borrador [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) queda «aprobado por el dueño como propuesta, pendiente de revisión legal» | Q8 y Q25 cerradas; X2 puede implementar reembolsos y avisos con esa política; el texto definitivo espera al abogado | §10.9, S14, LIC-15; tareas X2, X4, C1 (`reembolsos`, `bajas`) |
+| DD-12 | **Premium ilimitado en local.** El premium en la app local **no tiene ningún tope** de videos ni de regeneraciones: el cómputo lo pone el hardware del usuario. Los topes (créditos mensuales de uso justo) existen **solo en la versión web (Fase W) cuando salga funcional**. El anti-abuso del premium local no limita el uso legítimo: revocación por piratería, límite de dispositivos (3), detección de licencias compartidas y validación del lease; **sin cuotas**. El plan gratis conserva sus límites (4 videos/día UTC, regeneración limitada, sin `high`). El MCP del premium no tiene topes de uso, solo autenticación y anti-abuso | Elimina el «tope técnico de 100 regeneraciones por video» y cualquier tope de tickets por día o por hora para premium. El costo marginal del premium local es ≈ 0 y no depende del uso: el equilibrio depende solo de costos fijos, comisiones y reembolsos (§6.4, §6.5). El ticket del premium sigue existiendo (llaves, ledger de eventos y telemetría) pero **no descuenta cuota** | §0 (5), §3.1, D5, §6.4-§6.6, §7.1 (Q-04, Q-07, Q-08, Q-11, **Q-12 nueva**), §7.4, §9.3 (`tope_dia`, `regen_por_video`), §9.4, §9.8, §9.10, §10.2, §13 (#5, #6, #32), §14, S10, S43; doc 19: §0.1, §5.1, MCP-07, MCP-09, LIC-05, LIC-11, LIC-12, LIC-17, R-4, P-17; doc 22 §7.1; tareas C2, C4a, C4b, C5 |
+| DD-13 | **Cuenta y cobro solo por la web.** La app **nunca** procesa pagos ni muestra formularios de pago ni pide contraseña. (1) **Inicio de sesión:** la app abre en el navegador del sistema la página de acceso del dominio oficial; el usuario inicia sesión en la web y la cuenta queda vinculada automáticamente a la app y a su `install_id`. Mecanismo decidido (§7.6): **Authorization Code + PKCE con redirección a loopback** `http://127.0.0.1:<puerto aleatorio>` (RFC 8252) y, de respaldo, **código de dispositivo** (RFC 8628). (2) **Cobro:** un botón de la app abre la sección de suscripción de la web (Stripe Checkout alojado y Customer Portal; PayPal si se activa); la app solo **consulta** al servidor (long-poll o polling con backoff, con tope) hasta que el webhook confirma, y refresca la licencia (§10.10). Cambio de plan, cancelación, facturas y reembolsos, solo por la web. (3) **Firma: enmienda DD-9**: como el cobro no pasa por la app, la firma deja de ser requisito técnico para cobrar; pasa a **recomendación** de confianza y anti-manipulación, y **cuándo firmar lo decide el dueño** (quiere poder cobrar antes de firmar). (4) El dominio **aún no existe**: marcador `ferimenty.<dominio>`; comprarlo y registrarlo es acción previa del dueño (A0) | CA-7 sigue cerrada, con DD-9 enmendada: el cobro no espera a la firma. RE-40..RE-45 aplican mientras no haya firma, también con cobro. Nuevas colecciones, endpoints y controles de vinculación; el sitio web oficial pasa a ser requisito de Stripe y de la confianza. El «activar» de cuenta desaparece de la app y se reconcilia en §7.6 (el `activar` de ticket no cambia) | §0, §3.1, §4.1, **§4.4 nuevo**, §5.4, §6.3, §7.5 (punto 7), **§7.6 nuevo**, §8.7, §9.12, §10.2, §10.4, §10.8, §10.9, **§10.10 nuevo**, §11, §12, §13 (#27-#31, #33), §14, S44-S48, Q27-Q29; doc 19: §7.4, T-16..T-19, LIC-19..LIC-22, MCP-26, P-23..P-28; doc 21 §0, §2.7, §4, §5; tareas **A0**, C1, C5, **C7**, W1, **W3**, X2, X3, X4, **X7**, **X8** |
 
 **Decisiones del 2026-11-20 (DD-9..DD-11):** cierran **CA-7** (DD-9), **CA-5 y Q23** (DD-10) y **Q25** (DD-11); DD-9 sustituye en parte a DD-7 y DD-10 a la regla de DD-8 sobre el resultado binario. **Pendiente, no bloqueante (Q20):** el dueño pidió ver las alternativas B y C de los planes web; ya están descritas en §6.8 (A: dos planes con tope mensual; B: un solo plan web de pago más gratis 1 video/día; C: limitado con 6 videos/día literales a ≥ USD 5.99). Se decidirá más adelante, al abordar la versión web.
 
-**Contradicciones cerradas por estas decisiones:** CA-2 (DD-2); CA-5 (DD-10) y CA-7 (DD-9); Q23 (DD-10) y Q25 (DD-11); además Q2 (DD-3), Q5 (DD-4), Q6 y Q7 (DD-1, DD-6), Q9 salvo la telemetría (DD-5), Q13 y Q14 (DD-7). **Siguen abiertas, con recomendación:** CA-1, CA-3 (la recomendación cambia a B por el reparto), CA-4 (sin los tickets de 72 h) y CA-6 (Q20, con resolución numérica propuesta). Preguntas nuevas: Q20-Q26 (§16).
+**Segunda tanda del 2026-11-20 (DD-12 y DD-13):** DD-12 elimina cualquier cuota del premium local y del MCP del premium (los créditos mensuales solo existen en la Fase W) y aclara que el costo marginal del premium local es ≈ 0. DD-13 mueve la cuenta y el cobro al sitio web oficial, decide el mecanismo de vinculación (§7.6) y el de consulta de pago (§10.10), y **enmienda DD-9**: se puede cobrar antes de firmar. Cifras nuevas (plazos, tamaños): **[D]** calibrables; las lecturas de hoy de los RFC 8252 y 8628 y de la documentación de Stripe llevan **[VERIFICADO]** con fuente y fecha. Qué pide Stripe para aprobar el sitio: [21](21-pagos-latam-usa-y-fiscal.md) §2.7.
+
+**Contradicciones cerradas por estas decisiones:** CA-2 (DD-2); CA-5 (DD-10) y CA-7 (DD-9); Q23 (DD-10) y Q25 (DD-11); además Q2 (DD-3), Q5 (DD-4), Q6 y Q7 (DD-1, DD-6), Q9 salvo la telemetría (DD-5), Q13 y Q14 (DD-7). **Siguen abiertas, con recomendación:** CA-1, CA-3 (la recomendación cambia a B por el reparto), CA-4 (sin los tickets de 72 h) y CA-6 (Q20, con resolución numérica propuesta). Preguntas nuevas: Q20-Q29 (§16); **Q27 (dominio y registrador) bloquea** y Q28 (cuándo firmar) y Q29 (passkeys) pueden esperar.
 
 ---
 
@@ -40,13 +44,14 @@ Solo lo que el dueño debe decidir; el texto completo de cada pregunta está en 
 | # | Decisión | Recomendación | Espera |
 |---|---|---|---|
 | 1 | **CA-1 y CA-4** (Q19): cuándo se acuña el ticket `video` y su caducidad | A en CA-1 (ticket por proyecto, al primer paso que necesita activos P1); en CA-4, 15 min para activar y 12 h para cerrar | **C1 (Claude)** no puede congelar `FTK1` ni la API; detrás esperan C4b, C5 y X2 |
-| 2 | **CA-3** (Q19): quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación | B: tarea C6 (Claude), reparto 27/27 | **X1 (Codex)**, que no sabe si incluye esos endpoints, y C6 |
+| 2 | **CA-3** (Q19): quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación | B: tarea C6 (Claude), reparto 36/35 | **X1 (Codex)**, que no sabe si incluye esos endpoints, y C6 |
 | 3 | ~~**CA-5 y Q23**~~ **CERRADA por DD-10 (2026-11-20)**: se guarda la máscara de bits RE-17 con los límites de §10.8 | Decidido (la opción que el agente no recomendaba) | **C1** (esquema de `instalaciones` y `dispositivos`), C4b (RE-17), X4 (privacidad) |
 | 4 | **Q24**: ¿se conserva `huella_tarjeta_hmac`? | Sí: HMAC de la huella de Stripe, vida de la cuenta, declarada en privacidad (sirve contra autoreferidos y antifraude) | **C1** (esquema `suscripciones`), C3, X4 |
-| 5 | **Q1 (con Q3, Q4 y Q11)**: entidad fiscal, pasarela, precios, divisa y países de venta | Stripe México como persona física con actividad empresarial (confirmar RFC y alta; llevar las 8 preguntas de [21](21-pagos-latam-usa-y-fiscal.md) §2.5 a un contador); PayPal micropagos como segundo método a solicitar; USD 1.99 / 14.99 y MXN 35 / 269; vender solo en México y EE. UU. al inicio | **X2 (Codex)**, las pantallas de precios de X4 y la apertura del cobro |
+| 5 | **Q1 (con Q3, Q4 y Q11)**: entidad fiscal, pasarela, precios, divisa y países de venta | Stripe México como persona física con actividad empresarial (confirmar RFC y alta; llevar las 8 preguntas de [21](21-pagos-latam-usa-y-fiscal.md) §2.5 a un contador); PayPal micropagos como segundo método a solicitar; USD 1.99 / 14.99 y MXN 35 / 269; vender solo en México y EE. UU. al inicio | **X2 (Codex)**, las pantallas de precios (W3) y la apertura del cobro; el sitio web que Stripe revisa (W1, [21](21-pagos-latam-usa-y-fiscal.md) §2.7) |
 | 6 | ~~**Q25 (Q8)**~~ **CERRADA por DD-11 (2026-11-20)**: política aprobada como propuesta, sujeta a abogado ([22](22-politica-reembolsos-y-piratería-análisis.md)) | Aprobada: garantía de 7 días del primer cobro sin penalización; sin reembolso por «no me gustó» después; anual días 8-30 discrecional con ≈ 7 %; escala aviso → suspensión → baja con dos señales y revisión humana; apelación de 30 días. «No reembolsar nunca» es inviable en México, Argentina, Brasil y la UE | **X4** (legal definitivo), **X2** (reembolsos y avisos), C1 (`reembolsos`, `bajas`) |
-| 7 | ~~**CA-7, «Firma: decisión pendiente»**~~ **CERRADA por DD-9 (2026-11-20)**: opción A. Quedan por confirmar, sin bloquear: si se publica el nombre legal como firmante en Apple y Windows por Store u OV | Decidido: sin firma solo mientras sea gratis; Apple Developer y firma/notarización antes del primer cobro; Windows por Store (MSIX) u OV | **C4b** (RE-07/08/19 dentro o fuera del MVP), **X6** (empaquetado), X3 (secretos de firma) y la apertura del cobro. No bloquea C1, C2, C3, C4a, X1, X5 ni W1 |
+| 7 | ~~**CA-7, «Firma: decisión pendiente»**~~ **CERRADA por DD-9 (2026-11-20)**: opción A. Quedan por confirmar, sin bloquear: si se publica el nombre legal como firmante en Apple y Windows por Store u OV | **Enmendada por DD-13:** la firma ya no condiciona el cobro; es recomendación y el dueño decide cuándo (Q28). Original DD-9: sin firma solo mientras sea gratis; Apple Developer y firma antes del primer cobro; Windows por Store (MSIX) u OV | **C4b** (RE-07/08/19 dentro o fuera del MVP), **X6** (empaquetado), X3 (secretos de firma) y el texto de instalación. **Ya no bloquea la apertura del cobro (DD-13)**; no bloquea C1, C2, C3, C4a, X1, X5, W1 ni X8 |
 | 8 | **Q12**: custodia de la llave raíz | El dueño, en una llave de hardware, con copia offline cifrada en dos lugares | **X3** (procedimiento) y la ceremonia de llaves de C1 |
+| 9 | **Q27 (nueva, DD-13): nombre del dominio y registrador**; compra y registro a nombre del dueño (acción **A0**) | Un dominio propio en un registrador con 2FA, bloqueo de transferencia, DNSSEC si se ofrece y renovación automática; el marcador `ferimenty.<dominio>` se sustituye al comprarlo | **X7** (DNS, TLS, correo), **W1** (sitio público, requisito de Stripe), **W3** y **X8** (el host fijo de la app), **X2** (activar Stripe: URL del sitio), Resend (dominio verificado) y la app (pinning de host). Sin dominio no se publican ni la app ni el sitio |
 
 ### Se pueden decidir después (con valor provisional)
 
@@ -55,6 +60,8 @@ Solo lo que el dueño debe decidir; el texto completo de cada pregunta está en 
 | **CA-6 y Q20**: planes web (precios y topes). **PENDIENTE (no bloqueante):** el dueño pidió ver las alternativas B y C de §6.8 (B: un solo plan web de pago más gratis 1 video/día; C: limitado con 6 videos/día literales a ≥ USD 5.99); se decidirá al abordar la versión web | A de §6.8 (dos planes con tope mensual): limitado USD 1.49 con 20 créditos al mes; ilimitado (Premium) con 40 | La Fase W |
 | **Q21**: umbral para rentar el VPS de IA | 25 pagantes sostenidos y 40 de 50 cupos (el equilibrio de la Fase W es 41-47, §6.5) | Rentar el VPS |
 | **Q22**: quién prueba la app en Windows y cuándo | El dueño, antes de anunciar soporte | Cerrar X6 (criterio f) |
+| **Q28 (nueva, DD-13)**: ¿cuándo firmar? El dueño decide; quiere poder cobrar antes de firmar | Firmar macOS al llegar a 12 pagantes sostenidos dos meses (equilibrio con Apple + Store, §6.5) o antes si hay un disparador (build manipulado de terceros, caída medible de instalaciones); Windows por Store u OV tras X6 («Firma: decisión pendiente») | C4b (RE-07/08), X6 (empaquetado), X3 (secretos de firma) |
+| **Q29 (nueva, DD-13)**: ¿inicio de sesión sin contraseña (passkeys/WebAuthn) en la web, además de contraseña + código por correo? | Sí, opcional y tras el MVP: resiste mejor la suplantación del dominio (§7.6) [PREVIO] | W3, X1 (tras el MVP) |
 | **Q10**: Turnstile o ALTCHA | Turnstile; X1 lo implementa detrás de un puerto | Abrir el registro |
 | **Q15**: tolerancia a la piratería y activación de F3 | Los disparadores de [19](19-antiingenieria-inversa-y-mcp.md) §10 | Tras F1 |
 | **Q16**: MCP por stdio por defecto y HTTP opcional con TLS | Sí (C4a lo asume mientras tanto) | Ofrecer HTTP |
@@ -68,26 +75,31 @@ Cerradas o absorbidas: Q2, Q5, Q6, Q7, Q9, Q13 y Q14 (en CA-7), Q23 (DD-10) y Q2
 
 ## Instrucciones para Codex
 
-**Qué leer, en este orden:** (0) este bloque, «Decisiones del dueño» (DD-1..DD-11), «Preguntas abiertas del dueño» y «Firma: decisión pendiente» (cerrada por DD-9); (1) este documento (18) completo; (2) [19](19-antiingenieria-inversa-y-mcp.md) (controles `LIC-xx`, `MCP-xx`, `RE-xx`; §9.13 de este plan los mapea); (3) [21](21-pagos-latam-usa-y-fiscal.md) (pagos, fiscal, firma); (4) [22](22-politica-reembolsos-y-piratería-análisis.md) (reembolsos, baja por piratería, aceptación); (5) [05](05-modelo-datos-mongodb.md) (§3.20-3.21 aceptaciones, §10) y [06](06-plan-de-seguridad.md); (6) los borradores de `docs/legal/` (términos, contrato y licencia, uso aceptable, privacidad y política de reembolsos). Contexto opcional: [10](10-almacenamiento-costos-y-proveedores.md) y [11](11-modo-local-y-mcp.md) §3 y §7.
+**Orden de lectura:** (0) este bloque, «Decisiones del dueño» (DD-1..DD-13; **DD-12 y DD-13 son las más recientes** y cambian los límites del premium y el diseño de cuenta y cobro), «Preguntas abiertas del dueño» y «Firma: decisión pendiente» (cerrada por DD-9 y enmendada por DD-13); (1) este documento (18): primero §4.4, §7.6, §10.9, §10.10 y §11 (vinculación y cobro por la web), luego el resto completo; (2) [19](19-antiingenieria-inversa-y-mcp.md) (controles `LIC-xx`, `MCP-xx`, `RE-xx`, `T-xx`, `P-xx`; **LIC-19..LIC-22 y MCP-26 son de DD-13**; §9.13 de este plan los mapea); (3) [21](21-pagos-latam-usa-y-fiscal.md) (pagos, fiscal, **§2.7: qué pide Stripe para aprobar el sitio**, firma y equilibrio con y sin firma); (4) [22](22-politica-reembolsos-y-piratería-análisis.md) (reembolsos, baja por piratería, aceptación); (5) [05](05-modelo-datos-mongodb.md) (§3.20-3.21 aceptaciones, §10) y [06](06-plan-de-seguridad.md); (6) los borradores de `docs/legal/`. Contexto opcional: [10](10-almacenamiento-costos-y-proveedores.md) y [11](11-modo-local-y-mcp.md) §3 y §7.
 
-**Qué te toca (X1..X6), qué puede empezar ya y qué espera:**
+**Qué te toca (X1..X8 y W3), qué puede empezar ya y qué espera.** Las tareas de Claude (C1..C7, W1) y la del dueño (A0) están en §12.2.
 
 | Tarea | Estado | Espera a |
 |---|---|---|
-| X1 Auth de Cloud | **Empieza ya** (registro premium, login, A2F, límites, hash de IP, registro de dispositivos; **alta de instalaciones anónimas** con tope por hash de IP y prueba de trabajo, DD-1; lista de registro anticipado, DD-6; CAPTCHA detrás de un puerto, valor provisional Turnstile) | Los endpoints de licencias, tickets, llaves y revocación esperan a **C1** y a **CA-3** (quién los escribe) |
-| X2 Stripe | **Espera** | **C1** (`suscripciones`, `derechos`, `eventos_pago`, `reembolsos`), **Q1** (pasarela, entidad y precios) **DD-9** (la apertura del cobro y Stripe en producción esperan la firma; se puede desarrollar en modo de prueba) y la política de reembolsos **aprobada por DD-11** como propuesta (reembolsos y avisos de §10.9, sujetos al abogado). PayPal queda como interfaz hasta aprobar los micropagos |
-| X3 Despliegue y operaciones | **Parcial ya** (VPS, Mongo, TLS, secretos, backups) | X1/X2 para alertas de fraude y de disputas; **Q12** para la custodia de la raíz; **DD-9** para los secretos de firma (se necesitan antes del primer cobro) |
-| X4 Legal y pantallas | **Legal ya**: los cinco borradores recibieron los cambios de los docs 18, 21 y 22 (2026-11-20); completar y ajustar. Los `[POR COMPLETAR]` de datos del titular esperan **Q1 y Q26**. **Pantallas** (precios, facturación, referidos y las siete casillas de §10.9) | **C1, C2 y C3** (contratos y motores); DD-11 (reembolsos aprobados como propuesta; el texto definitivo espera al abogado) y DD-10 (la privacidad menciona la máscara de integridad) |
-| X5 Revisión crítica | **Empieza ya** (alcance ampliado: también 21, 22, los borradores legales y las contradicciones CA-1, CA-3, CA-4 y CA-6, y la coherencia de DD-9..DD-11 con el resto) | Nada |
-| X6 Portabilidad Windows/Linux de la app local | **Empieza ya** (inventario, rutas, CI); la prueba real en Windows la hace el dueño (nunca se ha probado) | El motor de TTS alternativo espera [12](12-voces-incluidas.md); el empaquetado (punto 7) sigue **DD-9**: sin firma mientras sea gratis; MSIX/Store u OV y firma de macOS antes del primer cobro |
+| X1 Auth de Cloud | **Empieza ya** (registro premium y login **para la web** (W3), A2F, sesiones web, límites, hash de IP, registro de dispositivos; **alta de instalaciones anónimas** con tope por hash de IP y prueba de trabajo, DD-1; lista de registro anticipado, DD-6; CAPTCHA detrás de un puerto, valor provisional Turnstile). La app **no** tiene login propio (DD-13) | Los endpoints de licencias, tickets, llaves y revocación esperan a **C1** y a **CA-3** (quién los escribe); los de enlace de la app son **X8** |
+| X2 Stripe | **Espera** (se desarrolla en modo de prueba) | **C1** (`suscripciones`, `derechos`, `eventos_pago`, `reembolsos`, `intentos_pago`), **Q1** (pasarela, entidad y precios), la política de reembolsos aprobada por DD-11 (sujeta al abogado), **W1** publicado (Stripe revisa el sitio, doc 21 §2.7) y **A0**. **Ya no espera la firma (DD-13).** PayPal queda como interfaz hasta aprobar los micropagos |
+| X3 Despliegue y operaciones | **Parcial ya** (VPS, Mongo, secretos, backups) | X1/X2 para alertas de fraude y de disputas; **Q12** (custodia de la raíz); el TLS del dominio es de X7 |
+| X4 Legal y textos | **Legal ya**: los borradores recibieron los cambios de los docs 18, 21 y 22 (2026-11-20); completar con DD-13 (cuenta y pago en la web, vínculo de la app). `[POR COMPLETAR]` de datos del titular esperan **Q1 y Q26**. Las **pantallas** pasan a **W3** | C1 (contratos); DD-11 (texto definitivo espera al abogado) y DD-10 (privacidad menciona la máscara) |
+| X5 Revisión crítica | **Empieza ya** (alcance: docs 18, 19, 21, 22, borradores legales, CA-1, CA-3, CA-4 y CA-6, y la coherencia de **DD-9..DD-13**, en especial §7.6, §10.10 y la ausencia de cuotas en premium) | Nada |
+| X6 Portabilidad Windows/Linux | **Empieza ya** (inventario, rutas, CI); la prueba real en Windows la hace el dueño | El TTS alternativo espera [12](12-voces-incluidas.md); el empaquetado sin firma sigue **DD-13** (la firma es recomendación) |
+| **X7 Dominio, DNS, TLS y correo (nueva, DD-13)** | **Espera a A0**; puede preparar scripts y plantillas de DNS ya | **A0** (dominio comprado), X3 (host) |
+| **X8 Endpoints de enlace de la app (nueva, DD-13)** | **Empieza al congelar la parte de enlace de C1** (§7.6); puede montar el esqueleto ya con un host de desarrollo | C1 y X1 (cuentas y sesiones web) |
+| **W3 Cuenta y suscripción en el sitio (nueva, DD-13)** | **Maqueta ya**; integración tras X1 y X8, y Checkout tras X2 | X1, X8, X2, contratos C2/C3, A0 para publicar |
 
-**Qué espera a C1:** X2, las pantallas de X4, C4b, C5, C6 (si CA-3 = B) y, en X1, los dispositivos y los endpoints de licencia. **Pueden empezar ya:** C1 (en borrador; no se congela sin CA-1, CA-4 y Q24; CA-5 ya está resuelta por DD-10: `banderas_integridad` como máscara), C2, C3, C4a, X1 (auth, instalaciones, lista de registro), X3-infra, X4-legal, X5, X6 (inventario y CI) y la maqueta de W1.
+**Qué espera a C1:** X2, X8, la integración de W3, C4b, C5, C7, C6 (si CA-3 = B) y, en X1, los dispositivos y los endpoints de licencia. **Pueden empezar ya:** C1 (en borrador; no se congela sin CA-1, CA-4, Q24 y la parte de enlace), C2, C3, C4a, X1 (auth, instalaciones, lista de registro), X3-infra, X4-legal, X5, X6 (inventario y CI), las maquetas de W1 y W3, y **el dueño puede hacer A0** (lo que más desbloquea).
 
-**Cambios en otros documentos aún no hechos** (X5 los verifica y propone): [05](05-modelo-datos-mongodb.md) §10 y 06 PRX-05 («no se persiste IP», matizado por DD-5), 09 §14 y 13 (reembolso a menores, prioridad de menores sobre la escala de piratería), 10 (costos: Cloud VPS, Stripe, avisos de renovación) y 11 §3.
+**Preguntas que aún bloquean (consolidadas):** **Q27** dominio y registrador (nueva, bloquea X7, la publicación de W1/W3, X2 en producción y el host fijo de la app); **CA-1 y CA-4** (C1 no congela `FTK1`); **CA-3** (quién escribe los endpoints de licencias: X1 o C6); **Q1** (entidad fiscal, pasarela y precios); **Q24** (`huella_tarjeta_hmac`); **Q12** (custodia de la raíz). Pueden esperar: Q28 (firma), Q29 (passkeys), CA-6/Q20 (planes web), Q21, Q22, Q10, Q15-Q18, Q26.
 
-**Qué debes devolver:** una **revisión crítica de lo que se te pasó** (docs 18, 19, 21 y 22, los borradores legales, las `CA-n`, DD-1..DD-11, §7.5, §9.7bis, §10.9, los números de §6 y el reparto de §12) en un archivo nuevo, `docs/20-revision-codex-plan-suscripcion.md`, con hallazgos agrupados por severidad (**crítico, alto, medio, bajo, informativo**). Cada hallazgo lleva: ID (`H-n`), sección afectada, descripción con evidencia, riesgo, propuesta (aceptar, cambiar o preguntar al dueño) y, si aplica, la `CA-n`, `S#` o `Q#` relacionada. Cierra con una lista de preguntas nuevas para el dueño, sin repetir las de «Preguntas abiertas del dueño» ni las de §16.
+**Cambios en otros documentos aún no hechos** (X5 los verifica y propone): [05](05-modelo-datos-mongodb.md) §10 y 06 PRX-05 («no se persiste IP», matizado por DD-5) y las colecciones nuevas de §5.4, 09 §14 y 13 (reembolso a menores, prioridad de menores sobre la escala de piratería), 10 (costos: Cloud VPS, Stripe, dominio, avisos de renovación) y 11 §3 (la app deja de tener registro, login y pago: DD-13). Los borradores de `docs/legal/` deben decir que la cuenta y el pago son solo en la web.
 
-**Reglas:** no edites los docs 18, 19, 21, 22 ni 05 (propón los cambios en el 20); `docs/legal/` sí es del área de X4; no cambies las reglas del dueño (§3.1, §8.1); no implementes antes de que exista C1; escribe solo en las áreas que posees (§12.2).
+**Qué debes devolver:** una **revisión crítica de lo que se te pasó** (docs 18, 19, 21 y 22, los borradores legales, las `CA-n`, DD-1..DD-13, §7.5, §7.6, §9.7bis, §10.9, §10.10, los números de §6 y el reparto de §12) en un archivo nuevo, `docs/20-revision-codex-plan-suscripcion.md`, con hallazgos agrupados por severidad (**crítico, alto, medio, bajo, informativo**). Cada hallazgo lleva: ID (`H-n`), sección afectada, descripción con evidencia, riesgo, propuesta (aceptar, cambiar o preguntar al dueño) y, si aplica, la `CA-n`, `S#` o `Q#` relacionada. Cierra con una lista de preguntas nuevas para el dueño, sin repetir las de «Preguntas abiertas del dueño» ni las de §16.
+
+**Reglas:** no edites los docs 18, 19, 21, 22 ni 05 (propón los cambios en el 20); `docs/legal/` sí es del área de X4; no cambies las reglas del dueño (§3.1, §8.1); no implementes antes de que exista C1; escribe solo en las áreas que posees (§12.2); **la app nunca implementa formularios de pago, de contraseña ni URLs que no sean del dominio oficial (DD-13)**.
 
 ---
 
@@ -99,11 +111,11 @@ Contradicciones de fondo entre este plan y el doc 19 que **el dueño debe decidi
 |---|---|---|---|---|
 | CA-1 | Cuándo se acuña el ticket `video` y qué cuenta como video | **(vigente, este plan §7.1 Q-02, §11)** Un ticket `video` por proyecto (`proyecto_ref`), emitido al primer paso que necesita activos P1 (guion con prompts del autor, escenas o ensamblado). Cuenta una unidad al emitirse; se devuelve si vence sin activar. Re-ensamblar o exportar con el ticket vigente no cuenta | (doc 19 original §3.2) El ticket se acuña solo al llegar a `assemble_video` o al ensamblado de `run_all`, con reserva y cierre; las etapas previas no consumen cuota | **A.** El compilador de escenas necesita las llaves P1 antes del ensamblado, así que B obligaría a entregarlas sin ticket o a partir el paquete en dos; además B permite gastar LLM y escenas sin cuota |
 | ~~CA-2~~ | Generación sin conexión | **CERRADA por DD-2 (2026-11-19).** El premium genera sin conexión con un *lease* de licencia de hasta 35 días y una llave de lease sellada al dispositivo (§9.7bis) | Se descarta el lote de tickets prefirmados (6 premium / 2 gratis, 72 h) | Decidido: premium sin conexión por lease; gratis no genera sin red (opción B para gratis). El costo de una fuga cambia: R-1 se amplía (riesgo R19) |
-| CA-3 | Quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación (hueco de reparto) | Ampliar **X1 (Codex)**: +2 puntos (con los puntos de §12.1 tras DD-1, DD-6 y DD-7: Codex 29, Claude 25 ≈ 54/46) | Nueva tarea **C6 (Claude)**: +2 puntos (Claude 27, Codex 27 = 50/50) | **B (cambia por DD-1, DD-6 y DD-7).** X1 ya suma el alta de instalaciones y la lista de registro, y X6 (Codex, +5) desequilibra: la opción A dejaría 29/25. Con C6 el reparto queda 27/27. A sigue siendo válida si el dueño prefiere que Codex posea todo el servicio |
+| CA-3 | Quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación (hueco de reparto) | Ampliar **X1 (Codex)**: +2 puntos (con los puntos de §12.1 tras DD-13: Codex 37, Claude 34 ≈ 52/48) | Nueva tarea **C6 (Claude)**: +2 puntos (Claude 36, Codex 35 ≈ 51/49) | **B (cambia por DD-1, DD-6, DD-7 y DD-13).** X1 ya suma el alta de instalaciones y la lista de registro; X6, X7, X8 y W3 (Codex) desequilibran: la opción A dejaría Claude 34 / Codex 37. Con C6 el reparto queda 27/27. A sigue siendo válida si el dueño prefiere que Codex posea todo el servicio |
 | CA-4 | Caducidad del ticket | **(vigente, §7.4)** `emitido` expira a las 6 h sin activar; `activado`, a las 12 h sin cierre | (doc 19 original LIC-04) `exp` ≤ 15 min y reserva de 15 min sin recibo | **15 min para activar** (se activa al iniciar), y 12 h para cerrar (DD-2 elimina los tickets prefirmados de 72 h). Reduce la ventana de intercepción sin cortar videos largos |
 | ~~CA-5~~ | Telemetría de manipulación (nueva, DD-5/DD-8). **CERRADA por DD-10** | (doc 19 RE-17 y §9.11) Máscara de bits (`sig_invalid`, `pack_hash_mismatch`, `debugger_seen`, `dyld_env`, `clock_tamper`, `unsigned_build`) guardada en `dispositivos.banderas` | (lista de datos mínimos del dueño) Solo un **resultado binario de integridad** y `build_id` | **CERRADA por DD-10 (2026-11-20): se elige A (el dueño eligió la opción no recomendada por el agente).** Se persiste la máscara de bits (RE-17) con los límites de §10.8: sin rutas, nombres de archivo ni identificadores de hardware; bits fijos enumerados en el doc 19; retención corta; ligada a `install_id` o cuenta; sin contenido. Recomendación original (descartada): B, solo `integridad_ok` y `build_id` |
 | CA-6 | Planes web (nueva, DD-6) | El dueño pidió dos planes web: uno **limitado** (p. ej. 6 videos/día) y uno **ilimitado** con el tope de uso justo ya definido (40 créditos/mes, §6.6) | Diferenciar por tope mensual y prioridad, no por tope diario | **B, con números (§6.8):** ambos planes llevan **tope mensual de créditos**: limitado **20 créditos/mes** (los 6 videos/día solo como freno de ráfagas) a **USD 1.49/mes**; ilimitado = Premium, **40 créditos/mes**, USD 1.99/mes o 14.99/año. «6 videos/día» sin tope mensual son 180 créditos (peor caso ≈ USD 4.97), 4.5 veces el del ilimitado (≈ 1.10). Alternativas (un solo plan web; 6/día literal a ≥ USD 5.99) en §6.8. Decide el dueño (Q20); no bloquea trabajo hasta la Fase W |
-| ~~CA-7~~ | Firma de código antes de cobrar (nueva; DD-7 frente al [21](21-pagos-latam-usa-y-fiscal.md) §4.3). **CERRADA por DD-9** | (DD-7 y [19 §7.4](19-antiingenieria-inversa-y-mcp.md)) Lanzar, y según el 19 también cobrar, sin firma oficial; firmar al llegar a X pagantes (macOS 10; Windows 25 y X6) | ([21](21-pagos-latam-usa-y-fiscal.md) §0.5 y §4.3) Pagar Apple Developer (USD 99/año) y notarizar **antes del primer cobro**; Windows por Microsoft Store (MSIX) u OV | **CERRADA por DD-9 (2026-11-20): opción A en lo esencial** (sin firma solo mientras la app sea gratis; firmar antes del primer cobro). Opciones y análisis conservados en la sección siguiente |
+| ~~CA-7~~ | Firma de código antes de cobrar (nueva; DD-7 frente al [21](21-pagos-latam-usa-y-fiscal.md) §4.3). **CERRADA por DD-9** | (DD-7 y [19 §7.4](19-antiingenieria-inversa-y-mcp.md)) Lanzar, y según el 19 también cobrar, sin firma oficial; firmar al llegar a X pagantes (macOS 10; Windows 25 y X6) | ([21](21-pagos-latam-usa-y-fiscal.md) §0.5 y §4.3) Pagar Apple Developer (USD 99/año) y notarizar **antes del primer cobro**; Windows por Microsoft Store (MSIX) u OV | **CERRADA por DD-9 (2026-11-20): opción A en lo esencial** (sin firma solo mientras la app sea gratis; firmar antes del primer cobro). Opciones y análisis conservados en la sección siguiente. **Enmendada por DD-13 (2026-11-20): el cobro no pasa por la app, así que la firma deja de ser requisito de cobro; es recomendación y la decide el dueño (Q28).** |
 
 Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 dispositivos gratis (sustituido por DD-1: una instalación = un derecho), día de cuota por zona de la cuenta (sustituido por DD-3: UTC), nombres de campos (`tid`, `did`, `jti`, `sub`), `completar` en lugar de «recibo»; el detalle está en [19 §0.3](19-antiingenieria-inversa-y-mcp.md).
 
@@ -112,6 +124,9 @@ Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 disposi
 ## Firma: decisión pendiente
 
 > **CERRADA por DD-9 (2026-11-20): opción A.** Sin firma solo mientras la app sea gratis (DMG/instalador sin firma, instrucciones, SHA-256, minisign, canal oficial único); antes del primer cobro se paga Apple Developer (USD 99/año) y se firma y notariza macOS, y Windows va por Microsoft Store (MSIX) u OV. El control de firma/notarización es requisito previo al cobro; equilibrio de referencia: 12 pagantes (Apple + Store) y 19 con OV; la apertura de X2/Stripe en producción queda condicionada a la firma; RE-40..RE-45 siguen para el periodo gratis. Lo que sigue se conserva como análisis.
+>
+> **ENMENDADA por DD-13 (2026-11-20).** La cuenta y el cobro ocurren solo en el navegador (§7.6, §10.10): la app no cobra, así que Gatekeeper o SmartScreen ya no «rompen la compra». La firma deja de ser requisito técnico del cobro y pasa a **recomendación de confianza y anti-manipulación**; **el dueño decide cuándo firmar** y quiere poder cobrar antes. La opción que rige es una **C mejorada**: cobrar sin firma con RE-40..RE-45 más las medidas del final de esta sección; ver «Consecuencias de cobrar sin firma».
+
 **Qué se contradice.** (1) **DD-7 (2026-11-19):** lanzar con un DMG sin firmar con instrucciones (y en Windows, instalador o portable sin firma); la firma pasa a «riesgo aceptado temporalmente». El texto del dueño **no dice** si se cobra antes de firmar. (2) **[21](21-pagos-latam-usa-y-fiscal.md) §0.5 y §4.3:** Apple Developer (USD 99/año) y notarización **antes del primer cobro**, porque sin firma Gatekeeper «rompe la compra»; el costo en conversión y soporte «es alto y no está cuantificado». (3) **[19](19-antiingenieria-inversa-y-mcp.md) §7.4, RE-45 y QP-01:** dan por aceptado cobrar sin firma y firmar a los 10 pagantes sostenidos (macOS) o 25 más X6 (Windows). Nadie ha decidido entre ellas: **elige el dueño**.
 
 **Hechos para decidir** (de [21](21-pagos-latam-usa-y-fiscal.md) §4, con sus marcas): Apple Developer Program USD 99/año **[VERIFICADO developer.apple.com, 2026-11-19]**; persona física con **nombre legal exacto**, que aparece como firmante; la notarización va incluida **[ESTIMACIÓN]**. **Azure Artifact Signing no está disponible para una persona física en México** **[VERIFICADO learn.microsoft.com, 2026-11-10]**; rutas en Windows: Microsoft Store (MSIX, firma gratis, requiere probar la compatibilidad) o certificado OV (~USD 100-300/año), que además arranca sin reputación en SmartScreen. Sin firma, desde macOS Sequoia el usuario debe ir a Ajustes > Privacidad y seguridad > «Abrir de todos modos» (ya no hay Control-clic) **[secundarias]**.
@@ -124,6 +139,20 @@ Resueltas **sin** decisión del dueño (solo redacción): AES-256-GCM, 2 disposi
 
 Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo fijo (equilibrio), el riesgo de disputas y la confianza. **Análisis, no decisión:** el [21](21-pagos-latam-usa-y-fiscal.md) recomienda B para macOS (USD 99 son ≈ 6-7 pagantes de equilibrio frente a una fricción mayor sin cuantificar) y Windows por Store solo si X6 confirma la compatibilidad MSIX; si el dueño mantiene DD-7 a la letra, A es coherente con él y C exige avisar en la pantalla de pago.
 
+### Consecuencias de cobrar sin firma (DD-13)
+
+| Consecuencia | Qué pasa | Medida compensatoria |
+|---|---|---|
+| Advertencias de instalación (Gatekeeper en macOS, SmartScreen en Windows) | Persisten: más fricción al instalar y más soporte; el abandono no está medido | Instrucciones RE-43 con capturas, SHA-256 y firma minisign en el sitio oficial, página «Verificar mi descarga»; **aviso en la página de planes, antes de pagar: «la app aún no está firmada»**; medir la caída de instalaciones |
+| Builds manipulados de terceros | Un instalador troyanizado es indistinguible para el usuario; con cobro sube el incentivo a robar credenciales | La app **no pide contraseña ni datos de pago**: el único sitio de credenciales es el dominio oficial; canal único RE-40, HSTS, `build_id` en lista blanca y bandera `unsigned_build` (RE-44); passkeys (Q29) reducen el phishing |
+| Reembolsos y disputas por fallos de instalación | Posible aumento (opción C de la tabla de arriba) | Garantía de 7 días sin preguntas (§10.9); el pago ocurre en la web, no en la app; alerta de tasa de disputas (§10.7) |
+| Menos integridad verificada por el sistema (sin hardened runtime ni notarización) | P-04 y P-22 no se esperan en verde; la inyección `DYLD_*` es posible | RE-13 (hash contra manifiesto firmado con la clave propia) y RE-16; el valor sigue en el servidor (RE-09) |
+| Acceso al Keychain de una app sin firma estable | Puede haber más avisos de acceso en macOS [PREVIO, no verificado] | Probar en C4b y X6; documentar en la guía de instalación |
+
+**Qué cambia en la economía** (de [21](21-pagos-latam-usa-y-fiscal.md) §5 y §6.5): equilibrio de **6 pagantes sin firma ni contador**, **12** con Apple + Store, **19** con Apple + OV; con contador 29, 35 y 42. Cobrar antes de firmar permite empezar con el costo más bajo; firmar después sube el equilibrio a 12 o 19.
+
+**Criterio sugerido para firmar (lo decide el dueño, Q28)** [ESTIMACIÓN]: **macOS**, cuando ocurra cualquiera de: (1) 12 pagantes sostenidos dos meses (el equilibrio de Apple + Store); (2) aparece un build manipulado distribuido por terceros; (3) las advertencias hacen caer la instalación de forma medible; (4) un antivirus o un medio marca la app. **Windows**: por Store (MSIX) u OV tras X6 y con 25 pagantes o ante cualquiera de los disparadores anteriores (criterio de [19](19-antiingenieria-inversa-y-mcp.md) §7.4, restablecido como sugerencia).
+
 **Qué trabajo espera esta decisión:** C4b (RE-07, RE-08, RE-19 dentro o fuera del MVP), X6 punto 7 (empaquetado: portable o instalador sin firma, o MSIX), X3 (custodia de los secretos de firma, Q12), X4 (texto de instalación y de confianza), X2 (apertura del cobro) y los costos fijos de §6.3 y §6.5. **No la esperan:** C1, C2, C3, C4a, X1, X5, W1. Preguntas: (1) ¿A, B o C? (2) ¿Se publica el nombre legal de la persona física como firmante en Apple? (3) ¿Windows por Store, OV o sin firma hasta X6? **Q13 y Q14 quedan absorbidas por esta decisión (CA-7).**
 
 ---
@@ -133,11 +162,12 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 1. **Precio recomendado: Premium USD 1.99/mes o USD 14.99/año** (equivale a 1.25/mes, 37 % menos); **MXN 35/mes y MXN 269/año con tarjeta mexicana**, cobrado en MXN sin conversión ([21](21-pagos-latam-usa-y-fiscal.md) §3). Gratis: 4 videos al día, regeneración limitada, esfuerzo solo `low` y `medium`, **sin cuenta** (derecho anónimo por instalación, DD-1). [D]
 2. **El precio mensual de 1-2 USD es viable con pasarela directa, no con un MoR**: la tarifa fija pesa 15-20 % a USD 1.99 (§6.1). **Pasarela principal: Stripe México** (persona física con actividad empresarial, sin persona moral, [21](21-pagos-latam-usa-y-fiscal.md) §2.2), con **PayPal micropagos como segundo método a solicitar** (a USD 1.99 deja un neto de 1.73-1.84 frente a 1.64-1.70 de Stripe, §6.1b; PayPal la aprueba caso por caso y la aplica a todos los cobros de la cuenta). Con un «merchant of record» (MoR) como Paddle o Polar (5 % + USD 0.50) se pierde ~30 % del cobro mensual; Lemon Squeezy cierra el 2027-03-31. Los MoR solo salen a cuenta en el plan anual (~8 %).
 3. **Autoridad en el servidor**: nace un servicio externo **«Ferimenty Cloud»** (cuentas, A2F, suscripción, cuotas, referidos, licencias y tickets), en **un solo host pequeño** en la Fase A (el VPS de IA es un segundo host solo si la Fase W se justifica, DD-6), con **Mongo propio** (replica set de un nodo + backups cifrados). **Atlas M0 se descarta para producción** (sin backups estables, 512 MB, 100 ops/s, pausa a los 30 días sin conexiones; §5.2). El cliente (web o local) nunca decide cuotas: pide **tickets de un solo uso** firmados.
-4. **Infraestructura por fases**: Fase A (solo Cloud + app local, costo fijo ~USD 7/mes) y Fase B (añade el VPS de IA para la web, ~USD 53/mes). **Punto de equilibrio** (c = 1.32, §6.5): Fase A **12 pagantes** con Apple Developer y Microsoft Store, **19** con certificado OV en vez de Store, **42** si además se paga contador (~USD 30/mes, supuesto); **6 solo si no hay firma ni contador** (decisión CA-7, «Firma: decisión pendiente»). Fase W: **41** sin firma y **47** con Apple Developer. La Fase B se llama ahora **Fase W (web)** y se abre con el umbral de §6.8. [ESTIMACIÓN]
-5. **«Ilimitado» honesto**: sin tope en la app local (el cómputo lo pone el usuario); en la web, **40 créditos de servidor al mes** (≈ 40 videos `low`, 26 `medium` o 20 `high`) y se comunica como «uso creativo generoso» (§6.6).
+4. **Infraestructura por fases**: Fase A (solo Cloud + app local, costo fijo ~USD 7/mes) y Fase B (añade el VPS de IA para la web, ~USD 53/mes). **Punto de equilibrio** (c = 1.32, §6.5): Fase A **12 pagantes** con Apple Developer y Microsoft Store, **19** con certificado OV en vez de Store, **42** si además se paga contador (~USD 30/mes, supuesto); **6 sin firma ni contador** (la firma es opcional y la decide el dueño, DD-13). Fase W: **41** sin firma y **47** con Apple Developer. La Fase B se llama ahora **Fase W (web)** y se abre con el umbral de §6.8. [ESTIMACIÓN]
+5. **«Ilimitado» honesto [DD-12]**: el premium en la app local y por MCP **no tiene ningún tope** de videos, regeneraciones ni tickets (el cómputo lo pone el usuario y el costo marginal es ≈ 0); los topes existen **solo en la web (Fase W, cuando salga funcional)**: **40 créditos de servidor al mes** (≈ 40 videos `low`, 26 `medium` o 20 `high`), comunicados como «uso creativo generoso» (§6.6). El anti-abuso del premium local no usa cuotas: revocación, 3 dispositivos, licencias compartidas y lease.
 6. **Referidos**: reglas del dueño aplicadas literalmente, con antifraude (canje «elegible» solo si el invitado espera 24 h, completa ≥ 1 video por ticket y no es la misma instalación ni el mismo hash de IP; DD-1, DD-4) y topes (§8).
 7. **Protección local**: honestidad primero. Un binario local no es inviolable. Se mueve el valor al servidor: licencia Ed25519 vinculada a dispositivo, tickets de un solo uso, ledger en servidor y **activos internos (P1) cifrados cuyas llaves solo entrega el servidor al activar el ticket** (§9). El MCP se trata como superficie hostil (§9.8) y los controles del doc 19 se mapean en §9.13.
-8. **Reparto**: Claude C1-C5 (C4 = C4a + C4b), Codex X1-X6, más W1 (Claude) y C6 condicional, ~50/50 por esfuerzo (§12.1); empiezan ya C1 (fundacional), C2, C3, C4a, X1, X4-legal, X5, X6 y parte de X3 (§12).
+8. **Reparto**: Claude C1-C7 (C4 = C4a + C4b; C6 condicional) y W1; Codex X1-X8 y W3; el dueño A0 (dominio); 36 frente a 35 puntos (≈ 50/50, §12.1). Empiezan ya C1 (fundacional), C2, C3, C4a, X1, X4-legal, X5, X6, parte de X3, las maquetas de W1 y W3, y **A0 (el dueño compra el dominio)** (§12).
+9. **Cuenta y cobro solo por la web [DD-13]**: la app abre el navegador del sistema en el dominio oficial (`ferimenty.<dominio>`, aún sin comprar); el login se hace allí y la cuenta se vincula a la app y a su `install_id` con **Authorization Code + PKCE por loopback** y, de respaldo, **código de dispositivo** (§7.6); el pago es solo Stripe Checkout alojado y Customer Portal, y la app **consulta** el estado hasta que el webhook confirma (§10.10). La app nunca ve contraseña ni datos de pago. **La firma de código deja de ser requisito de cobro** (recomendación; decide el dueño).
 
 ---
 
@@ -151,6 +181,8 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 | Licencia | Documento firmado (Ed25519) que declara los derechos de un sujeto (instalación anónima o cuenta) en un dispositivo por un plazo corto (gratis 48 h; premium: *lease*, §9.7bis). Informativo: no es la autoridad final. |
 | `install_id` / derecho anónimo | Identificador aleatorio de una instalación (128 bits, almacén seguro del SO, sin huella de hardware) al que el servidor liga la licencia gratis, las cuotas y la aceptación de términos sin crear cuenta (§7.5). |
 | Lease | Licencia premium de larga vigencia: cubre el período de suscripción más una gracia corta, con tope de 35 días, y permite generar sin conexión (§9.7bis). |
+| Vínculo de la app | Relación cuenta ↔ `install_id`/dispositivo creada al iniciar sesión en la web (§7.6) y mantenida con un token de actualización rotatorio guardado en el almacén seguro. |
+| Dominio oficial | `ferimenty.<dominio>` (marcador; aún no existe): único sitio donde se escribe la contraseña y se paga, y único host que la app abre (§4.4). |
 | Ticket | Autorización firmada de **un solo uso** para un video (o una regeneración). Se emite antes de generar y descuenta el ledger. |
 | Ledger | Libro de uso append-only en servidor; la fuente de verdad de «cuántos videos ya generó». |
 | Código de referido | Cadena única por cuenta. Su tipo depende del estado del dueño al canjearlo: **premium-code (P)** o **free-code (F)**. |
@@ -172,7 +204,7 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 | D2 | Cloud en VPS pequeño separado del VPS de IA; Mongo propio con backups; Atlas M0 solo dev/staging | 5 |
 | D3 | **Stripe México** (Checkout + Billing + Customer Portal + webhooks; persona física con actividad empresarial) como pasarela principal; **PayPal con micropagos** como segundo método a solicitar; MoR descartado salvo decisión fiscal del dueño (Q1) | 6 |
 | D4 | Precios USD 1.99 mensual / 14.99 anual globales y MXN 35 / 269 con tarjeta mexicana; venta inicial solo en México y EE. UU. más los países que autorice el contador; impuestos: Stripe Tax en modo sin código (0.5 %) donde el dueño se registre | 6 |
-| D5 | Tope web premium: 40 créditos/mes; local sin tope | 6.6 |
+| D5 | Tope web premium: 40 créditos/mes, **solo en la web**; local sin tope (DD-12) | 6.6 |
 | D6 | Día de cuota en **UTC**, reloj del servidor (DD-3; sustituye la zona de la cuenta) | 7.2 |
 | D7 | Interpretación de «mismo tipo de código»: un P y un F en la vida (la estricta es un interruptor) | 8.2 |
 | D8 | Videos extra del free-code al **invitado**; el dueño recibe 1 pase de día | 8.3 |
@@ -183,11 +215,15 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 | D13 | Un único `EntitlementGate` en `ferimenty-app`; MCP con 24 herramientas clasificadas, ámbitos (también en stdio) y confirmación fuera de banda para acciones destructivas | 9.8 |
 | D14 | Respuestas de Cloud firmadas, tiempo del servidor, revocación con `rev_epoch` y `min_version` | 9.3, 9.11 |
 | D15 | Telemetría mínima de manipulación (banderas RE-17) dentro de las peticiones de ticket y licencia (requiere Q9) | 9.11 |
-| D16 | Build y release endurecidos; **firma oficial diferida: riesgo aceptado temporalmente** con medidas compensatorias (DD-7) | 9.12 |
+| D16 | Build y release endurecidos; **firma oficial diferida: riesgo aceptado temporalmente** con medidas compensatorias (DD-7); **recomendación, no requisito de cobro (DD-13)** | 9.12 |
 | D17 | Derecho anónimo por instalación (`install_id`) con riesgo de reinstalación aceptado | 7.5 |
 | D18 | Lease premium de 35 días, gracia de 3 días, banner a 4 días | 9.7bis |
 | D19 | Fase A en un solo host; Fase W (web) con lista de registro, cupo de 50 y 10 usuarios activos | 6.8 |
 | D20 | Dos proveedores de pago posibles (Stripe y PayPal) en el mismo motor de derechos, con idempotencia por proveedor; una suscripción activa por cuenta | 5.4, 10.4 |
+| D21 | **[DD-12]** Premium local y MCP sin topes de uso; los créditos mensuales existen solo en la web (Fase W) | 3.1, 6.6, 7.1 |
+| D22 | **[DD-13]** Cuenta y cobro solo por la web: la app nunca procesa pagos ni pide contraseña; solo abre el dominio oficial | 4.4, 10.10 |
+| D23 | **[DD-13]** Vinculación app-cuenta con Authorization Code + PKCE por loopback (RFC 8252) y respaldo de código de dispositivo (RFC 8628) | 7.6 |
+| D24 | **[DD-13]** La firma de código es recomendación; el dueño decide cuándo (enmienda DD-9) | Firma, 9.12 |
 
 ---
 
@@ -198,11 +234,11 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 | | **Gratis** | **Premium** |
 |---|---|---|
 | Precio | 0 | USD 1.99/mes o USD 14.99/año; MXN 35/269 con tarjeta mexicana [D] |
-| Cuenta | **No**: derecho anónimo por instalación (§7.5) [DD-1] | **Sí**: correo + usuario, y Stripe |
-| Videos | Máximo **4 al día** (día de cuota, §7.2) | Uso libre e «ilimitado» (local sin tope; web con uso justo, §6.6) |
-| Regeneración de escenas | Limitada: **6 por video y 20 por día** [D, S10] | Libre (tope técnico anti-bucle: 100 por video) |
+| Cuenta | **No**: derecho anónimo por instalación (§7.5) [DD-1] | **Sí**: correo + usuario, creada y gestionada **solo en la web** del dominio oficial; la app se vincula iniciando sesión en el navegador (§7.6) [DD-13] |
+| Videos | Máximo **4 al día** (día de cuota, §7.2) | **Sin tope** en local y por MCP [DD-12]; en la web, créditos mensuales de uso justo cuando exista la Fase W (§6.6) |
+| Regeneración de escenas | Limitada: **6 por video y 20 por día** [D, S10] | **Libre, sin tope** [DD-12] (el hardware del usuario es el límite) |
 | Esfuerzo del guion (GUION-ESFUERZO) | Solo `low` y `medium` | `low`, `medium` y `high` |
-| Control por IA | MCP con cualquier LLM o IA local, bajo los mismos límites | Igual, sin límites de negocio |
+| Control por IA | MCP con cualquier LLM o IA local, bajo los mismos límites | Igual, **sin topes de uso** [DD-12]; solo autenticación y anti-abuso |
 | Nube (IA integrada en el VPS, Fase W, §6.8) | 1 video/día con prioridad baja [D, S11] | 40 créditos/mes, prioridad normal |
 | Referidos | Sí (free-code) | Sí (premium-code) |
 
@@ -210,7 +246,7 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 
 - Titular: «Crea sin contar videos. Por menos de lo que cuesta un café al mes.»
 - Gratis: «Empieza ya: 4 videos al día, sin tarjeta y sin cuenta.»
-- Premium: «Videos sin límite diario en tu equipo, esfuerzo `high` (guiones a fondo) y regeneración libre. USD 1.99 al mes; o USD 14.99 al año (ahorras 37 %). Cancela cuando quieras en un clic y, si es tu primer cobro, tienes 7 días de garantía sin preguntas.»
+- Premium: «Videos sin límite diario en tu equipo, esfuerzo `high` (guiones a fondo) y regeneración libre. USD 1.99 al mes; o USD 14.99 al año (ahorras 37 %). Cancela cuando quieras en un clic desde tu cuenta en la web y, si es tu primer cobro, tienes 7 días de garantía sin preguntas.»
 - Tope web (no suena a límite): «En la nube tienes 40 créditos al mes, suficientes para un video casi cada día. En tu app local, sin tope.»
 - Referidos: «Invita y gana: tus amigos reciben 3 días premium y tú ganas hasta 40 % en tu próximo mes.»
 - Mensaje al llegar al límite gratis (front y MCP): «Hoy usaste tus 4 videos. Se renuevan a las 00:00 UTC (la app muestra esa hora en tu zona). Con Premium sigues sin esperar.» Nunca amenazante ni con cuenta regresiva engañosa.
@@ -227,10 +263,12 @@ flowchart LR
     APP["App local Ferimenty"]
     MCP["Servidor MCP local"]
     LLM["LLM externo (Claude, otro, local)"]
-    FRONT["Front web"]
+    FRONT["Front web (Fase W)"]
+    NAV["Navegador del sistema"]
   end
   subgraph cloud["Ferimenty Cloud (autoridad, host unico en Fase A)"]
-    API["API HTTPS: auth, derechos, tickets, referidos"]
+    SITIO["Sitio oficial ferimenty.dominio: landing, acceso, cuenta, suscripcion"]
+    API["API HTTPS: auth, enlace de la app, derechos, tickets, referidos"]
     DB[("Mongo propio")]
     SIGN["Firma Ed25519 + llaves de activos"]
   end
@@ -243,6 +281,10 @@ flowchart LR
   LLM -->|"herramientas MCP"| MCP
   MCP --> APP
   APP -->|"TLS, firma de dispositivo"| API
+  APP -->|"abre solo el dominio oficial"| NAV
+  NAV -->|"login, cuenta y pago"| SITIO
+  SITIO --> API
+  NAV -->|"Checkout alojado"| STRIPE
   FRONT -->|"TLS, sesion"| API
   FRONT --> BACK
   BACK -->|"mTLS: pide ticket"| API
@@ -265,13 +307,25 @@ flowchart LR
 
 | Documento | Cambio |
 |---|---|
-| 11 §3, §12 | «Local sin cuentas, sin cuotas de negocio» pasa a **local con instalación registrada (anónima, `install_id`) y tickets**; la cuenta solo es obligatoria para premium (D12, DD-1). Sin instalación registrada o sin licencia vigente no se genera (sí se puede abrir y editar proyectos existentes). La declaración 18+ y el texto de consentimiento del primer arranque (11 §3) se registran contra `install_id` (§7.5). |
+| 11 §3, §12 | «Local sin cuentas, sin cuotas de negocio» pasa a **local con instalación registrada (anónima, `install_id`) y tickets**; la cuenta solo es obligatoria para premium (D12, DD-1). Sin instalación registrada o sin licencia vigente no se genera (sí se puede abrir y editar proyectos existentes). La declaración 18+ y el texto de consentimiento del primer arranque (11 §3) se registran contra `install_id` (§7.5). **[DD-13]** La app deja de tener registro, login y pago: la cuenta se crea y se inicia sesión solo en la web (§7.6). |
 | 04 / 05 | «Todo en UN solo VPS» se mantiene en la **Fase A** (un solo host «Ferimenty Cloud»: identidad, derechos, tickets, referidos, lista de registro) y pasa a **dos hosts** (Cloud y VPS de IA: proyectos, trabajos) solo si la Fase W se justifica (DD-6, §6.8). `usuarios`, `credenciales`, `sesiones`, `tokens_verificacion`, `cuotas_uso` y `uso_eventos` se alojan en la BD de Cloud; `proyectos` y demás referencian `usuario_id`. Alternativa de un solo host: §5.3. |
 | 05 §10 y 06 PRX-05 | «No se persiste IP»: se matiza con D9, **aprobado por el dueño (DD-5)**: IP con hash y sal rotativa, TTL corto (§10.1). Política de privacidad: **aplicado en el borrador** ([`legal/politica-de-privacidad.md`](legal/politica-de-privacidad.md)); el ajuste de 05 §10 y de 06 PRX-05 sigue pendiente. |
 | 05 §3.20-3.21 y §3.1 | `aceptaciones` hoy se indexa por `usuario_id`: añadir `sujeto_tipo` (`usuario`/`instalacion`) y `sujeto_id` (el `install_id` opaco) manteniendo la cadena de hashes y sin IP; nuevas acciones `instalacion` (primer arranque), `pago` y `aviso_renovacion_enviado`; nuevos documentos `reembolsos_bajas`, `renovacion_automatica` y `ejecucion_inmediata` con `obligatorio_en = pago`; el borrado por cuenta no cubre instalaciones: ver §7.5 (borrar instalación) y §10.9. Cambio requerido (X4/C1). |
 | 09 / 13 | Pagos: edad contractual (MVP 18+, ya decidido), consumidor, devoluciones (X4; política en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y análisis en [22](22-politica-reembolsos-y-piratería-análisis.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md)). Menores: reembolso de lo no consumido a quien pagó, y no entran en la escala de piratería (§10.9). |
 | 10 | Costos: añadir Cloud VPS, Stripe y el modelo de §6. |
+| 06 AUT-xx, ADM-xx | **[DD-13]** Los controles de login (contraseña, A2F, límites, anti-enumeración) se aplican en el **sitio web** (X1, W3); la app no implementa login ni los muestra. |
+| Front de la app (`front/`, doc 07) | **[DD-13]** Sin pantallas de registro, login ni pago; solo botones «Iniciar sesión» y «Suscribirme o administrar» que abren la web, y los estados de «esperando navegador» y «esperando confirmación» (§7.6, §10.10; C5). |
 | 11 §6.3, §7, LOC-07, LOC-11 | El token HTTP del MCP pasa a ámbitos y caducidad, TLS siempre y confirmación fuera de banda (MCP-02, MCP-03, MCP-09 del doc 19). `delete_project` hoy borra sin confirmar: corrección prioritaria (C4a). |
+
+### 4.4 Cuenta y cobro solo por la web [DD-13]
+
+1. La app **nunca** procesa pagos, nunca muestra formularios de pago (tarjeta o PayPal) y **nunca pide contraseña, código A2F ni datos de tarjeta**. Todo eso ocurre en el sitio oficial, en el navegador del sistema.
+2. **Dominio oficial:** `ferimenty.<dominio>` para el sitio y `api.ferimenty.<dominio>` para la API (marcadores). **El dominio aún no existe**: comprarlo y registrarlo es acción previa del dueño (**A0**) y la configuración de DNS, TLS y correo es la tarea **X7** de Codex. Hasta entonces el diseño usa el marcador y los builds de desarrollo apuntan a un host local.
+3. **Host fijo en la app (LIC-21):** la app lleva compilada la lista cerrada de hosts oficiales (el sitio y la API) y solo abre `https://` más el host exacto y una ruta de una lista fija; nunca una URL recibida de terceros, del MCP, del LLM, de una respuesta de Cloud ni del portapapeles. Es una lista blanca de **host**, no un pinning del certificado (LIC-06 lo desaconseja por frágil).
+4. **Stripe Checkout alojado** (dominio de Stripe) y **Customer Portal**: el pago y la gestión de la suscripción se hacen allí; ningún dato de pago pasa por la app ni por el servidor de Ferimenty (el alcance de PCI queda en el mínimo [PREVIO, no verificado aquí]). Si se activa PayPal, el patrón es el mismo.
+5. **La app consulta, no decide:** tras el pago solo pregunta al servidor por el estado (§10.10); la autoridad es el webhook (§10.4).
+6. **Qué se guarda en el equipo** (almacén seguro del SO): `install_id`, claves de dispositivo, **token de actualización de la app** y licencia firmada. Nunca contraseña, código A2F, cookies de la web ni datos de pago (§7.6, §10.8).
+7. **Firma de la app:** al no pasar el cobro por la app, la firma es recomendación y no condiciona el cobro (sección «Firma»).
 
 ---
 
@@ -317,7 +371,7 @@ Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estricto
 | `ledger_uso` | Libro append-only: `tipo` (`ticket_emitido`, `ticket_completado`, `ticket_anulado`, `regen`, `bono`, `ajuste`), `ticket_id`, `idem`, `instante`, `dia_utc`, `modo`, `esfuerzo`, `creditos` | único `{usuario_id, idem}`; `{usuario_id, instante}` | TTL 400 días |
 | `tickets` | `ticket_id` (= `tid` de `FTK1`), `usuario_id` (= `sub`), `dispositivo_id` (= `did`), `tipo` (`video`/`regen`), `padre_ticket_id?` (de `regen`), `proyecto_ref`, `esfuerzo`, `modo`, `build_id`, `estado` (§7.4), `emitido_en`, `expira_en`, `llave_entregada_en`, `huella_ensamblado?`, `completado_en?` | único `{ticket_id}`; `{usuario_id, estado}` | TTL 35 días tras cierre |
 | `dispositivos` | `dispositivo_id`, `usuario_id`, `clave_publica` (Ed25519, firma de peticiones), `clave_cifrado` (X25519, sellado de llaves), `creado_en`, `ultimo_uso_dia`, `build_id`, `banderas` (máscara RE-17), `revocado` | `{usuario_id}`; único `{clave_publica_hash}` | cuenta; premium: máx. 3 activos (S9); el gratis anónimo es 1 instalación = 1 dispositivo (DD-1) |
-| `instalaciones` | **[DD-1]** Derecho anónimo: `install_id` (= `sub` con `sujeto_tipo = instalacion`), `clave_publica_hash`, `creado_en`, `ultimo_uso_dia`, `build_id`, `banderas_integridad` (máscara de bits, DD-10; `integridad_ok` derivado), `aceptacion_id`, `cuenta_id?` (si se vincula a una cuenta premium), `estado` (`activa`/`eliminada`/`revocada`) | único `{install_id}`; único `{clave_publica_hash}` | borrado tras 13 meses sin uso [D, propuesta] |
+| `instalaciones` | **[DD-1]** Derecho anónimo: `install_id` (= `sub` con `sujeto_tipo = instalacion`), `clave_publica_hash`, `creado_en`, `ultimo_uso_dia`, `build_id`, `banderas_integridad` (máscara de bits, DD-10; `integridad_ok` derivado), `aceptacion_id`, `cuenta_id?` (si se vincula a una cuenta premium **por el inicio de sesión web de §7.6, DD-13**), `estado` (`activa`/`eliminada`/`revocada`) | único `{install_id}`; único `{clave_publica_hash}` | borrado tras 13 meses sin uso [D, propuesta] |
 | `lista_registro` | **[DD-6]** Lista de registro anticipado: `correo`, `estado` (`pendiente`/`confirmado`/`baja`), `token_confirmacion_hash`, `consentimiento` `{texto_version, sha256, en}`, `creado_en`, `confirmado_en`; sin otros datos | único `{correo}`; `{estado}` | pendiente: TTL 48 h; el resto, §10.8 |
 | `licencias` | Registro de `FRL1` emitidas: `jti`, `sujeto_id`, `dispositivo_id`, `kid`, `iat`, `exp`, `tipo` (`corto`/`lease`), `rev_epoch`, `revocada` | único `{jti}`; `{usuario_id, dispositivo_id}` | TTL 60 días tras `exp` |
 | `revocaciones` | Lista firmada de revocación: `rev_epoch`, `tipo` (`jti`/`did`/`kid`/`build`), `valor`, `motivo`, `creado_en` | `{rev_epoch}` | permanente |
@@ -328,11 +382,15 @@ Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estricto
 | `senales_tmp` | Contadores efímeros por hash de IP (§10.1), incluidas las nuevas instalaciones por día (§7.5) | único `{clave}` | **TTL 24 h (login) / 7 d (referidos)** |
 | `llaves_servicio` | Registro de `kid` públicos de firma (licencias y tickets), llave de **actualizaciones** (distinta), fechas de rotación, llaves de bundles (cifradas) | único `{kid}` | permanente |
 | `bundles_activos` | Metadatos de bundles cifrados: versión, hash, `esfuerzo_min` (P1: `low`; P1-premium: `high`), `kid_llave` | único `{version}` | permanente |
+| `autorizaciones_app` | **[DD-13, §7.6]** Solicitud de vinculación (registrada antes de abrir el navegador): `req_id_hash`, `install_id`, `clave_publica_hash`, `code_challenge` (S256), `state_hash`, `puerto_loopback`, `estado` (`pendiente`/`aprobada`/`canjeada`/`expirada`/`rechazada`), `cuenta_id?` (al aprobar), `code_hash?` (código de un solo uso), `creado_en`, `expira_en` | único `{req_id_hash}`; único `{code_hash}` | TTL: solicitud 10 min; código 60 s tras emitirse [D] |
+| `codigos_dispositivo` | **[DD-13, §7.6]** Respaldo RFC 8628: `device_code_hash`, `user_code_hash` (8 caracteres), `install_id`, `clave_publica_hash`, `estado`, `intentos`, `intervalo_s`, `cuenta_id?`, `creado_en`, `expira_en` | único `{device_code_hash}`; único `{user_code_hash}` entre pendientes | TTL 10 min [D] |
+| `vinculos_app` | **[DD-13, §7.6]** Vínculo cuenta ↔ instalación/dispositivo: `vinculo_id`, `cuenta_id`, `install_id`, `dispositivo_id`, `refresh_hash` (token de actualización opaco y rotatorio; solo el hash), `familia_id`, `rotado_en`, `ultimo_uso_dia`, `estado` (`activo`/`revocado`/`reuso_detectado`), `creado_en`, `expira_en` | único `{refresh_hash}`; `{cuenta_id, estado}` | 60 días sin uso y 180 absolutos [D]; revocado: 30 d |
+| `intentos_pago` | **[DD-13, §10.10]** Intento de suscripción iniciado desde la app: `intento_id`, `cuenta_id`, `vinculo_id`, `plan`, `checkout_session_id`, `estado` (`creado`/`en_navegador`/`pagado_pendiente_webhook`/`confirmado`/`cancelado`/`expirado`/`fallido`), `creado_en`, `expira_en` | único `{intento_id}`; `{cuenta_id, estado}` | TTL 24 h tras cerrarse |
 | `reembolsos` | **[doc 22, §10.9]** `usuario_id`, `pago_ref`, `tipo` (`garantia_7d`, `discrecional_anual`, `legal`, `falla`, `menor`), `monto_minor`, `moneda`, `penalizacion_pct` (0 salvo `discrecional_anual`), `pais_facturacion` (código de país, nunca IP), `huella_tarjeta_hmac`, `install_id?`, `motivo_codigo`, `decidido_por`, `creado_en` | `{usuario_id, creado_en}`; `{huella_tarjeta_hmac, tipo}` (un reembolso de garantía por método de pago) | plazo fiscal y contable [POR COMPLETAR: contador, [J]] |
 | `bajas` | **[doc 22, §10.9]** Escala de piratería: `sujeto_tipo`, `sujeto_id`, `nivel` (0-3), `conductas[]` (códigos a-h de la política), `senales[]` (código y clase: `uso`, `integridad`, `referidos`, `pago`), `estado` (`aviso`/`suspendida`/`baja`/`apelada`/`revertida`), `revisor`, `aviso_en`, `corregir_hasta`, `apelacion_hasta`, `apelacion_resultado`, `creado_en` | `{sujeto_id, estado}` | 24 meses tras la baja, o antes si la apelación prospera [D, [J]] |
 | `lista_antifraude` | **[doc 22, §10.9]** `hmac_correo?`, `hmac_install_id?`, `hmac_huella_pago?`, `motivo_codigo`, `creado_en`, `expira_en`; sin IP | único por cada HMAC presente; TTL 0 sobre `expira_en` | **24 meses** [D, [J]] |
 
-Validación: `$jsonSchema` por colección con enumeraciones cerradas de estado; el dominio Rust valida de nuevo. Los contadores se actualizan con `findOneAndUpdate` condicional y `$inc` (05 §6.3, sin transacción): p. ej. `cuotas_dia` solo incrementa `videos` si `videos < tope_efectivo`. Las operaciones multi-documento (canje que crea recompensas y actualiza el ciclo) usan transacción en el replica set.
+**[DD-12]** `cuotas_dia` y el tope efectivo solo rigen para el plan gratis y para los créditos de la web (Fase W); para el premium local el ledger registra eventos (`ticket_emitido`, `ticket_completado`) con fines de telemetría y detección de compartición, **sin contador que limite**. Validación: `$jsonSchema` por colección con enumeraciones cerradas de estado; el dominio Rust valida de nuevo. Los contadores se actualizan con `findOneAndUpdate` condicional y `$inc` (05 §6.3, sin transacción): p. ej. `cuotas_dia` solo incrementa `videos` si `videos < tope_efectivo`. Las operaciones multi-documento (canje que crea recompensas y actualiza el ciclo) usan transacción en el replica set.
 
 ---
 
@@ -408,12 +466,13 @@ Conclusión [D]: **Stripe México como principal, con PayPal micropagos como seg
 | Cloud VPS pequeño | ~EUR 5 | ~EUR 5 | [ESTIMACIÓN]; 10 §1.1 no lista planes pequeños, verificar al comprar |
 | VPS de IA (CX53 o similar) | 0 | ~EUR 30-41 (ref. 40 EUR todo incluido) | 10 §3.1, fuente secundaria 2026-11-17 |
 | Backup externo | incluido en la referencia de 10 | ~EUR 3.2 (ya dentro de los 40) | 10 §3.1 |
-| Dominio | ~EUR 1.25 | ~EUR 1.25 | [ESTIMACIÓN] (10) |
+| Dominio oficial (`ferimenty.<dominio>`; **aún no comprado**, acción A0) | ~EUR 1.25 | ~EUR 1.25 | [ESTIMACIÓN] (10); el precio real depende del nombre y del registrador (Q27) |
+| Sitio web oficial (landing, cuenta, suscripción) | 0 adicional (se sirve desde el host de Cloud) | 0 adicional | [ESTIMACIÓN] |
 | Correo | 0 | 0 | Resend gratis: **100 correos/día y 3000/mes** [VERIFICADO resend.com/pricing, 2026-11-19]; con A2F en cada login el límite diario se cruza con ~50 inicios de sesión/día: respaldo de 10 §4.5 o Pro (USD 20/mes, 50 000) |
 | CAPTCHA | 0 | 0 | Turnstile Free: gratis, 20 widgets, sin tope de verificaciones indicado [VERIFICADO developers.cloudflare.com/turnstile/plans, 2026-11-19] |
 | Stripe: cuota fija mensual | 0 (pago por uso; sin Radar de plan) | 0 | [VERIFICADO] |
 | **Total base** (EUR 1 = USD 1.15) | **≈ USD 7.2/mes** | **≈ USD 53.2/mes** | [ESTIMACIÓN] |
-| Apple Developer Program (**DD-9: antes del primer cobro**; no se paga mientras la app sea gratis) | 8.25 (USD 99/año) | 8.25 | [VERIFICADO developer.apple.com, 2026-11-19; [21](21-pagos-latam-usa-y-fiscal.md) §4.1] |
+| Apple Developer Program (**recomendado, no requisito de cobro: DD-13 enmienda DD-9**; lo decide el dueño, Q28) | 8.25 (USD 99/año) | 8.25 | [VERIFICADO developer.apple.com, 2026-11-19; [21](21-pagos-latam-usa-y-fiscal.md) §4.1] |
 | Windows: Microsoft Store (MSIX) o certificado OV | Store 0; OV ~9.58 (~USD 115/año con Certum, secundaria; 100-300 según proveedor) | igual | [21](21-pagos-latam-usa-y-fiscal.md) §4.1; el OV solo si hay ventas directas de `.exe` |
 | Contador (**opcional**, supuesto sin base) | ~30 (MXN 540) | ~30 | [ESTIMACIÓN] [21](21-pagos-latam-usa-y-fiscal.md) §5; se paga aunque solo se use PayPal |
 | **Total con firma y contador** | 7.2 + 8.25 = **15.45** (Apple + Store); **25.03** (Apple + OV); **55.03** (+ contador) | 53.2 + 8.25 = **61.45**; con contador **91.45** | [ESTIMACIÓN] |
@@ -422,15 +481,17 @@ Conclusión [D]: **Stripe México como principal, con PayPal micropagos como seg
 
 | Modo | Cómputo | Costo marginal | Nota |
 |---|---|---|---|
-| App local + MCP | El equipo del usuario | **≈ 0** (solo ~decenas de peticiones al día a Cloud) | Premium «ilimitado» es gratis de servir |
+| App local + MCP | El equipo del usuario | **≈ 0** (solo ~decenas de peticiones al día a Cloud) | **[DD-12]** Premium «ilimitado» es gratis de servir: no hay cómputo de servidor que topar, y más videos no cuestan más |
 | Web (Fase B) | VPS de IA | `F / videos_mes` ≈ EUR 0.02-0.03 por video (10 §3.2, [ESTIMACIÓN] con 3-6 videos/hora de 03 y 50 % de utilización, 1400-2100 videos/mes por VPS) | Un video de 60 s ocupa ~10-20 min de servidor (60/6 a 60/3) |
 | Web, esfuerzo | `low` 1, `medium` 1.5, `high` 2 créditos (S12) | | Estimado de 14-17 min de LLM por escenas más 1.8 / 8 / 16.5 min de guion en Mac M1 (GUION-ESFUERZO, 15: N10 tardó 2508 s) |
 
+**[DD-12] Consecuencia económica.** El costo marginal de un premium en local es ≈ 0 sin importar cuántos videos o regeneraciones haga (solo peticiones ligeras de licencia y ticket, y correo): **no existe el caso del «usuario intensivo que pierde dinero» en local**. Por eso el equilibrio de la Fase A depende solo de **costos fijos (§6.3), comisiones de la pasarela, reembolsos y disputas**, no del uso. El riesgo económico del uso intensivo queda limitado a la web (Fase W, §6.6). Sin cuotas, el abuso del premium local (reventa o cuentas compartidas) se frena con revocación, límite de dispositivos y lease (§9.10), no con topes.
+
 ### 6.5 Neto por pagante y punto de equilibrio
 
-Neto mensual por pagante con la **cuenta mexicana** ([21](21-pagos-latam-usa-y-fiscal.md) §5; mezcla de tarjetas 25 % México / 50 % EE. UU. / 25 % otros LATAM, 70 % mensual con netos 1.70 y 1.64, 30 % anual con 14.05 y 13.61): **1.50** (el cálculo anterior usaba cuenta de EE. UU. con tarjeta internacional: 1.45); menos reembolsos y disputas (≈ 0.10) y variable (correo, uso web medio ≈ 0.08): **c ≈ USD 1.32 por pagante-mes** (antes 1.27) [ESTIMACIÓN]. Con la política de reembolsos de 7 días ([22](22-politica-reembolsos-y-piratería-análisis.md) §5.3, 8 % de descontentos en la primera semana: hipótesis sin datos) el reembolso medio cuesta ≈ 0.13 por pagante nuevo, del orden del 0.10 supuesto. **El plan anual da flujo de caja y menos disputas, no margen por pagante** (por mes rinde ≈ 1.13-1.17 frente a 1.64-1.70 del mensual: con 50 % anual c baja a ≈ 1.22). Si PayPal micropagos se aprueba y se desvía la mitad de los pagantes, c sube ~0.05-0.07.
+Neto mensual por pagante con la **cuenta mexicana** ([21](21-pagos-latam-usa-y-fiscal.md) §5; mezcla de tarjetas 25 % México / 50 % EE. UU. / 25 % otros LATAM, 70 % mensual con netos 1.70 y 1.64, 30 % anual con 14.05 y 13.61): **1.50** (el cálculo anterior usaba cuenta de EE. UU. con tarjeta internacional: 1.45); menos reembolsos y disputas (≈ 0.10) y variable (correo, uso web medio ≈ 0.08): **c ≈ USD 1.32 por pagante-mes** (antes 1.27) [ESTIMACIÓN]. **[DD-12]** En la Fase A el componente de uso web es ≈ 0 (el premium local no cuesta nada por video); se conserva 1.32 como valor prudente sin inventar una cifra menor. Con la política de reembolsos de 7 días ([22](22-politica-reembolsos-y-piratería-análisis.md) §5.3, 8 % de descontentos en la primera semana: hipótesis sin datos) el reembolso medio cuesta ≈ 0.13 por pagante nuevo, del orden del 0.10 supuesto. **El plan anual da flujo de caja y menos disputas, no margen por pagante** (por mes rinde ≈ 1.13-1.17 frente a 1.64-1.70 del mensual: con 50 % anual c baja a ≈ 1.22). Si PayPal micropagos se aprueba y se desvía la mitad de los pagantes, c sube ~0.05-0.07.
 
-`Equilibrio N* = ceil(F / c)`, con los costos de §6.3 (el contador es opcional y la firma está en decisión, CA-7):
+`Equilibrio N* = ceil(F / c)`, con los costos de §6.3 (el contador y la firma son opcionales: DD-13 deja la firma como recomendación del dueño):
 
 | Escenario de costos fijos | F (USD/mes) | Equilibrio Fase A |
 |---|---|---|
@@ -441,11 +502,11 @@ Neto mensual por pagante con la **cuenta mexicana** ([21](21-pagos-latam-usa-y-f
 | + Apple + Store + contador | 45.45 | **35** |
 | + Apple + OV + contador | 55.03 | **42** |
 
-Fase W (F = 53.2 sin firma ni contador): **41** pagantes; con Apple Developer (61.45) **47**; con Apple y contador (91.45) **70**. **El equilibrio de referencia del plan pasa a 12 pagantes** (Apple + Store, el escenario que recomienda el [21](21-pagos-latam-usa-y-fiscal.md)); **6 solo vale si el dueño no firma ni paga contador** (DD-9, Q1). Sensibilidad en Fase W: a USD 2.49 el neto mensual con tarjeta de EE. UU. pasa de 1.64 a ≈ 2.10, c sube a ≈ 1.64 (70 % mensual) y el equilibrio baja a ≈ 33 pagantes sin firma (fórmula de [21](21-pagos-latam-usa-y-fiscal.md) §1.2) [ESTIMACIÓN].
+**Cobrar antes de firmar (DD-13):** el equilibrio es 6 (sin contador) o 29 (con contador); al firmar sube a 12 y 35 (Apple + Store) o a 19 y 42 (Apple + OV). Fase W (F = 53.2 sin firma ni contador): **41** pagantes; con Apple Developer (61.45) **47**; con Apple y contador (91.45) **70**. **El equilibrio de referencia del plan pasa a 12 pagantes** (Apple + Store, el escenario que recomienda el [21](21-pagos-latam-usa-y-fiscal.md)); **6 solo vale si el dueño no firma ni paga contador** (DD-13, Q1, Q28). Sensibilidad en Fase W: a USD 2.49 el neto mensual con tarjeta de EE. UU. pasa de 1.64 a ≈ 2.10, c sube a ≈ 1.64 (70 % mensual) y el equilibrio baja a ≈ 33 pagantes sin firma (fórmula de [21](21-pagos-latam-usa-y-fiscal.md) §1.2) [ESTIMACIÓN].
 
-### 6.6 Tope de «uso justo» en la web y cómo comunicarlo
+### 6.6 Tope de «uso justo» solo en la web (Fase W) y cómo comunicarlo [DD-12]
 
-El peor caso de un premium en web: 40 créditos × EUR 0.024 × 1.15 ≈ **USD 1.10**, por debajo del neto (1.32). Con 60 créditos serían USD 1.66 y se perdería dinero con cada usuario intensivo. Decisión [D]: **40 créditos/mes**, ventana mensual desde la fecha de renovación, sin acumulación, más el mecanismo dinámico de 10 §3.5 (si el sistema está ocioso, no se corta al usuario honesto). Comunicación: «uso creativo generoso en la nube» y «sin tope en tu app local» (§3.2). Al agotarse: sugerir la app local o, en el futuro, un paquete de créditos (S16). El tope se mide con el ledger (créditos) y el aviso sale al 80 %.
+**[DD-12]** Los créditos mensuales existen **solo en la versión web, cuando salga funcional (Fase W)**; el premium en la app local no tiene ningún tope. El peor caso de un premium en web: 40 créditos × EUR 0.024 × 1.15 ≈ **USD 1.10**, por debajo del neto (1.32). Con 60 créditos serían USD 1.66 y se perdería dinero con cada usuario intensivo. Decisión [D]: **40 créditos/mes**, ventana mensual desde la fecha de renovación, sin acumulación, más el mecanismo dinámico de 10 §3.5 (si el sistema está ocioso, no se corta al usuario honesto). Comunicación: «uso creativo generoso en la nube» y «sin tope en tu app local» (§3.2). Al agotarse: sugerir la app local o, en el futuro, un paquete de créditos (S16). El tope se mide con el ledger (créditos) y el aviso sale al 80 %.
 
 ### 6.7 Escenarios
 
@@ -465,15 +526,17 @@ Supuestos: c = 1.32 (§6.5), 30 % de pagantes anuales, tarjeta internacional en 
 
 Lectura honesta: con USD 1.99 el negocio sostiene la Fase A pura con ~200 registrados (6 pagantes) y, con firma de macOS, con ~200 registrados al 6 % (12 pagantes); la Fase B (web con IA integrada) solo se sostiene con ~1000 registrados y 5-6 % de conversión. **Por eso el VPS de IA no se renta hasta cumplir el umbral de §6.8** (lista de registro con ≥ 40 de los 50 cupos confirmados y ≥ 25 pagantes sostenidos dos meses) [D, S17 sustituido por DD-6]. Hasta entonces la web es una página de producto y descarga de la app local.
 
-Costo esperado de la generosidad: **días regalados** (3 días premium al invitado, pase de 1 día al dueño): efectivo 0; en web cuestan créditos de servidor (los días de regalo dan un tope de 3 créditos/día en la nube, S13). **Cupones**: máximo 4 por cuenta por año (S21): costo máximo por referente 4 × 0.80 = **USD 3.20/año**, comparado con un neto anual de 15-17 por referente. Un fraude de cinco cuentas falsas por un cupón de 0.60 es antieconómico para el atacante incluso sin controles; el riesgo real es el abuso de cómputo web, que se acota por el tope de 3 créditos/día.
+Costo esperado de la generosidad: **días regalados** (3 días premium al invitado, pase de 1 día al dueño): efectivo 0 y, en local, sin costo alguno (DD-12); en web cuestan créditos de servidor (los días de regalo dan un tope de 3 créditos/día en la nube, S13). **Cupones**: máximo 4 por cuenta por año (S21): costo máximo por referente 4 × 0.80 = **USD 3.20/año**, comparado con un neto anual de 15-17 por referente. Un fraude de cinco cuentas falsas por un cupón de 0.60 es antieconómico para el atacante incluso sin controles; el riesgo real es el abuso de cómputo web, que se acota por el tope de 3 créditos/día.
 
 ### 6.8 Fase W (web con IA integrada) y umbral para rentar el VPS [DD-6]
 
 **Fase A (ahora).** Un solo host pequeño «Ferimenty Cloud»: cuentas premium, licencias, tickets, Stripe, referidos, página de información y lista de registro anticipado. Costo fijo ≈ USD 7.2/mes (§6.3) y equilibrio en 6 pagantes sin firma ni contador (12 con Apple Developer y Microsoft Store, §6.5). No hay VPS de IA.
 
-**W0, lista de registro anticipado (dentro de la Fase A).** Página o pestaña de información de Ferimenty con un formulario que recoge **solo correo + consentimiento** (texto versionado con hash, como en 05 §3.21). Doble confirmación por Resend: correo 1 con enlace de confirmación (caduca a las 48 h y libera el cupo), sin otros datos. **Cupo: los primeros 50 registrados confirmados.** Al llenarse se muestra «cupo lleno» y se cuenta, en un contador agregado sin datos personales, cuántas visitas ven ese aviso (señal de demanda sin guardar más correos). El anti-abuso del formulario usa el hash de IP de 24 h (§10.1). Baja con un enlace en cada correo. Retención y base de privacidad: §10.8. Tarea **W1**.
+**W0, lista de registro anticipado (dentro de la Fase A).** Sección del sitio web oficial de Ferimenty (W1, en `ferimenty.<dominio>`, DD-13) con un formulario que recoge **solo correo + consentimiento** (texto versionado con hash, como en 05 §3.21). Doble confirmación por Resend: correo 1 con enlace de confirmación (caduca a las 48 h y libera el cupo), sin otros datos. **Cupo: los primeros 50 registrados confirmados.** Al llenarse se muestra «cupo lleno» y se cuenta, en un contador agregado sin datos personales, cuántas visitas ven ese aviso (señal de demanda sin guardar más correos). El anti-abuso del formulario usa el hash de IP de 24 h (§10.1). Baja con un enlace en cada correo. Retención y base de privacidad: §10.8. Tarea **W1**.
 
 **W2, piloto web (solo si se cumple el umbral).** Se renta el VPS de IA y se abre el acceso **solo a los 50 registrados, con un máximo de 10 usuarios activos a la vez** (activo = sesión con trabajo en cola o ejecución en los últimos 15 minutos [D]; el resto espera en cola con ETA, CUO-01). Justificación de 10: un VPS rinde 3-6 videos/hora (03) y 1400-2100 videos/mes al 50 % de utilización (10 §3.2) [ESTIMACIÓN], es decir ~47-70 al día; 10 usuarios con el tope de 6 videos/día son 60 al día, al límite de esa capacidad.
+
+Los créditos mensuales de este apartado son **los únicos topes de uso del premium** (DD-12) y solo existen en la web.
 
 **Planes web: resolución numérica propuesta de CA-6** (precios y topes por confirmar, Q20). **Ambos planes llevan tope mensual de créditos**; el tope diario del limitado solo frena ráfagas.
 
@@ -513,14 +576,15 @@ La capacidad no es el límite: 10 usuarios activos con 40 créditos al mes son �
 | Q-01 | Sin derecho premium vigente, máximo **4 videos** por día de cuota **UTC** y por sujeto (`install_id` o cuenta; suma de local, MCP y web). |
 | Q-02 | El video se **cuenta al emitir el ticket**, no al terminar (evita iniciar muchos en paralelo). Un ticket anulado por fallo del sistema devuelve la unidad (§7.4). |
 | Q-03 | El gratis solo obtiene tickets de `esfuerzo` `low`/`medium`; `high` requiere derecho `esfuerzo_max = high`. |
-| Q-04 | Regeneración: 6 por video (por ticket) y 20 por día para gratis; premium libre con tope técnico 100 por video. Cada regeneración es un ticket `regen` hijo del ticket de video. |
+| Q-04 | Regeneración: 6 por video (por ticket) y 20 por día para **gratis**; **[DD-12] premium libre y sin tope** (ni por video ni por día; se elimina el tope técnico de 100). Cada regeneración es un ticket `regen` hijo del ticket de video: en gratis descuenta cuota; en premium se emite sin descontar nada (solo ledger y telemetría). |
 | Q-05 | Días premium (referidos, pase de día) y suscripción se combinan por **unión**, no por suma: `premium_hasta = max(fuentes)`. |
 | Q-06 | `videos_extra` (free-code, 2 al invitado) se consumen **después** de agotar los 4 del día; caducan a los 30 días; no se pueden usar con `high`. |
-| Q-07 | En web, premium consume créditos (`low` 1, `medium` 1.5, `high` 2) con tope 40 por periodo; en días de regalo, 3 créditos/día. |
-| Q-08 | Concurrencia: máximo 1 trabajo web activo + 2 en cola (06 CUO-01); en local, 1 ticket de video activo por dispositivo. |
+| Q-07 | **[DD-12] Solo en la web (Fase W, cuando sea funcional).** En web, premium consume créditos (`low` 1, `medium` 1.5, `high` 2) con tope 40 por periodo; en días de regalo, 3 créditos/día. |
+| Q-08 | Concurrencia: máximo 1 trabajo web activo + 2 en cola (06 CUO-01); en local, el motor procesa **un video a la vez por dispositivo** como cola de cómputo del equipo (Chromium, LLM y ffmpeg comparten recursos): **no es una cuota**; el premium puede encolar sin tope [DD-12] y el gratis sigue limitado por Q-01. |
 | Q-10 | **[DD-1]** Tope de **5 altas nuevas de instalación por hash de IP y día UTC** [D, calibrable]; la 6.ª recibe 429 hasta el día siguiente. No afecta a instalaciones ya registradas. |
-| Q-11 | **[DD-2]** El premium con lease vigente puede generar sin conexión sin ticket por video; deja recibos locales encadenados (§9.7bis). Con conexión sigue pidiendo ticket. |
+| Q-11 | **[DD-2]** El premium con lease vigente puede generar sin conexión sin ticket por video; deja recibos locales encadenados (§9.7bis). Con conexión sigue pidiendo ticket. **[DD-12]** Los tickets y recibos del premium no descuentan ni limitan nada. |
 | Q-09 | El tope efectivo del día se calcula en servidor con `derechos` vigentes al instante del ticket; un cambio de plan a mitad de día aplica desde ese instante, sin devolver ni quitar usos ya contados. |
+| Q-12 | **[DD-12]** **Sin topes para el premium en local ni por MCP:** ni videos por día o mes, ni regeneraciones, ni tickets por hora o por sesión. Anti-abuso permitido solo si no limita el uso legítimo: revocación (§10.9), máximo 3 dispositivos (§9.10), detección de licencias compartidas (LIC-12) y validación del lease (§9.7bis). Los créditos mensuales existen solo en la web (Q-07). Una alerta por «uso inusual» del premium abre una revisión (§10.9); nunca rechaza un ticket. |
 
 ### 7.2 Definición del «día» [DD-3: UTC]
 
@@ -553,7 +617,7 @@ stateDiagram-v2
   expirado --> [*]
 ```
 
-Notas: (a) reclamar «fallo» manualmente no devuelve el uso salvo diagnóstico verificable (firma del módulo de captura/ensamblado con el `ticket_id`); tope de 2 anulaciones por día. (b) Un ticket expirado tras activarse cuenta como usado: el contenido ya se descifró. (c) Cada regeneración usa un ticket `regen` ligado al de video. (d) Endpoints: `POST /v1/tickets`, `POST /v1/tickets/{tid}/activar` y `POST /v1/tickets/{tid}/completar`. (e) Los TTL de 6 h y 12 h están en discusión `[CA-4]` (los tickets prefirmados de 72 h desaparecen con DD-2); el momento de emitir el ticket del proyecto, en `[CA-1]`.
+Notas: (a) reclamar «fallo» manualmente no devuelve el uso salvo diagnóstico verificable (firma del módulo de captura/ensamblado con el `ticket_id`); tope de 2 anulaciones por día. (b) Un ticket expirado tras activarse cuenta como usado: el contenido ya se descifró. (c) Cada regeneración usa un ticket `regen` ligado al de video. (d) Endpoints: `POST /v1/tickets`, `POST /v1/tickets/{tid}/activar` y `POST /v1/tickets/{tid}/completar`. (e) Los TTL de 6 h y 12 h están en discusión `[CA-4]` (los tickets prefirmados de 72 h desaparecen con DD-2); el momento de emitir el ticket del proyecto, en `[CA-1]`. (f) **[DD-12]** En premium el ticket no acuña unidad de cuota ni hay tope de cantidad; los estados y las caducidades siguen igual.
 
 ### 7.5 Derecho anónimo por instalación [DD-1]
 
@@ -580,9 +644,90 @@ sequenceDiagram
 4. Cuotas, tickets, canjes y recompensas se asocian a `sujeto_id`; reglas Q-01..Q-11.
 5. **Reinstalar genera un `install_id` nuevo y una cuota nueva: riesgo residual aceptado por el dueño.** El tope de Q-10 (5 altas por hash de IP y día) acota la ganancia: ≤ 20 videos gratis al día por hash de IP (5 × 4) en lugar de 4, a un costo marginal ≈ 0 en local (§6.4). Se añaden una prueba de trabajo por alta (§10.2), la atestación de versión e integridad (`build_id` allowlist, `min_version`, `banderas_integridad` e `integridad_ok`, DD-10; no es atestación de hardware) y los topes de referidos (§8.7).
 6. El derecho anónimo no puede ser `high`, ni premium, ni tener más de una instalación por licencia: la 2.ª máquina es otra instalación con su propia cuota.
-7. **Vincular a una cuenta:** al crear una cuenta premium desde la app, el servidor liga `instalaciones.cuenta_id`; los pases y videos extra pendientes de esa instalación pasan a la cuenta una sola vez. Se registra una aceptación nueva contra la cuenta; la de la instalación se conserva como evidencia.
+7. **Vincular a una cuenta [DD-13]:** la cuenta se crea e inicia sesión **solo en la web**; la app se vincula con el flujo de §7.6 (navegador del sistema; Authorization Code + PKCE por loopback o código de dispositivo). Al completarse el canje, el servidor liga `instalaciones.cuenta_id`; los pases y videos extra pendientes de esa instalación pasan a la cuenta una sola vez. Se registra una aceptación nueva contra la cuenta (en la web); la de la instalación se conserva como evidencia.
 8. **Borrar la instalación:** botón «Eliminar mi instalación» (petición firmada) que marca `eliminada`, borra la fila de `instalaciones`, los contadores y los canjes pendientes; se conserva solo la evidencia de aceptación durante su plazo de retención (05, [J]). Así se atienden los derechos de acceso y borrado sin identidad: la app muestra el `install_id` para pedirlos.
 9. Quien instala sin conexión no puede generar: sin licencia no hay ticket. Puede abrir y editar.
+
+### 7.6 Vinculación de la app con la cuenta web (inicio de sesión) [DD-13]
+
+**Decisión [D]:** **Authorization Code + PKCE (S256) con redirección a loopback** `http://127.0.0.1:<puerto aleatorio>/callback` y, como **respaldo**, el **flujo de código de dispositivo**. Base: RFC 8252 (aplicaciones nativas): la redirección a loopback usa el literal `127.0.0.1` (o `[::1]`), el servidor debe aceptar cualquier puerto, PKCE es obligatorio para clientes nativos públicos, se recomienda no usar `localhost` y abrir el puerto solo mientras dure la solicitud **[VERIFICADO rfc-editor.org/rfc/rfc8252, 2026-11-20]**; RFC 8628 (código de dispositivo): código de usuario corto, `device_code` de alta entropía, `interval` de 5 s, `slow_down`, límite de intentos y caducidad corta, con el riesgo de phishing remoto **[VERIFICADO rfc-editor.org/rfc/rfc8628, 2026-11-20]**. Variante tipo solicitud empujada (PAR, RFC 9126 [PREVIO]): la app registra la solicitud en el servidor **antes** de abrir el navegador, de modo que ningún parámetro sensible viaja en la URL.
+
+**Alternativas descartadas:** esquema URI privado `ferimenty://` (cualquier app puede registrarlo, RFC 8252 §8.1), WebView embebida o formulario dentro de la app (la app vería la contraseña) y pedir correo y contraseña en la app.
+
+```mermaid
+sequenceDiagram
+  actor U as Usuario
+  participant A as App local
+  participant N as Navegador del sistema
+  participant W as Sitio oficial
+  participant C as Ferimenty Cloud
+  U->>A: Pulsa Iniciar sesion
+  A->>A: genera state y code_verifier, abre un puerto 127.0.0.1 aleatorio
+  A->>C: POST /v1/app/autorizaciones (install_id, code_challenge S256, hash de state, puerto), firmado con la clave del dispositivo
+  C-->>A: req_id opaco (10 min, un uso)
+  A->>N: abre https://ferimenty.dominio/app/acceso?req=req_id (host fijo en el binario)
+  U->>W: correo, contrasena y codigo A2F (solo en la web)
+  W->>U: consentimiento: vincular la app de este equipo (sufijo del install_id, hora)
+  U->>W: aprueba
+  W->>C: aprobar la solicitud para la cuenta
+  C-->>N: 302 a http://127.0.0.1:puerto/callback?code&state
+  N->>A: GET /callback (solo loopback)
+  A->>A: comprueba state y cierra el puerto
+  A->>C: POST /v1/app/token (code, code_verifier, install_id, claves publicas), firmado
+  C->>C: valida code (un uso, 60 s), PKCE, install_id y firma, y liga cuenta e install_id
+  C-->>A: token de actualizacion, token de acceso corto y licencia FRL1
+  A->>A: guarda token de actualizacion y licencia en el almacen seguro
+  W-->>U: Listo, ya puedes volver a la app
+```
+
+**Respaldo: código de dispositivo.**
+1. **Cuándo:** el usuario elige «Usar un código / abrir en otro equipo», no hay navegador predeterminado, la app no puede abrir el puerto loopback (cortafuegos; 3 intentos) o el callback no llega en 120 s.
+2. La app llama `POST /v1/app/dispositivo/autorizar` (firmado) y recibe `device_code` (alta entropía, nunca se muestra), `user_code` de 8 caracteres de un alfabeto sin vocales y sin caracteres confundibles (p. ej. `WDJB-MJHT`, RFC 8628 §6.1), `expires_in` **600 s** [D] e `interval` **5 s**. La dirección que muestra la app es **la fija** `https://ferimenty.<dominio>/vincular`: **se ignora cualquier URI devuelta por el servidor**. No se usa `verification_uri_complete`: con código ya incrustado facilita el phishing remoto (RFC 8628 §5.2).
+3. El usuario abre esa dirección en cualquier equipo, inicia sesión, escribe el código y ve un consentimiento («solo continúa si acabas de iniciar esto desde tu app de Ferimenty»: equipo, hora, sufijo del `install_id`); al aprobar, el código queda ligado a su cuenta.
+4. La app consulta `POST /v1/app/dispositivo/token` cada 5 s (`slow_down` suma 5 s; ante errores de red, backoff exponencial) hasta `expires_in`; recibe lo mismo que en el flujo loopback. Vencido el código, solo se pide otro por acción del usuario.
+5. Seguridad: máximo **5 intentos por `user_code`** (un código de 8 caracteres de base 20 con ~5 intentos por vida mantiene la adivinación cerca de 2^-32 [VERIFICADO RFC 8628 §6.1]), luego se invalida; límites por cuenta y por hash de IP (§10.2).
+
+**Controles de la vinculación** (los de loopback y los de dispositivo, salvo indicación):
+
+| # | Control | Regla [D] |
+|---|---|---|
+| 1 | `state` | 128 bits aleatorios por solicitud; el servidor solo guarda su hash; la app lo compara en tiempo constante y, si no coincide, **no canjea** y cierra el puerto |
+| 2 | PKCE | `S256` obligatorio, sin `plain`; `code_verifier` de 256 bits; el servidor rechaza solicitudes sin `code_challenge` |
+| 3 | `redirect_uri` y open redirect | No viaja en la URL: se registra al crear la solicitud y solo se acepta `http://127.0.0.1:<puerto>/callback` (literal, ruta fija; `[::1]` opcional; nunca `localhost`, otro host ni otro esquema). No existe parámetro de redirección editable ni lista comodín: cualquier otro valor da error |
+| 4 | Puerto de la app | Efímero aleatorio (≥ 49152), solo en `127.0.0.1`, abierto solo mientras dure la solicitud (máx. 120 s) y para una sola petición válida; se cierra al recibirla |
+| 5 | Un solo uso y caducidad corta | `req_id` 10 min y un uso; `code` **60 s** y un uso. Un segundo canje se rechaza y **revoca el vínculo creado con ese código** (replay) |
+| 6 | Vinculación al `install_id` | `req_id`, `code` y tokens quedan ligados al `install_id` y a la `clave_publica_hash` de la solicitud firmada; el canje exige la firma de esa clave. Un código robado y presentado desde otra instalación falla |
+| 7 | Rate limiting | §10.2 (autorizaciones, canje, código de dispositivo, estado de suscripción) |
+| 8 | Suplantación del dominio | Solo el dominio oficial recibe credenciales; la app **no pide contraseña**, de modo que una app falsa no obtiene credenciales por el flujo legítimo; la pantalla de consentimiento solo aparece tras iniciar sesión; HSTS [PREVIO]; la página de acceso avisa «escribe tu contraseña solo en `ferimenty.<dominio>`»; passkeys opcionales (Q29). **Riesgo residual aceptado:** un sitio falso en otro dominio; se reduce con el canal único RE-40 y la educación del usuario |
+| 9 | Host fijo (LIC-21) | Constante compilada con la lista cerrada de hosts oficiales; la app abre `https://` + host exacto (normalizado: punycode, sin credenciales en la URL, sin puerto ni subdominios comodín) + ruta de una lista fija + parámetros que ella construye. **Jamás** abre URLs recibidas de un tercero, del servidor MCP, del LLM, de una respuesta de Cloud, de un proyecto o del portapapeles. La lista solo cambia con una versión nueva de la app. Los builds de desarrollo pueden apuntar a otro host con una variable, **ausente del perfil `release-dist`** |
+| 10 | MCP y LLM | Ninguna herramienta MCP abre el navegador ni devuelve enlaces de cuenta o pago; si falta el vínculo devuelven un texto fijo sin URL (`account_link_required`: «inicia sesión desde la app de Ferimenty», MCP-26) |
+| 11 | Apertura del navegador | Con la API del SO (`open`, `ShellExecute`, `xdg-open`) sin pasar por un intérprete de comandos y sin interpolar texto no confiable |
+| 12 | Aviso al usuario | Correo «se vinculó un equipo a tu cuenta», sin enlaces de inicio de sesión (Términos 14.6), con la instrucción de revisar «Mis dispositivos» entrando al sitio oficial; el evento se registra sin IP en claro |
+
+**Consecuencias en sesiones y licencias:**
+- **Qué guarda la app en el almacén seguro** (Keychain, Credential Manager, Secret Service; LIC-02): `install_id`, claves de dispositivo (Ed25519 y X25519), el **token de actualización de la app** (opaco, rotatorio en cada uso, ligado al `dispositivo_id`, caduca a los 60 días sin uso y a los 180 absolutos [D]; presentar uno ya rotado revoca toda la familia) y la **licencia firmada** (incluido el lease). **No** guarda contraseña, código A2F, cookies de la web ni datos de tarjeta ni identificadores de Stripe. El **token de acceso** (10 min [D]) vive solo en memoria.
+- **Sesión web y vínculo son independientes:** cerrar la sesión web no desvincula la app; «Mis dispositivos» en la web revoca el vínculo (entra en `revocaciones`, LIC-13).
+- **Cerrar sesión en la app:** `POST /v1/app/cerrar-sesion`, borra el token de actualización y la licencia premium locales y la instalación vuelve al plan gratis; los proyectos no se tocan (RE-20). Limitación honesta: un lease ya emitido (hasta 35 días) no se «des-emite» (§9.7bis).
+- **Cambio de contraseña, baja de A2F o sospecha de robo:** revoca todos los vínculos de la cuenta [D].
+- **Dispositivos:** el máximo sigue siendo 3 en premium; un 4.º intento falla en la pantalla web de consentimiento, con acceso a «Mis dispositivos».
+- **Sin conexión:** con licencia o lease vigente se sigue trabajando (DD-2); renovar el token necesita red; la sesión no se pierde hasta que caduquen token o lease.
+
+**Endpoints y reconciliación con los `activar` anteriores:**
+
+| Endpoint | Quién | Para qué | Autenticación |
+|---|---|---|---|
+| `POST /v1/instalaciones` | app | Alta anónima (§7.5), sin cambios | Firma del dispositivo |
+| `POST /v1/app/autorizaciones` | app | Registrar la solicitud PKCE y recibir `req_id` | Firma del dispositivo |
+| `GET /app/acceso?req=` y `GET /vincular` (web) | navegador | Inicio de sesión y consentimiento (loopback y código de dispositivo) | Sesión web |
+| `POST /v1/app/token` | app | Canjear el código; entrega tokens y licencia; registra la fila de `dispositivos` | Firma del dispositivo + `code_verifier` |
+| `POST /v1/app/token/renovar` | app | Rotar el token de actualización | Token de actualización + firma |
+| `POST /v1/app/dispositivo/autorizar` y `/token` | app | Respaldo RFC 8628 | Firma del dispositivo |
+| `POST /v1/app/suscripcion/intento` y `GET /v1/app/suscripcion/estado` | app | Abrir un intento de pago y consultar su estado (§10.10) | Token de acceso + firma |
+| `POST /v1/licencia/renovar` (antes `GET /licencia`) | app | Refrescar la `FRL1` | Token de acceso (premium) o firma de la instalación (gratis) |
+| `POST /v1/app/cerrar-sesion` | app | Revocar el vínculo | Token + firma |
+| `POST /v1/tickets/{tid}/activar` | app | **Sin cambios:** activa un ticket y entrega la llave de contenido; nada que ver con la cuenta | Firma del dispositivo |
+
+Reconciliación: se eliminan de la app `POST /auth/registro`, el login en dos pasos y cualquier «activar cuenta»; el alta del dispositivo premium (`dispositivos`) ocurre ahora en `POST /v1/app/token`, tras el consentimiento web. El canje de códigos de referido (§8) sigue en la app, firmado por el dispositivo, porque no es un pago ni un inicio de sesión. Pruebas de aceptación: §11.2.
 
 ---
 
@@ -674,7 +819,7 @@ Detalles [D]: el cupón se aplica **a la siguiente factura** como descuento de u
 - **Recompensa del referente** solo cuando el canje es **elegible**: el invitado completa **≥ 1 video** (ticket `completado`) y se verifica que **no es la misma instalación ni el mismo hash de IP** que el referente. Como la sal de referidos rota cada semana (§10.1), la comparación de hash solo es posible si ambos tienen señal en la misma semana; si no hay semana común, ese control pasa por defecto y quedan los demás (clave de dispositivo, tarjeta, 24 h, topes) [ESTIMACIÓN: control de mejor esfuerzo].
 - **Dueño no premium:** 1 día de premium a elegir (pase), máx. 2 pases en inventario y 12 al año (S7) y, nuevo, **máx. 3 pases ganados por mes UTC** [D, calibrable].
 - **Dueño premium:** cupón 30 % al 5.º canje elegible y 40 % si alguno de esos canjeadores luego se suscribe (cobro real, sin devolución a los 14 días, otra tarjeta; §8.2). Máx. 4 cupones al año (S21) y, nuevo, **máx. 10 canjes elegibles contados por mes UTC** [D, calibrable]. Sin acumulación de 30 y 40.
-- **Pérdida por reinstalación del referente:** el código, los pases y el inventario viven en la instalación; reinstalar los pierde. La app lo avisa y sugiere crear cuenta para conservarlos (§7.5 punto 7).
+- **Pérdida por reinstalación del referente:** el código, los pases y el inventario viven en la instalación; reinstalar los pierde. La app lo avisa y sugiere iniciar sesión o crear la cuenta **en la web** (§7.6) para conservarlos.
 
 ---
 
@@ -711,19 +856,19 @@ Formato compacto `FRL1` (cabecera, carga útil JSON canónico, firma Ed25519), a
 | `plan` | `gratis`/`premium` |
 | `esfuerzo_max` | `medium`/`high` |
 | `premium_hasta` | Instante UTC o nulo |
-| `tope_dia` | 4 / nulo |
-| `regen_por_video` | 6 / 100 |
+| `tope_dia` | 4 en gratis; **nulo en premium** [DD-12] |
+| `regen_por_video` | 6 en gratis; **nulo (sin tope) en premium** [DD-12] |
 | `zona` | IANA, solo para mostrar la hora local del reinicio UTC [DD-3] |
 | `iat`, `exp` | Gratis: `exp = iat + 48 h`. Premium (lease): `exp = min(premium_hasta + 3 d, iat + 35 d)` [DD-2, §9.7bis] |
 | `bundle_min` | Versión mínima de activos cifrados exigida (rotación) |
 | `rev_epoch` | Versión de la lista de revocación que el cliente debe tener (LIC-13) |
 | `min_version` | Versión mínima del binario; `blocked_builds` viaja en la lista de revocación (RE-18) |
 
-Reglas: la licencia **no concede nada por sí sola**: sirve para pintar la UI y para validar sin red que no se alteró. La autoridad es el ticket. Se renueva en silencio al arrancar y cada 12 h con conexión. Llaves: llave raíz Ed25519 **fuera de línea** (la custodia el dueño), que firma un conjunto de llaves de servicio (`kid`); el binario incluye la llave raíz y acepta conjuntos firmados. Rotación de la llave de servicio cada 90 días con solapamiento de 30; revocación por lista (`jti`, `dispositivo`) descargada con la licencia. Compromiso de la llave de servicio: se emite un conjunto nuevo firmado con la raíz y se sube `bundle_min`. Cada respuesta de Cloud (licencia, ticket, llave, lista de revocación, error de cuota) va **firmada con Ed25519 además de TLS** y lleva `hora_servidor` (LIC-06, LIC-08): un MITM con una CA instalada no puede falsificarla. El binario lleva solo claves públicas (la actual y la siguiente, por `kid`) y verifica con `verify_strict` (LIC-01). La clave de **actualizaciones** es distinta de la de licencias (RE-16). Custodia de la raíz: Q12.
+Reglas: la licencia **no concede nada por sí sola**: sirve para pintar la UI y para validar sin red que no se alteró. La autoridad es el ticket. Se renueva en silencio al arrancar y cada 12 h con conexión: la premium con el token de actualización de la app (§7.6); la gratis, con la firma de la instalación. Llaves: llave raíz Ed25519 **fuera de línea** (la custodia el dueño), que firma un conjunto de llaves de servicio (`kid`); el binario incluye la llave raíz y acepta conjuntos firmados. Rotación de la llave de servicio cada 90 días con solapamiento de 30; revocación por lista (`jti`, `dispositivo`) descargada con la licencia. Compromiso de la llave de servicio: se emite un conjunto nuevo firmado con la raíz y se sube `bundle_min`. Cada respuesta de Cloud (licencia, ticket, llave, lista de revocación, error de cuota) va **firmada con Ed25519 además de TLS** y lleva `hora_servidor` (LIC-06, LIC-08): un MITM con una CA instalada no puede falsificarla. El binario lleva solo claves públicas (la actual y la siguiente, por `kid`) y verifica con `verify_strict` (LIC-01). La clave de **actualizaciones** es distinta de la de licencias (RE-16). Custodia de la raíz: Q12.
 
 ### 9.4 Tickets de video [D]
 
-`FTK1` = firma Ed25519 sobre `{tid, sub, did, tipo, esfuerzo, modo, proyecto_ref (hash opaco), emitido, exp, nonce, idx_ledger}`. Emisión: `POST /v1/tickets` con prueba de posesión del dispositivo (firma de la petición con la clave del dispositivo, marca de tiempo y `nonce`; ventana ±2 min; anti-replay por `nonce` en memoria con TTL), `client_request_id` para idempotencia, y transacción atómica en servidor. Un ticket vale para **un proyecto/video**; no se transfiere a otro dispositivo (`did`). En web, el `back` solicita el ticket a Cloud por mTLS en nombre del usuario autenticado. Endpoints: `POST /v1/tickets` (emitir), `POST /v1/tickets/{tid}/activar` (entrega la llave de contenido sellada al dispositivo) y `POST /v1/tickets/{tid}/completar` (huella de ensamblado). La petición añade `build_id` y `flags` (banderas RE-17, §9.11), que no entran en la firma del ticket. Caducidades: §7.4 `[CA-4]`; momento de emisión dentro del pipeline: `[CA-1]`. Con conexión, el premium sigue pidiendo ticket; sin conexión usa el lease y deja recibos locales (§9.7bis).
+`FTK1` = firma Ed25519 sobre `{tid, sub, did, tipo, esfuerzo, modo, proyecto_ref (hash opaco), emitido, exp, nonce, idx_ledger}`. Emisión: `POST /v1/tickets` con prueba de posesión del dispositivo (firma de la petición con la clave del dispositivo, marca de tiempo y `nonce`; ventana ±2 min; anti-replay por `nonce` en memoria con TTL), `client_request_id` para idempotencia, y transacción atómica en servidor. Un ticket vale para **un proyecto/video**; no se transfiere a otro dispositivo (`did`). En web, el `back` solicita el ticket a Cloud por mTLS en nombre del usuario autenticado. Endpoints: `POST /v1/tickets` (emitir), `POST /v1/tickets/{tid}/activar` (entrega la llave de contenido sellada al dispositivo) y `POST /v1/tickets/{tid}/completar` (huella de ensamblado). La petición añade `build_id` y `flags` (banderas RE-17, §9.11), que no entran en la firma del ticket. Caducidades: §7.4 `[CA-4]`; momento de emisión dentro del pipeline: `[CA-1]`. Con conexión, el premium sigue pidiendo ticket; sin conexión usa el lease y deja recibos locales (§9.7bis). **[DD-12]** Para el premium el ticket no acuña unidad de cuota ni tiene tope de cantidad por día, hora o sesión.
 
 ### 9.5 Activos críticos cifrados [D]
 
@@ -775,19 +920,20 @@ Los tickets prefirmados de 72 h desaparecen del plan (CA-2 cerrada, CA-4 se simp
 
 ### 9.8 Riesgo propio del MCP
 
-El LLM conectado por MCP es un cliente **no confiable** (11 §7.1) que ahora además puede **gastar cuota**. Decisiones [D]:
+El LLM conectado por MCP es un cliente **no confiable** (11 §7.1) que ahora además puede **gastar la cuota del plan gratis** (el premium local no tiene cuota, DD-12). Decisiones [D]:
 
 1. El LLM **nunca** posee la clave de dispositivo ni la licencia: solo llama herramientas; el proceso Ferimenty firma.
-2. Herramientas que consumen cuota (`run_all`, inicio de video, regeneración) usan el patrón **propuesta + confirmación** de 11 §7.3. La **primera `run_all` de cada proyecto** y toda acción destructiva exigen **confirmación fuera de banda** (código de un solo uso que el LLM no ve; MCP-09); la clase D no tiene modo automático. Solo después un premium puede activar la confirmación automática de las herramientas costosas, con tope de 3 tickets por hora por sesión MCP.
+2. Herramientas que consumen cuota (`run_all`, inicio de video, regeneración) usan el patrón **propuesta + confirmación** de 11 §7.3. La **primera `run_all` de cada proyecto** y toda acción destructiva exigen **confirmación fuera de banda** (código de un solo uso que el LLM no ve; MCP-09); la clase D no tiene modo automático. Solo después un premium puede activar la confirmación automática de las herramientas costosas, **sin tope de tickets** [DD-12].
 3. Idempotencia por `client_request_id` y `expected_version` (LOC-08): un reintento del LLM no cobra dos veces.
 4. Mensajes de error al LLM breves y sin datos de licencia, llaves ni rutas (evita inyección y fuga).
-5. Límite de llamadas por minuto (LOC-06) más límite de tickets por hora por dispositivo en servidor.
-6. Un contenido hostil leído por el LLM no puede aumentar los topes: viven en el servidor.
+5. Límite de ráfaga de llamadas por minuto (LOC-06), solo anti-bucle (no es una cuota: un LLM legítimo no lo alcanza); **sin límite de tickets por hora para premium (DD-12)**; el gratis queda acotado por su cuota diaria.
+6. Un contenido hostil leído por el LLM no puede aumentar los topes del gratis: viven en el servidor.
 7. Las 24 herramientas se clasifican en R/W/C/D/E (doc 19 §5.1). El token HTTP lleva ámbitos `read`, `write`, `cost` y caduca (MCP-02, MCP-05); en **stdio** el ámbito se fija al lanzar con `--scope` (MCP-25).
 8. HTTP solo con TLS, `Host`/`Origin` estrictos y límite de conexiones (MCP-03, MCP-04, MCP-24); stdio por defecto (Q16).
 9. El playbook P0 se sirve solo con licencia válida y con tope de volumen; el P1 nunca sale por MCP (MCP-14, MCP-15).
 10. Todo texto del proyecto es dato no confiable en campos de datos, con resúmenes fijos (MCP-12, MCP-18); catálogo de herramientas fijado con `catalog_hash` (MCP-21); auditoría encadenada por hash (MCP-20); sin ruta absoluta ni secretos en respuestas (MCP-13, MCP-16).
 11. Hallazgo H-6 del doc 19: `delete_project` hoy borra sin confirmación; se corrige en C4a antes que cualquier otra cosa.
+12. **[DD-13]** Ninguna herramienta MCP abre el navegador ni devuelve URLs de cuenta o pago; si falta el vínculo devuelven un texto fijo sin URL (MCP-26). La app solo abre el dominio oficial (§7.6).
 
 Detalle de amenazas, pruebas ofensivas y pipeline de build: [doc 19](19-antiingenieria-inversa-y-mcp.md), tareas C4a y C4b. Las skills de seguridad ya se aplicaron a mano a ese plan (19 §13).
 
@@ -797,7 +943,7 @@ Autoridad total en servidor: el front web no tiene licencia ni activos; cada acc
 
 ### 9.10 Dispositivos y cuentas compartidas
 
-**Gratis anónimo: una instalación = un derecho** (sin cuenta no hay quien agrupe dispositivos, DD-1). **Premium: máximo 3 dispositivos** por cuenta (S9; `dispositivos`), con espera de 7 días para cambiar uno (LIC-09). La clave de dispositivo se crea en la app, se guarda en el almacén del SO (Keychain, Credential Manager o archivo cifrado 0600; LIC-02) y no es exportable cuando el SO lo permite. **No se usa huella de hardware** en el MVP. Señales de abuso sin IP persistente (LIC-12): dispositivos por licencia, tasa de tickets, ratio de tickets activados frente a completados, banderas RE-17 y uso simultáneo; una licencia compartida por muchos equipos se marca para revisión.
+**Gratis anónimo: una instalación = un derecho** (sin cuenta no hay quien agrupe dispositivos, DD-1). **Premium: máximo 3 dispositivos** por cuenta (S9; `dispositivos`), con espera de 7 días para cambiar uno (LIC-09); el alta del dispositivo premium ocurre al vincular la app por la web (§7.6). La clave de dispositivo se crea en la app, se guarda en el almacén del SO (Keychain, Credential Manager o archivo cifrado 0600; LIC-02) y no es exportable cuando el SO lo permite. **No se usa huella de hardware** en el MVP. Señales de abuso sin IP persistente (LIC-12): dispositivos por licencia, tasa de tickets, ratio de tickets activados frente a completados, banderas RE-17 y uso simultáneo; una licencia compartida por muchos equipos se marca para revisión. **[DD-12]** Estas señales abren una revisión; no cortan ni limitan el uso legítimo del premium.
 
 ### 9.11 Integridad, telemetría, revocación y actualizaciones
 
@@ -809,7 +955,7 @@ Autoridad total en servidor: el front web no tiene licencia ni activos; cada acc
 
 ### 9.12 Build, firma y release
 
-Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `--locked`, `cargo deny` y `cargo audit` (RE-30, RE-31); SBOM y atestación de procedencia (RE-33, RE-35); secretos de firma fuera del repo y raíz offline (RE-36); **[DD-7] no hay firma oficial**: Developer ID, hardened runtime y notarización en macOS (RE-07, RE-08) y Authenticode en Windows (RE-19) pasan de «crítico del MVP» a **riesgo aceptado temporalmente, solo mientras la app sea gratis (DD-9: antes del primer cobro se firma)**. Se lanza un DMG sin firmar con instrucciones (en Windows, instalador o portable sin firma). Medidas compensatorias (canal oficial único, SHA-256, firma propia Ed25519 con minisign o equivalente, instrucciones sin desactivar protecciones, criterio para firmar): [19 §7.4](19-antiingenieria-inversa-y-mcp.md), RE-40..RE-45. **Contradicción resuelta por DD-9 (CA-7, «Firma: decisión pendiente»):** el 21 recomienda contratar Apple Developer (USD 99/año, persona física con nombre legal exacto, Developer ID y notarización) **antes del primer cobro**; Windows no puede usar Azure Artifact Signing desde México como persona física (ruta: Microsoft Store/MSIX u OV); y sin firma Sequoia exige «Abrir de todos modos». Q13 y Q14 quedan absorbidas por esa decisión. La app aún no se ha probado en Windows: tarea X6. Aún no se ofuscan flujos ni se usa `PT_DENY_ATTACH` (RE-05, RE-12): disparadores en 19 §10.
+Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `--locked`, `cargo deny` y `cargo audit` (RE-30, RE-31); SBOM y atestación de procedencia (RE-33, RE-35); secretos de firma fuera del repo y raíz offline (RE-36); **[DD-7, DD-9, enmendados por DD-13] no hay firma oficial**: Developer ID, hardened runtime y notarización en macOS (RE-07, RE-08) y Authenticode en Windows (RE-19) pasan de «crítico del MVP» a **recomendación de confianza y anti-manipulación; el dueño decide cuándo firmar y puede cobrar antes de firmar, porque el cobro ocurre en la web y no en la app**. Se lanza un DMG sin firmar con instrucciones (en Windows, instalador o portable sin firma). Medidas compensatorias (canal oficial único, SHA-256, firma propia Ed25519 con minisign o equivalente, instrucciones sin desactivar protecciones, criterio para firmar): [19 §7.4](19-antiingenieria-inversa-y-mcp.md), RE-40..RE-45. **Contradicción resuelta por DD-9 (CA-7, «Firma: decisión pendiente»):** el 21 recomienda contratar Apple Developer (USD 99/año, persona física con nombre legal exacto, Developer ID y notarización) **antes del primer cobro** (consejo que DD-13 mantiene pero ya no como requisito); Windows no puede usar Azure Artifact Signing desde México como persona física (ruta: Microsoft Store/MSIX u OV); y sin firma Sequoia exige «Abrir de todos modos». Q13 y Q14 quedan absorbidas por esa decisión. La app aún no se ha probado en Windows: tarea X6. Aún no se ofuscan flujos ni se usa `PT_DENY_ATTACH` (RE-05, RE-12): disparadores en 19 §10. **[DD-13]** Las medidas RE-40..RE-45 siguen aplicando mientras no haya firma, también con cobro, y se añade el aviso de «app sin firmar» en la página de planes (sección «Firma»).
 
 ### 9.13 Mapa de controles del doc 19 en este plan
 
@@ -820,13 +966,14 @@ Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `
 | LIC-04, LIC-05 | Ticket de un solo uso y ledger (§7.4, §9.4, §9.6) | C1, C2, CA-3 |
 | LIC-07, LIC-08, LIC-17, LIC-18, MCP-22 | Gracia de 72 h (gratis), lease premium, banner y tiempo del servidor (§9.7, §9.7bis) | C5 |
 | LIC-16 | Derecho anónimo por instalación (§7.5) | C1, C5, X1 |
+| LIC-19, LIC-20, LIC-21, LIC-22, MCP-26 | Vinculación por loopback con PKCE, código de dispositivo, host fijo, cobro solo por la web y MCP sin URLs (§7.6, §10.10) | C1, C5, C7, X8, W3 |
 | LIC-09, LIC-12 | Dispositivos y señales (§9.10, §10.1) | X1, C2 |
 | LIC-10 | Referidos sin fraude (§8.3) | C3 |
 | LIC-11 | Derechos por funcionalidad (§7.1 Q-03, §9.5) | C2, C4b |
 | LIC-13, RE-18 | Revocación y versiones mínimas (§9.11) | C1, X3 |
 | LIC-15 | Escala aviso → suspensión → baja, sin reembolso solo si la conducta está demostrada: política en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md), ejecución en §10.9 (Q8 y Q25 cerradas por DD-11, sujeta a abogado) | X4, X2, C1 |
 | RE-01..RE-06 | Compilación endurecida (§9.12) | C4a |
-| RE-07, RE-08, RE-19 | Firma y notarización: sin firma solo mientras sea gratis; **requisito previo al primer cobro (DD-9)** (§9.12) | C4b |
+| RE-07, RE-08, RE-19 | Firma y notarización: **recomendadas; el dueño decide cuándo (DD-13 enmienda DD-9); no condicionan el cobro** (§9.12) | C4b |
 | RE-40..RE-45 | Medidas compensatorias sin firma oficial (§9.12) | C4b, X3, X6 |
 | RE-09, RE-10, RE-14, RE-20 | Paquete cifrado y marca de agua (§9.5) | C4b |
 | RE-11, RE-12, RE-13, RE-15, RE-17 | Integridad y telemetría (§9.11) | C4b |
@@ -846,7 +993,7 @@ Detalle en [19 §7 y §8](19-antiingenieria-inversa-y-mcp.md). Resumen: perfil `
 
 ## 10. Seguridad del login y del servidor
 
-Se apoya en 06 (AUT-01..13, ADM-01..12, PRX-04/05, CUO-02, IPC) y 05 (usuarios, credenciales, sesiones, tokens). Este plan no cambia el login de 06 (contraseña Argon2id + código de 8 dígitos por correo, A2F para todos); añade protección anti-fraude y la integración con licencias.
+Se apoya en 06 (AUT-01..13, ADM-01..12, PRX-04/05, CUO-02, IPC) y 05 (usuarios, credenciales, sesiones, tokens). Este plan no cambia el login de 06 (contraseña Argon2id + código de 8 dígitos por correo, A2F para todos); añade protección anti-fraude y la integración con licencias. **[DD-13]** El login (contraseña + código) ocurre **solo en la web**; la app nunca lo muestra y se vincula con §7.6.
 
 ### 10.1 Señales antifraude frente a «solo correo y usuario, sin guardar IP» [DD-5: aprobado por el dueño]
 
@@ -874,13 +1021,17 @@ Se apoya en 06 (AUT-01..13, ADM-01..12, PRX-04/05, CUO-02, IPC) y 05 (usuarios, 
 | Bloqueo temporal de IP | 30 fallos / hora → bloqueo 1 h; reincidencia → 24 h (tope; nunca permanente) | | 429 con `Retry-After`; la víctima puede entrar desde otra red tras A2F |
 | A2F paso 2 | 20 / hora | 5 intentos por desafío (AUT-09) | Invalida el desafío |
 | Reenvío de código | | 60 s entre envíos, 5/hora | |
-| Registro de cuenta premium | 5 / día por hash (CAPTCHA siempre desde el 3.º) | | Correos desechables bloqueados (CUO-02) |
+| Registro de cuenta premium (en la web) | 5 / día por hash (CAPTCHA siempre desde el 3.º) | | Correos desechables bloqueados (CUO-02) |
 | Nueva instalación (`POST /v1/instalaciones`) [DD-1] | **5 / día por hash** [D, calibrable] más prueba de trabajo en cada alta | 1 alta por `install_id` (idempotente) | 429 con `Retry-After` hasta el día UTC siguiente; no bloquea instalaciones ya registradas |
 | Lista de registro anticipado [DD-6] | 5 envíos / día por hash | 1 por correo | Doble confirmación; los pendientes caducan a las 48 h |
 | Recuperación de contraseña | 10 / hora | 3 / hora | Respuesta uniforme |
 | Canje de código | 20 / día | 5 / hora | Mensaje neutro ante inexistente o ya usado |
-| Tickets | 120 / hora por hash | 30 / hora por dispositivo | 429 |
+| Tickets (**plan gratis**) | 120 / hora por hash | 30 / hora por dispositivo | 429. **[DD-12] El premium no tiene límite de tickets**: una ráfaga anómala se registra y va a revisión (LIC-12), no se rechaza |
 | Licencia (renovación) | 60 / hora | 10 / hora por dispositivo | |
+| Vinculación de la app (`POST /v1/app/autorizaciones`) [DD-13] | 20 / día por hash | 10 / hora por `install_id` | 429 con `Retry-After`; no afecta a quien ya está vinculado |
+| Canje del código (`POST /v1/app/token`) [DD-13] | 20 / hora por hash | 5 fallos por `req_id` (luego se invalida) | Error uniforme; un segundo canje del mismo código revoca el vínculo |
+| Código de dispositivo [DD-13] | 30 entradas / hora por hash | 5 intentos por `user_code`; 10 entradas / hora por cuenta; consulta de la app cada ≥ 5 s con `slow_down` | Se invalida el código; 429 |
+| Estado de suscripción (`GET /v1/app/suscripcion/estado`) [DD-13] | 120 / hora por hash | 1 petición cada 2 s por vínculo; long-poll de hasta 25 s | 429 con `Retry-After`; la app aplica backoff (§10.10) |
 
 Las IPs compartidas (CGNAT, escuelas) hacen que los límites por IP sean laxos y los de cuenta estrictos; **CAPTCHA antes que bloqueo** para no castigar a inocentes.
 
@@ -903,6 +1054,7 @@ Las IPs compartidas (CGNAT, escuelas) hacen que los límites por IP sean laxos y
 6. Responder 2xx rápido; trabajo pesado asíncrono; reintentos de Stripe tolerados; una tarea periódica reconcilia suscripciones activas contra Stripe cada noche.
 7. Claves restringidas (Restricted API Key) con permisos mínimos; secretos en el gestor del VPS (06 SEC).
 8. **Segundo proveedor (PayPal, si se activa)**: mismo flujo con verificación de la firma de sus webhooks y consulta del objeto a su API; `eventos_pago` es único por `{proveedor, evento_id}`; los `derechos` se recalculan por unión de fuentes (Q-05) con idempotencia por proveedor; una cuenta no puede tener dos suscripciones activas (se rechaza la segunda) [D, [21](21-pagos-latam-usa-y-fiscal.md) §6.9].
+9. **[DD-13] El webhook es la única fuente de verdad del pago para la app:** la página de éxito del Checkout y su `success_url` **no** confirman nada. Tras procesar el evento, Cloud actualiza `intentos_pago`, `suscripciones` y `derechos` (versión +1) y el polling de la app (§10.10) lo ve. Si el webhook se retrasa, una consulta a la API de Stripe de la sesión de Checkout (como en el punto 4; máx. 1 cada 15 s por intento) puede adelantar el estado, sin saltarse la reconciliación ni la idempotencia.
 
 ### 10.5 Flujo: webhook → derechos
 
@@ -944,7 +1096,7 @@ sequenceDiagram
 
 ### 10.7 Qué se monitorea (alertas a canal interno, 06 LOG-04)
 
-Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con más dispositivos de los permitidos o tickets inusuales; banderas RE-17 repetidas por 1000 licencias; intentos de reutilizar un `tid`; lecturas masivas de recursos MCP; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día y **tasa de disputas mensual** (alerta desde 0.3 %; Visa marca «no conforme» con 5 casos y 0.5 %, [22](22-politica-reembolsos-y-piratería-análisis.md) §4.2 [VERIFICADO docs.stripe.com, 2026-11-20]); tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día); altas de instalación por hash y día (picos = farmeo); confirmaciones de la lista de registro.
+Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con más dispositivos de los permitidos o tickets inusuales; banderas RE-17 repetidas por 1000 licencias; intentos de reutilizar un `tid`; lecturas masivas de recursos MCP; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día y **tasa de disputas mensual** (alerta desde 0.3 %; Visa marca «no conforme» con 5 casos y 0.5 %, [22](22-politica-reembolsos-y-piratería-análisis.md) §4.2 [VERIFICADO docs.stripe.com, 2026-11-20]); tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día); altas de instalación por hash y día (picos = farmeo); confirmaciones de la lista de registro; vinculaciones por hash y día, canjes de código reutilizados (replay), intentos fallidos de código de dispositivo, intentos de vincular un 4.º dispositivo, y pagos aprobados en Stripe cuyo estado no llega a `confirmado` en 5 min (desfase del webhook).
 
 ### 10.8 Datos mínimos que se usarían [DD-8]
 
@@ -961,10 +1113,13 @@ Principio: el mínimo para operar, limitar abuso y cobrar. **Nunca** contenido d
 | Contadores de uso y canjes | Cuotas, ledger, referidos | `cuotas_dia`, `ledger_uso`, `canjes`, `recompensas` | 40 d / 400 d / cuenta + 13 meses (§5.4) | Ejecución del contrato |
 | Correo y usuario (solo premium) | Cuenta, A2F, avisos | `usuarios` | Vida de la cuenta | Contrato |
 | ID de cliente de Stripe (solo premium) | Suscripción, facturación, cupones | `suscripciones` | Mientras exista la cuenta | Contrato; **la tarjeta la guarda Stripe**, no Ferimenty |
+| Token de actualización de la app y vínculo [DD-13] | Mantener la app vinculada a la cuenta | App: almacén seguro (el valor); Cloud: `vinculos_app` (solo el hash) | 60 días sin uso, 180 absolutos; revocado 30 d [D] | Ejecución del contrato |
+| Solicitudes de vinculación y códigos de dispositivo (hashes) [DD-13] | Iniciar sesión en la app sin escribir la contraseña en ella | `autorizaciones_app`, `codigos_dispositivo` | TTL: solicitud 10 min, código 60 s, código de dispositivo 10 min | Ejecución del contrato; seguridad |
+| Intento de pago (`intentos_pago`, id de la sesión de Checkout) [DD-13] | Mostrar el estado del pago en la app | `intentos_pago` | 24 h tras cerrarse | Ejecución del contrato |
 | Correo + consentimiento (lista de registro) | Avisar la apertura de la web | `lista_registro` | Hasta 30 días tras la apertura o la baja [D]; pendientes 48 h | Consentimiento (doble confirmación) |
 | *Pendiente de confirmar:* `huella_tarjeta_hmac` (§10.1) | Detectar autoreferidos con tarjeta | `suscripciones` | Cuenta | No figura en la lista del dueño: decidir si se conserva (Q24) |
 
-Fuera de la lista y por tanto **no se guardan**: contenido de videos y guiones, huella de hardware, IP en claro, ubicación, rutas y nombres de archivo, y cualquier dato fuera de los bits enumerados de RE-17 (DD-10). Aplicados en los borradores legales y en 05 §3.21 (2026-11-20), pendientes del abogado; sigue pendiente el ajuste de 05 §10 y 06 PRX-05 (§4.3).
+Fuera de la lista y por tanto **no se guardan**: contenido de videos y guiones, contraseñas, códigos A2F, cookies de la web o datos de tarjeta en la app (DD-13; la tarjeta solo la ve Stripe), huella de hardware, IP en claro, ubicación, rutas y nombres de archivo, y cualquier dato fuera de los bits enumerados de RE-17 (DD-10). Aplicados en los borradores legales y en 05 §3.21 (2026-11-20), pendientes del abogado; sigue pendiente el ajuste de 05 §10 y 06 PRX-05 (§4.3).
 
 ### 10.9 Reembolsos, avisos de renovación, bajas y aceptación al suscribirse [DD-8, doc 22]
 
@@ -977,15 +1132,15 @@ Fuente de las reglas: [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica
 | Anual, días 8-30 | Discrecional, una sola vez: `reembolso = P × (365 − d) / 365 − 0.07 × P` (comisión real ≈ 7 %, rango 6-9 %); ejemplo con P = 14.99 y d = 15: 14.37 − 1.05 = **13.32** [ESTIMACIÓN; 7 % por confirmar] |
 | Por ley o por falla | Cobro no autorizado o duplicado, renovación sin aviso, falla grave atribuible (más de 48 h seguidas o 3 veces), no entrega, cuenta de menor: reembolso o crédito proporcional |
 | Aviso de renovación | Mensual **7 días** antes; anual **30 días** antes (mínimo legal en México: 5 días naturales); con monto y fecha |
-| Cancelación | Un clic; acceso hasta el final del período; sin pantallas de retención obligatorias |
+| Cancelación | Un clic **en la web** (Cuenta > Suscripción o Customer Portal; el botón de la app abre esa sección); acceso hasta el final del período; sin pantallas de retención obligatorias |
 
-**1. Solicitud de reembolso.** `POST /v1/suscripciones/reembolso` (cuenta autenticada). Cloud comprueba que es el primer cobro (`suscripciones.primer_cobro_en`), el país de facturación que informa el proveedor de pago (nunca la IP) y la ventana aplicable; anota la fila en `reembolsos` y pide a Stripe el reembolso total. El webhook `charge.refunded` (§10.4) fija el estado «reembolsada». Los reembolsos discrecionales y legales los aprueba una persona y quedan en `auditoria_admin` (06 ADM-09). Stripe **no devuelve** sus comisiones del cobro original (§6.1): cada reembolso cuesta la comisión (≈ USD 0.29-0.35 en mensual, 0.94-1.38 en anual).
+**1. Solicitud de reembolso.** `POST /v1/suscripciones/reembolso` (cuenta autenticada **en la web**: [DD-13] la app no solicita ni gestiona reembolsos; solo ofrece un botón que abre la web). Cloud comprueba que es el primer cobro (`suscripciones.primer_cobro_en`), el país de facturación que informa el proveedor de pago (nunca la IP) y la ventana aplicable; anota la fila en `reembolsos` y pide a Stripe el reembolso total. El webhook `charge.refunded` (§10.4) fija el estado «reembolsada». Los reembolsos discrecionales y legales los aprueba una persona y quedan en `auditoria_admin` (06 ADM-09). Stripe **no devuelve** sus comisiones del cobro original (§6.1): cada reembolso cuesta la comisión (≈ USD 0.29-0.35 en mensual, 0.94-1.38 en anual).
 
 **2. Efecto en derechos y licencia** (la tensión de §9.7bis). Ante un reembolso, un contracargo o una baja de nivel 2 o superior: (a) `premium_hasta = ahora` y se cancela la suscripción en el proveedor; (b) los `jti` y `did` de la cuenta entran en `revocaciones` con `rev_epoch + 1`; (c) no se renueva el lease ni se entrega la llave de bundles nuevos; (d) las recompensas de referidos del canje relacionado se congelan. Con el lease de hasta 35 días la revocación llega cuando el equipo se conecta; la política dice que la decisión rige desde la fecha comunicada aunque el equipo tarde en enterarse. Las cuentas con una baja de nivel 1 o con banderas reciben lease de 7 días (§9.7bis).
 
 **3. Avisos de renovación.** Un trabajo nocturno envía el aviso por Resend, **no** con el recordatorio nativo de Stripe, que para mensual sale a 2-3 días y no alcanza los 5 días naturales de México [VERIFICADO docs.stripe.com, 2026-11-20, vía [22](22-politica-reembolsos-y-piratería-análisis.md) §4.2]. Mensual a −7 días, anual a −30; sin enlaces de inicio de sesión (Términos 14.6); se registra como acción `aviso_renovacion_enviado` con el identificador del mensaje, no la dirección. Costo: un correo por pagante mensual y mes (≈ 100 al mes con 100 pagantes, dentro de los 3000 mensuales de Resend gratis, §6.3). Una subida de precio exige 30 días de aviso y aplica desde la siguiente renovación.
 
-**4. Aceptación al suscribirse.** Antes de crear la sesión de Checkout, Cloud exige **casillas separadas, ninguna premarcada**, cada una con su versión y huella (05 §3.20-3.21):
+**4. Aceptación al suscribirse.** Antes de crear la sesión de Checkout, Cloud exige **casillas separadas, ninguna premarcada, mostradas en el sitio web** (la app no las muestra, DD-13), cada una con su versión y huella (05 §3.20-3.21):
 
 | # | `documento_codigo` | Modo |
 |---|---|---|
@@ -995,7 +1150,7 @@ Fuente de las reglas: [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica
 | 6 | `renovacion_automatica` (nuevo) | aceptación, **justo sobre el botón de pago, con precio, moneda, periodicidad, fecha del primer cobro y descriptor visibles** |
 | 7 | `ejecucion_inmediata` (nuevo) | aceptación, solo donde la ley permita la renuncia al desistimiento |
 
-Se inserta **una fila por documento** con `accion = pago`, `canal` (`web`/`app_local`), fecha **UTC del servidor**, versión y SHA-256 del texto exacto mostrado, **sin IP**. Como el texto de la casilla 6 lleva importes, el `ctx` de esa fila guarda `{plan, monto_minor, moneda, periodicidad, fecha_primer_cobro, descriptor, sha256_texto_mostrado}`. Sin las filas no se crea el Checkout: el cobro recurrente solo empieza tras la casilla 6. La aceptación del primer arranque (por `install_id`) no sustituye a la del pago. Conservación: vida de la cuenta y 5 años [J] (cubre el mínimo de California de 3 años, o 1 año tras terminar [secundaria]). Textos de las casillas, de la pantalla de pago y de los correos (español e inglés): [22](22-politica-reembolsos-y-piratería-análisis.md) §8.3-§8.4.
+Se inserta **una fila por documento** con `accion = pago`, `canal` (`web`; `app_local` solo queda para la aceptación del primer arranque por `install_id`, DD-13), fecha **UTC del servidor**, versión y SHA-256 del texto exacto mostrado, **sin IP**. Como el texto de la casilla 6 lleva importes, el `ctx` de esa fila guarda `{plan, monto_minor, moneda, periodicidad, fecha_primer_cobro, descriptor, sha256_texto_mostrado}`. Sin las filas no se crea el Checkout: el cobro recurrente solo empieza tras la casilla 6. La aceptación del primer arranque (por `install_id`) no sustituye a la del pago. Conservación: vida de la cuenta y 5 años [J] (cubre el mínimo de California de 3 años, o 1 año tras terminar [secundaria]). Textos de las casillas, de la pantalla de pago y de los correos (español e inglés): [22](22-politica-reembolsos-y-piratería-análisis.md) §8.3-§8.4.
 
 **5. Baja por piratería** (colección `bajas`). Conductas: las de la política §10.1 (parchear o descompilar, compartir o revender licencias, forjar tickets, referidos falsos, extraer activos protegidos, evadir cuotas con MCP o automatización, fraude de pago).
 - **Prueba:** ninguna baja sale de una sola señal. Hacen falta **dos señales independientes** de clases distintas (`uso`: dispositivos por licencia, tasa de tickets, ratio activados/completados, recibos locales, LIC-12; `integridad`: `integridad_ok = false` o build no oficial, que **por sí sola nunca basta**; `referidos`: canjes que incumplen §8.3; `pago`: huella repetida o disputas abusivas) **o evidencia directa** (ticket o licencia forjados, activos redistribuidos con marca de agua RE-10), más **revisión humana** antes del nivel 3. No hay baja definitiva solo automática.
@@ -1005,45 +1160,112 @@ Se inserta **una fila por documento** con `accion = pago`, `canal` (`web`/`app_l
 - **Dato antifraude:** `lista_antifraude` guarda el HMAC del correo, del `install_id` y de la huella de pago, el motivo por código y la fecha, 24 meses [J], sin IP. Limitación honesta: tras una reinstalación el `install_id` es nuevo y no coincide con el HMAC bloqueado (DD-1); para el gratis lo efectivo es el tope por hash de IP (Q-10) y, para el premium, el correo y la huella de pago.
 - **Fuera de la escala:** una disputa no es una acusación de piratería (suspende Premium, §10.6); los menores y las denuncias de voz siguen sus propios procedimientos (doc 13).
 
+### 10.10 Cobro y gestión de la suscripción solo por la web; la app consulta [DD-13]
+
+**Qué pide Stripe para aprobar el sitio** (resumen; detalle y fuentes en [21](21-pagos-latam-usa-y-fiscal.md) §2.7): descripción clara de lo que se vende, moneda explícita en los precios, contacto de atención al cliente, políticas de reembolso y de cancelación, política de privacidad, dirección comercial, condiciones de promociones y HTTPS; Stripe puede revisar el sitio y pedir cambios **[VERIFICADO docs.stripe.com/get-started/checklist/website y /account/activate, 2026-11-20]**. Por eso el sitio (**W1**) es requisito previo para activar la cuenta de negocio, y el dominio (A0, X7) lo es del sitio.
+
+1. **Botón en la app.** «Suscribirme» o «Administrar suscripción» llama `POST /v1/app/suscripcion/intento` (token de acceso; crea `intentos_pago` en `creado`) y la app abre en el navegador del sistema `https://ferimenty.<dominio>/cuenta/suscripcion?intento=<id>` (URL que **ella** construye con el host fijo, §7.6 control 9). Si la sesión web sigue abierta, entra directo («inicio rápido»); si no, se muestra la página de acceso habitual. No se pasa ningún token por la URL.
+2. **Pago en la web.** El usuario elige plan, marca las casillas de §10.9 y pulsa pagar; Cloud crea una **sesión de Stripe Checkout alojada** (modo suscripción, `client_reference_id = intento_id`, `success_url` y `cancel_url` del sitio) y el navegador va a la página de Stripe, donde se completa el pago (tarjeta y, si se activa, PayPal). **Ningún dato de pago toca la app ni el servidor de Ferimenty.**
+3. **Página de éxito.** El sitio muestra «Pago recibido: vuelve a la app», pero **eso no autoriza nada**: la fuente de verdad es el webhook (§10.4, punto 9).
+4. **La app consulta.** Tras abrir el navegador pasa a «esperando confirmación» y llama `GET /v1/app/suscripcion/estado?intento=<id>`:
+   - **long-poll** de hasta 25 s [D]; si no hubiera long-poll, consulta cada 3 s; ante errores de red, **backoff exponencial** 2, 4, 8, 16 y 30 s (tope) con jitter [D];
+   - **tope total de 15 min** [D] por intento (la sesión de Checkout se configura con caducidad de al menos 30 min [PREVIO]); al agotarlo, la app detiene el polling con un mensaje claro y un botón «Ya pagué: comprobar»; además hace **una comprobación al recuperar el foco o al reabrirse**;
+   - estados que devuelve el servidor: `creado`, `en_navegador` (la web abrió la página), `pagado_pendiente_webhook` (Stripe terminó y el webhook aún no llegó), `confirmado` (derechos premium con versión nueva), `cancelado`, `expirado`, `fallido`;
+   - al `confirmado`, la app llama `POST /v1/licencia/renovar`, reemplaza la licencia y muestra «Premium activo».
+5. **Estados de UI y mensajes** (texto de X4/W3, aquí el contenido):
+
+| Estado de la app | Mensaje (resumen) | Acción |
+|---|---|---|
+| Esperando navegador | «Se abrió tu navegador. Completa el pago allí.» | Botón «Abrir de nuevo» |
+| Esperando confirmación | «Esperando la confirmación del pago. Puedes cerrar la pestaña cuando termines; la app lo detecta.» | Cancelar la espera |
+| Pago pendiente de confirmación (tras ~2 min) | «Tu pago aún no está confirmado. No pagues otra vez; puede tardar unos minutos.» | Seguir esperando |
+| Tope agotado | «No hemos visto tu pago. Si ya pagaste, pulsa Comprobar; si no, abre de nuevo la página de suscripción.» | «Ya pagué: comprobar» / «Abrir de nuevo» |
+| Sin conexión | «Sin conexión: no podemos comprobar tu pago. Se verificará al conectarte; si ya pagaste, no se te cobrará dos veces.» | Reintentar al volver la red |
+| Cancelado o expirado | «No se completó el pago. No se te cobró.» | «Abrir de nuevo» |
+| Error | «No pudimos comprobar el pago. Escríbenos si ya se te cobró.» | Contacto y reintentar |
+
+6. **Gestión solo por la web.** Cambio de plan, cancelación, método de pago, facturas y reembolsos se hacen en el sitio (Customer Portal de Stripe configurado con cancelación, cambio de plan y facturas, o páginas propias; los reembolsos, con el formulario web que llama `POST /v1/suscripciones/reembolso`, §10.9). El botón «Administrar suscripción» de la app solo abre la web; la app muestra el estado (plan y `premium_hasta`) leído de la licencia y del estado.
+7. **Idempotencia.** Una cuenta con suscripción activa no puede crear otro intento (la web la lleva al portal); un intento corresponde a una sola sesión de Checkout; un webhook tardío o repetido no duplica derechos (§10.4).
+8. **Sin conexión.** La app no inicia pagos sin red; un premium con lease vigente sigue generando (DD-2).
+9. **PayPal, si se activa:** mismo patrón (aprobación en la web de PayPal, webhook propio, idempotencia por proveedor); la app no cambia.
+
 ---
 
-## 11. Flujo principal: alta → canje → ticket → generación
+## 11. Flujo principal: instalación → inicio de sesión web → pago web → canje → ticket → generación
 
-El diagrama es el flujo de una **cuenta premium**. El gratis anónimo sigue §7.5 (alta de instalación sin cuenta, sin correo ni A2F); desde el paso del ticket el flujo es el mismo con `install_id` como sujeto.
+**[DD-13]** La cuenta y el cobro ocurren solo en la web: la app abre el navegador del sistema (§7.6, §10.10) y consulta. El gratis anónimo sigue §7.5 (sin cuenta, sin correo ni A2F); desde el ticket el flujo es el mismo con `install_id` como sujeto. **[DD-12]** El premium recibe tickets sin tope ni cuota.
 
 ```mermaid
 sequenceDiagram
   actor U as Usuario
-  participant A as App local o web
+  participant A as App local
+  participant N as Navegador del sistema
+  participant W as Sitio oficial
   participant C as Ferimenty Cloud
-  participant L as LLM (local, MCP o web)
-  U->>A: Registro (correo, usuario, contrasena, zona)
-  A->>C: POST /auth/registro (+CAPTCHA si aplica)
-  C-->>A: correo de verificacion
-  U->>A: Verifica correo y entra (codigo A2F)
-  A->>C: login paso 1 y 2
-  C-->>A: sesion + registro de clave de dispositivo
-  A->>C: POST /referidos/canjear {codigo}
-  C->>C: valida reglas (tipo, una vez, ventana 14 dias)
-  C-->>A: recompensa (videos extra o dias premium)
-  A->>C: GET /licencia (firma de dispositivo)
-  C-->>A: licencia FRL1 (48 h)
-  U->>A: Crear video (esfuerzo medium)
-  A->>C: POST /tickets {tipo, esfuerzo, client_request_id}
-  C->>C: descuento atomico en ledger y cuota del dia
-  alt hay cuota
-    C-->>A: ticket FTK1
-    A->>C: activar ticket (pide llave de activos)
-    C-->>A: llave envuelta para el dispositivo
-    A->>L: prompts y playbook descifrados en memoria
-    L-->>A: guion, escenas
-    A->>C: completar ticket (huella de ensamblado)
-    C->>C: ledger: completado
-  else sin cuota
+  participant S as Stripe
+  participant L as LLM (local o MCP)
+  Note over A,C: Instalacion gratis anonima (7.5)
+  A->>C: POST /v1/instalaciones
+  C-->>A: FRL1 gratis
+  Note over U,C: Inicio de sesion (7.6)
+  U->>A: Iniciar sesion
+  A->>C: POST /v1/app/autorizaciones (PKCE y state)
+  A->>N: abre ferimenty.dominio/app/acceso (host fijo)
+  U->>W: registro o login, A2F y aprobar el vinculo
+  W->>C: aprueba la solicitud
+  C-->>N: 302 a 127.0.0.1:puerto/callback con code y state
+  N->>A: code (solo loopback)
+  A->>C: POST /v1/app/token (code y code_verifier)
+  C-->>A: token de actualizacion y FRL1 (cuenta ligada al install_id)
+  Note over U,S: Suscripcion (10.10): el pago es solo en la web
+  U->>A: Pulsa Suscribirme
+  A->>C: POST /v1/app/suscripcion/intento
+  A->>N: abre ferimenty.dominio/cuenta/suscripcion
+  U->>W: casillas de aceptacion y plan
+  W->>C: crear sesion de Checkout
+  N->>S: Checkout alojado por Stripe
+  S-->>C: webhook firmado (pago confirmado)
+  C->>C: derechos premium v+1
+  loop long-poll o backoff, tope 15 min
+    A->>C: GET /v1/app/suscripcion/estado
+  end
+  C-->>A: confirmado
+  A->>C: POST /v1/licencia/renovar
+  C-->>A: FRL1 premium (lease)
+  Note over A,C: Canje, ticket y generacion
+  A->>C: POST /v1/referidos/canjear (opcional)
+  A->>C: POST /v1/tickets (tipo, esfuerzo, client_request_id)
+  alt gratis sin cuota
     C-->>A: cuota_diaria_agotada
     A-->>U: mensaje claro con proximo reinicio
+  else gratis con cuota o premium (sin tope, DD-12)
+    C-->>A: ticket FTK1
+    A->>C: activar ticket (llave de activos)
+    C-->>A: llave envuelta para el dispositivo
+    A->>L: prompts y playbook descifrados en memoria
+    L-->>A: guion y escenas
+    A->>C: completar ticket (huella de ensamblado)
   end
 ```
+
+### 11.2 Pruebas de aceptación de la vinculación y del cobro [DD-13]
+
+Las ejecuta **C7** (Claude) contra el cliente de C5, los endpoints de X8, el sitio de W3 y Stripe en modo de prueba.
+
+| # | Dado | Cuando | Entonces |
+|---|---|---|---|
+| AC-1 | **Login feliz.** Instalación gratis registrada, sin cuenta; cuenta web existente con A2F | El usuario pulsa «Iniciar sesión», entra en la web y aprueba el consentimiento | El navegador redirige a `127.0.0.1:<puerto>/callback` con `code` y `state` correctos; la app canjea con PKCE; `instalaciones.cuenta_id` queda ligado y `vinculos_app` activo; el token de actualización y la licencia quedan en el almacén seguro; no se guarda contraseña; el puerto se cierra |
+| AC-2 | **Loopback bloqueado.** Un cortafuegos impide abrir el puerto, o el callback no llega en 120 s | El usuario elige «Usar un código» | La app muestra un `user_code` de 8 caracteres y la dirección fija, consulta cada 5 s (con `slow_down` suma 5 s), el usuario aprueba desde otro equipo y la app recibe tokens y licencia; a los 10 min el código vence y solo se pide otro por acción del usuario |
+| AC-3 | **Pago pendiente → confirmado.** Vínculo premium listo y un intento creado | El usuario paga en Checkout y el webhook tarda ~40 s | La app muestra «Esperando confirmación»; el estado pasa de `en_navegador` a `pagado_pendiente_webhook` y a `confirmado`; la app renueva la licencia y muestra «Premium activo»; ningún dato de pago pasó por la app |
+| AC-4 | **Webhook tardío.** Pago completado en Stripe pero el webhook no llegó en 15 min | Se agota el tope de polling | La app se detiene con un mensaje claro y el botón «Ya pagué: comprobar»; al comprobar, Cloud consulta a Stripe y reconcilia; cuando el webhook llega tarde no duplica derechos (idempotencia); la app aplica el estado confirmado al recuperar el foco |
+| AC-5 | **El usuario cierra la pestaña.** Abrió la página de suscripción y la cerró sin pagar | Pasa el tope de 15 min | El estado queda `en_navegador` y pasa a `expirado`; mensaje «No hemos visto tu pago»; sin cobro, sin suscripción y sin cambios en la licencia; botón «Abrir de nuevo» |
+| AC-6 | **Suplantación del dominio.** Un enlace o una respuesta (del MCP, del LLM, de un Cloud falso o del portapapeles) trae `https://ferimenty.<dominio>.evil.example/app/acceso` | La app tendría que abrirlo | No se abre (el host no coincide exactamente); queda registrado; un servidor falso que devuelva otra URL en `/v1/app/autorizaciones` es ignorado porque la app construye la suya, y una respuesta sin firma válida se rechaza |
+| AC-7 | **Replay del código.** Un `code` ya canjeado | Se presenta otra vez, con otro `code_verifier` o desde otra instalación | Rechazo uniforme; el vínculo creado con ese código se revoca; evento de monitoreo. Un `state` incorrecto en el callback hace que la app no canjee |
+| AC-8 | **Open redirect.** `/app/acceso?req=...&redirect_uri=https://evil.example` | Se abre en el navegador | La `redirect_uri` de la URL se ignora o da error; solo existe la loopback registrada al crear la solicitud |
+| AC-9 | **Cuarto dispositivo.** Cuenta premium con 3 dispositivos activos | Se intenta vincular un cuarto | Falla en la pantalla web de consentimiento con un mensaje claro y acceso a «Mis dispositivos» |
+| AC-10 | **Sin conexión.** Premium con lease vigente y sin red | El usuario abre la app | Genera sin conexión (DD-2); el botón de suscripción indica «sin conexión»; el token se renueva al volver la red |
+| AC-11 | **Premium sin tope (DD-12).** Cuenta premium en la app local o por MCP | Genera más de 4 videos en un día UTC y regenera una escena más de 100 veces | Ningún ticket se rechaza por cuota; el gratis rechaza el 5.º video con `cuota_diaria_agotada` |
+| AC-12 | **Cierre de sesión en la app.** Premium vinculado | El usuario cierra sesión en la app | Se borran token y licencia premium locales, el vínculo queda `revocado`, la instalación vuelve a gratis y los proyectos siguen abriéndose |
 
 ---
 
@@ -1051,68 +1273,93 @@ sequenceDiagram
 
 ### 12.1 Principios
 
-Reparto fijo del dueño («tú eliges la mitad y Codex la otra»), ejecutado en paralelo. No se encontró dependencia circular, así que **no se ajusta el reparto**. La unión entre ambos lados es el **contrato C1** (formatos y API) y puertos Rust: `ferimenty-cloud-contract` (tipos y esquemas), `ferimenty-entitlements` (C2) y `ferimenty-referrals` (C3) como crates de dominio puro, que X1 consume desde el servicio. Los nombres de crates son propuestas.
+Reparto fijo del dueño («tú eliges la mitad y Codex la otra»), ejecutado en paralelo. No se encontró dependencia circular, así que **no se ajusta el reparto**. La unión entre ambos lados es el **contrato C1** (formatos y API) y puertos Rust: `ferimenty-cloud-contract` (tipos y esquemas), `ferimenty-entitlements` (C2) y `ferimenty-referrals` (C3) como crates de dominio puro, que X1 y X8 consumen desde el servicio. Los nombres de crates son propuestas.
 
-Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6; las cifras nuevas son [ESTIMACIÓN]). **Antes de las decisiones del 2026-11-19:** Claude 20 (C1=4, C2=3, C3=3, C4=6 [C4a=2, C4b=4], C5=4), Codex 19 (X1=6, X2=4, X3=3, X4=5, X5=1), ≈ 51/49. **Tras DD-1..DD-8:** C1 +1 (instalaciones, lease, día UTC), C3 +1 (canje por `install_id`, topes mensuales), C5 +1 (lease, banner, `install_id`, recibos), X1 +2 (alta de instalaciones, tope por hash, endpoints de la lista de registro), X4 +1 (privacidad, términos de instalación anónima) y **X6 nueva (+5, Codex)**; **W1 nueva (+2, Claude)**. Con esos cambios y sin `CA-3`: **Claude 25** (C1=5, C2=3, C3=4, C4a=2, C4b=4, C5=5, W1=2) y **Codex 27** (X1=8, X2=4, X3=3, X4=6, X5=1, X6=5), ≈ 48/52. El hueco de los endpoints de licencias (`[CA-3]`): con la opción A (+2 en X1) quedaría 25/29 (≈ 46/54); con la opción B (**C6**, +2 en Claude) queda **27/27 = 50/50**. Por eso la recomendación de CA-3 pasa a **B**. Los puntos de X6 y W1 son los más inciertos (nunca se ha probado la app en Windows). Si el dueño elige A, conviene mover C5 parcial a Codex o repartir X6 entre ambos.
+Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6; las cifras nuevas son [ESTIMACIÓN]). **Antes de las decisiones del 2026-11-19:** Claude 20, Codex 19, ≈ 51/49. **Tras DD-1..DD-8:** Claude 25 (C1=5, C2=3, C3=4, C4a=2, C4b=4, C5=5, W1=2) y Codex 27 (X1=8, X2=4, X3=3, X4=6, X5=1, X6=5), ≈ 48/52; con **C6** (CA-3 = B, +2 Claude) quedaba 27/27. **Tras DD-13:** C1 +1 (contrato de enlace y colecciones nuevas), C5 +4 (navegador, loopback, código de dispositivo, polling, estados de UI, degradación sin conexión), W1 +2 (sitio público completo, requisito de Stripe) y **C7 nueva (+2, Claude)**, pruebas de aceptación E2E; X2 +1 (Checkout desde el sitio, Portal, `intentos_pago`), X4 −2 (las pantallas pasan a **W3**), **X7 nueva (+1)**, **X8 nueva (+4)** y **W3 nueva (+4)**. Resultado: **Claude 36** (C1=6, C2=3, C3=4, C4a=2, C4b=4, C5=9, C6=2, C7=2, W1=4) y **Codex 35** (X1=8, X2=5, X3=3, X4=4, X5=1, X6=5, X7=1, X8=4, W3=4) = **71 puntos, ≈ 51/49**. Se justifica porque el cliente de la app (C5, más pesado por el navegador, el loopback y el polling) y el sitio público con las pruebas E2E (W1, C7) quedan en Claude, y el servidor de enlace (X8), la cuenta web (W3), el dominio (X7) y Stripe (X2) en Codex. Si CA-3 = A (los endpoints de licencias pasan a X1, +2 y sin C6), queda 34/37 (≈ 48/52): conviene entonces mover parte de W3 a Claude. Los puntos de X6, W1, C5 y X8 son los más inciertos. **A0 (el dueño)** no suma puntos.
 
 ### 12.2 Tabla
 
 | Tarea | Dueño | Entregables | Posee (archivos/áreas) | Criterio de salida verificable | Depende de | ¿Puede empezar ya? |
 |---|---|---|---|---|---|---|
-| **C1** Contrato de derechos y tickets + modelo de datos Mongo | Claude (orquesta agentes) | Especificación de `FRL1` (con lease premium, §9.7bis), `FTK1`, alta de instalación anónima (§7.5), día UTC, API app↔Cloud (OpenAPI), claves y rotación; colecciones, índices, TTL y `$jsonSchema` de §5.4 (incluidas `reembolsos`, `bajas` y `lista_antifraude`) y el esquema de aceptaciones de 05 §3.21; semillas de pruebas; **[DD-10]** `banderas_integridad` (máscara de bits, retención corta) y `integridad_ok` derivado en `instalaciones` y `dispositivos` | `docs/contratos/CLOUD-*.md`, `crates/ferimenty-cloud-contract/` (propuesto) | Esquemas validan con ejemplos buenos y malos; pruebas de firma/verificación Ed25519 con vectores; revisión cruzada de Codex (X5) sin hallazgos críticos | Ninguna | **Sí (primero)** |
-| **C2** Motor de cuotas (dominio puro) | Claude | Crate `ferimenty-entitlements`: reglas Q-01..Q-09, día por zona con reloj inyectado, esfuerzo, créditos | `crates/ferimenty-entitlements/` | Pruebas de propiedades (p. ej. con `proptest`): nunca > 4 gratis/día; día y DST correctos; unión de fuentes; idempotencia; `high` imposible en gratis; cobertura de los ejemplos R1-R13 | Tipos de C1 (puede usar tipos propios al inicio) | **Sí** |
+| **A0** Comprar y registrar el dominio oficial (acción previa, DD-13) | **Dueño** (sin puntos) | Dominio elegido y comprado a nombre del dueño (marcador `ferimenty.<dominio>`); cuenta del registrador con 2FA y bloqueo de transferencia; renovación automática; datos de contacto; el nombre definitivo comunicado a Claude y Codex | Registrador del dueño | Dominio activo; DNS delegable; 2FA en el registrador; el nombre registrado en este plan (se sustituye el marcador) | Q27 | **Sí, es lo primero que desbloquea** (X7, W1, X8, X2, Resend) |
+| **C1** Contrato de derechos y tickets + modelo de datos Mongo | Claude (orquesta agentes) | Especificación de `FRL1` (con lease premium, §9.7bis; `tope_dia` y `regen_por_video` nulos en premium, DD-12), `FTK1`, alta de instalación anónima (§7.5), día UTC, **contrato de enlace de la app (§7.6: OpenAPI de `/v1/app/*`, `autorizaciones_app`, `codigos_dispositivo`, `vinculos_app`, `intentos_pago`; DD-13)**, API app↔Cloud (OpenAPI), claves y rotación; colecciones, índices, TTL y `$jsonSchema` de §5.4 (incluidas `reembolsos`, `bajas` y `lista_antifraude`) y el esquema de aceptaciones de 05 §3.21; semillas de pruebas; **[DD-10]** `banderas_integridad` y `integridad_ok` derivado | `docs/contratos/CLOUD-*.md`, `crates/ferimenty-cloud-contract/` (propuesto) | Esquemas validan con ejemplos buenos y malos; pruebas de firma/verificación Ed25519 con vectores; vectores de rechazo del enlace (replay, `redirect_uri` ajena, `state` y PKCE erróneos); revisión cruzada de Codex (X5) sin hallazgos críticos | Ninguna | **Sí (primero)** |
+| **C2** Motor de cuotas (dominio puro) | Claude | Crate `ferimenty-entitlements`: reglas Q-01..Q-12, día UTC con reloj inyectado, esfuerzo, créditos web | `crates/ferimenty-entitlements/` | Pruebas de propiedades (p. ej. con `proptest`): nunca > 4 gratis/día; **ningún número de tickets premium es rechazado por cuota (DD-12)**; día UTC correcto; unión de fuentes; idempotencia; `high` imposible en gratis; cobertura de los ejemplos R1-R13 | Tipos de C1 (puede usar tipos propios al inicio) | **Sí** |
 | **C3** Motor de referidos (dominio puro) | Claude | Crate `ferimenty-referrals`: tipos P/F, canje por `install_id` o cuenta, elegibilidad, ciclos, cupón 30/40, pases, topes mensuales y anuales, antifraude (§8.7) | `crates/ferimenty-referrals/` | Pruebas de propiedades: un canje por tipo en la vida; topes anuales; nunca 30+40 apilados; cupón anual como saldo; R1-R13 | Tipos de C1 | **Sí** |
-| **C4a** Anti-ingeniería inversa del cliente y MCP, sin servidor (F0 del doc 19) | Claude | Perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `cargo deny` y `cargo audit` (RE-30, RE-31); confirmación fuera de banda, catálogo fijo y anotaciones del MCP (MCP-09, MCP-01, MCP-10, MCP-21); ámbitos, también en stdio (MCP-05, MCP-25); topes y texto fijo (MCP-07, MCP-08, MCP-12, MCP-18); clasificación P0/P1 (MCP-15) | `crates/ferimenty-adapter-mcp/`, `Cargo.toml` (perfiles), `deploy/`, `scripts/` de build | `delete_project` no borra sin aprobación; `--scope read` rechaza `assemble_video`; `strings` sin rutas del usuario; `tools/list` igual al catálogo | Ninguna (las skills ya se aplicaron, 19 §13) | **Sí**
-| **C4b** Anti-ingeniería inversa: gate, paquete cifrado y release (F1 del doc 19) | Claude | `EntitlementGate` en `ferimenty-app` (LIC-03); paquete P1 cifrado y llaves por ticket (RE-09, LIC-11); verificación de licencia y respuestas firmadas (LIC-01, LIC-06); integridad y banderas (RE-13; RE-17 con la máscara de bits y sus límites, DD-10); empaquetado sin firma oficial con SHA-256 y firma propia minisign (RE-40..RE-45, DD-7) mientras la app sea gratis; **[DD-9]** firma y notarización de macOS y Store/OV en Windows (RE-07, RE-08, RE-19) como requisito previo al primer cobro; canal de actualización (RE-16); SBOM y atestación (RE-33, RE-35); pruebas ofensivas P-01..P-22 | `crates/ferimenty-app/` (gate), `crates/ferimenty-playbook/`, `deploy/`, `scripts/` | Informe de pruebas ofensivas y criterio de salida F1 del doc 19 §10; parchear el contador local no produce videos; ticket repetido falla | C1 (formatos y llaves) | No: tras C1
-| **C5** Integración en el cliente local | Claude | Cliente de tickets y licencias (almacén seguro LIC-02, `install_id` y alta anónima, renovación, `hora_servidor`, gracia de 72 h en gratis, lease premium con llave de lease, recibos locales y banner de 4 días), mensajes de límite en front y MCP, integración con el `EntitlementGate` de C4b | `crates/ferimenty-adapter-http`, `-mcp` (solo la parte de tickets), `-app`, `front/` (puntos de integración) | E2E: sin cuota el MCP devuelve error legible; gratis sin conexión 73 h no genera y sí edita; premium con lease vigente genera sin red y a 4 días del vencimiento muestra el banner; sin red no se falla abierto | C1, C2, C4b (gate) y los endpoints de X1 (login) | No: tras C1 y X1-login
-| **X1** Servicio Ferimenty Cloud de autenticación | Codex | Registro premium, login, A2F, sesiones, límites, bloqueo de IP, CAPTCHA, hash de IP (§10); registro de dispositivos premium (`dispositivos`, máx. 3); **alta de instalaciones anónimas** con tope de 5 por hash de IP y día y prueba de trabajo (§7.5); endpoints de la lista de registro anticipado (§6.8). Los endpoints de licencias, tickets y llaves, según `[CA-3]` | `crates/ferimenty-cloud/` (propuesto) y su `deploy/` | Pasan los tests de 06 (AUT-01..12, ADM-02/03/07): respuesta uniforme, 429, bloqueo progresivo, A2F, anti-enumeración; la 6.ª alta de instalación del día desde un mismo hash de IP es rechazada; un 4.º dispositivo premium es rechazado; la doble confirmación de la lista de registro respeta el cupo de 50 | Docs 05/06; C1 para dispositivos y endpoints de licencia | **Sí** (auth); endpoints de licencia tras C1
-| **X2** Integración Stripe | Codex | Checkout (solo tras registrar las aceptaciones de §10.9), Customer Portal, webhooks firmados e idempotentes, cupones 30/40, ciclo de vida, impuestos; reembolsos y avisos de renovación de §10.9; segundo proveedor (PayPal) como interfaz, sin activarlo hasta aprobar los micropagos | `crates/ferimenty-cloud/` módulo pagos | Pruebas con Stripe CLI/modo prueba: firma inválida rechazada, reentrega idempotente, estados §10.6, cupón en la siguiente factura, reconciliación nocturna | **C1** (tablas `suscripciones`, `derechos`, `eventos_pago`) y Q1 | No: tras C1 |
-| **X3** Despliegue y operaciones | Codex | Cloud VPS, Mongo, TLS, secretos, backups, observabilidad, alertas de fraude (§10.7) y de banderas RE-17; hospedaje del manifiesto de actualización firmado, de la lista de revocación (RE-16, LIC-13) y de los SHA-256 y firmas minisign de los artefactos (RE-40..RE-45); procedimiento de custodia de la raíz (Q12) | `deploy/cloud/`, scripts de operación | Restauración de prueba, alertas disparadas, renovación TLS, restic cifrado verificado; la raíz no está en el servidor | Decisión de infraestructura (D2) | Parcial: ya (VPS/Mongo/backups); alertas tras X1/X2
-| **X4** Legal/comercial + front de precios, facturación y referidos | Codex | Términos de suscripción, reembolsos y baja por piratería (LIC-15; borrador en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md), análisis en [22](22-politica-reembolsos-y-piratería-análisis.md), pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md)), términos de referidos, términos y aceptación para la instalación anónima, privacidad (Stripe, IP con hash y sal rotativa por DD-5, `install_id`, lista de registro, máscara de integridad con sus límites, DD-10); reembolsos y bajas aprobados como propuesta (DD-11), pendientes del abogado, textos de precios; pantallas de precios, facturación, referidos y **las siete casillas de aceptación de §10.9** | `docs/legal/`, `front/` (pantallas) | Borradores sin `[POR COMPLETAR]` salvo datos del dueño; pantallas con las capturas de 07 y contrato probado | Legal: ninguna. UI: contratos C1/C2/C3 | Legal **sí**; UI tras C1-C3
-| **X5** Revisión crítica de este plan y del doc 19 | Codex | Informe de hallazgos por severidad | `docs/20-revision-codex-plan-suscripcion.md` (nuevo) | Cada hallazgo mapeado a decisión/supuesto aceptado o cambiado; las `CA-n` comentadas | Documentos 18 y 19 | **Sí**
-| **X6** Portabilidad Windows/Linux de la app local (DD-7) | Codex | (1) Inventario de dependencias de macOS (rutas, Keychain, `say`, Brave, ffmpeg-full); (2) **TTS alternativo**, porque la voz con `say` es solo de macOS: Windows con SAPI5 [PREVIO] (llamada nativa o sidecar) y Linux con un sidecar HTTP (motor a decidir según [12](12-voces-incluidas.md); candidatos Kokoro, Piper, eSpeak NG [PREVIO], licencias por verificar); (3) rutas de datos por plataforma y nombres reservados de Windows (MCP-13); (4) captura con Chromium/Chrome/Edge/Brave por CDP: detección del ejecutable y flags; (5) ffmpeg con libass: empaquetado o detección y hash (RE-38); (6) almacén seguro: Credential Manager / Secret Service (LIC-02); (7) instalador o portable **sin firma** en Windows y paquete tar/AppImage en Linux, con SHA-256 y firma minisign (RE-40..RE-45) y guía de instalación; (8) CI con matriz Windows y Linux | `crates/ferimenty-adapter-*` (partes por plataforma), `deploy/windows/`, `deploy/linux/`, scripts de CI (propuestos) | **Salida:** (a) `cargo test --workspace` en verde en Windows y Linux; (b) video de prueba de 8 escenas (perfil fake) ensamblado en ambos con ffmpeg real, con duración correcta; (c) una narración con el TTS alternativo en cada SO, audio no vacío y alineación calculable (la calidad auditiva se evalúa aparte, doc 12); (d) captura PNG por CDP sin fallo; (e) MCP por stdio probado con un cliente en cada SO; (f) instalación y desinstalación en una máquina Windows limpia hecha por el dueño (nunca se ha probado la app allí), siguiendo las instrucciones publicadas; (g) el almacén seguro guarda y recupera `install_id` y claves; (h) lista de limitaciones conocidas | C5 (almacén y licencias) para la integración; nada para empezar | **Sí** (inventario, rutas, CI); la prueba en Windows depende del dueño |
-| **C6** Endpoints de licencias, tickets, llaves y revocación en Cloud (**solo si se elige `CA-3` = B**) | Claude | Implementación de esos endpoints sobre los crates de dominio | `crates/ferimenty-cloud/` (módulo licencias, acordado con X1) | Pruebas de contrato de C1; ticket repetido rechazado; lease y revocación probados | C1, X1 (esqueleto) | No: tras C1 y la decisión CA-3 |
-| **W1** Página de información y lista de registro anticipado (front, DD-6) | Claude | Página o pestaña de información de Ferimenty y formulario (solo correo + consentimiento), doble confirmación (correo 1 de confirmación; correo 2 de bienvenida), cupo de 50, contador de «cupo lleno», baja | `front/` (página de información; propuesto `front/info/`) | Flujo completo en modo prueba con Resend; cupo 50 respetado; sin otros datos ni IP en claro; texto de consentimiento con versión y hash | Endpoints de X1 y dominio verificado en Resend | **Sí** (maqueta); integración tras X1 |
+| **C4a** Anti-ingeniería inversa del cliente y MCP, sin servidor (F0 del doc 19) | Claude | Perfil `release-dist` y rutas remapeadas (RE-01, RE-02); `cargo deny` y `cargo audit` (RE-30, RE-31); confirmación fuera de banda, catálogo fijo y anotaciones del MCP (MCP-09, MCP-01, MCP-10, MCP-21); ámbitos, también en stdio (MCP-05, MCP-25); límites de ráfaga anti-bucle y de volumen, **sin cuotas para el premium (DD-12)** (MCP-07, MCP-08); texto fijo (MCP-12, MCP-18); **MCP sin URLs de cuenta ni pago (MCP-26, DD-13)**; clasificación P0/P1 (MCP-15) | `crates/ferimenty-adapter-mcp/`, `Cargo.toml` (perfiles), `deploy/`, `scripts/` de build | `delete_project` no borra sin aprobación; `--scope read` rechaza `assemble_video`; `strings` sin rutas del usuario; `tools/list` igual al catálogo; ninguna respuesta MCP contiene una URL de cuenta o pago | Ninguna (las skills ya se aplicaron, 19 §13) | **Sí** |
+| **C4b** Anti-ingeniería inversa: gate, paquete cifrado y release (F1 del doc 19) | Claude | `EntitlementGate` en `ferimenty-app` (LIC-03); paquete P1 cifrado y llaves por ticket (RE-09, LIC-11); verificación de licencia y respuestas firmadas (LIC-01, LIC-06); integridad y banderas (RE-13; RE-17 con la máscara de bits y sus límites, DD-10); empaquetado sin firma oficial con SHA-256 y firma propia minisign (RE-40..RE-45) mientras no haya firma; **[DD-13]** firma y notarización de macOS y Store/OV en Windows (RE-07, RE-08, RE-19) como **recomendación** que se ejecuta cuando el dueño decida (Q28), **sin condicionar el cobro**; canal de actualización (RE-16); SBOM y atestación (RE-33, RE-35); pruebas ofensivas P-01..P-22 (y P-23..P-28 con C7) | `crates/ferimenty-app/` (gate), `crates/ferimenty-playbook/`, `deploy/`, `scripts/` | Informe de pruebas ofensivas y criterio de salida F1 del doc 19 §10; parchear el contador local no produce videos; ticket repetido falla | C1 (formatos y llaves) | No: tras C1 |
+| **C5** Integración en el cliente local (ampliada por DD-13) | Claude | (a) Abrir el navegador del sistema **solo en el host fijo** (LIC-21); (b) cliente de **Authorization Code + PKCE con loopback** (LIC-19) y de **código de dispositivo** (LIC-20): `state`, puerto efímero, cierre del puerto, errores y reintentos; (c) almacén seguro (LIC-02): `install_id`, claves, token de actualización y `FRL1`; (d) alta anónima, renovación, `hora_servidor`, gracia de 72 h (gratis), lease premium con llave de lease, recibos locales y banner de 4 días; (e) botones «Iniciar sesión», «Suscribirme» y «Administrar» que abren la web y **polling con long-poll o backoff y tope** (§10.10); (f) estados de UI («esperando navegador», «esperando confirmación», «pago pendiente», «sin conexión», errores, «Ya pagué: comprobar»); (g) degradación sin conexión; (h) mensajes de límite (solo gratis) en front y MCP; (i) integración con el `EntitlementGate` de C4b; **la app no contiene formularios de pago ni de contraseña** | `crates/ferimenty-adapter-http`, `-mcp` (solo la parte de tickets), `-app`, `front/` (puntos de integración) | E2E (C7): AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-10, AC-11 y AC-12 en verde contra un servidor simulado; sin cuota el MCP devuelve error legible; gratis sin conexión 73 h no genera y sí edita; premium con lease vigente genera sin red y a 4 días del vencimiento muestra el banner; revisión: ningún formulario de pago ni de contraseña en `front/` | C1, C2, C4b (gate), X8 (endpoints de enlace) y X1 (cuentas) | No: tras C1 y X8 |
+| **C6** Endpoints de licencias, tickets, llaves y revocación en Cloud (**solo si se elige `CA-3` = B**) | Claude | Implementación de esos endpoints (incluido `POST /v1/licencia/renovar`) sobre los crates de dominio; el premium recibe tickets sin cuota (DD-12) | `crates/ferimenty-cloud/` (módulo licencias, acordado con X1 y X8) | Pruebas de contrato de C1; ticket repetido rechazado; lease y revocación probados; ningún rechazo de cuota para premium | C1, X1 (esqueleto) | No: tras C1 y la decisión CA-3 |
+| **C7** Pruebas de aceptación E2E de vinculación y cobro (nueva, DD-13) | Claude | Suite con navegador sin cabeza simulado, Stripe en modo de prueba (Stripe CLI) y servidor de Cloud simulado o real, que ejecuta AC-1..AC-12 de §11.2 y las pruebas ofensivas P-23..P-28; informe | `tests/e2e-enlace/` (propuesto) | AC-1..AC-12 en verde; replay, `state`, open redirect, suplantación del dominio y fuerza bruta del `user_code` sin éxito; cualquier fallo de seguridad bloquea la apertura del cobro | C5, X8, W3, X2 | No: tras sus dependencias (el diseño de casos puede empezar ya) |
+| **W1** Sitio web oficial público y lista de registro (DD-6, DD-13) | Claude | Sitio en `ferimenty.<dominio>`: landing; **planes y precios** (moneda explícita, qué se vende, descriptor del cargo, condiciones de promociones); páginas legales (términos, privacidad, reembolsos y cancelación, uso aceptable, referidos) con versión y hash visibles; contacto (correo, dirección según Q26); página de **descarga** con SHA-256, firma minisign, instrucciones de instalación y el aviso «la app aún no está firmada» (RE-40..RE-43); **lista de registro W0** (solo correo + consentimiento, doble confirmación, cupo 50, contador de «cupo lleno», baja). **Es requisito de Stripe para activar la cuenta de negocio** ([21](21-pagos-latam-usa-y-fiscal.md) §2.7) | `front/` (sitio; propuesto `front/sitio/`) | Sitio publicado con HTTPS; cumple la lista de [21](21-pagos-latam-usa-y-fiscal.md) §2.7 punto por punto; textos legales con versión y hash; flujo de la lista en modo prueba con Resend; cupo 50 respetado; sin otros datos ni IP en claro | A0 y X7 (para publicar), X4 (textos legales), X1 (endpoints de la lista) | **Sí** (maqueta); publicación tras A0 y X7 |
+| **X1** Servicio Ferimenty Cloud de autenticación | Codex | Registro premium y login **para el sitio web** (W3), A2F, sesiones web, límites, bloqueo de IP, CAPTCHA, hash de IP (§10); registro de dispositivos premium (`dispositivos`, máx. 3); **alta de instalaciones anónimas** con tope de 5 por hash de IP y día y prueba de trabajo (§7.5); endpoints de la lista de registro anticipado (§6.8). Los endpoints de enlace de la app son **X8**; los de licencias, tickets y llaves, según `[CA-3]` | `crates/ferimenty-cloud/` (propuesto) y su `deploy/` | Pasan los tests de 06 (AUT-01..12, ADM-02/03/07): respuesta uniforme, 429, bloqueo progresivo, A2F, anti-enumeración; la 6.ª alta de instalación del día desde un mismo hash de IP es rechazada; un 4.º dispositivo premium es rechazado; la doble confirmación de la lista respeta el cupo de 50 | Docs 05/06; C1 para dispositivos y endpoints de licencia | **Sí** (auth); endpoints de licencia tras C1 |
+| **X2** Integración Stripe | Codex | **Checkout alojado creado desde el sitio** (solo tras registrar las aceptaciones de §10.9; `client_reference_id = intento_id`), **Customer Portal** configurado (cancelación, cambio de plan, facturas), webhooks firmados e idempotentes que actualizan `intentos_pago`, `suscripciones` y `derechos`, cupones 30/40, ciclo de vida, impuestos; reembolsos y avisos de renovación de §10.9; consulta de reconciliación de la sesión de Checkout; segundo proveedor (PayPal) como interfaz, sin activarlo hasta aprobar los micropagos | `crates/ferimenty-cloud/` módulo pagos | Pruebas con Stripe CLI/modo prueba: firma inválida rechazada, reentrega idempotente, estados §10.6, cupón en la siguiente factura, reconciliación nocturna, `intentos_pago` pasa a `confirmado` solo por webhook o reconciliación. **No depende de la firma de código** | **C1** (`suscripciones`, `derechos`, `eventos_pago`, `intentos_pago`), Q1, X8, **W1 publicado** y A0 (activar la cuenta de negocio) | No: tras C1 (se desarrolla en modo prueba antes) |
+| **X3** Despliegue y operaciones | Codex | Cloud VPS, Mongo, secretos, backups, observabilidad, alertas de fraude (§10.7), de banderas RE-17 y de vinculación y pago; hospedaje del manifiesto de actualización firmado, de la lista de revocación (RE-16, LIC-13) y de los SHA-256 y firmas minisign de los artefactos (RE-40..RE-45); procedimiento de custodia de la raíz (Q12) | `deploy/cloud/`, scripts de operación | Restauración de prueba, alertas disparadas, restic cifrado verificado; la raíz no está en el servidor | Decisión de infraestructura (D2) | Parcial: ya (VPS/Mongo/backups); alertas tras X1/X2 |
+| **X4** Legal y textos (sin pantallas) | Codex | Términos de suscripción (cuenta y pago solo en la web), reembolsos y baja por piratería (LIC-15; borrador en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md), análisis en [22](22-politica-reembolsos-y-piratería-análisis.md), pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md)), términos de referidos, términos y aceptación para la instalación anónima, privacidad (Stripe, IP con hash y sal rotativa por DD-5, `install_id`, token de actualización y vínculos, lista de registro, máscara de integridad, DD-10); reembolsos y bajas aprobados como propuesta (DD-11), pendientes del abogado; textos de precios, del aviso «app sin firmar» y de los estados de §10.10 | `docs/legal/` | Borradores sin `[POR COMPLETAR]` salvo datos del dueño | Legal: ninguna. Textos de pantalla: C1/C2/C3 | Legal **sí** |
+| **X5** Revisión crítica de este plan y del doc 19 | Codex | Informe de hallazgos por severidad | `docs/20-revision-codex-plan-suscripcion.md` (nuevo) | Cada hallazgo mapeado a decisión/supuesto aceptado o cambiado; las `CA-n` comentadas | Documentos 18 y 19 | **Sí** |
+| **X6** Portabilidad Windows/Linux de la app local (DD-7) | Codex | (1) Inventario de dependencias de macOS (rutas, Keychain, `say`, Brave, ffmpeg-full); (2) **TTS alternativo**, porque la voz con `say` es solo de macOS: Windows con SAPI5 [PREVIO] (llamada nativa o sidecar) y Linux con un sidecar HTTP (motor a decidir según [12](12-voces-incluidas.md); candidatos Kokoro, Piper, eSpeak NG [PREVIO], licencias por verificar); (3) rutas de datos por plataforma y nombres reservados de Windows (MCP-13); (4) captura con Chromium/Chrome/Edge/Brave por CDP: detección del ejecutable y flags; (5) ffmpeg con libass: empaquetado o detección y hash (RE-38); (6) almacén seguro: Credential Manager / Secret Service (LIC-02); (7) instalador o portable **sin firma** en Windows y paquete tar/AppImage en Linux, con SHA-256 y firma minisign (RE-40..RE-45) y guía de instalación; (8) CI con matriz Windows y Linux; (9) **[DD-13]** apertura del navegador y puerto loopback por plataforma | `crates/ferimenty-adapter-*` (partes por plataforma), `deploy/windows/`, `deploy/linux/`, scripts de CI (propuestos) | **Salida:** (a) `cargo test --workspace` en verde en Windows y Linux; (b) video de prueba de 8 escenas (perfil fake) ensamblado en ambos con ffmpeg real; (c) una narración con el TTS alternativo en cada SO, audio no vacío y alineación calculable; (d) captura PNG por CDP sin fallo; (e) MCP por stdio probado con un cliente en cada SO; (f) instalación y desinstalación en una máquina Windows limpia hecha por el dueño; (g) el almacén seguro guarda y recupera `install_id`, claves y token de actualización; (h) lista de limitaciones conocidas | C5 (almacén y licencias) para la integración; nada para empezar | **Sí** (inventario, rutas, CI); la prueba en Windows depende del dueño |
+| **X7** Dominio, DNS, TLS y correo del dominio oficial (nueva, DD-13) | Codex | Zona DNS (`ferimenty.<dominio>`, `api.`), CAA, DNSSEC si el registrador lo permite; TLS con renovación automática; HSTS (preload solo tras probar); redirección `www`; registros de correo para Resend (SPF, DKIM, DMARC) y buzones (soporte, privacidad, seguridad, reembolsos según Q26); `security.txt`; verificación del dominio ante Stripe y Resend; documentación de operación | `deploy/dns/`, `deploy/cloud/` (TLS) | `curl -I` HTTPS correcto con HSTS; correos de prueba con SPF, DKIM y DMARC en «pass»; la renovación de TLS probada; Stripe y Resend aceptan el dominio | **A0** (dominio comprado), X3 (host) | **Espera a A0** (puede preparar scripts) |
+| **X8** Endpoints de enlace de la app (nueva, DD-13) | Codex | `POST /v1/app/autorizaciones`, `/token`, `/token/renovar`, `/dispositivo/autorizar` y `/token`, `/suscripcion/intento`, `GET /suscripcion/estado` (long-poll), `/cerrar-sesion`; páginas servidor del flujo (el diseño visual es de W3); colecciones de §5.4 (`autorizaciones_app`, `codigos_dispositivo`, `vinculos_app`, `intentos_pago`); controles de §7.6 (state, PKCE, un uso, TTL, vinculación al `install_id`, rate limits, revocación de la familia por reutilización, `redirect_uri` registrada) | `crates/ferimenty-cloud/` (módulo `enlace`) | AC-1..AC-9 a nivel de API en verde; replay, `state`, `redirect_uri` ajena y fuerza bruta del `user_code` sin éxito; long-poll ≤ 25 s; los límites de §10.2 verificados | C1 (contrato de enlace) y X1 (cuentas y sesiones web) | No: tras C1 (esqueleto ya) |
+| **W3** Cuenta y suscripción en el sitio web (nueva, DD-13; absorbe las pantallas de X4) | Codex | Registro y login (consume X1), **pantallas de consentimiento de vinculación y de código de dispositivo**, Mi cuenta, Mis dispositivos (revocar), **Suscripción** (planes, las siete casillas de §10.9, creación del Checkout, Customer Portal, páginas de éxito y cancelación, solicitud de reembolso), referidos (código, pases, cupones), baja de cuenta; CSP estricta y sin cookies innecesarias | `front/` (cuenta; propuesto `front/cuenta/`) | Pruebas de aceptación AC-1, AC-2, AC-8, AC-9 en la parte web; Checkout no se crea sin las casillas; capturas con la marca de 07 | X1, X8, X2 (Checkout), contratos C2/C3, A0 para publicar | **Maqueta sí**; integración tras X1, X8 y X2 |
 
 ### 12.3 Dependencias
 
 ```mermaid
 flowchart LR
+  A0["A0 dominio (dueno)"]
   C1["C1 contrato y datos (fundacional)"]
   C2["C2 cuotas"]
   C3["C3 referidos"]
   C4a["C4a anti-RE sin servidor"]
   C4b["C4b gate, paquete cifrado y release"]
   C5["C5 integracion cliente"]
+  C7["C7 pruebas E2E enlace y cobro"]
   X1["X1 auth Cloud"]
   X2["X2 Stripe"]
   X3["X3 despliegue y ops"]
   X4L["X4 legal"]
-  X4U["X4 pantallas"]
   X5["X5 revision critica"]
   X6["X6 portabilidad Windows y Linux"]
-  W1["W1 pagina y lista de registro"]
+  X7["X7 dominio DNS TLS correo"]
+  X8["X8 endpoints de enlace"]
+  W1["W1 sitio publico y lista de registro"]
+  W3["W3 cuenta y suscripcion web"]
+  A0 --> X7
+  A0 --> W1
+  X7 --> W1
+  X4L --> W1
+  X1 --> W1
   X5 -.-> C1
   C1 --> X2
+  C1 --> X8
   C1 --> C4b
-  C4b --> C5
-  X5 -.-> C4b
-  C1 --> C5
   C1 --> C2
   C1 --> C3
+  C1 --> C5
   C2 --> C5
-  C2 --> X4U
-  C3 --> X4U
-  C1 --> X4U
+  C4b --> C5
+  X5 -.-> C4b
+  X1 --> X8
+  X8 --> C5
   X1 --> C5
   X1 --> X3
   X2 --> X3
   X4L -.-> X2
-  X1 --> W1
+  W1 -.-> X2
+  A0 -.-> X2
+  X8 --> X2
+  X1 --> W3
+  X8 --> W3
+  X2 --> W3
+  C2 --> W3
+  C3 --> W3
+  C5 --> C7
+  X8 --> C7
+  W3 --> C7
+  X2 --> C7
   X6 -.-> C5
 ```
 
-Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, X6 (inventario y CI) y la maqueta de W1. **Ola 2**: X2, C4b, X4-pantallas. **Ola 3**: C5 e integración E2E. Hito común de integración: login (X1) → licencia (C1) → ticket (C2) → pago (X2) → canje (C3) verificados de punta a punta.
+Orden recomendado: **ola 1** (ya): **A0 (el dueño)**, C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, X6 (inventario y CI) y las maquetas de W1 y W3. **Ola 2**: X8 (tras C1), X7 (tras A0), X2, C4b, publicación de W1, integración de W3. **Ola 3**: C5, C7 e integración E2E. Hito común de integración: login web (X1) → vínculo de la app (X8) → licencia (C1) → pago en la web (X2) → polling de la app → ticket (C2) → canje (C3) verificados de punta a punta por C7.
 
 ---
 
@@ -1124,8 +1371,8 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | 2 | Reinstalación y múltiples instalaciones sin cuenta (DD-1) | Evadir 4/día reinstalando | **Aceptado por el dueño.** Tope de 5 altas por hash de IP y día (≤ 20 videos/día por hash), prueba de trabajo, atestación de versión e integridad, topes de referidos; costo marginal ≈ 0 en local |
 | 3 | Devoluciones y disputas | A USD 1.99 una disputa de USD 15 equivale a 7.5 meses de ingreso | Reembolso fácil y pronto (X4), descriptor claro del cobro, Radar si crece, cancelación en un clic |
 | 4 | Piratería del binario | Pérdida de ingreso | §9 y doc 19: valor en el servidor, paquete P1 cifrado con rotación mensual, marca de agua, revocación; precio bajo reduce el incentivo. Riesgo residual aceptado: un pagante extrae la llave y redistribuye (19 R-1) |
-| 5 | Abuso del MCP (bucles, inyección) | Quema de cuota o cómputo; borrado de proyectos (hoy `delete_project` no pide confirmación) | §9.8: clases y ámbitos, confirmación fuera de banda, topes, idempotencia, texto fijo; C4a lo corrige antes del cobro |
-| 6 | Costo del tope web | Pérdida por usuarios intensivos en Fase B | 40 créditos; 3 créditos/día en regalos; Fase B condicionada; mecanismo dinámico |
+| 5 | Abuso del MCP (bucles, inyección) | Quema de la cuota del plan gratis (el premium no tiene cuota, DD-12) o del propio equipo del usuario; borrado de proyectos (hoy `delete_project` no pide confirmación) | §9.8: clases y ámbitos, confirmación fuera de banda, topes, idempotencia, texto fijo; C4a lo corrige antes del cobro |
+| 6 | Costo del tope web | Pérdida por usuarios intensivos en Fase W (único tope del premium, solo web; DD-12) | 40 créditos; 3 créditos/día en regalos; Fase W condicionada; mecanismo dinámico |
 | 7 | Cambios fiscales | IVA/ventas digitales; registro en UE/EE. UU. | Stripe Tax sin código; restringir países; plan B MoR en anual; Q1 |
 | 8 | Dependencia de Stripe y cuentas congeladas | Pérdida de cobro | Reconciliación, exportes mensuales, plan B Paddle/Polar |
 | 9 | Cambio de comisiones | Margen | Revisar trimestralmente; marcas [VERIFICADO] con fecha |
@@ -1137,15 +1384,22 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | 15 | Fuga de la llave de servicio | Licencias falsas | Rotación 90 días; revocación firmada por la raíz |
 | 16 | Parche local de la comprobación | Video sin pagar | Sin ticket no hay llave de P1 (RE-09); sin `if licensed` central (RE-14); banderas y degradación (§9.11) |
 | 17 | Contradicciones CA-1, CA-3, CA-4 y CA-6 sin cerrar (CA-2, CA-5 y CA-7 cerradas por DD-2, DD-10 y DD-9) | Retrabajo en C1 y C5 | El dueño decide antes de que C1 congele `FTK1` y la API |
-| 18 | Distribución sin firma oficial (DD-7) | Advertencias de Gatekeeper y SmartScreen que frenan la instalación; builds manipulados distribuidos por terceros; menos garantía de integridad | **Aceptado por el dueño solo mientras la app sea gratis; antes del primer cobro se firma (DD-9).** Canal oficial único, SHA-256, firma minisign propia, instrucciones sin desactivar protecciones, criterio para firmar (doc 19 §7.4) |
+| 18 | Distribución sin firma oficial (DD-7) | Advertencias de Gatekeeper y SmartScreen que frenan la instalación; builds manipulados distribuidos por terceros; menos garantía de integridad | **Aceptado por el dueño (DD-13 enmienda DD-9): la firma es recomendación y el dueño decide cuándo; se puede cobrar sin firma porque el pago ocurre en la web.** Canal oficial único, SHA-256, firma minisign propia, instrucciones sin desactivar protecciones, criterio para firmar (doc 19 §7.4) |
 | 19 | Lease premium largo frente a revocación rápida (DD-2) | Hasta 35 días de uso tras un reembolso o baja si el usuario no se conecta; llave P1 más tiempo en el equipo | §9.7bis: revocación al reconectar, lease adaptable de 7 días para cuentas de riesgo, marca de agua en MVP, rotación mensual; pérdida acotada a ≈ un período |
 | 20 | La web no se usa en Windows ni se ha probado la app allí (DD-7) | Fallos de portabilidad al abrir a más usuarios | X6; el dueño prueba en Windows antes de anunciar soporte |
 | 21 | Rechazo o restricción de la cuenta de Stripe México ([21](21-pagos-latam-usa-y-fiscal.md) §3) | Sin cobro | RFC y nombre exactos, descripción clara, soporte de Stripe; plan B: PayPal micropagos, Polar o tiendas |
 | 22 | Retención de fondos y disputas más severas en PayPal | Flujo de caja | Stripe como principal; PayPal solo como segundo método y con la misma política de reembolsos |
 | 23 | IVA o nexo económico en el país del comprador (EE. UU. por estado; LATAM) | Obligaciones de registro no cumplidas | Vender solo en México y EE. UU. al inicio y los países que autorice el contador (Q11); Managed Payments como plan B fiscal; contador (Q1) |
-| 24 | SmartScreen sin reputación y advertencias de Gatekeeper | Instalaciones perdidas y soporte | DD-9 (firma de macOS antes del primer cobro, Store/OV en Windows); RE-40..RE-45 |
+| 24 | SmartScreen sin reputación y advertencias de Gatekeeper | Instalaciones perdidas y soporte | Recomendación de firmar (DD-13; criterio en «Firma»); aviso en la página de planes; RE-40..RE-45 mientras no haya firma |
 | 25 | Disputas por negar reembolsos: una disputa cuesta 4-9 veces el cobro (§10.9, [22](22-politica-reembolsos-y-piratería-análisis.md) §5) y una tasa ≥ 0.5 % con 5 casos marca la cuenta | Restricción de la pasarela | Garantía de 7 días sin preguntas, descriptor claro, avisos, cancelación en un clic; alerta de tasa de disputas (§10.7) |
 | 26 | Baja por piratería sin debido proceso (falso positivo, decisión automática, retener dinero) | Daño al usuario honesto, reclamo de consumo o de datos | Dos señales independientes y revisión humana, apelación de 30 días, sin reembolso solo si está demostrado, RE-17 nunca basta (§10.9) |
+| 27 | **[DD-13]** El dominio oficial aún no está comprado | Sin dominio no hay sitio, ni Stripe activado, ni host fijo en la app; riesgo de squatting o de perder el dominio | A0 cuanto antes; registrador con 2FA y bloqueo de transferencia, renovación automática, registrar variantes razonables [ESTIMACIÓN]; el host solo cambia con una versión nueva de la app |
+| 28 | **[DD-13]** Suplantación del sitio de acceso (phishing del dominio) o de la app sin firma | Robo de credenciales | La app nunca pide credenciales; solo se escribe la contraseña en el dominio oficial; HSTS; passkeys (Q29); canal único RE-40; host fijo (LIC-21) |
+| 29 | **[DD-13]** Falla del flujo loopback (cortafuegos, navegador, antivirus) | Usuarios que no pueden iniciar sesión | Respaldo de código de dispositivo, mensajes claros, AC-2 |
+| 30 | **[DD-13]** Desfase del webhook: el usuario pagó y la app no lo ve | Soporte y disputas por «pagué y no tengo Premium» | Long-poll con tope, botón «Ya pagué», reconciliación contra la API de Stripe, reconciliación nocturna, avisar de no pagar dos veces; AC-3, AC-4 |
+| 31 | **[DD-13]** Stripe no aprueba la cuenta por sitio incompleto o por categoría | Sin cobro | Sitio con los puntos de [21](21-pagos-latam-usa-y-fiscal.md) §2.7 antes de activar; revisar la lista de negocios restringidos; plan B de §6.2 |
+| 32 | **[DD-12]** Sin tope para el premium local | Un pagante intensivo no cuesta nada, pero crece el incentivo de compartir cuenta | Límite de 3 dispositivos, LIC-12, revocación y lease; sin cuotas; costo marginal ≈ 0 |
+| 33 | **[DD-13]** Token de actualización robado del equipo (malware con el mismo usuario del SO) | Acceso a la cuenta sin contraseña | Rotación con detección de reutilización, ligado a la clave de dispositivo, revocación desde «Mis dispositivos»; límite aceptado S-07 del doc 19 |
 
 ---
 
@@ -1181,8 +1435,13 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 - [ ] Licencia revocada: no renueva ni activa tickets; los proyectos del usuario siguen abriéndose (LIC-13, RE-20).
 - [ ] Rotar el paquete P1 con `bundle_min` deja inservible el anterior (LIC-14).
 - [ ] Manifiesto de actualización alterado, vencido o más antiguo: rechazado (RE-16, P-19).
-- [ ] (DD-7, sustituye a la firma/notarización) El artefacto publicado coincide con su SHA-256 y verifica con la clave pública minisign siguiendo las instrucciones publicadas, probado por un tercero (RE-40..RE-45); las instrucciones no piden desactivar protecciones de forma permanente.
+- [ ] (DD-7 y DD-13: mientras no haya firma, también si ya se cobra; sustituye a la firma/notarización) El artefacto publicado coincide con su SHA-256 y verifica con la clave pública minisign siguiendo las instrucciones publicadas, probado por un tercero (RE-40..RE-45); las instrucciones no piden desactivar protecciones de forma permanente.
 - [ ] Pruebas ofensivas P-01..P-12, P-14..P-18, P-21 y P-22 del doc 19 ejecutadas sobre la versión candidata, con informe firmado.
+- [ ] **[DD-12]** Un premium en local genera más de 4 videos en un día UTC y regenera una escena más de 100 veces sin que ningún ticket se rechace por cuota; por MCP tampoco hay tope de tickets por hora; el gratis sigue en 4 videos al día, regeneración limitada y sin `high` (AC-11).
+- [ ] **[DD-13]** La app no contiene formularios de pago ni de contraseña (revisión de `front/` y del binario); solo abre los hosts de la lista fija; una URL ajena (MCP, LLM, respuesta de Cloud, portapapeles) no se abre (AC-6, P-23..P-28).
+- [ ] **[DD-13]** Vinculación: login feliz, loopback bloqueado con código de dispositivo, replay del código, `state` incorrecto y `redirect_uri` ajena probados (AC-1, AC-2, AC-7, AC-8).
+- [ ] **[DD-13]** Pago: pendiente → confirmado, webhook tardío, pestaña cerrada y sin conexión (AC-3, AC-4, AC-5, AC-10); la app nunca recibe datos de pago; `confirmado` solo sale del webhook o de la reconciliación con Stripe.
+- [ ] **[DD-13]** El dominio oficial tiene TLS, HSTS, SPF, DKIM y DMARC, y el sitio cumple la lista de [21](21-pagos-latam-usa-y-fiscal.md) §2.7 antes de activar Stripe en producción.
 - [ ] Revisión X5 (docs 18 y 19) sin hallazgos críticos abiertos y las `CA-n` abiertas (CA-1, CA-3, CA-4, CA-6) decididas.
 
 ---
@@ -1200,10 +1459,10 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | S7 | El dueño no premium recibe un pase de 1 día calendario, elegible dentro de 90 días, máx. 2 en inventario y 12 al año. |
 | S8 | Se canjea hasta 14 días tras crear la cuenta del invitado. |
 | S9 | Gratis anónimo: una instalación = un derecho (sin cuenta no se agrupan dispositivos); premium: máx. 3 dispositivos; cambio de dispositivo con espera de 7 días. |
-| S10 | Regeneración gratis: 6 por video y 20 por día; premium: tope técnico de 100 por video. |
+| S10 | Regeneración gratis: 6 por video y 20 por día; premium: **sin tope (DD-12)**. |
 | S11 | En la web (Fase B), el gratis tiene 1 video/día con prioridad baja (cuenta dentro de los 4). |
 | S12 | Pesos de crédito: `low` 1, `medium` 1.5, `high` 2 (a recalibrar con mediciones del VPS, doc 08). |
-| S13 | Los días de regalo dan hasta 3 créditos/día de nube. |
+| S13 | Los días de regalo dan hasta 3 créditos/día de nube (solo web; en local no hay tope, DD-12). |
 | S14 | Garantía de 7 días del primer cobro, 0 % de penalización; después sin reembolso por insatisfacción; anual días 8-30 discrecional con prorrateo menos ≈ 7 %: [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) y [22](22-politica-reembolsos-y-piratería-análisis.md), **aprobada por el dueño como propuesta (DD-11)**; pendiente de revisión por el abogado. |
 | S15 | Gracia de 3 días en `past_due`. |
 | S16 | Paquetes de créditos o prepagos: fuera del MVP. |
@@ -1220,7 +1479,7 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | S27 | Turnstile se acepta como tercero; si no, ALTCHA. |
 | S28 | Precios sin impuestos incluidos; Stripe Tax añade el impuesto donde el dueño esté registrado. La obligación de mostrar precios con impuestos a consumidores de la UE queda a revisar por X4. Europa no se activa hasta resolver el IVA UE o contar con un MoR ([21](21-pagos-latam-usa-y-fiscal.md) §3). |
 | S29 | La `FRL1` gratis dura 48 h con gracia de 72 h desde el último `iat`; la premium es un lease de hasta 35 días con gracia de 3 días (DD-2; ajustar con datos de uso). |
-| S30 | **[DD-7]** No hay firma oficial al lanzar; la cuenta Apple Developer (99 USD al año) y el certificado de Windows se contratan al cumplirse el criterio de doc 19 §7.4. |
+| S30 | **[DD-7]** No hay firma oficial al lanzar; la cuenta Apple Developer (99 USD al año) y el certificado de Windows se contratan al cumplirse el criterio de doc 19 §7.4; **[DD-13]** es recomendación y la decide el dueño (Q28). |
 | S31 | Los activos P0 (los que el LLM lee) se asumen copiables; solo los P1 se protegen con cifrado. |
 | S32 | Ferimenty se distribuye fuera de la Mac App Store (sin App Sandbox obligatorio). |
 | S33 | El riesgo de reinstalación (cuota nueva por `install_id` nuevo) se acepta; el tope de 5 altas por hash de IP y día, la prueba de trabajo y la atestación de versión lo acotan (DD-1). |
@@ -1233,6 +1492,12 @@ Orden recomendado: **ola 1** (ya): C1, C2, C3, C4a, X1, X4-legal, X3-infra, X5, 
 | S40 | Precios MXN 35 (mensual) y MXN 269 (anual) para tarjetas mexicanas, sin descuento por país en el resto de LATAM (el mínimo viable es ~USD 1.50 por la tarifa fija). |
 | S41 | Reembolso discrecional del anual con comisión retenida de ≈ 7 % (rango 6-9 %, §10.9); los porcentajes de descontentos y disputas de [22](22-politica-reembolsos-y-piratería-análisis.md) §5.3 (8 %, 70 % piden reembolso) son hipótesis sin datos [ESTIMACIÓN]. |
 | S42 | Escala de baja: aviso de 7 días, suspensión de hasta 14 días, apelación de 30 días resuelta en 10 días hábiles, antifraude 24 meses: plazos propuestos [D, [J]]. |
+| S43 | **[DD-12]** El premium en local y por MCP no tiene topes de uso; el hardware del usuario es el límite y el costo marginal es ≈ 0. Los créditos mensuales existen solo en la web (Fase W). |
+| S44 | **[DD-13]** El dominio oficial `ferimenty.<dominio>` se comprará a nombre del dueño (A0); hasta entonces es un marcador y la app no se publica con un host real. |
+| S45 | **[DD-13]** Plazos del enlace (valores iniciales calibrables [D]): `req_id` 10 min, código 60 s, puerto abierto ≤ 120 s, token de acceso 10 min, token de actualización 60 d sin uso y 180 d absolutos, código de dispositivo 10 min con intervalo de 5 s, long-poll 25 s, tope de polling 15 min. |
+| S46 | **[DD-13]** Stripe Checkout alojado y Customer Portal cubren el cobro y la gestión sin formularios de pago propios y con el alcance PCI mínimo [PREVIO, no verificado en esta tarea]. |
+| S47 | **[DD-13]** El loopback `127.0.0.1` funciona en la mayoría de los equipos; cuando falla se usa el código de dispositivo [ESTIMACIÓN]. |
+| S48 | **[DD-13]** Se puede cobrar sin firma porque el pago no pasa por la app; el costo es fricción y confianza, no un impedimento técnico [ESTIMACIÓN]. |
 
 ---
 
@@ -1268,6 +1533,9 @@ Catálogo de las preguntas con su texto completo. **La lista vigente, con recome
 | Q24 | ¿Se conserva `huella_tarjeta_hmac` para detectar autoreferidos aunque no esté en la lista de datos mínimos (§10.8)? |
 | Q25 | **[CERRADA por DD-11: aprobada como propuesta, sujeta a abogado]** ¿Apruebas la política de reembolsos y bajas de [22](22-politica-reembolsos-y-piratería-análisis.md) y del [borrador](legal/politica-de-reembolsos-y-bajas.md) (garantía de 7 días sin penalización, sin reembolso después, anual días 8-30 discrecional con ≈ 7 %, escala de baja con dos señales y apelación de 30 días)? «No reembolsar nunca» es inviable (§10.9). |
 | Q26 | ¿Cuáles son el titular, el domicilio, la jurisdicción y los correos (contacto, privacidad, reembolsos, seguridad, derechos de autor) para completar los `[POR COMPLETAR]` de los textos legales? |
+| Q27 | **(DD-13)** ¿Qué dominio se compra y en qué registrador? Debe quedar a nombre del dueño, con 2FA y renovación automática (acción A0). Bloquea X7, la publicación de W1 y W3, la activación de Stripe y el host fijo de la app. |
+| Q28 | **(DD-13)** ¿Cuándo se firma la app? La decide el dueño; puede cobrar antes. Recomendación: macOS al llegar a 12 pagantes sostenidos o antes ante un disparador («Firma: decisión pendiente»). |
+| Q29 | **(DD-13)** ¿Se ofrece inicio de sesión con passkeys (WebAuthn) en la web, además de contraseña y código por correo? Recomendación: sí, opcional y tras el MVP. |
 
 ---
 
@@ -1278,3 +1546,5 @@ La integración de las decisiones del dueño (2026-11-19) no consultó fuentes w
 Leídas el **2026-11-19**: stripe.com/mx/pricing, stripe.com/us/pricing, stripe.com/ie/pricing, docs.stripe.com/currencies, mongodb.com/docs/atlas/reference/free-shared-limitations, mongodb.com/pricing, paddle.com/pricing, lemonsqueezy.com/pricing, polar.sh/docs/merchant-of-record/fees, developers.cloudflare.com/turnstile y /turnstile/plans, resend.com/pricing. Las páginas se leyeron con un extractor automático: reconfirmar antes de cobrar. Pendientes de verificación: precios de VPS pequeños, IVA sobre comisiones de Stripe México, Atlas Flex (backups, regiones), ALTCHA, obligaciones fiscales por país.
 
 **Pagos, fiscal y firma** (todas leídas o consultadas el 2026-11-19; detalle, marcas y fuentes secundarias en [21](21-pagos-latam-usa-y-fiscal.md) §7): support.stripe.com (requisitos de cuenta en México); paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf (actualizado 2026-05-28); páginas de tarifas de PayPal MX y EE. UU. (403: solo extractos de buscador); developer.apple.com/programs/enroll; learn.microsoft.com (opciones de firma de código, actualizada 2026-11-10); polar.sh/docs; docs.stripe.com/payments/oxxo; cabforum.org y knowledge.digicert.com. Secundarias sin confirmar en oficial: blogs contables sobre RESICO, umbrales de nexo de EE. UU., IVA digital en LATAM, cierre de Lemon Squeezy, Stripe Managed Payments, Small Business Program de Apple, Gatekeeper en Sequoia, precio de Certum. **Datos no verificados que condicionan decisiones:** tarifa real de PayPal México y su micropago; reservas de PayPal; IVA sobre comisiones; SPEI/MSI en suscripciones; elegibilidad de México en Managed Payments; precio y plazo de la inscripción de Apple en México; precio real del certificado OV; compatibilidad MSIX de la app. Documentos internos usados: 19 (controles LIC, MCP, RE; fuentes y verificaciones propias en su §14), 03 (videos por hora), 05 (§0, 3.16, 6.3, 10, 11), 06 (AUT, ADM, PRX, CUO, IPC, LOG), 10 (§1, 3), 11 (§3, 7, 12), GUION-ESFUERZO, ESCENAS-DOS-ETAPAS, 15-17.
+
+**DD-12 y DD-13 (2026-11-20).** Leídas hoy: rfc-editor.org/rfc/rfc8252 (loopback con IP literal, cualquier puerto, PKCE, `localhost` no recomendado) y rfc-editor.org/rfc/rfc8628 (código de usuario, intervalo de 5 s, `slow_down`, límite de intentos, phishing remoto); docs.stripe.com/get-started/account/activate, /get-started/account/checklist y /get-started/checklist/website (qué pide Stripe del sitio); stripe.com/legal/restricted-businesses (no menciona suscripciones de software ni clonación de voz; sí contenido generado por IA solo dentro de contenido para adultos; las empresas restringidas requieren diligencia adicional). Extractos obtenidos con un extractor automático: reconfirmar antes de activar la cuenta. **[PREVIO], no verificados hoy:** RFC 9126 (solicitudes empujadas), RFC 9449 (DPoP), HSTS y preload, alcance PCI de Checkout alojado, comportamiento del Keychain con apps sin firma estable, caducidad por defecto de las sesiones de Checkout. El diseño de plazos es [D] y la economía deriva de §6 sin cifras nuevas.
