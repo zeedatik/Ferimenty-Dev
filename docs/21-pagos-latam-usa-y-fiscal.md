@@ -2,7 +2,7 @@
 
 > Solo investigación y planeación (2026-11-19). **No es asesoría fiscal ni legal**: lo fiscal se marca para llevarlo a un contador (§2.5). No se supone la situación fiscal del dueño; se exponen opciones. Etiquetas: **[VERIFICADO fuente, fecha]** = leído en la fuente indicada; **[ESTIMACIÓN]** = cálculo o inferencia propia o dato de fuente secundaria sin confirmar. Las páginas se leyeron con extractor automático y buscador: reconfirmar en la página oficial antes de contratar.
 >
-> Complementa el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) §5-§6 y §9.12 (Q1, Q13, Q14) y el [doc 10](10-almacenamiento-costos-y-proveedores.md). Los 12 cambios de §6 se integraron en el doc 18 el 2026-11-20. **Firma, contradicción resuelta en dos pasos:** DD-9 (2026-11-20) exigió firmar antes del primer cobro y **DD-13 (2026-11-20) la enmienda: la cuenta y el cobro ocurren solo en la web (la app no procesa pagos), así que la firma es recomendación y el dueño decide cuándo (§0.5, §4.4; doc 18, «Firma: decisión pendiente», Q28)**. **Sitio web para Stripe:** DD-13 convierte el sitio oficial en parte del producto y Stripe puede revisarlo: §2.7.
+> Complementa el [doc 18](18-plan-suscripcion-referidos-y-proteccion.md) §5-§6 y §9.12 (Q1, Q13, Q14) y el [doc 10](10-almacenamiento-costos-y-proveedores.md). Los 12 cambios de §6 se integraron en el doc 18 el 2026-11-20. **Firma, DD-14 (2026-11-20): NO HABRÁ FIRMA DE CÓDIGO (ni Apple Developer ni certificados de Windows); el escenario base de costos y equilibrio es SIN firma, y los escenarios con firma (§4, §5) son solo referencia opcional futura; guía para el usuario: [guía de instalación](guia-instalacion-sin-firma.md).** Historial, contradicción resuelta en dos pasos: DD-9 (2026-11-20) exigió firmar antes del primer cobro y **DD-13 (2026-11-20) la enmienda: la cuenta y el cobro ocurren solo en la web (la app no procesa pagos), así que la firma es recomendación y el dueño decide cuándo (§0.5, §4.4; doc 18, «Firma: decisión pendiente», Q28)**. **Sitio web para Stripe:** DD-13 convierte el sitio oficial en parte del producto y Stripe puede revisarlo: §2.7.
 
 ## 0. Resumen y decisiones recomendadas
 
@@ -10,8 +10,8 @@
 2. **Hallazgo clave: la tarifa de micropagos de PayPal existe y a USD 1.99 sale más barata que Stripe** (~13 % frente a ~18 % con tarjeta de EE. UU., §1.3). Pero hay que solicitarla, PayPal la aprueba caso por caso, y se aplica a **todos** los cobros comerciales de la cuenta [VERIFICADO paypalobjects.com/marketing/ua/OA/merchant-fees/es-MX-052826.pdf, actualizado 2026-05-28]. PayPal no sustituye a Stripe: en LATAM menos gente paga con saldo PayPal, y su régimen de retenciones y disputas es más severo [ESTIMACIÓN].
 3. **Fase 1 recomendada**: Stripe México (tarjetas) como método principal + **solicitar micropagos y activar PayPal como segundo método** una vez que Stripe funcione. Precios: USD 1.99/mes y USD 14.99/año globales; MXN 35/mes y MXN 269/año para tarjetas mexicanas (cobro en MXN, sin conversión). El plan anual se destaca como ancla pero no se oculta el mensual.
 4. **Impuestos**: no hay manera barata de cumplir el IVA digital de cada país de LATAM con un producto de USD 2. Opciones y riesgos en §2.6; recomendación: abrir en Fase 1 solo México y EE. UU. (más LATAM tras la revisión del contador) y evaluar **Stripe Managed Payments** (MoR de Stripe, +3.5 %) como alternativa al MoR clásico de 30 %.
-5. **Firma** (recomendación de este análisis; DD-9 la había vuelto requisito previo al cobro y **DD-13 (2026-11-20) la enmienda: la compra y la cuenta ocurren solo en la web, así que la firma ya no es requisito técnico de cobro; es recomendación y el dueño decide cuándo firmar**, §4.4): Apple Developer Program (USD 99/año) recomendado para Mac. En Windows **Azure Artifact Signing no está disponible para una persona física en México** [VERIFICADO learn.microsoft.com code-signing-options, actualizado 2026-11-10]; la ruta más barata es **Microsoft Store (MSIX), que firma gratis**, o un certificado OV (~USD 100-300/año).
-6. **Punto de equilibrio** con esta recomendación (**sin firma ni contador son 6 pagantes**; DD-13 permite cobrar antes de firmar, §4.4): **12 pagantes** (Mac firmado + Windows por Store) o **19** (con certificado OV de pago); con contador de pago (~USD 30/mes, supuesto) sube a **42** (§5).
+5. **Firma [DD-14: no habrá firma de código; este punto queda como referencia opcional futura]**. Historial: recomendación de este análisis; DD-9 la había vuelto requisito previo al cobro y DD-13 la dejó como recomendación; **DD-14 (2026-11-20) la elimina por costo («no quiero gastar tanto»)**. Referencia, solo si algún día se firmara: Apple Developer Program (USD 99/año) para Mac. En Windows **Azure Artifact Signing no está disponible para una persona física en México** [VERIFICADO learn.microsoft.com code-signing-options, actualizado 2026-11-10]; la ruta más barata sería **Microsoft Store (MSIX), que firma gratis**, o un certificado OV (~USD 100-300/año).
+6. **Punto de equilibrio (escenario base DD-14, sin firma ni Apple):** **6 pagantes** sin contador y **29** con contador de pago (~USD 30/mes, supuesto) (§5). Referencia opcional futura con firma: **12** (Mac firmado + Windows por Store), **19** (con certificado OV) y **42** (OV + contador).
 
 ## 1. Comparativa de pasarelas (cobros recurrentes de ~USD 2)
 
@@ -160,10 +160,10 @@ Con DD-13 la suscripción se compra en el sitio web oficial, no en la app: el si
 
 | Fase | Qué se activa | Condición de entrada | Notas |
 |---|---|---|---|
-| **0. Antes de cobrar** | Alta fiscal (§2.1) con contador; cuenta bancaria MXN con CLABE; **dominio y sitio web oficial (§2.7)**; revisar §2.5. Apple Developer (§4) es **recomendación, no requisito** (DD-13) | — | Sin esto no hay cobro legal ni licencia comprobada |
+| **0. Antes de cobrar** | Alta fiscal (§2.1) con contador; cuenta bancaria MXN con CLABE; **dominio y sitio web oficial (§2.7)**; revisar §2.5. Apple Developer (§4) **no se contrata** (DD-14) | — | Sin esto no hay cobro legal ni licencia comprobada |
 | **1. Lanzamiento** | **Stripe México** con Billing: tarjetas en USD (global) y en MXN (México); plan anual como ancla; checkout limitado a **México + EE. UU.** y los países que el contador autorice; Radar básico | Cuenta Stripe aprobada | Si Stripe pide UN solo país de liquidación: MXN. El +2 % de conversión afecta a todo cobro en USD |
 | **1b. En paralelo** | **Solicitar micropagos en PayPal Business** (contactar a PayPal; quedan para todos los cobros) | Cuenta Business verificada; ticket promedio < ~USD 10 (si el anual pesa mucho, revisar) | A USD 1.99 ahorra ~4-5 puntos frente a Stripe; usar **solo si** aprueban y el saldo no se retiene. Suscripciones de PayPal y las de Stripe se sincronizan al motor de derechos (doc 18 §10.5) |
-| **2. Con tracción (≥ 20 pagantes)** | Reabrir países LATAM tras la revisión fiscal; evaluar Stripe Managed Payments o Polar para el impuesto; certificado OV si hay ventas directas de `.exe` | Contador + pagantes | |
+| **2. Con tracción (≥ 20 pagantes)** | Reabrir países LATAM tras la revisión fiscal; evaluar Stripe Managed Payments o Polar para el impuesto; (sin firma, DD-14: no se contrata certificado OV) | Contador + pagantes | |
 | **3. Web (2 planes)** | Mismos carriles; reconsiderar IVA UE si se vende en Europa | Doc 18 Fase B | Europa opcional: no activar hasta tener IVA resuelto o MoR |
 
 **¿PayPal como segundo método vale la pena?** Sí, si aprueban micropagos: reduce la comisión mensual y es el método preferido de algunos compradores. No como método único: exige solicitud, hay conflicto en las tarifas publicadas, fondos y disputas más riesgosos, y no se verificó la cobertura LATAM.
@@ -183,6 +183,8 @@ Con DD-13 la suscripción se compra en el sitio web oficial, no en la app: el si
 
 ## 4. Firma de código
 
+> **DD-14 (2026-11-20): NO HABRÁ FIRMA DE CÓDIGO.** El dueño no contrata Apple Developer ni certificados de Windows; la app se distribuye sin firma oficial de forma permanente por ahora y el cobro no depende de ella (DD-13). **Esta sección se conserva como referencia opcional futura** (costos, requisitos y qué cambiaría si algún día se reevaluara); no es una recomendación vigente. Guía para el usuario: [guía de instalación](guia-instalacion-sin-firma.md); medidas permanentes: doc 19 §7.4, RE-40..RE-45.
+
 ### 4.1 Costos y requisitos
 
 | Plataforma | Opción | Costo | Requisitos / disponibilidad | Estado |
@@ -198,56 +200,62 @@ Con DD-13 la suscripción se compra en el sitio web oficial, no en la app: el si
 
 ### 4.2 Qué cambia en la instalación sin firmar
 
-- **macOS**: un binario descargado y no notarizado muestra «no se puede abrir» o «está dañado». Desde macOS Sequoia **se eliminó el atajo de Control-clic**: hay que intentar abrir, ir a Ajustes del Sistema > Privacidad y seguridad y pulsar «Abrir de todos modos» (el botón aparece un tiempo limitado tras el intento) [secundarias: macworld, mjtsai, 2024-2026; sin documento oficial de Apple leído]. En Apple Silicon un binario arm64 sin firma ni ad-hoc no se ejecuta [ESTIMACIÓN].
+- **macOS**: un binario descargado y no notarizado muestra «no se puede abrir» o «está dañado». Apple documenta el camino: intentar abrir, ir a Ajustes del Sistema > Privacidad y seguridad y pulsar «Abrir de todos modos» [VERIFICADO support.apple.com/102445, versión de 2026-05-27, leído el 2026-11-20; capturas de macOS Sequoia, no menciona macOS 26 ni Control-clic]. Desde macOS Sequoia **se eliminó el atajo de Control-clic** [secundarias: macrumors, appleinsider, 2024-08-06]; la duración del botón tras el intento no está documentada por Apple. En Apple Silicon un binario arm64 sin firma ni ad-hoc no se ejecuta [ESTIMACIÓN].
 - **Windows**: SmartScreen muestra «Windows protegió su PC»; hay que pulsar «Más información > Ejecutar de todas formas». Los bloqueos son más duros sin firma y en equipos de empresa. Con certificado nuevo **el aviso también aparece hasta que se acumule reputación** (OV, EV y Artifact Signing; ya no hay salto instantáneo) [VERIFICADO MS Learn 2026-11-10].
-- Para un público general que paga USD 2 el costo en conversión y soporte es alto y no está cuantificado. **Con DD-13 ya no es bloqueante del cobro** (la compra ocurre en el navegador, no en la app): se trata como fricción de instalación y de confianza y como riesgo de builds manipulados (§4.4).
+- Para un público general que paga USD 2 el costo en conversión y soporte es alto y no está cuantificado. **No es bloqueante del cobro** (DD-13: la compra ocurre en el navegador, no en la app) **y, con DD-14, es permanente**: se trata como fricción de instalación y de confianza y como riesgo de builds manipulados, y se mitiga con la guía y RE-40..RE-45 (§4.4).
 
-### 4.3 Recomendación y umbral
+### 4.3 Recomendación y umbral (historial; DD-14 no firma)
+
+> Tabla de referencia opcional futura. **DD-14: ninguna de estas filas se contrata.**
 
 | Decisión | Cuándo | Costo anual | Razón |
 |---|---|---|---|
-| **Apple Developer + notarización** | **Recomendado, no requisito** (DD-9 lo exigía antes del cobro; **DD-13 lo enmienda**: el dueño decide cuándo; sugerido a los 12 pagantes sostenidos (equilibrio con Apple + Store; 19 con OV) o ante un disparador, §4.4) | USD 99 (~8.25/mes) ≈ **6-7 pagantes** de equilibrio | Antes, Gatekeeper «rompía la compra» en la app; con DD-13 la compra es en la web, y la firma reduce la fricción de instalación y el riesgo de builds manipulados |
+| **Apple Developer + notarización** | **No se contrata (DD-14).** Historial: DD-9 lo exigía antes del cobro y DD-13 lo dejó como recomendación; referencia futura: 12 pagantes sostenidos (equilibrio con Apple + Store; 19 con OV) o un disparador, §4.4 | USD 99 (~8.25/mes) ≈ **6-7 pagantes** de equilibrio | Antes, Gatekeeper «rompía la compra» en la app; con DD-13 la compra es en la web, y la firma reduce la fricción de instalación y el riesgo de builds manipulados |
 | **Windows por Microsoft Store (MSIX) con cobro propio** | Desde el lanzamiento en Windows, si la app cumple la certificación | 0 (comisión 0 % si se usa cobro propio, según MS Learn) | No hay certificado ni aviso de SmartScreen |
 | Windows `.exe` directo con certificado OV | A partir de **~20 pagantes** o cuando soporte reporte que SmartScreen frena las descargas | ~USD 100-300 | Se amortiza con ~7-20 pagantes; la reputación tarda en acumularse, así que empezar el trámite antes |
 | EV | No | — | Sin ventaja desde 2024 |
 
 Riesgo: la app Windows empaquetada en MSIX que lanza procesos y servidores locales requiere pruebas de compatibilidad (capacidad `runFullTrust`) [ESTIMACIÓN]. Probar antes de prometerlo.
 
-### 4.4 Cobrar antes de firmar, y firmar después (DD-13)
+### 4.4 Sin firma, permanente (DD-14); con firma solo como referencia
 
-El dueño quiere poder cobrar antes de firmar y DD-13 lo permite: el pago ocurre en la web (Checkout alojado) y la app no cobra. Qué cambia:
+El dueño decidió no firmar y cobrar igualmente: el pago ocurre en la web (Checkout alojado) y la app no cobra (DD-13). Qué cambia entre el escenario base y una eventual firma futura:
 
-| Tema | Sin firma (cobrando) | Con firma |
+| Tema | **Sin firma (escenario base, DD-14)** | Con firma (solo referencia opcional futura) |
 |---|---|---|
-| Costos fijos (Fase A, doc 18 §6.3) | USD 7.2/mes (incluye dominio, ~EUR 1.25 por verificar) | + USD 8.25 (Apple) → 15.45 con Store; 25.03 con OV |
-| **Equilibrio de pagantes** (c = 1.32; doc 18 §6.5) | **6** sin contador; **29** con contador | **12** (Apple + Store) y **19** (Apple + OV); con contador **35** y **42** |
-| Instalación | Advertencias de Gatekeeper y SmartScreen; instrucciones RE-43; aviso «la app aún no está firmada» en la página de planes | Sin advertencia de Gatekeeper; SmartScreen sigue sin reputación al inicio |
-| Riesgo de builds manipulados | Mayor; compensado con RE-40..RE-45 y con que la app nunca pide contraseña ni datos de pago | Menor (el sistema verifica el firmante) |
+| Costos fijos (Fase A, doc 18 §6.3) | **USD 7.2/mes** (incluye dominio, ~EUR 1.25 por verificar) | + USD 8.25 (Apple) → 15.45 con Store; 25.03 con OV |
+| **Equilibrio de pagantes** (c = 1.32; doc 18 §6.5) | **6** sin contador; **29** con contador | 12 (Apple + Store) y 19 (Apple + OV); con contador 35 y 42 |
+| Instalación | Advertencias de Gatekeeper y SmartScreen; guía de instalación y RE-43; aviso «la app no está firmada» en la página de planes | Sin advertencia de Gatekeeper; SmartScreen sigue sin reputación al inicio |
+| Riesgo de builds manipulados | Mayor; compensado con RE-40..RE-45 permanentes y con que la app nunca pide contraseña ni datos de pago | Menor (el sistema verifica el firmante) |
 | Reembolsos y disputas por fallos de instalación | Posible aumento, no cuantificado | Menor |
 
-Disparadores sugeridos para firmar (decide el dueño, Q28) [ESTIMACIÓN]: 12 pagantes sostenidos dos meses, un build manipulado de terceros, caída medible de instalaciones por las advertencias, o un antivirus o medio que marque la app. Las cifras salen de §5 y del doc 18 §6.5; no se añaden cifras nuevas.
+Criterio de reevaluación futura (decide el dueño; sin obligación de firmar) [ESTIMACIÓN]: demanda o ingresos que lo justifiquen (referencia: 12 pagantes sostenidos dos meses), un build manipulado de terceros, caída medible de instalaciones por las advertencias, o un antivirus o medio que marque la app. Las cifras salen de §5 y del doc 18 §6.5; no se añaden cifras nuevas.
 
 ## 5. Impacto en la economía del doc 18
 
-**Supuestos**: Stripe México; mezcla de tarjetas 25 % MX / 50 % EE. UU. / 25 % LATAM; 70 % mensual (netos 1.70/1.64) y 30 % anual (14.05/13.61); neto mezclado ponderado **1.50 USD** por pagante-mes antes de deducciones (el doc 18 usaba 1.45); deducciones del doc 18 (0.10 reembolsos/disputas + 0.08 variable): **c = 1.32** [ESTIMACIÓN]. Costos fijos: Fase A del doc 18 = 7.2; Apple = 99/12 = 8.25; Windows Store = 0; OV Certum (~USD 115) = 9.58; contador (supuesto **MXN 540 ≈ USD 30/mes**, sin base) = 30.
+**Supuestos**: Stripe México; mezcla de tarjetas 25 % MX / 50 % EE. UU. / 25 % LATAM; 70 % mensual (netos 1.70/1.64) y 30 % anual (14.05/13.61); neto mezclado ponderado **1.50 USD** por pagante-mes antes de deducciones (el doc 18 usaba 1.45); deducciones del doc 18 (0.10 reembolsos/disputas + 0.08 variable): **c = 1.32** [ESTIMACIÓN]. Costos fijos: Fase A del doc 18 = 7.2; contador (supuesto **MXN 540 ≈ USD 30/mes**, sin base) = 30. Solo para la referencia con firma: Apple = 99/12 = 8.25; Windows Store = 0; OV Certum (~USD 115) = 9.58.
 
-Fórmula: `margen = N × c − F`; equilibrio `N* = ceil(F / c)`.
+**Escenario base (DD-14): sin firma ni Apple.** Fórmula: `margen = N × c − F`; equilibrio `N* = ceil(F / c)`.
 
-| Pagantes | Ingreso neto (N × 1.32) | S1: F=15.45 (Fase A + Apple + Store) | S2: F=25.03 (+ OV en vez de Store) | S3: F=55.03 (S2 + contador) |
-|---|---|---|---|---|
-| 6 | 7.92 | **-7.5** | -17.1 | -47.1 |
-| 20 | 26.40 | **+10.9** | +1.4 | -28.6 |
-| 50 | 66.00 | **+50.6** | +41.0 | +11.0 |
-| 200 | 264.00 | **+248.6** | +239.0 | +209.0 |
-| Equilibrio | | **12 pagantes** | **19** | **42** |
+| Pagantes | Ingreso neto (N × 1.32) | **Base: F = 7.2** (sin firma, sin contador) | Base + contador: F = 37.2 | Ref. futura S1: F = 15.45 (Apple + Store) | Ref. futura S2: F = 25.03 (Apple + OV) | Ref. futura S3: F = 55.03 (S2 + contador) |
+|---|---|---|---|---|---|---|
+| 6 | 7.92 | **+0.72** | -29.28 | -7.53 | -17.11 | -47.11 |
+| 20 | 26.40 | **+19.20** | -10.80 | +10.95 | +1.37 | -28.63 |
+| 50 | 66.00 | **+58.80** | +28.80 | +50.55 | +40.97 | +10.97 |
+| 200 | 264.00 | **+256.80** | +226.80 | +248.55 | +238.97 | +208.97 |
+| Equilibrio | | **6 pagantes** | **29** | 12 | 19 | 42 |
 
-Doc 18 Fase A sin firma ni contador: 7.2 / 1.32 = 5.5 → 6 pagantes (igual al 18). Fase B del doc 18 (F=53.2) más firma de Apple (8.25) = 61.5 → 47 pagantes con c=1.32 (sin contador; con Store). **El gasto en firma y contador triplica o cuadruplica el equilibrio de la Fase A; el contador se paga aunque se use PayPal.**
+(Márgenes recalculados el 2026-11-20 con c = 1.32; las columnas S1-S3 coinciden con la tabla anterior salvo redondeo a dos decimales.)
+
+Doc 18 Fase A sin firma ni contador (escenario base, DD-14): 7.2 / 1.32 = 5.5 → 6 pagantes (igual al 18). Con contador: 37.2 / 1.32 = 28.2 → 29. Fase B del doc 18 (F=53.2) más firma de Apple (8.25) = 61.5 → 47 pagantes con c=1.32 (sin contador; con Store). **Una eventual firma duplicaría o triplicaría el equilibrio de la Fase A (de 6 a 12 o 19) y el contador lo multiplica; DD-14 evita el gasto en firma; el contador se paga aunque se use PayPal.**
 
 Sensibilidad: si PayPal micropagos se aprueba y se desvía la mitad de los pagantes, c sube ~0.05-0.07 por pagante (neto mensual 1.73 frente a 1.64). Si la mezcla es 50 % anual, el neto mezclado baja a ~1.40 y c a ~1.22 (el mensual rinde más por mes que el anual: 1.64 contra 1.13 por mes), aunque mejora el flujo de caja y reduce la rotación. El anual no mejora el equilibrio mensual: **ayuda en fiabilidad (cobro adelantado, menos disputas), no en margen por pagante**.
 
-**Con y sin firma (DD-13):** los escenarios de la tabla ya cubren ambos casos; sin firma ni contador el equilibrio es 6 (F = 7.2) y con contador 29 (F = 37.2); firmar lo sube a 12 (Apple + Store) o 19 (Apple + OV), y con contador a 35 y 42. **Premium local sin tope (DD-12):** el costo marginal por pagante en local es ≈ 0 sin importar el uso, por lo que `c` no depende de cuántos videos genere; el equilibrio depende solo de costos fijos, comisiones y reembolsos. El sitio web no suma costo fijo propio si se sirve desde el host de Cloud [ESTIMACIÓN].
+**Escenario base sin firma (DD-14):** el equilibrio es 6 (F = 7.2) y con contador 29 (F = 37.2); la firma (Apple + Store 12, Apple + OV 19, con contador 35 y 42) es solo referencia opcional futura. **Premium local sin tope (DD-12):** el costo marginal por pagante en local es ≈ 0 sin importar el uso, por lo que `c` no depende de cuántos videos genere; el equilibrio depende solo de costos fijos, comisiones y reembolsos. El sitio web no suma costo fijo propio si se sirve desde el host de Cloud [ESTIMACIÓN].
 
 ## 6. Cambios que debía recibir el doc 18 (integrados el 2026-11-20)
+
+> Historial: los puntos 4 y 6 hablan de Apple y de 12 pagantes; **DD-14 los sustituye** (no hay firma; equilibrio base de 6 pagantes).
 
 1. **§0 punto 2 y §6.1-§6.2**: reformular «solo Stripe directo» → Stripe México como principal, **PayPal micropagos como alternativa más barata a USD 1.99** (hay que solicitarla); incorporar la tabla §1.3 de este documento (neto por tipo de tarjeta) y la cuenta mexicana con tipo de cambio 18 y IVA sobre comisiones (supuesto).
 2. **§6.1 nota 1 y fila de PayPal**: PayPal México tiene tarifa en disputa entre fuentes (3.95 % + MXN 4.00 en la página oficial MX frente a 3.40 % en el PDF 2026-05-28); marcar como **no verificado** hasta consultar la cuenta.
