@@ -25,7 +25,40 @@
         "$oid": "00000000000000000000000d"
       },
       "charge_ref": "ch_Abc123",
-      "v": 1
+      "v": 1,
+      "proveedor": "stripe"
+    }
+  },
+  {
+    "caso": "reembolso de PayPal (refund id sin prefijo re_)",
+    "doc": {
+      "_id": {
+        "$oid": "66f000000000000000000b01"
+      },
+      "ruta": "garantia_7d",
+      "base": "oferta_voluntaria",
+      "estado": "solicitado",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "penalizacion_pct": 0,
+      "extingue_derecho": true,
+      "motivo_codigo": "no_me_gusto",
+      "decidido_por": "automatico",
+      "idem": "paypal-refund-0001",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "factura_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "charge_ref": "ch_Abc123",
+      "v": 1,
+      "proveedor": "paypal",
+      "refund_ref": "7GH12345AB678901C",
+      "huella_pagador_hmac": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   }
 ]

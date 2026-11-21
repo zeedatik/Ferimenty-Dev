@@ -3,6 +3,7 @@
     "bsonType": "object",
     "required": [
       "_id",
+      "proveedor",
       "cuenta_id",
       "dispute_ref",
       "charge_ref",
@@ -24,7 +25,7 @@
       },
       "dispute_ref": {
         "bsonType": "string",
-        "pattern": "^dp_[A-Za-z0-9]+$"
+        "maxLength": 64
       },
       "charge_ref": {
         "bsonType": "string",
@@ -90,6 +91,13 @@
           "long"
         ],
         "minimum": 1
+      },
+      "proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "stripe",
+          "paypal"
+        ]
       }
     },
     "additionalProperties": false,

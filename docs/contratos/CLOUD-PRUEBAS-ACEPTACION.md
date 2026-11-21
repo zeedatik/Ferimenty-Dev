@@ -24,6 +24,7 @@ Criterio de salida común: cada caso pasa de forma repetible 20 veces seguidas; 
 | H-14 | CT-CO-1 … CT-CO-7 |
 | H-15 | CT-RF-1 … CT-RF-8 |
 | H-16 | CT-PV-1 … CT-PV-3 |
+| H-20 (DD-16, PayPal) | CT-PP-1 … CT-PP-16, CT-WH-8 |
 | H-17 | CT-IN-1, CT-IN-2 |
 | H-18 | CT-CR-1 … CT-CR-5 |
 | H-19 | CT-UT-1 … CT-UT-5 |
@@ -186,15 +187,38 @@ Criterio de salida común: cada caso pasa de forma repetible 20 veces seguidas; 
 | ID | Given | When | Then |
 |---|---|---|---|
 | CT-PV-1 | Capacidades `micropagos`, `recurrencia`, `reembolso`, `divisa` | Se consulta el proveedor | Una oferta que exija una capacidad ausente no se publica |
-| CT-PV-2 | Métodos habilitados | Se crea el Checkout | Solo `card`; OXXO no aparece |
-| CT-PV-3 | PayPal sin aprobación | Llega `POST /v1/webhooks/paypal` | Rechazado/ignorado; no hay oferta PayPal |
+| CT-PV-2 | Métodos habilitados | Se crea el Checkout | Solo `card` y `paypal` (DD-16); OXXO no aparece |
+| CT-PV-3 | PayPal sin `webhook_id` live configurado o con `x-habilitado = false` | Llega `POST /v1/webhooks/paypal` o se pide `proveedor = paypal` | Webhook rechazado/ignorado y oferta PayPal no publicada; no se crea ninguna suscripción |
+
+## PayPal Subscriptions (H-20, DD-16)
+
+Se ejecutan con el **adaptador falso** de `PaymentProvider` (siempre) y, los marcados (S), también con el **sandbox de PayPal** (cuenta Business de prueba y cuenta personal de prueba; la firma real solo se prueba con transacciones sandbox, no con el simulador).
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| CT-PP-1 (S) | Cuenta sin suscripción, intento creado con `proveedor = paypal` | El usuario aprueba en PayPal; llegan `BILLING.SUBSCRIPTION.ACTIVATED` y `PAYMENT.SALE.COMPLETED` | La suscripción pasa `incomplete` → `active`, la factura queda `pagada`, el intento `confirmado` solo por webhook o reconciliación, `derechos(v+1)` premium; la app consulta y renueva la licencia; no se guarda correo ni nombre del pagador |
+| CT-PP-2 | El navegador vuelve a `/v1/suscripciones/paypal/retorno` antes del webhook | Se abre la página de retorno (también con `subscription_id` falso) | 303 a la página de estado; el intento sigue `pagado_pendiente_webhook` o `en_navegador`; **ningún derecho**; un `subscription_id` distinto del guardado se ignora |
+| CT-PP-3 | El usuario cierra PayPal sin aprobar | Vuelve por `/cancelacion` o caduca | Intento `cancelado`/`expirado`, suscripción `APPROVAL_PENDING` sin cobro, licencia sin cambios |
+| CT-PP-4 (S) | Un evento firmado ya aplicado | PayPal lo reentrega (mismo `id`) | 2xx sin segundo efecto; `derechos.version` no cambia |
+| CT-PP-5 | `PAYMENT.SALE.COMPLETED` llega antes que `BILLING.SUBSCRIPTION.ACTIVATED` y después de `BILLING.SUBSCRIPTION.CANCELLED` | Se procesan en ese orden | Mismo estado final que el orden natural: el trabajador relee; el periodo pagado se respeta y la cancelación impide renovaciones |
+| CT-PP-6 | Firma inválida, `webhook_id` ajeno o `verification_status = FAILURE` | Llega un webhook | 400 sin detalle y sin documento; si la llamada de verificación a PayPal falla, 503 (PayPal reintenta) y no se persiste como verificado |
+| CT-PP-7 | Renovación con `BILLING.SUBSCRIPTION.PAYMENT.FAILED` | Llega el evento y luego un `PAYMENT.SALE.COMPLETED` del reintento | `past_due` con una sola gracia de 3 días; al pagarse vuelve a `active`; sin factura pagada no hay fuente |
+| CT-PP-8 | Fallos repetidos hasta el umbral | Llega `BILLING.SUBSCRIPTION.SUSPENDED` | `unpaid`: acceso hasta el fin del periodo ya pagado; aviso al usuario; recuperar exige nueva suscripción o reactivar según el panel |
+| CT-PP-9 | Suscripción activa | El usuario cancela en la web | La API de PayPal cancela; `CANCELLED` → `canceled` con `cancel_at_period_end = true`; premium hasta `periodo_actual_fin`; no hay más cobros |
+| CT-PP-10 (S) | Primer cobro de hace 3 días | Reembolso `garantia_7d` total | `POST /v2/payments/captures/{id}/refund` con `PayPal-Request-Id` = `idem`; `PAYMENT.SALE.REFUNDED` converge con la fila (`refund_ref` único por proveedor); `extingue_derecho`, revocación de licencias; segunda garantía con el mismo `huella_pagador_hmac` rechazada |
+| CT-PP-11 | Reembolso parcial (compensación de cupón o falla) | Se reembolsa una parte | Fila `reembolsos` con `extingue_derecho = false`; el derecho no cambia (P4); no se puede reembolsar más que lo cobrado |
+| CT-PP-12 | `CUSTOMER.DISPUTE.CREATED` sobre un cobro | Se abre, se envía evidencia y se resuelve | `advertencia`/`abierta` (fuente de esa factura suspendida, reembolso del mismo cargo 409), luego `ganada` restaura o `perdida` revoca y suma señal `pago`; una disputa no es acusación de piratería |
+| CT-PP-13 | Cuenta con suscripción de Stripe activa | Elige «Pagar con PayPal» | 409 `suscripcion_activa` y oferta de cambio: se cancela la de Stripe al fin del periodo, se confirma con el proveedor y solo entonces se crea la sucesora PayPal con `sucede_a` e inicio en `periodo_fin`; nunca hay dos cobros en el mismo periodo |
+| CT-PP-14 | Doble clic o dos pestañas, una con Stripe y otra con PayPal | Se crean los dos intentos a la vez | Solo uno reserva el intento (índice único parcial); el otro 409 `intento_en_curso`; `{proveedor, evento_id}` y `{proveedor, factura_ref}` impiden duplicados entre proveedores |
+| CT-PP-15 | Pérdida de webhooks durante 2 días | Corre la reconciliación completa | Lista suscripciones, transacciones, reembolsos y disputas de PayPal, y reenvía eventos perdidos; el estado converge; una suscripción sin `proveedor_ref` se enlaza por `custom_id` |
+| CT-PP-16 | Cupón de referido 30 % de un premium con PayPal | Llega el siguiente cobro | Se concede `dias_credito` (≈ 9 días en mensual) como fuente `dias_referido`; no se altera el precio de PayPal; un solo cupón pendiente (30 y 40 no se apilan) |
 
 ## Integración (H-17, H-12)
 
 | ID | Given | When | Then |
 |---|---|---|---|
 | CT-IN-1 | Servicio arrancado de forma integrada (X1+X8+X2+C6) | Alta → licencia → vinculación → pago de prueba → ticket → activación → cierre | El recorrido completo funciona; pago, reembolso y canje se prueban por separado |
-| CT-IN-2 | OpenAPI | Se recorren las 58 operaciones | Todas tienen `x-owner`, `x-rate-limit` y respuestas de error `problem+json` |
+| CT-IN-2 | OpenAPI | Se recorren las 61 operaciones | Todas tienen `x-owner`, `x-rate-limit` y respuestas de error `problem+json` |
 | CT-IN-3 | Sin firma de código (DD-14) | Se abre un Checkout de prueba | El cobro no consulta ningún estado de firma; la integridad se evalúa por `build_id`, SHA-256 y minisign |
 
 ## Créditos web (H-18)

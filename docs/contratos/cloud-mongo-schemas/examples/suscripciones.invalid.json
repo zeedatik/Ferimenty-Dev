@@ -176,5 +176,119 @@
       },
       "v": 1
     }
+  },
+  {
+    "caso": "proveedor paypal sin paypal_subscription_id (viola anyOf)",
+    "doc": {
+      "_id": {
+        "$oid": "66f000000000000000000a02"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "paypal",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "paypal_plan_id": "P-5ML4271244454362WXNWU5NQ",
+      "estado_proveedor_raw": "ACTIVE",
+      "huella_pagador_hmac": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "caso": "campo no declarado: correo del pagador de PayPal (privacidad)",
+    "doc": {
+      "_id": {
+        "$oid": "66f000000000000000000a03"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "paypal",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "paypal_subscription_id": "I-BW452GLLEP1G",
+      "paypal_plan_id": "P-5ML4271244454362WXNWU5NQ",
+      "estado_proveedor_raw": "ACTIVE",
+      "huella_pagador_hmac": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "correo_paypal": "x@example.com"
+    }
+  },
+  {
+    "caso": "paypal_subscription_id con formato de Stripe",
+    "doc": {
+      "_id": {
+        "$oid": "66f000000000000000000a04"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "proveedor": "paypal",
+      "estado_proveedor": "active",
+      "cancel_at_period_end": false,
+      "plan": "mensual",
+      "moneda": "USD",
+      "renovacion_diferida": false,
+      "version_objeto": 1763632800,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_actual_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "primer_cobro_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "paypal_subscription_id": "sub_123",
+      "paypal_plan_id": "P-5ML4271244454362WXNWU5NQ",
+      "estado_proveedor_raw": "ACTIVE",
+      "huella_pagador_hmac": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
   }
 ]

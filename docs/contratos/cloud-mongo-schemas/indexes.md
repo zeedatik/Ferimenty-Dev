@@ -113,9 +113,10 @@ Fuente de verdad: [`indexes.json`](indexes.json) (generable a `createIndex`). Es
 
 | Clave | Opciones | Nota |
 |---|---|---|
-| `{cuenta_id: 1}` | **único** parcial `{"estado_proveedor": {"$in": ["incomplete", "trialing", "active", "past_due", "unpaid", "paused"]}}` | Una suscripción no terminal por cuenta, cualquiera sea el proveedor (H-01) |
+| `{cuenta_id: 1}` | **único** parcial `{"estado_proveedor": {"$in": ["incomplete", "trialing", "active", "past_due", "unpaid", "paused"]}, "cancel_at_period_end": false}` | Una suscripción no terminal y no marcada para cancelarse al fin del periodo por cuenta, cualquiera sea el proveedor (H-01, DD-16). La que ya está `cancel_at_period_end = true` no bloquea a su sucesora (cambio de proveedor o de plan sin hueco ni doble cobro) |
 | `{proveedor: 1, stripe_subscription_id: 1}` | **único** parcial `{"stripe_subscription_id": {"$exists": true}}` |  |
 | `{paypal_subscription_id: 1}` | **único** parcial `{"paypal_subscription_id": {"$exists": true}}` |  |
+| `{huella_pagador_hmac: 1}` | parcial `{"huella_pagador_hmac": {"$exists": true}}` | No único: antifraude y garantía de 7 días de PayPal |
 | `{estado_proveedor: 1, sincronizado_en: 1}` | - | Reconciliación completa |
 | `{proximo_aviso.estado: 1, proximo_aviso.programado_para: 1}` | parcial `{"proximo_aviso.estado": "programado"}` |  |
 
@@ -133,8 +134,9 @@ Fuente de verdad: [`indexes.json`](indexes.json) (generable a `createIndex`). Es
 | Clave | Opciones | Nota |
 |---|---|---|
 | `{idem: 1}` | **único** |  |
-| `{refund_ref: 1}` | **único** parcial `{"refund_ref": {"$exists": true}}` |  |
+| `{proveedor: 1, refund_ref: 1}` | **único** parcial `{"refund_ref": {"$exists": true}}` | Un reembolso externo único por proveedor |
 | `{huella_tarjeta_hmac: 1}` | **único** parcial `{"ruta": "garantia_7d", "estado": {"$in": ["solicitado", "aprobado", "pendiente_proveedor", "exitoso"]}}` | Una garantía de 7 días por método de pago; no aplica a rutas legal/menor |
+| `{huella_pagador_hmac: 1}` | **único** parcial `{"ruta": "garantia_7d", "estado": {"$in": ["solicitado", "aprobado", "pendiente_proveedor", "exitoso"]}}` | Una garantía de 7 días por pagador de PayPal |
 | `{cuenta_id: 1, creado_en: -1}` | - |  |
 | `{estado: 1, sincronizado_en: 1}` | parcial `{"estado": {"$in": ["aprobado", "pendiente_proveedor", "fallido"]}}` | Reconciliación de reembolsos no terminales |
 | `{retener_hasta: 1}` | - | Barrido fiscal; no TTL |
@@ -143,7 +145,7 @@ Fuente de verdad: [`indexes.json`](indexes.json) (generable a `createIndex`). Es
 
 | Clave | Opciones | Nota |
 |---|---|---|
-| `{dispute_ref: 1}` | **único** |  |
+| `{proveedor: 1, dispute_ref: 1}` | **único** |  |
 | `{cuenta_id: 1, estado: 1}` | - |  |
 | `{charge_ref: 1}` | - |  |
 | `{estado: 1, sincronizado_en: 1}` | parcial `{"estado": {"$in": ["abierta", "evidencia_enviada", "advertencia"]}}` | Reconciliación de disputas abiertas |
@@ -171,6 +173,7 @@ Fuente de verdad: [`indexes.json`](indexes.json) (generable a `createIndex`). Es
 | `{intento_id: 1}` | **único** |  |
 | `{cuenta_id: 1}` | **único** parcial `{"estado": {"$in": ["creado", "en_navegador", "pagado_pendiente_webhook"]}}` | Reserva de un solo intento pagable por cuenta antes de iniciar el pago |
 | `{checkout_session_id: 1}` | **único** parcial `{"checkout_session_id": {"$exists": true}}` |  |
+| `{proveedor: 1, proveedor_ref: 1}` | **único** parcial `{"proveedor_ref": {"$exists": true}}` | Una suscripción de PayPal pertenece a un solo intento |
 | `{purgar_en: 1}` | TTL (0 s) | TTL de purga. cerrado_en + 24 h. |
 
 ## `codigos_referido`

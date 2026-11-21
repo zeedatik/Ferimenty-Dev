@@ -134,9 +134,16 @@
           "long"
         ],
         "minimum": 1
+      },
+      "comision_proveedor_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
       }
     },
     "additionalProperties": false,
-    "description": "Factura/cargo por periodo: base de los derechos pagados (H-02). Una fila por factura del proveedor."
+    "description": "Factura/cargo por periodo: base de los derechos pagados (H-02). Una fila por factura del proveedor. PayPal: `factura_ref` = id de la transacción de suscripción (PAYMENT.SALE.COMPLETED `resource.id` o lista de transacciones); `charge_ref` = el mismo id usado para reembolsar; `comision_proveedor_minor` = fee informado por el proveedor (si lo informa)."
   }
 }

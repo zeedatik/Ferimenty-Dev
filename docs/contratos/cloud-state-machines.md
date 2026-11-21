@@ -195,3 +195,54 @@ stateDiagram-v2
 | `advertencia` | `ninguno` | Sin cambio; monitoreo |
 
 Precedencia global: **disputa > reembolso > renovación**; baja nivel 3, cuenta cerrada o menor prevalecen sobre las tres ([CLOUD-C1 §4.2](CLOUD-C1.md#42-reglas-y-precedencia-de-mayor-a-menor)).
+
+## 7. PayPal Subscriptions: mapeo al estado de dominio
+
+Un solo estado de dominio (§2, §6): lo que difiere es la **traducción** del proveedor. El trabajador no aplica el evento: **relee** `GET /v1/billing/subscriptions/{id}` y `GET .../transactions?start_time&end_time` y recalcula (convergente). `estado_proveedor_raw` guarda el estado original.
+
+| PayPal (estado de la suscripción) | `estado_proveedor` de dominio | Notas |
+|---|---|---|
+| `APPROVAL_PENDING` | `incomplete` | Creada por API, sin aprobar. Caduca con el intento (`incomplete_expired`) |
+| `APPROVED` | `incomplete` | Aprobada, aún sin primer cobro: **no da derechos** |
+| `ACTIVE` | `active` | Derechos solo con una transacción cobrada del periodo (P5) |
+| `ACTIVE` + `last_failed_payment` | `past_due` | Gracia única de 3 días (P6) |
+| `SUSPENDED` con fallo de cobro | `unpaid` | Por umbral `payment_failure_threshold`; hasta el fin del periodo ya pagado |
+| `SUSPENDED` sin fallo | `paused` | Pausa propia (aviso rebotado, PD-11) |
+| `CANCELLED` | `canceled` | Irreversible; `cancel_at_period_end = true`; acceso hasta `periodo_actual_fin` |
+| `EXPIRED` | `canceled` | Terminó `total_cycles` |
+
+| Evento de PayPal | Qué relee y qué escribe | `clave_economica` |
+|---|---|---|
+| `BILLING.SUBSCRIPTION.CREATED` | Suscripción; crea/actualiza fila `incomplete` | `paypal:sub:<id>:created` |
+| `BILLING.SUBSCRIPTION.ACTIVATED` | Suscripción y transacciones; intento a `pagado_pendiente_webhook` si aún no hay cobro | `paypal:sub:<id>:activated` |
+| `BILLING.SUBSCRIPTION.UPDATED` | Suscripción (plan, precio) | `paypal:sub:<id>:updated:<update_time>` |
+| `BILLING.SUBSCRIPTION.SUSPENDED` / `CANCELLED` / `EXPIRED` | Suscripción; cierra estados según la tabla | `paypal:sub:<id>:<estado>` |
+| `BILLING.SUBSCRIPTION.PAYMENT.FAILED` | Suscripción (`last_failed_payment`) → `past_due`; aviso | `paypal:sub:<id>:failed:<time>` |
+| `PAYMENT.SALE.COMPLETED` | Transacción (`resource.id`, `billing_agreement_id`) → `facturas.estado = pagada`, fuente `[inicio, fin]`; primer cobro confirma el intento | `paypal:sale:<id>:completed` |
+| `PAYMENT.SALE.PENDING` / `DENIED` | Transacción; no `pagada` (P5) | `paypal:sale:<id>:<estado>` |
+| `PAYMENT.SALE.REFUNDED` | Reembolso por su id → `reembolsos`; el reembolso iniciado por Ferimenty y el hecho en el panel convergen por `refund_ref` | `paypal:sale:<id>:refund:<refund_id>` |
+| `PAYMENT.SALE.REVERSED` | Equivale a contracargo ganado por el comprador: disputa `perdida`/reembolso extintivo del cargo (P3) | `paypal:sale:<id>:reversed` |
+| `CUSTOMER.DISPUTE.CREATED` / `UPDATED` / `RESOLVED` | `GET /v1/customer/disputes/{id}` → `disputas` | `paypal:dispute:<id>` (+ estado) |
+
+**Disputas.** INQUIRY → `advertencia` (sin efecto); claim/CHARGEBACK que exige respuesta → `abierta` (P2, suspende la fuente de **esa** factura); respuesta del vendedor enviada → `evidencia_enviada`; `RESOLVED_SELLER_FAVOUR` → `ganada`; `RESOLVED_BUYER_FAVOUR` o `RESOLVED_WITH_PAYOUT` → `perdida`; `CANCELED_BY_BUYER` → `retirada` [D, por confirmar con casos reales: solo se verificó el listado de etapas].
+
+**Precedencia entre proveedores.** Es la global de [CLOUD-C1 §4.2](CLOUD-C1.md#42-reglas-y-precedencia-de-mayor-a-menor): disputa > reembolso > renovación, sea cual sea el proveedor; cada hecho se imputa a **su** factura. Una cuenta con Stripe y PayPal (solo posible como cambio con sucesora) suma las fuentes `suscripcion_pagada` de ambas por periodo; un reembolso o disputa de una no toca la otra.
+
+**Orden y duplicados.** El orden de llegada no importa (se relee); un evento repetido se detecta por `{proveedor, evento_id}` y un hecho repetido con otro `evento_id` por `clave_economica`. Un evento con un `id` de suscripción desconocido se descarta tras verificar su firma y se registra; si el objeto existe en PayPal pero no en Mongo (p. ej. suscripción creada y el proceso murió antes de guardar `proveedor_ref`), la reconciliación la **enlaza por `custom_id = intento_id`**.
+
+**Reconciliación completa de PayPal** (nocturna y a demanda): (1) todas las suscripciones propias no terminales y las terminadas en 60 días (`GET /v1/billing/subscriptions/{id}`); (2) para cada una, transacciones por rangos de fechas desde el último `sincronizado_en` (la API exige `start_time` y `end_time`); (3) reembolsos no terminales; (4) disputas abiertas; (5) eventos perdidos del panel (`GET /v1/notifications/webhooks-events`, reenvío con `POST .../resend`); (6) intentos `APPROVAL_PENDING` sin cerrar. Crea eventos `origen = reconciliacion` por el mismo camino.
+
+**Cambio de proveedor o de plan.**
+
+```mermaid
+stateDiagram-v2
+  [*] --> A_activa: suscripción vigente (Stripe o PayPal)
+  A_activa --> A_cancelada_al_fin: el usuario elige otro proveedor o plan; el proveedor confirma la cancelación
+  A_cancelada_al_fin --> B_incompleta: se crea la sucesora (sucede_a, inicio en periodo_fin)
+  B_incompleta --> B_activa: aprobación y primer cobro confirmado por webhook
+  A_cancelada_al_fin --> A_terminada: llega periodo_fin
+  A_terminada --> [*]
+  B_activa --> [*]
+```
+
+Garantías: la anterior se cancela **antes** de crear la sucesora (si la cancelación falla, no se crea); la sucesora no cobra antes de `periodo_fin`; el índice único deja una sola no terminal y sin cancelar por cuenta; el intento pagable es uno por cuenta (CT-WH-8).
