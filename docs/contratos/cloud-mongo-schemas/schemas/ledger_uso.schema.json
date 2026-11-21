@@ -1,0 +1,149 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "idem",
+      "tipo",
+      "instante",
+      "dia_utc",
+      "delta",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "idem": {
+        "bsonType": "string",
+        "maxLength": 96
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "ticket_emitido",
+          "ticket_activado",
+          "ticket_completado",
+          "ticket_anulado",
+          "ticket_expirado",
+          "ticket_repuesto",
+          "regen",
+          "bono",
+          "ajuste",
+          "migracion",
+          "recibo_offline"
+        ]
+      },
+      "instante": {
+        "bsonType": "date"
+      },
+      "dia_utc": {
+        "bsonType": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "delta": {
+        "bsonType": [
+          "int",
+          "long"
+        ]
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "ticket_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "modo": {
+        "bsonType": "string",
+        "enum": [
+          "local",
+          "mcp",
+          "web"
+        ]
+      },
+      "esfuerzo": {
+        "bsonType": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "fuente": {
+        "bsonType": "object",
+        "required": [
+          "tipo",
+          "ref",
+          "periodo",
+          "cantidad_original"
+        ],
+        "properties": {
+          "tipo": {
+            "bsonType": "string",
+            "enum": [
+              "cuota_dia",
+              "bono",
+              "creditos",
+              "premium_sin_cuota"
+            ]
+          },
+          "ref": {
+            "bsonType": "string",
+            "maxLength": 64
+          },
+          "periodo": {
+            "bsonType": "string",
+            "maxLength": 40
+          },
+          "cantidad_original": {
+            "bsonType": [
+              "int",
+              "long"
+            ],
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "repone_asiento_id": {
+        "bsonType": "objectId"
+      },
+      "motivo": {
+        "bsonType": "string",
+        "maxLength": 200
+      },
+      "creado_por": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "ledger_hash_prev": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Libro append-only; fuente de verdad del uso. `delta` negativo solo en `ticket_repuesto` (H-04)."
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "cuenta_id",
+      "ventana_inicio",
+      "ventana_fin",
+      "tope_semi",
+      "reservado_semi",
+      "consumido_semi",
+      "plan_origen",
+      "actualizado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "ventana_inicio": {
+        "bsonType": "date"
+      },
+      "ventana_fin": {
+        "bsonType": "date"
+      },
+      "tope_semi": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "reservado_semi": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "consumido_semi": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "plan_origen": {
+        "bsonType": "string",
+        "enum": [
+          "premium_web"
+        ]
+      },
+      "actualizado_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Créditos web por ventana mensual (Fase W, H-18). Unidad: semicrédito (1 crédito = 2)."
+  }
+}

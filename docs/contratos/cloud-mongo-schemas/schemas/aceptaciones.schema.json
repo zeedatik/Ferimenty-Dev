@@ -1,0 +1,140 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "seq",
+      "documento_codigo",
+      "version",
+      "idioma",
+      "sha256",
+      "modo",
+      "accion",
+      "creado_en",
+      "canal",
+      "hash_prev",
+      "hash",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "seq": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      },
+      "documento_codigo": {
+        "bsonType": "string",
+        "enum": [
+          "terminos",
+          "contrato_licencia",
+          "uso_aceptable",
+          "contenido_moderacion",
+          "privacidad",
+          "politica_voz",
+          "cookies",
+          "mayoria_edad",
+          "atestacion_voz",
+          "reembolsos_bajas",
+          "renovacion_automatica",
+          "ejecucion_inmediata"
+        ]
+      },
+      "version": {
+        "bsonType": "string",
+        "maxLength": 32
+      },
+      "idioma": {
+        "bsonType": "string",
+        "enum": [
+          "es",
+          "en"
+        ]
+      },
+      "sha256": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "modo": {
+        "bsonType": "string",
+        "enum": [
+          "aceptacion",
+          "informativo"
+        ]
+      },
+      "accion": {
+        "bsonType": "string",
+        "enum": [
+          "registro",
+          "instalacion",
+          "pago",
+          "pago_confirmado",
+          "reaceptacion",
+          "voz_subida",
+          "aviso_enviado",
+          "aviso_rebotado",
+          "aviso_visto",
+          "aviso_renovacion_enviado",
+          "aviso_renovacion_rebotado",
+          "aviso_renovacion_visto",
+          "instalacion_eliminada",
+          "cuenta_cerrada"
+        ]
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "canal": {
+        "bsonType": "string",
+        "enum": [
+          "web",
+          "app_local"
+        ]
+      },
+      "hash_prev": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "ctx": {
+        "bsonType": [
+          "object",
+          "null"
+        ]
+      },
+      "firma": {
+        "bsonType": "string",
+        "maxLength": 200
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Evidencia append-only (05 §3.21 con sujeto_tipo cuenta|instalacion). Sin IP. Cadena de hashes por sujeto."
+  }
+}

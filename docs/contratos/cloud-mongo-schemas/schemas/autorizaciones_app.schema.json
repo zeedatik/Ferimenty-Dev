@@ -1,0 +1,109 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "req_id_hash",
+      "install_id",
+      "clave_publica_hash",
+      "code_challenge",
+      "code_challenge_method",
+      "state_hash",
+      "puerto_loopback",
+      "estado",
+      "intentos_canje",
+      "creado_en",
+      "expira_en",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "req_id_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "install_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "clave_publica_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "code_challenge": {
+        "bsonType": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "code_challenge_method": {
+        "bsonType": "string",
+        "enum": [
+          "S256"
+        ]
+      },
+      "state_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "puerto_loopback": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 49152,
+        "maximum": 65535
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente",
+          "aprobada",
+          "canjeada",
+          "expirada",
+          "rechazada"
+        ]
+      },
+      "intentos_canje": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 5
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "expira_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "code_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "code_expira_en": {
+        "bsonType": "date"
+      },
+      "canjeada_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Solicitud PKCE de enlace por loopback (§7.6, RFC 8252). Registrada antes de abrir el navegador."
+  }
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "suscripcion_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "proveedor": "stripe",
+      "factura_ref": "in_Abc123",
+      "estado": "pagada",
+      "razon": "suscripcion_creacion",
+      "periodo_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "periodo_fin": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "total_minor": 199,
+      "monto_pagado_minor": 199,
+      "impuesto_minor": 0,
+      "descuento_minor": 0,
+      "moneda": "USD",
+      "es_primer_cobro": true,
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "charge_ref": "ch_Abc123",
+      "pagada_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

@@ -1,0 +1,182 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "proveedor",
+      "evento_id",
+      "tipo",
+      "objeto_tipo",
+      "objeto_ref",
+      "clave_economica",
+      "recibido_en",
+      "estado",
+      "intentos",
+      "siguiente_intento_en",
+      "origen",
+      "payload_hash",
+      "alerta_emitida",
+      "efectos",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "stripe",
+          "paypal",
+          "reconciliacion"
+        ]
+      },
+      "evento_id": {
+        "bsonType": "string",
+        "maxLength": 128
+      },
+      "tipo": {
+        "bsonType": "string",
+        "maxLength": 96
+      },
+      "objeto_tipo": {
+        "bsonType": "string",
+        "maxLength": 32
+      },
+      "objeto_ref": {
+        "bsonType": "string",
+        "maxLength": 128
+      },
+      "clave_economica": {
+        "bsonType": "string",
+        "maxLength": 200
+      },
+      "recibido_en": {
+        "bsonType": "date"
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente",
+          "en_proceso",
+          "aplicado",
+          "fallido",
+          "descartado"
+        ]
+      },
+      "intentos": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 50
+      },
+      "siguiente_intento_en": {
+        "bsonType": "date"
+      },
+      "origen": {
+        "bsonType": "string",
+        "enum": [
+          "webhook",
+          "reconciliacion",
+          "reencolado_manual"
+        ]
+      },
+      "payload_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "alerta_emitida": {
+        "bsonType": "bool"
+      },
+      "efectos": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "object",
+          "required": [
+            "clave",
+            "tipo",
+            "estado",
+            "idem_ext",
+            "intentos"
+          ],
+          "properties": {
+            "clave": {
+              "bsonType": "string",
+              "maxLength": 128
+            },
+            "tipo": {
+              "bsonType": "string",
+              "enum": [
+                "stripe_cancelar",
+                "stripe_reembolso",
+                "correo",
+                "revocar",
+                "cupon"
+              ]
+            },
+            "estado": {
+              "bsonType": "string",
+              "enum": [
+                "pendiente",
+                "hecho",
+                "fallido"
+              ]
+            },
+            "idem_ext": {
+              "bsonType": "string",
+              "maxLength": 255
+            },
+            "intentos": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "lease_hasta": {
+        "bsonType": "date"
+      },
+      "worker_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "ultimo_error_codigo": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "aplicado_en": {
+        "bsonType": "date"
+      },
+      "resultado": {
+        "bsonType": "string",
+        "enum": [
+          "aplicado",
+          "sin_cambio",
+          "duplicado_economico",
+          "ignorado_tipo"
+        ]
+      },
+      "livemode": {
+        "bsonType": "bool"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Trabajo durable de webhook/reconciliación (H-01). Se inserta como `pendiente` ANTES de responder 2xx."
+  }
+}

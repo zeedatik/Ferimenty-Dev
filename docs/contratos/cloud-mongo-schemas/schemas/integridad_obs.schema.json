@@ -1,0 +1,87 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "mascara_v",
+      "mascara",
+      "origen",
+      "build_id",
+      "observada_en",
+      "expira_en",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "mascara_v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "enum": [
+          1
+        ]
+      },
+      "mascara": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 63
+      },
+      "origen": {
+        "bsonType": "string",
+        "enum": [
+          "cliente",
+          "servidor"
+        ]
+      },
+      "build_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "observada_en": {
+        "bsonType": "date"
+      },
+      "expira_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "dispositivo_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "fuera_de_manifiesto": {
+        "bsonType": "bool"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Observaciones de la máscara RE-17 con TTL real (H-06, DD-10): 90 días. Nunca rutas, nombres ni hardware."
+  }
+}

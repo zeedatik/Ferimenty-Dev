@@ -1,0 +1,84 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "usuario",
+      "correo",
+      "estado",
+      "rol",
+      "a2f_requerido",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "usuario": {
+        "bsonType": "string",
+        "minLength": 3,
+        "maxLength": 32
+      },
+      "correo": {
+        "bsonType": "string",
+        "maxLength": 254,
+        "pattern": "^[^@\\s]+@[^@\\s]+$"
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente_verificacion",
+          "activa",
+          "suspendida",
+          "cerrada"
+        ]
+      },
+      "rol": {
+        "bsonType": "string",
+        "enum": [
+          "usuario",
+          "admin"
+        ]
+      },
+      "a2f_requerido": {
+        "bsonType": "bool",
+        "enum": [
+          true
+        ]
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "correo_verificado_en": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      },
+      "pais_facturacion": {
+        "bsonType": "string",
+        "pattern": "^[A-Z]{2}$"
+      },
+      "stripe_customer_id": {
+        "bsonType": "string",
+        "pattern": "^cus_[A-Za-z0-9]+$"
+      },
+      "cerrada_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Cuenta web (premium). Creada y gestionada solo en el sitio (DD-13). Credenciales y sesiones: colecciones de 05 §3."
+  }
+}

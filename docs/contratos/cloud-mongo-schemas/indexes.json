@@ -1,0 +1,1574 @@
+{
+  "contract_version": 1,
+  "convenciones": {
+    "ttl": "Todo TTL usa el campo `purgar_en` con expireAfterSeconds=0. Se escribe en la creación solo en documentos efímeros; en documentos de negocio se escribe al pasar a estado terminal (H-04).",
+    "unico_parcial": "partialFilterExpression solo con operadores admitidos por índices parciales ($exists:true, $eq, $gt/$gte/$lt/$lte, $type, $and, $in sobre valores escalares)",
+    "tipos": "sujeto_tipo = instalacion|cuenta; cuenta_id = ObjectId; install_id = 32 hex",
+    "write_concern": "majority con j:true en toda escritura de eventos_webhook, ledger_uso, tickets, derechos"
+  },
+  "colecciones": {
+    "cuentas": [
+      {
+        "keys": [
+          [
+            "correo",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "correo"
+      },
+      {
+        "keys": [
+          [
+            "usuario",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "usuario"
+      },
+      {
+        "keys": [
+          [
+            "stripe_customer_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "stripe_customer_id": {
+            "$exists": true
+          }
+        },
+        "name": "stripe_customer_id"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "creado_en",
+            -1
+          ]
+        ],
+        "name": "estado_creado_en"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. Solo se fija en la saga de cierre (cerrada_en + plazo legal).",
+        "name": "purgar_en"
+      }
+    ],
+    "instalaciones": [
+      {
+        "keys": [
+          [
+            "install_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "install_id"
+      },
+      {
+        "keys": [
+          [
+            "clave_publica_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "clave_publica_hash"
+      },
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "cuenta_id": {
+            "$type": "objectId"
+          }
+        },
+        "name": "cuenta_id"
+      },
+      {
+        "keys": [
+          [
+            "ultimo_uso_dia",
+            1
+          ]
+        ],
+        "nota": "Barrido de 13 meses sin uso (borrado en cascada por job, no TTL)",
+        "name": "ultimo_uso_dia"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. Solo filas `eliminada` en tránsito (24 h).",
+        "name": "purgar_en"
+      }
+    ],
+    "vinculos_app": [
+      {
+        "keys": [
+          [
+            "refresh_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "refresh_hash"
+      },
+      {
+        "keys": [
+          [
+            "install_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "estado": "activo"
+        },
+        "nota": "Una instalación tiene a lo sumo un vínculo activo (H-07)",
+        "name": "install_id"
+      },
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "cuenta_id_estado"
+      },
+      {
+        "keys": [
+          [
+            "dispositivo_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "dispositivo_id"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. revocado_en + 30 d; expirado: expira_abs_en + 30 d.",
+        "name": "purgar_en"
+      }
+    ],
+    "autorizaciones_app": [
+      {
+        "keys": [
+          [
+            "req_id_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "req_id_hash"
+      },
+      {
+        "keys": [
+          [
+            "code_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "code_hash": {
+            "$exists": true
+          }
+        },
+        "name": "code_hash"
+      },
+      {
+        "keys": [
+          [
+            "install_id",
+            1
+          ],
+          [
+            "creado_en",
+            -1
+          ]
+        ],
+        "name": "install_id_creado_en"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. Solicitud 10 min; el código vive 60 s (code_expira_en) y se purga con el documento.",
+        "name": "purgar_en"
+      }
+    ],
+    "codigos_dispositivo": [
+      {
+        "keys": [
+          [
+            "device_code_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "device_code_hash"
+      },
+      {
+        "keys": [
+          [
+            "user_code_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "estado": "pendiente"
+        },
+        "name": "user_code_hash"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. 10 min.",
+        "name": "purgar_en"
+      }
+    ],
+    "licencias": [
+      {
+        "keys": [
+          [
+            "jti",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "jti"
+      },
+      {
+        "keys": [
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "dispositivo_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "sujeto_id_dispositivo_id_estado"
+      },
+      {
+        "keys": [
+          [
+            "dispositivo_id",
+            1
+          ],
+          [
+            "iat",
+            -1
+          ]
+        ],
+        "name": "dispositivo_id_iat"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. exp + 60 d.",
+        "name": "purgar_en"
+      }
+    ],
+    "revocaciones": [
+      {
+        "keys": [
+          [
+            "rev_epoch",
+            1
+          ]
+        ],
+        "name": "rev_epoch"
+      },
+      {
+        "keys": [
+          [
+            "tipo",
+            1
+          ],
+          [
+            "valor",
+            1
+          ],
+          [
+            "rev_epoch",
+            -1
+          ]
+        ],
+        "name": "tipo_valor_rev_epoch"
+      },
+      {
+        "keys": [
+          [
+            "levanta_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "levanta_id": {
+            "$exists": true
+          }
+        },
+        "nota": "Una revocación se levanta una sola vez",
+        "name": "levanta_id"
+      }
+    ],
+    "lista_revocacion": [
+      {
+        "keys": [
+          [
+            "rev_epoch",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "rev_epoch"
+      }
+    ],
+    "tickets": [
+      {
+        "keys": [
+          [
+            "ticket_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "ticket_id"
+      },
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "operacion_emitir_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "sujeto_tipo_sujeto_id_operacion_emitir_id"
+      },
+      {
+        "keys": [
+          [
+            "dispositivo_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "tipo": "video",
+          "estado": {
+            "$in": [
+              "emitido",
+              "activado"
+            ]
+          }
+        },
+        "nota": "Máximo un ticket de video activo por dispositivo (H-04)",
+        "name": "dispositivo_id"
+      },
+      {
+        "keys": [
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "proyecto_ref",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "tipo": "video",
+          "estado": {
+            "$in": [
+              "emitido",
+              "activado"
+            ]
+          }
+        },
+        "nota": "Un ticket vigente por proyecto (CA-1 A)",
+        "name": "sujeto_id_proyecto_ref"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "exp_activacion",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "estado": "emitido"
+        },
+        "nota": "Barrido de expiración sin activar",
+        "name": "estado_exp_activacion"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "cierre_hasta",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "estado": "activado"
+        },
+        "nota": "Barrido de expiración tras activar",
+        "name": "estado_cierre_hasta"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. purgar_en solo se escribe al pasar a estado terminal: terminal_en + 35 d. Ausente mientras emitido/activado.",
+        "name": "purgar_en"
+      }
+    ],
+    "ledger_uso": [
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "idem",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "sujeto_tipo_sujeto_id_idem"
+      },
+      {
+        "keys": [
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "instante",
+            -1
+          ]
+        ],
+        "name": "sujeto_id_instante"
+      },
+      {
+        "keys": [
+          [
+            "repone_asiento_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "repone_asiento_id": {
+            "$exists": true
+          }
+        },
+        "nota": "Reposición como máximo una vez por asiento",
+        "name": "repone_asiento_id"
+      },
+      {
+        "keys": [
+          [
+            "ticket_id",
+            1
+          ]
+        ],
+        "name": "ticket_id"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. 400 d desde instante.",
+        "name": "purgar_en"
+      }
+    ],
+    "cuotas_dia": [
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "dia_utc",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "sujeto_tipo_sujeto_id_dia_utc"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. 40 d.",
+        "name": "purgar_en"
+      }
+    ],
+    "suscripciones": [
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "estado_proveedor": {
+            "$in": [
+              "incomplete",
+              "trialing",
+              "active",
+              "past_due",
+              "unpaid",
+              "paused"
+            ]
+          }
+        },
+        "nota": "Una suscripción no terminal por cuenta, cualquiera sea el proveedor (H-01)",
+        "name": "cuenta_id"
+      },
+      {
+        "keys": [
+          [
+            "proveedor",
+            1
+          ],
+          [
+            "stripe_subscription_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "stripe_subscription_id": {
+            "$exists": true
+          }
+        },
+        "name": "proveedor_stripe_subscription_id"
+      },
+      {
+        "keys": [
+          [
+            "paypal_subscription_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "paypal_subscription_id": {
+            "$exists": true
+          }
+        },
+        "name": "paypal_subscription_id"
+      },
+      {
+        "keys": [
+          [
+            "estado_proveedor",
+            1
+          ],
+          [
+            "sincronizado_en",
+            1
+          ]
+        ],
+        "nota": "Reconciliación completa",
+        "name": "estado_proveedor_sincronizado_en"
+      },
+      {
+        "keys": [
+          [
+            "proximo_aviso.estado",
+            1
+          ],
+          [
+            "proximo_aviso.programado_para",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "proximo_aviso.estado": "programado"
+        },
+        "name": "proximo_aviso.estado_proximo_aviso.programado_para"
+      }
+    ],
+    "facturas": [
+      {
+        "keys": [
+          [
+            "proveedor",
+            1
+          ],
+          [
+            "factura_ref",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "proveedor_factura_ref"
+      },
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ],
+          [
+            "periodo_fin",
+            -1
+          ]
+        ],
+        "name": "cuenta_id_periodo_fin"
+      },
+      {
+        "keys": [
+          [
+            "suscripcion_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "suscripcion_id_estado"
+      },
+      {
+        "keys": [
+          [
+            "charge_ref",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "charge_ref": {
+            "$exists": true
+          }
+        },
+        "name": "charge_ref"
+      }
+    ],
+    "reembolsos": [
+      {
+        "keys": [
+          [
+            "idem",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "idem"
+      },
+      {
+        "keys": [
+          [
+            "refund_ref",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "refund_ref": {
+            "$exists": true
+          }
+        },
+        "name": "refund_ref"
+      },
+      {
+        "keys": [
+          [
+            "huella_tarjeta_hmac",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "ruta": "garantia_7d",
+          "estado": {
+            "$in": [
+              "solicitado",
+              "aprobado",
+              "pendiente_proveedor",
+              "exitoso"
+            ]
+          }
+        },
+        "nota": "Una garantía de 7 días por método de pago; no aplica a rutas legal/menor",
+        "name": "huella_tarjeta_hmac"
+      },
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ],
+          [
+            "creado_en",
+            -1
+          ]
+        ],
+        "name": "cuenta_id_creado_en"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "sincronizado_en",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "estado": {
+            "$in": [
+              "aprobado",
+              "pendiente_proveedor",
+              "fallido"
+            ]
+          }
+        },
+        "nota": "Reconciliación de reembolsos no terminales",
+        "name": "estado_sincronizado_en"
+      },
+      {
+        "keys": [
+          [
+            "retener_hasta",
+            1
+          ]
+        ],
+        "nota": "Barrido fiscal; no TTL",
+        "name": "retener_hasta"
+      }
+    ],
+    "disputas": [
+      {
+        "keys": [
+          [
+            "dispute_ref",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "dispute_ref"
+      },
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "cuenta_id_estado"
+      },
+      {
+        "keys": [
+          [
+            "charge_ref",
+            1
+          ]
+        ],
+        "name": "charge_ref"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "sincronizado_en",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "estado": {
+            "$in": [
+              "abierta",
+              "evidencia_enviada",
+              "advertencia"
+            ]
+          }
+        },
+        "nota": "Reconciliación de disputas abiertas",
+        "name": "estado_sincronizado_en"
+      }
+    ],
+    "eventos_webhook": [
+      {
+        "keys": [
+          [
+            "proveedor",
+            1
+          ],
+          [
+            "evento_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "proveedor_evento_id"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "siguiente_intento_en",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "estado": {
+            "$in": [
+              "pendiente",
+              "en_proceso"
+            ]
+          }
+        },
+        "nota": "Cola del trabajador; en_proceso con lease vencido se reclama",
+        "name": "estado_siguiente_intento_en"
+      },
+      {
+        "keys": [
+          [
+            "clave_economica",
+            1
+          ],
+          [
+            "recibido_en",
+            1
+          ]
+        ],
+        "name": "clave_economica_recibido_en"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ],
+          [
+            "recibido_en",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "estado": "fallido"
+        },
+        "nota": "Alerta y revisión",
+        "name": "estado_recibido_en"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. aplicado_en/descartado + 400 d. Nunca se escribe en pendiente/en_proceso/fallido.",
+        "name": "purgar_en"
+      }
+    ],
+    "derechos": [
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "cuenta_id"
+      }
+    ],
+    "intentos_pago": [
+      {
+        "keys": [
+          [
+            "intento_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "intento_id"
+      },
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "estado": {
+            "$in": [
+              "creado",
+              "en_navegador",
+              "pagado_pendiente_webhook"
+            ]
+          }
+        },
+        "nota": "Reserva de un solo intento pagable por cuenta antes de iniciar el pago",
+        "name": "cuenta_id"
+      },
+      {
+        "keys": [
+          [
+            "checkout_session_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "checkout_session_id": {
+            "$exists": true
+          }
+        },
+        "name": "checkout_session_id"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. cerrado_en + 24 h.",
+        "name": "purgar_en"
+      }
+    ],
+    "codigos_referido": [
+      {
+        "keys": [
+          [
+            "codigo",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "codigo"
+      },
+      {
+        "keys": [
+          [
+            "dueno_tipo",
+            1
+          ],
+          [
+            "dueno_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "activo": true
+        },
+        "nota": "Un código activo por dueño",
+        "name": "dueno_tipo_dueno_id"
+      }
+    ],
+    "canjes": [
+      {
+        "keys": [
+          [
+            "invitado_tipo",
+            1
+          ],
+          [
+            "invitado_id",
+            1
+          ],
+          [
+            "tipo",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "invitado_tipo_invitado_id_tipo"
+      },
+      {
+        "keys": [
+          [
+            "invitado_cuenta_id",
+            1
+          ],
+          [
+            "tipo",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "invitado_cuenta_id": {
+            "$exists": true
+          },
+          "estado": {
+            "$in": [
+              "registrado",
+              "elegible",
+              "contado",
+              "en_revision"
+            ]
+          }
+        },
+        "nota": "Heredado a la cuenta: no se puede volver a canjear el mismo tipo",
+        "name": "invitado_cuenta_id_tipo"
+      },
+      {
+        "keys": [
+          [
+            "idem",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "idem"
+      },
+      {
+        "keys": [
+          [
+            "dueno_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ],
+          [
+            "ciclo",
+            1
+          ]
+        ],
+        "name": "dueno_id_estado_ciclo"
+      },
+      {
+        "keys": [
+          [
+            "hash_senal",
+            1
+          ],
+          [
+            "dueno_id",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "hash_senal": {
+            "$exists": true
+          }
+        },
+        "name": "hash_senal_dueno_id"
+      },
+      {
+        "keys": [
+          [
+            "creado_en",
+            1
+          ]
+        ],
+        "name": "creado_en"
+      }
+    ],
+    "cupones": [
+      {
+        "keys": [
+          [
+            "dueno_id",
+            1
+          ],
+          [
+            "ciclo",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "dueno_id_ciclo"
+      },
+      {
+        "keys": [
+          [
+            "dueno_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "estado": "pendiente"
+        },
+        "nota": "Un cupón pendiente por dueño; evita 30+40 apilados",
+        "name": "dueno_id"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. cierre + 90 d.",
+        "name": "purgar_en"
+      }
+    ],
+    "recompensas": [
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "sujeto_tipo_sujeto_id_estado"
+      },
+      {
+        "keys": [
+          [
+            "origen_canje_id",
+            1
+          ],
+          [
+            "tipo",
+            1
+          ],
+          [
+            "sujeto_tipo",
+            1
+          ]
+        ],
+        "unique": true,
+        "nota": "Un premio por canje, tipo y sujeto",
+        "name": "origen_canje_id_tipo_sujeto_tipo"
+      },
+      {
+        "keys": [
+          [
+            "migrada_de_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "migrada_de_id": {
+            "$exists": true
+          }
+        },
+        "nota": "Cada recompensa migra una sola vez",
+        "name": "migrada_de_id"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. cierre + 90 d.",
+        "name": "purgar_en"
+      }
+    ],
+    "creditos": [
+      {
+        "keys": [
+          [
+            "cuenta_id",
+            1
+          ],
+          [
+            "ventana_inicio",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "cuenta_id_ventana_inicio"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. ventana_fin + 40 d.",
+        "name": "purgar_en"
+      }
+    ],
+    "aceptaciones": [
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "seq",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "sujeto_tipo_sujeto_id_seq"
+      },
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "documento_codigo",
+            1
+          ],
+          [
+            "creado_en",
+            -1
+          ]
+        ],
+        "name": "sujeto_tipo_sujeto_id_documento_codigo_creado_en"
+      },
+      {
+        "keys": [
+          [
+            "ctx.intento_id",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "ctx.intento_id": {
+            "$exists": true
+          }
+        },
+        "nota": "Liga la aceptación con el intento de Checkout (H-14)",
+        "name": "ctx.intento_id"
+      },
+      {
+        "keys": [
+          [
+            "ctx.clave_publica_hash",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "accion": "instalacion_eliminada"
+        },
+        "nota": "Lápida de instalación eliminada: permite pedir la constancia después (H-08)",
+        "name": "ctx.clave_publica_hash"
+      }
+    ],
+    "lista_registro": [
+      {
+        "keys": [
+          [
+            "correo",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "correo"
+      },
+      {
+        "keys": [
+          [
+            "cupo_n",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "cupo_n": {
+            "$exists": true
+          }
+        },
+        "nota": "Máximo 50 confirmados",
+        "name": "cupo_n"
+      },
+      {
+        "keys": [
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "estado"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. Pendiente: creado_en + 48 h (se borra purgar_en al confirmar). Confirmado/baja: +30 d tras apertura o baja.",
+        "name": "purgar_en"
+      }
+    ],
+    "lista_antifraude": [
+      {
+        "keys": [
+          [
+            "hmac_correo",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "hmac_correo": {
+            "$exists": true
+          }
+        },
+        "name": "hmac_correo"
+      },
+      {
+        "keys": [
+          [
+            "hmac_install_id",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "hmac_install_id": {
+            "$exists": true
+          }
+        },
+        "name": "hmac_install_id"
+      },
+      {
+        "keys": [
+          [
+            "hmac_huella_pago",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "hmac_huella_pago": {
+            "$exists": true
+          }
+        },
+        "name": "hmac_huella_pago"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. 24 meses.",
+        "name": "purgar_en"
+      }
+    ],
+    "bajas": [
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "estado",
+            1
+          ]
+        ],
+        "name": "sujeto_tipo_sujeto_id_estado"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. 24 meses tras la baja o al prosperar la apelación.",
+        "name": "purgar_en"
+      }
+    ],
+    "senales_tmp": [
+      {
+        "keys": [
+          [
+            "clave",
+            1
+          ]
+        ],
+        "unique": true,
+        "name": "clave"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. 24 h (login, altas) o 7 d (referidos, sal semanal).",
+        "name": "purgar_en"
+      }
+    ],
+    "integridad_obs": [
+      {
+        "keys": [
+          [
+            "sujeto_tipo",
+            1
+          ],
+          [
+            "sujeto_id",
+            1
+          ],
+          [
+            "observada_en",
+            -1
+          ]
+        ],
+        "name": "sujeto_tipo_sujeto_id_observada_en"
+      },
+      {
+        "keys": [
+          [
+            "purgar_en",
+            1
+          ]
+        ],
+        "expireAfterSeconds": 0,
+        "nota": "TTL de purga. observada_en + 90 d.",
+        "name": "purgar_en"
+      }
+    ]
+  }
+}

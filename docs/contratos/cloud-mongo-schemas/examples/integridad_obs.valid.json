@@ -1,0 +1,26 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000023"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "mascara_v": 1,
+      "mascara": 16,
+      "origen": "cliente",
+      "build_id": "1.0.0+abc123",
+      "observada_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2027-02-18T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2027-02-18T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

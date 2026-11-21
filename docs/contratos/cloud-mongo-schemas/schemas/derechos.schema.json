@@ -1,0 +1,162 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "cuenta_id",
+      "version",
+      "plan_efectivo",
+      "esfuerzo_max",
+      "premium_hasta_nominal",
+      "lease_hasta_max",
+      "fuentes",
+      "bloqueos",
+      "videos_extra",
+      "calculado_en",
+      "entrada_hash",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "version": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "plan_efectivo": {
+        "bsonType": "string",
+        "enum": [
+          "gratis",
+          "premium"
+        ]
+      },
+      "esfuerzo_max": {
+        "bsonType": "string",
+        "enum": [
+          "medium",
+          "high"
+        ]
+      },
+      "premium_hasta_nominal": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      },
+      "lease_hasta_max": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      },
+      "fuentes": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "object",
+          "required": [
+            "tipo",
+            "ref",
+            "desde",
+            "hasta",
+            "gracia_s",
+            "alcance",
+            "estado"
+          ],
+          "properties": {
+            "tipo": {
+              "bsonType": "string",
+              "enum": [
+                "suscripcion_pagada",
+                "dias_referido",
+                "pase_dia",
+                "ajuste_admin"
+              ]
+            },
+            "ref": {
+              "bsonType": "string",
+              "maxLength": 64
+            },
+            "desde": {
+              "bsonType": "date"
+            },
+            "hasta": {
+              "bsonType": "date"
+            },
+            "gracia_s": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0,
+              "maximum": 259200
+            },
+            "alcance": {
+              "bsonType": "array",
+              "items": {
+                "bsonType": "string",
+                "enum": [
+                  "online",
+                  "offline"
+                ]
+              },
+              "minItems": 1
+            },
+            "estado": {
+              "bsonType": "string",
+              "enum": [
+                "activa",
+                "suspendida",
+                "revocada",
+                "vencida"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "bloqueos": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "string",
+          "enum": [
+            "baja",
+            "suspension_pirateria",
+            "disputa_abierta",
+            "menor",
+            "cuenta_cerrada"
+          ]
+        }
+      },
+      "videos_extra": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "calculado_en": {
+        "bsonType": "date"
+      },
+      "entrada_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Instantánea de derechos = f(estado) (§5 del contrato). Versión monótona; nunca se edita a mano."
+  }
+}

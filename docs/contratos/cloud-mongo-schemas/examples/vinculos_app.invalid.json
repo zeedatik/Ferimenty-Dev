@@ -1,0 +1,120 @@
+[
+  {
+    "caso": "falta el campo requerido 'cuenta_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000003"
+      },
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "refresh_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "familia_id": "22222222222222222222222222222222",
+      "estado": "activo",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "rotado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "expira_idle_en": {
+        "$date": "2027-01-19T10:00:00Z"
+      },
+      "expira_abs_en": {
+        "$date": "2027-05-19T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000003"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "refresh_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "familia_id": "22222222222222222222222222222222",
+      "estado": "activo",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "rotado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "expira_idle_en": {
+        "$date": "2027-01-19T10:00:00Z"
+      },
+      "expira_abs_en": {
+        "$date": "2027-05-19T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'estado'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000003"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "refresh_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "familia_id": "22222222222222222222222222222222",
+      "estado": "valor_fuera_de_enum",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "rotado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "expira_idle_en": {
+        "$date": "2027-01-19T10:00:00Z"
+      },
+      "expira_abs_en": {
+        "$date": "2027-05-19T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'install_id'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000003"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "install_id": "!!",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "refresh_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "familia_id": "22222222222222222222222222222222",
+      "estado": "activo",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "rotado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "ultimo_uso_dia": "2026-11-20",
+      "expira_idle_en": {
+        "$date": "2027-01-19T10:00:00Z"
+      },
+      "expira_abs_en": {
+        "$date": "2027-05-19T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

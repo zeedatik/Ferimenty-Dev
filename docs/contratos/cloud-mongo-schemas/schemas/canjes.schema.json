@@ -1,0 +1,124 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "invitado_tipo",
+      "invitado_id",
+      "codigo",
+      "dueno_tipo",
+      "dueno_id",
+      "tipo",
+      "estado",
+      "idem",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "invitado_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "invitado_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "codigo": {
+        "bsonType": "string",
+        "maxLength": 16
+      },
+      "dueno_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "dueno_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "P",
+          "F"
+        ]
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "registrado",
+          "elegible",
+          "contado",
+          "rechazado",
+          "en_revision"
+        ]
+      },
+      "idem": {
+        "bsonType": "string",
+        "maxLength": 96
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "invitado_cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "motivo_no_cuenta": {
+        "bsonType": "string",
+        "enum": [
+          "hash_compartido",
+          "mismo_dispositivo",
+          "mismo_pago",
+          "topes",
+          "sin_video_completado"
+        ]
+      },
+      "elegible_en": {
+        "bsonType": "date"
+      },
+      "ticket_prueba_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "hash_senal": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "recompensa_invitado_id": {
+        "bsonType": "objectId"
+      },
+      "ciclo": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      },
+      "fusion": {
+        "bsonType": "string",
+        "enum": [
+          "ninguna",
+          "heredado_a_cuenta",
+          "conflicto_cuenta_ya_tiene"
+        ]
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Canje de código. Dos llaves únicas protegen contra duplicar canjes tras vincular (H-07)."
+  }
+}

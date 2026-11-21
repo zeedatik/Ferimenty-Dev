@@ -1,0 +1,22 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000020"
+      },
+      "hmac_correo": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "motivo_codigo": "licencia_compartida",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "purgar_en": {
+        "$date": "2028-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

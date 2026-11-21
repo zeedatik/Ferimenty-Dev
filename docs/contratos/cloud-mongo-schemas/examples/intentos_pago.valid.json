@@ -1,0 +1,30 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000012"
+      },
+      "intento_id": "55555555555555555555555555555555",
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "canal": "app",
+      "proveedor": "stripe",
+      "plan": "mensual",
+      "moneda": "USD",
+      "oferta_id": "premium-mensual-usd-v1",
+      "importe_visible_minor": 199,
+      "estado": "creado",
+      "idem_checkout": "intento:55555555555555555555555555555555",
+      "discrepancia_importe": false,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:30:00Z"
+      },
+      "v": 1
+    }
+  }
+]

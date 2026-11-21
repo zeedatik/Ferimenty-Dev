@@ -1,0 +1,27 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "seq": 1,
+      "documento_codigo": "mayoria_edad",
+      "version": "2026-11-17.1",
+      "idioma": "es",
+      "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "modo": "aceptacion",
+      "accion": "instalacion",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "canal": "app_local",
+      "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "ctx": null,
+      "v": 1
+    }
+  }
+]

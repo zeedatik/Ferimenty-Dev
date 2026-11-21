@@ -1,0 +1,86 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "rev_epoch",
+      "accion",
+      "tipo",
+      "valor",
+      "motivo",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "rev_epoch": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      },
+      "accion": {
+        "bsonType": "string",
+        "enum": [
+          "revocar",
+          "levantar"
+        ]
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "jti",
+          "did",
+          "kid",
+          "build",
+          "vinculo"
+        ]
+      },
+      "valor": {
+        "bsonType": "string",
+        "maxLength": 128
+      },
+      "motivo": {
+        "bsonType": "string",
+        "enum": [
+          "reembolso",
+          "disputa",
+          "baja_pirateria",
+          "menor",
+          "cierre_cuenta",
+          "cambio_credenciales",
+          "cierre_sesion",
+          "rotacion_llave",
+          "build_bloqueado",
+          "apelacion_prospera",
+          "disputa_ganada",
+          "manual"
+        ]
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "origen_evento_id": {
+        "bsonType": "objectId"
+      },
+      "levanta_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Entradas append-only de revocación. `levantar` anula una revocación previa sin borrarla (H-02)."
+  }
+}

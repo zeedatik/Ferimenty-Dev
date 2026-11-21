@@ -1,0 +1,21 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000022"
+      },
+      "clave": "login_ip:2026-11-20:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "tipo": "login_ip",
+      "contador": 3,
+      "ventana_inicio": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "sal_id": "s-2026-11-20",
+      "purgar_en": {
+        "$date": "2026-11-21T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

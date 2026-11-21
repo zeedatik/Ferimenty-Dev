@@ -1,0 +1,153 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "jti",
+      "sujeto_tipo",
+      "sujeto_id",
+      "dispositivo_id",
+      "kid",
+      "tipo",
+      "alcance",
+      "iat",
+      "exp",
+      "fuente_hasta",
+      "gracia_s",
+      "bundle_min",
+      "bundle_max",
+      "rev_epoch",
+      "derechos_version",
+      "estado",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "jti": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "dispositivo_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "kid": {
+        "bsonType": "string",
+        "maxLength": 32
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "corto",
+          "lease"
+        ]
+      },
+      "alcance": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "string",
+          "enum": [
+            "p1_online",
+            "generar_offline",
+            "premium_ui"
+          ]
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "iat": {
+        "bsonType": "date"
+      },
+      "exp": {
+        "bsonType": "date"
+      },
+      "fuente_hasta": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      },
+      "gracia_s": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 259200
+      },
+      "bundle_min": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "bundle_max": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "rev_epoch": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "derechos_version": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "vigente",
+          "revocada",
+          "reemplazada",
+          "expirada"
+        ]
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "llave_lease_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "revocada_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Registro de FRL1 emitidas (formato de bytes: crate de C1b). Claims contractuales de H-05."
+  }
+}

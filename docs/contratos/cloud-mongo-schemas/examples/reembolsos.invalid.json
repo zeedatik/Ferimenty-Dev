@@ -1,0 +1,118 @@
+[
+  {
+    "caso": "falta el campo requerido 'ruta'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000e"
+      },
+      "base": "oferta_voluntaria",
+      "estado": "solicitado",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "penalizacion_pct": 0,
+      "extingue_derecho": true,
+      "motivo_codigo": "no_me_gusto",
+      "decidido_por": "automatico",
+      "idem": "reembolso:in_Abc123:garantia_7d",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "factura_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "charge_ref": "ch_Abc123",
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000e"
+      },
+      "ruta": "garantia_7d",
+      "base": "oferta_voluntaria",
+      "estado": "solicitado",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "penalizacion_pct": 0,
+      "extingue_derecho": true,
+      "motivo_codigo": "no_me_gusto",
+      "decidido_por": "automatico",
+      "idem": "reembolso:in_Abc123:garantia_7d",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "factura_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "charge_ref": "ch_Abc123",
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'ruta'",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000e"
+      },
+      "ruta": "valor_fuera_de_enum",
+      "base": "oferta_voluntaria",
+      "estado": "solicitado",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "penalizacion_pct": 0,
+      "extingue_derecho": true,
+      "motivo_codigo": "no_me_gusto",
+      "decidido_por": "automatico",
+      "idem": "reembolso:in_Abc123:garantia_7d",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "factura_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "charge_ref": "ch_Abc123",
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'monto_minor' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000e"
+      },
+      "ruta": "garantia_7d",
+      "base": "oferta_voluntaria",
+      "estado": "solicitado",
+      "monto_minor": "texto",
+      "moneda": "USD",
+      "penalizacion_pct": 0,
+      "extingue_derecho": true,
+      "motivo_codigo": "no_me_gusto",
+      "decidido_por": "automatico",
+      "idem": "reembolso:in_Abc123:garantia_7d",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "factura_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "charge_ref": "ch_Abc123",
+      "v": 1
+    }
+  }
+]

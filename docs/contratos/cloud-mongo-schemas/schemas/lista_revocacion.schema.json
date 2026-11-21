@@ -1,0 +1,72 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "rev_epoch",
+      "publicado_en",
+      "kid",
+      "entradas_n",
+      "entradas_hash",
+      "firma",
+      "min_version",
+      "blocked_builds",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "rev_epoch": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      },
+      "publicado_en": {
+        "bsonType": "date"
+      },
+      "kid": {
+        "bsonType": "string",
+        "maxLength": 32
+      },
+      "entradas_n": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "entradas_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "firma": {
+        "bsonType": "string",
+        "minLength": 64,
+        "maxLength": 200
+      },
+      "min_version": {
+        "bsonType": "string",
+        "maxLength": 32
+      },
+      "blocked_builds": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "string",
+          "maxLength": 64
+        }
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Instantánea firmada de la lista que descarga el cliente (LIC-13). La firma cubre entradas_hash."
+  }
+}

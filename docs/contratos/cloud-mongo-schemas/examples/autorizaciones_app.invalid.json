@@ -1,0 +1,191 @@
+[
+  {
+    "caso": "falta el campo requerido 'req_id_hash'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "S256",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": 51234,
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "req_id_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "S256",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": 51234,
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'code_challenge_method'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "req_id_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "valor_fuera_de_enum",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": 51234,
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'puerto_loopback' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "req_id_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "S256",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": "texto",
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'req_id_hash'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "req_id_hash": "!!",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "S256",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": 51234,
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "PKCE plain no permitido",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "req_id_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "plain",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": 51234,
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "puerto fuera de rango efímero",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "req_id_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "install_id": "0123456789abcdef0123456789abcdef",
+      "clave_publica_hash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_challenge_method": "S256",
+      "state_hash": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "puerto_loopback": 80,
+      "estado": "pendiente",
+      "intentos_canje": 0,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "purgar_en": {
+        "$date": "2026-11-20T10:10:00Z"
+      },
+      "v": 1
+    }
+  }
+]

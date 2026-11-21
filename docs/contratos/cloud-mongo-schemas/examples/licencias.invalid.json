@@ -1,0 +1,192 @@
+[
+  {
+    "caso": "falta el campo requerido 'jti'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000006"
+      },
+      "sujeto_tipo": "cuenta",
+      "sujeto_id": "000000000000000000000001",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "kid": "k-2026-11",
+      "tipo": "lease",
+      "alcance": [
+        "p1_online",
+        "generar_offline",
+        "premium_ui"
+      ],
+      "iat": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "fuente_hasta": {
+        "$date": "2026-12-17T10:00:00Z"
+      },
+      "gracia_s": 259200,
+      "bundle_min": 3,
+      "bundle_max": 4,
+      "rev_epoch": 7,
+      "derechos_version": 12,
+      "estado": "vigente",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000006"
+      },
+      "jti": "33333333333333333333333333333333",
+      "sujeto_tipo": "cuenta",
+      "sujeto_id": "000000000000000000000001",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "kid": "k-2026-11",
+      "tipo": "lease",
+      "alcance": [
+        "p1_online",
+        "generar_offline",
+        "premium_ui"
+      ],
+      "iat": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "fuente_hasta": {
+        "$date": "2026-12-17T10:00:00Z"
+      },
+      "gracia_s": 259200,
+      "bundle_min": 3,
+      "bundle_max": 4,
+      "rev_epoch": 7,
+      "derechos_version": 12,
+      "estado": "vigente",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "enum inválido en 'sujeto_tipo'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000006"
+      },
+      "jti": "33333333333333333333333333333333",
+      "sujeto_tipo": "valor_fuera_de_enum",
+      "sujeto_id": "000000000000000000000001",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "kid": "k-2026-11",
+      "tipo": "lease",
+      "alcance": [
+        "p1_online",
+        "generar_offline",
+        "premium_ui"
+      ],
+      "iat": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "fuente_hasta": {
+        "$date": "2026-12-17T10:00:00Z"
+      },
+      "gracia_s": 259200,
+      "bundle_min": 3,
+      "bundle_max": 4,
+      "rev_epoch": 7,
+      "derechos_version": 12,
+      "estado": "vigente",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'gracia_s' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000006"
+      },
+      "jti": "33333333333333333333333333333333",
+      "sujeto_tipo": "cuenta",
+      "sujeto_id": "000000000000000000000001",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "kid": "k-2026-11",
+      "tipo": "lease",
+      "alcance": [
+        "p1_online",
+        "generar_offline",
+        "premium_ui"
+      ],
+      "iat": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "fuente_hasta": {
+        "$date": "2026-12-17T10:00:00Z"
+      },
+      "gracia_s": "texto",
+      "bundle_min": 3,
+      "bundle_max": 4,
+      "rev_epoch": 7,
+      "derechos_version": 12,
+      "estado": "vigente",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'jti'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000006"
+      },
+      "jti": "!!",
+      "sujeto_tipo": "cuenta",
+      "sujeto_id": "000000000000000000000001",
+      "dispositivo_id": "11111111111111111111111111111111",
+      "kid": "k-2026-11",
+      "tipo": "lease",
+      "alcance": [
+        "p1_online",
+        "generar_offline",
+        "premium_ui"
+      ],
+      "iat": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "exp": {
+        "$date": "2026-12-20T10:00:00Z"
+      },
+      "fuente_hasta": {
+        "$date": "2026-12-17T10:00:00Z"
+      },
+      "gracia_s": 259200,
+      "bundle_min": 3,
+      "bundle_max": 4,
+      "rev_epoch": 7,
+      "derechos_version": 12,
+      "estado": "vigente",
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

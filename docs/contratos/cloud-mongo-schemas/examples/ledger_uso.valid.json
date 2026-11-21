@@ -1,0 +1,30 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "sujeto_tipo": "instalacion",
+      "sujeto_id": "0123456789abcdef0123456789abcdef",
+      "idem": "emitir:6f1c2d3e-0000-4000-8000-000000000001",
+      "tipo": "ticket_emitido",
+      "instante": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "dia_utc": "2026-11-20",
+      "delta": 1,
+      "ticket_id": "44444444444444444444444444444444",
+      "fuente": {
+        "tipo": "cuota_dia",
+        "ref": "cuotas_dia",
+        "periodo": "2026-11-20",
+        "cantidad_original": 1
+      },
+      "purgar_en": {
+        "$date": "2027-12-25T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]

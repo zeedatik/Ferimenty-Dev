@@ -1,0 +1,87 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "correo",
+      "estado",
+      "token_confirmacion_hash",
+      "consentimiento",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "correo": {
+        "bsonType": "string",
+        "maxLength": 254,
+        "pattern": "^[^@\\s]+@[^@\\s]+$"
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente",
+          "confirmado",
+          "baja"
+        ]
+      },
+      "token_confirmacion_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "consentimiento": {
+        "bsonType": "object",
+        "required": [
+          "texto_version",
+          "sha256",
+          "en"
+        ],
+        "properties": {
+          "texto_version": {
+            "bsonType": "string",
+            "maxLength": 32
+          },
+          "sha256": {
+            "bsonType": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "en": {
+            "bsonType": "date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "confirmado_en": {
+        "bsonType": "date"
+      },
+      "cupo_n": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1,
+        "maximum": 50
+      },
+      "baja_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Lista de registro anticipado W0. Cupo duro de 50 por índice único en `cupo_n` (H-17/DD-6)."
+  }
+}

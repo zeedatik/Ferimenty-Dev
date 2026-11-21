@@ -1,0 +1,142 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "cuenta_id",
+      "suscripcion_id",
+      "proveedor",
+      "factura_ref",
+      "estado",
+      "razon",
+      "periodo_inicio",
+      "periodo_fin",
+      "total_minor",
+      "monto_pagado_minor",
+      "impuesto_minor",
+      "descuento_minor",
+      "moneda",
+      "es_primer_cobro",
+      "sincronizado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "suscripcion_id": {
+        "bsonType": "objectId"
+      },
+      "proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "stripe",
+          "paypal"
+        ]
+      },
+      "factura_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "borrador",
+          "abierta",
+          "pagada",
+          "anulada",
+          "incobrable"
+        ]
+      },
+      "razon": {
+        "bsonType": "string",
+        "enum": [
+          "suscripcion_creacion",
+          "ciclo",
+          "actualizacion",
+          "manual"
+        ]
+      },
+      "periodo_inicio": {
+        "bsonType": "date"
+      },
+      "periodo_fin": {
+        "bsonType": "date"
+      },
+      "total_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "monto_pagado_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "impuesto_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "descuento_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "moneda": {
+        "bsonType": "string",
+        "enum": [
+          "USD",
+          "MXN"
+        ]
+      },
+      "es_primer_cobro": {
+        "bsonType": "bool"
+      },
+      "sincronizado_en": {
+        "bsonType": "date"
+      },
+      "charge_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "pagada_en": {
+        "bsonType": "date"
+      },
+      "cupon_id": {
+        "bsonType": "objectId"
+      },
+      "reembolsado_acum_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "intento_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Factura/cargo por periodo: base de los derechos pagados (H-02). Una fila por factura del proveedor."
+  }
+}

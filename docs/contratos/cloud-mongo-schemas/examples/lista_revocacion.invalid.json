@@ -1,0 +1,86 @@
+[
+  {
+    "caso": "falta el campo requerido 'rev_epoch'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000008"
+      },
+      "publicado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "kid": "k-2026-11",
+      "entradas_n": 3,
+      "entradas_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "firma": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "min_version": "1.0.0",
+      "blocked_builds": [
+        "0.9.0+bad"
+      ],
+      "v": 1
+    }
+  },
+  {
+    "caso": "campo no declarado (additionalProperties=false)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000008"
+      },
+      "rev_epoch": 8,
+      "publicado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "kid": "k-2026-11",
+      "entradas_n": 3,
+      "entradas_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "firma": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "min_version": "1.0.0",
+      "blocked_builds": [
+        "0.9.0+bad"
+      ],
+      "v": 1,
+      "campo_no_declarado": 1
+    }
+  },
+  {
+    "caso": "tipo incorrecto en 'rev_epoch' (string en vez de entero)",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000008"
+      },
+      "rev_epoch": "texto",
+      "publicado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "kid": "k-2026-11",
+      "entradas_n": 3,
+      "entradas_hash": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "firma": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "min_version": "1.0.0",
+      "blocked_builds": [
+        "0.9.0+bad"
+      ],
+      "v": 1
+    }
+  },
+  {
+    "caso": "patrón inválido en 'entradas_hash'",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000008"
+      },
+      "rev_epoch": 8,
+      "publicado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "kid": "k-2026-11",
+      "entradas_n": 3,
+      "entradas_hash": "!!",
+      "firma": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "min_version": "1.0.0",
+      "blocked_builds": [
+        "0.9.0+bad"
+      ],
+      "v": 1
+    }
+  }
+]

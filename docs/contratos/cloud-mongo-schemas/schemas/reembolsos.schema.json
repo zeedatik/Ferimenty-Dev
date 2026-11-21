@@ -1,0 +1,159 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "ruta",
+      "base",
+      "estado",
+      "monto_minor",
+      "moneda",
+      "penalizacion_pct",
+      "extingue_derecho",
+      "motivo_codigo",
+      "decidido_por",
+      "idem",
+      "creado_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "ruta": {
+        "bsonType": "string",
+        "enum": [
+          "garantia_7d",
+          "discrecional_anual",
+          "renovacion_olvidada_anual",
+          "legal",
+          "falla",
+          "menor",
+          "cierre_cuenta"
+        ]
+      },
+      "base": {
+        "bsonType": "string",
+        "enum": [
+          "oferta_voluntaria",
+          "legal"
+        ]
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "solicitado",
+          "aprobado",
+          "pendiente_proveedor",
+          "exitoso",
+          "fallido",
+          "cancelado",
+          "rechazado"
+        ]
+      },
+      "monto_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "moneda": {
+        "bsonType": "string",
+        "enum": [
+          "USD",
+          "MXN"
+        ]
+      },
+      "penalizacion_pct": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 100
+      },
+      "extingue_derecho": {
+        "bsonType": "bool"
+      },
+      "motivo_codigo": {
+        "bsonType": "string",
+        "maxLength": 40
+      },
+      "decidido_por": {
+        "bsonType": "string",
+        "enum": [
+          "automatico",
+          "persona"
+        ]
+      },
+      "idem": {
+        "bsonType": "string",
+        "maxLength": 96
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "cuenta_id": {
+        "bsonType": [
+          "objectId",
+          "null"
+        ]
+      },
+      "factura_id": {
+        "bsonType": "objectId"
+      },
+      "charge_ref": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "refund_ref": {
+        "bsonType": "string",
+        "pattern": "^re_[A-Za-z0-9]+$"
+      },
+      "comision_retenida_minor": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "aprobado_en": {
+        "bsonType": "date"
+      },
+      "derecho_termina_en": {
+        "bsonType": "date"
+      },
+      "resuelto_en": {
+        "bsonType": "date"
+      },
+      "pais_facturacion": {
+        "bsonType": "string",
+        "pattern": "^[A-Z]{2}$"
+      },
+      "huella_tarjeta_hmac": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "install_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "retener_hasta": {
+        "bsonType": "date"
+      },
+      "sincronizado_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Reembolso por cargo (H-02/H-15). `extingue_derecho` lo fija la ruta, no el importe."
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "device_code_hash",
+      "user_code_hash",
+      "install_id",
+      "clave_publica_hash",
+      "estado",
+      "intentos",
+      "intervalo_s",
+      "creado_en",
+      "expira_en",
+      "purgar_en",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "device_code_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "user_code_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "install_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "clave_publica_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "pendiente",
+          "aprobada",
+          "canjeada",
+          "expirada",
+          "rechazada",
+          "invalidada"
+        ]
+      },
+      "intentos": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0,
+        "maximum": 5
+      },
+      "intervalo_s": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 5,
+        "maximum": 60
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "expira_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "cuenta_id": {
+        "bsonType": "objectId"
+      },
+      "ultima_consulta_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Respaldo RFC 8628 (§7.6)."
+  }
+}

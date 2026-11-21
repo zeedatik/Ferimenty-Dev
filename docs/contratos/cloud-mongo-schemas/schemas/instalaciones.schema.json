@@ -1,0 +1,142 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "install_id",
+      "clave_publica_hash",
+      "clave_cifrado_hash",
+      "estado",
+      "creado_en",
+      "ultimo_uso_dia",
+      "build_id",
+      "aceptacion_id",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "install_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "clave_publica_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "clave_cifrado_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "activa",
+          "revocada",
+          "eliminada"
+        ]
+      },
+      "creado_en": {
+        "bsonType": "date"
+      },
+      "ultimo_uso_dia": {
+        "bsonType": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "build_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "aceptacion_id": {
+        "bsonType": "objectId"
+      },
+      "integridad_ultima": {
+        "bsonType": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "mascara_v",
+          "mascara",
+          "observada_en",
+          "expira_en",
+          "origen"
+        ],
+        "properties": {
+          "mascara_v": {
+            "bsonType": [
+              "int",
+              "long"
+            ],
+            "enum": [
+              1
+            ]
+          },
+          "mascara": {
+            "bsonType": [
+              "int",
+              "long"
+            ],
+            "minimum": 0,
+            "maximum": 63
+          },
+          "observada_en": {
+            "bsonType": "date"
+          },
+          "expira_en": {
+            "bsonType": "date"
+          },
+          "origen": {
+            "bsonType": "string",
+            "enum": [
+              "cliente",
+              "servidor"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "cuenta_id": {
+        "bsonType": [
+          "objectId",
+          "null"
+        ]
+      },
+      "migracion": {
+        "bsonType": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "cuenta_id",
+          "en"
+        ],
+        "properties": {
+          "cuenta_id": {
+            "bsonType": "objectId"
+          },
+          "en": {
+            "bsonType": "date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "eliminada_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Derecho anónimo por instalación (DD-1). `integridad_ultima` solo vale mientras no haya pasado `expira_en` (H-06)."
+  }
+}

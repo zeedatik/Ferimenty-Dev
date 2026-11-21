@@ -1,0 +1,214 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "ticket_id",
+      "sujeto_tipo",
+      "sujeto_id",
+      "dispositivo_id",
+      "tipo",
+      "proyecto_ref",
+      "esfuerzo",
+      "modo",
+      "build_id",
+      "estado",
+      "operacion_emitir_id",
+      "emitido_en",
+      "exp_activacion",
+      "ledger_asiento_id",
+      "fuente",
+      "derecho_version",
+      "v"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "ticket_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "sujeto_tipo": {
+        "bsonType": "string",
+        "enum": [
+          "instalacion",
+          "cuenta"
+        ]
+      },
+      "sujeto_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "dispositivo_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "tipo": {
+        "bsonType": "string",
+        "enum": [
+          "video",
+          "regen"
+        ]
+      },
+      "proyecto_ref": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "esfuerzo": {
+        "bsonType": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "modo": {
+        "bsonType": "string",
+        "enum": [
+          "local",
+          "mcp",
+          "web"
+        ]
+      },
+      "build_id": {
+        "bsonType": "string",
+        "maxLength": 64
+      },
+      "estado": {
+        "bsonType": "string",
+        "enum": [
+          "emitido",
+          "activado",
+          "completado",
+          "anulado",
+          "expirado_sin_activar",
+          "expirado_activado"
+        ]
+      },
+      "operacion_emitir_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f-]{36}$"
+      },
+      "emitido_en": {
+        "bsonType": "date"
+      },
+      "exp_activacion": {
+        "bsonType": "date"
+      },
+      "ledger_asiento_id": {
+        "bsonType": "objectId"
+      },
+      "fuente": {
+        "bsonType": "object",
+        "required": [
+          "tipo",
+          "ref",
+          "periodo",
+          "cantidad_original"
+        ],
+        "properties": {
+          "tipo": {
+            "bsonType": "string",
+            "enum": [
+              "cuota_dia",
+              "bono",
+              "creditos",
+              "premium_sin_cuota"
+            ]
+          },
+          "ref": {
+            "bsonType": "string",
+            "maxLength": 64
+          },
+          "periodo": {
+            "bsonType": "string",
+            "maxLength": 40
+          },
+          "cantidad_original": {
+            "bsonType": [
+              "int",
+              "long"
+            ],
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "derecho_version": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 0
+      },
+      "padre_ticket_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "operacion_activar_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f-]{36}$"
+      },
+      "operacion_cerrar_id": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f-]{36}$"
+      },
+      "accion_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "aprobacion_hash": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "activado_en": {
+        "bsonType": "date"
+      },
+      "cierre_hasta": {
+        "bsonType": "date"
+      },
+      "completado_en": {
+        "bsonType": "date"
+      },
+      "llave_entregada_en": {
+        "bsonType": "date"
+      },
+      "respuesta_activacion_sellada": {
+        "bsonType": "string",
+        "maxLength": 4096
+      },
+      "huella_ensamblado": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "motivo_anulacion": {
+        "bsonType": "string",
+        "enum": [
+          "fallo_sistema_verificado",
+          "instalacion_eliminada",
+          "cuenta_revocada",
+          "admin"
+        ]
+      },
+      "reposicion_asiento_id": {
+        "bsonType": "objectId"
+      },
+      "terminal_en": {
+        "bsonType": "date"
+      },
+      "purgar_en": {
+        "bsonType": "date"
+      },
+      "v": {
+        "bsonType": [
+          "int",
+          "long"
+        ],
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Autorización de un video/regeneración (FTK1). Terminal único y purga solo tras resolver (H-03/H-04)."
+  }
+}

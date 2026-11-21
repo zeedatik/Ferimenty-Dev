@@ -1,0 +1,39 @@
+[
+  {
+    "caso": "ejemplo válido canónico",
+    "doc": {
+      "_id": {
+        "$oid": "000000000000000000000021"
+      },
+      "sujeto_tipo": "cuenta",
+      "sujeto_id": "000000000000000000000001",
+      "nivel": 1,
+      "estado": "aviso",
+      "conductas": [
+        "b"
+      ],
+      "senales": [
+        {
+          "codigo": "dispositivos_por_licencia",
+          "clase": "uso",
+          "origen": "servidor"
+        },
+        {
+          "codigo": "tickets_sin_completar",
+          "clase": "uso",
+          "origen": "servidor"
+        }
+      ],
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "aviso_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "corregir_hasta": {
+        "$date": "2026-11-27T10:00:00Z"
+      },
+      "v": 1
+    }
+  }
+]
