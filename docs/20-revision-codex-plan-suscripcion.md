@@ -146,6 +146,8 @@ Fecha de revisión: 2026-11-20. Alcance X5 de [18 §Instrucciones para Codex](18
 
 ## Resoluciones y decisiones vigentes
 
+**[C1, contrato provisional]** Cada hallazgo tiene su resolución, endpoint, colección y casos de aceptación en [`contratos/CLOUD-C1.md`](contratos/CLOUD-C1.md) §6 (H-01..H-19). **H-12 queda superado por DD-14** (sin firma de código; ver CLOUD-C1 H-12). H-21 sin cambios: la línea base sigue válida y el crate `ferimenty-licensing` (C1b) ya existe en el repositorio.
+
 | Referencia | Tratamiento en la revisión |
 | --- | --- |
 | CA-1 | Abierta. Propuesta provisional A, ticket antes de cargar P1. H-03 y H-04. |

@@ -719,6 +719,8 @@ Soporta el canal `/reportar` y el procedimiento de la Política de Contenido y M
 
 ### 3.20 `documentos_legales` (catálogo versionado e inmutable)
 
+**[C1, contrato provisional]** `obligatorio_en`: `ejecucion_inmediata` es condicional (solo donde la ley lo permita) y `mayoria_edad` es un documento propio de `instalacion`. Esquema vigente: `docs/contratos/cloud-mongo-schemas/`.
+
 Una fila por **documento + versión + idioma**. Es la fuente del texto que se muestra y de su hash: el front muestra exactamente el `texto_md` que sirve la API y envía de vuelta el `sha256` que recibió; el servidor solo acepta la **versión vigente exacta** (§3.21). Una versión publicada **no se edita nunca**: un cambio crea una versión nueva (el usuario de Mongo de la app tiene `insert` y `find`, y `update` solo sobre `estado`, `retirado_en` y `reemplazada_por`).
 
 | Campo | Tipo | Notas |
@@ -746,6 +748,8 @@ Una fila por **documento + versión + idioma**. Es la fuente del texto que se mu
 **Retención**: **indefinida** (hay que poder mostrar, años después, el texto exacto que alguien aceptó); son pocos y de ~50 KB. Se respaldan con el resto. Ningún dato personal.
 
 ### 3.21 `aceptaciones` (evidencia append-only)
+
+**[C1, contrato provisional]** `sujeto_tipo`: `usuario` → `cuenta` (y `cuenta_id` en lugar de `usuario_id` en ejemplos); acciones nuevas `pago_confirmado`, `aviso_renovacion_enviado|rebotado|visto`, `instalacion_eliminada`, `cuenta_cerrada`; `ctx.intento_id`; índices parciales de intento y de lápida. Detalle en `docs/contratos/cloud-mongo-schemas/schemas/aceptaciones.schema.json`.
 
 Una fila por **documento presentado** en cada acción. **Nunca se actualiza ni se borra desde la aplicación.** Responde: ¿qué texto exacto (versión + hash) vio este sujeto, cuándo (UTC), en qué idioma y por qué acción? El **sujeto** es un usuario (cuenta Premium) o una **instalación anónima** del plan gratis (`install_id`, doc 18 §7.5); la colección de instalaciones vive en la base de Ferimenty Cloud (18 §5.1).
 
@@ -1208,6 +1212,8 @@ El admin puede suspender (`estado = suspendido`; sesiones revocadas) o iniciar e
 
 ## 10. Minimización de datos
 
+**[C1, contrato provisional]** «No se persiste IP» se matiza por DD-5: solo un HMAC con sal rotativa (24 h; 7 d en referidos) en `senales_tmp`, nunca la IP.
+
 | Qué | Decisión |
 |---|---|
 | Datos personales | Solo `correo` y `usuario` (+ `correo_normalizado`/`usuario_normalizado`, derivados). Todo lo demás son datos internos. |
@@ -1227,6 +1233,8 @@ El admin puede suspender (`estado = suspendido`; sesiones revocadas) o iniciar e
 | Prohibido | Campos nuevos con datos personales exigen revisión: el validador `additionalProperties: false` en `usuarios` lo obliga a pasar por migración. |
 
 ## 11. Backups y restauración
+
+**[C1, contrato provisional]** Journal externo **append-only** (almacenamiento con bloqueo de objetos y credenciales de solo añadir) donde se espeja cada revocación, lápida de `aceptaciones`, reembolso `exitoso` y evento aplicado. Restauración (H-11): entorno aislado → reaplicar el journal posterior a `backup_ts` → arrancar en `modo_restauracion` (sin tickets ni leases) → reconciliación completa → publicar `rev_epoch = max + 1` → reabrir. RPO 24 h y RTO 2 h son propuestas de doc 20. Las copias de `integridad_obs` rotan en ≤ 35 días o excluyen esos campos (PD-9, pendiente).
 
 - **Qué**: `mongodump --oplog --gzip` del replica set de un nodo (instantánea consistente) cada noche (02:00 UTC), más **antes** de cada migración. Tamaño esperado < 1 GB [E] (el contenido pesado es disco, no BD).
 - **Archivos**: solo `voces/` (muestras y derivados) y, opcional, vídeos finales vigentes. No se respaldan PNG, clips ni audios intermedios: se regeneran desde la spec y el guion (coste de cómputo aceptado; ver riesgos §14).

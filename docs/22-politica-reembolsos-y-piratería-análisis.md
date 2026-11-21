@@ -136,6 +136,8 @@ Con volúmenes pequeños, **cinco disputas en un mes ya alcanzan el umbral "no c
 
 ## 7. Baja por piratería: diseño y ejecución
 
+**[C1, contrato provisional]** Rutas de reembolso (H-15): `garantia_7d`, `discrecional_anual`, `renovacion_olvidada_anual` (**deshabilitada por defecto, PD-12 pendiente del dueño**), `legal`, `falla`, `menor`, `cierre_cuenta`; el reembolso se ancla en la factura o el cargo, no en el correo. La ejecución técnica de una baja revoca por `jti`/`did`/`kid` en FRV1 y sube `rev_epoch`.
+
 ### 7.1 Conductas
 Manipular o parchear el binario o la licencia; compartir, revender o alquilar licencias o cuentas; forjar tickets o códigos; abusar de referidos con cuentas falsas; extraer o redistribuir activos protegidos; evadir las cuotas del plan gratis o de los créditos de la web por MCP o automatización (el premium local no tiene cuotas, DD-12); fraude de pago. **No es piratería**: dispositivos propios dentro del límite, fallos técnicos y la investigación de buena fe (§10 del borrador).
 
@@ -159,6 +161,8 @@ HMAC del correo, del `install_id` y la huella de pago si el procesador la entreg
 - **Voz (doc 13):** un bloqueo por piratería **no cancela** los derechos de borrar la voz ni la contranotificación; una denuncia de voz **no** es piratería. Los datos del usuario **siguen accesibles** tras una revocación (doc 19 RE-20).
 
 ## 8. Aceptación y registro
+
+**[C1, contrato provisional]** Seis casillas de aceptación (la de ejecución inmediata solo donde la ley lo permita) y privacidad informativa; los textos mostrados incluyen importe final, impuestos, descriptor y fecha de renovación parametrizados por `oferta_id` (**sin ejemplos con divisa ni fechas fijas**); el hash del texto mostrado se guarda en `aceptaciones.ctx`.
 
 ### 8.1 Premium con cuenta (antes del pago)
 Casillas **separadas** (ninguna premarcada), cada una con su versión y huella (doc 05 §3.20-3.21). `canal` = `web` (DD-13: la app no muestra formularios de pago; `app_local` solo queda para la aceptación del primer arranque por `install_id`); **sin IP**; fecha **UTC** del servidor.
@@ -233,7 +237,7 @@ Cada texto exacto vive en `documentos_legales` (versión inmutable). Aceptación
 
 | Documento | Cambio requerido |
 |---|---|
-| **Estado (2026-11-20):** aplicado a los borradores de términos, contrato, uso aceptable y privacidad (con `[POR COMPLETAR]` y sin cifras legales nuevas), al doc 05 §3.20-3.21 y al doc 18 (§5.4, §10.6, §10.9, §12-§16) y al 19 (LIC-13, LIC-15, LIC-17). **Pendiente:** 05 §10, 06 PRX-05, 09 §14 y 13. | |
+| **Estado (2026-11-20):** aplicado a los borradores de términos, contrato, uso aceptable y privacidad (con `[POR COMPLETAR]` y sin cifras legales nuevas), al doc 05 §3.20-3.21 y al doc 18 (§5.4, §10.6, §10.9, §12-§16) y al 19 (LIC-13, LIC-15, LIC-17). **Pendiente:** 05 §10, 06 PRX-05, 09 §14 y 13. | **[C1, contrato provisional]** **Argentina (pendiente de revisión legal):** corregir la referencia derogada (Disposición 954/2025 y 3/2026) y revisar el precedente europeo señalado en doc 20 H-15. |
 | **Términos** (`legal/terminos-y-condiciones.md`) | §2 listar la nueva política en el Acuerdo; §4: premium con cuenta, plan gratis anónimo e `install_id`; **nueva sección "Suscripciones"**: precio, renovación, cancelación, cambio de precio y remisión a la política; §12: cierre y suspensión por piratería con la escala y apelación (hoy habla de "abuso" en general); §13.1/13.3: **ajustar la limitación de responsabilidad al reembolso mínimo legal**; §14.4: resolver el `[POR COMPLETAR: reembolso proporcional]` con la regla de 7 días y la prorrata; §14.6: aplicar a los avisos de renovación |
 | **Contrato y licencia** (`legal/contrato-de-usuario-licencia-de-uso.md`) | §2: ampliar prohibiciones (parchear el binario o la licencia, forjar tickets, redistribuir activos protegidos, compartir licencias, abuso del MCP) y **enlazar con la escala de baja**; licencia **revocable** con **lease** y lista de revocación; qué pasa con los proyectos tras la baja (siguen disponibles); dispositivos permitidos (2/3); referidos y su cancelación |
 | **Uso aceptable** (`legal/politica-de-uso-aceptable.md`) | §2.6: añadir las conductas del §10.1 del borrador (parcheo, reventa, referidos falsos, evasión por MCP); §4: remitir a la escala de licencia y a la apelación; aclarar que el fraude de licencia se resuelve en la política de reembolsos |

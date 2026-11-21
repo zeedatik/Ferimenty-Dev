@@ -113,10 +113,10 @@ Contradicciones de fondo entre este plan y el doc 19 que **el dueño debe decidi
 
 | ID | Tema | Opción A | Opción B | Recomendación |
 |---|---|---|---|---|
-| CA-1 | Cuándo se acuña el ticket `video` y qué cuenta como video | **(vigente, este plan §7.1 Q-02, §11)** Un ticket `video` por proyecto (`proyecto_ref`), emitido al primer paso que necesita activos P1 (guion con prompts del autor, escenas o ensamblado). Cuenta una unidad al emitirse; se devuelve si vence sin activar. Re-ensamblar o exportar con el ticket vigente no cuenta | (doc 19 original §3.2) El ticket se acuña solo al llegar a `assemble_video` o al ensamblado de `run_all`, con reserva y cierre; las etapas previas no consumen cuota | **A.** El compilador de escenas necesita las llaves P1 antes del ensamblado, así que B obligaría a entregarlas sin ticket o a partir el paquete en dos; además B permite gastar LLM y escenas sin cuota |
+| CA-1 | Cuándo se acuña el ticket `video` y qué cuenta como video | **(vigente, este plan §7.1 Q-02, §11)** Un ticket `video` por proyecto (`proyecto_ref`), emitido al primer paso que necesita activos P1 (guion con prompts del autor, escenas o ensamblado). Cuenta una unidad al emitirse; se devuelve si vence sin activar. Re-ensamblar o exportar con el ticket vigente no cuenta | (doc 19 original §3.2) El ticket se acuña solo al llegar a `assemble_video` o al ensamblado de `run_all`, con reserva y cierre; las etapas previas no consumen cuota | **A.** El compilador de escenas necesita las llaves P1 antes del ensamblado, así que B obligaría a entregarlas sin ticket o a partir el paquete en dos; además B permite gastar LLM y escenas sin cuota **[Propuesta adoptada en CLOUD-C1 (A), pendiente del dueño (PD-1): no está cerrada hasta que decida.]** |
 | ~~CA-2~~ | Generación sin conexión | **CERRADA por DD-2 (2026-11-19).** El premium genera sin conexión con un *lease* de licencia de hasta 35 días y una llave de lease sellada al dispositivo (§9.7bis) | Se descarta el lote de tickets prefirmados (6 premium / 2 gratis, 72 h) | Decidido: premium sin conexión por lease; gratis no genera sin red (opción B para gratis). El costo de una fuga cambia: R-1 se amplía (riesgo R19) |
-| CA-3 | Quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación (hueco de reparto) | Ampliar **X1 (Codex)**: +2 puntos (con los puntos de §12.1 tras DD-13: Codex 37, Claude 34 ≈ 52/48) | Nueva tarea **C6 (Claude)**: +2 puntos (Claude 36, Codex 35 ≈ 51/49) | **B (cambia por DD-1, DD-6, DD-7 y DD-13).** X1 ya suma el alta de instalaciones y la lista de registro; X6, X7, X8 y W3 (Codex) desequilibran: la opción A dejaría Claude 34 / Codex 37. Con C6 el reparto queda 27/27. A sigue siendo válida si el dueño prefiere que Codex posea todo el servicio |
-| CA-4 | Caducidad del ticket | **(vigente, §7.4)** `emitido` expira a las 6 h sin activar; `activado`, a las 12 h sin cierre | (doc 19 original LIC-04) `exp` ≤ 15 min y reserva de 15 min sin recibo | **15 min para activar** (se activa al iniciar), y 12 h para cerrar (DD-2 elimina los tickets prefirmados de 72 h). Reduce la ventana de intercepción sin cortar videos largos |
+| CA-3 | Quién implementa en Cloud los endpoints de licencias, tickets, llaves y revocación (hueco de reparto) | Ampliar **X1 (Codex)**: +2 puntos (con los puntos de §12.1 tras DD-13: Codex 37, Claude 34 ≈ 52/48) | Nueva tarea **C6 (Claude)**: +2 puntos (Claude 36, Codex 35 ≈ 51/49) | **B (cambia por DD-1, DD-6, DD-7 y DD-13).** X1 ya suma el alta de instalaciones y la lista de registro; X6, X7, X8 y W3 (Codex) desequilibran: la opción A dejaría Claude 34 / Codex 37. Con C6 el reparto queda 27/27. A sigue siendo válida si el dueño prefiere que Codex posea todo el servicio **[Propuesta adoptada en CLOUD-C1 (B), pendiente del dueño (PD-2): no está cerrada hasta que decida.]** |
+| CA-4 | Caducidad del ticket | **(vigente, §7.4)** `emitido` expira a las 6 h sin activar; `activado`, a las 12 h sin cierre | (doc 19 original LIC-04) `exp` ≤ 15 min y reserva de 15 min sin recibo | **15 min para activar** (se activa al iniciar), y 12 h para cerrar (DD-2 elimina los tickets prefirmados de 72 h). Reduce la ventana de intercepción sin cortar videos largos **[Propuesta adoptada en CLOUD-C1 (15 min / 12 h), pendiente del dueño (PD-3): no está cerrada hasta que decida.]** |
 | ~~CA-5~~ | Telemetría de manipulación (nueva, DD-5/DD-8). **CERRADA por DD-10** | (doc 19 RE-17 y §9.11) Máscara de bits (`sig_invalid`, `pack_hash_mismatch`, `debugger_seen`, `dyld_env`, `clock_tamper`, `unsigned_build`) guardada en `dispositivos.banderas` | (lista de datos mínimos del dueño) Solo un **resultado binario de integridad** y `build_id` | **CERRADA por DD-10 (2026-11-20): se elige A (el dueño eligió la opción no recomendada por el agente).** Se persiste la máscara de bits (RE-17) con los límites de §10.8: sin rutas, nombres de archivo ni identificadores de hardware; bits fijos enumerados en el doc 19; retención corta; ligada a `install_id` o cuenta; sin contenido. Recomendación original (descartada): B, solo `integridad_ok` y `build_id` |
 | CA-6 | Planes web (nueva, DD-6) | El dueño pidió dos planes web: uno **limitado** (p. ej. 6 videos/día) y uno **ilimitado** con el tope de uso justo ya definido (40 créditos/mes, §6.6) | Diferenciar por tope mensual y prioridad, no por tope diario | **B, con números (§6.8):** ambos planes llevan **tope mensual de créditos**: limitado **20 créditos/mes** (los 6 videos/día solo como freno de ráfagas) a **USD 1.49/mes**; ilimitado = Premium, **40 créditos/mes**, USD 1.99/mes o 14.99/año. «6 videos/día» sin tope mensual son 180 créditos (peor caso ≈ USD 4.97), 4.5 veces el del ilimitado (≈ 1.10). Alternativas (un solo plan web; 6/día literal a ≥ USD 5.99) en §6.8. Decide el dueño (Q20); no bloquea trabajo hasta la Fase W |
 | ~~CA-7~~ | Firma de código antes de cobrar (nueva; DD-7 frente al [21](21-pagos-latam-usa-y-fiscal.md) §4.3). **CERRADA por DD-9; DD-9 DEROGADA por DD-14** | (DD-7 y [19 §7.4](19-antiingenieria-inversa-y-mcp.md)) Lanzar, y según el 19 también cobrar, sin firma oficial; firmar al llegar a X pagantes (macOS 10; Windows 25 y X6) | ([21](21-pagos-latam-usa-y-fiscal.md) §0.5 y §4.3) Pagar Apple Developer (USD 99/año) y notarizar **antes del primer cobro**; Windows por Microsoft Store (MSIX) u OV | **CERRADA por DD-9 (2026-11-20): opción A en lo esencial** (sin firma solo mientras la app sea gratis; firmar antes del primer cobro). Opciones y análisis conservados en la sección siguiente. **Enmendada por DD-13 (2026-11-20): el cobro no pasa por la app, así que la firma deja de ser requisito de cobro. Superada por DD-14 (2026-11-20): no habrá firma de código; DD-9 derogada.** |
@@ -367,20 +367,22 @@ Veredicto [D]: M0 **no sirve para producción** porque el ledger y las suscripci
 
 ### 5.4 Modelo de datos de Cloud (alcance de C1; detalle en el contrato)
 
+**[C1, contrato provisional]** Esta tabla es el resumen original. **Prevalecen** los 29 `$jsonSchema`, índices y ejemplos de [`docs/contratos/cloud-mongo-schemas/`](contratos/cloud-mongo-schemas/) y [`CLOUD-C1.md`](contratos/CLOUD-C1.md). Cambios respecto de esta tabla: `usuario_id` → `cuenta_id` o `sujeto_tipo` + `sujeto_id`; `eventos_pago` → `eventos_webhook` (estados `pendiente/en_proceso/aplicado/fallido/descartado`, `efectos[]`, `clave_economica`); colecciones añadidas `facturas`, `disputas`, `cupones`, `creditos`, `lista_revocacion`, `integridad_obs`, `senales_tmp`; `ciclos_referido` se pliega en `canjes.ciclo` y `cupones`; `dispositivos.banderas` e `instalaciones.banderas_integridad` → `integridad_ultima` + `integridad_obs` (TTL 90 d); `ledger_uso` con `fuente`, `delta`, `repone_asiento_id` y tipos `ticket_activado`, `ticket_expirado`, `ticket_repuesto`, `migracion`, `recibo_offline`; `licencias` con `bundle_max`, `gracia_dias`, `llave_sellada_sha256` y `derechos_version` (nombres del crate `ferimenty-licensing`; ver la tabla de correspondencia de CLOUD-C1 §4.4); `suscripciones.estado` → `estado_proveedor` + `proximo_aviso`; `dispositivo_id` es el `did` completo (64 hex). El contrato **exige transacciones** (replica set; sin transacciones, `/readyz` responde 503). La fuente de un ticket usa `dia`, `extra`, `regen`, `credito`, `libre`.
+
 Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estrictos). Colecciones **nuevas** (las de cuentas y sesiones ya existen en 05). Equivalencias con los documentos firmados: `usuario_id` = `sub` (opaco), `ticket_id` = `tid`, `dispositivo_id` = `did`, `cnf` = SHA-256 de `clave_publica`. **[DD-1]** En las colecciones de uso (`cuotas_dia`, `ledger_uso`, `tickets`, `licencias`, `codigos_referido`, `canjes`, `recompensas`, `ciclos_referido`), `usuario_id` se lee como **`sujeto_id`** y lleva `sujeto_tipo` (`instalacion` | `cuenta`); `sub` identifica al sujeto. Las colecciones de pagos y cuentas (`suscripciones`, `derechos` premium) siempre son de cuenta. **[DD-3]** «Día» = `dia_utc`.
 
 | Colección | Propósito | Índices clave | Retención/TTL |
 |---|---|---|---|
 | `suscripciones` | Espejo del estado del proveedor de pago: `usuario_id`, `proveedor` (`stripe`/`paypal`), `pais_facturacion`, `primer_cobro_en`, `stripe_customer_id`, `stripe_subscription_id`, `paypal_subscription_id?` (solo si se activa PayPal), `estado`, `plan` (`mensual`/`anual`), `moneda` (`USD`/`MXN`), `periodo_fin`, `cancela_al_final`, `gracia_hasta`, `huella_tarjeta_hmac` | único `{usuario_id}` (una suscripción activa por cuenta); único `{proveedor, stripe_subscription_id}` | mientras exista la cuenta |
 | `derechos` | Instantánea calculada: `plan_efectivo`, `esfuerzo_max`, `premium_hasta`, `fuentes[]`, `videos_extra`, `version` | único `{usuario_id}` | cuenta |
-| `eventos_pago` | Idempotencia de webhooks: `proveedor`, `evento_id` (el `stripe_event_id` o el id del evento de PayPal), `tipo`, `recibido_en`, `estado`, `resultado` | único `{proveedor, evento_id}` | TTL 400 días |
+| `eventos_pago` | **[C1: sustituida por `eventos_webhook`, H-01]** Idempotencia de webhooks: `proveedor`, `evento_id` (el `stripe_event_id` o el id del evento de PayPal), `tipo`, `recibido_en`, `estado`, `resultado` | único `{proveedor, evento_id}` | TTL 400 días |
 | `cuotas_dia` | Contador por día UTC: `{sujeto_id, dia_utc}`, `videos`, `regen`, `creditos_web` | único `{sujeto_id, dia_utc}` | TTL 40 días |
 | `ledger_uso` | Libro append-only: `tipo` (`ticket_emitido`, `ticket_completado`, `ticket_anulado`, `regen`, `bono`, `ajuste`), `ticket_id`, `idem`, `instante`, `dia_utc`, `modo`, `esfuerzo`, `creditos` | único `{usuario_id, idem}`; `{usuario_id, instante}` | TTL 400 días |
-| `tickets` | `ticket_id` (= `tid` de `FTK1`), `usuario_id` (= `sub`), `dispositivo_id` (= `did`), `tipo` (`video`/`regen`), `padre_ticket_id?` (de `regen`), `proyecto_ref`, `esfuerzo`, `modo`, `build_id`, `estado` (§7.4), `emitido_en`, `expira_en`, `llave_entregada_en`, `huella_ensamblado?`, `completado_en?` | único `{ticket_id}`; `{usuario_id, estado}` | TTL 35 días tras cierre |
+| `tickets` | `ticket_id` (= `tid` de `FTK1`), `usuario_id` (= `sub`), `dispositivo_id` (= `did`), `tipo` (`video`/`regen`), `padre_ticket_id?` (de `regen`), `proyecto_ref`, `esfuerzo`, `modo`, `build_id`, `estado` (§7.4), `emitido_en`, `exp_activacion` (= `FTK1.activar_hasta`), `cierre_hasta` (= `FTA1.cerrar_hasta`), `llave_entregada_en`, `huella_ensamblado?`, `completado_en?` | único `{ticket_id}`; `{usuario_id, estado}` | TTL 35 días tras cierre |
 | `dispositivos` | `dispositivo_id`, `usuario_id`, `clave_publica` (Ed25519, firma de peticiones), `clave_cifrado` (X25519, sellado de llaves), `creado_en`, `ultimo_uso_dia`, `build_id`, `banderas` (máscara RE-17), `revocado` | `{usuario_id}`; único `{clave_publica_hash}` | cuenta; premium: máx. 3 activos (S9); el gratis anónimo es 1 instalación = 1 dispositivo (DD-1) |
 | `instalaciones` | **[DD-1]** Derecho anónimo: `install_id` (= `sub` con `sujeto_tipo = instalacion`), `clave_publica_hash`, `creado_en`, `ultimo_uso_dia`, `build_id`, `banderas_integridad` (máscara de bits, DD-10; `integridad_ok` derivado), `aceptacion_id`, `cuenta_id?` (si se vincula a una cuenta premium **por el inicio de sesión web de §7.6, DD-13**), `estado` (`activa`/`eliminada`/`revocada`) | único `{install_id}`; único `{clave_publica_hash}` | borrado tras 13 meses sin uso [D, propuesta] |
 | `lista_registro` | **[DD-6]** Lista de registro anticipado: `correo`, `estado` (`pendiente`/`confirmado`/`baja`), `token_confirmacion_hash`, `consentimiento` `{texto_version, sha256, en}`, `creado_en`, `confirmado_en`; sin otros datos | único `{correo}`; `{estado}` | pendiente: TTL 48 h; el resto, §10.8 |
-| `licencias` | Registro de `FRL1` emitidas: `jti`, `sujeto_id`, `dispositivo_id`, `kid`, `iat`, `exp`, `tipo` (`corto`/`lease`), `rev_epoch`, `revocada` | único `{jti}`; `{usuario_id, dispositivo_id}` | TTL 60 días tras `exp` |
+| `licencias` | Registro de `FRL1` emitidas: `jti`, `sujeto_id`, `dispositivo_id`, `kid`, `iat`, `exp`, `tipo` (`corto`/`lease`; proyección del servidor, no es claim), `rev_epoch`, `revocada` | único `{jti}`; `{usuario_id, dispositivo_id}` | TTL 60 días tras `exp` |
 | `revocaciones` | Lista firmada de revocación: `rev_epoch`, `tipo` (`jti`/`did`/`kid`/`build`), `valor`, `motivo`, `creado_en` | `{rev_epoch}` | permanente |
 | `codigos_referido` | Uno por cuenta: `codigo`, `usuario_id`, `creado_en`, `activo` | único `{codigo}`; único `{usuario_id}` | cuenta |
 | `canjes` | `invitado_id`, `codigo`, `dueno_id`, `tipo` (`P`/`F`), `estado` (§8.4), `elegible_en`, `recompensa_invitado`, `recompensa_dueno`, `hash_senal` | único `{invitado_id, tipo}` (una vez en la vida por tipo) | cuenta + 13 meses |
@@ -402,6 +404,8 @@ Convenciones de 05 (UTC, `_id` ObjectId, `v`, validadores `$jsonSchema` estricto
 ---
 
 ## 6. Economía unitaria
+
+**[C1, contrato provisional]** **Pendiente de recálculo (H-16):** precios MXN 35/269 y tarifas en MXN, IVA sobre comisiones, comisión retenida en reembolsos y margen operativo frente a flujo de caja; OXXO queda fuera (sin recurrencia ni reembolso nativo) y PayPal solo como interfaz (`x-habilitado: false`). Los importes viven en una tabla `ofertas` versionada, no en el contrato.
 
 ### 6.1 Comisiones de la pasarela
 
@@ -538,6 +542,8 @@ Costo esperado de la generosidad: **días regalados** (3 días premium al invita
 
 ### 6.8 Fase W (web con IA integrada) y umbral para rentar el VPS [DD-6]
 
+**[C1, contrato provisional]** Unificar las letras de opciones; el peor caso por esfuerzo es **40 créditos** sea cual sea la mezcla (la opción C de 6 videos/día sin tope mensual no se adopta); ventana mensual anclada en `periodo_inicio` de la factura pagada; la cola de 10 usuarios activos se mide aparte de la población mensual.
+
 **Fase A (ahora).** Un solo host pequeño «Ferimenty Cloud»: cuentas premium, licencias, tickets, Stripe, referidos, página de información y lista de registro anticipado. Costo fijo ≈ USD 7.2/mes (§6.3) y equilibrio en 6 pagantes (sin firma, DD-14; 29 con contador, §6.5). No hay VPS de IA.
 
 **W0, lista de registro anticipado (dentro de la Fase A).** Sección del sitio web oficial de Ferimenty (W1, en `ferimenty.<dominio>`, DD-13) con un formulario que recoge **solo correo + consentimiento** (texto versionado con hash, como en 05 §3.21). Doble confirmación por Resend: correo 1 con enlace de confirmación (caduca a las 48 h y libera el cupo), sin otros datos. **Cupo: los primeros 50 registrados confirmados.** Al llenarse se muestra «cupo lleno» y se cuenta, en un contador agregado sin datos personales, cuántas visitas ven ese aviso (señal de demanda sin guardar más correos). El anti-abuso del formulario usa el hash de IP de 24 h (§10.1). Baja con un enlace en cada correo. Retención y base de privacidad: §10.8. Tarea **W1**.
@@ -579,6 +585,8 @@ La capacidad no es el límite: 10 usuarios activos con 40 créditos al mes son �
 
 ### 7.1 Reglas del motor de cuotas (dominio puro, tarea C2)
 
+**[C1, contrato provisional]** Numeración: Q-01..Q-09 en C2; **Q-10** (altas por hash y día) en X1; **Q-11** (lease sin conexión) en C1/C4b/C5; **Q-12** (premium local sin topes) en C2/C6. El límite gratis web es un subconjunto del total diario de 4. Créditos web en **semicréditos** (bajo 2, medio 3, alto 4; tope premium web 80 = 40 créditos); implementación en `ferimenty-licensing` (`quota.rs`).
+
 | ID | Regla |
 |---|---|
 | Q-01 | Sin derecho premium vigente, máximo **4 videos** por día de cuota **UTC** y por sujeto (`install_id` o cuenta; suma de local, MCP y web). |
@@ -616,18 +624,21 @@ Día de cuota = fecha calendario **UTC**, calculada con el **reloj del servidor*
 stateDiagram-v2
   [*] --> emitido: POST tickets (servidor descuenta ledger)
   emitido --> activado: cliente presenta ticket y pide llave de activos
-  emitido --> expirado: TTL 6 h sin activar (se devuelve la unidad)
+  emitido --> expirado_sin_activar: 15 min sin activar (se devuelve la unidad) [PD-3]
   activado --> completado: cliente informa fin; servidor valida huella de ensamblado
   activado --> anulado: fallo del sistema reportado y verificable (maximo 2 por dia)
-  activado --> expirado: TTL 12 h sin cierre (cuenta como usado)
+  activado --> expirado_activado: 12 h desde la primera activacion sin cierre (cuenta como usado) [PD-3]
   completado --> [*]
   anulado --> [*]
-  expirado --> [*]
+  expirado_sin_activar --> [*]
+  expirado_activado --> [*]
 ```
 
-Notas: (a) reclamar «fallo» manualmente no devuelve el uso salvo diagnóstico verificable (firma del módulo de captura/ensamblado con el `ticket_id`); tope de 2 anulaciones por día. (b) Un ticket expirado tras activarse cuenta como usado: el contenido ya se descifró. (c) Cada regeneración usa un ticket `regen` ligado al de video. (d) Endpoints: `POST /v1/tickets`, `POST /v1/tickets/{tid}/activar` y `POST /v1/tickets/{tid}/completar`. (e) Los TTL de 6 h y 12 h están en discusión `[CA-4]` (los tickets prefirmados de 72 h desaparecen con DD-2); el momento de emitir el ticket del proyecto, en `[CA-1]`. (f) **[DD-12]** En premium el ticket no acuña unidad de cuota ni hay tope de cantidad; los estados y las caducidades siguen igual.
+Notas: (a) reclamar «fallo» manualmente no devuelve el uso salvo diagnóstico verificable (firma del módulo de captura/ensamblado con el `ticket_id`); tope de 2 anulaciones por día. (b) Un ticket expirado tras activarse cuenta como usado: el contenido ya se descifró. (c) Cada regeneración usa un ticket `regen` ligado al de video. (d) Endpoints: `POST /v1/tickets`, `POST /v1/tickets/{tid}/activar`, `POST /v1/tickets/{tid}/completar`, `POST /v1/tickets/{tid}/anular` y `GET /v1/tickets/{tid}`; reintentar la misma operación (`Ferimenty-Operation`) devuelve el mismo resultado sin transición ni descuento, y otra operación sobre un ticket ya activado da 409 `ticket_ya_activado`. Pasos que consumen: los que cargan activos P1 (CLOUD-C1 H-03); leer, editar guion, listar, `export_project` y `generate_voice` no consumen. (e) **[C1, propuesta pendiente del dueño: CA-4 = 15 min para activar y 12 h desde la primera activación; PD-3]** sustituye los TTL de 6 h y 12 h (los tickets prefirmados de 72 h desaparecen con DD-2); el momento de emitir el ticket del proyecto, en `[CA-1]`. (f) **[DD-12]** En premium el ticket no acuña unidad de cuota ni hay tope de cantidad; los estados y las caducidades siguen igual.
 
 ### 7.5 Derecho anónimo por instalación [DD-1]
+
+**[C1, contrato provisional]** Alta (`POST /v1/instalaciones`): una transacción inserta instalación, una fila de `aceptaciones` por documento (`mayoria_edad` como documento separado, sin IP) y la licencia; mismo `install_id` y misma clave → 200 `creada = false`; otra clave → 409 `clave_discordante`; instalación eliminada → 410 `instalacion_eliminada` (no se revive). Eliminar devuelve un recibo firmado y deja lápida; constancia posterior en `POST /v1/constancias`. Las **cinco altas** por HMAC de IP y día UTC son altas **nuevas** (los reintentos idempotentes no cuentan); la cifra de «20 videos» es ilustrativa.
 
 El plan gratis no exige cuenta. El sujeto de la licencia, las cuotas y la aceptación de términos es la **instalación**.
 
@@ -657,6 +668,8 @@ sequenceDiagram
 9. Quien instala sin conexión no puede generar: sin licencia no hay ticket. Puede abrir y editar.
 
 ### 7.6 Vinculación de la app con la cuenta web (inicio de sesión) [DD-13]
+
+**[C1, contrato provisional]** El contrato de endpoints es [`cloud-api.openapi.yaml`](contratos/cloud-api.openapi.yaml) (58 operaciones; `x-owner` por operación). `POST /v1/app/token` incluye la **fusión atómica** instalación → cuenta (H-07) y devuelve `fusion`; el cambio de contraseña, correo o A2F revoca todas las sesiones web y todos los vínculos de la app.
 
 **Decisión [D]:** **Authorization Code + PKCE (S256) con redirección a loopback** `http://127.0.0.1:<puerto aleatorio>/callback` y, como **respaldo**, el **flujo de código de dispositivo**. Base: RFC 8252 (aplicaciones nativas): la redirección a loopback usa el literal `127.0.0.1` (o `[::1]`), el servidor debe aceptar cualquier puerto, PKCE es obligatorio para clientes nativos públicos, se recomienda no usar `localhost` y abrir el puerto solo mientras dure la solicitud **[VERIFICADO rfc-editor.org/rfc/rfc8252, 2026-11-20]**; RFC 8628 (código de dispositivo): código de usuario corto, `device_code` de alta entropía, `interval` de 5 s, `slow_down`, límite de intentos y caducidad corta, con el riesgo de phishing remoto **[VERIFICADO rfc-editor.org/rfc/rfc8628, 2026-11-20]**. Variante tipo solicitud empujada (PAR, RFC 9126 [PREVIO]): la app registra la solicitud en el servidor **antes** de abrir el navegador, de modo que ningún parámetro sensible viaja en la URL.
 
@@ -755,7 +768,7 @@ Reconciliación: se eliminan de la app `POST /auth/registro`, el login en dos pa
 |---|---|---|
 | «Ese tipo de code» | Dos tipos: **premium-code (P)** y **free-code (F)**; el tipo lo fija el estado del dueño **al instante del canje**: P solo si tiene una **suscripción pagada** vigente (los días regalados y los pases no convierten el código en P, para evitar cadenas de farmeo) [DD-4]. Una cuenta **o instalación** canjea como máximo 1 P y 1 F en su vida (DD-4). | **Estricta:** un solo código en la vida sin importar el tipo (`regla_canje = uno_total`). Menos farmeo, menos atractivo. Interruptor de configuración (S5). |
 | «Videos extra» a quién | Al **invitado** (empuja a probar, no premia al dueño por volumen). **Confirmado por el dueño (DD-4).** | Al dueño (más farmeable): descartada (S6, Q5 cerrada). |
-| «Elegir el día» | El dueño recibe un **pase de día**: activa cuando quiera un día calendario premium (día de cuota local) dentro de 90 días; máximo 2 pases en inventario y 12 por año (S7). | Día fijo automático: peor experiencia. |
+| «Elegir el día» | El dueño recibe un **pase de día**: activa cuando quiera un día calendario premium (**día UTC**, H-19; la zona local solo convierte para mostrar) dentro de 90 días; máximo 2 pases en inventario y 12 por año (S7). | Día fijo automático: peor experiencia. |
 | «Después se suscribe» | Alguno de los 5 realiza un **primer cobro de suscripción exitoso, no reembolsado ni disputado a los 14 días** (huella de tarjeta distinta de la del dueño). | Sin ventana: abre fraude con tarjeta propia. |
 | «5 personas hayan usado su código» | Cinco canjes **elegibles** (§8.3). | Contar canjes brutos: más fraude. |
 | Cuándo se puede canjear | Hasta **14 días** tras crear la cuenta o registrar la instalación del invitado (S8); el correo verificado solo aplica a cuentas (el anónimo se valida con el resto de §8.7). | Sin límite: cuentas antiguas cosechan días. |
@@ -821,6 +834,8 @@ Detalles [D]: el cupón se aplica **a la siguiente factura** como descuento de u
 
 ### 8.7 Referidos con instalaciones anónimas [DD-1, DD-4]
 
+**[C1, contrato provisional]** Reglas de fusión (H-07, **PD-4 pendiente**): los canjes de la instalación no se mueven y heredan a la cuenta (o quedan en `conflicto_cuenta_ya_tiene` sin premios); las recompensas migran una sola vez con su `caduca_en`; el código de la instalación se retira con `redirige_a`; **solo cuenta para el referente** un canje cuyo invitado tiene un ticket `video` `completado` en servidor; un hash de IP compartido no es prueba de abuso (el invitado conserva su recompensa; se retiene el aporte y se informa en `/v1/referidos/estado`).
+
 - **Sujetos.** Cada código pertenece a un sujeto: una instalación (free-code) o una cuenta (free-code o P según su suscripción). El canje lo hace una instalación o una cuenta; `canjes.invitado_id` guarda el `sujeto_id`.
 - **Un solo canje por tipo de código por instalación o cuenta**, sin acumulación (DD-4, D7). Reinstalar permite repetirlo: riesgo aceptado (§7.5), acotado por Q-10 y los 20 canjes por hash de IP y día.
 - **Recompensa del invitado** (inmediata): free-code, **2 videos extra** (caducan a los 30 días, no valen para `high`); P-code, **3 días de premium**. Es del invitado (DD-4).
@@ -876,7 +891,7 @@ Reglas: la licencia **no concede nada por sí sola**: sirve para pintar la UI y 
 
 ### 9.4 Tickets de video [D]
 
-`FTK1` = firma Ed25519 sobre `{tid, sub, did, tipo, esfuerzo, modo, proyecto_ref (hash opaco), emitido, exp, nonce, idx_ledger}`. Emisión: `POST /v1/tickets` con prueba de posesión del dispositivo (firma de la petición con la clave del dispositivo, marca de tiempo y `nonce`; ventana ±2 min; anti-replay por `nonce` en memoria con TTL), `client_request_id` para idempotencia, y transacción atómica en servidor. Un ticket vale para **un proyecto/video**; no se transfiere a otro dispositivo (`did`). En web, el `back` solicita el ticket a Cloud por mTLS en nombre del usuario autenticado. Endpoints: `POST /v1/tickets` (emitir), `POST /v1/tickets/{tid}/activar` (entrega la llave de contenido sellada al dispositivo) y `POST /v1/tickets/{tid}/completar` (huella de ensamblado). La petición añade `build_id` y `flags` (banderas RE-17, §9.11), que no entran en la firma del ticket. Caducidades: §7.4 `[CA-4]`; momento de emisión dentro del pipeline: `[CA-1]`. Con conexión, el premium sigue pidiendo ticket; sin conexión usa el lease y deja recibos locales (§9.7bis). **[DD-12]** Para el premium el ticket no acuña unidad de cuota ni tiene tope de cantidad por día, hora o sesión.
+`FTK1` = firma Ed25519 sobre `{ver, iss, kid, tid, sub, sub_tipo, did, tipo, esfuerzo, modo, proyecto_ref (hash opaco), parent_tid, nonce, idx_ledger, emitido, activar_hasta, min_version, rev_epoch, reserva{fuente, periodo, cantidad, grant_id}}` (bytes y vectores: [`LICENCIAS-FORMATOS.md`](contratos/LICENCIAS-FORMATOS.md)); el cierre va en el recibo firmado `FTA1.cerrar_hasta`. Emisión: `POST /v1/tickets` con prueba de posesión del dispositivo (token FPP1: firma de la petición con la clave del dispositivo que liga método, destino, SHA-256 del cuerpo, `Ferimenty-Operation` y vigencia ≤ 240 s con tolerancia de 120 s; anti-replay por `tid` y `nonce` con TTL), `client_request_id` para idempotencia, y transacción atómica en servidor. Un ticket vale para **un proyecto/video**; no se transfiere a otro dispositivo (`did`). En web, el `back` solicita el ticket a Cloud por mTLS en nombre del usuario autenticado. Endpoints: `POST /v1/tickets` (emitir), `POST /v1/tickets/{tid}/activar` (entrega la llave de contenido sellada al dispositivo) y `POST /v1/tickets/{tid}/completar` (huella de ensamblado). La petición añade `build_id` y `flags` (banderas RE-17, §9.11), que no entran en la firma del ticket. Caducidades: §7.4 `[CA-4]`; momento de emisión dentro del pipeline: `[CA-1]`. Con conexión, el premium sigue pidiendo ticket; sin conexión usa el lease y deja recibos locales (§9.7bis). **[DD-12]** Para el premium el ticket no acuña unidad de cuota ni tiene tope de cantidad por día, hora o sesión.
 
 ### 9.5 Activos críticos cifrados [D]
 
@@ -905,13 +920,14 @@ El ledger append-only (`ledger_uso`) es la verdad. Reglas: `idem` único por usu
 El valor del producto está en el diseño del pipeline, el LLM y los prompts; la IA la pone el usuario, así que generar sin red no cuesta cómputo de servidor. Por eso el premium puede generar sin conexión.
 
 **Reglas** [D salvo indicación]:
-1. `exp = min(premium_hasta + gracia, iat + 35 d)`. **Gracia = 3 días** (igual que `past_due`, S15). **Tope de lease = 35 días** aunque el plan sea anual (propuesta: un mes de 30 días más 5 de holgura).
+1. `exp = min(lease.fuente_hasta + gracia_dias·86400, iat + 35 d)` (una sola gracia; `fuente_hasta` es el fin del periodo **sin** gracia; fórmula verificada por `ferimenty-licensing`). **Gracia = 3 días** (igual que `past_due`, S15). **Tope de lease = 35 días** aunque el plan sea anual (propuesta: un mes de 30 días más 5 de holgura).
 2. **Renovación silenciosa** al arrancar y cada 12 h con conexión: con red, el lease siempre se acerca a 35 días desde el último contacto.
 3. **Llave de lease:** junto con la `FRL1` premium, el servidor entrega la llave de contenido de P1 y P1-premium sellada a `clave_cifrado` del dispositivo, válida solo para versiones de bundle `≤ bundle_max` del lease y hasta `exp`. Sin red, el compilador usa esa llave en lugar de la del ticket.
 4. **Recibos locales:** sin conexión se registran recibos de uso (hash encadenado, firma con la clave de dispositivo); se suben al reconectar y alimentan LIC-12 (señales de compartición). No cobran ni descuentan.
 5. **Banner:** desde **4 días antes** del vencimiento de la suscripción (`premium_hasta`) la app muestra «Conéctate a internet para verificar la fecha de tu suscripción». Se aplica también a `exp` del lease cuando este vence antes [D]. Vencido el lease: modo lectura + edición; nunca se borran datos.
 6. **Reloj:** sin red solo hay reloj local; rige LIC-08 (ancla `hora_servidor` + máximo reloj visto; un retroceso de más de 5 min exige renovar en línea).
 7. Cancelar no alarga nada: `exp` nunca supera `periodo_fin + 3 d`.
+8. **[C1, PD-6, propuesta pendiente del dueño]** Pases de día y días de referido: licencia con `lease.fuente` = `pase` o `referido`, sin generación sin conexión y `exp ≤ iat + 48 h`. **[C1, PD-5]** Lease adaptable de 7 días para cuentas de riesgo. Un `403 licencia_revocada` firmado obliga a borrar la autorización local aunque `exp` siga vigente.
 
 **Tensión: lease largo frente a revocación rápida** (piratería, reembolso, contracargo):
 
@@ -1056,10 +1072,10 @@ Las IPs compartidas (CGNAT, escuelas) hacen que los límites por IP sean laxos y
 
 1. Endpoint propio, solo POST, tamaño máximo pequeño, **cuerpo en bruto** para verificar la firma `Stripe-Signature` con el secreto del endpoint y tolerancia de marca de tiempo (300 s por defecto en las bibliotecas oficiales [PREVIO]).
 2. Rechazo si la firma o el tiempo fallan (400, sin detalles).
-3. **Idempotencia:** insertar `stripe_event_id` único en `eventos_pago` antes de procesar; reentregas devuelven 200 sin repetir.
+3. **Idempotencia y durabilidad [C1, H-01]:** persistir el evento como `pendiente` en `eventos_webhook` (writeConcern majority + j) **antes** de responder 2xx; si Mongo falla, 503 para que Stripe reintente. Estados `pendiente → en_proceso → aplicado | fallido | descartado`; `en_proceso` lleva lease de 60 s y se reclama si vence. Una reentrega de un evento `pendiente` o `en_proceso` vencido lo reencola; si ya está `aplicado`, 2xx sin efecto. Entrega ≠ efecto económico: `clave_economica` evita aplicar dos veces el mismo reembolso o disputa.
 4. **No confiar en el orden ni en el contenido del evento:** tras validar, se vuelve a consultar el objeto (suscripción/factura) a la API de Stripe y se recalculan los `derechos` (reconciliación).
 5. Eventos mínimos: `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created|closed`.
-6. Responder 2xx rápido; trabajo pesado asíncrono; reintentos de Stripe tolerados; una tarea periódica reconcilia suscripciones activas contra Stripe cada noche.
+6. Responder 2xx rápido tras persistir; trabajo asíncrono con backoff (30 s, 2 min, 10 min, 30 min, 2 h, 6 h, 12 h, 24 h; tras 8 intentos `fallido` y alerta) y efectos externos por outbox con clave de idempotencia determinista; **reconciliación completa** nocturna y a demanda (suscripciones no terminales y terminadas en 60 días, reembolsos pendientes, disputas abiertas, facturas abiertas de 45 días, intentos sin cerrar) que crea eventos `origen = reconciliacion`. Un solo Checkout pagable por cuenta (índice único parcial de `intentos_pago`).
 7. Claves restringidas (Restricted API Key) con permisos mínimos; secretos en el gestor del VPS (06 SEC).
 8. **Segundo proveedor (PayPal, si se activa)**: mismo flujo con verificación de la firma de sus webhooks y consulta del objeto a su API; `eventos_pago` es único por `{proveedor, evento_id}`; los `derechos` se recalculan por unión de fuentes (Q-05) con idempotencia por proveedor; una cuenta no puede tener dos suscripciones activas (se rechaza la segunda) [D, [21](21-pagos-latam-usa-y-fiscal.md) §6.9].
 9. **[DD-13] El webhook es la única fuente de verdad del pago para la app:** la página de éxito del Checkout y su `success_url` **no** confirman nada. Tras procesar el evento, Cloud actualiza `intentos_pago`, `suscripciones` y `derechos` (versión +1) y el polling de la app (§10.10) lo ve. Si el webhook se retrasa, una consulta a la API de Stripe de la sesión de Checkout (como en el punto 4; máx. 1 cada 15 s por intento) puede adelantar el estado, sin saltarse la reconciliación ni la idempotencia.
@@ -1089,6 +1105,8 @@ sequenceDiagram
 
 ### 10.6 Estados de la suscripción y efecto en los derechos
 
+**[C1, contrato provisional]** Los derechos son una función pura `derechos = f(estado)` con precedencia P1..P8 (cuenta cerrada o baja, disputa abierta, reembolso extintivo, compensación parcial, **factura no pagada = sin fuente**, `past_due` con una sola gracia de 3 días, `cancel_at_period_end`, fuentes promocionales independientes); definición y restablecimiento en CLOUD-C1 §4. `active` con una factura sin pagar **no** da premium. Los hechos de un periodo ya terminado no revocan retroactivamente el vigente.
+
 | Estado Stripe / interno | ¿Premium? | Detalle |
 |---|---|---|
 | Sin suscripción | No | Gratis |
@@ -1097,7 +1115,7 @@ sequenceDiagram
 | `active` con `cancel_at_period_end` | Sí hasta `periodo_fin` | |
 | `past_due` | Sí hasta `gracia_hasta` (3 días) | Luego no |
 | `unpaid` / `canceled` | No | |
-| Reembolsada | No desde la fecha del reembolso | Termina Premium **y se revoca la licencia** (§10.9); política en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md) |
+| Reembolsada | **Solo si la ruta extingue el derecho** (`extingue_derecho`; C1 P3/P4). Un reembolso `fallido` no devuelve el acceso | Termina Premium **y se revoca la licencia** en las rutas que extinguen (§10.9); política en [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md); pagos y fiscal en [21](21-pagos-latam-usa-y-fiscal.md) |
 | Disputada | No de inmediato | Premium suspendido (no es baja por piratería); reevaluar al cerrarse la disputa |
 | Suspendida o dada de baja por piratería | No | Niveles 2 y 3 de §10.9; los proyectos del usuario siguen accesibles (RE-20) |
 | Días de regalo / pase de día | Sí mientras dure | Por unión (Q-05) |
@@ -1107,6 +1125,8 @@ sequenceDiagram
 Picos de 401/429; ratio de fallos de login y de A2F; fallos de verificación de firma de webhook; eventos Stripe sin procesar > 5 min; desajuste entre Stripe y `suscripciones` (reconciliación nocturna); canjes por hash/día; cuentas con más dispositivos de los permitidos o tickets inusuales; banderas RE-17 repetidas por 1000 licencias; intentos de reutilizar un `tid`; lecturas masivas de recursos MCP; tickets `expirado` tras activar (abuso); desviaciones del ledger; devoluciones/disputas por día y **tasa de disputas mensual** (alerta desde 0.3 %; Visa marca «no conforme» con 5 casos y 0.5 %, [22](22-politica-reembolsos-y-piratería-análisis.md) §4.2 [VERIFICADO docs.stripe.com, 2026-11-20]); tasa de nuevos registros y de conversión; uso de créditos web frente a capacidad; salud del backup (< 26 h); caducidad de certificados; rotación de llaves próxima; cuota de correo (Resend 100/día); altas de instalación por hash y día (picos = farmeo); confirmaciones de la lista de registro; vinculaciones por hash y día, canjes de código reutilizados (replay), intentos fallidos de código de dispositivo, intentos de vincular un 4.º dispositivo, y pagos aprobados en Stripe cuyo estado no llega a `confirmado` en 5 min (desfase del webhook).
 
 ### 10.8 Datos mínimos que se usarían [DD-8]
+
+**[C1, contrato provisional]** Máscara RE-17 v1 con posiciones fijas (`sig_invalid`=0, `pack_hash_mismatch`=1, `debugger_seen`=2, `dyld_env`=3, `clock_tamper`=4, `unsigned_build`=5; `integrity.rs`): retención de **90 días** con `integridad_obs` (TTL) y lectura con vencimiento (ausencia o caducidad no equivalen a fallo); las copias rotan en ≤ 35 días o excluyen esos campos (**PD-9, propuesta pendiente**). `huella_tarjeta_hmac` se conserva según **Q24 (PD-4, propuesta pendiente del dueño)**.
 
 Principio: el mínimo para operar, limitar abuso y cobrar. **Nunca** contenido de videos ni guiones, ni huella de hardware. Retenciones marcadas [D] son propuestas por confirmar con el abogado; bases del RGPD [PREVIO], no validadas. Política de reembolsos: [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md); pagos y fiscal: [21](21-pagos-latam-usa-y-fiscal.md).
 
@@ -1130,6 +1150,8 @@ Principio: el mínimo para operar, limitar abuso y cobrar. **Nunca** contenido d
 Fuera de la lista y por tanto **no se guardan**: contenido de videos y guiones, contraseñas, códigos A2F, cookies de la web o datos de tarjeta en la app (DD-13; la tarjeta solo la ve Stripe), huella de hardware, IP en claro, ubicación, rutas y nombres de archivo, y cualquier dato fuera de los bits enumerados de RE-17 (DD-10). Aplicados en los borradores legales y en 05 §3.21 (2026-11-20), pendientes del abogado; sigue pendiente el ajuste de 05 §10 y 06 PRX-05 (§4.3).
 
 ### 10.9 Reembolsos, avisos de renovación, bajas y aceptación al suscribirse [DD-8, doc 22]
+
+**[C1, contrato provisional]** Rutas de reembolso (H-15) en CLOUD-C1: `garantia_7d`, `discrecional_anual`, `renovacion_olvidada_anual` (**deshabilitada por defecto, PD-12**), `legal`, `falla`, `menor`, `cierre_cuenta`. Consentimiento: **seis casillas de aceptación** (`terminos`, `contrato_licencia`, `uso_aceptable`, `reembolsos_bajas`, `renovacion_automatica` y `ejecucion_inmediata` solo donde la ley lo permita) y **privacidad informativa sin casilla**; el registro se liga al intento (`ctx.intento_id`) y, sin él, no se crea el Checkout. Confirmación firmada y correo con importe final, impuestos, descuento, fecha de renovación y descriptor; aviso por ciclo (mensual −7 d, anual −30 d, a revisar con abogado) y, si rebota, la renovación se aplaza (**PD-11, propuesta pendiente del dueño**). Importe con impuestos incluidos y discrepancia → ruta `legal` (**PD-10, pendiente**).
 
 Fuente de las reglas: [`legal/politica-de-reembolsos-y-bajas.md`](legal/politica-de-reembolsos-y-bajas.md) (borrador, [J]) y [22](22-politica-reembolsos-y-piratería-análisis.md) (análisis, con lo verificado y lo no verificado por país). El dueño las **aprobó como propuesta (DD-11, 2026-11-20)**; falta la revisión del abogado.
 
@@ -1310,6 +1332,8 @@ Esfuerzo (puntos: S=1, M=2-3, L=4, XL=6; las cifras nuevas son [ESTIMACIÓN]). *
 | **W3** Cuenta y suscripción en el sitio web (nueva, DD-13; absorbe las pantallas de X4) | Codex | Registro y login (consume X1), **pantallas de consentimiento de vinculación y de código de dispositivo**, Mi cuenta, Mis dispositivos (revocar), **Suscripción** (planes, las siete casillas de §10.9, creación del Checkout, Customer Portal, páginas de éxito y cancelación, solicitud de reembolso), referidos (código, pases, cupones), baja de cuenta; CSP estricta y sin cookies innecesarias | `front/` (cuenta; propuesto `front/cuenta/`) | Pruebas de aceptación AC-1, AC-2, AC-8, AC-9 en la parte web; Checkout no se crea sin las casillas; capturas con la marca de 07 | X1, X8, X2 (Checkout), contratos C2/C3, A0 para publicar | **Maqueta sí**; integración tras X1, X8 y X2 |
 
 ### 12.3 Dependencias
+
+**[C1, contrato provisional]** C6 (licencias, tickets, referidos y revocación en el mismo servicio de X1/X8/X2, **propuesta CA-3 = B, PD-2**) depende de `C1 + base X1`; C5 E2E depende de C6. Hito final: «C1 define, C2/C3 deciden, C6 compone»; `x-owner` del OpenAPI es la fuente del reparto. Si el dueño elige A, `x-owner: C6` pasa a «módulo de licencias de X1».
 
 ```mermaid
 flowchart LR
@@ -1512,6 +1536,8 @@ Orden recomendado: **ola 1** (ya): **A0 (el dueño)**, C1, C2, C3, C4a, X1, X4-l
 ---
 
 ## 16. Preguntas que solo el dueño puede responder
+
+**[C1, contrato provisional]** Q24 (huella de tarjeta) pasa a **PD-4**; nuevas preguntas **PD-5..PD-12** (lease de 7 días para riesgo; pases solo en línea; `regen` hasta 72 h tras completar; posiciones de la máscara; backups ≤ 35 d; impuestos incluidos y discrepancia; rebote del aviso aplaza la renovación; `renovacion_olvidada_anual` deshabilitada). Texto completo y efecto de cada cambio: CLOUD-C1 §8.
 
 Catálogo de las preguntas con su texto completo. **La lista vigente, con recomendación y con quién espera cada una, está al inicio del documento** («Preguntas abiertas del dueño»).
 

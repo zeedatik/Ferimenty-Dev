@@ -15,6 +15,8 @@
 
 ## 1. Comparativa de pasarelas (cobros recurrentes de ~USD 2)
 
+**[C1, contrato provisional]** El contrato modela un `ProveedorPago` con **capacidades verificables** (`micropagos`, `recurrencia`, `reembolso`, `divisa`) y `metodos_pago_habilitados = [card]` al inicio (H-16): OXXO queda fuera (sin recurrencia ni reembolso nativo; MCC 6538) y PayPal solo como interfaz con `x-habilitado: false` hasta verificar micropagos, FX y disputas. Managed Payments (MoR) y el MCC de OXXO por verificar con el proveedor.
+
 ### 1.1 Datos de cada opción
 
 | Opción | Tarifa (cuenta del dueño en México) | Recurrente | Notas y límites |
@@ -140,6 +142,8 @@ Las plataformas digitales intermediarias de bienes/servicios entre terceros tien
 El impuesto lo paga el comprador (se suma o se incluye en el precio). Si el precio es «con impuesto incluido» y el dueño decide absorber el 13-21 %, el neto de USD 1.99 cae a ~1.3-1.4 en esos países.
 
 ### 2.7 Qué pide Stripe para aprobar el sitio y activar la cuenta (DD-13)
+
+**[C1, contrato provisional]** El sitio sigue siendo requisito de Stripe. Con DD-14 la app **no está firmada**, y eso no condiciona el cobro ni se presenta como aviso previo al pago.
 
 Con DD-13 la suscripción se compra en el sitio web oficial, no en la app: el sitio es lo que Stripe ve. Lectura del 2026-11-20 de la documentación oficial (extractor automático: reconfirmar al activar).
 
