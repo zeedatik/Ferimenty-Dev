@@ -1,0 +1,30 @@
+---
+title: Iniciar sesión
+description: Inicia sesión en Ferimenty con tu correo y contraseña. Recibirás un código por correo para terminar.
+path: /entrar/
+nav: cuenta
+page: entrar
+noindex: true
+scripts: pages/auth.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Iniciar sesión</h1>
+    <p class="lead">Escribe tu correo y tu contraseña. Después te enviaremos un código por correo.</p>
+    <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
+    <form id="form-entrar" class="form" novalidate>
+      <div class="notice notice--error" data-resumen hidden></div>
+      <div class="field">
+        <label for="correo">Correo electrónico</label>
+        <input id="correo" name="correo" type="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="contrasena">Contraseña</label>
+        <input id="contrasena" name="contrasena" type="password" autocomplete="current-password" required aria-describedby="aviso-dominio">
+        <p id="aviso-dominio" class="hint">Escribe tu contraseña solo en {{DOMINIO}}. La app de Ferimenty nunca te la pide.</p>
+      </div>
+      <button class="button" type="submit">Continuar</button>
+      <p class="hint"><a href="/recuperar/">Olvidé mi contraseña</a> · <a href="/registro/">Crear cuenta</a></p>
+    </form>
+  </div>
+</section>

@@ -1,0 +1,6 @@
+{
+  "version": null,
+  "nota": "Aun no hay version publicada. Al publicar, completa version, archivos (nombre, sistema, sha256, url relativa) y clave_minisign.",
+  "clave_minisign": null,
+  "archivos": []
+}

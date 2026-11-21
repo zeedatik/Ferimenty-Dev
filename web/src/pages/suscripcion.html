@@ -1,0 +1,39 @@
+---
+title: Suscripción Premium
+description: Suscríbete a Ferimenty Premium. El pago se hace en la página segura de Stripe; antes ves el precio, la periodicidad y la renovación automática.
+path: /cuenta/suscripcion/
+nav: cuenta
+page: suscripcion
+noindex: true
+scripts: pages/subscribe.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Suscripción Premium</h1>
+    <p id="cargando"><span class="spinner" aria-hidden="true"></span>Preparando el pago…</p>
+    <div id="resultado" class="notice" hidden tabindex="-1"></div>
+    <form id="form-pago" class="form form--wide" novalidate hidden>
+      <fieldset class="segmented"><legend class="label">Plan</legend>
+        <label><input type="radio" name="plan" value="mensual" checked><span>Mensual</span></label>
+        <label><input type="radio" name="plan" value="anual"><span>Anual</span></label>
+      </fieldset>
+      <fieldset class="segmented"><legend class="label">Moneda</legend>
+        <label><input type="radio" name="moneda" value="USD" checked><span>USD</span></label>
+        <label><input type="radio" name="moneda" value="MXN"><span>MXN</span></label>
+      </fieldset>
+      <p class="hint">MXN es para tarjetas mexicanas. Con otra tarjeta, elige USD.</p>
+      <div id="aceptaciones"></div>
+      <div class="notice" id="resumen-box"><strong>Antes de pagar</strong><p id="resumen-pago"></p></div>
+      <div class="actions">
+        <button class="button" type="submit" name="proveedor" value="stripe" id="pagar-stripe">Pagar con tarjeta (Stripe)</button>
+        <button class="button button--outline" type="submit" name="proveedor" value="paypal" id="pagar-paypal">Pagar con PayPal</button>
+      </div>
+      <p class="hint">Te llevaremos a la página segura de Stripe o de PayPal, según elijas. Ferimenty no recibe tu tarjeta ni tus datos de PayPal. Volver a esta página no activa Premium: se activa cuando Stripe confirma el pago.</p>
+    </form>
+    <section id="reembolso" class="prose" aria-labelledby="h-reemb">
+      <h2 id="h-reemb">Reembolsos y cancelación</h2>
+      <p>Garantía de 7 días en tu primer cobro, sin preguntas. Para cancelar o ver facturas usa «Administrar suscripción» en <a href="/cuenta/">Mi cuenta</a>. Reglas completas en la <a href="/legal/reembolsos/">política de reembolsos</a>.</p>
+    </section>
+  </div>
+  <script type="application/json" id="precios-json">{{PRECIOS_JSON}}</script>
+</section>

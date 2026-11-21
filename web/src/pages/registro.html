@@ -1,0 +1,37 @@
+---
+title: Crear cuenta
+description: Crea tu cuenta de Ferimenty. Solo necesitas correo, usuario y contraseña. La cuenta es obligatoria únicamente para Premium.
+path: /registro/
+nav: registro
+page: registro
+noindex: true
+scripts: pages/auth.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Crear cuenta</h1>
+    <p class="lead">La cuenta es necesaria solo para Premium. El plan gratis funciona sin ella.</p>
+    <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
+    <form id="form-registro" class="form" novalidate>
+      <div class="notice notice--error" data-resumen hidden></div>
+      <div class="field">
+        <label for="correo">Correo electrónico</label>
+        <input id="correo" name="correo" type="email" autocomplete="email" required maxlength="254">
+      </div>
+      <div class="field">
+        <label for="usuario">Nombre de usuario</label>
+        <input id="usuario" name="usuario" type="text" autocomplete="username" required minlength="3" maxlength="32" aria-describedby="usuario-ayuda">
+        <p id="usuario-ayuda" class="hint">Entre 3 y 32 caracteres.</p>
+      </div>
+      <div class="field">
+        <label for="contrasena">Contraseña</label>
+        <input id="contrasena" name="contrasena" type="password" autocomplete="new-password" required minlength="12" maxlength="256" aria-describedby="pass-ayuda">
+        <p id="pass-ayuda" class="hint">Mínimo 12 caracteres. Escríbela solo en {{DOMINIO}}.</p>
+      </div>
+      <div id="aceptaciones"><p class="hint">Cargando documentos legales…</p></div>
+      <button class="button" type="submit">Crear cuenta</button>
+      <p class="hint">¿Ya tienes cuenta? <a href="/entrar/">Inicia sesión</a>.</p>
+    </form>
+    <div id="resultado" class="notice" hidden></div>
+  </div>
+</section>

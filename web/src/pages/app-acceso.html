@@ -1,0 +1,22 @@
+---
+title: Vincular tu app
+description: Confirma que quieres vincular la app de Ferimenty de este equipo con tu cuenta.
+path: /app/acceso/
+nav: cuenta
+page: app-acceso
+noindex: true
+scripts: pages/link.js
+---
+<section class="section">
+  <div class="container prose">
+    <h1>Vincular tu app</h1>
+    <p id="cargando"><span class="spinner" aria-hidden="true"></span>Cargando la solicitud…</p>
+    <div id="consentimiento" hidden>
+      <p class="lead">La app de Ferimenty de este equipo pide vincularse con tu cuenta.</p>
+      <p>Continúa solo si acabas de iniciarlo desde tu app. La app nunca te pide contraseña: la escribes únicamente aquí, en {{DOMINIO}}.</p>
+      <div id="datos"></div>
+      <div id="acciones"></div>
+    </div>
+    <div id="resultado" class="notice" hidden></div>
+  </div>
+</section>
