@@ -18,6 +18,10 @@ cargo clippy -j "$JOBS" --workspace --all-targets -- -D warnings
 step "cargo test --workspace (perfil fake: sin herramientas externas)"
 cargo test -j "$JOBS" --workspace
 
+step "IOP-1 (Node.js y vectores Rust del workspace)"
+node --test services/cloud/test/interop.test.mjs
+git diff --exit-code HEAD -- crates/ferimenty-licensing/tests/vectors
+
 step "cargo deny check"
 if cargo deny --version >/dev/null 2>&1; then
   cargo deny check
