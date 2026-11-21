@@ -15,7 +15,8 @@ D = os.path.join(ROOT, "docs")
 C = os.path.join(D, "contratos")
 FILES = [os.path.join(C, f) for f in (
     "CLOUD-C1.md", "CLOUD-C1-CAMBIOS-REQUERIDOS.md", "CLOUD-C1-PENDIENTES.md", "CLOUD-PRUEBAS-ACEPTACION.md",
-    "HANDOFF-CODEX-CLOUD.md", "LICENCIAS-FORMATOS.md", "cloud-state-machines.md")]
+    "CAMBIOS-REQUERIDOS-SITIO-PAYPAL.md", "HANDOFF-CODEX-CLOUD.md", "LICENCIAS-FORMATOS.md",
+    "cloud-state-machines.md")]
 FILES += [os.path.join(C, "cloud-mongo-schemas", "indexes.md")]
 FILES += [os.path.join(D, f) for f in ("README.md", "05-modelo-datos-mongodb.md", "06-plan-de-seguridad.md",
     "18-plan-suscripcion-referidos-y-proteccion.md", "19-antiingenieria-inversa-y-mcp.md",
@@ -54,7 +55,7 @@ for f in FILES:
 c1 = open(os.path.join(C, "CLOUD-C1.md"), encoding="utf-8").read()
 defined_pd = set(re.findall(r"^\| (PD-\d+) \|", c1, re.M))
 acc = open(os.path.join(C, "CLOUD-PRUEBAS-ACEPTACION.md"), encoding="utf-8").read()
-defined_ct = set(re.findall(r"\| (CT-[A-Z]+-\d+) \|", acc))
+defined_ct = set(re.findall(r"^\| (CT-[A-Z]+-\d+)(?: \(S\))? \|", acc, re.M))
 defined_h = set(re.findall(r"^### (H-\d+)", c1, re.M))
 h20 = set(re.findall(r"^### (H-\d+)", open(os.path.join(D, "20-revision-codex-plan-suscripcion.md"), encoding="utf-8").read(), re.M))
 for f in FILES:
