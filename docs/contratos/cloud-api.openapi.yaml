@@ -4,7 +4,7 @@ info:
   title: "Ferimenty Cloud API"
   version: "1.0.0"
   summary: "Contrato de la nube C1 (CLOUD_CONTRACT_VERSION = 1)"
-  description: "Contrato del servicio Ferimenty Cloud: cuentas web, enlace de la app (PKCE + loopback y código de dispositivo), licencias, tickets, suscripción (Stripe Checkout/Portal alojados), referidos, aceptaciones, lista W0, webhooks y salud.\n\nReglas transversales (detalle en docs/contratos/CLOUD-C1.md):\n- Errores `application/problem+json` con `code` estable.\n- Día de cuota = UTC con reloj del servidor.\n- Peticiones de la app: prueba de posesión que cubre método, destino, hash del cuerpo, `Ferimenty-Operation`, marca de tiempo y vigencia (bytes canónicos: crate de C1b). Respuestas de la app: cabecera `Ferimenty-Response-Signature` (Ed25519 sobre el cuerpo en bruto) y `hora_servidor`.\n- `x-owner` indica quién implementa cada operación (CA-3 propuesta B: X1 auth, X8 enlace, X2 pagos, C6 licencias/tickets/referidos; pendiente del dueño).\n- `x-rate-limit` documenta límites de §10.2 de docs/18; `red` = por HMAC de IP (puede dar 429), `sujeto` = por cuenta/instalación (silencioso en login).\n- El dominio `ferimenty.<dominio>` es un marcador: aún no existe (A0)."
+  description: "Contrato del servicio Ferimenty Cloud: cuentas web, enlace de la app (PKCE + loopback y código de dispositivo), licencias, tickets, suscripción (Stripe Checkout/Portal alojados y PayPal Subscriptions por API, DD-16), referidos, aceptaciones, lista W0, webhooks y salud.\n\nReglas transversales (detalle en docs/contratos/CLOUD-C1.md):\n- Errores `application/problem+json` con `code` estable.\n- Día de cuota = UTC con reloj del servidor.\n- Peticiones de la app: prueba de posesión que cubre método, destino, hash del cuerpo, `Ferimenty-Operation`, marca de tiempo y vigencia (bytes canónicos: crate de C1b). Respuestas de la app: cabecera `Ferimenty-Response-Signature` (Ed25519 sobre el cuerpo en bruto) y `hora_servidor`.\n- `x-owner` indica quién implementa cada operación (CA-3 propuesta B: X1 auth, X8 enlace, X2 pagos [X2a Stripe y X2b PayPal, DD-16], C6 licencias/tickets/referidos; pendiente del dueño).\n- `x-rate-limit` documenta límites de §10.2 de docs/18; `red` = por HMAC de IP (puede dar 429), `sujeto` = por cuenta/instalación (silencioso en login).\n- El dominio `ferimenty.<dominio>` es un marcador: aún no existe (A0)."
   license:
     name: "Proprietary"
     identifier: "LicenseRef-Ferimenty"
@@ -1277,7 +1277,7 @@ paths:
       tags:
         - "suscripciones"
       summary: "Crear la sesión de Checkout alojada"
-      description: "Solo web (DD-13). En una transacción: reserva el único intento pagable de la cuenta, inserta las filas de `aceptaciones` (`accion=pago`, ctx con importe visible y `intento_id`) y crea la sesión con Idempotency-Key `intento:<id>` (Stripe conserva claves 24 h [VERIFICADO docs.stripe.com/api/idempotent_requests, 2026-11-20]). 422 `aceptaciones_faltantes`."
+      description: "Solo web (DD-13). Con `proveedor = paypal` (DD-16): tras reservar el intento y registrar las aceptaciones, Cloud crea la suscripción por API (`POST /v1/billing/subscriptions` con `plan_id` de la oferta, `custom_id = intento_id`, `application_context.return_url = https://ferimenty.com/v1/suscripciones/paypal/retorno?intento=<id>` y `cancel_url = .../cancelacion?intento=<id>`, `user_action = SUBSCRIBE_NOW`, cabecera `PayPal-Request-Id = intento:<id>`), guarda `intentos_pago.proveedor_ref` y devuelve el enlace `approve`. 409 `suscripcion_activa` si ya hay una no terminal que no se cancela al fin del periodo. En una transacción: reserva el único intento pagable de la cuenta, inserta las filas de `aceptaciones` (`accion=pago`, ctx con importe visible y `intento_id`) y crea la sesión con Idempotency-Key `intento:<id>` (Stripe conserva claves 24 h [VERIFICADO docs.stripe.com/api/idempotent_requests, 2026-11-20]). 422 `aceptaciones_faltantes`."
       security:
         - sesionWeb: []
       x-owner: "X2"
@@ -1310,6 +1310,7 @@ paths:
       tags:
         - "suscripciones"
       summary: "Crear sesión del Customer Portal"
+      description: "Solo para suscripciones de Stripe. Para PayPal responde 409 `portal_no_disponible_proveedor`: PayPal no tiene un portal propio integrable; usar `POST /v1/suscripciones/cancelar` y las páginas de la cuenta."
       security:
         - sesionWeb: []
       x-owner: "X2"
@@ -1326,6 +1327,8 @@ paths:
           "$ref": "#/components/responses/E401"
         "404":
           "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
         "429":
           "$ref": "#/components/responses/E429"
   "/v1/suscripciones/mia":
@@ -1382,6 +1385,107 @@ paths:
           "$ref": "#/components/responses/E404"
         "409":
           "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/paypal/retorno":
+    get:
+      operationId: "paypalRetorno"
+      tags:
+        - "suscripciones"
+      summary: "Retorno del navegador tras aprobar en PayPal (informativo)"
+      description: "`return_url` de la suscripción de PayPal. PayPal añade `subscription_id`, `ba_token` y `token`. NO confirma el pago ni concede derechos: solo marca `intentos_pago.retorno_visto_en`, compara `subscription_id` con el `proveedor_ref` guardado (si no coincide, lo ignora) y, como máximo 1 vez cada 15 s por intento, lee la suscripción a la API de PayPal para adelantar el estado (la reconciliación y la idempotencia no se saltan). Responde 303 a `https://ferimenty.com/cuenta/suscripcion/estado?intento=<id>`. La autoridad es el webhook (`/v1/webhooks/paypal`) o la reconciliación."
+      security: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "30/hora por HMAC de IP"
+        sujeto: "1 lectura al proveedor cada 15 s por intento"
+      parameters:
+        - name: "intento"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-f]{32}$"
+        - name: "subscription_id"
+          in: "query"
+          schema:
+            type: "string"
+            maxLength: 64
+        - name: "ba_token"
+          in: "query"
+          schema:
+            type: "string"
+            maxLength: 64
+        - name: "token"
+          in: "query"
+          schema:
+            type: "string"
+            maxLength: 64
+      responses:
+        "303":
+          description: "Redirige a la página de estado del sitio"
+          headers:
+            Location:
+              schema:
+                type: "string"
+                format: "uri"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/paypal/cancelacion":
+    get:
+      operationId: "paypalCancelacion"
+      tags:
+        - "suscripciones"
+      summary: "El usuario canceló en PayPal antes de aprobar (informativo)"
+      description: "`cancel_url` de la suscripción de PayPal. Marca el intento `cancelado` solo si la suscripción sigue en `APPROVAL_PENDING` según la API de PayPal; un intento que ya se confirmó no retrocede. Responde 303 a `https://ferimenty.com/cuenta/suscripcion/estado?intento=<id>`."
+      security: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "30/hora por HMAC de IP"
+      parameters:
+        - name: "intento"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-f]{32}$"
+      responses:
+        "303":
+          description: "Redirige a la página de estado del sitio"
+          headers:
+            Location:
+              schema:
+                type: "string"
+                format: "uri"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/cancelar":
+    post:
+      operationId: "suscripcionCancelar"
+      tags:
+        - "suscripciones"
+      summary: "Cancelar la suscripción (cualquier proveedor)"
+      description: "Solo web. Stripe: `cancel_at_period_end = true`. PayPal: llama a la API de cancelación (inmediata e irreversible en el proveedor, no se vuelve a cobrar) y el dominio conserva `cancel_at_period_end = true`: el acceso sigue hasta `periodo_actual_fin` de la última factura pagada. Idempotente. No es un reembolso."
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "10/hora por cuenta"
+      responses:
+        "202":
+          description: "Aceptado; el estado llega por webhook o reconciliación"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
         "429":
           "$ref": "#/components/responses/E429"
   "/v1/suscripciones/reembolso":
@@ -1783,16 +1887,14 @@ paths:
       operationId: "webhookPaypal"
       tags:
         - "webhooks"
-      summary: "Webhook de PayPal (opcional; deshabilitado hasta aprobar micropagos)"
-      description: "Misma máquina de estados; `x-habilitado: false` hasta la aprobación comercial (H-16)."
+      summary: "Webhook de PayPal (DD-16)"
+      description: "URL registrada en el panel de PayPal: `https://ferimenty.com/v1/webhooks/paypal` (el host exacto lo fija X7). Cuerpo en bruto; cabeceras `PAYPAL-TRANSMISSION-ID`, `PAYPAL-TRANSMISSION-TIME`, `PAYPAL-TRANSMISSION-SIG`, `PAYPAL-CERT-URL`, `PAYPAL-AUTH-ALGO`. Verificación fail-closed con `POST /v1/notifications/verify-webhook-signature` y el `webhook_id` del entorno (`verification_status = SUCCESS`): si la verificación responde FAILURE, 400 sin detalle; si la llamada a PayPal falla, 503 para que PayPal reintente. Persiste el evento (`evento_id` = `id` del evento) como `pendiente` (majority, j) y SOLO ENTONCES responde 2xx; entrega al menos una vez, duplicada y sin orden garantizado: el trabajador relee la suscripción y sus transacciones a la API de PayPal y recalcula (convergente). Eventos: BILLING.SUBSCRIPTION.CREATED|ACTIVATED|UPDATED|SUSPENDED|CANCELLED|EXPIRED|PAYMENT.FAILED, PAYMENT.SALE.COMPLETED|PENDING|DENIED|REFUNDED|REVERSED, CUSTOMER.DISPUTE.CREATED|UPDATED|RESOLVED; el resto `descartado`. Mapeo en cloud-state-machines.md §7. `x-habilitado` pasa a `true` solo con el `webhook_id` live configurado y los CT-PP-* en verde en sandbox."
+      x-habilitado: false
       security:
         - paypalSignature: []
-      x-owner: "X2"
-      x-rate-limit:
-        nota: "Igual que Stripe"
       responses:
         "200":
-          description: "OK"
+          description: "Evento persistido como trabajo durable"
           content:
             "application/json":
               schema:
@@ -1801,6 +1903,9 @@ paths:
           "$ref": "#/components/responses/E400"
         "503":
           "$ref": "#/components/responses/E503"
+      x-owner: "X2"
+      x-rate-limit:
+        nota: "Sin límite por IP; cuerpo máx. 256 KiB; verificación de firma antes de cualquier trabajo"
   "/v1/admin/reembolsos/{reembolso_id}/decision":
     post:
       operationId: "adminReembolsoDecision"
@@ -1890,6 +1995,7 @@ paths:
       tags:
         - "admin"
       summary: "Lanzar reconciliación completa"
+      description: "Recorre todos los proveedores habilitados. PayPal: lista de suscripciones propias (por `paypal_subscription_id` y `GET /v1/billing/subscriptions/{id}`), transacciones de cada una (`GET /v1/billing/subscriptions/{id}/transactions` por rangos de fechas), reembolsos pendientes (consulta del reembolso por su id), disputas abiertas (`GET /v1/customer/disputes`) y eventos perdidos (`GET /v1/notifications/webhooks-events` con reenvío). Cada diferencia crea un evento `origen = reconciliacion`."
       security:
         - sesionWeb: []
           adminMfa: []
@@ -3007,6 +3113,13 @@ components:
     CheckoutSolicitud:
       type: "object"
       properties:
+        proveedor:
+          type: "string"
+          enum:
+            - "stripe"
+            - "paypal"
+          default: "stripe"
+          description: "Proveedor elegido en la web («Pagar con tarjeta» o «Pagar con PayPal», DD-16). `paypal` crea una suscripción por API (Billing Plan) y devuelve la URL de aprobación de PayPal. Un enlace de PayPal.me o un botón de pago único NO sirve: no es recurrente ni identifica la cuenta."
         intento_id:
           type: "string"
           pattern: "^[0-9a-f]{32}$"
@@ -3044,16 +3157,22 @@ components:
         intento_id:
           type: "string"
           pattern: "^[0-9a-f]{32}$"
+        proveedor:
+          type: "string"
+          enum:
+            - "stripe"
+            - "paypal"
         checkout_url:
           type: "string"
           format: "uri"
-          description: "Dominio de Stripe; solo la web la sigue"
+          description: "Dominio de Stripe (Checkout) o de PayPal (enlace `approve` de la suscripción); solo la web la sigue"
         expira_en:
           type: "string"
           format: "date-time"
       additionalProperties: false
       required:
         - "intento_id"
+        - "proveedor"
         - "checkout_url"
         - "expira_en"
     PortalRespuesta:
@@ -3068,6 +3187,11 @@ components:
     SuscripcionMia:
       type: "object"
       properties:
+        proveedor:
+          type: "string"
+          enum:
+            - "stripe"
+            - "paypal"
         estado_proveedor:
           type: "string"
         plan:

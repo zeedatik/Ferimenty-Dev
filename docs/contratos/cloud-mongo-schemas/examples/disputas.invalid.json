@@ -121,5 +121,30 @@
       },
       "v": 1
     }
+  },
+  {
+    "caso": "sin proveedor",
+    "doc": {
+      "_id": {
+        "$oid": "66f000000000000000000c02"
+      },
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "dispute_ref": "dp_Abc123",
+      "charge_ref": "ch_Abc123",
+      "estado": "abierta",
+      "motivo_proveedor": "fraudulent",
+      "monto_minor": 199,
+      "moneda": "USD",
+      "abierta_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "efecto_aplicado": "suspendida",
+      "sincronizado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "v": 1
+    }
   }
 ]

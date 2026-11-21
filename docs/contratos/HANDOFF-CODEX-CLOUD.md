@@ -8,7 +8,7 @@ Fecha: 2026-11-20. Alcance: lo que quedó **congelado como Cloud Contract v1 pro
 |---|---|---|
 | Bytes y criptografía de licencias | [`LICENCIAS-FORMATOS.md`](LICENCIAS-FORMATOS.md) y `crates/ferimenty-licensing` | Sobre `MAGIC.kid.b64url(carga).b64url(firma)` con JSON canónico solo con enteros; Ed25519 con `verify_strict`; documentos FRL1, FTK1, FTA1, FRV1, FKS1, FPP1; claims y nombres del código; evaluación de licencia y sus 10 estados; ciclo del ticket; motor de cuotas Q-01..Q-12; máscara de integridad v1 (6 bits) |
 | Vectores | `crates/ferimenty-licensing/tests/vectors/*.json` | Claves de **prueba públicas** y resultados esperados; `vectors_are_up_to_date` los regenera de forma determinista. Cambiar un byte exige `FERIMENTY_UPDATE_VECTORS=1` y una nota de versión |
-| API | [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml) | 58 operaciones, `x-owner` y `x-rate-limit` por operación, errores `application/problem+json` con `code` estable, tokens opacos con patrón `MAGIC.kid.carga.firma`, prueba de posesión FPP1 en `Ferimenty-Signature`, `fta1` en la activación, `frv1` en la lista de revocación, `GET /v1/claves` (FKS1) |
+| API | [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml) | 61 operaciones, `x-owner` y `x-rate-limit` por operación, errores `application/problem+json` con `code` estable, tokens opacos con patrón `MAGIC.kid.carga.firma`, prueba de posesión FPP1 en `Ferimenty-Signature`, `fta1` en la activación, `frv1` en la lista de revocación, `GET /v1/claves` (FKS1) |
 | Datos | [`cloud-mongo-schemas/`](cloud-mongo-schemas/) | 29 `$jsonSchema`, índices, TTL y ejemplos válidos e inválidos; transacciones obligatorias (replica set de un miembro) |
 | Reglas | [`CLOUD-C1.md`](CLOUD-C1.md) §3-§6 | Idempotencia por `Ferimenty-Operation`; derechos como función pura con precedencia P1..P8; webhooks como trabajo durable; commit atómico de ledger y reserva; reposición una sola vez en fuente y periodo originales; respuestas uniformes del login; fusión instalación → cuenta; rutas de reembolso; semicréditos; día UTC |
 | Estados y pruebas | [`cloud-state-machines.md`](cloud-state-machines.md), [`CLOUD-PRUEBAS-ACEPTACION.md`](CLOUD-PRUEBAS-ACEPTACION.md) | Máquinas de webhook, ticket, reembolso, canje y vínculo; casos CT-* con trazabilidad hallazgo → prueba |
@@ -38,8 +38,8 @@ También abiertos fuera de PD: Q12 (custodia de la raíz de claves), Q27 (domini
 
 1. **Dominio oficial** (A0): elegir, comprar y fijar el host; hasta entonces todo usa el marcador `ferimenty.<dominio>` y `api.ferimenty.<dominio>`. Bloquea X7, la publicación de W1/W3, el host fijo compilado en la app y Stripe en producción.
 2. **Cuenta Stripe** de México: alta con contador (doc 21 §2), sitio publicado con términos, privacidad y reembolsos, modo prueba y modo producción como entornos separados; sin esto X2 solo corre en modo prueba.
-3. **PayPal y micropagos**: decidir si se verifica la elegibilidad (micropagos, FX, disputas). El contrato solo deja la interfaz con `x-habilitado: false`.
-4. Decisiones PD-1..PD-12 (§2) y la ceremonia de la **clave raíz** (Q12).
+3. **PayPal (DD-16: segundo método de pago; los pagos deben llegar a la cuenta de PayPal del dueño)**: (a) abrir o verificar una cuenta **PayPal Business** (no personal) a nombre del titular y vincular la cuenta bancaria; (b) **solicitar los micropagos** a PayPal (se piden por contacto; aprobación previa; **no verificado** que aplique a México ni su tarifa); (c) en el panel de desarrollador, crear una **app REST** con credenciales **sandbox** y **live** (separadas) y cuentas de prueba (una Business y una personal); (d) confirmar que la cuenta mexicana puede crear Billing Plans y recibir USD y MXN (no verificado); (e) crear los productos y planes (mensual y anual, USD y MXN) o permitir que la web los cree por API; (f) registrar el webhook `https://ferimenty.com/v1/webhooks/paypal` (el host exacto lo fija X7) con los eventos de suscripción, pago y disputa, y guardar el `webhook_id` de cada entorno. Un enlace público tipo PayPal.me o un botón de pago único **no sirve** para la suscripción. El webhook arranca con `x-habilitado: false` hasta que CT-PP-* pasen en sandbox.
+4. Decisiones PD-1..PD-14 (§2; PD-13 y PD-14 son de PayPal) y la ceremonia de la **clave raíz** (Q12).
 5. Abogado para las rutas de reembolso, el aviso de renovación y la etiqueta de «siete días».
 
 ## 4. Orden de lectura
@@ -70,7 +70,7 @@ Criterios de salida verificables:
 7. Un job de CI ejecuta además `cargo test -p ferimenty-licensing --test vectors` y compara que los archivos no cambiaron (`git diff --exit-code crates/ferimenty-licensing/tests/vectors`).
 8. Mutación: al cambiar un byte de cualquier token del vector, el verificador Node lo rechaza con el mismo código que el Rust.
 
-## 6. Tareas de Codex (X1, X2, X3, X6, X7, X8, W1, W3)
+## 6. Tareas de Codex (X1, X2a, X2b, X3, X6, X7, X8, W1, W3)
 
 Todas dependen de IOP-1 salvo X3 y X6. Cada una se prueba contra los casos CT-* indicados y en **modo de prueba**.
 
@@ -78,7 +78,8 @@ Todas dependen de IOP-1 salvo X3 y X6. Cada una se prueba contra los casos CT-* 
 |---|---|---|---|
 | **X1** Cloud: autenticación y sesiones | Servicio con registro, login en dos pasos, sesión `__Host-fsid` con CSRF, recuperación, alta anónima de instalación, registro de dispositivos, aceptaciones, lista W0; **PKCE + loopback** (`/v1/app/autorizaciones`, `/v1/app/token`, renovar, cerrar sesión) y **código de dispositivo** (RFC 8628: `/v1/app/dispositivo/*`, `/v1/web/vincular/*`); **rate limiting** por HMAC de IP y por sujeto con contadores en `senales_tmp`; **bloqueo progresivo y de IP** con respuestas uniformes (H-09); ADM-05 | Pasan CT-LG-1..8, CT-AC-1..8, CT-VN-1..9 y CT-UT; el login devuelve el mismo estado, cuerpo, cabeceras y latencia (piso configurable) para cuenta inexistente, bloqueada o limitada por cuenta; solo el límite de red da 429 con `Retry-After`; los contadores sobreviven a un reinicio; el cambio de contraseña revoca sesiones y vínculos; 5 altas nuevas por IP y día, reintentos idempotentes no cuentan; IOP-1 en verde | OpenAPI y esquemas; IOP-1; X3 mínimo (Mongo con transacciones) |
 | **X8** Enlace de la app | Autorización y fusión atómica instalación → cuenta (H-07) en `POST /v1/app/token` | CT-VN-1..9; máximo 3 dispositivos; canjes heredados sin duplicar; recompensas migran una sola vez; `fusion` devuelto | X1 |
-| **X2** Stripe | Checkout y Portal **alojados**; `POST /v1/webhooks/stripe` que verifica `Stripe-Signature` sobre el cuerpo en bruto y **persiste antes de 2xx**; trabajador con lease, backoff y outbox; reconciliación completa; reembolsos por rutas H-15; **disputas**; **cupones 30/40** de referidos; confirmación firmada y aviso de renovación | Pasan CT-WH-1..10, CT-DR-1..11, CT-CO-1..7, CT-RF-1..8 y CT-PV-1..3 con la CLI de Stripe en modo prueba; matar el proceso tras guardar el evento no lo pierde; un evento duplicado o fuera de orden converge al mismo `derechos`; un solo Checkout pagable por cuenta; `success_url` no concede nada; cupones 30/40 emitidos una vez | X1, X8, cuenta Stripe en modo prueba (dueño) |
+| **X2a** Stripe (antes X2) | Checkout y Portal **alojados**; `POST /v1/webhooks/stripe` que verifica `Stripe-Signature` sobre el cuerpo en bruto y **persiste antes de 2xx**; trabajador con lease, backoff y outbox; reconciliación completa; reembolsos por rutas H-15; **disputas**; **cupones 30/40** de referidos; confirmación firmada y aviso de renovación | Pasan CT-WH-1..10, CT-DR-1..11, CT-CO-1..7, CT-RF-1..8 y CT-PV-1..3 con la CLI de Stripe en modo prueba; matar el proceso tras guardar el evento no lo pierde; un evento duplicado o fuera de orden converge al mismo `derechos`; un solo Checkout pagable por cuenta; `success_url` no concede nada; cupones 30/40 emitidos una vez | X1, X8, cuenta Stripe en modo prueba (dueño) |
+| **X2b** PayPal Subscriptions (DD-16) | **Puerto `PaymentProvider`** compartido con X2a y **adaptador de PayPal** (`reqwest` + OAuth2 client credentials, sin SDK): crear producto y planes, crear suscripción (`custom_id = intento_id`, `return_url`/`cancel_url` en `https://ferimenty.com/v1/suscripciones/paypal/*`), leer suscripción y transacciones, cancelar, reembolsar (`captures/{id}/refund`, `PayPal-Request-Id` = `idem`), leer disputas; **verificación de firma del webhook** fail-closed (`verify-webhook-signature` con `webhook_id`; local como mejora); `POST /v1/webhooks/paypal` durable (persistir antes de 2xx) y trabajador convergente que relee y mapea con la tabla de `cloud-state-machines.md` §7; **reconciliación** completa de PayPal; cupón como `dias_credito`; sucesora al cambiar de proveedor o plan; **adaptador falso** determinista con eventos duplicados, desordenados y fallos | Pasan CT-PP-1..16 y CT-WH-8 con el **adaptador falso**; los marcados (S) también contra el **sandbox** de PayPal con cuenta Business de prueba; firma inválida rechazada; reentrega idempotente; `derechos` iguales con cualquier orden de eventos; no se guarda correo ni nombre del pagador (revisión del esquema); el interruptor `paypal` solo se enciende con el `webhook_id` live. **No depende de la aprobación de micropagos** (solo cambia el neto) | C1, X8, X2a (puerto y trabajador), W3 (botón «Pagar con PayPal»; ver CAMBIOS-REQUERIDOS-SITIO-PAYPAL.md) y A0 + acciones previas 3 (sandbox: solo la cuenta de prueba) |
 | **W1/W3/X7/X8-web** Sitio del dominio oficial | Landing; cuenta; **suscripción**; **referidos**; páginas de consentimiento de vinculación y de código de dispositivo; **páginas legales** (términos, privacidad, reembolsos, uso aceptable); **lista W0** con doble confirmación; marcador `ferimenty.<dominio>` hasta que el dueño compre el dominio | CSP estricta y sin scripts de terceros en las páginas de consentimiento; el idioma ES/EN completo; enlaces legales con la versión vigente y `sha256` del texto; la lista W0 hace doble confirmación y baja; pruebas del skill de calidad web (accesibilidad, SEO, enlaces rotos) en verde; ningún dato de pago pasa por el sitio (Checkout alojado) | X1; A0 para publicar; X2 para suscripción |
 | **X3** Despliegue | VPS pequeño con Mongo en replica set de un miembro (o Atlas con transacciones, según la decisión del plan, doc 18 §5.2); secretos, TLS, `/readyz` que falla sin transacciones, backups nocturnos, **journal externo append-only**, restauración con `modo_restauracion`, alertas | Restauración ensayada de extremo a extremo con RPO 24 h y RTO 2 h medidos (CT-RS-1, CT-RS-2); `/readyz` 503 sin replica set; no hay IP en claro en la base (`grep` sobre colecciones) | Decisión de alojamiento (doc 18 §5) |
 | **X6** Portabilidad Windows y Linux | El cliente, los vectores y los scripts no asumen `PATH` con `:` ni procesos Unix (H-10); almacén seguro por plataforma; empaquetado sin firma (DD-14) | `cargo test --workspace` y IOP-1 en Windows y Linux; los vectores de FPP1 usan `dest` sin rutas de SO; guía de instalación sin firma comprobada en ambas | Inventario por plataforma (doc 20 §X6) |
@@ -95,9 +96,9 @@ Todas dependen de IOP-1 salvo X3 y X6. Cada una se prueba contra los casos CT-* 
 ## 8. Dependencias
 
 ```
-Dueño: dominio (A0), cuenta Stripe, PD-n, raíz de claves
+Dueño: dominio (A0), cuenta Stripe, cuenta PayPal Business y app REST, PD-n, raíz de claves
       |
-C1 (este contrato) -> IOP-1 (Codex) -> X1 -> X8 -> X2 -> W3
+C1 (este contrato) -> IOP-1 (Codex) -> X1 -> X8 -> X2a -> X2b (PayPal) -> W3
                           |              \-> C6 (Claude) -> C5 E2E (Claude)
                           \-> X3 (Mongo con transacciones) ; X6 en paralelo
 ```
@@ -113,3 +114,14 @@ python3 -I docs/contratos/cloud-mongo-schemas/check_schemas.py
 npx --yes @redocly/cli@1.34.0 lint docs/contratos/cloud-api.openapi.yaml   # 1 aviso conocido: la operación 303 no tiene 2xx
 python3 -I scripts/check-doc-links.py
 ```
+
+## 10. PayPal (DD-16): qué puede empezar ya
+
+| Trabajo | ¿Ya? | Condición |
+|---|---|---|
+| Puerto `PaymentProvider`, adaptador falso de PayPal y mapeo de estados (X2b) | **Sí** | Solo el contrato (OpenAPI, esquemas, `cloud-state-machines.md` §7) |
+| Verificación de firma con respuestas simuladas de `verify-webhook-signature` | **Sí** | Ninguna |
+| Webhook durable y trabajador convergente de PayPal | **Sí** (con el adaptador falso) | Esqueleto de X2a |
+| Pruebas contra el sandbox de PayPal | Tras acciones previas 3(a), 3(c) | Credenciales sandbox y cuentas de prueba del dueño |
+| Producción (planes live, webhook live) | No | Cuenta Business verificada, `webhook_id` live, W1 publicado y CT-WH/CT-DR/CT-CO/CT-PP en verde |
+| Botón «Pagar con PayPal» y páginas de retorno | Maqueta sí | [`CAMBIOS-REQUERIDOS-SITIO-PAYPAL.md`](CAMBIOS-REQUERIDOS-SITIO-PAYPAL.md) |

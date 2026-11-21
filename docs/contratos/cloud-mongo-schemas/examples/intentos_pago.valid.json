@@ -26,5 +26,34 @@
       },
       "v": 1
     }
+  },
+  {
+    "caso": "intento con PayPal (proveedor_ref en lugar de checkout_session_id)",
+    "doc": {
+      "_id": {
+        "$oid": "66f000000000000000000d01"
+      },
+      "intento_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "cuenta_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "canal": "app",
+      "proveedor": "paypal",
+      "plan": "mensual",
+      "moneda": "USD",
+      "oferta_id": "premium-mensual-usd-v1",
+      "importe_visible_minor": 199,
+      "estado": "creado",
+      "idem_checkout": "intento:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "discrepancia_importe": false,
+      "creado_en": {
+        "$date": "2026-11-20T10:00:00Z"
+      },
+      "expira_en": {
+        "$date": "2026-11-20T10:30:00Z"
+      },
+      "v": 1,
+      "proveedor_ref": "I-BW452GLLEP1G"
+    }
   }
 ]

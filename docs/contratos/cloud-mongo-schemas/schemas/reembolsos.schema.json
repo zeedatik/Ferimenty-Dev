@@ -3,6 +3,7 @@
     "bsonType": "object",
     "required": [
       "_id",
+      "proveedor",
       "ruta",
       "base",
       "estado",
@@ -109,7 +110,7 @@
       },
       "refund_ref": {
         "bsonType": "string",
-        "pattern": "^re_[A-Za-z0-9]+$"
+        "maxLength": 64
       },
       "comision_retenida_minor": {
         "bsonType": [
@@ -151,6 +152,17 @@
           "long"
         ],
         "minimum": 1
+      },
+      "proveedor": {
+        "bsonType": "string",
+        "enum": [
+          "stripe",
+          "paypal"
+        ]
+      },
+      "huella_pagador_hmac": {
+        "bsonType": "string",
+        "pattern": "^[0-9a-f]{64}$"
       }
     },
     "additionalProperties": false,

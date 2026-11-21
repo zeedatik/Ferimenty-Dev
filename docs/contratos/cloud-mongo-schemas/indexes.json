@@ -619,9 +619,10 @@
               "unpaid",
               "paused"
             ]
-          }
+          },
+          "cancel_at_period_end": false
         },
-        "nota": "Una suscripción no terminal por cuenta, cualquiera sea el proveedor (H-01)",
+        "nota": "Una suscripción no terminal y NO marcada para cancelarse al fin del periodo por cuenta, cualquiera sea el proveedor (H-01, DD-16). La que ya está `cancel_at_period_end = true` no bloquea a su sucesora (cambio de proveedor o de plan sin hueco ni doble cobro).",
         "name": "cuenta_id"
       },
       {
@@ -657,6 +658,21 @@
           }
         },
         "name": "paypal_subscription_id"
+      },
+      {
+        "keys": [
+          [
+            "huella_pagador_hmac",
+            1
+          ]
+        ],
+        "partialFilterExpression": {
+          "huella_pagador_hmac": {
+            "$exists": true
+          }
+        },
+        "nota": "No único: sirve a antifraude y a la garantía de 7 días de PayPal",
+        "name": "huella_pagador_hmac"
       },
       {
         "keys": [
@@ -759,6 +775,10 @@
       {
         "keys": [
           [
+            "proveedor",
+            1
+          ],
+          [
             "refund_ref",
             1
           ]
@@ -769,7 +789,8 @@
             "$exists": true
           }
         },
-        "name": "refund_ref"
+        "name": "proveedor_refund_ref",
+        "nota": "Un reembolso externo único por proveedor"
       },
       {
         "keys": [
@@ -792,6 +813,28 @@
         },
         "nota": "Una garantía de 7 días por método de pago; no aplica a rutas legal/menor",
         "name": "huella_tarjeta_hmac"
+      },
+      {
+        "keys": [
+          [
+            "huella_pagador_hmac",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "ruta": "garantia_7d",
+          "estado": {
+            "$in": [
+              "solicitado",
+              "aprobado",
+              "pendiente_proveedor",
+              "exitoso"
+            ]
+          }
+        },
+        "nota": "Una garantía de 7 días por pagador de PayPal (equivale a la huella de tarjeta)",
+        "name": "huella_pagador_hmac"
       },
       {
         "keys": [
@@ -844,12 +887,16 @@
       {
         "keys": [
           [
+            "proveedor",
+            1
+          ],
+          [
             "dispute_ref",
             1
           ]
         ],
         "unique": true,
-        "name": "dispute_ref"
+        "name": "proveedor_dispute_ref"
       },
       {
         "keys": [
@@ -1033,6 +1080,26 @@
           }
         },
         "name": "checkout_session_id"
+      },
+      {
+        "keys": [
+          [
+            "proveedor",
+            1
+          ],
+          [
+            "proveedor_ref",
+            1
+          ]
+        ],
+        "unique": true,
+        "partialFilterExpression": {
+          "proveedor_ref": {
+            "$exists": true
+          }
+        },
+        "nota": "Una suscripción de PayPal pertenece a un solo intento",
+        "name": "proveedor_proveedor_ref"
       },
       {
         "keys": [

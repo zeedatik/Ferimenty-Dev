@@ -9,7 +9,7 @@ Marcas: **[VERIFICADO fuente, fecha]** lectura de página oficial ese día; **[E
 | Entregable | Archivo |
 |---|---|
 | Este contrato (actores, confianza, reglas, resolución de H-01..H-19) | `docs/contratos/CLOUD-C1.md` |
-| API (OpenAPI 3.1, 58 operaciones; validada con `@redocly/cli lint`) | [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml) |
+| API (OpenAPI 3.1, 61 operaciones; validada con `@redocly/cli lint`) | [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml) |
 | 29 `$jsonSchema`, índices, TTL y ejemplos válidos/inválidos | [`cloud-mongo-schemas/`](cloud-mongo-schemas/) (`python3 -I check_schemas.py`) |
 | Máquinas de estado con Mermaid y tablas | [`cloud-state-machines.md`](cloud-state-machines.md) |
 | Formatos y criptografía de licencias (crate `ferimenty-licensing`, vectores) | [`LICENCIAS-FORMATOS.md`](LICENCIAS-FORMATOS.md) |
@@ -31,7 +31,7 @@ Marcas: **[VERIFICADO fuente, fecha]** lectura de página oficial ese día; **[E
 | Sitio oficial `ferimenty.<dominio>` (W1/W3) | Registro, login, consentimiento de vinculación, Checkout/Portal, referidos | Confiable (CSP estricta) |
 | Cloud API (X1 auth, X8 enlace, X2 pagos, C6 licencias/tickets) | Autoridad de cuentas, derechos, ledger y revocación | Autoridad |
 | Trabajador de webhooks / reconciliador | Aplica eventos y converge con el proveedor | Autoridad (interno) |
-| Stripe (PayPal opcional) | Cobro, reembolsos, disputas; fuente del hecho económico | Confiable solo tras verificar firma **y** releer el objeto |
+| Stripe y PayPal (DD-16: dos proveedores tras el puerto `PaymentProvider`) | Cobro, reembolsos, disputas; fuente del hecho económico | Confiable solo tras verificar la firma del webhook **y** releer el objeto a su API |
 | Mongo (replica set de un miembro) | Estado durable y transacciones | Autoridad de datos |
 | Resend (+ respaldo) | Correo de acceso, avisos, confirmaciones | Mensajero, no autoridad |
 | Administración (ADM) | Decisiones humanas (reembolso discrecional, baja) | Confiable con factor independiente (ADM-05) |
@@ -178,7 +178,7 @@ Estados del cliente (`LicenseState`, orden de evaluación: revocación → reloj
 
 ## 5. Mapa de datos y API
 - Colecciones: 29, cada una con `$jsonSchema`, índices y ejemplos en [`cloud-mongo-schemas/`](cloud-mongo-schemas/) ([`indexes.md`](cloud-mongo-schemas/indexes.md)). Las de H-01..H-19 que importan: `eventos_webhook`, `facturas`, `reembolsos`, `disputas`, `derechos`, `tickets`, `ledger_uso`, `creditos`, `vinculos_app`, `canjes`, `aceptaciones`, `integridad_obs`.
-- API: 58 operaciones en [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml). Propietario por operación (`x-owner`): X1 (cuentas web, instalaciones, aceptaciones, lista W0), X8 (enlace), X2 (Checkout, Portal, reembolsos, webhooks), C6 (licencias, tickets, referidos, recibos), W1 (lista W0 de cara al sitio), X3 (salud).
+- API: 61 operaciones en [`cloud-api.openapi.yaml`](cloud-api.openapi.yaml). Propietario por operación (`x-owner`): X1 (cuentas web, instalaciones, aceptaciones, lista W0), X8 (enlace), X2 (Checkout, Portal, reembolsos, webhooks), C6 (licencias, tickets, referidos, recibos), W1 (lista W0 de cara al sitio), X3 (salud).
 
 ## 6. Resolución de hallazgos
 
@@ -311,7 +311,7 @@ El contrato no depende de plataforma: toda ruta de datos es del cliente. Requisi
 Reglas comunes: `reembolsos.idem` único; el reembolso se pide al proveedor con clave de idempotencia; `comision_retenida_minor` se registra (Stripe no devuelve su comisión); cuentas e instalaciones **sin correo** quedan cubiertas porque la ruta se ancla en la factura/cargo, no en el correo. La etiqueta comercial de «siete días» se valida con abogado frente a LFPC arts. 56 y 77 (doc 20). **Dónde.** `reembolsos`, `POST /v1/suscripciones/reembolso`, `POST /v1/admin/reembolsos/{id}/decision`. **Aceptación.** CT-RF-1..CT-RF-8.
 
 ### H-16 · Cuenta elegible y economía (alto)
-**Resolución en el contrato.** Interfaz `ProveedorPago` con **capacidades verificables** (`micropagos`, `recurrencia`, `reembolso`, `divisa`) y una lista `metodos_pago_habilitados` que **solo contiene `card`** al inicio: OXXO no se ofrece (no admite recurrencia ni reembolso nativo y excluye el MCC 6538) y PayPal queda como interfaz con `x-habilitado: false` hasta verificar elegibilidad. Los importes viven en una tabla `ofertas` versionada por `oferta_id` con moneda y `monto_minor` (no se asume conversión). El recálculo de la economía (tarifas MXN a precios MXN, IVA sobre comisiones, Tax, margen vs flujo de caja) **no es contrato**: es de doc 18 §6 (ver CAMBIOS). **Aceptación.** CT-PV-1..CT-PV-3.
+**Resolución en el contrato.** Interfaz `ProveedorPago` con **capacidades verificables** (`micropagos`, `recurrencia`, `reembolso`, `divisa`) y una lista `metodos_pago_habilitados` con `card` (Stripe) y, **desde DD-16**, `paypal` (PayPal Subscriptions): OXXO no se ofrece (no admite recurrencia ni reembolso nativo y excluye el MCC 6538). `paypal` se publica solo con el `webhook_id` live configurado y los CT-PP-* en verde (el webhook arranca con `x-habilitado: false`); la tarifa de micropagos **no condiciona** la oferta (solo el neto, doc 21 §1.5). Los importes viven en una tabla `ofertas` versionada por `oferta_id` con moneda y `monto_minor` (no se asume conversión). El recálculo de la economía (tarifas MXN a precios MXN, IVA sobre comisiones, Tax, margen vs flujo de caja) **no es contrato**: es de doc 18 §6 (ver CAMBIOS). **Aceptación.** CT-PV-1..CT-PV-3.
 
 ### H-17 · Integración de endpoints (medio) [PD-2]
 **Resolución.** CA-3 = **B** y propietario por operación en el OpenAPI (`x-owner`): X1 posee la composición de Cloud, sesiones, alta anónima y registro de dispositivos; X8 el enlace; X2 pagos; **C6** licencias, tickets, referidos, recibos y revocación en el mismo servicio. C1 define I/O y modelos; C2/C3 son dominio puro. Cadena de integración: `C1 + base X1 → C6 → C5 E2E`. Un **arranque integrado** ejecuta alta → licencia → vinculación → pago de prueba → ticket → activación → cierre, y por separado pago, reembolso y canje. Si se elige A, `x-owner: C6` pasa a «módulo de licencias de X1». **Aceptación.** CT-IN-1, CT-IN-2.
@@ -322,6 +322,25 @@ Reglas comunes: `reembolsos.idem` único; el reembolso se pide al proveedor con 
 ### H-19 · UTC y numeración Q (medio)
 **Resolución.** UTC en cuotas, activación y vencimiento de pases (`recompensas.dia_activacion_utc`), topes de referidos por mes UTC y ventanas de créditos; la zona local solo convierte para mostrar. Numeración Q: **Q-01..Q-09** C2; **Q-10** (altas por hash/día) **X1**; **Q-11** (lease offline) **C1/C4b/C5**; **Q-12** (sin topes premium) C2/C6. Con la Fase W habilitada, el límite gratis web se prueba como subconjunto del total diario. **Aceptación.** CT-UT-1..CT-UT-5.
 
+### H-20 · PayPal como segundo proveedor (DD-16)
+**Decisión.** PayPal es el **segundo método de pago** además de Stripe y su cuenta de PayPal es donde deben llegar los pagos. **Un enlace público tipo PayPal.me o un botón de pago único NO sirve** para la suscripción: no es recurrente y no permite saber qué cuenta o instalación pagó. La integración correcta es **PayPal Subscriptions** (Catalog Products, Billing Plans y Subscriptions por API REST con las credenciales de una cuenta PayPal **Business** del dueño), con aprobación del usuario en PayPal, webhooks verificados y el mismo flujo de DD-13: la app abre el navegador en `https://ferimenty.com`, el usuario elige «Pagar con PayPal» en la sección de suscripción, la web crea la suscripción por API (`custom_id = intento_id`) y redirige al enlace `approve`, el webhook confirma, la web muestra la confirmación y la app solo consulta (§10.10 del doc 18).
+
+**Un solo estado de dominio.** `suscripciones`, `facturas`, `reembolsos`, `disputas` y `eventos_webhook` llevan `proveedor` e IDs externos únicos por proveedor; `derechos = f(estado)` (§4) no conoce al proveedor. Mapeo de estados y eventos: [`cloud-state-machines.md` §7](cloud-state-machines.md#7-paypal-subscriptions-mapeo-al-estado-de-dominio).
+
+**Reglas propias de PayPal.**
+1. **Un pago aprobado no es un derecho**: `ACTIVE` sin una transacción cobrada (`PAYMENT.SALE.COMPLETED` releída en la lista de transacciones) no crea fuente (P5). La página de retorno no confirma nada.
+2. **Entrega** al menos una vez, duplicada y sin orden garantizado; reintentos de PayPal hasta 25 veces en 3 días [VERIFICADO developer.paypal.com/invoicing/troubleshooting, 2026-11-20, vía buscador]. Verificación fail-closed con `POST /v1/notifications/verify-webhook-signature` [VERIFICADO developer.paypal.com/api/webhooks/v1/verify-webhook-signature-post, 2026-11-20, vía buscador]; verificación local (CRC32, certificado de `PAYPAL-CERT-URL` en host `*.paypal.com`) solo como mejora posterior [SECUNDARIO].
+3. **Cancelar** en PayPal es inmediato e irreversible en el proveedor [SECUNDARIO: documentación de Braintree y guías]: el dominio conserva el acceso hasta `periodo_actual_fin` de la última factura pagada y marca `cancel_at_period_end = true`. Reactivar = suscripción nueva.
+4. **Sin cupones** en Subscriptions [VERIFICADO negativo: la documentación oficial leída el 2026-11-20 solo ofrece ciclos de prueba con precio propio y `revise` con cambio de plan o precio, que **exige el consentimiento del comprador**]. El cupón 30 %/40 % del referido se aplica a PayPal como `cupones.forma = dias_credito` (30 % de un mensual ≈ 9 días; 40 % ≈ 12; anual 30 % ≈ 110, 40 % ≈ 146) [PD-13]; alternativa: reembolso parcial tras el cobro como compensación (P4, cuesta la comisión).
+5. **Cambio de plan o de proveedor sin doble cobro**: se cancela primero la anterior (Stripe: `cancel_at_period_end`; PayPal: cancelación) y solo cuando el proveedor confirma se crea la **sucesora** con `sucede_a` y arranque en `periodo_fin` (PayPal `start_time`; Stripe `billing_cycle_anchor`) [no verificado en sandbox: X2b]. El índice único de `suscripciones{cuenta_id}` excluye las que ya tienen `cancel_at_period_end = true`; mientras exista una sucesora no se puede «des-cancelar» la anterior. Los derechos suman las dos fuentes por unión (P8 no aplica: son fuentes de suscripción con periodos contiguos, sin solaparse).
+6. **Privacidad**: solo se guardan `paypal_subscription_id`, `paypal_plan_id`, ids de transacción, reembolso y disputa, y `huella_pagador_hmac` (HMAC del `payer_id` con la clave del servicio, para la garantía de 7 días y el antifraude). **No se guarda el correo, el nombre ni la dirección** que PayPal devuelve en `subscriber` [VERIFICADO developer.paypal.com/api/subscriptions/v1/subscriptions-get, 2026-11-20, vía buscador: devuelve `email_address`, `payer_id`, `name`, `shipping_address`].
+7. **Reembolsos**: `POST /v2/payments/captures/{id}/refund` (total: cuerpo vacío; parcial: `amount`), dentro de 180 días [VERIFICADO developer.paypal.com/checkout/refund-payment, 2026-11-20, vía buscador]; `idem` determinista como `PayPal-Request-Id`. Si PayPal devuelve parte de su comisión no está verificado para México: se modela como comisión retenida (peor caso).
+8. **Disputas**: eventos `CUSTOMER.DISPUTE.*`; la API `GET /v1/customer/disputes` lista y detalla (`dispute_life_cycle_stage` INQUIRY, CHARGEBACK, PRE_ARBITRATION, ARBITRATION) [VERIFICADO developer.paypal.com/api/customer-disputes/v1, 2026-11-20, vía buscador]. La protección al vendedor excluye casi siempre bienes digitales [SECUNDARIO]: se asume que se pierden salvo evidencia fuerte (registros de uso). PayPal puede retener fondos [SECUNDARIO]; no afecta a derechos, sí al flujo de caja (doc 21 §1.5).
+9. **Reconciliación** completa de PayPal (nocturna y a demanda): suscripciones propias, transacciones por rangos, reembolsos y disputas abiertas y eventos perdidos (`GET /v1/notifications/webhooks-events` con reenvío). Un evento de PayPal nunca se acepta sin releer el objeto.
+10. **Entornos**: sandbox y live son aplicaciones REST distintas con credenciales y `webhook_id` distintos; el simulador de webhooks del panel **no** firma como el real [SECUNDARIO]: la firma se prueba con transacciones sandbox reales.
+
+**Dónde.** `suscripciones` (`proveedor = paypal`), `facturas`, `reembolsos`, `disputas`, `eventos_webhook`, `intentos_pago.proveedor_ref`, `cupones.forma = dias_credito`; `POST /v1/suscripciones/checkout` (`proveedor`), `GET /v1/suscripciones/paypal/retorno|cancelacion`, `POST /v1/suscripciones/cancelar`, `POST /v1/webhooks/paypal`. **Aceptación.** CT-PP-1..CT-PP-16 y CT-WH-8.
+
 ## 7. Orden de congelación
 C1a (este contrato) → X5 revisa → dueño decide PD-1..PD-12 → C1b alinea nombres/bits → X1/X8/X2/C6 implementan contra el OpenAPI y los esquemas → C7 ejecuta [`CLOUD-PRUEBAS-ACEPTACION.md`](CLOUD-PRUEBAS-ACEPTACION.md) en modo de prueba. Producción de cobro: un cobro real no se abre mientras `CT-WH-*`, `CT-DR-*` y `CT-CO-*` no pasen en modo prueba.
 
@@ -329,6 +348,8 @@ C1a (este contrato) → X5 revisa → dueño decide PD-1..PD-12 → C1b alinea n
 
 | ID | Propuesta | Si cambia |
 |---|---|---|
+| PD-13 | Cupón 30/40 % de referidos en PayPal = días de crédito (`dias_credito`); no hay descuento nativo en Subscriptions | Alternativa: reembolso parcial tras el cobro (compensación P4, pierde la comisión) |
+| PD-14 | Cambio de plan o de proveedor = cancelar la anterior y crear una sucesora que arranca al fin del periodo | Alternativa: `revise` con aprobación del comprador (solo PayPal, sin cambio de proveedor) |
 | PD-1 | CA-1 = A | B parte el bundle o entrega llaves sin ticket: rehacer §H-03 y `pasos_p1` |
 | PD-2 | CA-3 = B | A: `x-owner` C6 → X1; sin otros cambios |
 | PD-3 | CA-4: 15 min / 12 h | Solo cambia el plazo (constantes `ACTIVATE_WINDOW_SECS`/`CLOSE_WINDOW_SECS`) y `FTK1.activar_hasta` |
@@ -345,3 +366,5 @@ C1a (este contrato) → X5 revisa → dueño decide PD-1..PD-12 → C1b alinea n
 ## 9. Verificación y límites
 - Verificado hoy: el OpenAPI valida con `npx @redocly/cli@1.34.0 lint` (1 aviso de estilo: la operación que responde 303 no tiene 2xx); los esquemas y 164 ejemplos pasan `python3 -I check_schemas.py`.
 - **No verificado**: la versión mínima de Mongo que admite `$in` en índices parciales (la página lo lista sin versión [VERIFICADO mongodb.com/docs/manual/core/index-partial, 2026-11-20]); el comportamiento real de transacciones en un replica set de un miembro bajo carga; las posiciones de bit de C1b; criterios legales (LFPC, California, ROSCA) y de PayPal/OXXO (doc 20); ningún texto se probó con Stripe en modo prueba (X2). Los valores numéricos de plazos y límites son **[D]/[ESTIMACIÓN]** calibrables.
+
+- **PayPal (DD-16), no verificado:** disponibilidad de Subscriptions y de monedas USD/MXN para una cuenta Business mexicana; tarifa de micropagos y aprobación; comisión devuelta en reembolsos; `start_time` futuro para la sucesora; retención de fondos; comisión de disputa en México. Se confirman con la cuenta del dueño y en sandbox (acciones previas del doc 18).
