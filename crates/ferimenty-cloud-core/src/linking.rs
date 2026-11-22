@@ -41,6 +41,12 @@ pub fn normalize_user_code(s: &str) -> Option<String> {
     (n.len() == 8 && n.bytes().all(|b| USER_CODE_ALPHABET.contains(&b))).then_some(n)
 }
 
+fn is_unreserved(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.' | b'~'))
+}
+
 fn pkce_ok(verifier: &str, challenge: &str) -> bool {
     ct_eq(
         b64url(&Sha256::digest(verifier.as_bytes())).as_bytes(),
@@ -169,10 +175,12 @@ impl Cloud {
         }
         // `state` viaja de vuelta en la redireccion: solo si su hash coincide con el registrado.
         let state = d.state.as_deref().filter(|st| {
-            ct_eq(
-                sha256_hex(st.as_bytes()).as_bytes(),
-                a.state_hash.as_bytes(),
-            )
+            (1..=256).contains(&st.len())
+                && is_unreserved(st)
+                && ct_eq(
+                    sha256_hex(st.as_bytes()).as_bytes(),
+                    a.state_hash.as_bytes(),
+                )
         });
         let Some(state) = state else {
             return Err(ApiError::validation());
@@ -217,7 +225,10 @@ impl Cloud {
         let now = self.clock.now();
         self.hit_net("token", net, self.cfg.rates.token_red).await?;
         let invalid = || ApiError::new(Code::CodigoInvalido);
-        if b.code_verifier.len() < 43 || b.code_verifier.len() > 128 || !is_hex(&b.install_id, 32) {
+        if !(43..=128).contains(&b.code_verifier.len())
+            || !is_unreserved(&b.code_verifier)
+            || !is_hex(&b.install_id, 32)
+        {
             return Err(ApiError::validation());
         }
         let code_hash = sha256_hex(b.code.as_bytes());
@@ -227,7 +238,23 @@ impl Cloud {
         )
         .await?
         .ok_or_else(invalid)?;
+        if a.install_id != b.install_id
+            || ctx.installation.install_id != b.install_id
+            || a.did != ctx.did
+        {
+            return Err(invalid());
+        }
+        let keys_ok = parse_claves(&b.claves).is_some_and(|k| {
+            k == (
+                ctx.installation.clave_ed25519.clone(),
+                ctx.installation.clave_x25519.clone(),
+            )
+        });
+        let ok = keys_ok && pkce_ok(&b.code_verifier, &a.code_challenge);
         if a.estado == "canjeada" {
+            if !ok {
+                return Err(invalid());
+            }
             // Replay: se rechaza y se REVOCA el vinculo creado con ese codigo.
             if let Some(vid) = &a.vinculo_id
                 && let Some(l) = store::load::<AppLink>(self.store.as_ref(), vid).await?
@@ -245,17 +272,6 @@ impl Cloud {
         {
             return Err(invalid());
         }
-        let keys_ok = parse_claves(&b.claves).is_some_and(|k| {
-            k == (
-                ctx.installation.clave_ed25519.clone(),
-                ctx.installation.clave_x25519.clone(),
-            )
-        });
-        let ok = a.install_id == b.install_id
-            && ctx.installation.install_id == b.install_id
-            && a.did == ctx.did
-            && keys_ok
-            && pkce_ok(&b.code_verifier, &a.code_challenge);
         if !ok {
             a.intentos_canje += 1;
             let _ = self.store.transact(vec![store::put(&a)]).await;

@@ -27,6 +27,10 @@ const INTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-licensing", &[]),
     ("ferimenty-cloud-core", &["licensing"]),
     ("ferimenty-cloud-testkit", &["cloud-core", "licensing"]),
+    (
+        "ferimenty-cloud-adapter-http",
+        &["cloud-core", "cloud-testkit", "licensing"],
+    ),
     ("ferimenty-adapter-sqlite", &["domain", "ports"]),
     ("ferimenty-adapter-fs", &["domain", "ports"]),
     ("ferimenty-adapter-llm-ollama", &["domain", "ports"]),
@@ -161,6 +165,17 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "ed25519-dalek",
             "sha2",
             "hex",
+        ],
+    ),
+    (
+        "ferimenty-cloud-adapter-http",
+        &[
+            "axum",
+            "serde",
+            "serde_json",
+            "tokio",
+            "ed25519-dalek",
+            "sha2",
         ],
     ),
     (

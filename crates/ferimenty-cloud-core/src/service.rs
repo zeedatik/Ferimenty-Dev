@@ -132,7 +132,7 @@ impl PasswordHasher {
 
     fn parse(phc: &str) -> Option<(Argon2Params, Vec<u8>, Vec<u8>)> {
         let mut it = phc.split('$');
-        if it.next()? != "" || it.next()? != "argon2id" || it.next()? != "v=19" {
+        if !it.next()?.is_empty() || it.next()? != "argon2id" || it.next()? != "v=19" {
             return None;
         }
         let mut m = None;

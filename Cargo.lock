@@ -940,6 +940,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferimenty-cloud-adapter-http"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "ed25519-dalek",
+ "ferimenty-cloud-core",
+ "ferimenty-cloud-testkit",
+ "ferimenty-licensing",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tower",
+]
+
+[[package]]
 name = "ferimenty-cloud-core"
 version = "0.1.0"
 dependencies = [

@@ -2290,6 +2290,9 @@ components:
           minimum: 0
         request_id:
           type: "string"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
       additionalProperties: false
       required:
         - "type"
@@ -2471,8 +2474,12 @@ components:
         recibo_aceptacion_hash:
           type: "string"
           pattern: "^[0-9a-f]{64}$"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
       additionalProperties: false
       required:
+        - "hora_servidor"
         - "install_id"
         - "estado"
         - "creada"
@@ -2547,8 +2554,12 @@ components:
         expira_en:
           type: "string"
           format: "date-time"
+        hora_servidor:
+          type: "string"
+          format: "date-time"
       additionalProperties: false
       required:
+        - "hora_servidor"
         - "req_id"
         - "expira_en"
     TokenSolicitud:
@@ -2657,8 +2668,12 @@ components:
           type: "integer"
           enum:
             - 5
+        hora_servidor:
+          type: "string"
+          format: "date-time"
       additionalProperties: false
       required:
+        - "hora_servidor"
         - "device_code"
         - "user_code"
         - "expires_in"
