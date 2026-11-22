@@ -151,6 +151,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "tempfile",
             "sha2",
             "async-trait",
+            "url",
         ],
     ),
     (

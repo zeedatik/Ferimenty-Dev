@@ -94,7 +94,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | X3 / X7 | El despliegue Cloud requiere probar Mongo con transacciones, recuperación de backups, TLS y correo. [Opciones de hosting](23-hosting-barato-y-gratis.md). |
 | X4 | Borradores disponibles. Quedan integración de PayPal en textos, datos del titular y revisión jurídica. Las pantallas corresponden a W3. |
 | X5 | Revisión documental con seguimiento del avance de C1 y pagos. [Informe](20-revision-codex-plan-suscripcion.md). |
-| X6 | Inventario de portabilidad. Faltan pruebas nativas Windows y Linux con instalación, video, voz y MCP. Hay una prueba histórica parcial de Docker Linux arm64. |
+| X6 | Chromium y FFmpeg pasaron el chequeo cruzado Windows x64 y las pruebas de medios en macOS arm64. Faltan recorridos nativos Windows/Linux, instalación, voz y MCP. [Inventario X6](20-revision-codex-plan-suscripcion.md#x6-inventario-y-verificación-por-plataforma). |
 | W1 / W3 | Sitio en desarrollo en `slice/sitio-web` (`098bdc0`). Build, enlaces y pruebas con Cloud simulado pasaron. CSP, publicación, integración y suscripciones de extremo a extremo quedan pendientes. |
 
 La evidencia por entorno y los pendientes de publicación están en el [registro del 21 de noviembre](continuidad.md#cloud-contract-v1-sitio-y-pagos-2026-11-21).

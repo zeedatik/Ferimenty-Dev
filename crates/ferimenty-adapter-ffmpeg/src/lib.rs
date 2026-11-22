@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo};
 use ferimenty_ports::{AssembleRequest, AssembleResult, ProgressSink, VideoAssembler};
 use ferimenty_render_plan as rp;
+use std::env::{self, consts::EXE_SUFFIX};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -72,11 +73,15 @@ fn has_libass(bin: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn binary_name(name: &str) -> String {
+    format!("{name}{EXE_SUFFIX}")
+}
+
 fn in_path(name: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH")?
-        .to_str()?
-        .split(':')
-        .map(|d| Path::new(d).join(name))
+    let path = env::var_os("PATH")?;
+    let executable = binary_name(name);
+    env::split_paths(&path)
+        .map(|dir| dir.join(&executable))
         .find(|p| p.is_file())
 }
 
@@ -104,7 +109,8 @@ impl FfmpegAssembler {
                     .collect();
                 if cands.is_empty() {
                     return Err(FerimentyError::ToolMissing(
-                        "ffmpeg no encontrado (ni en PATH ni en /opt/homebrew/opt/ffmpeg-full/bin); instala `brew install ffmpeg-full` o configura la ruta".into(),
+                        "ffmpeg no encontrado; instala FFmpeg con libass o configura la ruta"
+                            .into(),
                     ));
                 }
                 cands
@@ -119,7 +125,7 @@ impl FfmpegAssembler {
             .or_else(|| {
                 ffmpeg
                     .parent()
-                    .map(|d| d.join("ffprobe"))
+                    .map(|d| d.join(binary_name("ffprobe")))
                     .filter(|p| p.is_file())
             })
             .or_else(|| in_path("ffprobe"))
@@ -138,7 +144,7 @@ impl FfmpegAssembler {
 
 fn no_libass(tried: &[PathBuf]) -> FerimentyError {
     FerimentyError::ToolMissing(format!(
-        "este ffmpeg no tiene libass (filtro `subtitles` ausente en `ffmpeg -filters`): {}. Instala uno con libass (`brew install ffmpeg-full`) o configura su ruta",
+        "este ffmpeg no tiene libass (filtro `subtitles` ausente en `ffmpeg -filters`): {}. Instala uno con libass o configura su ruta",
         tried
             .iter()
             .map(|p| p.display().to_string())
@@ -500,9 +506,18 @@ mod unit {
 
     #[test]
     fn concat_list_is_absolute_and_escapes_quotes() {
-        let t = concat_list_abs(&[PathBuf::from("data/it's a:b\\c.mp4")]).unwrap();
-        assert!(t.starts_with("file '/"), "{t}");
-        assert!(t.contains("it'\\''s a:b\\c.mp4'"), "{t}");
+        let name = if cfg!(windows) {
+            "it's a clip.mp4"
+        } else {
+            "it's a:b\\c.mp4"
+        };
+        let clip = Path::new("data").join(name);
+        let absolute = abs(&clip).unwrap();
+        let expected = absolute.to_string_lossy().replace('\'', "'\\''");
+        assert_eq!(
+            concat_list_abs(&[clip]).unwrap(),
+            format!("file '{expected}'\n")
+        );
     }
 
     #[test]
