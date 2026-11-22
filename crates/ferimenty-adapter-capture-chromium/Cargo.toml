@@ -16,6 +16,7 @@ sha2.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["net"] }
+url.workspace = true
 
 [dev-dependencies]
 # Las suites de conformidad viven en el testkit (ver docs/contratos/CAMBIO-1.md).

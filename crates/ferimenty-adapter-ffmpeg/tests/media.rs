@@ -425,7 +425,12 @@ fn relative_and_special_paths() {
                 let _ = std::fs::remove_dir_all(&self.0);
             }
         }
-        let rel = std::path::PathBuf::from(format!("it's a [dir], x:y {}", std::process::id()));
+        let name = if cfg!(windows) {
+            "it's a [dir], x y"
+        } else {
+            "it's a [dir], x:y"
+        };
+        let rel = std::path::PathBuf::from(format!("{name} {}", std::process::id()));
         std::fs::create_dir_all(&rel).unwrap();
         let _rm = Rm(rel.clone());
         assert!(rel.is_relative());

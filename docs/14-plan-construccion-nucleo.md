@@ -79,7 +79,7 @@ ferimenty/
 | `ferimenty-adapter-sqlite` | Salida | `ProjectRepository`, `JobRepository`, `EventStore` | `domain`, `ports` | `rusqlite` (feature `bundled`), `tokio` (`spawn_blocking`), `serde_json`, `async-trait` |
 | `ferimenty-adapter-fs` | Salida | `ArtifactStore` (rutas relativas, escritura atómica, protección contra `..`) | `domain`, `ports` | `tokio`, `sha2`, `async-trait` |
 | `ferimenty-adapter-llm-ollama` | Salida | `LlmBackend` por HTTP (`/api/chat`, NDJSON, `format`=JSON Schema, `think`, `keep_alive`) | `domain`, `ports` | `reqwest` (rustls), `tokio`, `serde_json`, `futures`, `async-trait` |
-| `ferimenty-adapter-capture-chromium` | Salida | `SceneCapturer`: lanza Chromium headless (proceso), lee métricas del DOM, captura PNG, métricas de píxeles | `domain`, `ports` | `tokio` (process, net), `image`, `serde_json`, `tempfile`, `sha2`, `async-trait` |
+| `ferimenty-adapter-capture-chromium` | Salida | `SceneCapturer`: lanza Chromium headless (proceso), lee métricas del DOM, captura PNG, métricas de píxeles | `domain`, `ports` | `tokio` (process, net), `image`, `serde_json`, `tempfile`, `sha2`, `async-trait`, `url` (conversión de rutas locales a URL `file:` para X6) |
 | `ferimenty-adapter-ffmpeg` | Salida | `VideoAssembler`: ejecuta el plan de `render-plan`; `ffprobe`; silencio | `domain`, `ports`, `render-plan` | `tokio` (process), `serde_json`, `async-trait` |
 | `ferimenty-adapter-tts-say` | Salida | `SpeechSynthesizer` con `say` + `ffmpeg` -> WAV 24 kHz mono | `domain`, `ports` | `tokio` (process), `tempfile`, `async-trait` |
 | `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait` |

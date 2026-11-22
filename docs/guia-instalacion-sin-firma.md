@@ -2,7 +2,7 @@
 
 > Para quien va a instalar Ferimenty. Estado al **2026-11-20**: la app **no tiene firma oficial** de Apple ni de Microsoft y, por decisión del dueño (DD-14 del [plan 18](18-plan-suscripcion-referidos-y-proteccion.md)), se distribuye así de forma permanente por ahora. Por eso macOS y Windows mostrarán una advertencia al abrirla. Esta guía explica por qué, cómo comprobar que lo que descargaste es auténtico y cómo instalarla sin desactivar las protecciones de tu equipo.
 >
-> Marcas: **[VERIFICADO fuente, fecha]** = leído en la fuente indicada ese día. **[PENDIENTE DE PROBAR]** = no se ha probado en una instalación real; no se asegura que funcione. **[POR PUBLICAR]** = depende de algo que aún no existe (el dominio oficial `ferimenty.<dominio>` es un marcador: todavía no está comprado, acción A0 del plan 18). Los nombres de archivo con `<versión>` son ejemplos; usa los que muestre la página oficial.
+> Marcas: **[VERIFICADO fuente, fecha]** = leído en la fuente indicada ese día. **[PENDIENTE DE PROBAR]** = no se ha probado en una instalación real; no se asegura que funcione. **[POR PUBLICAR]** = la publicación o verificación operativa sigue pendiente. DD-16 fija `ferimenty.com` como dominio objetivo y A0/X7 comprueban el registro y la operación. Los nombres de archivo con `<versión>` son ejemplos; usa los que muestre la página oficial.
 
 ## Advertencia de seguridad (léela primero)
 
@@ -22,7 +22,7 @@ Las «firmas oficiales» (Apple Developer ID con notarización, y Authenticode e
 
 ## 2. Descargar solo del canal oficial
 
-1. Escribe tú mismo la dirección del sitio oficial, `https://ferimenty.<dominio>` **[POR PUBLICAR]**, o entra desde un marcador que hayas creado tú. No uses enlaces de anuncios, buscadores, redes ni mensajes.
+1. Escribe tú mismo la dirección del sitio oficial, `https://ferimenty.com` **[POR PUBLICAR]**, o entra desde un marcador que hayas creado tú. No uses enlaces de anuncios, buscadores, redes ni mensajes.
 2. Comprueba que la barra del navegador muestre exactamente ese dominio y el candado de HTTPS.
 3. Entra en la página de descargas y baja **todos** estos archivos de la misma versión: el instalador (macOS: `.dmg`; Windows: instalador o portable, **[POR PUBLICAR]** el formato definitivo), el archivo del hash (`SHA256SUMS`) y el de la firma (`<archivo>.minisig`).
 4. La página «Verificar mi descarga» **[POR PUBLICAR]** repite el SHA-256 de cada archivo y la clave pública. No hay espejos oficiales ni otros sitios de descarga.
@@ -109,7 +109,7 @@ xattr -d com.apple.quarantine /Applications/Ferimenty.app
 | No aparece «Abrir de todos modos» | Intenta abrir la app y entra de inmediato en Privacidad y seguridad; baja hasta «Seguridad». Si el Mac lo administra una empresa, la opción puede estar bloqueada por el administrador |
 | «No se puede abrir porque Apple no puede comprobar si contiene software malicioso» y no hay botón | Es el mismo aviso (paso 4); usa Ajustes > Privacidad y seguridad |
 | macOS dice que detectó malware y la mandó a la papelera | **No la restaures ni la abras.** Descarga de nuevo y verifica; si se repite, avísanos |
-| La app abre pero no genera videos | No es un problema de firma: faltan Ollama, el modelo, Brave/Chrome o ffmpeg. Ver [deploy/macos/README.md](../deploy/macos/README.md#requisitos-de-ejecución) |
+| La app abre pero no genera videos | Comprueba el LLM, el modelo, el navegador y FFmpeg con libass y FFprobe en el `PATH`. En una compilación local puedes indicar el navegador con `FERIMENTY_CHROMIUM`. [Requisitos comprobados en macOS](../deploy/macos/README.md#requisitos-de-ejecución) |
 | Pide acceso al Llavero con frecuencia | Puede ocurrir en apps sin firma estable **[PENDIENTE DE PROBAR]**; usa «Permitir» solo para Ferimenty |
 
 ## 5. Instalar en Windows

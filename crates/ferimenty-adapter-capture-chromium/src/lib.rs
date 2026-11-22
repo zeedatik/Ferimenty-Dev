@@ -13,7 +13,7 @@
 //! puerto de `DevToolsActivePort`, fija el viewport exacto (`Emulation.setDeviceMetricsOverride`),
 //! navega a `file://`, espera `load` y `await window.__scene.ready`, lee `window.__scene.metrics()`
 //! y `Page.captureScreenshot`. Sin red (`--host-resolver-rules`), un único navegador a la vez por
-//! proceso, grupo de procesos propio que se mata siempre (fin, cancelación o tiempo agotado).
+//! proceso. Al terminar se cierra el grupo Unix o se intenta cerrar el árbol en Windows.
 
 mod cdp;
 mod pixels;
@@ -23,18 +23,23 @@ use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError, ValidationIssue};
 use ferimenty_ports::{CaptureLevel, CaptureRequest, CaptureResult, SceneCapturer};
 use serde_json::{Value, json};
+use std::env::{self, consts::EXE_SUFFIX};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::OnceLock;
 use std::time::Duration;
 use tokio::process::Command;
 use tokio::sync::Semaphore;
+use url::Url;
 
 pub use sha::sha256_hex;
 
 pub const ADAPTER_VERSION: &str = "capture-chromium/1";
+#[cfg(target_os = "macos")]
 const BRAVE: &str = "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
+#[cfg(target_os = "macos")]
 const CHROME: &str = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+#[cfg(target_os = "macos")]
 const CHROMIUM: &str = "/Applications/Chromium.app/Contents/MacOS/Chromium";
 
 #[derive(Clone, Debug)]
@@ -58,7 +63,7 @@ impl Default for ChromiumConfig {
 }
 
 /// Orden: `config` -> `FERIMENTY_CHROMIUM` -> `tools/browsers/chrome-headless-shell/**` (se busca
-/// en el directorio actual y sus ancestros) -> Brave -> Chrome -> Chromium.
+/// en el directorio actual y sus ancestros) -> instalaciones conocidas -> `PATH`.
 pub fn resolve_binary(config: Option<&Path>) -> Result<PathBuf, FerimentyError> {
     if let Some(p) = config {
         return if p.is_file() {
@@ -70,13 +75,10 @@ pub fn resolve_binary(config: Option<&Path>) -> Result<PathBuf, FerimentyError> 
             )))
         };
     }
-    if let Ok(p) = std::env::var("FERIMENTY_CHROMIUM")
-        && !p.is_empty()
+    if let Some(p) = env::var_os("FERIMENTY_CHROMIUM").map(PathBuf::from)
+        && p.is_file()
     {
-        let p = PathBuf::from(p);
-        if p.is_file() {
-            return Ok(p);
-        }
+        return Ok(p);
     }
     if let Ok(cwd) = std::env::current_dir() {
         for dir in cwd.ancestors() {
@@ -85,28 +87,83 @@ pub fn resolve_binary(config: Option<&Path>) -> Result<PathBuf, FerimentyError> 
             }
         }
     }
-    for c in [BRAVE, CHROME, CHROMIUM] {
-        let p = PathBuf::from(c);
-        if p.is_file() {
-            return Ok(p);
-        }
-    }
-    Err(FerimentyError::ToolMissing(
-        "no hay Chromium/Brave (define FERIMENTY_CHROMIUM o instala chrome-headless-shell)".into(),
-    ))
+    installed_browser().or_else(browser_in_path).ok_or_else(|| {
+        FerimentyError::ToolMissing(
+            "no hay Chromium, Chrome, Edge ni Brave (define FERIMENTY_CHROMIUM o instala chrome-headless-shell)".into(),
+        )
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn installed_browser() -> Option<PathBuf> {
+    [BRAVE, CHROME, CHROMIUM]
+        .into_iter()
+        .map(PathBuf::from)
+        .find(|path| path.is_file())
+}
+
+#[cfg(windows)]
+fn installed_browser() -> Option<PathBuf> {
+    [
+        r"BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"Google\Chrome\Application\chrome.exe",
+        r"Microsoft\Edge\Application\msedge.exe",
+        r"Chromium\Application\chrome.exe",
+    ]
+    .into_iter()
+    .find_map(|browser| {
+        ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+            .into_iter()
+            .filter_map(env::var_os)
+            .map(|root| PathBuf::from(root).join(browser))
+            .find(|path| path.is_file())
+    })
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn installed_browser() -> Option<PathBuf> {
+    None
+}
+
+fn browser_in_path() -> Option<PathBuf> {
+    #[cfg(windows)]
+    let names = [
+        "chrome-headless-shell",
+        "brave",
+        "chrome",
+        "msedge",
+        "chromium",
+    ];
+    #[cfg(not(windows))]
+    let names = [
+        "chrome-headless-shell",
+        "brave-browser",
+        "google-chrome",
+        "chromium",
+        "chromium-browser",
+        "microsoft-edge",
+    ];
+    let path = env::var_os("PATH")?;
+    env::split_paths(&path).find_map(|dir| {
+        names
+            .iter()
+            .map(|name| dir.join(format!("{name}{EXE_SUFFIX}")))
+            .find(|path| path.is_file())
+    })
 }
 
 fn find_shell(dir: &Path, depth: u32) -> Option<PathBuf> {
     if depth > 5 {
         return None;
     }
+    let shell = format!("chrome-headless-shell{EXE_SUFFIX}");
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
         if p.is_dir() {
             if let Some(f) = find_shell(&p, depth + 1) {
                 return Some(f);
             }
-        } else if p.file_name().is_some_and(|n| n == "chrome-headless-shell") {
+        } else if p.file_name().is_some_and(|n| n == shell.as_str()) {
             return Some(p);
         }
     }
@@ -182,7 +239,8 @@ impl ChromiumCapturer {
 }
 
 /// Mata el grupo de procesos (el navegador lanza GPU/renderer como hijos).
-async fn kill_group(pgid: Option<u32>) {
+#[cfg(unix)]
+async fn kill_browser_tree(pgid: Option<u32>) {
     if let Some(pg) = pgid {
         let _ = Command::new("/bin/kill")
             .args(["-KILL", "--", &format!("-{pg}")])
@@ -192,6 +250,29 @@ async fn kill_group(pgid: Option<u32>) {
             .await;
     }
 }
+
+/// Intenta cerrar el árbol de Chromium antes de matar el proceso raíz. La espera
+/// de taskkill está acotada y el proceso raíz tiene kill_on_drop como respaldo.
+#[cfg(windows)]
+async fn kill_browser_tree(pid: Option<u32>) {
+    if let (Some(pid), Some(root)) = (pid, env::var_os("SystemRoot")) {
+        let taskkill = PathBuf::from(root).join(r"System32\taskkill.exe");
+        let _ = tokio::time::timeout(
+            Duration::from_secs(2),
+            Command::new(taskkill)
+                .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .status(),
+        )
+        .await;
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+async fn kill_browser_tree(_: Option<u32>) {}
 
 /// Puerto de depuración que el navegador escribe en `<perfil>/DevToolsActivePort`.
 async fn wait_port(profile: &Path) -> Result<u16, FerimentyError> {
@@ -277,19 +358,30 @@ async fn session(
     Ok((png, metrics))
 }
 
-fn inject(html: &str, assets_dir: &Path) -> String {
+fn file_url(path: &Path, directory: bool) -> Result<Url, FerimentyError> {
+    let absolute = std::path::absolute(path).map_err(io)?;
+    let url = if directory {
+        Url::from_directory_path(&absolute)
+    } else {
+        Url::from_file_path(&absolute)
+    };
+    url.map_err(|()| {
+        FerimentyError::Internal(format!("ruta sin URL file válida: {}", path.display()))
+    })
+}
+
+fn inject(html: &str, assets_dir: &Path) -> Result<String, FerimentyError> {
     let mut out = html.to_string();
     let lower = out.to_ascii_lowercase();
     if assets_dir.is_dir()
         && !lower.contains("<base ")
         && let Some(i) = lower.find("<head>")
     {
-        out.insert_str(
-            i + 6,
-            &format!("<base href=\"file://{}/\">", assets_dir.display()),
-        );
+        let base = file_url(assets_dir, true)?;
+        let href = base.as_str().replace('&', "&amp;").replace('"', "&quot;");
+        out.insert_str(i + 6, &format!(r#"<base href="{href}">"#));
     }
-    out
+    Ok(out)
 }
 
 fn png_size(b: &[u8]) -> Option<(u32, u32)> {
@@ -367,21 +459,24 @@ impl SceneCapturer for ChromiumCapturer {
             .tempdir()
             .map_err(io)?;
         let page = work.path().join("scene.html");
-        std::fs::write(&page, inject(&req.html, &req.assets_dir)).map_err(io)?;
-        let url = format!("file://{}", page.display());
+        std::fs::write(&page, inject(&req.html, &req.assets_dir)?).map_err(io)?;
+        let url = file_url(&page, false)?;
         let (w, h, s) = (req.width, req.height, req.scale);
         let profile = work.path().join("profile");
 
-        let mut child = Command::new(&bin)
+        let mut command = Command::new(&bin);
+        command
             .args(self.args(&profile, w, h))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .process_group(0)
+            .kill_on_drop(true);
+        #[cfg(unix)]
+        command.process_group(0);
+        let mut child = command
             .spawn()
             .map_err(|e| FerimentyError::ToolMissing(format!("{}: {e}", bin.display())))?;
-        let pgid = child.id();
+        let pid = child.id();
         let timeout = self.cfg.timeout;
         let watch = async {
             let started = tokio::time::Instant::now();
@@ -397,14 +492,21 @@ impl SceneCapturer for ChromiumCapturer {
         };
         let work_fut = async {
             let port = wait_port(&profile).await?;
-            session(port, &url, &req).await
+            session(port, url.as_str(), &req).await
         };
         let outcome = tokio::select! {
             r = work_fut => r,
             e = watch => Err(e),
         };
-        // Siempre: cerrar el navegador y todo su grupo de procesos.
-        kill_group(pgid).await;
+        // En Unix el grupo puede seguir vivo cuando el proceso raíz ya terminó.
+        // Windows no debe invocar taskkill con el PID de un proceso ya retirado.
+        #[cfg(windows)]
+        let pid = if matches!(child.try_wait(), Ok(None)) {
+            pid
+        } else {
+            None
+        };
+        kill_browser_tree(pid).await;
         let _ = child.kill().await;
         let _ = child.wait().await;
         let (bytes, metrics) = outcome?;
@@ -476,10 +578,24 @@ mod tests {
     #[test]
     fn inject_adds_base_in_head_only_when_assets_exist() {
         let d = std::env::temp_dir();
-        let with = inject("<html><head></head><body>x</body></html>", &d);
+        let with = inject("<html><head></head><body>x</body></html>", &d).unwrap();
         assert!(with.contains("<base href=\"file://"));
-        let without = inject("<html><head></head></html>", Path::new("/no/existe"));
+        let without = inject("<html><head></head></html>", Path::new("/no/existe")).unwrap();
         assert!(!without.contains("<base"));
+    }
+
+    #[test]
+    fn file_urls_encode_paths_and_keep_directory_trailing_slash() {
+        let dir = tempfile::tempdir().unwrap();
+        let assets = dir.path().join("escenas & héroes #1");
+        std::fs::create_dir(&assets).unwrap();
+        let page = assets.join("escena #1.html");
+        let url = file_url(&page, false).unwrap();
+        assert_eq!(url.scheme(), "file");
+        assert!(url.as_str().ends_with("/escena%20%231.html"));
+        assert_eq!(url.to_file_path().unwrap(), page);
+        let html = inject("<head></head>", &assets).unwrap();
+        assert!(html.contains("escenas%20&amp;%20h%C3%A9roes%20%231/"));
     }
 
     #[test]
