@@ -21,6 +21,14 @@ python3 -I scripts/check-doc-links.py
 
 El recorrido HTTP prueba registro idempotente, respuesta uniforme de login, correo de un solo uso, rechazo por origen y CSRF, autenticación FPP1, licencia FRL1 gratis, firma de respuesta, PKCE y cierre de sesión. La prueba W0 comprueba que GET no confirme correo y que el POST produzca la bienvenida. El testkit cubre rollback de transacciones, cupo, baja, CAPTCHA y caducidad. Los flujos de recuperación y código de dispositivo expuestos conservan pendiente un recorrido HTTP propio.
 
+## X2 · Lectura de estado e ingreso de eventos
+
+El sitio puede consultar `GET /v1/suscripciones/estado/{intento_id}` con su sesión para recuperar solo el identificador y el estado guardado. Si el intento pertenece a otro titular o no existe, la respuesta es el mismo 404. Los resultados usan `Cache-Control: no-store`.
+
+`WebhookVerifier` es el puerto de entrada de Stripe y PayPal. `Cloud::receive_webhook` exige la verificación por ese puerto antes de guardar el evento como pendiente, no guarda el cuerpo recibido y deduplica por proveedor e identificador. El router todavía carece de rutas de webhook. Faltan verificación real, persistencia durable, proceso de relectura y reconciliación, reembolsos, disputas, checkout y transición entre proveedores. La escritura del evento no modifica suscripciones ni derechos.
+
+La licencia premium requiere el sellado real de P-9. Ante un derecho pagado y sin esa capacidad, la emisión devuelve 503 antes de rotar tokens o persistir una licencia. La prueba usa una factura sembrada en el almacén local. La renovación de un vínculo gratuito conserva el flujo previo.
+
 ## Pendientes para operación
 
-Adaptadores persistentes y pruebas con Mongo, verificación de índices y TTL, CAPTCHA y correo productivos, secretos y rotación, configuración de proxy TLS y despliegue. X2 queda pendiente de ingesta y verificación de eventos de cada proveedor y de reconciliación. Los dobles de prueba deshabilitan pagos. Tampoco se exponen endpoints de emisión o activación de tickets en este corte. [OpenAPI](cloud-api.openapi.yaml) · [Plan](../18-plan-suscripcion-referidos-y-proteccion.md)
+Adaptadores persistentes y pruebas con Mongo, verificación de índices y TTL, CAPTCHA y correo productivos, secretos y rotación, configuración de proxy TLS y despliegue. X2 queda pendiente de integrar verificación con los proveedores y del trabajador para procesar y reconciliar los eventos. Los dobles de prueba deshabilitan pagos. Tampoco se exponen endpoints de emisión o activación de tickets en este corte. [OpenAPI](cloud-api.openapi.yaml) · [Plan](../18-plan-suscripcion-referidos-y-proteccion.md)

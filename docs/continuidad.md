@@ -155,3 +155,9 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - **Pendientes.** P-2 completado. P-1 tiene constructor y vectores verificados. Quedan su integración en los adaptadores de C5/C6 y la aceptación con una solicitud real a través del proxy. [Pendientes de integración](contratos/CLOUD-C1-PENDIENTES.md).
 
 - **Integración P-1.** Cloud toma la URI original que recibe Axum y valida el destino FPP1 con `http_destination` de `768d8a7`. Repetir el recorrido HTTP y los vectores Rust/Node con `cargo test --locked -p ferimenty-cloud-adapter-http -p ferimenty-licensing` y `node --test services/cloud/test/interop.test.mjs` en el entorno local de pruebas. [Transporte Cloud](contratos/CLOUD-RUST.md)
+
+### X2 · Corte local de estado y webhook (2026-11-21)
+
+- El router Axum expone el estado de un intento solo a su titular. El núcleo recibe eventos por un puerto que exige verificación previa, registra únicamente metadatos y el hash del cuerpo y deduplica por proveedor. Sigue cerrado el cobro y los webhooks productivos. Se reemplazó el marcador de la llave de lease por un 503 mientras falta el sellado P-9. La rotación de tokens y la persistencia de una licencia emitida comparten transacción. [Implementación y pendientes X2](contratos/CLOUD-RUST.md#x2--lectura-de-estado-e-ingreso-de-eventos)
+- **Comprobación.** macOS arm64, Rust 1.99.1, Axum en proceso, memoria y verificadores de prueba. `cargo test --locked -p ferimenty-cloud-adapter-http -p ferimenty-cloud-core -p ferimenty-cloud-testkit` pasó 25 pruebas, incluidas consulta de titular, 404 uniforme, rechazo de firma/fallo de verificador, reentrega sin efectos y fallo de lease sin rotación del token. Clippy estricto pasó en esos tres crates.
+- **Pendientes.** Verificación real por proveedor, cola persistente, relectura y aplicación del efecto, conciliación y aceptación del cobro contra sandbox. P-9 sigue pendiente para la licencia premium.

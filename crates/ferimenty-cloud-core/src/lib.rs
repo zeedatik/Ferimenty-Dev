@@ -21,6 +21,7 @@ pub mod ratelimit;
 pub mod records;
 pub mod service;
 pub mod store;
+pub mod subscriptions;
 pub mod time;
 mod usage_ledger;
 pub mod util;

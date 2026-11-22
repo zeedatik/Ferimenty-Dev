@@ -441,21 +441,35 @@ record!(EntitlementsRec, "derechos", cuenta_id);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WebhookEvent {
-    pub id: String,
     pub proveedor: String,
     pub evento_id: String,
-    pub kind: String,
-    pub sub_ref: String,
-    /// `pendiente | en_proceso | aplicado | fallido | descartado`.
-    pub estado: String,
-    pub intentos: i64,
+    pub tipo: String,
+    pub objeto_tipo: String,
+    pub objeto_ref: String,
+    pub clave_economica: String,
     pub recibido_en: Instant,
-    pub resultado: Option<String>,
-    pub purgar_en: Option<Instant>,
+    pub estado: String,
+    pub intentos: u8,
+    pub siguiente_intento_en: Instant,
+    pub origen: String,
+    pub payload_hash: String,
+    pub alerta_emitida: bool,
+    pub efectos: Vec<Value>,
     #[serde(default)]
     pub v: u64,
 }
-record!(WebhookEvent, "eventos_webhook", id);
+
+impl Record for WebhookEvent {
+    const COLL: &'static str = "eventos_webhook";
+
+    fn id(&self) -> String {
+        format!("{}:{}", self.proveedor, self.evento_id)
+    }
+
+    fn ver(&self) -> u64 {
+        self.v
+    }
+}
 
 // ---------------------------------------------------------------- lista W0
 

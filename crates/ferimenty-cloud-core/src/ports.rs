@@ -169,15 +169,6 @@ pub trait PaymentProvider: Send + Sync {
     ) -> Result<Option<ProviderSubscription>, PaymentError>;
 }
 
-/// Evento de proveedor ya autenticado (la verificacion de firma es del adaptador del webhook).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct PaymentEvent {
-    pub event_id: String,
-    pub provider: String,
-    pub kind: String,
-    pub sub_ref: String,
-}
-
 // ---------------------------------------------------------------- hash de contrasenas
 
 /// Parametros de Argon2id (AUT-01). Los de produccion se calibran a ~100-250 ms.

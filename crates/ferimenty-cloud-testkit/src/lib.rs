@@ -50,9 +50,13 @@ fn compare(left: &Value, right: &Value) -> Option<Ordering> {
 fn matches(doc: &Doc, cond: &Cond) -> bool {
     let value = doc.get(cond.field).unwrap_or(&Value::Null);
     let order = compare(value, &cond.value);
+    let equal = value == &cond.value
+        || value
+            .as_array()
+            .is_some_and(|values| values.contains(&cond.value));
     match cond.cmp {
-        Cmp::Eq => value == &cond.value,
-        Cmp::Ne => value != &cond.value,
+        Cmp::Eq => equal,
+        Cmp::Ne => !equal,
         Cmp::Lt => order == Some(Ordering::Less),
         Cmp::Lte => order.is_some_and(Ordering::is_le),
         Cmp::Gt => order == Some(Ordering::Greater),

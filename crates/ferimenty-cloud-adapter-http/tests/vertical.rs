@@ -254,6 +254,65 @@ async fn register_login_install_and_pkce_link_use_the_http_boundary() {
     )
     .unwrap();
     assert_eq!(license.plan, Plan::Gratis);
+    // Una fixture pagada no autoriza un lease si todavía no existe el sellado de P-9.
+    use ferimenty_cloud_core::ports::{Currency, InvoiceStatus, PlanKind};
+    use ferimenty_cloud_core::records::{AppLink, InvoiceRec, Subscription};
+    use ferimenty_cloud_core::store::{self, DocStore};
+    let account = body["cuenta"]["id"].as_str().unwrap();
+    let link_id = body["vinculo_id"].as_str().unwrap();
+    let previous = store::load::<AppLink>(f.store.as_ref(), link_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let now = f.cloud.now();
+    let subscription = Subscription {
+        cuenta_id: account.into(),
+        proveedor: "stripe".into(),
+        sub_ref: "sub_test".into(),
+        customer_ref: "customer_test".into(),
+        estado_proveedor: "active".into(),
+        plan: PlanKind::Mensual,
+        moneda: Currency::MXN,
+        cancel_at_period_end: false,
+        facturas: vec![InvoiceRec {
+            invoice_ref: "invoice_test".into(),
+            estado: InvoiceStatus::Pagada,
+            total_minor: 3500,
+            periodo_inicio: now - 100,
+            periodo_fin: now + 100,
+        }],
+        sincronizado_en: now,
+        v: 0,
+    };
+    f.store
+        .transact(vec![store::ins(&subscription)])
+        .await
+        .unwrap();
+    let refresh = call(
+        &http,
+        device(
+            &f,
+            &key,
+            "/v1/app/token/renovar",
+            json!({"token_actualizacion": body["token_actualizacion"]}),
+            4,
+        ),
+    )
+    .await;
+    assert_eq!(
+        refresh.status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "{}",
+        refresh.json()
+    );
+    refresh.verify(&f);
+    let still_current = store::load::<AppLink>(f.store.as_ref(), link_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(still_current.refresh_hash, previous.refresh_hash);
+    assert_eq!(still_current.v, previous.v);
+
     assert_eq!(
         call(&http, web("POST", "/v1/web/logout", Value::Null, &auth))
             .await
@@ -300,4 +359,47 @@ async fn waitlist_post_confirmation_is_required() {
         StatusCode::OK
     );
     assert_eq!(f.mail.take().pop().unwrap().kind, MailKind::WaitlistWelcome);
+}
+
+#[tokio::test]
+async fn subscription_status_is_read_only_and_scoped_to_the_session() {
+    use ferimenty_cloud_core::store::{DocStore, Op, lookup};
+    let f = Fixture::new(|_| {});
+    let http = router(f.cloud.clone(), Arc::new(Captcha));
+    let (cookie, _) = login(&http, &f).await;
+    let own = lookup(f.store.as_ref(), "correo:cuenta@example.test")
+        .await
+        .unwrap()
+        .unwrap();
+    let mine = "01234567890123456789012345678901";
+    let foreign = "01234567890123456789012345678902";
+    let missing = "01234567890123456789012345678903";
+    for (id, account) in [(mine, own.as_str()), (foreign, "cuenta-de-otra-persona")] {
+        f.store.transact(vec![Op::Insert { coll: "intentos_pago", id: id.into(), doc: json!({"intento_id": id, "cuenta_id": account, "estado": "pagado_pendiente_webhook", "plan": "mensual", "origen": "web", "creado_en": f.cloud.now(), "expira_en": f.cloud.now()+60}) }]).await.unwrap();
+    }
+    let get = |id| {
+        web(
+            "GET",
+            &format!("/v1/suscripciones/estado/{id}"),
+            Value::Null,
+            &[("cookie", &cookie)],
+        )
+    };
+    let reply = call(&http, get(mine)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.json());
+    assert_eq!(reply.headers["cache-control"], "no-store");
+    assert_eq!(
+        reply.json(),
+        json!({"intento_id": mine, "estado": "pagado_pendiente_webhook"})
+    );
+    let other = call(&http, get(foreign)).await;
+    assert_eq!(other.status, StatusCode::NOT_FOUND);
+    assert_eq!(other.bytes, call(&http, get(missing)).await.bytes);
+    assert!(
+        f.store
+            .find("derechos", &[], None, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }

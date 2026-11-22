@@ -531,15 +531,16 @@ impl Cloud {
         self.hit_net("renovar", net, self.cfg.rates.renovar_red)
             .await?;
         let h = sha256_hex(b.token_actualizacion.as_bytes());
-        if let Some(mut l) =
+        if let Some(l) =
             store::find_one::<AppLink>(self.store.as_ref(), &[Cond::eq("refresh_prev", h.as_str())])
                 .await?
         {
+            if l.dispositivo_id != ctx.did {
+                return Err(ApiError::new(Code::Prohibido));
+            }
             // Token ya rotado: se revoca toda la familia.
             if l.estado == "activo" {
-                let (mut ops, items) = self.revoke_link_ops(&l, "reuso_token", now).await?;
-                l.estado = "reuso_detectado".into();
-                let _ = &mut ops;
+                let (ops, items) = self.revoke_link_ops(&l, "reuso_token", now).await?;
                 self.commit_with_revocations(ops, items).await?;
                 self.audit("reuso_detectado", &l.vinculo_id[..8], &[]).await;
             }
@@ -578,8 +579,14 @@ impl Cloud {
         l.expira_idle_en = (now + self.cfg.refresh_idle_secs).min(l.expira_abs_en);
         l.access_hash = Some(sha256_hex(access.as_bytes()));
         l.access_exp = Some(now + self.cfg.access_token_ttl_secs);
+        let (rec, licencia) = self.build_license(&ctx.installation, Some(&l), now).await?;
+        let current = format!("liccur:{}", ctx.did);
         self.store
-            .transact(vec![store::put(&l)])
+            .transact(vec![
+                store::put(&l),
+                store::ins(&rec),
+                store::retarget(&current, &rec.jti),
+            ])
             .await
             .map_err(|e| {
                 if e.is_conflict() {
@@ -588,8 +595,6 @@ impl Cloud {
                     e.into()
                 }
             })?;
-        let (rec, licencia) = self.build_license(&ctx.installation, Some(&l), now).await?;
-        self.store.transact(vec![store::ins(&rec)]).await?;
         Ok(TokenRespuesta {
             token_actualizacion: refresh,
             token_acceso: access,

@@ -10,34 +10,26 @@ use crate::service::Cloud;
 use crate::store::{self, Cond, Expect, Op};
 use crate::time::{Instant, rfc3339};
 use crate::util::*;
-use ferimenty_licensing::license::{
-    ADAPTIVE_LEASE_SECS, Lease, LeaseSource, License, MAX_LEASE_SECS, seal_license,
-};
+use ferimenty_licensing::license::{License, seal_license};
 use ferimenty_licensing::revocation::{RevocationList, seal_revocation};
 use ferimenty_licensing::time::SECS_PER_DAY;
 use ferimenty_licensing::{Effort, FORMAT_VERSION, ISSUER, Plan, SubjectKind};
-
-pub struct AccountRights {
-    pub ent: Entitlements,
-    pub version: u64,
-    pub riesgo: bool,
-}
 
 /// Elemento de la lista de revocacion: (tipo, valor, motivo).
 pub type RevItem = (String, String, String);
 
 impl Cloud {
-    pub(crate) async fn account_rights(
+    async fn account_entitlements(
         &self,
         cuenta_id: &str,
         now: Instant,
-    ) -> Result<AccountRights, ApiError> {
+    ) -> Result<Entitlements, ApiError> {
         let acc = store::load::<Account>(self.store.as_ref(), cuenta_id).await?;
         let sub = store::load::<Subscription>(self.store.as_ref(), cuenta_id).await?;
         let blocked = acc
             .as_ref()
             .is_none_or(|a| matches!(a.estado.as_str(), "suspendida" | "cerrada"));
-        let ent = entitlements(
+        Ok(entitlements(
             now,
             &EntitlementInput {
                 subscription: sub.as_ref(),
@@ -45,16 +37,7 @@ impl Cloud {
                 terminated_at: None,
                 dispute_open: false,
             },
-        );
-        let version = store::load::<EntitlementsRec>(self.store.as_ref(), cuenta_id)
-            .await?
-            .map(|r| r.version)
-            .unwrap_or(0);
-        Ok(AccountRights {
-            ent,
-            version,
-            riesgo: acc.is_some_and(|a| a.riesgo),
-        })
+        ))
     }
 
     pub async fn rev_epoch(&self) -> Result<u64, ApiError> {
@@ -88,7 +71,7 @@ impl Cloud {
         };
         let rev_epoch = self.rev_epoch().await?;
         let jti = format!("lic-{}", random_hex(self.rng.as_ref(), 12));
-        let mut lic = License {
+        let lic = License {
             ver: FORMAT_VERSION,
             iss: ISSUER.into(),
             sub: sub.clone(),
@@ -109,42 +92,14 @@ impl Cloud {
             min_version: self.cfg.min_version.clone(),
             lease: None,
         };
-        let mut derechos_version = 0;
-        if let (Some(_), Some(cuenta)) = (premium_link, &inst.cuenta_id) {
-            let r = self.account_rights(cuenta, now).await?;
-            if r.ent.premium
-                && let Some(hasta) = r.ent.premium_hasta_nominal
-                && hasta > now
-            {
-                derechos_version = r.version;
-                let mut exp =
-                    (hasta + i64::from(r.ent.gracia_dias) * SECS_PER_DAY).min(now + MAX_LEASE_SECS);
-                if r.riesgo {
-                    exp = exp.min(now + ADAPTIVE_LEASE_SECS); // PD-5
-                }
-                lic.plan = Plan::Premium;
-                lic.esfuerzo_max = Effort::High;
-                lic.premium_hasta = Some(hasta);
-                lic.tope_dia = None;
-                lic.regen_por_video = None;
-                lic.exp = exp;
-                lic.lease = Some(Lease {
-                    fuente: LeaseSource::Suscripcion,
-                    fuente_hasta: hasta,
-                    gracia_dias: r.ent.gracia_dias,
-                    generacion_offline: true,
-                    adaptable: r.riesgo,
-                    bundle_max: self.cfg.bundle_max,
-                    // Marcador (P-9): el sellado real de la llave de contenido es de C4b.
-                    llave_sellada_sha256: sha256_hex(
-                        format!("ferimenty/lease-key/v1|{}|{jti}", inst.did).as_bytes(),
-                    ),
-                    cnf_cifrado: inst.clave_cifrado_hash.clone(),
-                });
-            }
+        if let (Some(_), Some(cuenta)) = (premium_link, &inst.cuenta_id)
+            && self.account_entitlements(cuenta, now).await?.premium
+        {
+            // P-9: un derecho pagado exige la llave de contenido sellada. Una licencia parcial
+            // con `generacion_offline=true` sería una promesa falsa, así que se rechaza la emisión.
+            return Err(ApiError::unavailable());
         }
         let frl1 = seal_license(&lic, self.keys.signing()).map_err(|_| ApiError::unavailable())?;
-        let premium = lic.plan == Plan::Premium;
         let rec = LicenseRecord {
             jti,
             sujeto_tipo: if sub_tipo == SubjectKind::Cuenta {
@@ -155,13 +110,13 @@ impl Cloud {
             .into(),
             sujeto_id: sub,
             dispositivo_id: inst.did.clone(),
-            plan: if premium { "premium" } else { "gratis" }.into(),
-            tipo: if premium { "lease" } else { "corto" }.into(),
+            plan: "gratis".into(),
+            tipo: "corto".into(),
             iat: now,
             exp: lic.exp,
             frl1,
             estado: "vigente".into(),
-            derechos_version,
+            derechos_version: 0,
             rev_epoch,
             purgar_en: lic.exp + 60 * SECS_PER_DAY,
             v: 0,

@@ -47,6 +47,10 @@ pub fn router(cloud: Cloud, captcha: Arc<dyn CaptchaVerifier>) -> Router {
         )
         .route("/v1/web/vincular/codigo", post(link_code_consent))
         .route("/v1/web/vincular/codigo/decision", post(link_code_decide))
+        .route(
+            "/v1/suscripciones/estado/{intento_id}",
+            get(subscription_state),
+        )
         .route("/v1/registro-anticipado", post(wait_signup))
         .route("/v1/registro-anticipado/confirmar", post(wait_confirm))
         .route("/v1/registro-anticipado/baja", post(wait_leave))
@@ -335,4 +339,15 @@ async fn wait_leave(
         .waitlist_unsubscribe(&h.net(peer), &query.token)
         .await?;
     Ok(accepted(StatusCode::OK))
+}
+
+async fn subscription_state(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> HttpResult {
+    let ctx = h.session(&headers, false).await?;
+    Ok(no_store(
+        Json(h.cloud.web_subscription_state(&ctx, &id).await?).into_response(),
+    ))
 }
