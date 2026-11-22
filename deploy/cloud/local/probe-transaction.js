@@ -1,7 +1,7 @@
 // mongosh. Solo escribe fixtures en ferimenty_x3_probe.
 const status = db.hello()
-assert.eq('ferimenty-local', status.setName)
-assert.eq(true, status.isWritablePrimary)
+assert.strictEqual(status.setName, 'ferimenty-local')
+assert.strictEqual(status.isWritablePrimary, true)
 
 const database = 'ferimenty_x3_probe'
 const probeDb = db.getSiblingDB(database)
@@ -24,8 +24,8 @@ try {
   session.endSession()
 }
 
-assert.eq(1, probeDb.reserve.findOne({ _id: committedId })?.units)
-assert.eq(1, probeDb.ledger.findOne({ _id: committedId })?.units)
-assert.eq(null, probeDb.reserve.findOne({ _id: abortedId }))
-assert.eq(null, probeDb.ledger.findOne({ _id: abortedId }))
+assert.strictEqual(probeDb.reserve.findOne({ _id: committedId })?.units, 1)
+assert.strictEqual(probeDb.ledger.findOne({ _id: committedId })?.units, 1)
+assert.strictEqual(probeDb.reserve.findOne({ _id: abortedId }), null)
+assert.strictEqual(probeDb.ledger.findOne({ _id: abortedId }), null)
 print('X3: commit y abort verificados en dos colecciones')

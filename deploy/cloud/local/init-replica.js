@@ -10,11 +10,11 @@ try {
   if (error.code !== 94) throw error
 }
 if (current === undefined) {
-  assert.commandWorked(admin.runCommand({ replSetInitiate: replica }))
+  assert.strictEqual(admin.runCommand({ replSetInitiate: replica }).ok, 1)
   print('ferimenty-local: inicialización solicitada')
 } else {
-  assert.eq(replica._id, current._id)
-  assert.eq(1, current.members.length)
-  assert.eq(replica.members[0].host, current.members[0].host)
+  assert.strictEqual(current._id, replica._id)
+  assert.strictEqual(current.members.length, 1)
+  assert.strictEqual(current.members[0].host, replica.members[0].host)
   print('ferimenty-local: configuración existente verificada')
 }

@@ -79,18 +79,18 @@ printf 'Archivo de prueba: %s\n' "$ferimenty_x3_archive"
 
 ferimenty_x3 --profile restore up -d --wait --wait-timeout 60 mongo-restore
 ferimenty_x3 --profile restore exec -T mongo-restore mongosh "$ferimenty_x3_mongo_uri" --quiet --norc \
-  --eval 'assert.eq(0, db.getSiblingDB("ferimenty_x3_restored").getCollectionNames().length)'
+  --eval 'assert.strictEqual(db.getSiblingDB("ferimenty_x3_restored").getCollectionNames().length, 0)'
 ferimenty_x3 --profile restore exec -T mongo-restore mongorestore --quiet --stopOnError \
   --host 127.0.0.1 --port 27017 --archive --gzip \
   --nsInclude 'ferimenty_x3_probe.*' --nsFrom 'ferimenty_x3_probe.*' --nsTo 'ferimenty_x3_restored.*' \
   < "$ferimenty_x3_archive"
 ferimenty_x3 --profile restore exec -T mongo-restore mongosh "$ferimenty_x3_mongo_uri" --quiet --norc \
-  --eval 'const restored = db.getSiblingDB("ferimenty_x3_restored"); for (const name of ["reserve", "ledger"]) { const collection = restored.getCollection(name); assert.eq(1, collection.countDocuments()); assert.eq(1, collection.findOne({_id: "x3-commit"}).units) } print("X3: fixture restaurado")'
+  --eval 'const restored = db.getSiblingDB("ferimenty_x3_restored"); for (const name of ["reserve", "ledger"]) { const collection = restored.getCollection(name); assert.strictEqual(collection.countDocuments(), 1); assert.strictEqual(collection.findOne({_id: "x3-commit"}).units, 1) } print("X3: fixture restaurado")'
 
 ferimenty_x3 --profile restore stop mongo-restore
 ```
 
-El ensayo termina cuando el archivo pasa la suma y ambos documentos confirmados aparecen en el destino. El contenedor de restauración usa `tmpfs`, por lo que se vacía al detenerse. Si un error interrumpió el intento, detener ese contenedor antes de repetir. La base fuente y su volumen quedan disponibles.
+El ensayo termina cuando el archivo pasa la suma y ambos documentos confirmados aparecen en el destino. El contenedor de restauración usa `tmpfs`, por lo que se vacía al detenerse. Si un error interrumpió el intento, detener ese contenedor antes de repetir. La base fuente y su volumen quedan disponibles. Para eliminar solo los datos sintéticos de este proyecto, ejecutar `ferimenty_x3 --profile restore down --volumes` cuando la prueba haya terminado.
 
 ## Recuperación de Cloud según C1
 
@@ -103,4 +103,9 @@ El ejercicio anterior mide si una copia sintética es restaurable. Para completa
 
 ### Estado de verificación
 
-En macOS arm64, Docker Compose v5.6.1 y Node v26.13.0 se validó el archivo Compose con ambos perfiles y la sintaxis de los scripts. Docker Desktop apagado en esta sesión. Quedan por ejecutar el arranque, el commit/abort, la copia y restauración, `/readyz` de Cloud y CT-RS-1/2.
+El 2026-11-21, en macOS arm64 con Docker Engine 29.9.2, Compose v5.6.1 y Node v26.13.0, se validó el Compose de ambos perfiles y la sintaxis de los scripts. La corrida fresca del proyecto `ferimenty-x3-mongo-fresh` usó MongoDB 8.0.38 arm64, mongosh 2.14.3 y Database Tools 100.20.1. Digest de la imagen de esa corrida: `sha256:52afee5c058069f3b4c1517eaf65a8326d9f58ce4ef4fd076043b8eab6905112`.
+
+- La inicialización dejó `ferimenty-local` con un miembro primario y al repetirla verificó la configuración existente.
+- La prueba imprimió `X3: commit y abort verificados en dos colecciones`.
+- El archivo gzip de esa corrida tuvo 416 bytes y SHA-256 `2a12d95dd08574a627bdf9646666c29314bdf8f9c06a48a7f327c7cf2aa43f76`. Pasó su comprobación y se restauraron los dos documentos esperados. El contenedor de control confirmó que operaba como standalone.
+- Se eliminaron los contenedores, redes y volúmenes de los proyectos sintéticos usados para el ensayo. Quedan por verificar `/readyz` con el adaptador Mongo, CT-RS-1/2 con servicio y journal externo, y las mediciones de RPO/RTO en ese entorno.
