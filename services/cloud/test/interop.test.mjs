@@ -5,10 +5,10 @@ import { test } from 'node:test'
 import { evaluateLicense, verifyActivation, verifyLicense, verifyPossession, verifyRevocation, verifyTicket } from '../documents.mjs'
 import { QuotaLedger } from '../quota.mjs'
 import { TicketRecord } from '../tickets.mjs'
-import { applyKeyset, canonicalJson, parseCanonical, sha256, signingMessage } from '../wire.mjs'
+import { applyKeyset, canonicalJson, parseCanonical, requireContract, sha256, signingMessage } from '../wire.mjs'
 
 const vectorDirectory = new URL('../../../crates/ferimenty-licensing/tests/vectors/', import.meta.url)
-const files = ['canonical', 'keys', 'licenses', 'quota', 'revocation', 'tickets']
+const files = ['canonical', 'integrity', 'keys', 'licenses', 'quota', 'revocation', 'tickets']
 const load = name => JSON.parse(readFileSync(new URL(name + '.json', vectorDirectory), 'utf8'))
 const keys = load('keys')
 const root = keys.root.pk_hex
@@ -59,7 +59,7 @@ function signFixture(magic, document, seed) {
   return [magic, document.kid, body.toString('base64url'), signature.toString('base64url')].join('.')
 }
 
-test('IOP-1 consume los seis archivos de vectores', () => {
+test('IOP-1 consume los siete archivos de vectores', () => {
   assert.deepEqual(readdirSync(vectorDirectory).filter(name => name.endsWith('.json')).sort(),
     files.map(name => name + '.json'))
 })
@@ -163,7 +163,7 @@ for (const scenario of tickets.lifecycle) {
 }
 
 const possession = tickets.possession
-shape(possession, ['_warning', 'cases', 'device_pk_hex', 'request', 'token'])
+shape(possession, ['_warning', 'cases', 'device_pk_hex', 'http', 'request', 'token'])
 shape(possession.request, ['method', 'dest', 'body', 'op_id'])
 for (const item of possession.cases) {
   test(`FPP1: ${item.name}`, () => {
@@ -175,6 +175,54 @@ for (const item of possession.cases) {
       device === possession.device_pk_hex ? 'BadSignature' : 'InvalidClaims')
   })
 }
+
+// Segunda implementación para la comparación. El servidor usa el crate Rust.
+function httpDestination(host, target) {
+  const validHost = host.length <= 253 && host.split('.').every(label =>
+    /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label))
+  const validTarget = target.startsWith('/') &&
+    /^(?:[a-zA-Z0-9._~!$&'()*+,;=:@/?-]|%[0-9a-fA-F]{2})+$/.test(target)
+  requireContract(validHost && validTarget, 'InvalidClaims', 'Destino HTTP inválido')
+  return host.toLowerCase() + target
+}
+
+test('FPP1 preserva la ruta y query HTTP literales', () => {
+  const http = possession.http
+  shape(http, ['request', 'destination', 'token', 'cases', 'rejected'])
+  shape(http.request, ['host', 'path_and_query', 'method', 'body', 'op_id'])
+  assert.equal(httpDestination(http.request.host, http.request.path_and_query), http.destination)
+  for (const item of http.cases) {
+    shape(item, ['name', 'host', 'path_and_query', 'expect'])
+    const dest = httpDestination(item.host, item.path_and_query)
+    const request = { ...http.request, dest }
+    expect(() => verifyPossession(http.token, possession.device_pk_hex, request, at + 30), item.expect)
+  }
+  for (const item of http.rejected) {
+    shape(item, ['host', 'path_and_query'])
+    expect(() => httpDestination(item.host, item.path_and_query), 'InvalidClaims')
+  }
+  expect(() => verifyPossession(signatureMutation(http.token), possession.device_pk_hex,
+    { ...http.request, dest: http.destination }, at + 30), 'BadSignature')
+})
+
+test('RE-17 v1: posiciones y combinaciones de la máscara', () => {
+  const vector = load('integrity')
+  shape(vector, ['version', 'flags', 'cases', 'rejected'])
+  assert.equal(vector.version, 1)
+  const names = ['sig_invalid', 'pack_hash_mismatch', 'debugger_seen', 'dyld_env', 'clock_tamper', 'unsigned_build']
+  assert.deepEqual(vector.flags, names.map((name, offset) => ({ name, bit: 2 ** offset })))
+  function decode(version, mask) {
+    if (version !== 1) return { error: 'UnsupportedVersion', detail: version }
+    if (mask > 63) return { error: 'UnknownBits', detail: mask - mask % 64 }
+    return { flags: names.filter((_, offset) => (mask & (2 ** offset)) !== 0), clean: mask === 0 }
+  }
+  for (const { mask, ...expected } of vector.cases) {
+    assert.deepEqual(decode(vector.version, mask), expected)
+  }
+  for (const { version, mask, ...expected } of vector.rejected) {
+    assert.deepEqual(decode(version, mask), expected)
+  }
+})
 
 test('FTA1 ligado al ticket, el dispositivo y la operación', () => {
   const ticket = verifyTicket(tickets.lifecycle[0].ticket, trust.keys, at)

@@ -1,0 +1,303 @@
+use async_trait::async_trait;
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Request, StatusCode};
+use ed25519_dalek::{Signature, SigningKey};
+use ferimenty_cloud_adapter_http::router;
+use ferimenty_cloud_core::ApiError;
+use ferimenty_cloud_core::dto::Consentimiento;
+use ferimenty_cloud_core::install::pow_challenge;
+use ferimenty_cloud_core::ports::MailKind;
+use ferimenty_cloud_core::time::day_of;
+use ferimenty_cloud_core::util::{b64url, b64url_decode, sha256_hex};
+use ferimenty_cloud_core::waitlist::CaptchaVerifier;
+use ferimenty_cloud_testkit::fixture::Fixture;
+use ferimenty_licensing::license::verify_license;
+use ferimenty_licensing::possession::sign_possession;
+use ferimenty_licensing::types::Plan;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::net::SocketAddr;
+use std::sync::Arc;
+use tower::ServiceExt;
+
+const ORIGIN: &str = "https://ferimenty.test";
+
+struct Captcha;
+
+#[async_trait]
+impl CaptchaVerifier for Captcha {
+    async fn verify(&self, token: &str) -> Result<bool, ApiError> {
+        Ok(token == "test-captcha")
+    }
+}
+
+struct Reply {
+    status: StatusCode,
+    headers: HeaderMap,
+    bytes: Vec<u8>,
+}
+
+impl Reply {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.bytes).unwrap()
+    }
+
+    fn verify(&self, fixture: &Fixture) {
+        let header = self.headers["ferimenty-response-signature"]
+            .to_str()
+            .unwrap();
+        let (kid, raw) = header.split_once('.').unwrap();
+        assert_eq!(kid, fixture.cloud.keys().kid);
+        let signature = Signature::from_slice(&b64url_decode(raw).unwrap()).unwrap();
+        fixture
+            .cloud
+            .keys()
+            .signing()
+            .verifying_key()
+            .verify_strict(&self.bytes, &signature)
+            .unwrap();
+        assert!(self.json()["hora_servidor"].is_string());
+    }
+}
+
+async fn call(router: &Router, request: Request<Body>) -> Reply {
+    let response = router.clone().oneshot(request).await.unwrap();
+    let (parts, body) = response.into_parts();
+    Reply {
+        status: parts.status,
+        headers: parts.headers,
+        bytes: to_bytes(body, 64 * 1024).await.unwrap().to_vec(),
+    }
+}
+
+fn web(method: &str, path: &str, body: Value, headers: &[(&str, &str)]) -> Request<Body> {
+    let mut req = Request::builder()
+        .method(method)
+        .uri(path)
+        .header("content-type", "application/json")
+        .extension(ConnectInfo("192.0.2.4:8765".parse::<SocketAddr>().unwrap()));
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    req.body(Body::from(body.to_string())).unwrap()
+}
+
+fn device(
+    fixture: &Fixture,
+    key: &SigningKey,
+    path: &str,
+    body: Value,
+    operation: u64,
+) -> Request<Body> {
+    let op = format!("123e4567-e89b-42d3-a456-{operation:012x}");
+    let bytes = serde_json::to_vec(&body).unwrap();
+    let signature = sign_possession(
+        key,
+        "POST",
+        &format!("{}{path}", fixture.cloud.config().api_host),
+        &bytes,
+        &op,
+        fixture.cloud.now(),
+        fixture.cloud.now() + 60,
+    )
+    .unwrap();
+    Request::builder()
+        .method("POST")
+        .uri(path)
+        .header("content-type", "application/json")
+        .header("ferimenty-operation", op)
+        .header("ferimenty-signature", signature)
+        .extension(ConnectInfo("192.0.2.4:8765".parse::<SocketAddr>().unwrap()))
+        .body(Body::from(bytes))
+        .unwrap()
+}
+
+fn acceptances(fixture: &Fixture, when: &str) -> Vec<Value> {
+    fixture.cloud.legal().vigentes(when, Some("es")).into_iter().filter(|doc| doc.modo == "aceptacion")
+        .map(|doc| json!({"documento_codigo": doc.documento_codigo, "version": doc.version, "idioma": doc.idioma, "sha256": doc.sha256})).collect()
+}
+
+async fn login(router: &Router, fixture: &Fixture) -> (String, String) {
+    let origin = [("origin", ORIGIN)];
+    let account = json!({"correo": "cuenta@example.test", "usuario": "cuenta", "contrasena": "una-clave-de-prueba-901", "aceptaciones": acceptances(fixture, "registro")});
+    let first = call(
+        router,
+        web("POST", "/v1/web/registro", account.clone(), &origin),
+    )
+    .await;
+    let repeated = call(router, web("POST", "/v1/web/registro", account, &origin)).await;
+    assert_eq!(first.status, StatusCode::ACCEPTED, "{}", first.json());
+    assert_eq!(first.bytes, repeated.bytes);
+    let login = |email| {
+        web(
+            "POST",
+            "/v1/web/login/paso1",
+            json!({"correo": email, "contrasena": "una-clave-de-prueba-901"}),
+            &origin,
+        )
+    };
+    let challenge = call(router, login("cuenta@example.test")).await;
+    let missing = call(router, login("otra@example.test")).await;
+    assert_eq!(challenge.status, missing.status);
+    assert_eq!(challenge.json()["mensaje"], missing.json()["mensaje"]);
+    let mail = fixture.mail.take();
+    assert_eq!(mail.len(), 1);
+    assert_eq!(mail[0].kind, MailKind::LoginCode);
+    let challenge_id = challenge.json()["desafio_id"].clone();
+    let login2 = |domain| {
+        web(
+            "POST",
+            "/v1/web/login/paso2",
+            json!({"desafio_id": challenge_id, "codigo": mail[0].vars["codigo"]}),
+            &[("origin", domain)],
+        )
+    };
+    assert_eq!(
+        call(router, login2("https://otra.test")).await.status,
+        StatusCode::FORBIDDEN
+    );
+    let reply = call(router, login2(ORIGIN)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.json());
+    assert_eq!(
+        call(router, login2(ORIGIN)).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let cookie = reply.headers["set-cookie"].to_str().unwrap();
+    assert!(cookie.ends_with("; Path=/; Secure; HttpOnly; SameSite=Lax"));
+    let csrf = reply.json()["csrf_token"].as_str().unwrap().to_owned();
+    (cookie.split(';').next().unwrap().into(), csrf)
+}
+
+#[tokio::test]
+async fn register_login_install_and_pkce_link_use_the_http_boundary() {
+    let f = Fixture::new(|_| {});
+    let http = router(f.cloud.clone(), Arc::new(Captcha));
+    let (cookie, csrf) = login(&http, &f).await;
+    let auth = [
+        ("origin", ORIGIN),
+        ("cookie", cookie.as_str()),
+        ("x-csrf-token", csrf.as_str()),
+    ];
+    let key = SigningKey::from_bytes(&[33; 32]);
+    let id = "24a00000000000000000000000000000";
+    let keys = json!({"firma_ed25519": b64url(key.verifying_key().as_bytes()), "cifrado_x25519": b64url(&[44; 32])});
+    let challenge = pow_challenge(id, &day_of(f.cloud.now()));
+    let solution = (0..100_000)
+        .map(|n| n.to_string())
+        .find(|n| {
+            Sha256::digest(format!("{challenge}:{n}").as_bytes())[0].leading_zeros()
+                >= f.cloud.config().pow_bits
+        })
+        .unwrap();
+    let installed = call(&http, device(&f, &key, "/v1/instalaciones", json!({"install_id": id, "claves": keys, "aceptaciones": acceptances(&f, "instalacion"), "integridad": {"build_id": "test-build"}, "prueba_trabajo": {"desafio": challenge, "solucion": solution}}), 1)).await;
+    assert_eq!(
+        installed.status,
+        StatusCode::CREATED,
+        "{}",
+        installed.json()
+    );
+    installed.verify(&f);
+    let verifier = "v".repeat(43);
+    let state = "s".repeat(43);
+    let authorize = call(&http, device(&f, &key, "/v1/app/autorizaciones", json!({"install_id": id, "code_challenge": b64url(&Sha256::digest(verifier.as_bytes())), "code_challenge_method": "S256", "state_hash": sha256_hex(state.as_bytes()), "puerto_loopback": 53210}), 2)).await;
+    assert_eq!(
+        authorize.status,
+        StatusCode::CREATED,
+        "{}",
+        authorize.json()
+    );
+    authorize.verify(&f);
+    let request = authorize.json()["req_id"].as_str().unwrap().to_owned();
+    let consent = format!("/v1/web/app/autorizaciones/{request}");
+    assert_eq!(
+        call(&http, web("GET", &consent, Value::Null, &auth))
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let decision = format!("{consent}/decision");
+    let body = json!({"decision": "aprobar", "state": state});
+    let without_csrf = call(&http, web("POST", &decision, body.clone(), &auth[..2])).await;
+    assert_eq!(without_csrf.status, StatusCode::FORBIDDEN);
+    let reply = call(&http, web("POST", &decision, body, &auth)).await;
+    assert_eq!(reply.status, StatusCode::SEE_OTHER);
+    let location = reply.headers["location"].to_str().unwrap();
+    let (code, returned_state) = location
+        .strip_prefix("http://127.0.0.1:53210/callback?code=")
+        .unwrap()
+        .split_once("&state=")
+        .unwrap();
+    assert_eq!(returned_state, state);
+    let linked = call(
+        &http,
+        device(
+            &f,
+            &key,
+            "/v1/app/token",
+            json!({"code": code, "code_verifier": verifier, "install_id": id, "claves": keys}),
+            3,
+        ),
+    )
+    .await;
+    assert_eq!(linked.status, StatusCode::OK, "{}", linked.json());
+    linked.verify(&f);
+    assert_eq!(linked.json()["cuenta"]["usuario"], "cuenta");
+    assert!(linked.json()["token_acceso"].is_string());
+    let body = linked.json();
+    assert_eq!(body["licencia"]["tipo"], "corto");
+    let license = verify_license(
+        body["licencia"]["frl1"].as_str().unwrap(),
+        &f.cloud.keys().trust,
+        f.cloud.now(),
+    )
+    .unwrap();
+    assert_eq!(license.plan, Plan::Gratis);
+    assert_eq!(
+        call(&http, web("POST", "/v1/web/logout", Value::Null, &auth))
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(&http, web("GET", "/v1/web/sesion", Value::Null, &auth))
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn waitlist_post_confirmation_is_required() {
+    let f = Fixture::new(|cfg| {
+        cfg.waitlist_consent = Some(Consentimiento {
+            texto_version: "w0-01".into(),
+            sha256: "a".repeat(64),
+        })
+    });
+    let http = router(f.cloud.clone(), Arc::new(Captcha));
+    let origin = [("origin", ORIGIN)];
+    let signup = json!({"correo": "w0@example.test", "captcha_token": "test-captcha", "consentimiento": {"texto_version": "w0-01", "sha256": "a".repeat(64)}});
+    let reply = call(
+        &http,
+        web("POST", "/v1/registro-anticipado", signup, &origin),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.json());
+    let token = f.mail.take().pop().unwrap().vars["token"].clone();
+    let path = format!("/v1/registro-anticipado/confirmar?token={token}");
+    assert_eq!(
+        call(&http, web("GET", &path, Value::Null, &origin))
+            .await
+            .status,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        call(&http, web("POST", &path, Value::Null, &origin))
+            .await
+            .status,
+        StatusCode::OK
+    );
+    assert_eq!(f.mail.take().pop().unwrap().kind, MailKind::WaitlistWelcome);
+}

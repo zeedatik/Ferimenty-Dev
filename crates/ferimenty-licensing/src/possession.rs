@@ -24,6 +24,43 @@ pub fn device_kid(did: &str) -> String {
     format!("dev-{}", &did[..16])
 }
 
+/// Construye el destino de una prueba HTTP a partir del nombre configurado y
+/// del `PathAndQuery` original de la petición. El adaptador debe comprobar el
+/// origen contra su configuración antes de llamar a esta función.
+pub fn http_destination(trusted_host: &str, path_and_query: &str) -> Result<String, VerifyError> {
+    let valid_label = |label: &str| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    };
+    if trusted_host.len() > 253 || !trusted_host.split('.').all(valid_label) {
+        return Err(VerifyError::InvalidClaims(
+            "nombre de host HTTP inválido".into(),
+        ));
+    }
+    let bad_target = || VerifyError::InvalidClaims("destino HTTP fuera de origin-form".into());
+    if !path_and_query.starts_with('/') {
+        return Err(bad_target());
+    }
+    let mut bytes = path_and_query.bytes();
+    while let Some(b) = bytes.next() {
+        if b == b'%' {
+            if !bytes.next().is_some_and(|x| x.is_ascii_hexdigit())
+                || !bytes.next().is_some_and(|x| x.is_ascii_hexdigit())
+            {
+                return Err(bad_target());
+            }
+        } else if !b.is_ascii_alphanumeric() && !b"-._~!$&'()*+,;=:@/?".contains(&b) {
+            return Err(bad_target());
+        }
+    }
+    Ok(trusted_host.to_ascii_lowercase() + path_and_query)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PossessionProof {
     pub ver: u32,

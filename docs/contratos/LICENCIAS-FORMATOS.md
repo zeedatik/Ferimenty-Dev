@@ -86,6 +86,11 @@ Firmado por la **raíz** (`kid = "root"`, fuera de línea). `serial` (monótono)
 ### 2.6 Prueba de posesión `FPP1` (H-05)
 Firma con la clave Ed25519 del dispositivo ligada a `method`, `dest`, `body_sha256`, `op_id` y vigencia (`iat`, `exp`, ventana ≤ 240 s, tolerancia −120 s). `kid = "dev-" + 16 primeros hex del did`. `did` = SHA-256 de la clave pública.
 
+
+En HTTP, `possession::http_destination(trusted_host, path_and_query)` forma `host_en_minúsculas + ruta_y_query_literal`. Recibe un nombre DNS ASCII de la configuración, con etiquetas válidas, sin esquema, puerto, usuario ni punto final. La ruta debe comenzar por `/` y conserva exactamente la query original, orden, duplicados, valores vacíos y mayúsculas de los escapes porcentuales. Rechaza fragmentos, espacios, controles, barras invertidas literales y escapes inválidos. El constructor antiguo del token mantiene `dest` opaco para compatibilidad con vectores y transportes que ya construyeron el destino.
+
+El cliente debe firmar la ruta y query de la URL efectivamente enviada. En el ingreso HTTP, el adaptador valida la autoridad de la petición frente a la configuración de la instalación y suministra el nombre del API configurado más el `PathAndQuery` original. Si Axum monta rutas anidadas, usar el URI previo al cambio de prefijo, como `OriginalUri`. El proxy de confianza preserva ruta y query crudas. Los valores de `Forwarded`, `X-Forwarded-Host` o `Host` no verificados no son fuentes de la autoridad firmada. El helper valida forma y composición. Corresponde al adaptador comprobar TLS, host y puerto de la autoridad configurada antes de usarlo.
+
 ## 3. Verificación
 
 Orden (`verify_license`, `verify_ticket`, …): (1) separar el sobre (4 segmentos, `MAGIC` exacto, base64url estricto, firma de 64 B); (2) elegir la clave por `kid` del **conjunto de confianza** (`unknown` → `UnknownKey`; `revoked` → `KeyRevoked`; `retiring` vencida → `KeyRetired`); (3) `verify_strict`; (4) carga canónica; (5) `ver` y `crit`; (6) `kid` de cabecera = `kid` de la carga; (7) reglas estructurales (`validate()`).
@@ -152,11 +157,12 @@ Las respuestas de rechazo llevan `retry_at` (hora del servidor del próximo rein
 | `keys.json` | **claves de prueba** (semilla = SHA-256 de `FERIMENTY TEST ONLY KEY :: <etiqueta>`), `T0 = 2026-11-20T12:00:00Z`, conjunto FKS1 (serial 7: `svc-2026-10` en retiro hasta T0+30 d, `svc-2026-11` activa, `svc-leaked` revocada, `svc-rogue` ausente), variantes de rollback y de firma ajena |
 | `canonical.json` | entradas → bytes canónicos y SHA-256, y entradas rechazadas |
 | `licenses.json` | ~45 casos `{token, now, server_time_hint, last_seen_time, app_version, build_id, revocation_list, expect:{state, days_left}}`: válidas, vencimientos y borde de banner, reloj retrocedido/adelantado, revocadas, `kid` desconocido, clave en retiro, campo/firma alterados, no canónica, `crit`, `ver 2`, float, gracia doble, lease > 35 d |
-| `tickets.json` | `verify[]` (FTK1 válidos e inválidos), `lifecycle[]` (pasos con `op_id`, `did`, `now`, resultado y reposición esperados) y `possession` (FPP1) |
+| `tickets.json` | `verify[]` (FTK1 válidos e inválidos), `lifecycle[]` (pasos con `op_id`, `did`, `now`, resultado y reposición esperados) y `possession` (FPP1 opaco y casos HTTP) |
+| `integrity.json` | máscara RE-17 v1, posiciones, máscara vacía y todos los bits activos, combinaciones y rechazos de versión y bits desconocidos |
 | `revocation.json` | lista FRV1 y variantes manipuladas |
 | `quota.json` | escenarios `grant`/`decide`/`refund` con decisiones esperadas (día UTC, extras, regeneración, premium, créditos web, reposición cruzando medianoche, idempotencia, unión de fuentes) |
 
-Cómo los reutiliza otro lenguaje: cargar `keys.json` → verificar `keyset_token` con la clave pública raíz → construir el almacén de claves → para cada caso verificar el token y evaluar con los parámetros dados. `vectors_are_up_to_date` regenera los archivos de forma determinista (Ed25519 y las claves son deterministas) y falla si difieren; `FERIMENTY_UPDATE_VECTORS=1 cargo test -p ferimenty-licensing --test vectors` los reescribe. `vector_files_verify_independently` los ejecuta desde disco contra la API pública.
+Cómo los reutiliza otro lenguaje: cargar `keys.json` → verificar `keyset_token` con la clave pública raíz → construir el almacén de claves → para cada caso verificar el token y evaluar con los parámetros dados. `vectors_are_up_to_date` regenera los archivos de forma determinista (Ed25519 y las claves son deterministas) y falla si difieren; `FERIMENTY_UPDATE_VECTORS=1 cargo test -p ferimenty-licensing --test vectors` los reescribe. `vector_files_verify_independently` y `http_possession_and_integrity_vectors` ejecutan los archivos desde disco contra la API pública. El [verificador Node de IOP-1](../../services/cloud/README.md) consume los mismos datos.
 
 ## 8. Cómo rotar claves (LIC-01, LIC-14)
 

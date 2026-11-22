@@ -1,0 +1,130 @@
+{
+  "cases": [
+    {
+      "clean": true,
+      "flags": [],
+      "mask": 0
+    },
+    {
+      "clean": false,
+      "flags": [
+        "sig_invalid"
+      ],
+      "mask": 1
+    },
+    {
+      "clean": false,
+      "flags": [
+        "pack_hash_mismatch"
+      ],
+      "mask": 2
+    },
+    {
+      "clean": false,
+      "flags": [
+        "debugger_seen"
+      ],
+      "mask": 4
+    },
+    {
+      "clean": false,
+      "flags": [
+        "dyld_env"
+      ],
+      "mask": 8
+    },
+    {
+      "clean": false,
+      "flags": [
+        "clock_tamper"
+      ],
+      "mask": 16
+    },
+    {
+      "clean": false,
+      "flags": [
+        "unsigned_build"
+      ],
+      "mask": 32
+    },
+    {
+      "clean": false,
+      "flags": [
+        "sig_invalid",
+        "unsigned_build"
+      ],
+      "mask": 33
+    },
+    {
+      "clean": false,
+      "flags": [
+        "sig_invalid",
+        "pack_hash_mismatch",
+        "debugger_seen",
+        "dyld_env",
+        "clock_tamper",
+        "unsigned_build"
+      ],
+      "mask": 63
+    }
+  ],
+  "flags": [
+    {
+      "bit": 1,
+      "name": "sig_invalid"
+    },
+    {
+      "bit": 2,
+      "name": "pack_hash_mismatch"
+    },
+    {
+      "bit": 4,
+      "name": "debugger_seen"
+    },
+    {
+      "bit": 8,
+      "name": "dyld_env"
+    },
+    {
+      "bit": 16,
+      "name": "clock_tamper"
+    },
+    {
+      "bit": 32,
+      "name": "unsigned_build"
+    }
+  ],
+  "rejected": [
+    {
+      "detail": 0,
+      "error": "UnsupportedVersion",
+      "mask": 0,
+      "version": 0
+    },
+    {
+      "detail": 2,
+      "error": "UnsupportedVersion",
+      "mask": 64,
+      "version": 2
+    },
+    {
+      "detail": 64,
+      "error": "UnknownBits",
+      "mask": 64,
+      "version": 1
+    },
+    {
+      "detail": 64,
+      "error": "UnknownBits",
+      "mask": 127,
+      "version": 1
+    },
+    {
+      "detail": 4294967232,
+      "error": "UnknownBits",
+      "mask": 4294967295,
+      "version": 1
+    }
+  ],
+  "version": 1
+}

@@ -350,6 +350,97 @@
       }
     ],
     "device_pk_hex": "0fbde17d79134a1f269c9ee51de3be97481571b559149527113befea848a624c",
+    "http": {
+      "cases": [
+        {
+          "expect": "ok",
+          "host": "API.Ferimenty.com",
+          "name": "host_mixto",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "expect": "ok",
+          "host": "api.ferimenty.com",
+          "name": "host_minusculas",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "expect": "InvalidClaims",
+          "host": "ferimenty.com",
+          "name": "host_distinto",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "expect": "InvalidClaims",
+          "host": "API.Ferimenty.com",
+          "name": "orden_query_distinto",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?a=%2f&b=2&a=%2F&empty="
+        },
+        {
+          "expect": "InvalidClaims",
+          "host": "API.Ferimenty.com",
+          "name": "escape_distinto",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2F&a=%2F&empty="
+        },
+        {
+          "expect": "InvalidClaims",
+          "host": "API.Ferimenty.com",
+          "name": "sin_parametro_vacio",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F"
+        }
+      ],
+      "destination": "api.ferimenty.com/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty=",
+      "rejected": [
+        {
+          "host": "",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "host": "https://api.ferimenty.com",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "host": "api.ferimenty.com:443",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "host": "api.ferimenty.com.",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "host": "user@api.ferimenty.com",
+          "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+        },
+        {
+          "host": "API.Ferimenty.com",
+          "path_and_query": "https://api.ferimenty.com/v1/tickets"
+        },
+        {
+          "host": "API.Ferimenty.com",
+          "path_and_query": "/v1/tickets#frag"
+        },
+        {
+          "host": "API.Ferimenty.com",
+          "path_and_query": "/v1/tickets?q=raw space"
+        },
+        {
+          "host": "API.Ferimenty.com",
+          "path_and_query": "/v1/tickets?q=%2"
+        },
+        {
+          "host": "API.Ferimenty.com",
+          "path_and_query": "/v1\\tickets"
+        }
+      ],
+      "request": {
+        "body": "{\"tid\":\"tkt-0001\"}",
+        "host": "API.Ferimenty.com",
+        "method": "POST",
+        "op_id": "op-http",
+        "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty="
+      },
+      "token": "FPP1.dev-09d02f6c2e978309.eyJib2R5X3NoYTI1NiI6IjlkNTA1YzA3NTU1MTA4ZGZjYjI4ZjU5NGQ2ZTlkN2ZlNmUyN2E4OTk3NThmZTRiNDEwNjA3OWU3Y2I2OTFkOTIiLCJkZXN0IjoiYXBpLmZlcmltZW50eS5jb20vdjEvdGlja2V0cy90a3QtMDAwMS9hY3RpdmFyP2I9MiZhPSUyZiZhPSUyRiZlbXB0eT0iLCJkaWQiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXhwIjoxNzk1MTc2MTIwLCJpYXQiOjE3OTUxNzYwMDAsImtpZCI6ImRldi0wOWQwMmY2YzJlOTc4MzA5IiwibWV0aG9kIjoiUE9TVCIsIm9wX2lkIjoib3AtaHR0cCIsInZlciI6MX0.wIU-djXI49l4SdHbYjgcL27pTa9S-rxYHJ9zvKKboUpiuGVM_tV7M-26RtM6aBYyqF1r0J-FDASF8vs0KyEDBA"
+    },
     "request": {
       "body": "{\"tid\":\"tkt-0001\"}",
       "dest": "/v1/tickets/tkt-0001/activar",

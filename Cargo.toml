@@ -30,6 +30,11 @@ ferimenty-adapter-align-proportional = { path = "crates/ferimenty-adapter-align-
 ferimenty-adapter-http = { path = "crates/ferimenty-adapter-http" }
 ferimenty-adapter-mcp = { path = "crates/ferimenty-adapter-mcp" }
 ferimenty-licensing = { path = "crates/ferimenty-licensing" }
+ferimenty-cloud-core = { path = "crates/ferimenty-cloud-core" }
+ferimenty-cloud-adapter-http = { path = "crates/ferimenty-cloud-adapter-http" }
+ferimenty-cloud-adapter-mongo = { path = "crates/ferimenty-cloud-adapter-mongo" }
+ferimenty-cloud-adapter-mail = { path = "crates/ferimenty-cloud-adapter-mail" }
+ferimenty-cloud-testkit = { path = "crates/ferimenty-cloud-testkit" }
 
 # -- dominio / serde --
 serde = { version = "1.0.229", features = ["derive"] }
@@ -66,6 +71,14 @@ axum = "0.8.9"
 tower-http = { version = "0.7.1", features = ["fs"] }
 rmcp = "3.11.0"
 url = "2.5.8"
+
+# -- nube (Ferimenty Cloud, fase 1) --
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
+hmac = "0.13.0"
+subtle = "2.6.1"
+getrandom = "0.4.3"
+mongodb = "3.10.2"
+yaml-rust2 = "0.13.1"
 
 # -- bin / observabilidad --
 clap = { version = "4.6.8", features = ["derive"] }

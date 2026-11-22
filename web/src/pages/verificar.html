@@ -1,0 +1,24 @@
+---
+title: Código de acceso
+description: Escribe el código de 8 dígitos que enviamos a tu correo para terminar de iniciar sesión.
+path: /verificar/
+nav: cuenta
+page: verificar
+noindex: true
+scripts: pages/auth.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Escribe tu código</h1>
+    <p class="lead">Si los datos eran correctos, enviamos un código de 8 dígitos a tu correo. Vale pocos minutos.</p>
+    <form id="form-verificar" class="form" novalidate>
+      <div class="notice notice--error" data-resumen hidden></div>
+      <div class="field">
+        <label for="codigo">Código de 8 dígitos</label>
+        <input id="codigo" name="codigo" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" required>
+      </div>
+      <button class="button" type="submit">Verificar</button>
+      <p class="hint">¿No llegó? <a href="/entrar/">Vuelve a iniciar sesión</a> para pedir otro.</p>
+    </form>
+  </div>
+</section>

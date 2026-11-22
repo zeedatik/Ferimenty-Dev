@@ -1,0 +1,338 @@
+//! Router Cloud de fase A. Se compone con un almacén y puertos explícitos.
+
+mod app;
+
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use ferimenty_cloud_core::auth::SessionCtx;
+use ferimenty_cloud_core::dto::{
+    Aceptado, CodigoUsuario, DecisionVinculo, LoginPaso1, LoginPaso2, Recuperar,
+    RecuperarConfirmar, RegistroAnticipado, WebRegistro,
+};
+use ferimenty_cloud_core::error::Code;
+use ferimenty_cloud_core::ratelimit::NetId;
+use ferimenty_cloud_core::waitlist::CaptchaVerifier;
+use ferimenty_cloud_core::{ApiError, Cloud};
+use serde::Deserialize;
+use serde_json::json;
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+#[derive(Clone)]
+struct Http {
+    cloud: Cloud,
+    captcha: Arc<dyn CaptchaVerifier>,
+}
+
+/// Componer con `into_make_service_with_connect_info::<SocketAddr>()` en el listener.
+/// Solo se confía en la dirección del par; los encabezados de proxy requieren una integración propia.
+pub fn router(cloud: Cloud, captcha: Arc<dyn CaptchaVerifier>) -> Router {
+    let http = Http { cloud, captcha };
+    Router::new()
+        .route("/v1/web/registro", post(register))
+        .route("/v1/web/login/paso1", post(login_1))
+        .route("/v1/web/login/paso2", post(login_2))
+        .route("/v1/web/sesion", get(session))
+        .route("/v1/web/logout", post(logout))
+        .route("/v1/web/recuperar", post(recover))
+        .route("/v1/web/recuperar/confirmar", post(recover_confirm))
+        .route("/v1/web/app/autorizaciones/{req_id}", get(link_consent))
+        .route(
+            "/v1/web/app/autorizaciones/{req_id}/decision",
+            post(link_decide),
+        )
+        .route("/v1/web/vincular/codigo", post(link_code_consent))
+        .route("/v1/web/vincular/codigo/decision", post(link_code_decide))
+        .route("/v1/registro-anticipado", post(wait_signup))
+        .route("/v1/registro-anticipado/confirmar", post(wait_confirm))
+        .route("/v1/registro-anticipado/baja", post(wait_leave))
+        .merge(app::routes(&http))
+        .layer(DefaultBodyLimit::max(64 * 1024))
+        .with_state(http)
+}
+
+fn no_store(mut res: Response) -> Response {
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res
+}
+
+struct Problem(ApiError);
+
+type HttpResult = Result<Response, Problem>;
+
+impl From<ApiError> for Problem {
+    fn from(error: ApiError) -> Self {
+        Self(error)
+    }
+}
+
+impl Problem {
+    fn response(self, now: Option<i64>) -> Response {
+        let e = self.0;
+        let status = StatusCode::from_u16(e.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let (title, detail) = e.code.texts();
+        let mut body = json!({"type": "about:blank", "status": e.status, "code": e.code.as_str(), "title": title, "detail": detail});
+        if let Some(delay) = e.retry_after_s {
+            body["retry_after_s"] = json!(delay);
+        }
+        if let Some(instance) = e.instance {
+            body["instance"] = json!(instance);
+        }
+        if let Some(at) = now {
+            body["hora_servidor"] = json!(ferimenty_cloud_core::time::rfc3339(at));
+        }
+        let mut res = no_store((status, Json(body)).into_response());
+        res.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/problem+json"),
+        );
+        if let Some(delay) = e
+            .retry_after_s
+            .and_then(|delay| HeaderValue::from_str(&delay.to_string()).ok())
+        {
+            res.headers_mut().insert(header::RETRY_AFTER, delay);
+        }
+        res
+    }
+}
+
+impl IntoResponse for Problem {
+    fn into_response(self) -> Response {
+        self.response(None)
+    }
+}
+
+impl Http {
+    fn net(&self, addr: SocketAddr) -> NetId {
+        self.cloud.net_id(addr.ip(), self.cloud.now())
+    }
+
+    fn origin(&self, headers: &HeaderMap) -> Result<(), Problem> {
+        if header(headers, "origin") == Some(self.cloud.config().site_origin.as_str()) {
+            return Ok(());
+        }
+        Err(ApiError::new(Code::Prohibido).into())
+    }
+
+    async fn session(&self, headers: &HeaderMap, write: bool) -> Result<SessionCtx, Problem> {
+        if write {
+            self.origin(headers)?;
+        }
+        let mut cookies = headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|line| line.to_str().ok())
+            .flat_map(|line| line.split(';'))
+            .filter_map(|pair| pair.trim().strip_prefix("__Host-fsid="));
+        let sid = cookies.next();
+        if cookies.next().is_some() {
+            return Err(ApiError::new(Code::NoAutenticado).into());
+        }
+        let ctx = self.cloud.authenticate_session(sid).await?;
+        if write {
+            self.cloud
+                .verify_csrf(&ctx, header(headers, "x-csrf-token"))?;
+        }
+        Ok(ctx)
+    }
+}
+
+fn header<'a>(headers: &'a HeaderMap, name: &'static str) -> Option<&'a str> {
+    let mut values = headers.get_all(name).iter();
+    let value = values.next()?.to_str().ok()?;
+    values.next().is_none().then_some(value)
+}
+
+fn input<T>(value: Result<Json<T>, JsonRejection>) -> Result<T, Problem> {
+    value.map(|Json(body)| body).map_err(|err| {
+        let status = match err.status() {
+            StatusCode::PAYLOAD_TOO_LARGE => StatusCode::PAYLOAD_TOO_LARGE,
+            _ => StatusCode::BAD_REQUEST,
+        };
+        ApiError::validation().with_status(status.as_u16()).into()
+    })
+}
+
+fn accepted(status: StatusCode) -> Response {
+    no_store((status, Json(Aceptado { ok: true })).into_response())
+}
+
+async fn register(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<WebRegistro>, JsonRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    h.cloud.web_registro(&h.net(peer), input(body)?).await?;
+    Ok(accepted(StatusCode::ACCEPTED))
+}
+
+async fn login_1(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<LoginPaso1>, JsonRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    let deadline = tokio::time::Instant::now()
+        + std::time::Duration::from_millis(h.cloud.config().login_latency_floor_ms);
+    let result = h.cloud.web_login1(&h.net(peer), input(body)?).await;
+    tokio::time::sleep_until(deadline).await;
+    Ok(no_store(Json(result?).into_response()))
+}
+
+async fn login_2(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<LoginPaso2>, JsonRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    let (sid, session) = h.cloud.web_login2(&h.net(peer), input(body)?).await?;
+    let cookie = format!("__Host-fsid={sid}; Path=/; Secure; HttpOnly; SameSite=Lax");
+    let cookie = HeaderValue::from_str(&cookie).map_err(|_| ApiError::unavailable())?;
+    Ok(no_store(
+        ([(header::SET_COOKIE, cookie)], Json(session)).into_response(),
+    ))
+}
+
+async fn session(State(h): State<Http>, headers: HeaderMap) -> HttpResult {
+    let ctx = h.session(&headers, false).await?;
+    Ok(no_store(Json(h.cloud.web_sesion(&ctx)).into_response()))
+}
+
+async fn logout(State(h): State<Http>, headers: HeaderMap) -> HttpResult {
+    let ctx = h.session(&headers, true).await?;
+    h.cloud.web_logout(&ctx).await?;
+    let clear = "__Host-fsid=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax";
+    Ok(no_store(
+        (StatusCode::NO_CONTENT, [(header::SET_COOKIE, clear)]).into_response(),
+    ))
+}
+
+async fn recover(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<Recuperar>, JsonRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    h.cloud.web_recuperar(&h.net(peer), input(body)?).await?;
+    Ok(accepted(StatusCode::ACCEPTED))
+}
+
+async fn recover_confirm(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<RecuperarConfirmar>, JsonRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    h.cloud
+        .web_recuperar_confirmar(&h.net(peer), input(body)?)
+        .await?;
+    Ok(no_store(StatusCode::NO_CONTENT.into_response()))
+}
+
+async fn link_consent(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> HttpResult {
+    let ctx = h.session(&headers, false).await?;
+    Ok(no_store(
+        Json(h.cloud.web_app_consentimiento(&ctx, &id).await?).into_response(),
+    ))
+}
+
+async fn link_decide(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Result<Json<DecisionVinculo>, JsonRejection>,
+) -> HttpResult {
+    let ctx = h.session(&headers, true).await?;
+    let location = h.cloud.web_app_decision(&ctx, &id, input(body)?).await?.0;
+    let location = HeaderValue::from_str(&location).map_err(|_| ApiError::unavailable())?;
+    Ok(no_store(
+        (StatusCode::SEE_OTHER, [(header::LOCATION, location)]).into_response(),
+    ))
+}
+
+async fn link_code_consent(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<CodigoUsuario>, JsonRejection>,
+) -> HttpResult {
+    let ctx = h.session(&headers, true).await?;
+    Ok(no_store(
+        Json(
+            h.cloud
+                .web_vincular_codigo(&h.net(peer), &ctx, input(body)?)
+                .await?,
+        )
+        .into_response(),
+    ))
+}
+
+async fn link_code_decide(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    body: Result<Json<DecisionVinculo>, JsonRejection>,
+) -> HttpResult {
+    let ctx = h.session(&headers, true).await?;
+    h.cloud.web_vincular_decision(&ctx, input(body)?).await?;
+    Ok(accepted(StatusCode::OK))
+}
+
+async fn wait_signup(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<RegistroAnticipado>, JsonRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    h.cloud
+        .waitlist_signup(&h.net(peer), input(body)?, h.captcha.as_ref())
+        .await?;
+    Ok(accepted(StatusCode::ACCEPTED))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TokenQuery {
+    token: String,
+}
+
+async fn wait_confirm(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    query: Result<Query<TokenQuery>, axum::extract::rejection::QueryRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    let Query(query) = query.map_err(|_| ApiError::validation())?;
+    h.cloud.waitlist_confirm(&h.net(peer), &query.token).await?;
+    Ok(accepted(StatusCode::OK))
+}
+
+async fn wait_leave(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    query: Result<Query<TokenQuery>, axum::extract::rejection::QueryRejection>,
+) -> HttpResult {
+    h.origin(&headers)?;
+    let Query(query) = query.map_err(|_| ApiError::validation())?;
+    h.cloud
+        .waitlist_unsubscribe(&h.net(peer), &query.token)
+        .await?;
+    Ok(accepted(StatusCode::OK))
+}

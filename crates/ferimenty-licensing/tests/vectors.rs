@@ -17,10 +17,13 @@ use ed25519_dalek::{Signer, SigningKey};
 use ferimenty_licensing::canon;
 use ferimenty_licensing::error::VerifyError;
 use ferimenty_licensing::eval::{EvalEnv, LicenseState, evaluate_token};
+use ferimenty_licensing::integrity::{IntegrityFlag, IntegrityMask, MASK_VERSION, MaskError};
 use ferimenty_licensing::keys::{ROOT_KID, TrustStore};
 use ferimenty_licensing::license::{License, seal_license, verify_license};
 use ferimenty_licensing::lifecycle::{TicketError, TicketRecord};
-use ferimenty_licensing::possession::{Expected, sign_possession, verify_possession};
+use ferimenty_licensing::possession::{
+    Expected, http_destination, sign_possession, verify_possession,
+};
 use ferimenty_licensing::quota::{
     Decision, DenyReason, Grant, Ledger, LedgerEvent, PremiumSource, PremiumSourceKind,
     RefundCause, Request, Reserve, Rights, WebPeriod, decide,
@@ -956,6 +959,7 @@ fn gen_tickets() -> Value {
         "device_pk_hex": pk_hex("device-A"),
         "request": {"method": "POST", "dest": "/v1/tickets/tkt-0001/activar", "body": String::from_utf8_lossy(proof_body), "op_id": "op-a1"},
         "token": pp,
+        "http": http_possession_vectors(proof_body),
         "cases": [
             {"name": "valid", "now": T0 + 30, "expect": "ok"},
             {"name": "expired_window", "now": T0 + 121, "expect": "InvalidClaims"},
@@ -968,6 +972,81 @@ fn gen_tickets() -> Value {
         ]
     });
     json!({"_warning": "Claves de prueba.", "verify": verify, "lifecycle": lifecycle, "possession": possession})
+}
+
+fn http_possession_vectors(body: &[u8]) -> Value {
+    let host = "API.Ferimenty.com";
+    let target = "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty=";
+    let destination = http_destination(host, target).unwrap();
+    let proof = sign_possession(
+        &test_sk("device-A"),
+        "POST",
+        &destination,
+        body,
+        "op-http",
+        T0,
+        T0 + 120,
+    )
+    .unwrap();
+    json!({
+        "request": {
+            "host": host, "path_and_query": target, "method": "POST",
+            "body": String::from_utf8_lossy(body), "op_id": "op-http"
+        },
+        "destination": "api.ferimenty.com/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F&empty=",
+        "token": proof,
+        "cases": [
+            {"name": "host_mixto", "host": host, "path_and_query": target, "expect": "ok"},
+            {"name": "host_minusculas", "host": "api.ferimenty.com", "path_and_query": target, "expect": "ok"},
+            {"name": "host_distinto", "host": "ferimenty.com", "path_and_query": target, "expect": "InvalidClaims"},
+            {"name": "orden_query_distinto", "host": host, "path_and_query": "/v1/tickets/tkt-0001/activar?a=%2f&b=2&a=%2F&empty=", "expect": "InvalidClaims"},
+            {"name": "escape_distinto", "host": host, "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2F&a=%2F&empty=", "expect": "InvalidClaims"},
+            {"name": "sin_parametro_vacio", "host": host, "path_and_query": "/v1/tickets/tkt-0001/activar?b=2&a=%2f&a=%2F", "expect": "InvalidClaims"},
+        ],
+        "rejected": [
+            {"host": "", "path_and_query": target},
+            {"host": "https://api.ferimenty.com", "path_and_query": target},
+            {"host": "api.ferimenty.com:443", "path_and_query": target},
+            {"host": "api.ferimenty.com.", "path_and_query": target},
+            {"host": "user@api.ferimenty.com", "path_and_query": target},
+            {"host": host, "path_and_query": "https://api.ferimenty.com/v1/tickets"},
+            {"host": host, "path_and_query": "/v1/tickets#frag"},
+            {"host": host, "path_and_query": "/v1/tickets?q=raw space"},
+            {"host": host, "path_and_query": "/v1/tickets?q=%2"},
+            {"host": host, "path_and_query": "/v1\\tickets"},
+        ],
+    })
+}
+
+fn integrity_vectors() -> Value {
+    let flags: Vec<_> = IntegrityFlag::ALL
+        .iter()
+        .map(|flag| json!({"name": flag.name(), "bit": flag.bit()}))
+        .collect();
+    let cases: Vec<_> = [0, 1, 2, 4, 8, 16, 32, 33, 63]
+        .into_iter()
+        .map(|mask| {
+            let decoded = IntegrityMask::decode(MASK_VERSION, mask).unwrap();
+            let names: Vec<_> = decoded
+                .flags()
+                .into_iter()
+                .map(IntegrityFlag::name)
+                .collect();
+            json!({"mask": mask, "flags": names, "clean": decoded.is_clean()})
+        })
+        .collect();
+    json!({
+        "version": MASK_VERSION,
+        "flags": flags,
+        "cases": cases,
+        "rejected": [
+            {"version": 0, "mask": 0, "error": "UnsupportedVersion", "detail": 0},
+            {"version": 2, "mask": 64, "error": "UnsupportedVersion", "detail": 2},
+            {"version": 1, "mask": 64, "error": "UnknownBits", "detail": 64},
+            {"version": 1, "mask": 127, "error": "UnknownBits", "detail": 64},
+            {"version": 1, "mask": u32::MAX, "error": "UnknownBits", "detail": u32::MAX - 63},
+        ],
+    })
 }
 
 fn canonical_vectors() -> Value {
@@ -1489,6 +1568,7 @@ fn generate() -> BTreeMap<&'static str, Value> {
         ("tickets.json", gen_tickets()),
         ("revocation.json", gen_revocation()),
         ("quota.json", quota_scenarios()),
+        ("integrity.json", integrity_vectors()),
     ])
 }
 
@@ -1537,6 +1617,76 @@ fn state_of(v: &Value) -> (String, Option<u32>) {
         v["state"].as_str().unwrap().into(),
         v["days_left"].as_u64().map(|d| d as u32),
     )
+}
+
+#[test]
+fn http_possession_and_integrity_vectors() {
+    let tickets = load("tickets.json");
+    let p = &tickets["possession"];
+    let http = &p["http"];
+    let pk = hex_pk(p["device_pk_hex"].as_str().unwrap());
+    let token = http["token"].as_str().unwrap();
+    let request = &http["request"];
+    let destination = |item: &Value| {
+        http_destination(
+            item["host"].as_str().unwrap(),
+            item["path_and_query"].as_str().unwrap(),
+        )
+    };
+    assert_eq!(
+        destination(request).unwrap(),
+        http["destination"].as_str().unwrap()
+    );
+    for case in http["cases"].as_array().unwrap() {
+        let dest = destination(case).unwrap();
+        let r = Expected {
+            dest: &dest,
+            method: request["method"].as_str().unwrap(),
+            body: request["body"].as_str().unwrap().as_bytes(),
+            op_id: request["op_id"].as_str().unwrap(),
+        };
+        let actual = verify_possession(token, &pk, &r, T0 + 30)
+            .as_ref()
+            .map_or_else(err_name, |_| "ok");
+        assert_eq!(actual, case["expect"].as_str().unwrap(), "{}", case["name"]);
+    }
+    for case in http["rejected"].as_array().unwrap() {
+        assert!(matches!(
+            destination(case),
+            Err(VerifyError::InvalidClaims(_))
+        ));
+    }
+
+    let mask = load("integrity.json");
+    let version = |item: &Value| u32::try_from(item["version"].as_u64().unwrap()).unwrap();
+    let bits = |item: &Value| u32::try_from(item["mask"].as_u64().unwrap()).unwrap();
+    let known = mask["flags"].as_array().unwrap();
+    assert_eq!(known.len(), IntegrityFlag::ALL.len());
+    for (item, flag) in known.iter().zip(IntegrityFlag::ALL) {
+        assert_eq!(item, &json!({"name": flag.name(), "bit": flag.bit()}));
+    }
+    for case in mask["cases"].as_array().unwrap() {
+        let decoded = IntegrityMask::decode(version(&mask), bits(case)).unwrap();
+        let flags = decoded.flags();
+        assert_eq!(
+            json!(flags.iter().map(|f| f.name()).collect::<Vec<_>>()),
+            case["flags"]
+        );
+        assert_eq!(decoded.is_clean(), case["clean"].as_bool().unwrap());
+        assert_eq!(IntegrityMask::from_flags(&flags).bits(), bits(case));
+    }
+    for case in mask["rejected"].as_array().unwrap() {
+        let detail = u32::try_from(case["detail"].as_u64().unwrap()).unwrap();
+        let expected = match case["error"].as_str().unwrap() {
+            "UnsupportedVersion" => MaskError::UnsupportedVersion(detail),
+            "UnknownBits" => MaskError::UnknownBits(detail),
+            other => panic!("error de máscara desconocido: {other}"),
+        };
+        assert_eq!(
+            IntegrityMask::decode(version(case), bits(case)),
+            Err(expected)
+        );
+    }
 }
 
 #[test]
