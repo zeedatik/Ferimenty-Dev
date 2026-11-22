@@ -1,0 +1,27 @@
+---
+title: Recuperar contraseña
+description: Pide un enlace para elegir una contraseña nueva en Ferimenty.
+path: /recuperar/
+nav: cuenta
+page: recuperar
+noindex: true
+scripts: pages/auth.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Recuperar contraseña</h1>
+    <form id="form-pedir" class="form" novalidate>
+      <p class="lead">Escribe tu correo. Si existe una cuenta, te enviaremos un enlace.</p>
+      <div class="notice notice--error" data-resumen hidden></div>
+      <div class="field"><label for="correo">Correo electrónico</label><input id="correo" type="email" autocomplete="email" required></div>
+      <button class="button" type="submit">Enviar enlace</button>
+    </form>
+    <form id="form-nueva" class="form" novalidate hidden>
+      <p class="lead">Elige una contraseña nueva. Cerraremos todas tus sesiones y desvincularemos tus equipos.</p>
+      <div class="notice notice--error" data-resumen hidden></div>
+      <div class="field"><label for="contrasena_nueva">Contraseña nueva</label><input id="contrasena_nueva" type="password" autocomplete="new-password" minlength="12" maxlength="256" required aria-describedby="n-ayuda"><p id="n-ayuda" class="hint">Mínimo 12 caracteres.</p></div>
+      <button class="button" type="submit">Guardar contraseña</button>
+    </form>
+    <div id="resultado" class="notice" hidden></div>
+  </div>
+</section>

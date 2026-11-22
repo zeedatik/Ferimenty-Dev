@@ -1,0 +1,32 @@
+---
+title: Lista de registro anticipado
+description: Apúntate con tu correo para saber cuándo estará disponible la versión web de Ferimenty. Cupo de 50 personas y doble confirmación.
+path: /lista-de-espera/
+nav:
+page: w0
+sitemap: true
+scripts: pages/w0.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Lista de registro anticipado</h1>
+    <p class="lead">La versión web de Ferimenty, con la IA ya integrada, todavía no está disponible. Esta lista es solo para avisarte si llega.</p>
+    <ul class="checklist prose">
+      <li>Pedimos solo tu correo y tu consentimiento.</li>
+      <li>Confirmas por correo (doble confirmación). Si no confirmas en 48 horas, la solicitud caduca.</li>
+      <li>El cupo es de 50 personas. Apuntarte no garantiza acceso ni tiene costo.</li>
+      <li>Te das de baja cuando quieras con el enlace de cada mensaje.</li>
+    </ul>
+    <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
+    <form id="form-w0" class="form" novalidate>
+      <div class="field"><label for="correo">Correo electrónico</label><input id="correo" type="email" autocomplete="email" required maxlength="254"></div>
+      <div class="check">
+        <input id="consent" type="checkbox" required>
+        <label for="consent" id="texto-consentimiento">Acepto que Ferimenty use mi correo únicamente para avisarme cuando la versión web esté disponible. Puedo darme de baja en cualquier momento. Soy mayor de 18 años.</label>
+      </div>
+      <button class="button" type="submit">Apuntarme</button>
+      <p class="hint">Más sobre tus datos en la <a href="/legal/privacidad/">política de privacidad</a>.</p>
+    </form>
+    <div id="resultado" class="notice" hidden></div>
+  </div>
+</section>

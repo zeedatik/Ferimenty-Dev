@@ -56,19 +56,21 @@ Regla de conflicto: **el código y los vectores mandan en bytes y nombres**; el 
 
 ## 5. Prueba de interoperabilidad que Codex debe construir (IOP-1)
 
-Objetivo: demostrar que un verificador **independiente del crate Rust** (Node 20+ con `node:crypto`, sin dependencias de licencias) acepta y rechaza exactamente lo que los vectores dicen. El servidor de X1/C6 es en Node, así que esta prueba es el primer componente real de X1.
+Objetivo: demostrar que un verificador **independiente del crate Rust** (Node 20+ con `node:crypto`, sin dependencias de licencias) acepta y rechaza exactamente lo que los vectores dicen. El servicio de X1/C6 usa Rust y Axum (18 §5.1 y 23 §1). Node ejecuta una implementación independiente para probar el contrato sin compartir código de verificación con Rust.
 
 Entradas (solo lectura): `crates/ferimenty-licensing/tests/vectors/{keys,licenses,tickets,revocation,canonical,quota}.json`.
 
 Criterios de salida verificables:
-1. `node --test` en `services/cloud/test/interop.test.mjs` (ruta propuesta) pasa sin red.
+1. `node --test services/cloud/test/interop.test.mjs` pasa sin red.
 2. Implementa el sobre (4 segmentos, `MAGIC` exacto, base64url estricto, firma de 64 B), el mensaje firmado `"ferimenty/<MAGIC>/v1\n<kid>\n" ‖ carga`, la carga canónica (claves ordenadas por unidades UTF-16, sin espacios, solo enteros ≤ 2^53−1, escapes mínimos) y verifica **que reserializar la carga da los mismos bytes** (F-3).
 3. Verifica `keyset_token` (FKS1) con la clave pública raíz de `keys.json`, construye el almacén de claves (`active`, `retiring` con `verify_until`, `revoked`) y, para **cada caso** de `licenses.json`, calcula el estado esperado (`Valid`, `ExpiringSoon{days_left}`, `InGrace`, `Expired`, `Revoked`, `ClockTampered`, `UnknownKey`, `BadSignature`, `VersionTooOld`, `RevocationListStale`) con el orden revocación → reloj → versión → lista obsoleta → tiempo.
 4. Cubre `tickets.json`: `verify[]` (incluidos `KeyRevoked`, `UnknownCriticalField`, `InvalidClaims`), `lifecycle[]` (un solo consumo, reintento idempotente, reposición una sola vez) y `possession` (FPP1: método, destino, cuerpo, `op_id`, ventana).
 5. Cubre `revocation.json` y `canonical.json` (entradas rechazadas incluidas) y los escenarios de `quota.json` para los endpoints de emisión.
 6. 100 % de los casos de los seis archivos ejecutados (el test falla si un archivo trae casos no reconocidos).
-7. Un job de CI ejecuta además `cargo test -p ferimenty-licensing --test vectors` y compara que los archivos no cambiaron (`git diff --exit-code crates/ferimenty-licensing/tests/vectors`).
-8. Mutación: al cambiar un byte de cualquier token del vector, el verificador Node lo rechaza con el mismo código que el Rust.
+7. `scripts/ci.sh` ejecuta primero los vectores Rust con `cargo test --workspace`, después la prueba de Node, y comprueba que no cambiaron los archivos de los vectores (`git diff --exit-code HEAD -- crates/ferimenty-licensing/tests/vectors`).
+8. La prueba modifica un byte de firma por token y conserva la clasificación de Rust, incluso cuando la causa anterior a la firma es un sobre de otro formato o una clave desconocida, retirada o revocada. Una comprobación puntual con Rust cubrió también cambios de carga, relleno base64url y segmentos adicionales.
+
+**Estado (2026-11-21).** Implementado en `7df2a71`. Pasaron 99 pruebas Node sobre los seis conjuntos de vectores de solo lectura y tres pruebas Rust de vectores. El entorno y el procedimiento están en la [guía de IOP-1](../../services/cloud/README.md). Este paso completa la comprobación independiente de los vectores disponibles. P-1 y P-2 aún requieren el destino construido de una petición HTTP real y vectores de integridad.
 
 ## 6. Tareas de Codex (X1, X2a, X2b, X3, X6, X7, X8, W1, W3)
 

@@ -1,0 +1,69 @@
+---
+title: Planes y precios
+description: Plan gratis con 4 videos al día y Premium desde USD 1.99 al mes. Precios en USD y MXN, cancelación en un clic y garantía de 7 días en el primer cobro.
+path: /planes/
+nav: planes
+page: planes
+sitemap: true
+---
+<section class="section">
+  <div class="container">
+    <h1>Planes y precios</h1>
+    <p class="lead">Empieza gratis. Pasa a Premium cuando quieras quitar el tope diario.</p>
+    <div class="grid grid--2">
+      <div class="card">
+        <h2>Gratis</h2>
+        <p class="price">USD 0</p>
+        <p>Sin cuenta ni tarjeta.</p>
+        <a class="button button--outline" href="/descarga/">Descargar</a>
+      </div>
+      <div class="card">
+        <h2>Premium</h2>
+        <p class="price">USD {{USD_M}} <small>al mes</small></p>
+        <p class="price">USD {{USD_A}} <small>al año</small></p>
+        <p class="hint">Con tarjeta mexicana se cobra en pesos: MXN {{MXN_M}} al mes o MXN {{MXN_A}} al año.</p>
+        <a class="button" href="/cuenta/suscripcion/">Suscribirme</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="comp">
+  <div class="container">
+    <h2 id="comp">Qué incluye cada plan</h2>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Comparación de planes</caption>
+        <thead><tr><th scope="col">Característica</th><th scope="col">Gratis</th><th scope="col">Premium</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Cuenta</th><td>No hace falta</td><td>Sí, creada en este sitio</td></tr>
+          <tr><th scope="row">Videos en tu equipo</th><td>4 al día (día UTC)</td><td>Sin tope</td></tr>
+          <tr><th scope="row">Regeneración de escenas</th><td>Limitada</td><td>Libre</td></tr>
+          <tr><th scope="row">Esfuerzo del guion</th><td>Bajo y medio</td><td>Bajo, medio y alto</td></tr>
+          <tr><th scope="row">Control con tu IA (MCP)</th><td>Sí, con los mismos límites</td><td>Sí, sin tope de uso</td></tr>
+          <tr><th scope="row">Equipos vinculados</th><td>No aplica</td><td>Hasta 3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">«Sin tope» se refiere a tu propio equipo: el límite lo pone tu hardware. La versión web con IA integrada no está disponible todavía; cuando exista tendrá sus propios límites de uso y se anunciarán antes.</p>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="cond">
+  <div class="container prose">
+    <h2 id="cond">Cómo se cobra</h2>
+    <ul class="checklist">
+      <li>El pago se hace en la página segura de Stripe. Ferimenty no ve ni guarda tu tarjeta.</li>
+      <li>La suscripción se renueva sola cada mes o cada año, al mismo precio, hasta que canceles. Te avisamos por correo 7 días antes (mensual) o 30 días antes (anual).</li>
+      <li>Cancelas en un clic desde Mi cuenta. Conservas Premium hasta el final del período pagado.</li>
+      <li>Garantía de 7 días en tu primer cobro, sin preguntas. Después de esa ventana no hay reembolso por insatisfacción, salvo lo que la ley te reconozca. Detalle en la <a href="/legal/reembolsos/">política de reembolsos</a> (borrador).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="ref">
+  <div class="container prose">
+    <h2 id="ref">Referidos</h2>
+    <p>Cada cuenta o instalación tiene un código. Si tu código es de una cuenta gratis, quien lo canjea recibe 2 videos extra y tú ganas un pase de un día de Premium. Si eres Premium, quien lo canjea recibe 3 días de Premium, y al llegar a 5 canjes válidos recibes un cupón de 30 % (40 % si alguno de ellos se suscribe después). Cada persona puede canjear un código de cada tipo una sola vez. Los canjes cuentan tras 24 horas y un video completado. Tu código y sus reglas están en <a href="/cuenta/">Mi cuenta</a>.</p>
+  </div>
+</section>

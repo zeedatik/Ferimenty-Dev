@@ -1,0 +1,55 @@
+---
+title: Descargar e instalar
+description: Descarga Ferimenty solo desde este sitio, verifica el SHA-256 y la firma minisign, e instala sin firma de código en macOS o Windows.
+path: /descarga/
+nav: descarga
+page: descarga
+sitemap: true
+---
+<section class="section">
+  <div class="container">
+    <h1>Descargar Ferimenty</h1>
+    <p class="lead">Versión actual: {{VERSION}}. Gratis, sin cuenta.</p>
+    <div class="notice" role="note">
+      <strong>Aún no hay una versión publicada.</strong>
+      <p>Los archivos y sus huellas aparecerán aquí cuando exista la primera versión y el dominio oficial. Hasta entonces, no descargues «Ferimenty» de ningún otro sitio.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="archivos">
+  <div class="container">
+    <h2 id="archivos">Archivos y huellas</h2>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Archivos disponibles y su SHA-256</caption>
+        <thead><tr><th scope="col">Archivo</th><th scope="col">Sistema</th><th scope="col">SHA-256</th><th scope="col">Descarga</th></tr></thead>
+        <tbody>{{RELEASE_ROWS}}</tbody>
+      </table>
+    </div>
+    <p>Clave pública minisign: {{CLAVE_MINISIGN}}</p>
+    <p class="hint">La clave también se publicará en el repositorio del proyecto y en la guía de instalación. Las tres copias deben coincidir.</p>
+    <p class="hint">Requisitos: macOS 14 o posterior en Apple Silicon. Windows: todavía no se ha probado la app en Windows; no podemos asegurar que funcione.</p>
+  </div>
+</section>
+
+<section class="section field-dark" aria-labelledby="sinfirma">
+  <div class="container prose">
+    <h2 id="sinfirma">Qué significa «sin firma»</h2>
+    <p>Ferimenty no tiene la firma oficial de Apple ni de Microsoft. Tu sistema no puede comprobar quién publicó el programa y mostrará una advertencia. Eso no prueba que haya algo malo, pero tampoco que todo esté bien: por eso hace falta comprobarlo tú.</p>
+    <p>Instala solo si descargaste desde <strong>{{DOMINIO}}</strong> y el SHA-256 coincide. Nunca te pediremos desactivar Gatekeeper, SmartScreen ni tu antivirus. La app no te pide contraseña ni datos de pago.</p>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="pasos">
+  <div class="container">
+    <h2 id="pasos">Instalar en cuatro pasos</h2>
+    <ol class="steps">
+      <li><h3>Descarga</h3><p>Escribe tú mismo la dirección del sitio oficial. No uses anuncios, redes ni mensajes con enlaces.</p></li>
+      <li><h3>Verifica el SHA-256</h3><p>En macOS: <code>shasum -a 256 archivo.dmg</code>. En Windows: <code>Get-FileHash archivo -Algorithm SHA256</code>. Compáralo con la tabla. Si no coincide, bórralo.</p></li>
+      <li><h3>Comprueba minisign</h3><p>Recomendado: valida la firma con la clave pública de arriba.</p></li>
+      <li><h3>Abre la app</h3><p>En macOS, clic derecho y Abrir; si hace falta, el ajuste «Abrir de todos modos» de Privacidad y seguridad. La guía explica cada pantalla.</p></li>
+    </ol>
+    <p><a class="button" href="/instalacion/">Guía completa de instalación</a></p>
+  </div>
+</section>

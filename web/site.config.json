@@ -1,0 +1,11 @@
+{
+  "nombre": "Ferimenty",
+  "dominio_objetivo": "ferimenty.com",
+  "canonical_base": "https://ferimenty.com",
+  "contacto_correo": "",
+  "legal_indexable": false,
+  "precios": {
+    "USD": { "mensual": "1.99", "anual": "14.99", "mensual_minor": 199, "anual_minor": 1499 },
+    "MXN": { "mensual": "35", "anual": "269", "mensual_minor": 3500, "anual_minor": 26900 }
+  }
+}

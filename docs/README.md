@@ -34,7 +34,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 23 | [Hosting barato y gratis](23-hosting-barato-y-gratis.md) | Comparativa del 20 de noviembre con arquitectura y costos estimados. Sirve para evaluar la Fase A. El DNS, el servicio Cloud y su restauración tienen verificaciones propias pendientes. |
 | — | [Guía de instalación sin firma (macOS y Windows)](guia-instalacion-sin-firma.md) | Guía para el usuario final (2026-11-20, DD-14): canal oficial, SHA-256 y minisign, Gatekeeper y SmartScreen, problemas, desinstalación. macOS verificado con fuentes de Apple; Windows **pendiente de probar**; clave pública y dominio por publicar |
 | - | [Borrador: política de reembolsos, cancelación y bajas](legal/politica-de-reembolsos-y-bajas.md) | Propuesta aprobada por DD-11. Revisión con abogado y datos del titular pendientes. Los borradores requieren alinear el tratamiento de PayPal con DD-16 antes de publicarlos. |
-| - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md) y [pendientes](contratos/CLOUD-C1-PENDIENTES.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). |
+| - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md) y [pendientes](contratos/CLOUD-C1-PENDIENTES.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). [IOP-1](../services/cloud/README.md) pasó localmente con un verificador Node independiente del servicio Rust. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
@@ -95,7 +95,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | X4 | Borradores disponibles. Quedan integración de PayPal en textos, datos del titular y revisión jurídica. Las pantallas corresponden a W3. |
 | X5 | Revisión documental con seguimiento del avance de C1 y pagos. [Informe](20-revision-codex-plan-suscripcion.md). |
 | X6 | Inventario de portabilidad. Faltan pruebas nativas Windows y Linux con instalación, video, voz y MCP. Hay una prueba histórica parcial de Docker Linux arm64. |
-| W1 / W3 | Sitio en desarrollo en `slice/sitio-web` (`098bdc0`). Build, enlaces y pruebas con Cloud simulado pasaron. CSP, publicación, integración y suscripciones de extremo a extremo quedan pendientes. |
+| W1 / W3 | Build, enlaces y CSP comprobados. El checkout PayPal se verificó en navegador con Cloud simulado. Faltan conectar Cloud real, probar las pasarelas en sandbox y verificar la publicación. [Sitio y comandos](../web/README.md). |
 
 La evidencia por entorno y los pendientes de publicación están en el [registro del 21 de noviembre](continuidad.md#cloud-contract-v1-sitio-y-pagos-2026-11-21).
 

@@ -1,0 +1,33 @@
+---
+title: Mi cuenta
+description: Estado de tu cuenta de Ferimenty, suscripción, equipos vinculados, referidos, aceptaciones y borrado de cuenta.
+path: /cuenta/
+nav: cuenta
+page: cuenta
+noindex: true
+scripts: pages/account.js
+---
+<section class="section">
+  <div class="container">
+    <h1>Mi cuenta</h1>
+    <p id="cargando"><span class="spinner" aria-hidden="true"></span>Cargando tu cuenta…</p>
+    <div id="contenido" class="stack" hidden>
+      <p class="sr-only" id="msg-dispositivos" role="status"></p>
+      <section aria-labelledby="h-estado"><h2 id="h-estado">Estado</h2><div id="estado"></div>
+        <p><button id="salir" class="button button--outline" type="button">Cerrar sesión</button></p></section>
+      <section aria-labelledby="h-susc"><h2 id="h-susc">Suscripción</h2><div id="msg-suscripcion" class="notice" hidden></div><div id="suscripcion"></div></section>
+      <section aria-labelledby="h-disp"><h2 id="h-disp">Equipos vinculados</h2><div id="aviso-dispositivos" class="notice" hidden></div><div id="dispositivos"></div></section>
+      <section aria-labelledby="h-ref"><h2 id="h-ref">Referidos</h2><div id="referidos"></div>
+        <p class="hint">Reglas: cada persona canjea un código de cada tipo una sola vez; los canjes cuentan tras 24 horas y un video completado; hay topes anuales. Detalle en <a href="/planes/">Planes</a>.</p></section>
+      <section aria-labelledby="h-acep"><h2 id="h-acep">Documentos que aceptaste</h2><div id="msg-aceptaciones" class="notice" hidden></div><div id="aceptaciones"></div>
+        <p><button id="reaceptar" class="button button--outline" type="button" hidden>Aceptar las versiones vigentes</button></p></section>
+      <section aria-labelledby="h-borrar"><h2 id="h-borrar">Borrar mi cuenta</h2>
+        <p class="prose">Se borran tu cuenta y tus datos asociados según la <a href="/legal/privacidad/">política de privacidad</a>. Si tienes una suscripción activa, cancélala antes. Esta acción no se puede deshacer.</p>
+        <div id="msg-borrar" class="notice" hidden></div>
+        <form id="form-borrar" class="form">
+          <div class="field"><label for="confirmar-borrado">Escribe BORRAR para confirmar</label><input id="confirmar-borrado" type="text" autocomplete="off"></div>
+          <button class="button button--outline" type="submit" disabled>Borrar mi cuenta</button>
+        </form></section>
+    </div>
+  </div>
+</section>

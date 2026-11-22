@@ -1353,6 +1353,43 @@ paths:
           "$ref": "#/components/responses/E401"
         "429":
           "$ref": "#/components/responses/E429"
+  "/v1/suscripciones/estado/{intento_id}":
+    get:
+      operationId: "suscripcionEstadoWeb"
+      tags:
+        - "suscripciones"
+      summary: "Consultar el estado del intento desde la cuenta web"
+      description: "Extensión provisional W3 (DD-16). Consulta de solo lectura para el titular de la sesión. Responde 404 de forma uniforme para intento ajeno o inexistente. Los retornos de proveedor nunca conceden acceso."
+      security:
+        - sesionWeb: []
+      x-owner: "X2"
+      x-rate-limit:
+        red: "60/hora por cuenta"
+      parameters:
+        - name: "intento_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-f]{32}$"
+      responses:
+        "200":
+          description: "Estado del intento de la cuenta"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "no-store"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/EstadoSuscripcionWeb"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
   "/v1/suscripciones/confirmacion/{intento_id}":
     get:
       operationId: "suscripcionConfirmacion"
@@ -3055,6 +3092,26 @@ components:
       additionalProperties: false
       required:
         - "recibos"
+    EstadoSuscripcionWeb:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        estado:
+          type: "string"
+          enum:
+            - "creado"
+            - "en_navegador"
+            - "pagado_pendiente_webhook"
+            - "confirmado"
+            - "cancelado"
+            - "expirado"
+            - "fallido"
+      additionalProperties: false
+      required:
+        - "intento_id"
+        - "estado"
     EstadoSuscripcionApp:
       type: "object"
       properties:
@@ -3202,6 +3259,15 @@ components:
     SuscripcionMia:
       type: "object"
       properties:
+        proveedores_habilitados:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "stripe"
+              - "paypal"
+          uniqueItems: true
+          description: "Proveedores disponibles para el checkout de la cuenta, independientes del proveedor de su suscripción actual. Si se omite, el cliente conserva el carril Stripe y oculta PayPal."
         proveedor:
           type: "string"
           enum:

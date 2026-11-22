@@ -1,0 +1,7 @@
+tests/shots/
+
+# Generados por node web/scripts/build.mjs
+/public/**/*.html
+/public/_headers
+/public/robots.txt
+/public/sitemap.xml
