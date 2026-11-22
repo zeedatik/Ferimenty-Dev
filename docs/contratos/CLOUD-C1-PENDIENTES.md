@@ -18,13 +18,13 @@ Origen: integración de `slice/c1-formatos` (código) y `slice/c1-contrato` (doc
 | Estado `RevocationListStale` y códigos de error sin correspondencia | CLOUD-C1 §4.5; nuevo código `version_obsoleta` (426) |
 | Pase/referido sin tope de 48 h en el código | Añadido `PROMO_LEASE_SECS` en `license.rs` con pruebas (`tests/promo_lease.rs`) |
 | Máscara RE-17 sin código | Nuevo `integrity.rs` (posiciones fijas, versión, rechazo de bits desconocidos) |
+| P-2 · Vectores de máscara RE-17 v1 | `integrity.json` se genera con `vectors_are_up_to_date` y lo consumen las pruebas Rust y Node |
 
 ## Pendientes (para un slice posterior)
 
 | # | Pendiente | Quién / cuándo | Criterio de salida |
 |---|---|---|---|
-| P-1 | **Constructor y verificador de `dest`** a partir de la URL real (host en minúsculas + ruta + query ordenada o literal). El crate trata `dest` como cadena opaca; hoy solo el texto del contrato la define | C6/C5, antes del E2E | Vector nuevo en `tickets.json › possession` con URL real; mismo resultado en cliente y servidor |
-| P-2 | **Vectores de máscara** `integrity.json` consumibles por otro lenguaje (hoy solo pruebas unitarias en `integrity.rs`) | C1b ampliado, antes de X1 | Archivo regenerado por `vectors_are_up_to_date` y leído por el verificador de Node |
+| P-1 | **Integrar `possession::http_destination`** en el cliente y los adaptadores HTTP. El constructor y los vectores Rust/Node ya fijan nombre configurado en minúsculas y ruta/query literal. | C6/C5, antes del E2E | Cliente y servidor construyen el mismo destino con la petición real. Validar autoridad en el adaptador y probar la ruta original a través del proxy. [Formatos §2.6](LICENCIAS-FORMATOS.md#26-prueba-de-posesión-fpp1-h-05) |
 | P-3 | **Cuentas de riesgo y lease de 7 días**: el crate valida `adaptable`, pero la decisión de cuándo emitirlo es de la función `f` y de las señales de baja (C6) | C6 | Pruebas CT-LS-* con baja nivel 1, disputa y banderas repetidas |
 | P-4 | **Regeneración web como un video del mismo esfuerzo** (marcada [D] en LICENCIAS-FORMATOS §6) frente a la ventana de 72 h (PD-7) | Dueño y C6 | Decisión escrita; caso en `quota.json` |
 | P-5 | **Cierre y reposición de `credito`** con la unidad en medios créditos: el ledger Mongo usa `cantidad_original` en semicréditos, el motor de cuotas usa `WebPeriod`; falta el mapa de periodo de crédito (`periodo` de FTK1 es el día UTC de emisión) | C6 | Prueba CT-CR-* que reponga al periodo de créditos original |
