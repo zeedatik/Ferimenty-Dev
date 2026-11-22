@@ -1,0 +1,39 @@
+name: ferimenty-x3-mongo-local
+
+services:
+  mongo:
+    image: mongo:8.0.38-noble
+    command: ["mongod", "--replSet", "ferimenty-local", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-test-data:/data/db
+      - ./local:/opt/ferimenty-x3:ro
+    tmpfs:
+      - /data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "mongodb://127.0.0.1:27017/admin?directConnection=true", "--norc", "--quiet", "--eval", "const h = db.hello(); quit(h.setName === 'ferimenty-local' && h.isWritablePrimary ? 0 : 1)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mongo-restore:
+    profiles: [restore]
+    image: mongo:8.0.38-noble
+    command: ["mongod", "--bind_ip", "127.0.0.1"]
+    networks: [restore]
+    tmpfs:
+      - /data/db
+      - /data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "mongodb://127.0.0.1:27017/admin?directConnection=true", "--norc", "--quiet", "--eval", "quit(db.runCommand({ping: 1}).ok === 1 ? 0 : 1)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mongo-test-data:
+
+networks:
+  restore:
+    internal: true
