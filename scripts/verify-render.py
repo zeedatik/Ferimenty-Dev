@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -141,7 +142,7 @@ def real_metrics(project):
 
 def verify(args):
     ffmpeg = ffmpeg_with_subtitles(args.ffmpeg)
-    ffprobe = ffmpeg.with_name("ffprobe")
+    ffprobe = ffmpeg.with_name("ffprobe.exe" if os.name == "nt" else "ffprobe")
     if not ffprobe.is_file():
         ffprobe = shutil.which("ffprobe")
     if not ffprobe:

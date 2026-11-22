@@ -293,30 +293,26 @@ Con los supuestos de 22 §5 y un cargo de disputa Stripe de MXN 150 más IVA, el
 | MCP y secretos | Existe stdio. MCP HTTP guarda un token en archivo local con chequeo 0600 en Unix. Keychain, Credential Manager y Secret Service o alternativa cifrada son diseño LIC-02. | Pasar un cliente stdio por SO. Con C5, comprobar acceso al almacén bajo la cuenta de uso, persistencia tras reinicio, ausencia de secretos en claro y respuesta cuando el almacén esté bloqueado o no esté disponible. [Transportes](../crates/ferimenty-adapter-mcp/src/transport.rs#L18) · [LIC-02](19-antiingenieria-inversa-y-mcp.md#L411) |
 | CI e instalación | Hay script local y resultados históricos en macOS, con ambos ejecutables arm64 presentes en los bundles locales inspeccionados con `file`. `main` carece de matriz versionada, paquetes nativos Windows y Linux y pruebas documentadas en Windows. | Matriz nativa con pruebas Rust, medios y stdio, más instalación y desinstalación en Windows limpio por el dueño (Q22). Registrar commit, SO y arquitectura, perfil, herramientas, resultados, artefactos y limitaciones. [CI](../scripts/ci.sh#L12) · [Bundle macOS v6 y v4](../deploy/macos/README.md#L35) · [X6](18-plan-suscripcion-referidos-y-proteccion.md#L1073) |
 
-Comandos de aceptación futura desde la raíz, con dependencias instaladas y las correcciones de plataforma integradas. `--min-scenes 8` ajusta el umbral del verificador. Su salida `scenes` debe ser exactamente `8`. El runner Bash existente elige `dev-mac` para `--profile real` y su verificador conserva el mínimo de 15 escenas para `media`, por eso se llama al CLI y al verificador por separado. [Flags del CLI](../crates/ferimenty/src/main.rs#L100) · [Cliente stdio](../scripts/mcp-smoke.mjs#L13) · [Verificador](../scripts/verify-render.py#L205) · [Runner](../scripts/e2e.sh#L69)
+El [runner X6](../scripts/smoke-x6.mjs) usa un solo comando en macOS, Linux y Windows. Ejecuta el perfil `media` con ocho escenas, aplica el [verificador de medios](../scripts/verify-render.py) y prueba MCP stdio en `fake`. Crea una carpeta nueva con espacios y acentos y conserva los archivos y el informe JSON. El runner usa Node.js, Python 3 y un binario Ferimenty ya construido. Para otro binario o intérprete, usa `--bin` o `--python`. FFmpeg necesita libass y el navegador debe estar instalado.
 
-Linux (shell POSIX, ajustar `FERIMENTY_CHROMIUM` a la ruta instalada):
+Linux y macOS (ajusta `FERIMENTY_CHROMIUM` si hace falta):
 
 ```sh
 cargo test --locked --workspace
 cargo build --locked -p ferimenty
-node scripts/mcp-smoke.mjs --profile fake --bin target/debug/ferimenty
-ferimenty_x6_data=$(mktemp -d "${TMPDIR:-/tmp}/ferimenty-x6.XXXXXXXX")
-FERIMENTY_CHROMIUM=/usr/bin/chromium target/debug/ferimenty run --profile media --data-dir "$ferimenty_x6_data" --prompt 'Una historia corta sobre hábitos' --seconds 30 --nodes 8 --force-approve
-python3 scripts/verify-render.py "$ferimenty_x6_data" --min-scenes 8
+node scripts/smoke-x6.mjs --out ./evidencia-x6
 ```
 
-Windows (PowerShell, ajustar el ejecutable a la instalación de prueba y habilitar FFmpeg con libass y FFprobe en `PATH`):
+Windows (PowerShell, ajusta la ruta de Chrome o usa la detección automática):
 
 ```powershell
 cargo test --locked --workspace
 cargo build --locked -p ferimenty
-node scripts/mcp-smoke.mjs --profile fake --bin .\target\debug\ferimenty.exe
-$FerimentyX6Data = Join-Path ([IO.Path]::GetTempPath()) ('ferimenty-x6-' + [guid]::NewGuid())
 $env:FERIMENTY_CHROMIUM = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-.\target\debug\ferimenty.exe run --profile media --data-dir $FerimentyX6Data --prompt 'Una historia corta sobre hábitos' --seconds 30 --nodes 8 --force-approve
-py -3 scripts/verify-render.py $FerimentyX6Data --min-scenes 8
+node scripts/smoke-x6.mjs --out .\evidencia-x6
 ```
+
+Este recorrido devuelve evidencia para captura, ensamblado y MCP. Windows y Linux todavía requieren la ejecución nativa del runner y las comprobaciones independientes de instalación limpia, voz alternativa y almacén seguro.
 
 ### X3. Comprobación preparatoria y alcance de Docker
 
