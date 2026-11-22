@@ -6,7 +6,7 @@ use crate::service::Cloud;
 use crate::store::{self};
 use crate::util::{b64url_decode, is_hex, is_uuid, sha256_hex};
 use ed25519_dalek::VerifyingKey;
-use ferimenty_licensing::possession::{Expected, device_kid, verify_possession};
+use ferimenty_licensing::possession::{Expected, device_kid, http_destination, verify_possession};
 
 /// Peticion tal como llego (el adaptador HTTP la arma sin interpretar nada).
 #[derive(Debug, Clone)]
@@ -17,11 +17,6 @@ pub struct DeviceRequest<'a> {
     pub body: &'a [u8],
     pub op_id: Option<&'a str>,
     pub signature: Option<&'a str>,
-}
-
-/// `dest` de FPP1 (P-1): host de la API en minusculas + ruta + query literal, sin esquema.
-pub fn build_dest(api_host: &str, path_and_query: &str) -> String {
-    format!("{}{}", api_host.to_ascii_lowercase(), path_and_query)
 }
 
 #[derive(Debug, Clone)]
@@ -100,7 +95,8 @@ impl Cloud {
             _ => return Err(ApiError::validation()),
         };
         let token = req.signature.ok_or(ApiError::new(Code::FirmaInvalida))?;
-        let dest = build_dest(&self.cfg.api_host, req.path_and_query);
+        let dest = http_destination(&self.cfg.api_host, req.path_and_query)
+            .map_err(|_| ApiError::new(Code::PosesionInvalida))?;
         let expected = Expected {
             method: req.method,
             dest: &dest,
@@ -113,7 +109,7 @@ impl Cloud {
         if device_kid(&did) != proof.kid {
             return Err(ApiError::new(Code::PosesionInvalida));
         }
-        self.check_operation(&did, op_id, req).await?;
+        self.check_operation(&did, op_id, req, dest).await?;
         Ok((did, proof.kid, op_id.to_string()))
     }
 
@@ -123,9 +119,9 @@ impl Cloud {
         did: &str,
         op_id: &str,
         req: &DeviceRequest<'_>,
+        dest: String,
     ) -> Result<(), ApiError> {
         let now = self.clock.now();
-        let dest = build_dest(&self.cfg.api_host, req.path_and_query);
         let body_sha = sha256_hex(req.body);
         let key = format!("{did}:{op_id}");
         let same = |r: &OpRecord, expected: &OpRecord| {
@@ -172,14 +168,6 @@ impl Cloud {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dest_is_lowercase_host_plus_literal_path() {
-        assert_eq!(
-            build_dest("API.Ferimenty.TEST", "/v1/tickets?b=2&a=1"),
-            "api.ferimenty.test/v1/tickets?b=2&a=1"
-        );
-    }
 
     #[test]
     fn kid_extraction() {
