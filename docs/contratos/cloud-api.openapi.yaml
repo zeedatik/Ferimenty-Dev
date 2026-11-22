@@ -1773,6 +1773,8 @@ paths:
                 type: "array"
                 items:
                   "$ref": "#/components/schemas/DocumentoVigente"
+        "400":
+          "$ref": "#/components/responses/E400"
         "429":
           "$ref": "#/components/responses/E429"
   "/v1/aceptaciones":

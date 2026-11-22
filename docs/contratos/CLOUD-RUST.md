@@ -29,6 +29,16 @@ El sitio puede consultar `GET /v1/suscripciones/estado/{intento_id}` con su sesi
 
 La licencia premium requiere el sellado real de P-9. Ante un derecho pagado y sin esa capacidad, la emisión devuelve 503 antes de rotar tokens o persistir una licencia. La prueba usa una factura sembrada en el almacén local. La renovación de un vínculo gratuito conserva el flujo previo.
 
+## Cliente web sobre conexión local
+
+```sh
+cargo test --locked -p ferimenty-cloud-adapter-http --test web_loopback -- --ignored
+```
+
+En macOS arm64 con Rust 1.99.1 y Node.js 26.13.0, `web/tests/cloud-loopback.mjs` importó el `api.js` que usa el sitio y probó catálogo legal, registro, login por correo, sesión, logout y W0 contra Axum por TCP. La prueba usa puerto loopback efímero, correo y CAPTCHA en memoria y un pequeño jar de cookies para Node. El buzón de fixture existe solo en el ejecutable de prueba. Sigue pendiente probar el comportamiento de las cookies, la CSP y los vínculos en navegador.
+
+**Vínculo en navegador.** El cliente de la app envía un hash de `state` al iniciar PKCE. El núcleo necesita el `state` original para validar y devolverlo al callback. `web/public/js/pages/link.js` recoge `req`, y `api.decisionApp` envía solo `decision`. La definición actual de `DecisionVinculo` no incluye `state`. El recorrido Rust verificó el intercambio con `state` y ha probado el destino loopback del 303. En la página, `fetch` con `redirect: manual` entrega una respuesta opaca y no navega al callback. El sitio necesita transportar `state` y acordar una navegación que conserve CSRF y la autoridad fija de loopback. Este punto no queda cubierto por el smoke Node.
+
 ## Pendientes para operación
 
 Adaptadores persistentes y pruebas con Mongo, verificación de índices y TTL, CAPTCHA y correo productivos, secretos y rotación, configuración de proxy TLS y despliegue. X2 queda pendiente de integrar verificación con los proveedores y del trabajador para procesar y reconciliar los eventos. Los dobles de prueba deshabilitan pagos. Tampoco se exponen endpoints de emisión o activación de tickets en este corte. [OpenAPI](cloud-api.openapi.yaml) · [Plan](../18-plan-suscripcion-referidos-y-proteccion.md)

@@ -33,6 +33,7 @@ struct Http {
 pub fn router(cloud: Cloud, captcha: Arc<dyn CaptchaVerifier>) -> Router {
     let http = Http { cloud, captcha };
     Router::new()
+        .route("/v1/legal/documentos/vigentes", get(legal_current))
         .route("/v1/web/registro", post(register))
         .route("/v1/web/login/paso1", post(login_1))
         .route("/v1/web/login/paso2", post(login_2))
@@ -349,5 +350,36 @@ async fn subscription_state(
     let ctx = h.session(&headers, false).await?;
     Ok(no_store(
         Json(h.cloud.web_subscription_state(&ctx, &id).await?).into_response(),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegalQuery {
+    momento: String,
+    idioma: Option<String>,
+}
+
+async fn legal_current(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    query: Result<Query<LegalQuery>, axum::extract::rejection::QueryRejection>,
+) -> HttpResult {
+    h.cloud
+        .hit_net("legal_web", &h.net(peer), h.cloud.config().rates.legal_red)
+        .await?;
+    let Query(query) = query.map_err(|_| ApiError::validation())?;
+    if !ferimenty_cloud_core::legal::MOMENTOS.contains(&query.momento.as_str())
+        || !matches!(query.idioma.as_deref(), None | Some("es" | "en"))
+    {
+        return Err(ApiError::validation().into());
+    }
+    Ok(no_store(
+        Json(
+            h.cloud
+                .legal()
+                .vigentes(&query.momento, query.idioma.as_deref()),
+        )
+        .into_response(),
     ))
 }
