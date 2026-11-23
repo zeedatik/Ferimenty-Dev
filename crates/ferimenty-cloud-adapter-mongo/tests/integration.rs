@@ -1,5 +1,6 @@
 //! Pruebas contra un MongoDB real (réplica de un miembro, `deploy/cloud/compose.local.yaml`).
-//! Se activan con `FERIMENTY_IT_MONGO=1`; sin la variable terminan sin hacer nada.
+//! Van con `#[ignore]` para que no aparezcan como «ok» sin haber corrido:
+//! `cargo test -p ferimenty-cloud-adapter-mongo -- --ignored`.
 //! URI opcional: `FERIMENTY_MONGO_URI` (por defecto la documentada en `deploy/cloud/README.md`).
 
 use ferimenty_cloud_adapter_mongo::MongoStore;
@@ -10,10 +11,6 @@ use std::sync::Arc;
 
 const DEFAULT_URI: &str =
     "mongodb://127.0.0.1:27017/?replicaSet=ferimenty-local&directConnection=true";
-
-fn enabled() -> bool {
-    std::env::var("FERIMENTY_IT_MONGO").as_deref() == Ok("1")
-}
 
 /// Base aislada por prueba; se elimina al terminar.
 async fn fresh(name: &str) -> MongoStore {
@@ -27,20 +24,16 @@ async fn fresh(name: &str) -> MongoStore {
 }
 
 #[tokio::test]
+#[ignore = "requiere el Mongo local de deploy/cloud; ejecutar con --ignored"]
 async fn mongo_store_passes_the_docstore_conformance_suite() {
-    if !enabled() {
-        return;
-    }
     let store = fresh("conformance").await;
     conformance::run(&store).await;
     store.drop_database().await.unwrap();
 }
 
 #[tokio::test]
+#[ignore = "requiere el Mongo local de deploy/cloud; ejecutar con --ignored"]
 async fn expiry_round_trips_as_unix_seconds() {
-    if !enabled() {
-        return;
-    }
     let store = fresh("ttl").await;
     store
         .transact(vec![Op::Insert {
@@ -56,10 +49,8 @@ async fn expiry_round_trips_as_unix_seconds() {
 }
 
 #[tokio::test]
+#[ignore = "requiere el Mongo local de deploy/cloud; ejecutar con --ignored"]
 async fn concurrent_reservations_of_one_unique_key_have_a_single_winner() {
-    if !enabled() {
-        return;
-    }
     let store = Arc::new(fresh("race").await);
     let mut tasks = Vec::new();
     for i in 0..8 {
@@ -99,10 +90,8 @@ async fn concurrent_reservations_of_one_unique_key_have_a_single_winner() {
 }
 
 #[tokio::test]
+#[ignore = "requiere el Mongo local de deploy/cloud; ejecutar con --ignored"]
 async fn concurrent_versioned_puts_conflict_instead_of_overwriting() {
-    if !enabled() {
-        return;
-    }
     let store = Arc::new(fresh("version").await);
     store
         .transact(vec![Op::Insert {

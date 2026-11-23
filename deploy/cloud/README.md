@@ -134,5 +134,5 @@ Las llaves se leen solo del entorno y no se escriben en logs. Para reenviar webh
 ### Pruebas
 
 - Sin red ni Docker: `cargo test --locked -p ferimenty-cloud-core -p ferimenty-cloud-testkit -p ferimenty-cloud-adapter-http -p ferimenty-cloud-adapter-stripe -p ferimenty-cloud`.
-- Con el Mongo de esta guía: `FERIMENTY_IT_MONGO=1 cargo test --locked -p ferimenty-cloud-adapter-mongo`. Usa bases aisladas que elimina al terminar.
+- Con el Mongo de esta guía: `cargo test --locked -p ferimenty-cloud-adapter-mongo -- --ignored`. Usa bases aisladas que elimina al terminar.
 - E2E con Stripe: guardar `STRIPE_SECRET_KEY`, `STRIPE_PRICE_MENSUAL_USD` y `STRIPE_PRICE_ANUAL_USD` en `.env.stripe.local` (ignorado por git), hacer `stripe login` y ejecutar `FERIMENTY_IT_STRIPE=1 node scripts/e2e-cloud-stripe.mjs`. La página alojada de Checkout necesita navegador: el script verifica en Stripe la sesión que crea Cloud y simula el pago con la misma suscripción por API (`pm_card_visa`); con `E2E_MANUAL_PAY=1` espera a que se pague a mano con `4242 4242 4242 4242`.

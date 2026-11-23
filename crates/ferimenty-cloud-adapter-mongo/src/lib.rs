@@ -135,6 +135,20 @@ impl MongoStore {
                     expect,
                 } => self.put(session, coll, id, doc, *expect).await?,
                 Op::Delete { coll, id, expect } => {
+                    if matches!(expect, Expect::Absent) {
+                        // «Debe no existir»: si existe es un conflicto y NO se borra (igual que
+                        // `MemoryStore`); si no existe no hay nada que borrar.
+                        let exists = self
+                            .coll(coll)
+                            .find_one(doc! {"_id": id})
+                            .session(&mut *session)
+                            .await?
+                            .is_some();
+                        if exists {
+                            return Err(conflict(coll, id));
+                        }
+                        continue;
+                    }
                     let filter = expect_filter(id, *expect);
                     let res = self
                         .coll(coll)
@@ -318,6 +332,10 @@ impl DocStore for MongoStore {
         sort: Option<Sort>,
         limit: usize,
     ) -> Result<Vec<Doc>, StoreError> {
+        if limit == 0 {
+            // En MongoDB `limit(0)` significa «sin límite»; el contrato del puerto es «cero filas».
+            return Ok(Vec::new());
+        }
         let collection = self.coll(coll);
         let mut action = collection.find(cond_filter(filter)?);
         if let Some(s) = sort {

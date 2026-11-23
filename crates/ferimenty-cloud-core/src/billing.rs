@@ -132,7 +132,9 @@ impl Cloud {
         let account = store::load::<Account>(store, &cuenta_id)
             .await?
             .ok_or_else(|| ApiError::new(Code::NoAutenticado))?;
-        if blocked(&account) {
+        // Solo una cuenta `activa` (correo verificado) puede pagar: ni `pendiente_verificacion`
+        // ni `suspendida` ni `cerrada`.
+        if account.estado != "activa" {
             return Err(ApiError::new(Code::Prohibido));
         }
         // Mientras exista una suscripción no terminal (también con `cancel_at_period_end`) no se

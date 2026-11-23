@@ -260,17 +260,29 @@ async fn checkout_rejects_tampered_amounts_unknown_offers_and_missing_acceptance
 }
 
 #[tokio::test]
-async fn blocked_accounts_cannot_start_a_checkout() {
-    let (f, _) = setup();
+async fn suspended_accounts_cannot_start_a_checkout() {
+    let (f, payments) = setup();
     let session = account(&f, CUENTA, "suspendida").await;
-    assert_eq!(
-        f.cloud
-            .create_checkout(&session, body(&f, 0))
-            .await
-            .unwrap_err()
-            .code,
-        Code::Prohibido
-    );
+    let err = f
+        .cloud
+        .create_checkout(&session, body(&f, 0))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, Code::Prohibido);
+    assert!(payments.checkouts().is_empty());
+}
+
+#[tokio::test]
+async fn unverified_accounts_cannot_start_a_checkout() {
+    let (f, payments) = setup();
+    let session = account(&f, CUENTA, "pendiente_verificacion").await;
+    let err = f
+        .cloud
+        .create_checkout(&session, body(&f, 0))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, Code::Prohibido);
+    assert!(payments.checkouts().is_empty());
 }
 
 #[tokio::test]

@@ -183,6 +183,34 @@ async fn delete_and_assert(store: &dyn DocStore) {
     };
     store.transact(vec![delete]).await.unwrap();
     assert!(store.get("conf_c", "d").await.unwrap().is_none(), "delete");
+    // `Absent` en un borrado: si el documento existe es un conflicto y NO se borra.
+    store
+        .transact(vec![insert("conf_c", "e", json!({"k": 2}))])
+        .await
+        .unwrap();
+    let guarded = Op::Delete {
+        coll: "conf_c",
+        id: "e".into(),
+        expect: Expect::Absent,
+    };
+    assert!(
+        store
+            .transact(vec![guarded])
+            .await
+            .unwrap_err()
+            .is_conflict(),
+        "delete Absent sobre existente"
+    );
+    assert!(
+        store.get("conf_c", "e").await.unwrap().is_some(),
+        "el conflicto no borra"
+    );
+    let on_missing = Op::Delete {
+        coll: "conf_c",
+        id: "no-existe".into(),
+        expect: Expect::Absent,
+    };
+    store.transact(vec![on_missing]).await.unwrap();
     // Borrar un ausente con Any no falla.
     let delete = Op::Delete {
         coll: "conf_c",
@@ -303,6 +331,10 @@ async fn find_filters_sort_limit(store: &dyn DocStore) {
         ids(in_array),
         ["b", "d"],
         "find Eq sobre un arreglo comprueba pertenencia"
+    );
+    assert!(
+        store.find("conf_f", &[], sort, 0).await.unwrap().is_empty(),
+        "find con limit 0 devuelve cero filas, no «sin límite»"
     );
     assert!(
         store
