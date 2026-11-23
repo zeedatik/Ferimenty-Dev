@@ -10,6 +10,7 @@ tools/models/
 
 # SDD (pendiente de decidir si se versiona)
 docs/project.md
+docs/specs-archive/
 /feature.md
 /plan.md
 
