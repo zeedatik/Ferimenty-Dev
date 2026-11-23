@@ -621,21 +621,47 @@ async fn portal_and_cancel_need_a_subscription_and_cancel_converges_the_rights()
 }
 
 #[tokio::test]
-async fn a_live_subscription_blocks_a_new_checkout_unless_it_is_ending() {
+async fn a_live_subscription_blocks_a_new_checkout_even_while_it_is_ending() {
+    // Regresión: permitir pagar de nuevo con `cancel_at_period_end` dejaba un cobro sin derechos,
+    // porque `converge_subscription` no reemplaza una suscripción vigente.
     let (f, payments) = setup();
     let session = account(&f, CUENTA, "activa").await;
     payments.set_subscription(remote(ProviderSubStatus::Active, true, None));
     let key = deliver(&f, "evt_1", "subscription").await;
     f.cloud.apply_event(&key).await.unwrap();
-    assert_eq!(
-        f.cloud
-            .create_checkout(&session, body(&f, 0))
-            .await
-            .unwrap_err()
-            .code,
-        Code::SuscripcionActiva
-    );
+    let while_active = f
+        .cloud
+        .create_checkout(&session, body(&f, 0))
+        .await
+        .unwrap_err();
+    assert_eq!(while_active.code, Code::SuscripcionActiva);
     f.cloud.cancel_subscription(&session).await.unwrap();
+    let while_ending = f
+        .cloud
+        .create_checkout(&session, body(&f, 0))
+        .await
+        .unwrap_err();
+    assert_eq!(while_ending.code, Code::SuscripcionActiva);
+    assert!(
+        payments.checkouts().is_empty(),
+        "no se llegó a crear ninguna sesión de cobro"
+    );
+    assert!(
+        store::find::<PaymentAttempt>(f.store.as_ref(), &[], None, 5)
+            .await
+            .unwrap()
+            .is_empty(),
+        "tampoco queda ningún intento reservado"
+    );
+}
+
+#[tokio::test]
+async fn a_new_checkout_is_allowed_once_the_previous_subscription_is_terminal() {
+    let (f, payments) = setup();
+    let session = account(&f, CUENTA, "activa").await;
+    payments.set_subscription(remote(ProviderSubStatus::Canceled, true, None));
+    let key = deliver(&f, "evt_1", "subscription").await;
+    f.cloud.apply_event(&key).await.unwrap();
     assert!(f.cloud.create_checkout(&session, body(&f, 0)).await.is_ok());
 }
 

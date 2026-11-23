@@ -172,6 +172,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "argon2",
             "subtle",
             "tokio",
+            "tracing",
         ],
     ),
     (

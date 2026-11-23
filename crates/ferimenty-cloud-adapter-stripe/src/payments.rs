@@ -3,6 +3,7 @@
 use crate::config::{API_VERSION, StripeConfig};
 use crate::form;
 use async_trait::async_trait;
+use ferimenty_cloud_core::billing::OFFERS;
 use ferimenty_cloud_core::ports::{
     CheckoutRequest, CheckoutSession, Clock, Currency, InvoiceStatus, PaymentError,
     PaymentProvider, PlanKind, ProviderInvoice, ProviderSubStatus, ProviderSubscription,
@@ -95,6 +96,50 @@ impl StripePayments {
             status.as_u16(),
             if code.is_empty() { "" } else { ": " }
         )))
+    }
+
+    /// Comprueba que cada oferta publicada (`billing::OFFERS`) coincide con su precio de Stripe:
+    /// importe, moneda, intervalo y que esté activo. Evita que la aceptación registrada declare un
+    /// importe distinto del que Stripe cobra. Debe ejecutarse al arrancar.
+    pub async fn verify_offers(&self) -> Result<(), PaymentError> {
+        for offer in OFFERS {
+            let (role, price_id, interval) = match offer.plan {
+                PlanKind::Mensual => ("mensual", &self.config.price_mensual_usd, "month"),
+                PlanKind::Anual => ("anual", &self.config.price_anual_usd, "year"),
+            };
+            if !price_id.starts_with("price_")
+                || !price_id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            {
+                return Err(err(format!("stripe: el id del precio {role} es inválido")));
+            }
+            let price = self
+                .call(Method::GET, &format!("/v1/prices/{price_id}"), None, None)
+                .await?
+                .ok_or_else(|| err(format!("stripe: el precio {role} no existe")))?;
+            let currency = price["currency"].as_str().unwrap_or("");
+            let mismatch = |what: &str| {
+                err(format!(
+                    "stripe: el precio {role} no coincide con la oferta ({what})"
+                ))
+            };
+            if price["active"].as_bool() != Some(true) {
+                return Err(mismatch("inactivo"));
+            }
+            if price["unit_amount"].as_i64() != Some(offer.importe_minor) {
+                return Err(mismatch("importe"));
+            }
+            if self::currency(currency).ok() != Some(offer.moneda) {
+                return Err(mismatch("moneda"));
+            }
+            if price["recurring"]["interval"].as_str() != Some(interval)
+                || price["recurring"]["interval_count"].as_i64() != Some(1)
+            {
+                return Err(mismatch("intervalo"));
+            }
+        }
+        Ok(())
     }
 
     fn price_for(&self, plan: PlanKind) -> &str {

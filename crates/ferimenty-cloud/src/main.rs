@@ -37,6 +37,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(stripe) => {
                 let verifier = StripeWebhookVerifier::new(&stripe.config, clock.clone());
                 let payments = StripePayments::new(stripe.config, clock.clone())?;
+                // El importe aceptado por la persona debe ser el que Stripe cobra.
+                payments.verify_offers().await?;
                 (Arc::new(payments), Some(Arc::new(verifier)))
             }
             None => {

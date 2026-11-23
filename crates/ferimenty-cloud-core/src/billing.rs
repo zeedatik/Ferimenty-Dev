@@ -135,9 +135,11 @@ impl Cloud {
         if blocked(&account) {
             return Err(ApiError::new(Code::Prohibido));
         }
+        // Mientras exista una suscripción no terminal (también con `cancel_at_period_end`) no se
+        // cobra otra: `converge_subscription` no reemplaza una suscripción vigente y el pago nuevo
+        // quedaría sin derechos. Las sucesoras están fuera de alcance (docs/contratos, H-20).
         if let Some(sub) = store::load::<Subscription>(store, &cuenta_id).await?
             && !terminal_subscription(&sub.estado_proveedor)
-            && !sub.cancel_at_period_end
         {
             return Err(ApiError::new(Code::SuscripcionActiva));
         }
@@ -392,6 +394,11 @@ impl Cloud {
                     "fallido"
                 }
                 .into();
+                if other == Converged::Skipped {
+                    tracing::warn!(evento = %key, "evento descartado: la cuenta ya tiene otra suscripción vigente");
+                } else {
+                    tracing::error!(evento = %key, "evento de cobro fallido: suscripción o cuenta desconocida, requiere atención");
+                }
                 store.transact(vec![store::put(&done)]).await?;
                 Ok(())
             }
@@ -406,7 +413,16 @@ impl Cloud {
                     let backoff = 30_i64 << u32::from(retry.intentos.min(10));
                     retry.siguiente_intento_en = now + backoff.min(86_400);
                 }
-                let _ = store.transact(vec![store::put(&retry)]).await;
+                let failed = retry.estado == "fallido";
+                let attempts = retry.intentos;
+                if store.transact(vec![store::put(&retry)]).await.is_err() {
+                    tracing::warn!(evento = %key, "no se pudo registrar el reintento; el evento se reclamará al vencer su lease");
+                }
+                if failed {
+                    tracing::error!(evento = %key, intentos = attempts, "evento de cobro fallido tras agotar los reintentos: requiere atención");
+                } else {
+                    tracing::warn!(evento = %key, intentos = attempts, "no se pudo aplicar el evento; se reintentará");
+                }
                 Err(error)
             }
         }

@@ -82,7 +82,8 @@ async fn stripe_webhook(State(h): State<Http>, headers: HeaderMap, body: Bytes) 
         .await?;
     let cloud = h.cloud.clone();
     tokio::spawn(async move {
-        // Un fallo aquí queda en el evento (`pendiente` con backoff); `process_pending` lo retoma.
+        // `apply_event` ya registra el fallo; el evento queda `pendiente` con backoff y
+        // `process_pending` lo retoma.
         let _ = cloud.apply_event(&key).await;
     });
     Ok(no_store(Json(json!({"ok": true})).into_response()))

@@ -1157,6 +1157,7 @@ dependencies = [
  "subtle",
  "thiserror",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

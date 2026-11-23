@@ -19,9 +19,19 @@ use mongodb::options::{
     Acknowledgment, ReadConcern, ReturnDocument, TransactionOptions, WriteConcern,
 };
 use mongodb::{Client, Collection, Database};
+use std::time::Duration;
 
 /// Reintentos de una transacción con `TransientTransactionError`.
 const MAX_TX_ATTEMPTS: usize = 5;
+/// Reintentos del commit cuando su resultado es desconocido.
+const MAX_COMMIT_ATTEMPTS: usize = 5;
+
+/// Espera antes del reintento número `attempt` del commit (50, 100, 200 ms...), o `None` si ya se
+/// agotaron los intentos.
+fn commit_backoff(attempt: usize) -> Option<Duration> {
+    (attempt < MAX_COMMIT_ATTEMPTS).then(|| Duration::from_millis(50 << attempt))
+}
+
 /// Código de error de clave duplicada de MongoDB.
 const DUPLICATE_KEY: i32 = 11000;
 
@@ -217,10 +227,18 @@ impl MongoStore {
             let _ = session.abort_transaction().await;
             return Err(e);
         }
+        let mut attempt = 0;
         loop {
             match session.commit_transaction().await {
                 Ok(()) => return Ok(()),
-                Err(e) if e.contains_label(UNKNOWN_TRANSACTION_COMMIT_RESULT) => continue,
+                Err(e) if e.contains_label(UNKNOWN_TRANSACTION_COMMIT_RESULT) => {
+                    // Es seguro reintentar el commit, pero con tope y espera creciente.
+                    let Some(wait) = commit_backoff(attempt) else {
+                        return Err(e.into());
+                    };
+                    tokio::time::sleep(wait).await;
+                    attempt += 1;
+                }
                 Err(e) => return Err(e.into()),
             }
         }
@@ -371,5 +389,23 @@ impl DocStore for MongoStore {
         let primary = hello.get_bool("isWritablePrimary").unwrap_or(false);
         let replica_set = hello.get_str("setName").is_ok();
         Ok(primary && replica_set)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commit_retries_are_bounded_with_growing_waits() {
+        let waits: Vec<_> = (0..MAX_COMMIT_ATTEMPTS).map(commit_backoff).collect();
+        assert!(waits.iter().all(Option::is_some));
+        let ms: Vec<u128> = waits.iter().map(|w| w.unwrap().as_millis()).collect();
+        assert_eq!(ms, [50, 100, 200, 400, 800]);
+        assert_eq!(
+            commit_backoff(MAX_COMMIT_ATTEMPTS),
+            None,
+            "al agotarse no hay más espera"
+        );
     }
 }

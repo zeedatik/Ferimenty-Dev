@@ -218,3 +218,76 @@ async fn portal_and_cancellation_call_the_expected_endpoints() {
     );
     p.cancel_at_period_end("sub_1").await.unwrap();
 }
+
+// ---------------------------------------------------------------- verify_offers
+
+fn price_json(amount: i64, interval: &str) -> serde_json::Value {
+    json!({"active": true, "currency": "usd", "unit_amount": amount,
+           "recurring": {"interval": interval, "interval_count": 1}})
+}
+
+async fn mount_price(server: &MockServer, id: &str, body: serde_json::Value) {
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/prices/{id}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(server)
+        .await;
+}
+
+#[tokio::test]
+async fn offers_that_match_the_stripe_prices_are_accepted() {
+    let server = MockServer::start().await;
+    mount_price(&server, "price_mensual", price_json(199, "month")).await;
+    mount_price(&server, "price_anual", price_json(1499, "year")).await;
+    payments(&server).verify_offers().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_price_that_differs_from_its_offer_is_rejected() {
+    for (monthly, annual, expected) in [
+        (
+            price_json(299, "month"),
+            price_json(1499, "year"),
+            "mensual",
+        ),
+        (price_json(199, "month"), price_json(1499, "month"), "anual"),
+        (
+            json!({"active": false, "currency": "usd", "unit_amount": 199, "recurring": {"interval": "month", "interval_count": 1}}),
+            price_json(1499, "year"),
+            "mensual",
+        ),
+        (
+            json!({"active": true, "currency": "mxn", "unit_amount": 199, "recurring": {"interval": "month", "interval_count": 1}}),
+            price_json(1499, "year"),
+            "mensual",
+        ),
+        (
+            json!({"active": true, "currency": "usd", "unit_amount": 199, "recurring": {"interval": "month", "interval_count": 3}}),
+            price_json(1499, "year"),
+            "mensual",
+        ),
+    ] {
+        let server = MockServer::start().await;
+        mount_price(&server, "price_mensual", monthly).await;
+        mount_price(&server, "price_anual", annual).await;
+        let err = payments(&server).verify_offers().await.unwrap_err();
+        assert!(
+            err.0.contains(expected) && err.0.contains("no coincide"),
+            "{err}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_missing_price_is_reported_without_leaking_the_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(404).set_body_json(
+            json!({"error": {"type": "invalid_request_error", "code": "resource_missing"}}),
+        ))
+        .mount(&server)
+        .await;
+    let err = payments(&server).verify_offers().await.unwrap_err();
+    assert!(err.0.contains("no existe"), "{err}");
+    assert!(!err.0.contains("SECRETO"), "{err}");
+}
