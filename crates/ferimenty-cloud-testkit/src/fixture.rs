@@ -67,6 +67,91 @@ impl PaymentProvider for DisabledPayments {
     }
 }
 
+/// Estado programable de [`FakePayments`].
+#[derive(Default)]
+struct FakeState {
+    counter: u32,
+    checkouts: Vec<CheckoutRequest>,
+    subscription: Option<ProviderSubscription>,
+    fail_checkout: bool,
+    fail_fetch: bool,
+    portals: Vec<String>,
+    cancelled: Vec<String>,
+}
+
+/// Proveedor de cobro falso con el nombre de Stripe: el test fija la suscripción «remota» y el
+/// núcleo la relee, igual que con el proveedor real.
+#[derive(Default)]
+pub struct FakePayments(Mutex<FakeState>);
+
+impl FakePayments {
+    pub fn set_subscription(&self, subscription: ProviderSubscription) {
+        self.0.lock().unwrap().subscription = Some(subscription);
+    }
+    pub fn fail_checkout(&self, fail: bool) {
+        self.0.lock().unwrap().fail_checkout = fail;
+    }
+    pub fn fail_fetch(&self, fail: bool) {
+        self.0.lock().unwrap().fail_fetch = fail;
+    }
+    pub fn checkouts(&self) -> Vec<CheckoutRequest> {
+        self.0.lock().unwrap().checkouts.clone()
+    }
+    pub fn cancelled(&self) -> Vec<String> {
+        self.0.lock().unwrap().cancelled.clone()
+    }
+    pub fn portals(&self) -> Vec<String> {
+        self.0.lock().unwrap().portals.clone()
+    }
+}
+
+#[async_trait]
+impl PaymentProvider for FakePayments {
+    fn name(&self) -> &'static str {
+        "stripe"
+    }
+
+    async fn create_checkout(&self, req: CheckoutRequest) -> Result<CheckoutSession, PaymentError> {
+        let mut state = self.0.lock().unwrap();
+        if state.fail_checkout {
+            return Err(PaymentError("fallo simulado".into()));
+        }
+        state.counter += 1;
+        let n = state.counter;
+        state.checkouts.push(req);
+        Ok(CheckoutSession {
+            session_id: format!("cs_test_{n}"),
+            url: format!("https://checkout.test/c/cs_test_{n}"),
+            expira_en: NOW + 3_600,
+        })
+    }
+
+    async fn fetch_subscription(
+        &self,
+        sub_ref: &str,
+    ) -> Result<Option<ProviderSubscription>, PaymentError> {
+        let state = self.0.lock().unwrap();
+        if state.fail_fetch {
+            return Err(PaymentError("fallo simulado".into()));
+        }
+        Ok(state.subscription.clone().filter(|s| s.sub_ref == sub_ref))
+    }
+
+    async fn create_portal(&self, customer_ref: &str) -> Result<String, PaymentError> {
+        self.0.lock().unwrap().portals.push(customer_ref.into());
+        Ok(format!("https://portal.test/p/{customer_ref}"))
+    }
+
+    async fn cancel_at_period_end(&self, sub_ref: &str) -> Result<(), PaymentError> {
+        let mut state = self.0.lock().unwrap();
+        state.cancelled.push(sub_ref.into());
+        if let Some(s) = state.subscription.as_mut().filter(|s| s.sub_ref == sub_ref) {
+            s.cancel_at_period_end = true;
+        }
+        Ok(())
+    }
+}
+
 pub struct Fixture {
     pub cloud: Cloud,
     pub clock: Arc<TestClock>,
@@ -76,6 +161,13 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new(configure: impl FnOnce(&mut CloudConfig)) -> Self {
+        Self::with_payments(Arc::new(DisabledPayments), configure)
+    }
+
+    pub fn with_payments(
+        payments: Arc<dyn PaymentProvider>,
+        configure: impl FnOnce(&mut CloudConfig),
+    ) -> Self {
         let root = SigningKey::from_bytes(&[77; 32]);
         let service = SigningKey::from_bytes(&[78; 32]);
         let kid = "svc-test";
@@ -108,7 +200,7 @@ impl Fixture {
             clock: clock.clone(),
             mailer: mail.clone(),
             rng: Arc::new(TestRandom::default()),
-            payments: Arc::new(DisabledPayments),
+            payments,
             cfg,
             keys,
             legal: LegalCatalog::provisional(),

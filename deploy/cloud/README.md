@@ -109,3 +109,30 @@ El 2026-11-21, en macOS arm64 con Docker Engine 29.9.2, Compose v5.6.1 y Node v2
 - La prueba imprimió `X3: commit y abort verificados en dos colecciones`.
 - El archivo gzip de esa corrida tuvo 416 bytes y SHA-256 `2a12d95dd08574a627bdf9646666c29314bdf8f9c06a48a7f327c7cf2aa43f76`. Pasó su comprobación y se restauraron los dos documentos esperados. El contenedor de control confirmó que operaba como standalone.
 - Se eliminaron los contenedores, redes y volúmenes de los proyectos sintéticos usados para el ensayo. Quedan por verificar `/readyz` con el adaptador Mongo, CT-RS-1/2 con servicio y journal externo, y las mediciones de RPO/RTO en ese entorno.
+
+## Servidor Cloud de desarrollo y E2E de cobro con Stripe (modo test)
+
+`ferimenty-cloud` compone el servicio con Mongo y, si hay configuración, Stripe. **Es solo de desarrollo**: sin la custodia de la raíz (P-8) exige `FERIMENTY_CLOUD_DEV=1`, deriva sus llaves de `FERIMENTY_CLOUD_MASTER_SECRET` (hex, 32 bytes o más), solo atiende en loopback, escribe el correo en un archivo y acepta cualquier token de CAPTCHA. Rechaza llaves de Stripe que no sean de prueba.
+
+```sh
+export FERIMENTY_CLOUD_DEV=1
+export FERIMENTY_CLOUD_MASTER_SECRET=$(openssl rand -hex 32)
+export FERIMENTY_CLOUD_BIND=127.0.0.1:8790            # opcional
+export FERIMENTY_MONGO_DB=ferimenty_cloud_dev         # opcional
+export FERIMENTY_CLOUD_DEV_MAIL_FILE=/tmp/ferimenty-mail.jsonl   # opcional
+# Stripe (todo o nada): llave de prueba, secreto del webhook y los dos precios
+export STRIPE_SECRET_KEY=sk_test_...
+export STRIPE_WEBHOOK_SECRET=whsec_...                # lo imprime `stripe listen --print-secret`
+export STRIPE_PRICE_MENSUAL_USD=price_...
+export STRIPE_PRICE_ANUAL_USD=price_...
+cargo run --locked -p ferimenty-cloud
+curl -i http://127.0.0.1:8790/readyz                  # 200 con la réplica disponible, 503 si no
+```
+
+Las llaves se leen solo del entorno y no se escriben en logs. Para reenviar webhooks reales: `stripe listen --forward-to http://127.0.0.1:8790/v1/webhooks/stripe`.
+
+### Pruebas
+
+- Sin red ni Docker: `cargo test --locked -p ferimenty-cloud-core -p ferimenty-cloud-testkit -p ferimenty-cloud-adapter-http -p ferimenty-cloud-adapter-stripe -p ferimenty-cloud`.
+- Con el Mongo de esta guía: `FERIMENTY_IT_MONGO=1 cargo test --locked -p ferimenty-cloud-adapter-mongo`. Usa bases aisladas que elimina al terminar.
+- E2E con Stripe: guardar `STRIPE_SECRET_KEY`, `STRIPE_PRICE_MENSUAL_USD` y `STRIPE_PRICE_ANUAL_USD` en `.env.stripe.local` (ignorado por git), hacer `stripe login` y ejecutar `FERIMENTY_IT_STRIPE=1 node scripts/e2e-cloud-stripe.mjs`. La página alojada de Checkout necesita navegador: el script verifica en Stripe la sesión que crea Cloud y simula el pago con la misma suscripción por API (`pm_card_visa`); con `E2E_MANUAL_PAY=1` espera a que se pague a mano con `4242 4242 4242 4242`.

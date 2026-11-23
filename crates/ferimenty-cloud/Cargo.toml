@@ -1,0 +1,33 @@
+[package]
+name = "ferimenty-cloud"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Servidor ejecutable de Ferimenty Cloud: compone cloud-core, el transporte Axum, Mongo y Stripe. Solo desarrollo y pruebas: la custodia de la raíz (P-8) no está resuelta."
+
+[lints]
+workspace = true
+
+[lib]
+name = "ferimenty_cloud"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ferimenty-cloud"
+path = "src/main.rs"
+
+[dependencies]
+ferimenty-cloud-core.workspace = true
+ferimenty-cloud-adapter-http.workspace = true
+ferimenty-cloud-adapter-mongo.workspace = true
+ferimenty-cloud-adapter-stripe.workspace = true
+ferimenty-licensing.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+getrandom.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+axum.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "net", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true

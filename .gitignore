@@ -7,3 +7,18 @@ target/
 data/
 tools/browsers/
 tools/models/
+
+# SDD (pendiente de decidir si se versiona)
+docs/project.md
+/feature.md
+/plan.md
+
+# environment
+
+.env
+
+# agents
+
+CLAUDE.md
+# Credenciales locales de pruebas con Stripe (modo test); nunca se versionan
+.env.stripe.local
