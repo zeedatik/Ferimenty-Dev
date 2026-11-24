@@ -1,8 +1,8 @@
 # tts-sidecar: contrato HTTP del TTS local
 
-Esqueleto del servicio que `ferimenty-adapter-tts-http` consume (docs/14 §6.4, capa 2). **Aquí no hay modelo**:
-el TTS ligero con clonación de voz (Pocket TTS, Kokoro-ONNX, Chatterbox...) llegará después y solo tiene que
-cumplir este contrato. Escucha **solo en `127.0.0.1`** (nunca en `0.0.0.0`); el núcleo no autentica porque es local.
+Servicio que `ferimenty-adapter-tts-http` consume (docs/14 §6.4, capa 2). [`server.py`](server.py) implementa una voz sintética en español con eSpeak NG, identificada como `espeak-es`. Acepta voz instalada `espeak-es` o `default` e idiomas `es` y sus variantes regionales. El modelo de clonación de voz requiere otro backend que cumpla este contrato.
+
+El servicio escucha en `127.0.0.1:8765` por defecto. El perfil [Docker](../../docs/16-docker-vps.md) lo limita a una red privada sin un puerto publicado. Para arrancarlo en un sistema con `python3` y `espeak-ng`, ejecuta `python3 tools/tts-sidecar/server.py`.
 
 Cliente: `HttpTts::new(HttpTtsConfig::new("http://127.0.0.1:8765"))` (`model_label` entra en `version()`
 y, por tanto, en el `audio_input_hash`: cambia la etiqueta al cambiar de modelo o de pesos).

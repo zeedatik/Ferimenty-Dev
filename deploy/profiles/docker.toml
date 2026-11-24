@@ -1,0 +1,33 @@
+# Perfil Linux para la red privada de Compose. El host publica únicamente loopback.
+[server]
+bind = "0.0.0.0:8787"
+container_network = true
+
+[data]
+dir = "/data"
+
+[llm]
+adapter = "ollama"
+base_url = "http://ollama:11434"
+writer_model = "qwen3:4b-instruct-2507-q4_K_M"
+planner_model = "qwen3:4b-instruct-2507-q4_K_M"
+scene_model = "qwen3:4b-instruct-2507-q4_K_M"
+num_ctx = 8192
+keep_alive = "5m"
+
+[tts]
+adapter = "http"
+base_url = "http://tts:8765"
+voice = "espeak-es"
+
+[align]
+adapter = "proportional"
+
+[capture]
+adapter = "chromium"
+binary = "/usr/bin/chromium"
+extra_args = ["--no-sandbox"]
+
+[assembler]
+adapter = "ffmpeg"
+binary = "/usr/bin/ffmpeg"

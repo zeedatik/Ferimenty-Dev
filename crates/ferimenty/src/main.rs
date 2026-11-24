@@ -77,7 +77,7 @@ enum Command {
         /// Carpeta de datos (por defecto se usa la del perfil).
         #[arg(long)]
         data_dir: Option<PathBuf>,
-        /// Dirección de loopback y puerto (por defecto se usan los del perfil).
+        /// Dirección y puerto (loopback salvo perfil explícito de contenedor).
         #[arg(long)]
         bind: Option<SocketAddr>,
         /// Directorio de archivos estáticos.
