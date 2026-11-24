@@ -65,6 +65,9 @@ pub enum Template {
 pub struct Background {
     pub token: String,
     pub vignette: u8,
+    /// Fondo ambiental del catálogo (`interior-cuerpo`, `biblioteca`...), contrato v10.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

@@ -203,6 +203,7 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         style_ref: style.preset.clone(),
         phase: beat.fase,
         bg: Background {
+            scene: None,
             token: bg,
             vignette: 1,
         },

@@ -264,6 +264,18 @@ fn asset_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<Validatio
             );
         }
     }
+    if let Some(scene) = &spec.bg.scene
+        && !cat.backdrops.contains_key(scene)
+    {
+        bad(
+            errors,
+            "/bg/scene".to_string(),
+            "fondo",
+            scene,
+            cat.backdrops.keys().collect(),
+            "",
+        );
+    }
     for (i, p) in spec.props.iter().enumerate() {
         if !cat.props.contains_key(&p.id) {
             bad(

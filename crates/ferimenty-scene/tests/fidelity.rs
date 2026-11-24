@@ -141,3 +141,81 @@ fn contact_sheet_of_the_fourteen_new_elements() {
         std::fs::write(path, html).unwrap();
     }
 }
+
+#[test]
+fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected() {
+    let cat = AssetCatalog::embedded();
+    assert_eq!(cat.backdrops.len(), 6);
+    for scene in cat.backdrops.keys() {
+        let mut v = spec_with("front", None, "cuerpo");
+        v["bg"]["scene"] = json!(scene);
+        assert!(validate_spec(&v, &style()).ok, "{scene}");
+        let html = compile(&v);
+        assert!(html.contains(&format!("-bg-{scene}")), "{scene} se dibuja");
+        assert_eq!(html, compile(&v));
+    }
+    for prop in [
+        "libro",
+        "moneda",
+        "billete",
+        "escudo",
+        "puerta",
+        "germen",
+        "flecha-sube",
+        "reloj-arena",
+        "corazon",
+        "compartir",
+    ] {
+        let mut v = spec_with("front", None, "cuerpo");
+        v["props"] = json!([{"id": prop, "slot": "above-right"}]);
+        assert!(validate_spec(&v, &style()).ok, "{prop}");
+        assert!(compile(&v).contains(&format!("-p-{prop}")), "{prop}");
+    }
+    let mut v = spec_with("front", None, "cuerpo");
+    v["bg"]["scene"] = json!("playa");
+    let r = validate_spec(&v, &style());
+    assert_eq!(r.errors[0].path, "/bg/scene");
+    let spec: SceneSpec = serde_json::from_value(v).unwrap();
+    let (fixed, _) = autofix(spec, &r);
+    assert!(fixed.bg.scene.is_none());
+}
+
+/// Hoja de contacto de los 6 fondos y los 10 props nuevos (`FERIMENTY_SHEET2_OUT=ruta.html`).
+#[test]
+fn contact_sheet_of_backdrops_and_new_props() {
+    let cat = AssetCatalog::embedded();
+    let mut cells = Vec::new();
+    for scene in cat.backdrops.keys() {
+        let mut v = spec_with("guardia", Some("casco-militar"), "defensa");
+        v["bg"]["scene"] = json!(scene);
+        cells.push((format!("fondo {scene}"), v));
+    }
+    for prop in [
+        "libro",
+        "moneda",
+        "billete",
+        "escudo",
+        "puerta",
+        "germen",
+        "flecha-sube",
+        "reloj-arena",
+        "corazon",
+        "compartir",
+    ] {
+        let mut v = spec_with("front", None, "sabio");
+        v["props"] = json!([{"id": prop, "slot": "above-right"}]);
+        cells.push((format!("prop {prop}"), v));
+    }
+    let mut html = String::from(
+        "<!doctype html><meta charset=utf-8><body style=\"margin:0;background:#222;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(8,270px);gap:8px;padding:8px\">",
+    );
+    for (label, v) in &cells {
+        let doc = compile(v).replace('&', "&amp;").replace('"', "&quot;");
+        html.push_str(&format!(
+            "<figure style=\"margin:0\"><div style=\"width:270px;height:480px;overflow:hidden\"><iframe srcdoc=\"{doc}\" width=\"1080\" height=\"1920\" style=\"border:0;transform:scale(.25);transform-origin:0 0\" scrolling=no></iframe></div><figcaption>{label}</figcaption></figure>"
+        ));
+    }
+    if let Ok(path) = std::env::var("FERIMENTY_SHEET2_OUT") {
+        std::fs::write(path, html).unwrap();
+    }
+}

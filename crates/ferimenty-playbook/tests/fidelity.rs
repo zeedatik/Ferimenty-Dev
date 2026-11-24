@@ -170,15 +170,15 @@ fn a_user_edited_prompt_replaces_the_fields_marks_the_user_and_resolves() {
 #[test]
 fn what_the_catalog_cannot_draw_is_a_gap_not_a_silent_loss() {
     let brief = n01_brief();
-    for text in ["interior del cuerpo", "un libro", "bola de nieve"] {
+    for text in ["una oficina", "bola de nieve", "la membrana"] {
         let r = resolve_element(text, &brief);
         assert!(r.kind.is_none(), "{text} no se puede dibujar todavía");
     }
     assert_eq!(
-        narration_gaps("El sabio abre un libro antiguo"),
-        vec!["libro"]
+        narration_gaps("El sabio trabaja en la oficina"),
+        vec!["fondo de oficina"]
     );
-    assert_eq!(catalog_gap("libro").code, "catalog_gap");
+    assert_eq!(catalog_gap("oficina").code, "catalog_gap");
 }
 
 #[test]
@@ -325,4 +325,55 @@ fn a_one_letter_typo_in_the_title_is_corrected_by_rust_without_another_llm_call(
     assert!(errors[0].fix.is_some());
     let (d, _) = parse_direction_pruning_props(&raw, &brief).expect("corregida");
     assert_eq!(d.title.as_deref(), Some("DOCTOR CORRE CONTRA EL RELOJ"));
+}
+
+#[test]
+fn place_moment_and_backdrops_resolve_round_trip_and_are_imposed() {
+    let brief = n01_brief();
+    let va = parse_action_prompt(
+        "Células: prepararse. Como: soldados. Lugar: interior del cuerpo. Momento: todas con casco. Mostrar: casco militar.",
+    );
+    assert_eq!(va.place.as_deref(), Some("interior del cuerpo"));
+    assert_eq!(va.moment.as_deref(), Some("todas con casco"));
+    assert_eq!(va.metaphor.as_deref(), Some("soldados"));
+    assert_eq!(parse_action_prompt(&action_prompt(&va)).place, va.place);
+
+    let mut raw = director_reply();
+    raw["visual_action"]["place"] = json!("biblioteca");
+    let d = parse_direction(&raw, &brief).unwrap();
+    let r = d.visual_action.as_ref().unwrap().resolved.last().unwrap();
+    assert_eq!(
+        (r.kind.as_deref(), r.id.as_deref()),
+        (Some("bg"), Some("biblioteca"))
+    );
+    let mut spec = spec_json("front", None);
+    let notes = impose_visual_action(&mut spec, &brief, &d);
+    assert_eq!(spec["bg"]["scene"], json!("biblioteca"));
+    assert!(notes.iter().any(|n| n.path == "/bg/scene"));
+    assert_eq!(
+        resolve_element("interior del cuerpo", &brief)
+            .kind
+            .as_deref(),
+        Some("bg")
+    );
+}
+
+#[test]
+fn camera_follows_the_shot_and_varies_from_the_previous_scene() {
+    let brief = n01_brief();
+    let mut raw = director_reply();
+    raw["visual_action"]["shot"] = json!("general");
+    let d = parse_direction(&raw, &brief).unwrap();
+    let mut spec = spec_json("front", None);
+    impose_camera(&mut spec, &d, None);
+    assert_eq!(spec["camera"]["move"], json!("pull-out"));
+    let mut prev = spec_of(&spec_json("front", None));
+    prev.camera.movement = CameraMove::PullOut;
+    let mut spec = spec_json("front", None);
+    impose_camera(&mut spec, &d, Some(&prev));
+    assert_eq!(spec["camera"]["move"], json!("pan-left"));
+    let mut spec = spec_json("front", None);
+    spec["camera"]["move"] = json!("drift-up");
+    impose_camera(&mut spec, &d, None);
+    assert_eq!(spec["camera"]["move"], json!("drift-up"));
 }

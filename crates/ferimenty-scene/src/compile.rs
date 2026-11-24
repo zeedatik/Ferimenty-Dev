@@ -287,6 +287,12 @@ pub fn compile_to_html_at(
         .or_else(|| pick(false, 0))
     };
     let mut art = String::new();
+    // Fondo ambiental (contrato v10): ocupa todo el lienzo, por debajo de todo lo demás.
+    if let Some(scene) = spec.bg.scene.as_deref()
+        && assets.symbol(&format!("bg-{scene}")).is_some()
+    {
+        let _ = writeln!(art, "{}", cx.use_(&format!("bg-{scene}"), 0.0, 0.0, w, h));
+    }
     if tpl.has_deco("burst")
         && let Some(c) = hero_item
     {

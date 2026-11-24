@@ -6,7 +6,8 @@
     "parts.svg",
     "props.svg",
     "marks.svg",
-    "outfits.svg"
+    "outfits.svg",
+    "backdrops.svg"
   ],
   "cast": {
     "cuerpo": {
@@ -142,6 +143,91 @@
       "label": "IDEA",
       "aliases": [
         "bulb"
+      ]
+    },
+    "libro": {
+      "label": "LIBRO",
+      "aliases": [
+        "book",
+        "libros",
+        "libreta",
+        "cuaderno"
+      ]
+    },
+    "moneda": {
+      "label": "DINERO",
+      "aliases": [
+        "coin",
+        "monedas",
+        "dinero",
+        "ahorro",
+        "ahorros"
+      ]
+    },
+    "billete": {
+      "label": "BILLETE",
+      "aliases": [
+        "bill",
+        "billetes",
+        "efectivo"
+      ]
+    },
+    "escudo": {
+      "label": "ESCUDO",
+      "aliases": [
+        "shield",
+        "proteccion",
+        "protección",
+        "escudos"
+      ]
+    },
+    "puerta": {
+      "label": "PUERTA",
+      "aliases": [
+        "door",
+        "puertas",
+        "entrada"
+      ]
+    },
+    "germen": {
+      "label": "GERMEN",
+      "aliases": [
+        "virus",
+        "bacteria",
+        "microbio",
+        "germ"
+      ]
+    },
+    "flecha-sube": {
+      "label": "CRECE",
+      "aliases": [
+        "flecha",
+        "sube",
+        "crecimiento",
+        "arrow-up"
+      ]
+    },
+    "reloj-arena": {
+      "label": "TIEMPO",
+      "aliases": [
+        "reloj de arena",
+        "arena",
+        "hourglass"
+      ]
+    },
+    "corazon": {
+      "label": "CORAZON",
+      "aliases": [
+        "heart",
+        "corazón",
+        "amor"
+      ]
+    },
+    "compartir": {
+      "label": "COMPARTIR",
+      "aliases": [
+        "share",
+        "compartido"
       ]
     }
   },
@@ -413,6 +499,68 @@
         "cinta",
         "vincha",
         "diadema"
+      ]
+    }
+  },
+  "backdrops": {
+    "interior-cuerpo": {
+      "label": "interior del cuerpo",
+      "aliases": [
+        "dentro del cuerpo",
+        "torrente sanguineo",
+        "torrente",
+        "sangre",
+        "vena",
+        "venas",
+        "organismo",
+        "interior"
+      ]
+    },
+    "biblioteca": {
+      "label": "biblioteca",
+      "aliases": [
+        "libreria",
+        "estanteria",
+        "estudio"
+      ]
+    },
+    "pasillo": {
+      "label": "pasillo de hospital",
+      "aliases": [
+        "hospital",
+        "clinica",
+        "consultorio",
+        "pasillo azul",
+        "pasillo"
+      ]
+    },
+    "ciudad": {
+      "label": "ciudad",
+      "aliases": [
+        "calle",
+        "edificios",
+        "urbano",
+        "pueblo"
+      ]
+    },
+    "montana": {
+      "label": "montaña",
+      "aliases": [
+        "montanas",
+        "monte",
+        "cumbre",
+        "colina",
+        "campo"
+      ]
+    },
+    "espacio": {
+      "label": "espacio",
+      "aliases": [
+        "galaxia",
+        "planeta",
+        "cosmos",
+        "universo",
+        "estrellas"
       ]
     }
   }

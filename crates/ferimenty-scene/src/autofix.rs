@@ -65,6 +65,12 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
 
     for e in &report.errors {
         match e.code.as_str() {
+            "unknown_asset" if e.path == "/bg/scene" => {
+                log.push(format!(
+                    "fondo `{}` desconocido quitado",
+                    s.bg.scene.take().unwrap_or_default()
+                ));
+            }
             "unknown_asset" => {
                 if let Some(i) = index_of(&e.path, "/cast/") {
                     let Some(c) = s.cast.get_mut(i) else { continue };

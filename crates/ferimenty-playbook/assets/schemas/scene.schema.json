@@ -25,7 +25,8 @@
       "required": ["token", "vignette"],
       "properties": {
         "token": {"type": "string", "minLength": 1},
-        "vignette": {"type": "integer", "minimum": 0, "maximum": 3}
+        "vignette": {"type": "integer", "minimum": 0, "maximum": 3},
+        "scene": {"type": ["string", "null"]}
       }
     },
     "title": {

@@ -120,6 +120,17 @@ pub fn action_prompt(va: &VisualAction) -> String {
     {
         s.push_str(&format!(" Como: {m}."));
     }
+    if let Some(p) = va.place.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+        s.push_str(&format!(" Lugar: {p}."));
+    }
+    if let Some(m) = va
+        .moment
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| !m.is_empty())
+    {
+        s.push_str(&format!(" Momento: {m}."));
+    }
     let shown: Vec<&str> = va
         .must_show
         .iter()
@@ -132,43 +143,33 @@ pub fn action_prompt(va: &VisualAction) -> String {
     s.trim().to_string()
 }
 
-fn find_marker(lower: &str, marker: &str) -> Option<usize> {
-    lower.find(marker)
-}
+const MARKERS: [&str; 4] = ["como:", "lugar:", "momento:", "mostrar:"];
 
 /// Inversa de `action_prompt`. Lo que no cabe en el formato se guarda como un único `must_show`
 /// libre (degradación definida en §2.1 del diseño). Siempre devuelve `source: user`.
 pub fn parse_action_prompt(text: &str) -> VisualAction {
     let text = text.trim();
     let lower = text.to_lowercase();
-    let como = find_marker(&lower, "como:");
-    let mostrar = find_marker(&lower, "mostrar:");
-    let head_end = [como, mostrar]
-        .into_iter()
-        .flatten()
-        .min()
-        .unwrap_or(text.len());
+    let mut found: Vec<(usize, &str)> = MARKERS
+        .iter()
+        .filter_map(|m| lower.find(m).map(|i| (i, *m)))
+        .collect();
+    found.sort();
+    let head_end = found.first().map_or(text.len(), |(i, _)| *i);
     let head = text[..head_end].trim().trim_end_matches('.').trim();
-    let slice = |from: usize, marker_len: usize, to: Option<usize>| -> String {
-        let end = to.unwrap_or(text.len());
-        if from + marker_len > end {
-            return String::new();
-        }
-        text[from + marker_len..end]
-            .trim()
-            .trim_end_matches('.')
-            .trim()
-            .to_string()
-    };
-    let metaphor = como.map(|i| {
-        let to = mostrar.filter(|m| *m > i);
-        slice(i, "como:".len(), to)
-    });
-    let must_show: Vec<String> = mostrar
-        .map(|i| {
-            let to = como.filter(|c| *c > i);
-            slice(i, "mostrar:".len(), to)
+    let part = |marker: &str| -> Option<String> {
+        let at = found.iter().position(|(_, m)| *m == marker)?;
+        let from = found[at].0 + marker.len();
+        let to = found.get(at + 1).map_or(text.len(), |(i, _)| *i);
+        (from <= to).then(|| {
+            text[from..to]
+                .trim()
+                .trim_end_matches('.')
+                .trim()
+                .to_string()
         })
+    };
+    let must_show: Vec<String> = part("mostrar:")
         .map(|t| {
             t.split(',')
                 .map(|x| x.trim().to_string())
@@ -180,12 +181,14 @@ pub fn parse_action_prompt(text: &str) -> VisualAction {
         Some((s, v)) => (s.trim().to_string(), v.trim().to_string()),
         None => (String::new(), head.to_string()),
     };
-    let structured = head.contains(':') || como.is_some() || mostrar.is_some();
+    let structured = head.contains(':') || !found.is_empty();
     let mut va = if structured {
         VisualAction {
             subject,
             verb,
-            metaphor: metaphor.filter(|m| !m.is_empty()),
+            metaphor: part("como:").filter(|m| !m.is_empty()),
+            place: part("lugar:").filter(|m| !m.is_empty()),
+            moment: part("momento:").filter(|m| !m.is_empty()),
             must_show,
             ..VisualAction::default()
         }
@@ -209,6 +212,12 @@ pub fn clamp_action(va: &mut VisualAction) {
         .take()
         .map(|m| cut(&m, METAPHOR_MAX))
         .filter(|m| !m.is_empty());
+    for field in [&mut va.place, &mut va.moment] {
+        *field = field
+            .take()
+            .map(|t| cut(&t, METAPHOR_MAX))
+            .filter(|t| !t.is_empty());
+    }
     va.must_show = va
         .must_show
         .iter()
@@ -301,6 +310,14 @@ pub fn resolve_element(text: &str, brief: &SceneBrief) -> ResolvedElement {
             return done("pose", id);
         }
     }
+    for (id, def) in &cat.backdrops {
+        if names_of(id, &def.label, &def.aliases)
+            .iter()
+            .any(|n| contains_phrase(&toks, n))
+        {
+            return done("bg", id);
+        }
+    }
     for (id, def) in &cat.props {
         if names_of(id, &def.label, &def.aliases)
             .iter()
@@ -347,6 +364,8 @@ pub fn finish_action(va: &mut VisualAction, brief: &SceneBrief) {
     va.resolved = va
         .must_show
         .iter()
+        .map(String::as_str)
+        .chain(va.place.as_deref())
         .map(|m| resolve_element(m, brief))
         .collect();
 }
@@ -479,6 +498,9 @@ pub fn spec_evidence(spec: &SceneSpec) -> BTreeSet<String> {
     for p in &spec.props {
         ev.insert(format!("prop:{}", p.id));
     }
+    if let Some(scene) = &spec.bg.scene {
+        ev.insert(format!("bg:{scene}"));
+    }
     ev.insert(format!(
         "template:{}",
         serde_json::to_value(spec.template)
@@ -584,6 +606,75 @@ fn targets(spec: &Value, va: &VisualAction) -> Vec<usize> {
     }
 }
 
+/// Fondo ambiental: el de la dirección (`lugar` o `must_show`) y, si no hay, el del lugar estable de
+/// la memoria de la historia (continuidad entre escenas). Un fondo inválido del autor se corrige.
+fn impose_backdrop(
+    spec: &mut Value,
+    brief: &SceneBrief,
+    wanted: &[(String, String)],
+) -> Vec<ValidationIssue> {
+    let cat = AssetCatalog::embedded();
+    let current = spec["bg"]["scene"].as_str().map(String::from);
+    match &current {
+        Some(c) if !cat.backdrops.contains_key(c) => {
+            let r = resolve_element(c, brief);
+            spec["bg"]["scene"] = if r.kind.as_deref() == Some("bg") {
+                json!(r.id)
+            } else {
+                Value::Null
+            };
+        }
+        None => spec["bg"]["scene"] = Value::Null,
+        _ => {}
+    }
+    if !spec["bg"]["scene"].is_null() {
+        return Vec::new();
+    }
+    let from_setting = brief.setting.as_ref().and_then(|g| {
+        let r = resolve_element(&g.backdrop, brief);
+        (r.kind.as_deref() == Some("bg")).then_some(r.id).flatten()
+    });
+    let id = wanted
+        .iter()
+        .find(|(k, _)| k == "bg")
+        .map(|(_, i)| i.clone())
+        .or(from_setting);
+    let Some(id) = id else {
+        return Vec::new();
+    };
+    spec["bg"]["scene"] = json!(id);
+    vec![issue(
+        "visual_imposed",
+        "/bg/scene",
+        format!("Rust puso el fondo «{id}» por el lugar de la acción o de la historia"),
+        "el lugar lo pide",
+    )]
+}
+
+/// Cámara según el plano de la acción visual y variando respecto de la escena anterior. Solo
+/// sustituye el movimiento por defecto del modelo (ninguno o empuje suave).
+pub fn impose_camera(spec: &mut Value, direction: &SceneDirection, previous: Option<&SceneSpec>) {
+    use ferimenty_domain::ShotSize;
+    let shot = direction.visual_action.as_ref().and_then(|v| v.shot);
+    let current = spec["camera"]["move"].as_str().unwrap_or("none");
+    if !matches!(current, "none" | "push-in") {
+        return;
+    }
+    let candidates: &[&str] = match shot {
+        Some(ShotSize::General) => &["pull-out", "pan-left", "pan-right"],
+        Some(ShotSize::Detalle) => &["push-in", "drift-down"],
+        _ => &["push-in", "drift-up", "pan-right"],
+    };
+    let before = previous
+        .and_then(|p| serde_json::to_value(p.camera.movement).ok())
+        .and_then(|v| v.as_str().map(String::from))
+        .unwrap_or_default();
+    if let Some(m) = candidates.iter().find(|m| **m != before) {
+        spec["camera"]["move"] = json!(m);
+        spec["camera"]["amount"] = json!(1);
+    }
+}
+
 /// El modelo a veces escribe `outfit` como objeto o con un nombre libre («military helmet»): lo
 /// resuelve contra el catálogo o lo quita avisando del hueco, antes de validar.
 fn sanitize_outfits(spec: &mut Value, brief: &SceneBrief) -> Vec<ValidationIssue> {
@@ -632,10 +723,11 @@ pub fn impose_visual_action(
         .resolved
         .iter()
         .filter_map(|r| Some((r.kind.clone()?, r.id.clone()?)))
-        .filter(|(k, _)| k == "outfit" || k == "pose")
+        .filter(|(k, _)| k == "outfit" || k == "pose" || k == "bg")
         .collect();
+    notes.extend(impose_backdrop(spec, brief, &wanted));
     let idx = targets(spec, va);
-    for (kind, id) in &wanted {
+    for (kind, id) in wanted.iter().filter(|(k, _)| k != "bg") {
         for &i in &idx {
             let Some(member) = spec["cast"].get_mut(i) else {
                 continue;

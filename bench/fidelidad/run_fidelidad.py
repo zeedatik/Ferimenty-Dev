@@ -26,10 +26,14 @@ spec.loader.exec_module(r4)
 CONCEPTOS = {
     "N01": "células de defensa listas para combatir",
     "N02": "el virus entra en una célula",
+    "N03": "el interés compuesto hace crecer el dinero",
     "N04": "el doctor corre contra el reloj",
     "N05": "el sabio abre un libro antiguo",
+    "N06": "9 de cada 10 doctores revisan la alarma",
     "N07": "enemigo gigante frente al doctor",
     "N08": "la lupa descubre una nube en el reloj",
+    "N09": "tres pasos para reaccionar",
+    "N10": "cuida tus defensas y comparte",
 }
 r4.MEMORY_SETTING = {"place": "Interior del cuerpo humano", "era": "Actual",
                      "backdrop": "Torrente sanguíneo rojizo con paredes de tejido"}

@@ -32,6 +32,14 @@ pub struct OutfitDef {
     pub aliases: Vec<String>,
 }
 
+/// Fondo ambiental: símbolo `bg-<id>` de lienzo 200x355 que ocupa toda la escena.
+#[derive(Deserialize, Clone, Debug)]
+pub struct BackdropDef {
+    pub label: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
 /// Parámetros de una pose: el compilador solo los aplica (inclinación en grados hacia el centro,
 /// desplazamiento vertical en fracción del tamaño, escala x/y, sombra, brazos y corrimiento de la cara).
 #[derive(Deserialize, Clone, Debug)]
@@ -108,6 +116,8 @@ struct RawCatalog {
     pose_defs: BTreeMap<String, PoseDef>,
     #[serde(default)]
     outfits: BTreeMap<String, OutfitDef>,
+    #[serde(default)]
+    backdrops: BTreeMap<String, BackdropDef>,
     expressions: Vec<String>,
     props: BTreeMap<String, PropDef>,
     marks: BTreeMap<String, MarkDef>,
@@ -120,6 +130,7 @@ pub struct AssetCatalog {
     pub poses: Vec<String>,
     pub pose_defs: BTreeMap<String, PoseDef>,
     pub outfits: BTreeMap<String, OutfitDef>,
+    pub backdrops: BTreeMap<String, BackdropDef>,
     pub expressions: Vec<String>,
     pub props: BTreeMap<String, PropDef>,
     pub marks: BTreeMap<String, MarkDef>,
@@ -179,6 +190,7 @@ impl AssetCatalog {
             poses: raw.poses,
             pose_defs: raw.pose_defs,
             outfits: raw.outfits,
+            backdrops: raw.backdrops,
             expressions: raw.expressions,
             props: raw.props,
             marks: raw.marks,

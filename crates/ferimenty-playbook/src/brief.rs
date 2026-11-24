@@ -193,6 +193,7 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
             symbols: catalog.cast.keys().cloned().collect(),
             poses: catalog.poses.clone(),
             outfits: catalog.outfits.keys().cloned().collect(),
+            scenes: catalog.backdrops.keys().cloned().collect(),
             expressions: catalog.expressions.clone(),
             props: catalog.props.keys().cloned().collect(),
             marks: catalog.marks.keys().cloned().collect(),
@@ -335,11 +336,12 @@ pub fn render_director_input(brief: &SceneBrief) -> String {
     let l = &c.limits;
     let mut s = context_text(brief);
     s.push_str(&format!(
-        "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\natuendos: {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
+        "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\natuendos: {}\nfondos ambientales (lugar): {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
         c.symbols.join(", "),
         prop_list(brief),
         c.poses.join(", "),
         outfit_list(brief),
+        c.scenes.join(", "),
         c.expressions.join(", "),
         l.max_cast,
         l.max_props,
@@ -370,7 +372,7 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
         ));
     }
     s.push_str(&format!(
-        "personajes: {}\nposes: {}\natuendos: {}\nexpresiones: {}\nprops: {}\nmarcas: {}\nfondos: {}\nLÍMITES: hasta {} personajes, {} props y {} marcas; scale entre {} y {}; chip de hasta {} caracteres.\n",
+        "personajes: {}\nposes: {}\natuendos: {}\nexpresiones: {}\nprops: {}\nmarcas: {}\nfondos de color: {}\nfondos ambientales (bg.scene): {}\nLÍMITES: hasta {} personajes, {} props y {} marcas; scale entre {} y {}; chip de hasta {} caracteres.\n",
         c.symbols.join(", "),
         c.poses.join(", "),
         c.outfits.join(", "),
@@ -378,6 +380,7 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
         c.props.join(", "),
         c.marks.join(", "),
         c.backgrounds.join(", "),
+        c.scenes.join(", "),
         l.max_cast,
         l.max_props,
         l.max_marks,

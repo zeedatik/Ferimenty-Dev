@@ -283,6 +283,12 @@ pub struct VisualAction {
     pub must_show: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shot: Option<ShotSize>,
+    /// Lugar o ambiente («interior del cuerpo», «biblioteca») que se resuelve a un fondo (≤ 40).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// Momento clave que se congela en el fotograma (≤ 40).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moment: Option<String>,
     #[serde(default)]
     pub source: ActionSource,
     /// A qué elemento del catálogo se resolvió cada `must_show`. Lo calcula Rust; se ignora al leer.

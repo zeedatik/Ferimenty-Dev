@@ -7,7 +7,7 @@ import { mensajeError } from "../nucleo/errores.js";
 const TAMANOS = { small: "Pequeño", medium: "Mediano", large: "Grande" };
 const NOTA_MAX = 400;
 const IMAGEN_MAX = 600;
-const KIND = { outfit: "atuendo", pose: "pose", prop: "objeto", cast: "personaje" };
+const KIND = { outfit: "atuendo", pose: "pose", prop: "objeto", cast: "personaje", bg: "fondo" };
 
 const campo = (id, etiqueta, control, ayuda) =>
   h("div", { class: "field" }, h("label", { for: id }, etiqueta), control, ayuda ? h("p", { class: "field__help" }, ayuda) : null);

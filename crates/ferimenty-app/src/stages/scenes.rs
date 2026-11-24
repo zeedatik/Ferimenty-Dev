@@ -25,7 +25,7 @@ use ferimenty_playbook::brief::{
     render_director_input, resolve_slot_collisions,
 };
 use ferimenty_playbook::fidelity::{
-    action_prompt, catalog_gap, check_visual, finish_action, impose_visual_action,
+    action_prompt, catalog_gap, check_visual, finish_action, impose_camera, impose_visual_action,
 };
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
@@ -885,6 +885,14 @@ async fn author_two_stage(
         if let Some(token) = &brief.style.phase_background {
             v["bg"]["token"] = json!(token);
         }
+        // Cámara por la intención de la escena (plano) y variada respecto de la anterior; si el
+        // movimiento no pasa la validación (zona segura), se conserva el del autor.
+        let previous = previous_spec(p, w);
+        let mut with_camera = v.clone();
+        impose_camera(&mut with_camera, &direction, previous.as_ref());
+        if check_spec(&with_camera, style).is_ok() {
+            v = with_camera;
+        }
         match check_spec(&v, style) {
             Ok((spec, report)) => {
                 // El autofix puede reasignar slots inválidos y dejar dos elementos en uno.
@@ -900,7 +908,7 @@ async fn author_two_stage(
                 };
                 let template = AssetCatalog::embedded().template(spec.template);
                 let mut found = check_spec_against_direction(&brief, &direction, &spec);
-                let visual = check_visual(&brief, &direction, &spec, previous_spec(p, w).as_ref());
+                let visual = check_visual(&brief, &direction, &spec, previous.as_ref());
                 found.extend(visual.errors);
                 let notes: Vec<ValidationIssue> =
                     imposed.into_iter().chain(visual.warnings).collect();
@@ -1384,25 +1392,25 @@ mod tests {
 
     #[test]
     fn autofix_that_drops_an_unknown_prop_leaves_a_visible_catalog_gap() {
-        // F0: el «libro» que el catálogo no tiene ya no desaparece en silencio.
+        // F0: la «pizarra» que el catálogo no tiene ya no desaparece en silencio.
         let style = StyleConfig::default();
         let mut v = json!({
             "schema_version":1,"scene_id":"s01","beat_id":"b01","est_duration":3.0,"duration":null,"aspect":"9:16",
             "template":"solo-reaction","style_ref":"simple-eficaz","phase":"gancho","bg":{"token":"blanco","vignette":0},
             "title":{"text":"EL SABIO ABRE UN LIBRO","accent_word":null},"chip":null,
             "cast":[{"id":"sabio","pose":"front","expression":"happy","slot":"center","scale":1.0}],
-            "props":[{"id":"libro","slot":"above-right"}],"marks":[],"hero":"cast.0","framing":null,
+            "props":[{"id":"pizarra","slot":"above-right"}],"marks":[],"hero":"cast.0","framing":null,
             "camera":{"move":"none","amount":1,"anchor":"center"},"transition_in":{"kind":"cut"},"fragment":null,"seed":1
         });
         v["aspect"] = json!(style.aspecto);
         let (spec, report) = check_spec(&v, &style).expect("el autofix lo repara");
         assert!(spec.props.is_empty());
-        assert!(report.auto_fixes.iter().any(|f| f.contains("libro")));
+        assert!(report.auto_fixes.iter().any(|f| f.contains("pizarra")));
         let gap = report
             .warnings
             .iter()
             .find(|w| w.code == "catalog_gap")
             .expect("hueco visible");
-        assert!(gap.message.contains("libro"), "{}", gap.message);
+        assert!(gap.message.contains("pizarra"), "{}", gap.message);
     }
 }
