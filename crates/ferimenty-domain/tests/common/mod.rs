@@ -19,6 +19,7 @@ pub fn beat(id: &str, text: &str) -> Beat {
         audio: None,
         escena: None,
         visual_split: None,
+        voz: None,
     }
 }
 
@@ -49,6 +50,7 @@ pub fn with_scene(mut b: Beat, hash: &str) -> Beat {
             sha256: "11".repeat(32),
             input_hash: hash.into(),
         }),
+        historial: Vec::new(),
     });
     b
 }

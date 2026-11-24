@@ -84,6 +84,9 @@ impl FakeLlm {
                 "aprobado": true
             })
             .to_string(),
+            LlmRole::Segmenter if req.user.starts_with("REESCRITURA DE UN MOMENTO CLAVE") => {
+                rewrite_json(&req.user)
+            }
             LlmRole::Segmenter => segmenter_json(&req.user),
             LlmRole::SceneAuthor | LlmRole::SceneFixer => scene_json(&req.user),
             LlmRole::SceneDirector => direction_json(&req.user),
@@ -248,6 +251,16 @@ fn segmenter_json(user: &str) -> String {
         "nodos": nodos
     })
     .to_string()
+}
+
+/// Reescritura simulada de la narración de un beat: antepone un giro al texto actual.
+fn rewrite_json(user: &str) -> String {
+    let current = user
+        .lines()
+        .find_map(|l| l.strip_prefix("narración actual: "))
+        .and_then(|raw| serde_json::from_str::<String>(raw).ok())
+        .unwrap_or_default();
+    json!({"texto_narracion": format!("Dicho de otro modo, {current}")}).to_string()
 }
 
 fn scene_json(user: &str) -> String {

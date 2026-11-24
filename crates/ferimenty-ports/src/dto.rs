@@ -1,8 +1,10 @@
 //! DTOs de los puertos entrantes (peticiones y respuestas de los casos de uso).
 
+use chrono::{DateTime, Utc};
 use ferimenty_domain::{
-    Aspect, BeatId, BeatType, Emotion, FrameSize, Phase, PngArtifact, ProjectSettings,
-    SceneAuthoring, SceneBrief, SceneDirection, SceneStatus, ValidationIssue, ValidationReport,
+    Aspect, Beat, BeatId, BeatType, Emotion, FrameSize, JobId, Phase, PngArtifact, ProjectSettings,
+    SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin, SceneSpec, SceneStatus,
+    ValidationIssue, ValidationReport,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -120,6 +122,8 @@ pub enum RegenMode {
     Llm,
     Template,
     ApplySpec(serde_json::Value),
+    /// Contrato v9: omite al director y entrega al autor esta dirección (editada por el usuario).
+    ApplyDirection(SceneDirection),
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -174,4 +178,99 @@ pub struct ExportVideos {
     pub formatos: Vec<ExportFormat>,
     #[serde(default)]
     pub incluir_subtitulos: Option<bool>,
+}
+
+// ---------------------------------------------------------------- contrato v9: edición por escena
+
+/// Una revisión archivada de la imagen de una escena (lista corta para la interfaz y MCP).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct SceneRevisionInfo {
+    pub n: u32,
+    pub motivo: String,
+    pub archivada_en: DateTime<Utc>,
+    pub spec_hash: String,
+    pub origen: SceneOrigin,
+    pub titulo: String,
+    pub png: Option<PngArtifact>,
+}
+
+/// Lo que generó la imagen de una escena y sus versiones anteriores (contrato v9).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct ScenePromptView {
+    pub scene_authoring: SceneAuthoring,
+    pub brief: SceneBrief,
+    /// Dirección vigente (etapa 1), la que el autor recibió.
+    pub direction: Option<SceneDirection>,
+    pub direction_stale: bool,
+    pub spec: Option<SceneSpec>,
+    /// Texto exacto que recibe el director (solo lectura).
+    pub director_prompt: String,
+    /// Texto exacto que recibe el autor con la dirección vigente, si la hay (solo lectura).
+    pub author_prompt: Option<String>,
+    pub png: Option<PngArtifact>,
+    /// Avisos de la última validación (no bloquean la edición).
+    pub warnings: Vec<ValidationIssue>,
+    /// Revisiones anteriores, de la más reciente a la más antigua.
+    pub revisions: Vec<SceneRevisionInfo>,
+}
+
+/// Resultado de comprobar un borrador de dirección sin guardarlo.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct DirectionCheck {
+    /// Dirección normalizada (título en mayúsculas, props resueltos, `brief_hash` vigente).
+    pub direction: SceneDirection,
+    /// Hallazgos del validador. SIEMPRE avisos: no impiden regenerar.
+    pub warnings: Vec<ValidationIssue>,
+    pub author_prompt: String,
+}
+
+/// Qué rehacer de una escena (acción «rehacer completa»). Orden fijo: narración, dirección e
+/// imagen, voz.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RedoScene {
+    /// Reescribe la narración del beat con el LLM (opt-in).
+    #[serde(default)]
+    pub narracion: bool,
+    #[serde(default = "yes")]
+    pub imagen: bool,
+    #[serde(default = "yes")]
+    pub voz: bool,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+impl Default for RedoScene {
+    fn default() -> Self {
+        Self {
+            narracion: false,
+            imagen: true,
+            voz: true,
+        }
+    }
+}
+
+/// Edición de la narración de una escena.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct NarrationEdit {
+    pub texto: String,
+    #[serde(default = "yes")]
+    pub regenerar_voz: bool,
+    /// Solo si el usuario lo pide: la dirección y la imagen se rehacen con la narración nueva.
+    #[serde(default)]
+    pub regenerar_imagen: bool,
+}
+
+/// Resultado de una edición de escena: lo guardado, el trabajo lanzado (si lo hay) y avisos.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct SceneEditOutcome {
+    pub beat: Beat,
+    pub job_id: Option<JobId>,
+    /// Avisos que no impidieron la edición (validadores, crítico).
+    pub warnings: Vec<ValidationIssue>,
+    /// Qué artefactos de esta escena quedaron obsoletos por la edición (`audio`, `png`).
+    pub obsoletos: Vec<String>,
+    /// El MP4 vigente ya no refleja las escenas: hay que reensamblar.
+    pub reensamblar: bool,
 }

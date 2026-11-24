@@ -29,6 +29,20 @@ impl Mock {
     fn check(&self) -> Result<(), FerimentyError> {
         self.fail.lock().unwrap().clone().map_or(Ok(()), Err)
     }
+    fn outcome(
+        &self,
+        id: &ProjectId,
+        job: Option<&str>,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        self.project(id)?;
+        Ok(SceneEditOutcome {
+            beat: beat(),
+            job_id: job.map(JobId::new),
+            warnings: vec![],
+            obsoletos: vec!["audio".into()],
+            reensamblar: true,
+        })
+    }
     fn project(&self, id: &ProjectId) -> Result<Project, FerimentyError> {
         self.check()?;
         if id.as_str() == "missing" {
@@ -197,6 +211,80 @@ impl SceneEditService for Mock {
     ) -> Result<SceneBriefView, FerimentyError> {
         self.project(id)?;
         Err(FerimentyError::NotFound(format!("brief de {b}")))
+    }
+    async fn scene_prompt(
+        &self,
+        id: &ProjectId,
+        b: &BeatId,
+    ) -> Result<ScenePromptView, FerimentyError> {
+        self.project(id)?;
+        Err(FerimentyError::NotFound(format!("prompt de {b}")))
+    }
+    async fn check_direction(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        direction: SceneDirection,
+    ) -> Result<DirectionCheck, FerimentyError> {
+        self.project(id)?;
+        Ok(DirectionCheck {
+            direction,
+            warnings: vec![],
+            author_prompt: "p".into(),
+        })
+    }
+    async fn regenerate_image_with_direction(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        _: SceneDirection,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        self.outcome(id, Some("j4"))
+    }
+    async fn redo_scene(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        what: RedoScene,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        if !(what.narracion || what.imagen || what.voz) {
+            return Err(FerimentyError::Validation(report(false)));
+        }
+        self.outcome(id, Some("j5"))
+    }
+    async fn edit_narration(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        edit: NarrationEdit,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        self.outcome(
+            id,
+            (edit.regenerar_voz || edit.regenerar_imagen).then_some("j6"),
+        )
+    }
+    async fn set_scene_voice(
+        &self,
+        id: &ProjectId,
+        _: &BeatId,
+        voice_id: Option<String>,
+        regenerate: bool,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        if voice_id.as_deref() == Some("nope") {
+            return Err(FerimentyError::Validation(report(false)));
+        }
+        self.outcome(id, regenerate.then_some("j7"))
+    }
+    async fn revert_scene_image(
+        &self,
+        id: &ProjectId,
+        b: &BeatId,
+        revision: u32,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        if revision == 99 {
+            return Err(FerimentyError::NotFound(format!("revisión de {b}")));
+        }
+        self.outcome(id, None)
     }
     async fn submit_scene_spec(
         &self,
@@ -634,6 +722,86 @@ async fn every_route_answers_with_its_status() {
             "/api/proyectos/p1/escenas/b01/validar",
             Some(json!({"nivel":"?"})),
             422,
+        ),
+        (
+            Method::GET,
+            "/api/proyectos/p1/escenas/b01/prompt",
+            None,
+            404,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/prompt/validar",
+            Some(json!({"direction":{"action":"a","focal_point":"f","composition":"c"}})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/prompt/validar",
+            Some(json!({"direction":{"action":"a"}})),
+            422,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/prompt",
+            Some(
+                json!({"direction":{"action":"a","focal_point":"f","composition":"c","user_note":"n"}}),
+            ),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/rehacer",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/rehacer",
+            Some(json!({"narracion":false,"imagen":false,"voz":false})),
+            422,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/narracion",
+            Some(json!({"texto":"hola","regenerar_voz":false})),
+            200,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/narracion",
+            Some(json!({"texto":"hola"})),
+            202,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/voz",
+            Some(json!({"voice_id":"default"})),
+            202,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/voz",
+            Some(json!({"voice_id":null,"regenerar":false})),
+            200,
+        ),
+        (
+            Method::PUT,
+            "/api/proyectos/p1/escenas/b01/voz",
+            Some(json!({"voice_id":"nope"})),
+            422,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/imagen/revertir",
+            Some(json!({"revision":1})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/imagen/revertir",
+            Some(json!({"revision":99})),
+            404,
         ),
         (
             Method::POST,

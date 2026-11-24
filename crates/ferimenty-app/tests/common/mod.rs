@@ -275,6 +275,7 @@ pub fn label(k: &EventKind) -> String {
         EventKind::SceneReady { beat_id, .. } => format!("scene_ready:{beat_id}"),
         EventKind::SceneFallback { beat_id, .. } => format!("scene_fallback:{beat_id}"),
         EventKind::SceneStale { beat_id } => format!("scene_stale:{beat_id}"),
+        EventKind::SceneEdited { beat_id, action } => format!("scene_edited:{beat_id}:{action}"),
         EventKind::ScriptVersion { version, .. } => format!("script_version:{version}"),
         EventKind::StageCompleted { stage } => format!("completed:{stage:?}"),
         EventKind::StageFailed { stage, code, .. } => format!("failed:{stage:?}:{code}"),

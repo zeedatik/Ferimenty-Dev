@@ -2,6 +2,7 @@
 //! recurso pesado que necesita, guarda lo hecho beat a beat y solo avanza el estado al terminar.
 
 pub(crate) mod assemble;
+pub(crate) mod narration;
 pub(crate) mod scenes;
 pub(crate) mod script;
 pub(crate) mod segment;
@@ -10,9 +11,10 @@ pub(crate) mod voice;
 use crate::core::{Ctx, Inner, Outcome, Plan};
 use ferimenty_domain::logic::state;
 use ferimenty_domain::{
-    EventKind, FerimentyError, JobId, JobStatus, PipelineState, Project, Stage, ValidationIssue,
-    ValidationReport,
+    BeatId, EventKind, FerimentyError, JobId, JobStatus, PipelineState, Project, Stage,
+    ValidationIssue, ValidationReport,
 };
+use ferimenty_ports::RegenMode;
 use serde_json::{Value, json};
 
 pub(crate) fn issue(
@@ -70,7 +72,7 @@ pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, Ferimenty
                 stage: Stage::Scenes,
             })
             .await;
-            let out = scenes::run(ctx, &mut p, Some((beat, mode))).await?;
+            let out = scenes::run(ctx, &mut p, Some((beat, mode)), None).await?;
             if !out.canceled {
                 ctx.emit(EventKind::StageCompleted {
                     stage: Stage::Scenes,
@@ -79,6 +81,13 @@ pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, Ferimenty
             }
             Ok(out)
         }
+        Plan::Redo {
+            beat,
+            rewrite_narration,
+            image,
+            voice,
+            reason,
+        } => redo(ctx, &mut p, beat, rewrite_narration, image, voice, reason).await,
         Plan::Memory { version } => {
             ctx.set_stage(Stage::Script);
             let out = crate::memory::run_refresh(ctx, &mut p, version).await?;
@@ -102,6 +111,72 @@ pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, Ferimenty
     }
 }
 
+/// Rehace partes de una sola escena (contrato v9): narración (LLM), dirección e imagen, y voz. Las
+/// demás escenas no se tocan: cada paso trabaja sobre el beat indicado y guarda al terminar.
+async fn redo(
+    ctx: &Ctx,
+    p: &mut Project,
+    beat: BeatId,
+    rewrite_narration: bool,
+    image: Option<RegenMode>,
+    voice: bool,
+    reason: &'static str,
+) -> Result<Outcome, FerimentyError> {
+    let mut result = json!({"beat_id": beat, "steps": []});
+    let mut done = |step: &str, r: Value| {
+        result["steps"]
+            .as_array_mut()
+            .expect("arreglo")
+            .push(json!(step));
+        result[step] = r;
+    };
+    if rewrite_narration {
+        ctx.set_stage(Stage::Scenes);
+        ctx.emit(EventKind::StageStarted {
+            stage: Stage::Scenes,
+        })
+        .await;
+        let out = narration::rewrite(ctx, p, &beat).await?;
+        if out.canceled {
+            return Ok(out);
+        }
+        done("narration", out.result);
+    }
+    if let Some(mode) = image {
+        ctx.set_stage(Stage::Scenes);
+        ctx.emit(EventKind::StageStarted {
+            stage: Stage::Scenes,
+        })
+        .await;
+        let out = scenes::run(ctx, p, Some((beat.clone(), mode)), Some(reason)).await?;
+        if out.canceled {
+            return Ok(out);
+        }
+        ctx.emit(EventKind::StageCompleted {
+            stage: Stage::Scenes,
+        })
+        .await;
+        done("image", out.result);
+    }
+    if voice {
+        ctx.set_stage(Stage::Voice);
+        ctx.emit(EventKind::StageStarted {
+            stage: Stage::Voice,
+        })
+        .await;
+        let out = voice::run(ctx, p, Some(beat.clone())).await?;
+        if out.canceled {
+            return Ok(out);
+        }
+        ctx.emit(EventKind::StageCompleted {
+            stage: Stage::Voice,
+        })
+        .await;
+        done("voice", out.result);
+    }
+    Ok(Outcome::done(result))
+}
+
 async fn exec_stage(ctx: &Ctx, p: &mut Project, stage: Stage) -> Result<Outcome, FerimentyError> {
     state::ensure_can_run(p, stage)?;
     ctx.set_stage(stage);
@@ -110,7 +185,7 @@ async fn exec_stage(ctx: &Ctx, p: &mut Project, stage: Stage) -> Result<Outcome,
         Stage::Script => script::run(ctx, p).await?,
         Stage::Segment => segment::run(ctx, p).await?,
         Stage::Voice => voice::run(ctx, p, None).await?,
-        Stage::Scenes => scenes::run(ctx, p, None).await?,
+        Stage::Scenes => scenes::run(ctx, p, None, None).await?,
         Stage::Assemble => assemble::run(ctx, p).await?,
     };
     if !out.canceled {

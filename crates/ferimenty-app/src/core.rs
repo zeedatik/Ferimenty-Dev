@@ -112,6 +112,15 @@ pub(crate) enum Plan {
     Memory {
         version: Option<u32>,
     },
+    /// Rehace partes de UNA escena en orden fijo: narración (LLM), imagen y voz (contrato v9).
+    Redo {
+        beat: BeatId,
+        rewrite_narration: bool,
+        image: Option<RegenMode>,
+        voice: bool,
+        /// Motivo con el que se archiva la imagen anterior.
+        reason: &'static str,
+    },
 }
 
 /// Resultado de una etapa.
@@ -329,7 +338,7 @@ impl Inner {
                 }
                 Ok(Stage::Script)
             }
-            Plan::Scene { beat, .. } | Plan::Voice { beat } => {
+            Plan::Scene { beat, .. } | Plan::Voice { beat } | Plan::Redo { beat, .. } => {
                 if !p.beats.iter().any(|b| &b.id == beat) {
                     return Err(FerimentyError::NotFound(format!("beat {beat}")));
                 }
@@ -339,10 +348,14 @@ impl Inner {
                         to: PipelineState::Segmentado,
                     });
                 }
-                Ok(if matches!(plan, Plan::Voice { .. }) {
-                    Stage::Voice
-                } else {
-                    Stage::Scenes
+                Ok(match plan {
+                    Plan::Voice { .. }
+                    | Plan::Redo {
+                        rewrite_narration: false,
+                        image: None,
+                        ..
+                    } => Stage::Voice,
+                    _ => Stage::Scenes,
                 })
             }
         }

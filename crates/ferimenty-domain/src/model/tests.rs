@@ -59,6 +59,7 @@ fn sample_beat() -> Beat {
             }],
         }),
         visual_split: None,
+        voz: None,
         escena: Some(SceneState {
             direction: None,
             spec: sample_spec(),
@@ -74,6 +75,7 @@ fn sample_beat() -> Beat {
                 sha256: "01".repeat(32),
                 input_hash: "23".repeat(32),
             }),
+            historial: Vec::new(),
         }),
     }
 }
@@ -168,7 +170,7 @@ fn v6_direction_reads_and_round_trips_without_new_fields() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 8);
+    assert_eq!(CONTRACT_VERSION, 9);
 }
 
 #[test]
@@ -449,7 +451,11 @@ fn every_event_kind_roundtrips() {
             beat_id: b.clone(),
             reason: "r".into(),
         },
-        EventKind::SceneStale { beat_id: b },
+        EventKind::SceneStale { beat_id: b.clone() },
+        EventKind::SceneEdited {
+            beat_id: b,
+            action: "prompt".into(),
+        },
         EventKind::ScriptVersion {
             version: 2,
             score: Some(8.0),

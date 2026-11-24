@@ -13,9 +13,9 @@ use crate::tags;
 use ferimenty_domain::logic::hash::{scene_input_hash, scene_png_is_stale};
 use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
-    Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneAuthoring,
-    SceneBrief, SceneDirection, SceneOrigin, SceneSpec, SceneState, SceneStatus, ShotKind, Stage,
-    StyleConfig, ValidationIssue, ValidationReport,
+    Beat, BeatId, EventKind, FerimentyError, MAX_SCENE_REVISIONS, PipelineState, PngArtifact,
+    Project, SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin, SceneRevision, SceneSpec,
+    SceneState, SceneStatus, ShotKind, Stage, StyleConfig, ValidationIssue, ValidationReport,
 };
 use ferimenty_playbook::AssetCatalog;
 use ferimenty_playbook::brief::{
@@ -72,6 +72,12 @@ struct Work {
     direction_feedback: Vec<ValidationIssue>,
     direction_reruns: u32,
     spec_failures: u32,
+    /// Revisiones ya archivadas de la escena (contrato v9); se conservan al reemplazarla.
+    history: Vec<SceneRevision>,
+    /// La escena vigente antes de esta regeneración puntual, que pasa a `history` al guardar.
+    snapshot: Option<SceneRevision>,
+    /// La dirección la escribió el usuario: el autor la implementa tal cual y no se reescribe.
+    fixed_direction: bool,
 }
 
 impl Work {
@@ -93,7 +99,25 @@ impl Work {
             direction_feedback: Vec::new(),
             direction_reruns: 0,
             spec_failures: 0,
+            history: Vec::new(),
+            snapshot: None,
+            fixed_direction: false,
         }
+    }
+
+    /// Historial que se guarda con la escena: el previo más la versión que esta ejecución reemplaza.
+    fn history_for(&self, spec_hash: &str, png: Option<&PngArtifact>) -> Vec<SceneRevision> {
+        let mut history = self.history.clone();
+        if let Some(snap) = &self.snapshot {
+            let same_image = snap.spec_hash == spec_hash
+                && snap.png.as_ref().map(|x| &x.sha256) == png.map(|x| &x.sha256);
+            if !same_image {
+                history.push(snap.clone());
+            }
+        }
+        let extra = history.len().saturating_sub(MAX_SCENE_REVISIONS);
+        history.drain(..extra);
+        history
     }
 
     fn shot_kind(&self, beat: &Beat) -> ShotKind {
@@ -421,7 +445,7 @@ async fn author(
     tokens: &StyleTokens,
     w: &mut Work,
 ) -> Result<(), FerimentyError> {
-    if p.ajustes.scene_authoring == SceneAuthoring::TwoStage
+    if (p.ajustes.scene_authoring == SceneAuthoring::TwoStage || w.fixed_direction)
         && author_two_stage(ctx, p, tokens, w).await? == TwoStage::Done
     {
         return Ok(());
@@ -843,6 +867,7 @@ async fn author_two_stage(
         }
         w.spec_failures += 1;
         if w.spec_failures >= 2
+            && !w.fixed_direction
             && w.direction_reruns < 1
             && direction_is_origin(&w.issues)
             && w.attempts < inner.cfg.scene_max_attempts
@@ -885,14 +910,17 @@ fn scene_state(
         intentos: w.attempts,
         estado,
         informe,
+        historial: w.history_for(&spec_hash(spec), png.as_ref()),
         png,
     }
 }
 
+/// `reason`: motivo con el que se archiva la escena que reemplaza una regeneración puntual.
 pub(crate) async fn run(
     ctx: &Ctx,
     p: &mut Project,
     only: Option<(BeatId, RegenMode)>,
+    reason: Option<&str>,
 ) -> Result<Outcome, FerimentyError> {
     let inner = &ctx.inner;
     if p.beats.is_empty() {
@@ -918,6 +946,7 @@ pub(crate) async fn run(
                     .chain(second.map(|(split, _)| (true, split.scene_after.as_ref())));
                 for (after, scene) in slots {
                     let mut w = Work::new(i, after);
+                    w.history = scene.map(|s| s.historial.clone()).unwrap_or_default();
                     match scene {
                         Some(sc)
                             if sc.png.is_some()
@@ -953,9 +982,27 @@ pub(crate) async fn run(
                 .position(|b| &b.id == id)
                 .ok_or_else(|| FerimentyError::NotFound(format!("beat {id}")))?;
             let mut w = Work::new(i, false);
+            // La escena que se reemplaza se archiva (nunca se pierde); una escena aún sin spec no.
+            if let Some(prev) = p.beats[i].escena.as_ref() {
+                w.history = prev.historial.clone();
+                let n = prev.next_revision();
+                let motivo = reason.unwrap_or(match mode {
+                    RegenMode::Llm => "regenerada",
+                    RegenMode::Template => "plantilla",
+                    RegenMode::ApplySpec(_) => "spec_manual",
+                    RegenMode::ApplyDirection(_) => "prompt_editado",
+                });
+                w.snapshot = Some(prev.to_revision(n, motivo, inner.d.clock.now()));
+            }
             match mode {
                 RegenMode::Llm => {
                     w.need_llm = true;
+                    w.prior = prior_findings(w.scene_slot(&mut p.beats[i]).as_ref());
+                }
+                RegenMode::ApplyDirection(direction) => {
+                    w.need_llm = true;
+                    w.fixed_direction = true;
+                    w.direction = Some(direction.clone());
                     w.prior = prior_findings(w.scene_slot(&mut p.beats[i]).as_ref());
                 }
                 RegenMode::Template => do_fallback(inner, &mut w, &p.beats[i], &style),
@@ -1068,7 +1115,9 @@ async fn llm_loop(
         } else {
             "escribiendo"
         };
-        let what = if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
+        let what = if w.fixed_direction {
+            "la spec con la dirección editada"
+        } else if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
             "la dirección y la spec en dos etapas"
         } else {
             "la spec"
@@ -1131,7 +1180,21 @@ async fn capture_phase(
             .await;
         let spec = w.spec.clone().expect("hay spec que capturar");
         let compiled = compile_to_html_at(&spec, tokens, catalog, p.ajustes.estilo.size());
-        let rel = format!("png/{}.png", spec.scene_id);
+        let mut rel = format!("png/{}.png", spec.scene_id);
+        // Un PNG que la escena vigente o una revisión archivada ya referencia no se sobrescribe.
+        let in_use = |png: Option<&PngArtifact>| png.is_some_and(|x| x.ruta == rel);
+        let taken = in_use(
+            w.scene_slot(&mut p.beats[w.idx])
+                .as_ref()
+                .and_then(|s| s.png.as_ref()),
+        ) || w
+            .history
+            .iter()
+            .chain(&w.snapshot)
+            .any(|r| in_use(r.png.as_ref()));
+        if taken {
+            rel = format!("png/{}-{}.png", spec.scene_id, inner.d.ids.new_id());
+        }
         let out_png = match inner.path(&p.id, &rel).await {
             Ok(x) => x,
             Err(e) => {

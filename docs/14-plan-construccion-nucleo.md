@@ -514,6 +514,12 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/proyectos/{id}/nodos/reordenar` | `{orden:[ids]}` | permutación exacta, `400` si no |
 | `GET /api/proyectos/{id}/escenas`, `GET .../escenas/{nodo}` | resumen / `Beat` con `escena` | nuevo |
 | `GET /api/proyectos/{id}/escenas/{nodo}/brief` | `?shot=single|before|after` -> `SceneBriefView` (contexto determinista + dirección vigente) | solo lectura, contrato v7 |
+| `GET/PUT /api/proyectos/{id}/escenas/{nodo}/prompt` | `GET` -> `ScenePromptView` (brief, dirección, spec, prompts del director y del autor, avisos y revisiones); `PUT {direction}` -> `{lanzado:true, job_id, warnings, obsoletos, reensamblar, beat}` (202) | contrato v9: regenera SOLO la imagen con la dirección editada; la anterior queda en `historial` |
+| `POST /api/proyectos/{id}/escenas/{nodo}/prompt/validar` | `{direction}` -> `DirectionCheck {direction, warnings, author_prompt}` | no guarda; los hallazgos son avisos |
+| `POST /api/proyectos/{id}/escenas/{nodo}/rehacer` | `{narracion?:false, imagen?:true, voz?:true}` -> 202 `{lanzado, job_id, ...}` | rehace solo esa escena en orden narración, dirección e imagen, voz |
+| `PUT /api/proyectos/{id}/escenas/{nodo}/narracion` | `{texto, regenerar_voz?:true, regenerar_imagen?:false}` -> 200 (sin job) o 202 | invalida solo el audio; la imagen se conserva salvo que se pida |
+| `PUT /api/proyectos/{id}/escenas/{nodo}/voz` | `{voice_id:string\|null, regenerar?:true}` -> 200 o 202 | voz propia de la escena (catálogo de `/api/voces`); `null` vuelve a la del proyecto |
+| `POST /api/proyectos/{id}/escenas/{nodo}/imagen/revertir` | `{revision}` -> 200 `{lanzado:false, warnings, obsoletos, reensamblar, beat}` | restaura una versión anterior; la vigente se archiva |
 | `PUT /api/proyectos/{id}/escenas/{nodo}/spec` | `SceneSpec` (JSON) -> `SceneSubmitReport` | valida + autocorrige + captura si `?nivel=completo` |
 | `POST /api/proyectos/{id}/escenas/{nodo}/validar` | `{nivel:"esquema"|"completo"}` -> `ValidationReport` | |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-imagen` | `{modo?:"llm"|"plantilla"}` -> `{lanzado:true, job_id}` | nombre heredado |

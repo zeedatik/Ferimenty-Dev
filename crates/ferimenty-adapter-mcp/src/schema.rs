@@ -60,6 +60,35 @@ fn resolution() -> Value {
     )
 }
 
+/// Dirección de escena (contrato v7 + `user_note` del v9). Los textos largos no se rechazan aquí:
+/// el validador de Rust los devuelve como avisos para no bloquear la edición manual.
+fn direction() -> Value {
+    object(
+        &["action", "focal_point", "composition"],
+        &[
+            ("action", text(600)),
+            ("focal_point", text(600)),
+            ("composition", text(600)),
+            ("title", text(200)),
+            (
+                "cast",
+                json!({"type":"array","maxItems":6,"items":object(
+                    &["who","intent","size"],
+                    &[("who", text(80)), ("intent", text(300)),
+                      ("size", choice(&["small","medium","large"]))])}),
+            ),
+            (
+                "props",
+                json!({"type":"array","items":text(80),"maxItems":8}),
+            ),
+            ("emphasis", text(600)),
+            ("data_point", text(300)),
+            ("mood", text(600)),
+            ("user_note", text(400)),
+        ],
+    )
+}
+
 fn script() -> Value {
     sequence(
         object(
@@ -420,12 +449,89 @@ fn build() -> Catalog {
     );
     add(
         "get_scene_preview",
-        "Devuelve una vista previa PNG del artefacto capturado.",
+        "Devuelve una vista previa PNG del artefacto capturado. Con revision muestra una versión anterior de la imagen (get_scene_prompt las lista).",
         Read,
         true,
         true,
         &[],
-        &[("max_px", integer(1, 768))],
+        &[
+            ("max_px", integer(1, 768)),
+            ("revision", integer(1, 10_000)),
+        ],
+    );
+    add(
+        "get_scene_prompt",
+        "Lee lo que generó la imagen de una escena: dirección vigente, spec, el texto exacto que recibieron el director y el autor, avisos y las revisiones anteriores.",
+        Read,
+        true,
+        true,
+        &[],
+        &[],
+    );
+    add(
+        "edit_scene_prompt",
+        "Edita la dirección (prompt) de una escena y regenera SOLO su imagen con ella; la imagen anterior queda como revisión. Las demás escenas no cambian. Con dry_run solo normaliza y valida (los hallazgos son avisos). Reensambla después con assemble_video.",
+        Write,
+        true,
+        true,
+        &["direction"],
+        &[
+            ("direction", direction()),
+            ("dry_run", json!({"type":"boolean"})),
+        ],
+    );
+    add(
+        "edit_scene_narration",
+        "Cambia el texto narrado de una escena. Invalida solo su audio; la imagen se conserva salvo regenerate_image=true.",
+        Write,
+        true,
+        true,
+        &["text"],
+        &[
+            ("text", text(2000)),
+            ("regenerate_voice", json!({"type":"boolean","default":true})),
+            (
+                "regenerate_image",
+                json!({"type":"boolean","default":false}),
+            ),
+        ],
+    );
+    add(
+        "set_scene_voice",
+        "Fija la voz de una sola escena con una voz de list_voices (voice_id null devuelve la escena a la voz del proyecto) y regenera su audio.",
+        Write,
+        true,
+        true,
+        &["voice_id"],
+        &[
+            (
+                "voice_id",
+                json!({"type":["string","null"],"maxLength":160}),
+            ),
+            ("regenerate", json!({"type":"boolean","default":true})),
+        ],
+    );
+    add(
+        "redo_scene",
+        "Rehace una escena completa en orden: narración (opcional, con el LLM), dirección e imagen, y voz. Las demás escenas no se tocan.",
+        Write,
+        true,
+        true,
+        &[],
+        &[
+            ("narration", json!({"type":"boolean","default":false})),
+            ("image", json!({"type":"boolean","default":true})),
+            ("voice", json!({"type":"boolean","default":true})),
+        ],
+    );
+    add(
+        "revert_scene_image",
+        "Restaura una revisión anterior de la imagen de una escena (de get_scene_prompt). La imagen vigente queda archivada y se puede volver a ella.",
+        Write,
+        true,
+        true,
+        &["revision"],
+        &[("revision", integer(1, 10_000))],
     );
     add(
         "regenerate_scene",
@@ -504,7 +610,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 24] = [
+    const EXPECTED: [&str; 30] = [
         "approve_script",
         "assemble_video",
         "cancel_job",
@@ -512,27 +618,33 @@ mod tests {
         "create_project",
         "define_beats",
         "delete_project",
+        "edit_scene_narration",
+        "edit_scene_prompt",
         "export_project",
         "generate_voice",
         "get_job",
         "get_project_status",
         "get_scene_preview",
+        "get_scene_prompt",
         "list_projects",
         "list_scene_templates",
         "list_scenes",
         "list_voices",
         "read_script",
+        "redo_scene",
         "regenerate_scene",
         "reopen_from",
+        "revert_scene_image",
         "run_all",
         "run_stage",
+        "set_scene_voice",
         "submit_scene_spec",
         "validate_scene",
         "write_script",
     ];
 
     #[test]
-    fn closed_list_of_24_tools() {
+    fn closed_list_of_30_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());
@@ -583,5 +695,62 @@ mod tests {
                 .unwrap()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn scene_edit_tools_validate_their_arguments() {
+        let base = json!({"project_id":"p1","scene_id":"s02"});
+        let with = |extra: Value| {
+            let mut v = base.clone();
+            v.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            v
+        };
+        let ok = |name: &str, args: Value| check(name, &args).unwrap().is_ok();
+        let direction = json!({"action":"a","focal_point":"f","composition":"c","title":"T",
+            "cast":[{"who":"cuerpo","intent":"i","size":"large"}],"props":["alarma"],"user_note":"n"});
+        assert!(ok("get_scene_prompt", base.clone()));
+        assert!(ok(
+            "edit_scene_prompt",
+            with(json!({"direction": direction}))
+        ));
+        assert!(ok(
+            "edit_scene_prompt",
+            with(json!({"direction": direction, "dry_run": true}))
+        ));
+        // La dirección exige sus tres campos y rechaza claves ajenas (también `brief_hash`).
+        assert!(!ok(
+            "edit_scene_prompt",
+            with(json!({"direction": {"action":"a"}}))
+        ));
+        assert!(!ok(
+            "edit_scene_prompt",
+            with(
+                json!({"direction": {"action":"a","focal_point":"f","composition":"c","brief_hash":"x"}})
+            )
+        ));
+        assert!(!ok("edit_scene_prompt", base.clone()));
+        assert!(ok(
+            "edit_scene_narration",
+            with(json!({"text":"hola","regenerate_image":true}))
+        ));
+        assert!(!ok("edit_scene_narration", with(json!({"text":""}))));
+        assert!(ok("set_scene_voice", with(json!({"voice_id":"default"}))));
+        assert!(ok(
+            "set_scene_voice",
+            with(json!({"voice_id":null,"regenerate":false}))
+        ));
+        assert!(!ok("set_scene_voice", base.clone()));
+        assert!(ok("redo_scene", with(json!({"narration":true}))));
+        assert!(ok("redo_scene", base.clone()));
+        assert!(!ok("redo_scene", with(json!({"narration":"si"}))));
+        assert!(ok("revert_scene_image", with(json!({"revision":1}))));
+        assert!(!ok("revert_scene_image", with(json!({"revision":0}))));
+        assert!(ok("get_scene_preview", with(json!({"revision":2}))));
+        // Sin scene_id ninguna herramienta por escena es válida.
+        for name in ["get_scene_prompt", "redo_scene"] {
+            assert!(!ok(name, json!({"project_id":"p1"})), "{name}");
+        }
     }
 }

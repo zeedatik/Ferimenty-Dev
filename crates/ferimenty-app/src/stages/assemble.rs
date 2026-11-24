@@ -265,14 +265,12 @@ pub(crate) async fn export(
     let subtitles = request
         .incluir_subtitulos
         .unwrap_or(p.ajustes.incluir_subtitulos);
-    let work_rel = format!("work/exports/{}", ctx.job_id);
-    let work = ctx
-        .inner
-        .path(&ctx.pid, &format!("{work_rel}/staging"))
-        .await?;
-    let result = render_exports(ctx, p, request, &inputs, &work_rel, subtitles).await;
-    if let Some(directory) = work.parent() {
-        let _ = tokio::fs::remove_dir_all(directory).await;
+    let mut staged = Vec::new();
+    let result = render_exports(ctx, p, request, &inputs, subtitles, &mut staged).await;
+    // El MP4 de trabajo sobra una vez publicado el enlace; los clips de `.clips` se conservan para
+    // que la próxima exportación del mismo formato reutilice las escenas que no cambiaron.
+    for path in staged {
+        let _ = tokio::fs::remove_file(path).await;
     }
     result
 }
@@ -282,8 +280,8 @@ async fn render_exports(
     p: &Project,
     request: ExportVideos,
     inputs: &[rp::BeatInput],
-    work: &str,
     subtitles: bool,
+    staged: &mut Vec<PathBuf>,
 ) -> Result<Outcome, FerimentyError> {
     let count = request.formatos.len() as u32;
     let mut files = Vec::new();
@@ -291,6 +289,8 @@ async fn render_exports(
     for (index, format) in request.formatos.into_iter().enumerate() {
         let (width, height) = format.size();
         let name = format!("export_{width}x{height}_{}.mp4", ctx.job_id);
+        // Una carpeta por resolución: su caché de clips sobrevive entre exportaciones.
+        let work = format!("work/exports/{width}x{height}");
         let output = Output {
             format,
             parts: 1,
@@ -308,6 +308,7 @@ async fn render_exports(
             }
         }
         let result = render(ctx, beats, &output, (index as u32, count)).await?;
+        staged.extend(result.parts.iter().cloned());
         let [source] = result.parts.as_slice() else {
             return Err(FerimentyError::Internal(
                 "La exportación debe producir exactamente un MP4".into(),
@@ -319,6 +320,8 @@ async fn render_exports(
             "nombre": name,
             "aspecto": format.aspecto,
             "resolucion": { "ancho": width, "alto": height },
+            "clips_total": result.report["clips_total"],
+            "clips_reused": result.report["clips_reused"],
         }));
     }
     if ctx.cancelled() {

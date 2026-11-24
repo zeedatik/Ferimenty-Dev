@@ -236,4 +236,6 @@ assert.equal(mcp.video_bytes, render.bytes);
 console.log(`MCP ${mcp.protocol}: ${mcp.tool_count} herramientas. HTTP y MCP coinciden en guion, estado, nodos y tamaño del MP4.`);
 JS
 fi
+# Contrato v9: edición por escena (prompt, narración, voz, rehacer, revertir) y reensamblado parcial.
+node scripts/e2e-escenas.mjs "$base" "$id"
 node crates/ferimenty-adapter-http/tests/routes.mjs "$base" "$id"

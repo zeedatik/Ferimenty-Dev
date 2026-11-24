@@ -38,10 +38,11 @@ const metadata = {
 
 const expectedTools = [
   'approve_script', 'assemble_video', 'cancel_job', 'capture_scene_png', 'create_project',
-  'define_beats', 'delete_project', 'export_project', 'generate_voice', 'get_job',
-  'get_project_status', 'get_scene_preview', 'list_projects', 'list_scene_templates',
-  'list_scenes', 'list_voices', 'read_script', 'regenerate_scene', 'reopen_from', 'run_all',
-  'run_stage', 'submit_scene_spec', 'validate_scene', 'write_script',
+  'define_beats', 'delete_project', 'edit_scene_narration', 'edit_scene_prompt', 'export_project',
+  'generate_voice', 'get_job', 'get_project_status', 'get_scene_preview', 'get_scene_prompt',
+  'list_projects', 'list_scene_templates', 'list_scenes', 'list_voices', 'read_script',
+  'redo_scene', 'regenerate_scene', 'reopen_from', 'revert_scene_image', 'run_all', 'run_stage',
+  'set_scene_voice', 'submit_scene_spec', 'validate_scene', 'write_script',
 ];
 
 async function stdio() {
@@ -404,6 +405,45 @@ async function ollamaPipeline(tools) {
   return { ollama_client_model: model, job_id, ...await completedProject(project_id, job) };
 }
 
+// Contrato v9: editar el prompt, la narración y la voz de UNA escena, rehacerla y volver atrás.
+async function sceneEdits(project_id) {
+  const before = await listScenes(project_id);
+  const scene_id = 's03';
+  const prompt = await call('get_scene_prompt', { project_id, scene_id });
+  assert(prompt.director_prompt.includes('CATÁLOGO') && prompt.png_sha256 && prompt.revisions.length === 0);
+  const direction = { action: 'Se ve el giro', focal_point: 'La figura principal', composition: 'Centrada',
+    title: 'Título editado por MCP', user_note: 'Que mire a la derecha' };
+  const dry = await call('edit_scene_prompt', { project_id, scene_id, direction, dry_run: true });
+  assert(dry.author_prompt.includes('INDICACIÓN DEL USUARIO') && dry.direction.title === 'TÍTULO EDITADO POR MCP');
+  await wait((await call('edit_scene_prompt', { project_id, scene_id, direction })).job_id);
+  const after = await listScenes(project_id);
+  for (const [i, scene] of after.entries()) {
+    const same = scene.png_hash === before[i].png_hash && scene.spec_hash === before[i].spec_hash;
+    assert.equal(same, scene.scene_id !== scene_id, `${scene.scene_id}: solo ${scene_id} debía cambiar`);
+  }
+  const edited = await call('get_scene_prompt', { project_id, scene_id });
+  assert.equal(edited.revisions.length, 1);
+  assert.equal(edited.direction.user_note, 'Que mire a la derecha');
+  const old = await tool('get_scene_preview', { project_id, scene_id, max_px: 64, revision: edited.revisions[0].revision });
+  assert(old.content.some((item) => item.type === 'image'));
+  const narration = await call('edit_scene_narration', {
+    project_id, scene_id, text: 'La brújula giró despacio y mostró un camino nuevo.', regenerate_voice: false });
+  assert(narration.stale.includes('audio') && narration.job_id === null && narration.reassemble_needed);
+  const voices = await call('list_voices');
+  const voice_id = (voices.voices ?? voices).at(-1).voice_id;
+  await wait((await call('set_scene_voice', { project_id, scene_id, voice_id })).job_id);
+  const redo = await call('redo_scene', { project_id, scene_id, voice: false });
+  await wait(redo.job_id);
+  assert.equal((await call('get_scene_prompt', { project_id, scene_id })).revisions.length, 2);
+  const reverted = await call('revert_scene_image', { project_id, scene_id, revision: 1 });
+  assert.equal(reverted.status, 'done');
+  const refused = await tool('revert_scene_image', { project_id, scene_id, revision: 99 }, true);
+  assert.equal(refused.structuredContent.errors[0].code, 'NOT_FOUND');
+  const reassembled = await wait((await call('assemble_video', { project_id })).job_id);
+  const { clips_total, clips_reused } = reassembled.report;
+  assert(clips_reused >= clips_total - 3 && clips_reused > 0, `reutiliza clips: ${clips_reused}/${clips_total}`);
+}
+
 async function remaining(project_id) {
   const voices = await call('list_voices');
   assert((voices.voices ?? voices).length > 0);
@@ -415,6 +455,7 @@ async function remaining(project_id) {
   assert(captured.ok && captured.sha256);
   const regen = await call('regenerate_scene', { project_id, scene_id: 's02', mode: 'template' });
   await wait(regen.job_id);
+  await sceneEdits(project_id);
   const stage = await call('run_stage', { project_id, stage: 'assemble' });
   assert(stage.job_id);
   await wait(stage.job_id);
