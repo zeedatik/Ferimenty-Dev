@@ -31,6 +31,24 @@ const INTERNAL: &[(&str, &[&str])] = &[
         "ferimenty-cloud-adapter-http",
         &["cloud-core", "cloud-testkit", "licensing"],
     ),
+    (
+        "ferimenty-cloud-adapter-stripe",
+        &["cloud-core", "cloud-testkit"],
+    ),
+    (
+        "ferimenty-cloud-adapter-mongo",
+        &["cloud-core", "cloud-testkit"],
+    ),
+    (
+        "ferimenty-cloud",
+        &[
+            "cloud-core",
+            "cloud-adapter-http",
+            "cloud-adapter-mongo",
+            "cloud-adapter-stripe",
+            "licensing",
+        ],
+    ),
     ("ferimenty-adapter-sqlite", &["domain", "ports"]),
     ("ferimenty-adapter-fs", &["domain", "ports"]),
     ("ferimenty-adapter-llm-ollama", &["domain", "ports"]),
@@ -154,6 +172,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "argon2",
             "subtle",
             "tokio",
+            "tracing",
         ],
     ),
     (
@@ -176,6 +195,35 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "tokio",
             "ed25519-dalek",
             "sha2",
+        ],
+    ),
+    (
+        "ferimenty-cloud-adapter-stripe",
+        &[
+            "reqwest",
+            "serde",
+            "serde_json",
+            "async-trait",
+            "tokio",
+            "thiserror",
+        ],
+    ),
+    (
+        "ferimenty-cloud-adapter-mongo",
+        &["mongodb", "serde_json", "async-trait", "futures", "tokio"],
+    ),
+    (
+        "ferimenty-cloud",
+        &[
+            "axum",
+            "tokio",
+            "tracing",
+            "tracing-subscriber",
+            "ed25519-dalek",
+            "hex",
+            "getrandom",
+            "async-trait",
+            "serde_json",
         ],
     ),
     (

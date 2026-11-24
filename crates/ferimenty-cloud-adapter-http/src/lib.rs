@@ -1,6 +1,7 @@
 //! Router Cloud de fase A. Se compone con un almacén y puertos explícitos.
 
 mod app;
+mod billing;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State};
@@ -15,6 +16,7 @@ use ferimenty_cloud_core::dto::{
 };
 use ferimenty_cloud_core::error::Code;
 use ferimenty_cloud_core::ratelimit::NetId;
+use ferimenty_cloud_core::subscriptions::WebhookVerifier;
 use ferimenty_cloud_core::waitlist::CaptchaVerifier;
 use ferimenty_cloud_core::{ApiError, Cloud};
 use serde::Deserialize;
@@ -26,12 +28,27 @@ use std::sync::Arc;
 struct Http {
     cloud: Cloud,
     captcha: Arc<dyn CaptchaVerifier>,
+    /// Verificador del webhook de Stripe; sin él la ruta no atiende.
+    stripe: Option<Arc<dyn WebhookVerifier>>,
 }
 
 /// Componer con `into_make_service_with_connect_info::<SocketAddr>()` en el listener.
 /// Solo se confía en la dirección del par; los encabezados de proxy requieren una integración propia.
 pub fn router(cloud: Cloud, captcha: Arc<dyn CaptchaVerifier>) -> Router {
-    let http = Http { cloud, captcha };
+    router_with_billing(cloud, captcha, None)
+}
+
+/// Igual que [`router`], con el verificador del webhook de Stripe (cobro).
+pub fn router_with_billing(
+    cloud: Cloud,
+    captcha: Arc<dyn CaptchaVerifier>,
+    stripe: Option<Arc<dyn WebhookVerifier>>,
+) -> Router {
+    let http = Http {
+        cloud,
+        captcha,
+        stripe,
+    };
     Router::new()
         .route("/v1/legal/documentos/vigentes", get(legal_current))
         .route("/v1/web/registro", post(register))
@@ -56,6 +73,7 @@ pub fn router(cloud: Cloud, captcha: Arc<dyn CaptchaVerifier>) -> Router {
         .route("/v1/registro-anticipado/confirmar", post(wait_confirm))
         .route("/v1/registro-anticipado/baja", post(wait_leave))
         .merge(app::routes(&http))
+        .merge(billing::routes())
         .layer(DefaultBodyLimit::max(64 * 1024))
         .with_state(http)
 }

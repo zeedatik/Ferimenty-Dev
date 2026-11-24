@@ -582,7 +582,7 @@ fn gen_licenses() -> Value {
             forge(
                 MAGIC_LICENSE,
                 SVC,
-                serde_json::to_string_pretty(&lic_value(&free_license(SVC, T0)))
+                serde_json::to_string_pretty(&sorted(&lic_value(&free_license(SVC, T0))))
                     .unwrap()
                     .as_bytes(),
                 &sk,
@@ -661,11 +661,11 @@ fn gen_licenses() -> Value {
             forge(
                 MAGIC_LICENSE,
                 SVC,
-                serde_json::to_string(&{
+                serde_json::to_string(&sorted(&{
                     let mut v = lic_value(&free_license(SVC, T0));
                     v["iat"] = json!(1.5);
                     v
-                })
+                }))
                 .unwrap()
                 .as_bytes(),
                 &sk,
@@ -1572,11 +1572,31 @@ fn generate() -> BTreeMap<&'static str, Value> {
     ])
 }
 
+/// Copia con las claves de todos los objetos ordenadas. Los archivos de vectores se generan así
+/// para no depender de la característica `preserve_order` de `serde_json`, que otros crates del
+/// workspace (p. ej. `bson`, vía `mongodb`) activan por unificación de características.
+fn sorted(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let mut entries: Vec<_> = m.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            Value::Object(
+                entries
+                    .into_iter()
+                    .map(|(k, x)| (k.clone(), sorted(x)))
+                    .collect(),
+            )
+        }
+        Value::Array(a) => Value::Array(a.iter().map(sorted).collect()),
+        other => other.clone(),
+    }
+}
+
 #[test]
 fn vectors_are_up_to_date() {
     let update = std::env::var("FERIMENTY_UPDATE_VECTORS").is_ok();
     for (name, v) in generate() {
-        let text = format!("{}\n", serde_json::to_string_pretty(&v).unwrap());
+        let text = format!("{}\n", serde_json::to_string_pretty(&sorted(&v)).unwrap());
         let path = dir().join(name);
         if update {
             std::fs::write(&path, &text).unwrap();

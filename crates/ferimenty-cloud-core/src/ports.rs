@@ -167,6 +167,18 @@ pub trait PaymentProvider: Send + Sync {
         &self,
         sub_ref: &str,
     ) -> Result<Option<ProviderSubscription>, PaymentError>;
+    /// URL de una sesión del portal de cliente del proveedor (`customer_ref` del proveedor).
+    async fn create_portal(&self, _customer_ref: &str) -> Result<String, PaymentError> {
+        Err(PaymentError(
+            "portal no disponible en este proveedor".into(),
+        ))
+    }
+    /// Pide la cancelación al final del periodo; el estado resultante llega por webhook.
+    async fn cancel_at_period_end(&self, _sub_ref: &str) -> Result<(), PaymentError> {
+        Err(PaymentError(
+            "cancelación no disponible en este proveedor".into(),
+        ))
+    }
 }
 
 // ---------------------------------------------------------------- hash de contrasenas
