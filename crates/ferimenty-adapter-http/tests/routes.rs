@@ -319,7 +319,22 @@ impl CatalogService for Mock {
         vec![]
     }
     async fn voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
-        Ok(vec![])
+        Ok(vec![VoiceInfo {
+            id: "Paulina".into(),
+            nombre: "Paulina".into(),
+            idioma: "es-MX".into(),
+            tipo: "builtin".into(),
+        }])
+    }
+    async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError> {
+        if id == "Paulina" {
+            Ok(b"RIFF\x24\0\0\0WAVEfmt ".to_vec())
+        } else {
+            Err(FerimentyError::NotFound(format!("voz {id}")))
+        }
+    }
+    fn voice_cloning_available(&self) -> bool {
+        false
     }
     async fn health(&self) -> HealthReport {
         HealthReport {
