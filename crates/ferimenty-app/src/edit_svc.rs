@@ -22,6 +22,7 @@ use ferimenty_playbook::AssetCatalog;
 use ferimenty_playbook::brief::{
     BriefInput, compose, normalize_user_direction, render_author_input, render_director_input,
 };
+use ferimenty_playbook::fidelity::image_prompt;
 use ferimenty_ports::{
     BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, CatalogService,
     DirectionCheck, NarrationEdit, RedoScene, RegenMode, SceneBriefView, SceneEditOutcome,
@@ -190,6 +191,27 @@ impl App {
         });
         let (mut d, warnings) = normalize_user_direction(&brief, direction);
         let mut warnings = warnings;
+        // Una acción visual distinta de la guardada es del usuario: una regeneración no la reescribe.
+        let stored = beat
+            .escena
+            .as_ref()
+            .and_then(|s| s.direction.as_ref())
+            .and_then(|d| d.visual_action.as_ref());
+        if let Some(va) = d.visual_action.as_mut() {
+            let same = stored.is_some_and(|s| {
+                (&s.subject, &s.verb, &s.metaphor, &s.must_show)
+                    == (&va.subject, &va.verb, &va.metaphor, &va.must_show)
+            });
+            if !same {
+                va.source = ferimenty_domain::ActionSource::User;
+                d.action = ferimenty_playbook::fidelity::action_prompt(va)
+                    .chars()
+                    .take(160)
+                    .collect();
+            } else if let Some(s) = stored {
+                va.source = s.source;
+            }
+        }
         if d.title.is_none() {
             d.title = Some(fallback_title(beat));
             warnings.push(info(
@@ -373,6 +395,7 @@ impl SceneEditService for App {
                 .direction
                 .as_ref()
                 .map(|d| render_author_input(&view.brief, d)),
+            image_prompt: view.direction.as_ref().and_then(image_prompt),
             direction: view.direction,
             direction_stale: view.direction_stale,
             brief: view.brief,
@@ -410,6 +433,7 @@ impl SceneEditService for App {
         });
         Ok(DirectionCheck {
             author_prompt: render_author_input(&brief, &direction),
+            image_prompt: image_prompt(&direction),
             direction,
             warnings,
         })
@@ -429,7 +453,7 @@ impl SceneEditService for App {
                 Plan::Redo {
                     beat: beat.clone(),
                     rewrite_narration: false,
-                    image: Some(RegenMode::ApplyDirection(direction)),
+                    image: Some(RegenMode::ApplyDirection(Box::new(direction))),
                     voice: false,
                     reason: "prompt_editado",
                 },

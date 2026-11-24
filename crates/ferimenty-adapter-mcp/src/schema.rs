@@ -85,6 +85,31 @@ fn direction() -> Value {
             ("data_point", text(300)),
             ("mood", text(600)),
             ("user_note", text(400)),
+            ("visual_action", visual_action()),
+        ],
+    )
+}
+
+/// Acción visual (contrato v10): el prompt de la imagen. `prompt` es la línea editable
+/// («Sujeto: verbo. Como: ... Mostrar: a, b.»); `resolved` es de solo lectura y se ignora al escribir.
+fn visual_action() -> Value {
+    object(
+        &[],
+        &[
+            ("subject", text(80)),
+            ("verb", text(80)),
+            ("metaphor", text(80)),
+            (
+                "must_show",
+                json!({"type":"array","items":text(80),"maxItems":8}),
+            ),
+            ("shot", choice(&["general", "medio", "detalle"])),
+            ("source", choice(&["model", "user", "template"])),
+            ("prompt", text(600)),
+            (
+                "resolved",
+                json!({"type":"array","items":{"type":"object"}}),
+            ),
         ],
     )
 }

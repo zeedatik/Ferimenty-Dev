@@ -54,6 +54,21 @@ const problema = (res, e) => {
   res.writeHead(status, { "Content-Type": "application/problem+json" });
   res.end(JSON.stringify(cuerpo));
 };
+/** Mock de la acción visual (contrato v10): línea «Sujeto: verbo. Como: x. Mostrar: a, b.» y viceversa. */
+function promptImagen(va) {
+  let t = va.subject && va.verb ? `${va.subject}: ${va.verb}.` : `${va.verb || va.subject || ""}.`;
+  if (va.metaphor) t += ` Como: ${va.metaphor}.`;
+  if (va.must_show?.length) t += ` Mostrar: ${va.must_show.join(", ")}.`;
+  return t.trim();
+}
+function accionDePrompt(texto) {
+  const m = /^(?:([^:.]+):)?\s*([^.]*)\.?\s*(?:Como:\s*([^.]*)\.)?\s*(?:Mostrar:\s*(.*?)\.?)?$/i.exec(String(texto).trim()) || [];
+  const must = (m[4] || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const lista = must.length ? must : [String(texto).trim()];
+  return { subject: (m[1] || "").trim(), verb: (m[2] || "").trim(), metaphor: m[3]?.trim() || null, must_show: lista, source: "user",
+    resolved: lista.map((x) => (/casco|gorro/i.test(x) ? { text: x, kind: "outfit", id: "casco-militar" } : /guardia|formaci/i.test(x) ? { text: x, kind: "pose", id: "guardia" } : { text: x })) };
+}
+
 const ok = (res, datos, status = 200) => { res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(datos)); };
 const publico = (p) => { const { _ev, _seq, _stale, _activo, _cancelar, _subs, _renders, _fallo, _minutos_atras, ...r } = p; return r; };
 const get = (id) => { const p = proyectos.get(id); if (!p) throw new HttpError(404, "NOT_FOUND", "proyecto no encontrado"); return p; };
@@ -516,6 +531,7 @@ async function api(req, res, url) {
       const dir = e?.direction ?? null;
       return ok(res, {
         scene_authoring: p.ajustes.scene_authoring ?? "single", direction: dir, direction_stale: false, spec: e?.spec ?? null,
+        image_prompt: dir?.visual_action ? promptImagen(dir.visual_action) : null,
         director_prompt: `CATÁLOGO (mock) ${b.texto_narracion}`, author_prompt: dir ? `DIRECCIÓN ACEPTADA (mock) ${JSON.stringify(dir)}` : null,
         png: e?.png ?? null, warnings: e?.informe?.warnings ?? [],
         revisions: [...(e?.historial ?? [])].reverse().map((r) => ({ n: r.n, motivo: r.motivo, archivada_en: r.archivada_en, spec_hash: r.spec_hash, origen: r.origen, titulo: r.spec?.title?.text ?? "", png: r.png })),
@@ -525,7 +541,8 @@ async function api(req, res, url) {
     if (s[5] === "prompt" && s[6] === "validar" && m === "POST") {
       const c = await cuerpo(req); const d = { ...c.direction, title: (c.direction?.title ?? "").toUpperCase() || undefined };
       const warnings = (d.action || "").length > 160 ? [{ code: "text_too_long", path: "/action", message: "La acción supera 160 caracteres.", hint: "Acórtala" }] : [];
-      return ok(res, { direction: d, warnings, author_prompt: `DIRECCIÓN ACEPTADA (mock) ${JSON.stringify(d)}` });
+      if (d.visual_action?.prompt) d.visual_action = accionDePrompt(d.visual_action.prompt);
+      return ok(res, { direction: d, warnings, image_prompt: d.visual_action ? promptImagen(d.visual_action) : null, author_prompt: `DIRECCIÓN ACEPTADA (mock) ${JSON.stringify(d)}` });
     }
     if (s[5] === "prompt" && s.length === 6 && m === "PUT") {
       const c = await cuerpo(req); if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");

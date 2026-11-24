@@ -380,7 +380,13 @@ fn direction_json(user: &str) -> String {
             json!({"who": who, "intent": "de frente, atento", "size": if i == 0 { "large" } else { "small" }})
         })
         .collect();
+    let shown = cast
+        .first()
+        .and_then(|c| c["who"].as_str())
+        .unwrap_or("título")
+        .to_string();
     json!({
+        "visual_action": {"subject": shown, "verb": "mostrar la escena", "must_show": [shown], "shot": "medio"},
         "action": "Se ve el momento que cuenta la narración",
         "focal_point": "La figura principal",
         "composition": "Figura principal centrada y el resto a un lado",
