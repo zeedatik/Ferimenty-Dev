@@ -187,8 +187,12 @@ pub fn continuity_findings(
                 .push(format!("el objeto «{}» no aparece en el guion", x.name));
         }
     }
+    // Sin lugar verificable no se invalida toda la memoria: `drop_unverifiable` retira los lugares
+    // que el guion no nombra y exigir uno obligaba al extractor a inventarlo (docs/continuidad.md,
+    // corrida Docker del 2026-11-23). Es un aviso: las escenas siguen sin lugar nombrado.
     if c.locations.is_empty() {
-        f.hard.push("falta la localización principal".into());
+        f.soft
+            .push("falta la localización principal (el guion no nombra un lugar)".into());
     }
     for field in missing_required(depth, c) {
         f.soft.push(format!("falta {field}"));
@@ -384,6 +388,23 @@ mod tests {
         let dropped = drop_unverifiable(TEXT, &mut c);
         assert_eq!(dropped, vec!["Valeria", "Mercado"]);
         assert_eq!(c.locations.len(), 1);
+    }
+
+    #[test]
+    fn dropping_the_only_location_does_not_invalidate_the_memory() {
+        let mut c = sample();
+        c.locations[0].name = "Casa".into();
+        let text = TEXT.replace("casa", "morada").replace("Casa", "Morada");
+        assert!(
+            !name_in_text(&text, "Casa"),
+            "el texto no debe nombrar el lugar"
+        );
+        let dropped = drop_unverifiable(&text, &mut c);
+        assert!(dropped.contains(&"Casa".to_string()), "{dropped:?}");
+        assert!(c.locations.is_empty());
+        let f = continuity_findings(&text, &c, &["Marta".into()], MemoryDepth::Basica);
+        assert!(f.hard.is_empty(), "{f:?}");
+        assert!(f.soft.iter().any(|m| m.contains("localización principal")));
     }
 
     #[test]

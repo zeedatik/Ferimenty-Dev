@@ -6,7 +6,7 @@ Reglas:
 3. Textos breves, en frases nominales y en español, sin verbos de trama: "appearance" hasta 160 caracteres, "goal" hasta 100, "description" hasta 160.
 4. Para "symbol_id", "accessories", "accessory_id" y la paleta usa SOLO los ids del CATÁLOGO del mensaje; si ninguno encaja, usa "cuerpo".
 5. Profundidad pedida: {{profundidad}}. {{detalle_profundidad}}
-6. "cast" tiene como máximo 4 personajes y empieza por el protagonista. "locations" tiene una sola localización con "kind":"principal" (la primera) y las demás "secundaria" (máximo 4 en total).
+6. "cast" tiene como máximo 4 personajes y empieza por el protagonista. "locations" tiene una sola localización con "kind":"principal" (la primera) y las demás "secundaria" (máximo 4 en total). Incluye solo lugares que el guion nombra con sus palabras; si el guion no nombra ningún lugar, deja "locations" vacío: nunca inventes uno.
 7. Responde SOLO con el JSON del esquema, sin texto extra ni comentarios. Sé breve: nada de frases largas. Omite lo que el esquema no pide.
 
 Esquema (usa exactamente estas claves; "" o [] si no hay dato):
