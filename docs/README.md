@@ -37,8 +37,97 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md) y [pendientes](contratos/CLOUD-C1-PENDIENTES.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). [IOP-1](../services/cloud/README.md) pasó localmente con un verificador Node independiente del servicio Rust. |
 | - | [X3 Mongo local](../deploy/cloud/README.md) | Réplica de un miembro con commit, abort y copia/restauración sintética verificados localmente. El adaptador Mongo pasa la conformidad de `DocStore` contra ella y el servidor `ferimenty-cloud` (solo desarrollo) responde `/readyz`. Pendiente la aceptación del servicio Cloud según C1. |
 | - | [Cobro con Stripe (modo test)](continuidad.md#x2--cobro-de-suscripciones-con-stripe-en-modo-test-2026-11-23) | Adaptadores Stripe y Mongo, casos de uso de Checkout, portal, cancelación y aplicación convergente de webhooks, con pruebas sin red y un E2E opcional (`FERIMENTY_IT_STRIPE=1`). Faltan el trabajador completo, reembolsos y disputas, PayPal, la raíz de producción y los textos legales. |
+| - | [Fidelidad de las escenas a la narración](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23): diagnóstico del catálogo y de la pérdida de información entre narración y spec, acción visual, catálogo ampliado, validación semántica, dinamismo y plan de 11 rebanadas. Línea base 18/36 con el [verificador de prototipo](../bench/fidelidad/cobertura.py) y [10 narraciones con rúbrica](../bench/fidelidad/narraciones.json). Sin implementar. |
+| - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23): un LLM externo (Claude Code, Codex…) ejecuta cada rol por una cola de tareas (`next_task`, `submit_task_result`, `release_task`) sobre el puerto `LlmBackend`; sampling como complemento opcional; seguridad, pruebas con cliente simulado y plan de 9 rebanadas. Sin implementar ni probado con clientes reales. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
+
+## Pipeline y máquinas de estado tal como están hoy en el código
+
+Leído de `crates/ferimenty-domain/src/logic/state.rs` (`allowed_transitions`, `required_state_for`, `reopen_target`), `crates/ferimenty-domain/src/model/job.rs`, `crates/ferimenty-app/src/stages/` y `crates/ferimenty-app/src/core.rs` (2026-11-23). Los diagramas se renderizaron con `@mermaid-js/mermaid-cli` (ver el registro de continuidad). Las etapas `voice` y `assemble` no usan LLM; el guion, la memoria, la segmentación y las escenas usan el rol indicado de `LlmRole`.
+
+### Pipeline completo
+
+```mermaid
+flowchart TD
+    IN["Proyecto: prompt inicial, duración, tonos, estilo, nodos_objetivo"] --> SC
+    subgraph SC["Etapa script (gate llm)"]
+        W["ScriptWriter escribe"] --> CK{"check_script: longitud, protagonista, gancho"}
+        CK -->|"errores y quedan rondas"| W
+        CK -->|"ok"| CR["Critic puntúa con rúbrica"]
+        CR -->|"score bajo, rondas y tiempo disponibles"| W
+        CR --> ME["MemoryExtractor sobre la mejor versión"]
+    end
+    SC --> GG(["GUION_GENERADO"])
+    GG -->|"approve_script del usuario, o run_all si el crítico aprueba o force_approve"| GA(["GUION_APROBADO"])
+    GA --> SG["Etapa segment: Segmenter (respaldo RuleSegmenter)"]
+    SG --> SE(["SEGMENTADO"])
+    SE --> VO["Etapa voice: TTS y alineado por beat"]
+    VO --> AL(["AUDIO_LISTO"])
+    AL --> ES
+    subgraph ES["Etapa scenes"]
+        BR["compose: SceneBrief por beat"] --> MD{"scene_authoring"}
+        MD -->|"two_stage"| DI["SceneDirector, validate_direction"]
+        DI --> AU["SceneAuthor, validate_spec y autofix, coherencia"]
+        MD -->|"single"| AS["SceneAuthor devuelve direction y spec"]
+        AU --> FX{"válida?"}
+        AS --> FX
+        FX -->|"no, quedan intentos"| CF["SceneFixer"]
+        CF --> FX
+        FX -->|"agotados"| FB["fallback_spec"]
+        FX -->|"sí"| CP["Captura PNG con Chromium (gate chromium)"]
+        FB --> CP
+        CP -->|"captura rechaza la spec"| BR
+    end
+    ES --> IL(["IMAGENES_LISTAS"])
+    IL --> AS2["Etapa assemble: ffmpeg, zoompan, transiciones, subtítulos, concat"]
+    AS2 --> EN(["ENSAMBLADO"])
+    EN -->|"edición de escenas o narración"| ED(["EDITADO"])
+    ED --> AS2
+```
+
+### Estado del proyecto (`PipelineState`)
+
+Las flechas son la tabla `allowed_transitions`. `reopen_from(etapa)` también retrocede varios pasos (por ejemplo de ENSAMBLADO a SEGMENTADO) y marca como obsoleto, sin borrar, lo que dependía de esa etapa.
+
+```mermaid
+stateDiagram-v2
+    [*] --> BORRADOR
+    BORRADOR --> GUION_GENERADO: script
+    GUION_GENERADO --> GUION_GENERADO: nueva versión
+    GUION_GENERADO --> GUION_APROBADO: approve_script
+    GUION_APROBADO --> SEGMENTADO: segment
+    GUION_APROBADO --> GUION_GENERADO: reabrir script
+    SEGMENTADO --> AUDIO_LISTO: voice
+    SEGMENTADO --> GUION_APROBADO: reabrir segment
+    AUDIO_LISTO --> IMAGENES_LISTAS: scenes
+    AUDIO_LISTO --> SEGMENTADO: reabrir voice
+    IMAGENES_LISTAS --> ENSAMBLADO: assemble
+    IMAGENES_LISTAS --> AUDIO_LISTO: reabrir scenes
+    ENSAMBLADO --> ENSAMBLADO: reensamblar
+    ENSAMBLADO --> EDITADO: ediciones
+    EDITADO --> EDITADO: más ediciones
+    EDITADO --> ENSAMBLADO: reensamblar
+```
+
+### Trabajos (`JobStatus`)
+
+Un proyecto admite un solo trabajo activo (si no, `StageRunning`). `run_all` es un trabajo con `stage = None` que encadena etapas según el estado y se detiene en GUION_GENERADO si nadie aprueba el guion. Al arrancar, los trabajos `queued` o `running` pasan a `interrupted`; el estado del proyecto solo avanza al terminar una etapa, así que relanzar continúa con lo ya guardado por beat.
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: launch tras precheck
+    queued --> running: mark_running
+    running --> succeeded: etapa terminada
+    running --> failed: error de la etapa
+    running --> canceled: cancel_job
+    queued --> interrupted: arranque del proceso
+    running --> interrupted: arranque del proceso
+    succeeded --> [*]
+    failed --> [*]
+    canceled --> [*]
+    interrupted --> [*]
+```
 
 ## Decisiones tomadas
 
@@ -131,7 +220,9 @@ Técnicas (detalle y prioridades en el [backlog de continuidad](continuidad.md#m
 - Docker/VPS: imagen y Compose, perfil Linux con Qwen habilitado (también el modelo thinking), navegador y ffmpeg fijados para Linux, benchmarks de 08 en el VPS real antes de contratar.
 - TTS con clonación aún no implementado: el perfil local usa `say`; el sidecar HTTP de Linux está definido pero no implementado. Fuentes y logo de Ferimenty faltantes.
 - Atestación de voz: 4 párrafos en el texto legal vs 5 códigos en 05/09 y 5 conceptos en 06 VOZ-01; unificar.
-- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13).
+- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13). Los de este índice sí se renderizaron el 2026-11-23.
+- Fidelidad de escenas: medir N01 con el perfil real (F0), implementar `visual_action`, validación semántica y catálogo ampliado ([plan](contratos/ESCENAS-FIDELIDAD.md#7-plan-por-rebanadas)); depende del contrato v9 del editor por escena.
+- Modo LLM anfitrión: implementar la cola de tareas y probarla con un cliente simulado, luego con Claude Code, Codex y Claude Desktop ([plan](contratos/MCP-LLM-ANFITRION.md#11-plan-por-rebanadas)).
 
 Legales y proveedores:
 - Revisión de abogado ([J] en 09, 13 y `legal/`; los borradores tienen campos `[POR COMPLETAR]`): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act; contenido sexual con menores; DMCA.

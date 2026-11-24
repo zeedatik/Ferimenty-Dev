@@ -1,0 +1,285 @@
+# Fidelidad de las escenas a la narración: diagnóstico y rediseño
+
+Estado: diseño (2026-11-23). No cambia código de producción. Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
+
+## 0. Resumen
+
+El dueño probó un video y las escenas «no tenían nada que ver con lo que se narraba». Ejemplo: la narración decía que las células del cuerpo se preparaban para combatir y apareció la misma célula del inicio, en lugar de un par de células con casco. La lectura del código y de la ronda 4 confirma que no es un descuido del modelo: **el sistema hoy no puede dibujar esa escena aunque el modelo la pida**, y además **no comprueba** que la escena refleje la acción.
+
+Tres causas, en orden de peso:
+
+1. **El catálogo no tiene el vocabulario visual.** Hay 5 personajes fijos (una bolita con cara), 5 poses (casi todas se ven igual), 14 props (iconos con una etiqueta), 1 fondo plano por fase, 0 atuendos, 0 ambientes y 0 metáforas. El casco azul existe solo pegado al personaje `defensa`; no es un atuendo reutilizable.
+2. **La intención visual se pierde por el camino.** El segmentador entrega un `concepto` de 8 palabras; el director escribe textos libres de 160 caracteres que ningún código revisa contra la spec; el autor elige poses y expresiones sin que nadie compruebe nada; el `autofix` borra en silencio lo que el catálogo no conoce.
+3. **Los validadores miran la forma, no el sentido.** Comprueban esquema, slots, contraste, ortografía del título y que el reparto y los props de la dirección aparezcan. No comprueban que la acción, la pose, el ambiente o la metáfora narrados estén representados, ni que una escena no repita a la anterior.
+
+Qué se propone (§2): un campo explícito `visual_action` (verbo, sujeto, metáfora, elementos obligatorios) que el usuario ve y edita como el prompt de la imagen; un catálogo parametrizable (atuendos, poses de acción, expresiones, fondos, metáforas) con una lista priorizada; validación semántica barata en Rust (cobertura, no repetición, variedad); y dinamismo con lo que FFmpeg ya hace. Todo con Qwen3-4B, sin cambiar de modelo, y con menos tokens de salida. Plan en §7: 11 rebanadas, ≈ 30 días-persona en total; las cuatro primeras (≈ 11 días) ya hacen posible el caso de las células.
+
+Honestidad sobre la evidencia: no vi el video del dueño ni sus PNG. El diagnóstico sale de leer el catálogo, los prompts, los validadores y las 16 escenas medidas de la ronda 4 (Qwen3-4B instruct real). La narración de las células (N01) es una reconstrucción de su ejemplo; la primera tarea de medición (§7, F0) es generarla con el perfil real y guardar el PNG como línea base.
+
+## 1. Diagnóstico
+
+### 1.1 Qué puede dibujar hoy
+
+Fuente: `crates/ferimenty-playbook/assets/symbols/catalog.json`, `characters.svg`, `props.svg`, `templates/*.json`, `styles/*.json` y el compilador `crates/ferimenty-scene/src/compile.rs`.
+
+| Capa | Inventario real | Límite que importa |
+| --- | --- | --- |
+| Personajes | 5 símbolos: `cuerpo` (turquesa), `defensa` (blanca con casco azul), `sabio` (gafas), `doctor` (bata y espejo), `enemigo` (verde con espinas). Un círculo con cara; los brazos son dos trazos (`a-down`, `a-up`). | No hay cuerpo, piernas, manos ni objetos agarrados. Un personaje nuevo exige dibujar un SVG. |
+| Atuendos | Ninguno reutilizable. Cuatro superposiciones `c-<id>-o` atadas a su personaje (casco de `defensa`, gafas de `sabio`, espejo y cruz de `doctor`). | No se puede poner casco o gorro a `cuerpo`, `enemigo` ni a un personaje nuevo. |
+| Poses | `front`, `side`, `peek`, `jump`, `slump`: giro de ±10°, desplazamiento vertical, escala y brazos arriba o abajo (`compile.rs`, función `cast_svg`). | No hay poses de acción (guardia, marcha, corre, señala, se tapa los oídos). En la ronda 4, 8 de las 12 escenas tienen todas sus figuras en `front` (6 de 6 en `single`, 2 de 6 en `two_stage`). |
+| Expresiones | 8: neutral, happy, worried, angry, surprised, sad, suspicious, calm. | Suficientes para emoción; no sustituyen a la acción. |
+| Props | 14 iconos: flor, campana, alerta, exclamación, interrogación, nube, lupa, burbuja, cruz, reloj, ventana, avión, play, bombilla. Se dibujan pequeños con su etiqueta en mayúsculas (`PropDef.label`). | No hay libro, puerta, escudo, moneda, germen, casco suelto, reloj de arena, flecha. Sin etiqueta no se entiende el icono, y la etiqueta lo convierte en un inventario. |
+| Marcas | 6: sudor, lágrima, destello, estrella, temblor, sonido. | Acentos mínimos junto a la cara. |
+| Fondos | Un color plano por fase (`phase_bg` del estilo: gancho blanco, concepto teal, mecanismo granate, ejemplo teal, peligro carbón, cierre marino) más viñeta 0-3 y el destello `burst` de `alert-scene`. | Ningún lugar ni época: la memoria aprobada tiene `setting.place/era/backdrop`, pero solo viaja como texto al prompt. Nada lo dibuja. |
+| Plantillas | 10: title-infographic, solo-reaction, duo-dialogue, prop-focus, scale-compare, thought-memory, alert-scene, quote-card, cta-end, scene-vector. Los slots son fijos (`left`, `right`, `center`, `above-left`…). | Máximo 2 personajes y 3 props; composición fija por plantilla. |
+| Escape | `scene-vector` admite un fragmento SVG del LLM (≤ 16 KB, ≤ 40 nodos, solo `var(--tok-*)` y símbolos de la biblioteca). | El prompt de la etapa 2 manda `fragment: null`; nunca se usa. |
+
+Lo que se ve en la ronda 4 (hoja `bench/twil/ronda4/hojas/proyecto_A_simple-eficaz.png`): en `n6`, `two_stage` produce título, dos caras pequeñas con la etiqueta SABIO y DOCTOR, y tres iconos con etiqueta (TIEMPO, ALARMA) sobre un fondo marino plano con mucho espacio vacío. No se ve a nadie hacer nada.
+
+### 1.2 Qué falta, por tipo de acción narrada
+
+| Narración | Lo que el espectador debería ver | Falta en el catálogo |
+| --- | --- | --- |
+| Las células se preparan para combatir | Dos células con casco o gorro militar en posición de guardia o en formación | Atuendo `casco-militar`/`gorro-militar` para cualquier personaje; poses `guardia` y `marcha`; plantilla de formación; fondo de interior del cuerpo |
+| El virus entra en una célula | Una célula grande con membrana y un virus pequeño atravesándola | Pose `entrando`; prop `germen`; fondo `interior-cuerpo`; metáfora membrana |
+| El dinero crece como bola de nieve | Monedas y una bola que crece cuesta abajo | Props `moneda`, `billete`, `bola-nieve`; metáfora «crecimiento»; fondo `montana` |
+| El tiempo se acaba | Reloj de arena casi vacío y alguien corriendo | Prop `reloj-arena`; pose `corre` |
+| El sabio abre un libro | Un libro abierto en sus manos | Prop `libro` (el `autofix` lo quita: «prop `libro` desconocido quitado», ronda 4 t1 y n6 `single`) |
+| Primero, después, por último | Tres pasos numerados | Plantilla `flow-steps`, prop `puerta` |
+
+### 1.3 Dónde se pierde la información
+
+Cada fila es un punto concreto del código donde la idea visual se degrada o desaparece.
+
+| # | Etapa (código) | Qué recibe | Qué pierde | Evidencia |
+| --- | --- | --- | --- | --- |
+| P1 | Segmentador (`segmentador.md`, `parse_segmentation`) | El guion aprobado | El único rastro visual es `concepto` (≤ 8 palabras), `tipo` y `emocion` (listas cerradas) y `personajes_presentes` (≤ 2, de un máximo de 4 personajes del proyecto). No hay campo de acción ni de ambiente. «Las células se preparan para combatir» se resume en «células listas para el combate» y el verbo se vuelve emoción `tension`. | `Beat` en `crates/ferimenty-domain/src/model/beat.rs` |
+| P2 | Personajes (`segmentador.md`, reglas de `descripcion`) | Rasgos «en inglés», p. ej. «military helmet» | Se guardan como texto (`anchor`, `accessories`) y llegan al director, pero el compilador no sabe dibujar un casco: solo hay `symbol_id` entre 5. El rasgo es prosa sin efecto. | `brief.rs` `compose`; `catalog.json` |
+| P3 | Brief (`compose`, `render_director_input`) | Beat, memoria, estilo, catálogo | El reparto del brief es solo el del beat. Si el segmentador no incluyó a `defensa` en `personajes_presentes`, el director no la ve, y nombrar un personaje fuera del reparto es un error de validación. Los fondos del catálogo no se listan (no existen). | `validate_direction`: «personaje nombrado ... fuera del reparto» |
+| P4 | Director (`director_escena.md`) | El brief | `action` ≤ 160 caracteres, `composition` ≤ 160; los textos libres `action`, `composition`, `emphasis`, `mood` no se leen en ningún sitio más que en el prompt del autor. Regla del prompt: «props solo si la narración los nombra; no agregues objetos decorativos»: bloquea justo los props de contexto y metáfora. `mood` («fondo de pasillo azul con ventanal») no tiene dónde aterrizar. | Ronda 4 t1: la dirección dice «fondo de pasillo azul con ventanal»; la spec lleva `bg.token: blanco` |
+| P5 | Validación de dirección (`validate_direction`) | La dirección | Revisa longitud, reparto, props del catálogo, título, `data_point` y tamaños. No revisa que `action` contenga un verbo reflejado ni que `intent` (pose y expresión) sea distinto de «de frente». | Código `brief.rs` |
+| P6 | Autor (`autor_escena_dos_etapas.md`) | Brief y dirección | Elige `pose` y `expression` de listas cerradas; sin poses de acción elige `front`. El prompt fija `fragment: null`, `bg.token` por fase, cámara «none o push-in suave». Rust impone fondo, título, fase y duración. | Ronda 4: todas las figuras en `front` en 8 de 12 escenas |
+| P7 | Coherencia (`check_spec_against_direction`) | Spec y dirección | Solo comprueba reparto presente, props presentes, slots únicos y escala. La pose, la expresión, la composición y la acción no se verifican. | Código `brief.rs` |
+| P8 | `autofix` y poda (`prune_props_not_in_direction`, `autofix.rs`) | Spec con elementos desconocidos | Quita en silencio props que el catálogo no conoce y lo registra solo como `auto_fixes`. El usuario no ve que se perdió «libro». | `informe.auto_fixes` en `ronda4.jsonl` |
+| P9 | Fondo por fase (`style.phase_bg`) | La fase | Todas las escenas de una fase tienen el mismo color; dos beats seguidos de la misma fase se ven iguales. | `styles/simple-eficaz.json` |
+| P10 | Variedad entre escenas | Ninguna | No existe ninguna comprobación entre escenas. El segmentador pide variar el `tipo` («no más de 3 seguidos»), pero tipo no es composición: `solo-reaction` con `sabio front calm` se repite sin aviso. | Búsqueda: `validate_spec` recibe una sola escena |
+| P11 | Respaldo (`fallback_spec`) | El beat | Plantilla semilla con título truncado y reparto por defecto: la «célula aburrida» es exactamente lo que produce. Se usa tras agotar intentos. | `fallback.rs` |
+
+Conclusión del diagnóstico: aunque el modelo escribiera una dirección perfecta («dos células con casco en posición de guardia»), P2, P6 y P8 la reducen a una cara sin casco, de frente. Arreglar solo el prompt no basta; hay que ampliar el catálogo y comprobar el resultado.
+
+### 1.4 Medición: cuánto de lo narrado llega a la spec
+
+El verificador de prototipo (`python3 -I bench/fidelidad/cobertura.py`) compara los elementos obligatorios de cuatro narraciones de la ronda 4 con la spec que se generó. Cuenta como «no representable» lo que ninguna combinación del catálogo v1 puede dibujar. Entorno: salida guardada de la ronda 4 (Qwen3-4B instruct real, Mac M1 de 8 GB, `dev-mac`), sin ejecutar el modelo.
+
+| Escena | Cumplidos | Ausentes aunque se podían dibujar | No representables hoy |
+| --- | --- | --- | --- |
+| t1 `single` / `two_stage` (sabio, libro) | 2 / 2 | 0 / 0 | libro, lugar |
+| n6 `single` (9 de 10, alarma, libro, reloj) | 1 | alarma | cifra, libro, anotar |
+| n6 `two_stage` | 2 | 0 | cifra, libro, anotar |
+| n4 (lupa, nube, reloj) `single` / `two_stage` | 3 / 3 | 0 / 0 | pared |
+| n5 `single` (campana, enemigo gigante, sabio se tapa los oídos) | 2 | campana, sabio, risa | ninguno |
+| n5 `two_stage` | 3 | sabio, risa | ninguno |
+| **Total (8 escenas, 36 elementos)** | **18/36** | **6** | **12** |
+
+Lectura: un tercio de lo que se narra (12 de 36) no se puede dibujar hoy, y de lo que sí se puede se cumple el 75 % (18 de 24). Los dos números mejoran por caminos distintos: el catálogo (F3 a F5) mueve el primero, la validación (F2) y la acción visual (F1) el segundo. Es una muestra de 4 narraciones, un solo evaluador automático y reglas de evidencia escritas a mano; sirve para fijar la línea base, no para afirmar una tasa general.
+
+## 2. Rediseño
+
+Principios: (a) la idea visual se escribe una vez, corta y estructurada, y viaja intacta hasta el compilador; (b) lo que el catálogo no puede dibujar se **dice** al usuario, no se borra; (c) Rust comprueba el sentido con reglas baratas y devuelve hallazgos con `fix`; (d) todo cabe en el presupuesto de PNG actual y en lo que FFmpeg ya anima; (e) cambios aditivos con `serde(default)`, como v7.
+
+### 2.1 Acción visual explícita (contrato)
+
+Nuevo objeto `visual_action`, campo opcional de `SceneDirection` y del brief de salida (no del `SceneBrief` determinista de entrada, salvo la sugerencia inicial, ver abajo):
+
+```json
+{
+  "subject": "células de defensa",
+  "verb": "prepararse para combatir",
+  "metaphor": "soldados en formación",
+  "must_show": ["casco militar", "formación", "interior del cuerpo"],
+  "shot": "medio",
+  "source": "model"
+}
+```
+
+| Campo | Regla | Límite |
+| --- | --- | --- |
+| `subject` | Sustantivo de la narración o personaje del reparto | ≤ 40 caracteres |
+| `verb` | Infinitivo que resume lo que ocurre; vacío no se admite | ≤ 32 caracteres |
+| `metaphor` | Opcional. Imagen concreta para un concepto abstracto; puede ser un id del catálogo de metáforas o texto libre | ≤ 40 caracteres |
+| `must_show` | 1 a 4 elementos que un espectador sin audio debe ver; cada uno corto | ≤ 24 caracteres cada uno |
+| `shot` | `general`, `medio` o `detalle`; orienta la cámara (§2.4) | enumeración |
+| `source` | `model`, `user` o `template`; `user` impide que una regeneración lo reescriba | enumeración |
+
+Rust añade, sin pasar por el LLM, el campo de solo lectura `resolved`: para cada `must_show`, el elemento del catálogo al que se resolvió (`{kind: "outfit"|"prop"|"pose"|"bg"|"metaphor", id}`) o `null` si no existe. Es lo que el usuario ve como «lo que se dibujará» y «lo que no se puede dibujar todavía» (hoy el libro desaparece sin aviso). Un `must_show` sin resolver genera el hallazgo `catalog_gap` (aviso, no error), con el texto del elemento, y se acumula en un registro de huecos del catálogo (§2.3) que alimenta la lista de prioridades.
+
+**Quién lo produce.** Dos opciones, se recomienda la B:
+
+- A. El segmentador añade `visual_action` a cada nodo. Ventaja: nace con todo el guion a la vista. Riesgo: engorda la salida del segmentador (hoy `max_tokens` 6144 con 8 a 60 nodos) y Qwen3-4B ya debe cuidar cobertura del guion y número de nodos.
+- B. El director lo produce por escena, junto con el resto de su salida. La salida del director baja (§4), porque `visual_action` sustituye a `action`, `focal_point`, `composition` y `emphasis`, que son textos largos. El segmentador solo gana un campo opcional `accion` de ≤ 12 palabras, ya copiable de la frase del guion, que el director toma como sugerencia (la «sugerencia inicial» del brief).
+
+**Cómo se ve y se edita.** El usuario ve una sola línea por escena, el **prompt de la imagen**, generada de forma determinista a partir del objeto: «Células de defensa: prepararse para combatir. Como: soldados en formación. Mostrar: casco militar, formación, interior del cuerpo.» La editan dos vías: el campo de texto (se parsea de vuelta con el mismo formato, y si no se puede, se guarda en `must_show` como un único elemento libre y `source: user`) o los campos sueltos. Al guardar con `source: user` la regeneración **salta la etapa 1** y va directo al autor con esa acción, igual que hoy se salta cuando la dirección ya existe. La parte visible para el usuario, el control de regeneración y la persistencia son del editor por escena (contrato v9, otro agente); este documento fija el contenido del campo y la coordinación (§7, «Dependencias»).
+
+**Qué cambia en la validación de dirección.** El límite de 160 caracteres deja de aplicar a un texto libre (que causaba 6 de 6 reintentos en `single`, ronda 4) y pasa a campos cortos con límites propios y cobertura (§2.3). `action`, `focal_point`, `composition` y `emphasis` se conservan como campos opcionales deprecados para leer proyectos v7; el director nuevo no los escribe.
+
+### 2.2 Catálogo ampliado y parametrizable
+
+Cambio de modelo del catálogo: pasar de «personaje = símbolo atómico» a «personaje = base + atuendo + pose + expresión», y añadir capas de **fondo** y **metáforas**. Todo SVG estático con los tokens del preset, como hoy; el compilador ya apila símbolos con `<use>` (cuerpo, brazos, cara, `-o`).
+
+```json
+{
+  "outfits": {
+    "casco-militar": {"label": "casco militar", "aliases": ["casco", "gorro militar", "soldado"], "anchor": "top", "scale": 0.9},
+    "gorro-militar": {"label": "gorro militar", "aliases": ["quepis", "boina"], "anchor": "top", "scale": 0.8}
+  },
+  "poses2": {
+    "guardia": {"aliases": ["posición de guardia", "preparado", "en guardia"], "arms": "a-guard", "tilt": -4, "dy": 0, "sx": 1.04, "sy": 0.98},
+    "marcha":  {"aliases": ["en formación", "desfila"], "arms": "a-march", "tilt": 3, "dy": -0.03}
+  },
+  "backdrops": {
+    "interior-cuerpo": {"aliases": ["dentro del cuerpo", "vena", "torrente"], "tokens": ["rosa", "granate"], "layers": 3}
+  },
+  "metaphors": {
+    "soldados-formacion": {"aliases": ["ejército", "tropa", "defensas"], "template": "formation", "needs": ["outfit:casco-militar", "pose:guardia"]}
+  }
+}
+```
+
+Spec v2 (campos opcionales, aditivos): `cast[].outfit` (id o null), `cast[].pose` ampliado con los ids nuevos, `bg.scene` (id de fondo o null; `bg.token` se mantiene), `props[].scale` (0.6 a 1.4) y `props[].tilt`. Una spec v1 se lee igual. `validate_spec` rechaza ids desconocidos con el mismo `unknown_asset` de hoy, ahora con la lista de alternativas cercanas como `hint`.
+
+**Atuendos.** Cada atuendo es un símbolo `o-<id>` dibujado en el mismo lienzo 200×200 que los personajes y colocado por `anchor` (`top`, `face`, `body`, `hand`). Hoy `c-defensa-o` ya hace esto para un personaje; se generaliza y los `-o` actuales se convierten en atuendos por defecto del personaje (`outfit` implícito) para no tocar proyectos existentes. Esto resuelve directamente el «gorro militar».
+
+**Poses de acción.** Una pose es un conjunto de parámetros del compilador (inclinación, desplazamiento, escala x/y, brazos) más, para las nuevas, un símbolo de brazos propio. Es lo mismo que hace hoy `cast_svg`, parametrizado por datos en lugar de un `match`. Los brazos nuevos (`a-guard`, `a-march`, `a-point`, `a-cover`, `a-write`, `a-run`) son los únicos dibujos nuevos de esta capa.
+
+**Fondos y ambientes.** Símbolo `bg-<id>` de 1 a 3 capas (cielo/suelo/detalle) en el espacio del lienzo, dibujado con los colores del preset y con contraste comprobado como los fondos de hoy (`style_tokens_resolve_and_contrast_is_enough`). Se elige por la memoria (`setting.backdrop` → fondo por alias) y por la narración; si no hay coincidencia queda el color de fase. La plantilla fija el área segura del título: los fondos no pueden invadirla.
+
+**Metáforas.** Una metáfora es una receta de composición: una plantilla más requisitos de catálogo (por ejemplo `soldados-formacion` pide `formation`, un atuendo y la pose `guardia`), o un prop compuesto (`bola-nieve` creciente en tres tamaños). Rust la resuelve a elementos concretos antes del autor; el autor solo coloca. Para los conceptos que tienen una metáfora estándar (tiempo → reloj de arena, dinero → monedas y flecha, defensa → escudo o soldados, célula → círculo con membrana, peligro → rayo o nube oscura) se añaden alias que las activan sin que el modelo tenga que inventarlas.
+
+**Plantillas nuevas** (3, con el mismo formato JSON de `templates/*.json`): `formation` (2 a 3 figuras en fila con pose `guardia` o `marcha`, fondo opcional), `flow-steps` (tres pasos numerados con prop), `inside-out` (una figura grande como contenedor y otra pequeña dentro o entrando, para virus, membrana, «dentro de»). Con ellas, los casos de las células, el virus y las listas tienen composición propia y dejan de caer en `solo-reaction`.
+
+**Lista priorizada** (esfuerzo en días-persona de diseño gráfico SVG más código; la cifra incluye pruebas de captura. Es una estimación, sin medir):
+
+| Prioridad | Qué añadir | Cuántos | Por qué | Esfuerzo |
+| --- | --- | --- | --- | --- |
+| P0 | Atuendos generalizados: `casco-militar`, `gorro-militar`, `gafas`, `bata`, `capa`, `corona`, `banda` | 7 | Cierra el caso de las células; barato porque ya existe el patrón `-o` | 1,5 |
+| P0 | Poses de acción: `guardia`, `marcha`, `corre`, `señala`, `cubre-oidos`, `escribe`, `entrando` (brazos nuevos) | 7 | El verbo se ve sin leer el título | 1,5 |
+| P1 | Fondos: `interior-cuerpo`, `pasillo-hospital`, `biblioteca`, `ciudad`, `montana`, `oficina`, `espacio`, `campo` | 8 | Lugar y época; hoy cero | 3 |
+| P1 | Props que faltan por frecuencia de uso: `libro`, `escudo`, `moneda`, `billete`, `germen`, `puerta`, `reloj-arena`, `flecha-sube`, `flecha-baja`, `corazon`, `candado`, `mapa` | 12 | `libro` se pierde hoy; resto cubre dinero, defensa, tiempo y seguridad | 2 |
+| P1 | Plantillas `formation`, `flow-steps`, `inside-out` | 3 | Composición propia para acciones colectivas, listas y «dentro de» | 2 |
+| P2 | Metáforas con receta: `soldados-formacion`, `bola-nieve`, `escudo-protector`, `membrana`, `reloj-arena-vacio` | 5 | Conceptos abstractos | 1,5 |
+| P2 | Personajes nuevos genéricos: `soldado` (célula con casco por defecto), `virus`, `moneda-viva`, `robot`, `nino`, `anciano` | 6 | Reparto más variado | 3 |
+| P3 | Nuevas expresiones: `determined`, `scared`, `proud`, `sleepy` | 4 | Matiz emocional | 0,5 |
+| P3 | Marcas: `lines-speed`, `question-marks`, `zzz`, `heart`, `lightning` | 5 | Acentos y movimiento | 0,5 |
+
+El orden sale de la tabla de §1.2: lo primero es lo que desbloquea la narración del dueño. Medir la frecuencia real de huecos con el registro de `catalog_gap` (§2.3) y reordenar P1 a P3 con esos datos.
+
+**Fragmento SVG como válvula.** `scene-vector` ya existe y su validación es segura. La propuesta no lo activa por defecto: Qwen3-4B escribiendo SVG de 40 nodos es la pregunta abierta del playbook (docs/02 §6.3, hito de medición «nivel 2»). Se incluye una rebanada de prueba (F9) para decidir, no para asumir.
+
+### 2.3 Validación semántica barata
+
+Todo en Rust, determinista, sin llamadas al LLM. Corre dentro de `validate_direction` (coherencia con la narración) y de `check_spec_against_direction` (coherencia con la spec). Cada hallazgo usa el formato actual (`code`, `path`, `message`, `hint`, `fix`), porque ese formato ya vuelve al modelo como «HALLAZGOS».
+
+**(a) Cobertura narración → spec.**
+
+1. Un léxico `vocab/semantica.json` mapea lemas de la narración a elementos del catálogo: `{"lemas": ["célula", "células"], "mapea": [{"kind":"cast","id":"cuerpo"}], "peso": 1}`, `{"lemas": ["combat", "pele", "defend"], "mapea": [{"kind":"pose","id":"guardia"},{"kind":"outfit","id":"casco-militar"}]}`. Los lemas son prefijos de 5 letras tras normalizar tildes (propuesta; la ortografía del título usa hoy distancia de edición contra `es-comun.txt`, otra técnica).
+2. Se tokeniza la narración, se quitan palabras vacías y se obtiene el conjunto de **conceptos esperados**: sustantivos y verbos con entrada en el léxico, más los `must_show` de la acción visual resueltos.
+3. Cobertura = conceptos esperados presentes en la spec ÷ conceptos esperados. Presente significa: el id del cast, prop, atuendo, pose, fondo o plantilla aparece en la spec (el mismo criterio que usa `bench/fidelidad/cobertura.py`).
+4. Umbrales propuestos: menos de 0,5 con 2 o más conceptos → error `low_coverage` con `fix` (el elemento que más falta); entre 0,5 y 0,8 → aviso. Ajustables por perfil; el valor real se calibra en F2 con las 10 narraciones.
+5. Lemas sin entrada en el léxico no fallan: se anotan como `catalog_gap` con su frecuencia, que es la cola de trabajo de §2.2.
+
+**(b) La escena no repite a la anterior.** Firma = (plantilla, ids de cast con pose y atuendo, fondo, héroe). Igual a la de la escena anterior → error `repeats_previous` con `hint` «cambia pose, atuendo o fondo». Distancia de Jaccard de rasgos ≥ 0,75 → aviso `too_similar`. Requiere pasar la spec anterior al validador; en la etapa de escenas se generan en orden, por lo que ya está disponible.
+
+**(c) Variedad entre escenas consecutivas** (ventana de 3): no más de 2 seguidas con la misma plantilla, algún cambio de pose entre figuras que repiten, fondo distinto como mínimo cada 3 escenas dentro de una fase larga, y cámara distinta en dos escenas seguidas. Son avisos que se convierten en `fix` sugerido, no errores, para no hacer fallar una escena válida por el vecino.
+
+**(d) Pérdida silenciosa.** `autofix` deja de borrar un elemento desconocido sin dejar rastro: lo convierte en el hallazgo `catalog_gap` visible en el informe de la escena y en la interfaz. Quitarlo del dibujo se mantiene (el compilador no puede renderizarlo), pero el usuario se entera.
+
+**(e) Pose y verbo.** Si el léxico mapea el verbo a una pose de acción y la spec usa solo `front`, aviso `action_not_shown` con la pose sugerida como `fix`.
+
+Costo: operaciones sobre cadenas cortas, microsegundos; no afecta al presupuesto de tokens. Riesgo principal: el léxico a mano es sesgado hacia los casos ya vistos. Mitigación: nace de las 10 narraciones, crece por el registro de huecos y se prueba con la rúbrica visual (§5).
+
+### 2.4 Dinamismo: más de un plano, acentos y transiciones
+
+Qué hay hoy y qué cuesta cada mejora. Todo lo propuesto usa el mismo ensamblado `ffmpeg` (`crates/ferimenty-render-plan/src/argv.rs`), que ya aplica por clip: escala a lienzo, `zoompan` sobre un maestro 2x (movimientos `push-in`, `pull-out`, `pan-left`, `pan-right`, `drift-up`, `drift-down`, `shake-soft`, hasta ≈ 1,10 de zoom) y transiciones `fade`, `dip` y `whip` de entrada.
+
+| Mejora | Cómo | Presupuesto de PNG | Riesgo |
+| --- | --- | --- | --- |
+| Segundo plano por defecto | `visual_split` ya existe: un beat tiene dos PNG (`before`, `after`) sobre el mismo audio con corte en una palabra, ≥ 1,5 s por lado y ≥ 5 palabras por lado. Proponer el corte cuando `visual_action` cambia de verbo o hay dos acciones en la narración, y se aprueba solo si caben bajo `nodos_objetivo`. | Cuenta contra el tope (`planned_image_count`); el usuario ya lo controla | Queda el límite de 8 a 60 PNG |
+| Cámara por rol de plano | Tabla determinista según `shot` y fase: `general` → `pull-out` o `pan`, `medio` → `push-in` suave, `detalle` → `push-in` fuerte, peligro → `shake-soft`. Hoy el prompt del autor pide «none o push-in suave». Con regla de variedad (§2.3c). | 0 | Respetar el margen de zoom que ya valida `out_of_safe_zone` |
+| Transiciones | Mantener la regla de hoy (`fade`/`dip` solo en cambio de fase, anti-patrón `transiciones-mezcladas`) y añadir `whip` para el salto entre planos de un mismo beat con acción distinta. | 0 | Ninguno nuevo: ya existen en `argv.rs` |
+| Acentos | Marcas existentes (`spark`, `sound`, `shake`) más las de P3 (líneas de velocidad, `!`). El destello `burst` de `alert-scene` ya se dibuja. Estáticos, dentro del mismo PNG. | 0 | Saturar: máximo 4 marcas (validado hoy) |
+| Entradas animadas de elementos | **Capas.** Compilar la misma spec a 2 o 3 PNG con fondo transparente (fondo, figuras, acento; Chromium captura con `omit_background`) y componerlos con `overlay` de `ffmpeg` con `enable='between(t,a,b)'` y una `x`/`y` en función de `t` para el deslizamiento, o con `fade=alpha=1`. Mismos mecanismos que ya usa `zoompan`. | No cuenta como imagen del LLM: salen deterministas de la misma spec, pero sí aumentan capturas de Chromium (×2 a ×3) y el tamaño en disco | Cambia `PlanClip` y los verificadores de medios; hay que probar que el reloj de audio no se desplaza. No evaluado: se prototipa en F8 antes de adoptarlo |
+| `xfade` entre escenas | Descartado: solapa clips y mueve la línea de tiempo, que se ajustó con cuidado al reloj AAC (continuidad, «Rutas y reloj de ffmpeg»). | - | - |
+
+El modelo no cambia: todo lo anterior son decisiones de Rust a partir de `visual_action.shot`, de la fase y de la comparación con la escena anterior. Verificación: pruebas de `argv.rs` que ya recorren las combinaciones cámara × transición, y el verificador de medios (`docs/15-verificacion-medios.md`) para duración y negro.
+
+## 3. Compatibilidad y contrato (CAMBIO nuevo)
+
+El cambio se numera al integrarse, después del contrato v9 del editor por escena (otro agente); el [modo anfitrión](MCP-LLM-ANFITRION.md) toma el número siguiente. Se redacta junto con la primera rebanada que toque el esquema. Resumen, todo aditivo:
+
+| Capa | Cambio |
+| --- | --- |
+| Dominio | `SceneDirection.visual_action` (+ `resolved`, solo lectura); `SceneSpec.cast[].outfit`, `bg.scene`, `props[].scale/tilt`; `Beat.accion` (opcional). Todos con `serde(default)`; un proyecto v7 u v8 se lee igual y se reescribe sin cambios. |
+| Playbook | `outfits`, `poses2`, `backdrops`, `metaphors` en `catalog.json`; `vocab/semantica.json`; prompts `director_escena` y `autor_escena_dos_etapas` nuevos; las 3 plantillas. |
+| Escenas | `validate_visual`, `coverage`, `repeats_previous`, `catalog_gap`; el `autofix` deja de borrar sin informar. |
+| Puertos y HTTP/MCP | La dirección ya viaja por `GET .../brief` y por el recurso MCP `.../brief`; `visual_action` se añade a ambos. El editor (v9) define la escritura. Las 24 herramientas no cambian. |
+| `schema_version` de la spec | Sigue en 1: los campos nuevos son opcionales. Si el editor v9 sube la versión, se alinea. |
+
+## 4. Reducir tokens de salida: plantilla más campos cortos
+
+Hoy la salida del director es JSON con ocho campos de texto libre de hasta 160 caracteres; en la ronda 4 el modelo escribía 221 a 259 caracteres en `composition` y por eso fallaba el primer intento. Media medida por escena en `two_stage`: 440 tokens generados (director y autor) y 3366 de prompt, a 12,2 tok/s.
+
+Propuesta (estimación a validar en F1, no medida):
+
+1. **Plantilla fija en el prompt, el modelo solo rellena valores cortos.** El director devuelve `visual_action` (5 campos de ≤ 40 caracteres) más `cast[].intent` reducido a dos palabras clave del catálogo (`pose`, `expresion`) en lugar de prosa, y `title`. Se eliminan `action`, `focal_point`, `composition`, `emphasis` y `mood` libres. Estimación: 120 a 220 tokens de salida del director; hoy no hay una medida separada del director (los 440 son director más autor), así que F6 mide primero.
+2. **Rust deriva lo que antes pedía al modelo:** `focal_point` (primer `must_show`), `emphasis` (orden por plantilla), `composition` (slots por plantilla y tamaños) y `mood` (tono del brief y fondo resuelto).
+3. **El autor recibe ids, no prosa.** Su entrada incluye `resolved` en lugar de los textos libres del director; menos tokens de prompt y menos ambigüedad. Presupuesto de entrada del autor: hoy ≤ 1700 tokens (medido 1323); objetivo ≤ 1500.
+4. **Esquema por rol en la petición.** `ChatRequest.json_schema` existe y hoy se envía vacío desde `Inner::chat`; con un esquema por rol, el decodificador de Ollama restringe la forma y se evitan reintentos por JSON roto. Es la misma pieza que necesita el modo anfitrión ([MCP-LLM-ANFITRION](MCP-LLM-ANFITRION.md)).
+5. El tiempo por escena baja casi lineal con los tokens generados: a 12 tok/s, 150 tokens menos son ≈ 12 s por escena, ≈ 2,5 min en un video de 12 escenas. Es una cota superior; no se promete hasta medir.
+
+## 5. Cómo medir la calidad
+
+Conjunto de 10 narraciones en [`bench/fidelidad/narraciones.json`](../../bench/fidelidad/narraciones.json): cuatro de la ronda 4 (N05 a N08), la de las células (N01) y cinco nuevas que cubren virus, dinero (metáfora), tiempo, lista de pasos y cierre. Cada una declara la acción esperada (sujeto, verbo, metáfora, elementos obligatorios), los elementos `requerido` con la evidencia que cuenta y la rúbrica visual de seis criterios (sujeto, acción, objetos y metáfora, ambiente, variedad, legibilidad; escala 0 a 2).
+
+| Tipo | Qué se mide | Cómo | Umbral propuesto de aceptación |
+| --- | --- | --- | --- |
+| Automático | Cobertura de elementos requeridos | `python3 -I bench/fidelidad/cobertura.py` (prototipo) y, desde F2, el mismo cálculo en Rust | Línea base hoy 18/36. Objetivo tras F5: ≥ 0,8 sobre los representables y ≤ 10 % no representables |
+| Automático | No repetición y variedad entre consecutivas | Firmas de §2.3 sobre el video completo | 0 `repeats_previous`; ≤ 10 % de avisos de variedad |
+| Automático | Primer intento válido y tiempo por escena | Igual que la ronda 4 (`bench/twil/ronda4/run_ronda4.py`) | ≥ 5/6 válidas al primer intento (la cifra 6/6 de la ronda 4 está sobreajustada; la media de siete pasadas fue 4,1/6) |
+| Visual | Rúbrica R1 a R6 sobre hojas de contacto | Un evaluador (el dueño) y un segundo si es posible; hojas como `hojas/proyecto_A_*.png` | Media ≥ 1,5 y R1 a R3 sin ceros en ≥ 8 de 10 narraciones |
+| Visual | Caso del dueño (N01) | Generarlo antes y después de cada rebanada; guardar el PNG junto al informe | «Dos células con casco o gorro, en guardia o formación» visible sin leer el título |
+
+Protocolo: perfil `dev-mac` con Qwen3-4B instruct real (`num_ctx` 8192, temperatura 0,3) y Docker cerrado, como la ronda 4; 3 repeticiones por narración para ver varianza; informe en `bench/fidelidad/resultados/` con salida cruda, spec, PNG y puntuaciones. Un solo evaluador visual y n pequeño: se declara en cada informe, y el criterio automático no sustituye a la rúbrica visual.
+
+## 6. Qué verifica este documento y qué no
+
+Verificado leyendo código y ejecutando: el inventario del catálogo, los puntos de pérdida P1 a P11, y la línea base 18/36 con el verificador de prototipo (entorno: macOS arm64, Python 3, salida guardada de la ronda 4 sin ejecutar el modelo). No verificado: el video del dueño, que Qwen3-4B produzca `visual_action` útil con estos campos cortos, los umbrales de cobertura, el esfuerzo de dibujar los SVG nuevos (estimación) y la viabilidad de las capas animadas con `ffmpeg`.
+
+## 7. Plan por rebanadas
+
+Ordenadas por impacto sobre el caso del dueño. Esfuerzo en días-persona (estimación, un desarrollador; los SVG incluyen diseño). Cada rebanada termina con una medición con las 10 narraciones y una nota en `docs/continuidad.md`.
+
+| Rebanada | Qué entrega | Criterio de salida verificable | Esfuerzo | Depende de |
+| --- | --- | --- | --- | --- |
+| **F0** Línea base y pérdida visible | Generar las 10 narraciones con el perfil real, guardar PNG y resultados; `autofix` informa el elemento quitado (`catalog_gap`) | `bench/fidelidad/resultados/base/` con 10 escenas y la hoja de contacto; el informe de t1 de la ronda 4 muestra «libro» como hueco; prueba de `autofix` | 1 | Ollama y Chromium locales |
+| **F1** Acción visual | `visual_action` en dirección y brief, prompt director nuevo, prompt de imagen derivado, `resolved` | Pruebas de playbook (parseo, límites, derivado); `two_stage` con fakes; con Qwen real ≥ 5/6 válidas al primer intento y salida del director medida (tokens) | 3 | Contrato v9 para editarla (§Dependencias) |
+| **F2** Validación semántica | Léxico, cobertura, `repeats_previous`, variedad, `action_not_shown`, `catalog_gap` con registro | Pruebas unitarias con los 10 casos (cobertura esperada documentada); el verificador de Rust y `cobertura.py` coinciden en los 8 casos de la ronda 4; sin regresión en `cargo test -p ferimenty-scene -p ferimenty-playbook` | 3 | F1 (usa `must_show`) |
+| **F3** Atuendos y poses de acción (P0) | 7 atuendos, 7 poses, spec aditiva, compilador parametrizado por datos | Captura por Chromium de una hoja con los 14 elementos; prueba de compilación determinista (mismo hash); N01 muestra casco en `cuerpo` y `guardia` sin leer el título | 4 | F1 (para que el modelo los pida) |
+| **F4** Fondos (P1) | 8 fondos, `bg.scene`, mapeo desde `setting.backdrop`, contraste y área del título | Prueba de contraste para cada fondo y estilo (como `style_tokens_resolve_and_contrast_is_enough`); N02, N05, N08 con ambiente visible | 3 | F3 (misma capa de compilador) |
+| **F5** Props y plantillas (P1) y metáforas (P2) | 12 props, `formation`, `flow-steps`, `inside-out`, 5 metáforas con receta | Cada plantilla con ejemplo válido e inválido (`assets/examples`); N01, N03, N09 sin `no_representable` en su rúbrica | 6 | F3, F4 |
+| **F6** Tokens | Plantilla con campos cortos, derivados por Rust, `json_schema` por rol | Tokens de salida del director medidos en 6 escenas (objetivo ≤ 220) y entrada del autor ≤ 1500 con el test de presupuesto existente | 1,5 | F1 |
+| **F7** Cámara y planos | Tabla cámara por `shot`, segundo plano propuesto por cambio de verbo, regla de variedad | Pruebas de `argv.rs` por combinación; en las 10 narraciones, ≥ 2 movimientos distintos entre consecutivas y N01 con 2 planos si hay presupuesto | 2 | F1, F2 |
+| **F8** Prototipo de capas animadas | Una escena de prueba con 2 capas y entrada `overlay` | Un MP4 de 8 s con duración correcta y sin negro (verificador de medios); decisión escrita: adoptar o descartar | 3 | F3 |
+| **F9** Fragmento SVG con Qwen | Medir si el 4B produce fragmentos válidos con `scene-vector` | 12 intentos con tasa de validez y revisión visual; decisión escrita | 1,5 | F5 |
+| **F10** Segunda medición y calibración | Rúbrica visual completa, umbrales, reordenar P1 a P3 con `catalog_gap` | Informe `bench/fidelidad/resultados/final/` y entrada en continuidad | 1,5 | todas |
+
+Suma: ≈ 29,5 días-persona. El tramo F0 a F3 (≈ 11 días) ya hace posible el caso de las células.
+
+### Dependencias con el editor por escena (contrato v9)
+
+No leí el contrato v9 (lo implementa otro agente); estas son las condiciones que este diseño necesita y que hay que acordar antes de F1:
+
+1. **El prompt de imagen es el objeto `visual_action`, no un texto suelto.** El editor lo muestra como una línea y debe guardar los campos (`must_show`, `source`) para que la validación semántica funcione. Si v9 solo guarda texto libre, se mapea a `must_show: [texto]` con `source: user` (degradación definida en §2.1).
+2. **Regeneración con acción editada.** Debe existir un modo de regeneración que acepte la dirección editada y salte la etapa 1 (hoy no existe un `RegenMode` que lo haga; es el pendiente documentado de v7). `source: user` impide que el director la reescriba.
+3. **`brief_hash` y obsolescencia.** El brief cambia al ampliarse el catálogo; la dirección de un proyecto antiguo queda marcada `direction_stale`, como ya ocurre.
+4. **El usuario ve `resolved` y los `catalog_gap`.** Es la forma de no repetir «el libro desaparece sin aviso».
+5. **Orden.** F1 puede empezar con el campo en solo lectura (el front ya muestra la dirección en solo lectura) y activar la edición cuando v9 la publique.
