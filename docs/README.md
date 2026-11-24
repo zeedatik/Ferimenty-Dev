@@ -36,6 +36,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | - | [Borrador: política de reembolsos, cancelación y bajas](legal/politica-de-reembolsos-y-bajas.md) | Propuesta aprobada por DD-11. Revisión con abogado y datos del titular pendientes. Los borradores requieren alinear el tratamiento de PayPal con DD-16 antes de publicarlos. |
 | - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md) y [pendientes](contratos/CLOUD-C1-PENDIENTES.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). [IOP-1](../services/cloud/README.md) pasó localmente con un verificador Node independiente del servicio Rust. |
 | - | [X3 Mongo local](../deploy/cloud/README.md) | Réplica de un miembro con commit, abort y copia/restauración sintética verificados localmente. Pendiente la aceptación del servicio Cloud según C1. |
+| - | [Motor de render animado (contrato v11)](contratos/CAMBIO-11.md) · [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md) | Implementado como alternativa seleccionable al crear el proyecto (`static_png` predeterminado, `animated_html`). Veredicto B: motor propio sobre el adaptador Chromium; HyperFrames solo como referencia. Medido en la Mac de 8 GB: cerca del doble de tiempo de render y la misma memoria pico. Windows nativo sin probar. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
@@ -45,7 +46,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 - Solo historias narradas con voz en la primera etapa; comerciales sin voz después.
 - Guion: Qwen3-4B instruct (rápido) y Qwen3-4B thinking con tope de razonamiento (el mismo modelo completa la respuesta con el razonamiento parcial).
 - Generación de escenas (imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct.
-- Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. No hay render animado ni modelo de difusión.
+- Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. El render animado es opcional (contrato v11); no hay modelo de difusión.
 - Datos del usuario: solo correo y nombre de usuario **en premium**; el plan gratis no exige cuenta (derecho anónimo por instalación, `install_id`; ver [18](18-plan-suscripcion-referidos-y-proteccion.md), 2026-11-19).
 
 ## Decisiones tomadas (ronda 2)

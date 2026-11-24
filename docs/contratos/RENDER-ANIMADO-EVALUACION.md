@@ -73,3 +73,18 @@ Criterios de salida de la fase 2:
 8. `scripts/e2e.sh` perfiles `fake` y `media` con ambos motores; capturas miradas.
 
 Pendientes que quedan fuera: Windows nativo, `motion` en la spec, transiciones entre escenas dentro del navegador (hoy quedan en FFmpeg), mezcla de motores dentro de un proyecto.
+
+## 6. Resultado de la fase 2 (implementado)
+
+Implementado como [contrato v11](CAMBIO-11.md). Medición con el binario real en la misma Mac (perfil `media`: guion y voz simulados, Chromium y FFmpeg reales; 20 escenas, video de 130,7 s a 1080×1920; Ollama encendido por otro proceso):
+
+| | Estático | Animado |
+|---|---|---|
+| Tiempo total de `ferimenty run` (guion, voz, 20 escenas, ensamblado) | 241,6 s | 416,9 s (+73 %) |
+| Pico de memoria reportado por `time -l` | 741 MB | 749 MB |
+| Diferencia media de gris entre un fotograma temprano y otro a ~1 s de cada escena | 1,6 a 4,1 | 5,8 a 23,7 |
+| `verify-render.py` | 5 de 5 controles | 6 de 6 (incluye `animated_motion`) |
+
+El +73 % del total corresponde a un costo de render cercano al doble, diluido por las etapas comunes. Los controles de `verify-render.py` (códec, duración dentro de un fotograma, sin cuadros negros, subtítulos quemados) pasaron con ambos motores. Los cuatro formatos exportados (9:16, 16:9, 1:1 y 4:5, con y sin subtítulos) se generaron desde un proyecto animado. Pruebas con Chromium real: dos capturas de 45 fotogramas dieron hashes idénticos y la escena se mueve (`crates/ferimenty/tests/motion_media.rs`).
+
+No implementado: Windows nativo, el campo `motion` en la spec, transiciones entre escenas dentro del navegador y la animación de segundos planos (los beats con `visual_split` usan el clip estático).

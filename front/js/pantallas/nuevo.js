@@ -93,7 +93,7 @@ function pintarErrores(errs) {
 
 const AYUDA_MOTOR = {
   static_png: "Imagen estática: cada escena es una imagen y el video aplica zoom y desplazamiento suaves. Es el modo más rápido.",
-  animated_html: "Animado: cada escena se anima con entrada de los elementos, énfasis del personaje principal y cámara, calculados de la misma escena. Tarda cerca del doble en generar el video, usa unos cientos de MB de disco temporal por escena y requiere Chromium (o Chrome, Edge o Brave) y FFmpeg, igual que el modo estático. Las escenas con segundo plano y las de más de 30 s usan la imagen estática.",
+  animated_html: "Animado: cada escena se anima con entrada de los elementos, énfasis del personaje principal y cámara, calculados de la misma escena. Tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y requiere Chromium (o Chrome, Edge o Brave) y FFmpeg, igual que el modo estático. Las escenas con segundo plano y las de más de 30 s usan la imagen estática.",
 };
 
 function aplicarMotor() {

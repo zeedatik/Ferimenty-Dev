@@ -13,9 +13,11 @@ seconds=60
 nodes=""
 force_approve=false
 scene_authoring=two_stage
+render_engine=static_png
 usage() {
   echo "Uso: $0 [--profile fake|media|real] [--http | --ui | --mcp] [--bin RUTA] [--out DIRECTORIO]"
   echo "Perfil fake: [--scene-authoring single|two_stage] (autoría de escenas del proyecto de prueba)"
+  echo "Todos los perfiles: [--render-engine static_png|animated_html] (motor de render; predeterminado static_png)"
   echo "--mcp usa Ollama como cliente del perfil real"
   echo "Para media/real: [--prompt TEXTO] [--seconds N] [--nodes N] [--force-approve]"
 }
@@ -32,12 +34,14 @@ while [ "$#" -gt 0 ]; do
     --nodes) nodes="$2"; shift 2 ;;
     --force-approve) force_approve=true; shift ;;
     --scene-authoring) scene_authoring="$2"; shift 2 ;;
+    --render-engine) render_engine="$2"; shift 2 ;;
     --help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
 case "$profile" in fake | media | real) ;; *) usage >&2; exit 2 ;; esac
 case "$scene_authoring" in single | two_stage) ;; *) usage >&2; exit 2 ;; esac
+case "$render_engine" in static_png | animated_html) ;; *) usage >&2; exit 2 ;; esac
 if [ "$profile" != fake ] && { [ "$mode" = http ] || [ "$mode" = ui ]; }; then
   echo "--http y --ui usan el perfil fake" >&2
   exit 2
@@ -80,14 +84,16 @@ if [ "$profile" != fake ]; then
   fi
   prompt="${prompt:-Explica en español cómo los hábitos cotidianos hacen duradero el aprendizaje. Usa un ejemplo concreto y cierra con una acción sencilla.}"
   args=(--profile "$runtime_profile" --data-dir "$data_dir" --prompt "$prompt" --seconds "$seconds" --nodes "$nodes")
+  if [ "$mode" != mcp ]; then args+=(--render-engine "${render_engine//_/-}"); fi
   if "$force_approve"; then args+=(--force-approve); fi
   if [ "$mode" = mcp ]; then
     command=(node scripts/mcp-smoke.mjs --ollama-tools --bin "$bin" "${args[@]}")
   else
     command=("$bin" run "${args[@]}")
   fi
-  "${measure[@]}" "${command[@]}" 2>&1 | tee "$out/run.log"
-  python3 scripts/verify-render.py "$data_dir" "${check_args[@]}" | tee "$out/verification.json"
+  # `${arr[@]+...}`: bash 3.2 (macOS) falla con `set -u` ante un arreglo vacío.
+  "${measure[@]+"${measure[@]}"}" "${command[@]}" 2>&1 | tee "$out/run.log"
+  python3 scripts/verify-render.py "$data_dir" "${check_args[@]+"${check_args[@]}"}" | tee "$out/verification.json"
   exit
 fi
 
@@ -126,7 +132,8 @@ if [ -n "$scene_authoring" ]; then
   curl -fsS "$project" | node -e '
     const p = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     p.ajustes.scene_authoring = process.argv[1];
-    process.stdout.write(JSON.stringify({ ajustes: p.ajustes }));' "$scene_authoring" > "$work/patch.json"
+    p.ajustes.render_engine = process.argv[2];
+    process.stdout.write(JSON.stringify({ ajustes: p.ajustes }));' "$scene_authoring" "$render_engine" > "$work/patch.json"
   curl -fsS -X PATCH -H 'Content-Type: application/json' -d @"$work/patch.json" "$project" > /dev/null
 fi
 job="$(curl -fsS -H 'Content-Type: application/json' -d '{"force_approve":true}' "$project/correr-automatico" | json_field job_id)"
@@ -176,7 +183,7 @@ for _ in $(seq 1 100); do
 done
 [ "$status" = succeeded ] || fail "La extracción manual de memoria no terminó"
 curl -fsS "$project/guion/memoria" > "$work/memoria2.json"
-node - "$work/project.json" "$work/renders.json" "$work/brief.json" "$scene_authoring" "$work/memoria.json" "$work/memoria2.json" <<'JS'
+node - "$work/project.json" "$work/renders.json" "$work/brief.json" "$scene_authoring" "$work/memoria.json" "$work/memoria2.json" "$render_engine" <<'JS'
 const project = require(process.argv[2]);
 const renders = require(process.argv[3]);
 const view = require(process.argv[4]);
@@ -198,6 +205,7 @@ assert.equal(project.estado, "ENSAMBLADO");
 assert.ok(project.beats.length > 0);
 assert.ok(project.beats.every((beat) => beat.audio && beat.escena?.png));
 assert.equal(project.ajustes.scene_authoring, mode);
+assert.equal(project.ajustes.render_engine, process.argv[8]);
 assert.equal(view.scene_authoring, mode);
 assert.equal(view.brief.beat.id, "b01");
 assert.equal(view.brief.hash.length, 64);

@@ -182,6 +182,9 @@ async function verificarMocks(b) {
   ok(true, "campos vacios muestran el resumen de errores");
   await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Proyecto de prueba e2e'; document.querySelector('#f-prompt').value = 'Una idea de prueba.'; document.querySelector('input[name=tono][value=humor]').click(); document.querySelector('#f-esfuerzo').value = 'medium'; document.querySelector('#f-esfuerzo').dispatchEvent(new Event('change')); document.querySelector('#f-motor').value = 'animated_html'; document.querySelector('#f-motor').dispatchEvent(new Event('change')); })()`);
   ok(await b.evaluar("document.querySelector('#f-motor-ayuda').textContent.includes('cerca del doble') && document.querySelector('#f-motor-ayuda').textContent.includes('Chromium')"), "el motor animado explica el costo en tiempo y los requisitos");
+  await b.evaluar("document.querySelector('#f-motor').scrollIntoView({ block: 'center' })");
+  const motor = await b.s("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(OUT, "02b-motor-animado.png"), Buffer.from(motor.data, "base64"));
   await b.clic("#btn-crear");
   await b.esperar("location.pathname === '/proyecto.html'");
   ok(true, "crear proyecto redirige a la pantalla del proyecto");
