@@ -1,6 +1,23 @@
 # Ferimenty.app para Apple Silicon
 
-El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front estático. Al abrir desde Finder, el lanzador inicia el servidor en un puerto disponible de `127.0.0.1` y abre el navegador de sistema. Usa el menú Ferimenty para volver a abrir la interfaz, ver el registro o detener el servidor.
+El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front estático. Al abrir desde Finder, el lanzador inicia el servidor en un puerto disponible de `127.0.0.1` y muestra el front en **una ventana propia** (WKWebView dentro de una NSWindow, sin barra de URL ni pestañas). No abre el navegador de sistema. Cerrar la ventana (botón rojo o Cmd+W) termina la aplicación y detiene el servidor. Para volver a abrirla se inicia Ferimenty de nuevo o, mientras la app siga en el Dock, se usa «Abrir Ferimenty» (Cmd+N).
+
+## Ventana nativa
+
+- **Tamaño y posición.** AppKit los recuerda con el nombre `FerimentyMain` (mínimo 760×560).
+- **Menú.** Ferimenty (acerca de, abrir, ver registro, ocultar, salir), Edición (necesaria para copiar y pegar en los campos), Ver (recargar, pantalla completa) y Ventana.
+- **Enlaces externos.** Todo lo que no sea el servidor local (`http`, `https`, `mailto`, `target="_blank"`) se abre en el navegador de sistema. La ventana no navega fuera del front.
+- **Descargas.** El MP4, las variantes y los PNG usan `<a download>`. El lanzador responde con un panel «Guardar» que empieza en Descargas y, al terminar, muestra el archivo en Finder.
+- **Subida de archivos.** `<input type="file">` abre un `NSOpenPanel`. El front actual no lo usa; queda cubierto para la subida de muestras de voz futura.
+- **Eventos en vivo (SSE).** `EventSource` funciona sobre `http://127.0.0.1`. `Info.plist` declara `NSAllowsLocalNetworking`.
+- **Insignia «Local».** El lanzador añade `FerimentyApp/<versión>` al user-agent. El front lo detecta (`front/js/nucleo/entorno.js`), marca `<html data-entorno="local">` y muestra la insignia junto al nombre. No muestra puerto ni URL.
+- **Icono.** `deploy/macos/Ferimenty.icns` se generó desde `front/assets/favicons/favicon.svg` (SVG a 1024 px con `qlmanage`, `sips` por tamaño y `iconutil`).
+- **Sin ventana.** `--no-browser` (o `--no-window`) arranca solo el servidor, como usa el smoke.
+- **Límite conocido.** Cada arranque usa un puerto distinto, así que `localStorage` del front no persiste entre sesiones (el front no depende de él).
+
+## Windows y Linux (plan, sin implementar)
+
+La ventana propia es solo de macOS. Para los otros destinos el plan es un lanzador Rust pequeño con [`wry`](https://github.com/tauri-apps/wry) y [`tao`](https://github.com/tauri-apps/tao), que usa WebView2 en Windows y WebKitGTK en Linux. Arrancaría `ferimenty serve --bind 127.0.0.1:0`, esperaría la línea «Ferimenty disponible en», abriría la ventana y detendría el servidor al cerrarla. Cada plataforma replicaría los mismos contratos: user-agent con `FerimentyApp/<versión>`, enlaces externos al navegador del sistema, diálogo de guardado para las descargas (`with_download_started_handler`) y recuerdo de tamaño y posición en la carpeta de datos. Requisitos y riesgos: WebView2 Runtime en Windows 10 (viene en Windows 11) y `webkit2gtk-4.1` en Linux. Pendiente verificar que SSE y la descarga con `Content-Disposition` se comportan igual en cada motor.
 
 ## Construcción local
 
@@ -28,7 +45,7 @@ deploy/macos/smoke-app.sh target/macos/Ferimenty.app
 deploy/macos/smoke-app.sh target/macos/Ferimenty.app --render
 ```
 
-El smoke crea datos temporales. Prueba arranque, front, cierre y que un proyecto se recupera tras reiniciar. Con `--render` usa Brave/Chromium y ffmpeg reales con guion y voz simulados. Valida el MP4 mediante [el verificador de medios](../../scripts/verify-render.py).
+El smoke crea datos temporales. Prueba arranque, front, cierre y que un proyecto se recupera tras reiniciar. No abre la ventana (usa `--no-browser`): la ventana se verifica a mano con el procedimiento de abajo. Con `--render` usa Brave/Chromium y ffmpeg reales con guion y voz simulados. Valida el MP4 mediante [el verificador de medios](../../scripts/verify-render.py).
 
 El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para conectarlo desde otro cliente, usa la ruta absoluta a `Ferimenty.app/Contents/Resources/ferimenty` siguiendo [la guía MCP](../mcp/README.md). Ejecuta el cliente MCP y el panel en carpetas de datos distintas si van a funcionar simultáneamente como procesos separados. En `dev-mac` ambos respetan el mismo turno para Ollama y Chromium, incluso con carpetas de proyectos distintas. [Turno local](../../docs/17-ollama-latencia.md#turno-local-entre-procesos)
 
@@ -52,3 +69,13 @@ En una MacBook Air M1 con 8 GB, el paquete arm64 de contrato v4 pasó el diagnó
 La prueba `--render` produjo ocho escenas y un MP4 H.264/AAC de 1080×1920 y 30.366667 s. Los WAV sumaron 30.370250 s. El verificador confirmó duración dentro de un fotograma, cero intervalos negros y subtítulos en tres muestras. Este render usa guion y voz simulados. El ensayo con Ollama y voz real se ejecutó desde la CLI y conserva sus [resultados de medios](../../docs/15-verificacion-medios.md).
 
 El [plan de distribución](../../docs/distribucion.md) explica cómo se aprovecha la memoria unificada de Apple Silicon y el objetivo independiente de Linux.
+
+### Verificar la ventana (2026-11-23)
+
+```sh
+deploy/macos/build-app.sh --out /ruta/Ferimenty.app
+open /ruta/Ferimenty.app          # ventana nativa, sin pestaña de navegador
+pgrep -fl 'Ferimenty.app/Contents/Resources/ferimenty serve'   # servidor vivo
+osascript -e 'tell application "Ferimenty" to quit'            # o cerrar la ventana
+pgrep -fl 'Ferimenty.app/Contents/Resources/ferimenty serve'   # sin resultados
+```

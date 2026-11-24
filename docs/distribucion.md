@@ -31,3 +31,7 @@ target/release/ferimenty serve --profile dev-mac --front-dir front
 ```
 
 El perfil usa Ollama y sus modelos configurados, `say`, un navegador Chromium y ffmpeg con libass. Desde el repositorio, la [guía MCP](../deploy/mcp/README.md) explica los transportes locales y la configuración del cliente. Revisa el [registro de continuidad](continuidad.md) antes de iniciar la siguiente fase de empaquetado.
+
+## Ventana propia de la app local
+
+`Ferimenty.app` abre el front en una ventana nativa (WKWebView) y no en el navegador. Cerrarla detiene el servidor. El user-agent lleva `FerimentyApp/<versión>` y el front muestra una insignia «Local» para distinguirlo de la web futura. Windows y Linux usarían `wry` (WebView2 y WebKitGTK) con los mismos contratos; el plan está en el [manual del bundle](../deploy/macos/README.md#windows-y-linux-plan-sin-implementar). No se ha implementado.

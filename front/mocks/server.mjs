@@ -344,6 +344,10 @@ async function api(req, res, url) {
   if (s[1] === "presets-estilo") return ok(res, json("presets-estilo.json"));
   if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
   if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));
+  if (s[1] === "voces" && s[3] === "preview" && m === "GET") {
+    if (!json("voces.json").voces.some((v) => v.id === decodeURIComponent(s[2]))) throw new HttpError(404, "NOT_FOUND", "voz no encontrada");
+    return enviarRango(req, res, wav(2), "audio/wav");
+  }
   if (s[1] === "voces") return ok(res, json("voces.json"));
   if (s[1] === "trabajos" && m === "GET") { const j = trabajos.get(s[2]); if (!j) throw new HttpError(404, "NOT_FOUND", "trabajo no encontrado"); return ok(res, j); }
   if (s[1] !== "proyectos") throw new HttpError(404, "NOT_FOUND", "ruta desconocida");

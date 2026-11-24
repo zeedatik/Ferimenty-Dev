@@ -45,6 +45,7 @@ cp deploy/macos/Info.plist "$bundle/Info.plist"
 /usr/bin/plutil -lint "$bundle/Info.plist"
 xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macosx14.0 \
   deploy/macos/Launcher.swift -o "$bundle/MacOS/Ferimenty"
+install -m 0644 deploy/macos/Ferimenty.icns "$resources/Ferimenty.icns"
 install -m 0755 "$bin" "$resources/ferimenty"
 cp front/index.html front/proyecto.html front/editor.html "$resources/front"
 cp -R front/assets front/css front/js "$resources/front"

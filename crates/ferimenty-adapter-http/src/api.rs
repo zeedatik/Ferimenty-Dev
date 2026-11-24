@@ -6,6 +6,7 @@ use axum::{
     Json,
     extract::{Path, Query, State, rejection::QueryRejection},
     http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
 };
 use ferimenty_domain::{
     Beat, BeatId, BeatType, Emotion, FerimentyError, Job, JobId, Phase, PipelineStatus, Project,
@@ -35,7 +36,20 @@ pub async fn restrictions(State(s): State<HttpState>) -> Json<Value> {
 }
 
 pub async fn voices(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
-    Ok(Json(json!({"voces": s.catalog.voices().await?})))
+    let disponible = s.catalog.voice_cloning_available();
+    Ok(Json(json!({
+        "voces": s.catalog.voices().await?,
+        // La réplica de voz solo se ofrece con motor y consentimiento (docs/voz-clonacion-diseno.md).
+        "clonacion": {"disponible": disponible, "estado": if disponible { "disponible" } else { "proximamente" }},
+    })))
+}
+
+pub async fn voice_preview(
+    State(s): State<HttpState>,
+    Path(id): Path<String>,
+) -> Result<Response, Problem> {
+    let wav = s.catalog.voice_preview(&id).await?;
+    Ok(([(header::CONTENT_TYPE, "audio/wav")], wav).into_response())
 }
 
 pub async fn list_projects(

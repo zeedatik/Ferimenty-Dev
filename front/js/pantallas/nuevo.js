@@ -1,6 +1,6 @@
 // Dialogo "Nuevo proyecto": carga los catalogos y envia TODOS los campos al crear.
 import * as api from "../nucleo/api.js";
-import { $, h, reemplazar, aviso } from "../nucleo/dom.js";
+import { $, h, reemplazar, aviso, boton, anunciar } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
 import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
 
@@ -19,10 +19,65 @@ async function cargarCatalogos() {
   if (catalogosCargados) return;
   const [estilos, tonos, restr, voces] = await Promise.all([api.presetsEstilo(), api.tonosGuion(), api.restriccionesGuion(), api.voces()]);
   reemplazar($("#f-estilo"), ...estilos.presets.map((p) => h("option", { value: p.id }, p.nombre)));
-  reemplazar($("#f-voz"), ...voces.voces.map((v) => h("option", { value: v.id }, `${v.nombre} (${v.idioma})`)));
+  const ordenadas = [...voces.voces].sort((a, b) => Number(b.idioma.startsWith("es")) - Number(a.idioma.startsWith("es")));
+  reemplazar($("#f-voz"), ...ordenadas.map((v) => h("option", { value: v.id }, `${v.nombre} (${v.idioma})`)));
+  prepararMuestra();
+  pintarClonacion();
   reemplazar($("#f-tonos"), ...Object.entries(tonos.tonos).map(([k, d]) => casilla("tono", k, legible(k), d)));
   reemplazar($("#f-restricciones"), ...Object.entries(restr.restricciones).map(([k, d]) => casilla("restriccion", k, legible(k), d)));
   catalogosCargados = true;
+}
+
+// ---- selector de voz: muestra y réplica con consentimiento ----
+let audioMuestra = null;
+const detenerMuestra = () => { if (audioMuestra) { audioMuestra.pause(); audioMuestra = null; } };
+
+function prepararMuestra() {
+  const select = $("#f-voz");
+  const play = boton("Escuchar", { clase: "button--quiet" });
+  const etiquetar = (activo) => {
+    play.querySelector("span").textContent = activo ? "Detener" : "Escuchar";
+    play.setAttribute("aria-label", `${activo ? "Detener" : "Escuchar"} la muestra de la voz ${select.selectedOptions[0]?.textContent || ""}`);
+  };
+  etiquetar(false);
+  play.addEventListener("click", () => {
+    if (audioMuestra) { detenerMuestra(); etiquetar(false); return; }
+    const audio = new Audio(api.vozPreviewUrl(select.value));
+    audioMuestra = audio;
+    play.disabled = true;
+    play.querySelector("span").textContent = "Preparando...";
+    const fin = () => { if (audioMuestra === audio) audioMuestra = null; play.disabled = false; etiquetar(false); };
+    audio.addEventListener("playing", () => { play.disabled = false; etiquetar(true); });
+    audio.addEventListener("ended", fin);
+    audio.addEventListener("error", () => { fin(); anunciar("No se pudo reproducir la muestra de esta voz."); reemplazar($("#nuevo-errores"), aviso("error", "No se pudo generar la muestra de esta voz. Elige otra o inténtalo de nuevo.")); });
+    audio.play().catch(() => {});
+  });
+  select.addEventListener("change", () => { detenerMuestra(); etiquetar(false); });
+  reemplazar($("#f-voz-play-slot"), play);
+}
+
+// Texto de atestación de docs/legal/politica-de-voz-clonada-y-consentimiento.md §3 (versión
+// voz-atestacion-2026-11-r1, pendiente de revisión legal). Solo se muestra: sin motor no se envía nada.
+const ATESTACION = [
+  "La voz de esta grabación es mía, o su titular, mayor de edad, me ha dado autorización expresa, específica y vigente para clonarla y usarla en mis videos en Ferimenty, y puedo demostrarlo si se me pide.",
+  "No es la voz de un menor, ni de una persona fallecida sin autorización de quien legalmente corresponda, ni de una figura pública ni de ninguna otra persona sin su permiso.",
+  "Usaré esta voz solo en mis propios videos. No la usaré para imitar a otra persona, hacerme pasar por ella, engañar, estafar ni difamar, y no quitaré el aviso de contenido generado por IA.",
+  "Entiendo que Ferimenty bloqueará la voz de inmediato si recibe una denuncia y podrá borrarla y retirar los videos asociados si la denuncia procede, que puedo presentar una contranotificación, que puedo borrarla cuando quiera, y que soy responsable ante el titular de la voz y ante terceros por el uso que haga de ella.",
+];
+
+function pintarClonacion() {
+  // Aunque el servidor declare un motor, el flujo sigue cerrado en el front hasta que exista el
+  // endpoint con consentimiento (docs/voz-clonacion-diseno.md).
+  reemplazar($("#f-voz-clonar"),
+    h("details", { class: "voice-clone" },
+      h("summary", null, "Subir un fragmento para replicar la voz"),
+      h("p", { class: "notice__title", role: "status" }, "Próximamente"),
+      h("p", { class: "field__help" }, "Todavía no hay un motor de réplica de voz en esta versión, así que no se puede subir ninguna muestra. Cuando exista, pedirá en cada subida que confirmes lo siguiente, sin casillas premarcadas."),
+      h("blockquote", null,
+        h("p", null, h("strong", null, "Declaro, bajo mi responsabilidad, que:")),
+        h("ol", null, ATESTACION.map((t) => h("li", null, t)))),
+      h("p", { class: "field__help" }, "También se te preguntará si eres mayor de edad. Se guardan la versión del texto, la fecha, tus declaraciones y la huella (SHA-256) de la muestra. No se guarda tu IP."),
+      h("button", { type: "button", class: "button button--quiet", disabled: true, "aria-disabled": "true" }, h("span", null, "Subir un fragmento (próximamente)"))));
 }
 
 // Política del esfuerzo (espejo de EffortPolicy): rondas y umbral que se ofrecen al elegirlo.

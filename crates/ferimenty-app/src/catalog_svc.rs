@@ -3,11 +3,20 @@
 use crate::core::App;
 use async_trait::async_trait;
 use ferimenty_domain::logic::catalog::{CORE_STYLE_PRESETS, SCRIPT_CONSTRAINTS, SCRIPT_TONES};
-use ferimenty_domain::{Aspect, BeatType, FerimentyError, VoiceInfo};
+use ferimenty_domain::logic::hash::sha256_hex;
+use ferimenty_domain::{
+    Aspect, BeatType, CancelToken, FerimentyError, ProjectId, VoiceInfo, VoiceRef,
+};
 use ferimenty_playbook::{AssetCatalog, StyleTokens};
-use ferimenty_ports::{CatalogService, HealthReport, StylePresetInfo, TemplateInfo};
+use ferimenty_ports::{CatalogService, HealthReport, SpeechRequest, StylePresetInfo, TemplateInfo};
 use serde_json::json;
 use std::collections::BTreeMap;
+
+/// Frase fija de la muestra de voz (~15 palabras, vocales y consonantes variadas).
+pub const PREVIEW_TEXT: &str =
+    "Hola, soy tu narrador. Con esta voz voy a contar tu historia, de principio a fin.";
+/// Carpeta reservada del almacén de artefactos para la caché de muestras (no es un proyecto).
+const PREVIEW_STORE: &str = "_voces";
 
 #[async_trait]
 impl CatalogService for App {
@@ -76,6 +85,62 @@ impl CatalogService for App {
 
     async fn voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
         self.inner.d.tts.list_voices().await
+    }
+
+    async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError> {
+        let d = &self.inner.d;
+        let voice = d
+            .tts
+            .list_voices()
+            .await?
+            .into_iter()
+            .find(|v| v.id == id)
+            .ok_or_else(|| FerimentyError::NotFound(format!("voz {id}")))?;
+        let key = sha256_hex(
+            format!(
+                "{}\n{}\n{}\n{}",
+                d.tts.version(),
+                voice.id,
+                voice.idioma,
+                PREVIEW_TEXT
+            )
+            .as_bytes(),
+        );
+        let store = ProjectId::new(PREVIEW_STORE);
+        let rel = format!("preview/{key}.wav");
+        if d.artifacts.exists(&store, &rel).await
+            && let Ok(bytes) = tokio::fs::read(d.artifacts.resolve(&store, &rel).await?).await
+        {
+            return Ok(bytes);
+        }
+        // `synthesize` escribe en una ruta: se usa una temporal por llamada y se publica con
+        // `put_bytes` (atómico), de modo que dos peticiones simultáneas no se pisan.
+        let tmp = d
+            .artifacts
+            .resolve(&store, &format!("preview/{key}.{}.tmp.wav", d.ids.new_id()))
+            .await?;
+        let result = d
+            .tts
+            .synthesize(
+                SpeechRequest {
+                    text: PREVIEW_TEXT.into(),
+                    voice: VoiceRef::Builtin(voice.id.clone()),
+                    language: voice.idioma.clone(),
+                    out_wav: tmp.clone(),
+                },
+                &CancelToken::default(),
+            )
+            .await;
+        let bytes = tokio::fs::read(&tmp).await;
+        let _ = tokio::fs::remove_file(&tmp).await;
+        result?;
+        let bytes = bytes.map_err(|e| FerimentyError::Internal(format!("muestra de voz: {e}")))?;
+        d.artifacts.put_bytes(&store, &rel, &bytes).await?;
+        Ok(bytes)
+    }
+
+    fn voice_cloning_available(&self) -> bool {
+        self.inner.d.tts.supports_cloning()
     }
 
     async fn health(&self) -> HealthReport {

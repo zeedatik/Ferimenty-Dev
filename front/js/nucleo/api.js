@@ -50,6 +50,8 @@ export const presetsEstilo = () => req("GET", "/api/presets-estilo");
 export const tonosGuion = () => req("GET", "/api/tonos-guion");
 export const restriccionesGuion = () => req("GET", "/api/restricciones-guion");
 export const voces = () => req("GET", "/api/voces");
+/** URL del WAV de muestra de una voz (se reproduce con <audio>; el servidor lo guarda en disco). */
+export const vozPreviewUrl = (id) => `/api/voces/${enc(id)}/preview`;
 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");

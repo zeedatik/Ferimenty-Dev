@@ -39,6 +39,8 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | - | [Cobro con Stripe (modo test)](continuidad.md#x2--cobro-de-suscripciones-con-stripe-en-modo-test-2026-11-23) | Adaptadores Stripe y Mongo, casos de uso de Checkout, portal, cancelación y aplicación convergente de webhooks, con pruebas sin red y un E2E opcional (`FERIMENTY_IT_STRIPE=1`). Faltan el trabajador completo, reembolsos y disputas, PayPal, la raíz de producción y los textos legales. |
 | - | [Fidelidad de las escenas a la narración](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23): diagnóstico del catálogo y de la pérdida de información entre narración y spec, acción visual, catálogo ampliado, validación semántica, dinamismo y plan de 11 rebanadas. Línea base 18/36 con el [verificador de prototipo](../bench/fidelidad/cobertura.py) y [10 narraciones con rúbrica](../bench/fidelidad/narraciones.json). Sin implementar. |
 | - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23): un LLM externo (Claude Code, Codex…) ejecuta cada rol por una cola de tareas (`next_task`, `submit_task_result`, `release_task`) sobre el puerto `LlmBackend`; sampling como complemento opcional; seguridad, pruebas con cliente simulado y plan de 9 rebanadas. Sin implementar ni probado con clientes reales. |
+
+| - | [Réplica de voz: diseño pendiente](voz-clonacion-diseno.md) | Diseño corto: motor requerido, contrato del sidecar y flujo con consentimiento. Sin motor ni endpoint de subida; el selector muestra «Próximamente». |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 

@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
+import WebKit
 
 struct LaunchError: LocalizedError {
     let message: String
@@ -27,7 +28,7 @@ struct Options {
                     throw LaunchError(message: "--data-dir necesita una ruta.")
                 }
                 data = URL(fileURLWithPath: value, isDirectory: true)
-            case "--no-browser":
+            case "--no-browser", "--no-window":
                 noBrowser = true
             case "--check":
                 check = true
@@ -137,7 +138,7 @@ private struct OllamaTags: Decodable {
 }
 
 @MainActor
-final class Launcher: NSObject, NSApplicationDelegate {
+final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let runtime: Runtime
     private var child: Process?
     private var timer: Timer?
@@ -146,6 +147,9 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private var logHandle: FileHandle?
     private var lock: Int32 = -1
     private var deadline = Date()
+    private var window: NSWindow?
+    private var webView: WKWebView?
+    private var saved: [ObjectIdentifier: URL] = [:]
 
     init(_ runtime: Runtime) {
         self.runtime = runtime
@@ -160,6 +164,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         }
         do {
             try start()
+            if !runtime.options.noBrowser { showWindow() }
             timer = Timer.scheduledTimer(timeInterval: 0.25, target: self, selector: #selector(poll), userInfo: nil, repeats: true)
         } catch {
             stopWithError("No se inició Ferimenty.", detail: error.localizedDescription)
@@ -210,33 +215,255 @@ final class Launcher: NSObject, NSApplicationDelegate {
            let ready = URL(string: String(line.dropFirst(prefix.count))),
            ready.scheme == "http", ready.host == "127.0.0.1", ready.port != nil {
             url = ready
+            // Solo para el smoke y la consola: la ventana nunca muestra puerto ni URL.
             print("\(prefix)\(ready.absoluteString)")
             fflush(stdout)
-            if !runtime.options.noBrowser { openBrowser() }
+            if !runtime.options.noBrowser { loadFront() }
         } else if Date() > deadline {
             stopWithError("El servidor tardó demasiado en iniciar.", detail: output)
         }
     }
 
-    private func installMenu() {
-        let bar = NSMenu()
-        let item = NSMenuItem()
-        let menu = NSMenu(title: "Ferimenty")
-        for (title, action, key) in [
-            ("Abrir Ferimenty", #selector(openBrowser), "o"),
-            ("Ver registro", #selector(openLog), "l"),
-            ("Salir de Ferimenty", #selector(NSApplication.terminate(_:)), "q")
-        ] {
-            let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
-            entry.target = action == #selector(NSApplication.terminate(_:)) ? NSApp : self
+    // MARK: Ventana
+
+    /// WebKit añade esta marca al user-agent. El front la lee para mostrar la insignia «Local».
+    private var userAgentTag: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        return "FerimentyApp/\(version)"
+    }
+
+    /// Crea o recupera la ventana nativa. Tamaño y posición los recuerda el autosave de AppKit.
+    private func showWindow() {
+        if let window {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
         }
-        bar.addItem(item)
-        bar.setSubmenu(menu, for: item)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 820),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.title = "Ferimenty"
+        window.minSize = NSSize(width: 760, height: 560)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        if !window.setFrameUsingName("FerimentyMain") { window.center() }
+        window.setFrameAutosaveName("FerimentyMain")
+        let label = NSTextField(labelWithString: "Iniciando Ferimenty...")
+        label.alignment = .center
+        label.textColor = .secondaryLabelColor
+        window.contentView = label
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        if url != nil { loadFront() }
+    }
+
+    private func loadFront() {
+        guard let url, let window else { return }
+        let view: WKWebView
+        if let webView {
+            view = webView
+        } else {
+            let configuration = WKWebViewConfiguration()
+            configuration.applicationNameForUserAgent = userAgentTag
+            view = WKWebView(frame: .zero, configuration: configuration)
+            view.navigationDelegate = self
+            view.uiDelegate = self
+            webView = view
+        }
+        window.contentView = view
+        window.makeFirstResponder(view)
+        if view.url == nil { view.load(URLRequest(url: url)) }
+    }
+
+    private func isOwn(_ target: URL?) -> Bool {
+        guard let target, let url else { return false }
+        return target.scheme == url.scheme && target.host == url.host && target.port == url.port
+    }
+
+    private func openExternally(_ target: URL?) {
+        guard let target, ["http", "https", "mailto"].contains(target.scheme?.lowercased() ?? "") else { return }
+        NSWorkspace.shared.open(target)
+    }
+
+    // Lo propio se queda en la ventana. Los enlaces externos van al navegador de sistema.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        let target = navigationAction.request.url
+        if isOwn(target) {
+            decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
+        } else if ["about", "blob", "data"].contains(target?.scheme ?? "") {
+            decisionHandler(.allow)
+        } else {
+            openExternally(target)
+            decisionHandler(.cancel)
+        }
+    }
+
+    // Respuestas con Content-Disposition: attachment o que WebKit no sabe mostrar se descargan.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
+        let http = navigationResponse.response as? HTTPURLResponse
+        let attachment = http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true
+        decisionHandler(attachment || !navigationResponse.canShowMIMEType ? .download : .allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    // target="_blank" y window.open: lo externo, al navegador de sistema. Lo propio, en la misma ventana.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if isOwn(navigationAction.request.url) {
+            webView.load(navigationAction.request)
+        } else {
+            openExternally(navigationAction.request.url)
+        }
+        return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+
+    // MARK: Descargas (MP4, variantes, PNG): panel de guardado que empieza en Descargas.
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = suggestedFilename
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.canCreateDirectories = true
+        let key = ObjectIdentifier(download)
+        let finish: @MainActor (NSApplication.ModalResponse) -> Void = { [weak self] result in
+            guard result == .OK, let destination = panel.url else {
+                completionHandler(nil)
+                return
+            }
+            // El panel ya confirmó el reemplazo. WKDownload no escribe sobre un archivo existente.
+            try? FileManager.default.removeItem(at: destination)
+            self?.saved[key] = destination
+            completionHandler(destination)
+        }
+        if let window {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(panel.runModal())
+        }
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        if let destination = saved.removeValue(forKey: ObjectIdentifier(download)) {
+            NSWorkspace.shared.activateFileViewerSelecting([destination])
+        }
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        saved.removeValue(forKey: ObjectIdentifier(download))
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "No se pudo guardar el archivo."
+        alert.informativeText = error.localizedDescription
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
+    }
+
+    // MARK: Subida de archivos (<input type=file>) y diálogos de JavaScript
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.canChooseFiles = true
+        let finish: @MainActor (NSApplication.ModalResponse) -> Void = { result in
+            completionHandler(result == .OK ? panel.urls : nil)
+        }
+        if let window {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(panel.runModal())
+        }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.runModal()
+        completionHandler()
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: "Aceptar")
+        alert.addButton(withTitle: "Cancelar")
+        completionHandler(alert.runModal() == .alertFirstButtonReturn)
+    }
+
+    // MARK: Menú
+
+    private func installMenu() {
+        typealias Entry = (title: String, action: Selector?, key: String, target: AnyObject?)
+        let bar = NSMenu()
+        func add(_ title: String, _ entries: [Entry]) {
+            let item = NSMenuItem()
+            let menu = NSMenu(title: title)
+            for entry in entries {
+                guard let action = entry.action else {
+                    menu.addItem(.separator())
+                    continue
+                }
+                let added = menu.addItem(withTitle: entry.title, action: action, keyEquivalent: entry.key)
+                added.target = entry.target
+            }
+            bar.addItem(item)
+            bar.setSubmenu(menu, for: item)
+        }
+        let line: Entry = ("", nil, "", nil)
+        add("Ferimenty", [
+            ("Acerca de Ferimenty", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), "", NSApp),
+            line,
+            ("Abrir Ferimenty", #selector(openWindow), "n", self),
+            ("Ver registro", #selector(openLog), "l", self),
+            line,
+            ("Ocultar Ferimenty", #selector(NSApplication.hide(_:)), "h", NSApp),
+            line,
+            ("Salir de Ferimenty", #selector(NSApplication.terminate(_:)), "q", NSApp)
+        ])
+        add("Edición", [
+            ("Deshacer", Selector(("undo:")), "z", nil),
+            ("Rehacer", Selector(("redo:")), "Z", nil),
+            line,
+            ("Cortar", #selector(NSText.cut(_:)), "x", nil),
+            ("Copiar", #selector(NSText.copy(_:)), "c", nil),
+            ("Pegar", #selector(NSText.paste(_:)), "v", nil),
+            ("Seleccionar todo", #selector(NSText.selectAll(_:)), "a", nil)
+        ])
+        add("Ver", [
+            ("Recargar", #selector(reload), "r", self),
+            ("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f", nil)
+        ])
+        add("Ventana", [
+            ("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m", nil),
+            ("Cerrar", #selector(NSWindow.performClose(_:)), "w", nil)
+        ])
         NSApp.mainMenu = bar
     }
 
-    @objc private func openBrowser() {
-        if let url { NSWorkspace.shared.open(url) }
+    @objc private func openWindow() {
+        showWindow()
+    }
+
+    @objc private func reload() {
+        webView?.reload()
     }
 
     @objc private func openLog() {
@@ -244,8 +471,13 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openBrowser()
+        if !runtime.options.noBrowser && !flag { showWindow() }
         return true
+    }
+
+    /// Cerrar la ventana termina la aplicación y, con ella, el servidor local (`applicationWillTerminate`).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !runtime.options.noBrowser
     }
 
     private func stopWithError(_ headline: String, detail: String) {
@@ -256,6 +488,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
             exit(1)
         }
         NSApp.activate()
+        window?.orderOut(nil)
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = headline
