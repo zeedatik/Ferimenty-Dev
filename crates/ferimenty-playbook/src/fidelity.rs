@@ -421,6 +421,10 @@ pub fn fill_derived_fields(raw: &mut Value) {
 pub struct Expectation {
     pub label: String,
     pub any: Vec<String>,
+    /// Dura: la imagen no puede omitirla (la dirección la pidió, o es un personaje u objeto). Las
+    /// poses y atuendos que solo deduce el léxico de la narración son orientativas: el actor puede
+    /// no estar en el reparto de este plano.
+    pub hard: bool,
 }
 
 fn narration_words(brief: &SceneBrief) -> Vec<String> {
@@ -440,6 +444,10 @@ pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> V
         if has_lemma(&words, &c.lemas) {
             push(Expectation {
                 label: c.id.clone(),
+                hard: c
+                    .cualquiera
+                    .iter()
+                    .any(|a| a.starts_with("cast:") || a.starts_with("prop:")),
                 any: c.cualquiera.clone(),
             });
         }
@@ -450,6 +458,7 @@ pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> V
                 push(Expectation {
                     label: r.text.clone(),
                     any: vec![format!("{k}:{i}")],
+                    hard: true,
                 });
             }
         }
@@ -487,6 +496,20 @@ pub struct Coverage {
 }
 
 impl Coverage {
+    /// Cobertura de lo que la imagen no puede omitir (1,0 si no hay nada duro que esperar).
+    pub fn hard_ratio(&self) -> (usize, f32) {
+        let total = self.expected.iter().filter(|e| e.hard).count();
+        let missing = self.missing.iter().filter(|e| e.hard).count();
+        (
+            total,
+            if total == 0 {
+                1.0
+            } else {
+                (total - missing) as f32 / total as f32
+            },
+        )
+    }
+
     pub fn ratio(&self) -> f32 {
         if self.expected.is_empty() {
             1.0
@@ -561,6 +584,37 @@ fn targets(spec: &Value, va: &VisualAction) -> Vec<usize> {
     }
 }
 
+/// El modelo a veces escribe `outfit` como objeto o con un nombre libre («military helmet»): lo
+/// resuelve contra el catálogo o lo quita avisando del hueco, antes de validar.
+fn sanitize_outfits(spec: &mut Value, brief: &SceneBrief) -> Vec<ValidationIssue> {
+    let mut notes = Vec::new();
+    let Some(cast) = spec["cast"].as_array_mut() else {
+        return notes;
+    };
+    for (i, member) in cast.iter_mut().enumerate() {
+        let Some(raw) = member.get("outfit").filter(|o| !o.is_null()).cloned() else {
+            continue;
+        };
+        let known = raw
+            .as_str()
+            .filter(|id| AssetCatalog::embedded().outfits.contains_key(*id))
+            .map(String::from);
+        let fixed = known.or_else(|| {
+            let text = raw.as_str().map_or_else(|| raw.to_string(), String::from);
+            let r = resolve_element(&text, brief);
+            (r.kind.as_deref() == Some("outfit")).then(|| r.id.unwrap_or_default())
+        });
+        match fixed {
+            Some(id) => member["outfit"] = json!(id),
+            None => {
+                member["outfit"] = Value::Null;
+                notes.push(catalog_gap(&format!("atuendo en /cast/{i}")));
+            }
+        }
+    }
+    notes
+}
+
 /// Aplica a la spec (JSON del autor) los atuendos y las poses de acción que la acción visual y la
 /// narración piden y el modelo no puso. Devuelve una nota por cambio (aviso `visual_imposed`).
 pub fn impose_visual_action(
@@ -571,23 +625,15 @@ pub fn impose_visual_action(
     let mut notes = Vec::new();
     let default_va = VisualAction::default();
     let va = direction.visual_action.as_ref().unwrap_or(&default_va);
-    let mut wanted: Vec<(String, String)> = va
+    notes.extend(sanitize_outfits(spec, brief));
+    // Solo lo que la dirección pidió: lo que el léxico deduce de la narración puede referirse a un
+    // personaje que no está en este plano (p. ej. «el sabio se tapa los oídos» con otro reparto).
+    let wanted: Vec<(String, String)> = va
         .resolved
         .iter()
         .filter_map(|r| Some((r.kind.clone()?, r.id.clone()?)))
         .filter(|(k, _)| k == "outfit" || k == "pose")
         .collect();
-    for e in expectations(brief, None) {
-        if let Some((k, i)) = e
-            .any
-            .iter()
-            .filter_map(|a| a.split_once(':'))
-            .find(|(k, _)| *k == "outfit" || *k == "pose")
-            && !wanted.iter().any(|(wk, _)| wk == k)
-        {
-            wanted.push((k.to_string(), i.to_string()));
-        }
-    }
     let idx = targets(spec, va);
     for (kind, id) in &wanted {
         for &i in &idx {
@@ -689,14 +735,15 @@ pub fn check_visual(
         .iter()
         .map(|e| format!("{} ({})", e.label, e.any.join(" o ")))
         .collect();
-    if cov.expected.len() >= MIN_EXPECTED && ratio < LOW_COVERAGE {
+    let (hard_total, hard_ratio) = cov.hard_ratio();
+    if hard_total >= MIN_EXPECTED && hard_ratio < LOW_COVERAGE {
         out.errors.push(issue(
             "low_coverage",
             "/",
             format!(
                 "la spec muestra {} de {} cosas que la narración pide; faltan: {}",
-                cov.expected.len() - cov.missing.len(),
-                cov.expected.len(),
+                hard_total - cov.missing.iter().filter(|e| e.hard).count(),
+                hard_total,
                 missing.join("; ")
             ),
             "añade personajes, atuendos, poses o props del catálogo que representen lo que falta",

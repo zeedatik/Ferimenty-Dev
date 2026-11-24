@@ -21,7 +21,8 @@ fn project(text: &str, cast: &[&str]) -> Project {
         "personajes":[
             {"nombre":"cuerpo","descripcion":"Célula turquesa","symbol_id":"cuerpo"},
             {"nombre":"defensa","descripcion":"Célula blanca de defensa","symbol_id":"defensa"},
-            {"nombre":"doctor","descripcion":"Doctor","symbol_id":"doctor"}
+            {"nombre":"doctor","descripcion":"Doctor","symbol_id":"doctor"},
+            {"nombre":"enemigo","descripcion":"Enemigo verde","symbol_id":"enemigo"}
         ],
         "beats":[beat],"siguiente_beat":2,"creado_en":t,"actualizado_en":t
     }))
@@ -209,11 +210,15 @@ fn coverage_rises_from_the_cell_of_before_to_the_helmeted_cell_of_after() {
         coverage(&brief, Some(&d), &before),
         coverage(&brief, Some(&d), &after),
     );
-    assert!(a.ratio() < LOW_COVERAGE, "antes: {:.2}", a.ratio());
+    assert!(a.ratio() <= 0.5, "antes: {:.2}", a.ratio());
     assert!(b.ratio() > 0.7, "después: {:.2}", b.ratio());
 
     let f = check_visual(&brief, &d, &before, None);
-    assert!(f.errors.iter().any(|e| e.code == "low_coverage"));
+    assert!(
+        f.errors.iter().any(|e| e.code == "low_coverage")
+            || f.warnings.iter().any(|w| w.code == "coverage_partial"),
+        "la célula de antes no pasa en silencio"
+    );
     assert!(f.warnings.iter().any(|w| w.code == "action_not_shown"));
     let f = check_visual(&brief, &d, &after, None);
     assert!(f.errors.is_empty(), "{:?}", f.errors);
@@ -253,4 +258,71 @@ fn the_author_input_shows_the_visual_plan_and_the_outfits() {
     assert!(text.contains("atuendos: "));
     let dir = render_director_input(&brief);
     assert!(dir.contains("casco-militar(casco militar)"));
+}
+
+#[test]
+fn a_pose_deduced_from_the_narration_is_not_imposed_on_the_wrong_actor() {
+    // «el sabio se tapa los oídos»: el sabio no está en el reparto del plano (enemigo y doctor).
+    let text = "Cuando suena la campana, el sabio se tapa los oídos y el enemigo, gigante, se ríe del doctor.";
+    let brief = brief_of(&project(text, &["enemigo", "doctor"]));
+    let raw = json!({
+        "visual_action": {"subject":"enemigo","verb":"reírse del doctor","must_show":["enemigo gigante","doctor pequeño","campana"],"shot":"general"},
+        "title":"ENEMIGO GIGANTE, DOCTOR PEQUEÑO",
+        "cast":[{"who":"enemigo","intent":"amenazante","size":"large"},{"who":"doctor","intent":"preocupado","size":"small"}],
+        "props":["campana"],"data_point":null
+    });
+    let d = parse_direction(&raw, &brief).expect("válida");
+    let mut spec = spec_json("front", None);
+    spec["cast"][0]["id"] = json!("enemigo");
+    spec["cast"][1]["id"] = json!("doctor");
+    let notes = impose_visual_action(&mut spec, &brief, &d);
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(spec["cast"][0]["pose"], json!("front"));
+}
+
+#[test]
+fn a_free_or_object_outfit_from_the_author_is_resolved_or_reported() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).unwrap();
+    let mut spec = spec_json("guardia", None);
+    spec["cast"][0]["outfit"] = json!({"accessory": null, "color": "green", "details": "spines"});
+    spec["cast"][1]["outfit"] = json!("casco");
+    let notes = impose_visual_action(&mut spec, &brief, &d);
+    assert_eq!(
+        spec["cast"][1]["outfit"],
+        json!("casco-militar"),
+        "alias resuelto"
+    );
+    // El objeto se quitó con aviso y la acción visual puso el casco que faltaba.
+    assert_eq!(spec["cast"][0]["outfit"], json!("casco-militar"));
+    assert!(notes.iter().any(|n| n.code == "catalog_gap"));
+    assert!(serde_json::from_value::<SceneSpec>(spec).is_ok());
+}
+
+#[test]
+fn a_verb_title_in_singular_is_not_a_spelling_error_when_the_narration_has_the_plural() {
+    let brief = n01_brief();
+    let mut raw = director_reply();
+    raw["title"] = json!("DEFENSA SE PREPARA");
+    assert!(parse_direction(&raw, &brief).is_ok());
+}
+
+#[test]
+fn a_one_letter_typo_in_the_title_is_corrected_by_rust_without_another_llm_call() {
+    let p = project(
+        "El doctor corre contra el reloj porque el tiempo se acaba.",
+        &["doctor"],
+    );
+    let brief = brief_of(&p);
+    let raw = json!({
+        "visual_action": {"subject":"doctor","verb":"correr contra el reloj","must_show":["reloj"],"shot":"medio"},
+        "title":"DOCOR CORRE CONTRA EL RELOJ",
+        "cast":[{"who":"doctor","intent":"corriendo","size":"large"}],"props":[],"data_point":null
+    });
+    // `parse_direction` informa la errata; el camino del director la corrige.
+    let errors = parse_direction(&raw, &brief).unwrap_err();
+    assert_eq!(errors[0].code, "title_unknown_word");
+    assert!(errors[0].fix.is_some());
+    let (d, _) = parse_direction_pruning_props(&raw, &brief).expect("corregida");
+    assert_eq!(d.title.as_deref(), Some("DOCTOR CORRE CONTRA EL RELOJ"));
 }

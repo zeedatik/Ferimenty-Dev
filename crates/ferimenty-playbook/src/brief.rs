@@ -955,9 +955,19 @@ fn validate_title(brief: &SceneBrief, title: &str, r: &mut DirectionReport) {
                 }
                 chars.into_iter().collect::<String>()
             };
-            [key.clone(), stem.to_string(), swapped(&key), swapped(stem)]
-                .iter()
-                .any(|v| set(v))
+            // Persona del verbo: «prepara» y «preparan» son la misma palabra (no una errata).
+            let plural = format!("{key}n");
+            let singular = key.strip_suffix('n').unwrap_or(&key).to_string();
+            [
+                key.clone(),
+                stem.to_string(),
+                swapped(&key),
+                swapped(stem),
+                plural,
+                singular,
+            ]
+            .iter()
+            .any(|v| set(v))
         };
         if vocabulary.contains(word) {
             continue;
@@ -984,8 +994,8 @@ fn validate_title(brief: &SceneBrief, title: &str, r: &mut DirectionReport) {
                 .chain(common.iter().map(|k| (distance(&key, k), k)))
                 .filter(|(dist, _)| *dist >= 1 && *dist <= limit)
                 .min_by_key(|(dist, w)| (*dist, w.len()));
-            if let Some((_, suggestion)) = nearest {
-                r.errors.push(issue(
+            if let Some((dist, suggestion)) = nearest {
+                let mut found = issue(
                     "title_unknown_word",
                     "/title",
                     format!("«{}» no es una palabra reconocida", word.to_uppercase()),
@@ -993,7 +1003,16 @@ fn validate_title(brief: &SceneBrief, title: &str, r: &mut DirectionReport) {
                         "¿quisiste escribir «{}»? Revisa la ortografía",
                         suggestion.to_uppercase()
                     ),
-                ));
+                );
+                if dist == 1 {
+                    // Una errata a una letra de una palabra conocida: Rust la corrige sin otra llamada.
+                    found.fix = Some(json!({
+                        "path": "/title",
+                        "from": word.to_uppercase(),
+                        "to": suggestion.to_uppercase()
+                    }));
+                }
+                r.errors.push(found);
             }
         }
     }
@@ -1044,6 +1063,7 @@ pub fn parse_direction_pruning_props(
 ) -> Result<(SceneDirection, Vec<String>), Vec<ValidationIssue>> {
     let mut direction = read_direction(raw)?;
     let mut dropped = Vec::new();
+    fix_title_typos(&mut direction, brief);
     let report = validate_direction(brief, &direction);
     if !report.ok()
         && report
@@ -1074,6 +1094,44 @@ pub fn parse_direction_pruning_props(
     } else {
         Err(report.errors)
     }
+}
+
+/// Corrige en el título las erratas a una letra que el validador ya identificó (`fix`), si son lo
+/// único que falla. Devuelve las correcciones aplicadas.
+fn fix_title_typos(direction: &mut SceneDirection, brief: &SceneBrief) -> Vec<(String, String)> {
+    let report = validate_direction(brief, direction);
+    if report.ok()
+        || !report
+            .errors
+            .iter()
+            .all(|e| e.code == "title_unknown_word" && e.fix.is_some())
+    {
+        return Vec::new();
+    }
+    let mut applied = Vec::new();
+    if let Some(title) = direction.title.as_mut() {
+        for e in &report.errors {
+            let (Some(from), Some(to)) = (
+                e.fix.as_ref().and_then(|f| f["from"].as_str()),
+                e.fix.as_ref().and_then(|f| f["to"].as_str()),
+            ) else {
+                continue;
+            };
+            let words: Vec<String> = title
+                .split(' ')
+                .map(|w| {
+                    if w.trim_matches(|c: char| !c.is_alphanumeric()) == from {
+                        w.replace(from, to)
+                    } else {
+                        w.to_string()
+                    }
+                })
+                .collect();
+            *title = words.join(" ");
+            applied.push((from.to_string(), to.to_string()));
+        }
+    }
+    applied
 }
 
 fn read_direction(raw: &Value) -> Result<SceneDirection, Vec<ValidationIssue>> {

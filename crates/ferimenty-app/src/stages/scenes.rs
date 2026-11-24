@@ -1381,4 +1381,28 @@ mod tests {
         ]));
         assert!(!direction_is_origin(&[]));
     }
+
+    #[test]
+    fn autofix_that_drops_an_unknown_prop_leaves_a_visible_catalog_gap() {
+        // F0: el «libro» que el catálogo no tiene ya no desaparece en silencio.
+        let style = StyleConfig::default();
+        let mut v = json!({
+            "schema_version":1,"scene_id":"s01","beat_id":"b01","est_duration":3.0,"duration":null,"aspect":"9:16",
+            "template":"solo-reaction","style_ref":"simple-eficaz","phase":"gancho","bg":{"token":"blanco","vignette":0},
+            "title":{"text":"EL SABIO ABRE UN LIBRO","accent_word":null},"chip":null,
+            "cast":[{"id":"sabio","pose":"front","expression":"happy","slot":"center","scale":1.0}],
+            "props":[{"id":"libro","slot":"above-right"}],"marks":[],"hero":"cast.0","framing":null,
+            "camera":{"move":"none","amount":1,"anchor":"center"},"transition_in":{"kind":"cut"},"fragment":null,"seed":1
+        });
+        v["aspect"] = json!(style.aspecto);
+        let (spec, report) = check_spec(&v, &style).expect("el autofix lo repara");
+        assert!(spec.props.is_empty());
+        assert!(report.auto_fixes.iter().any(|f| f.contains("libro")));
+        let gap = report
+            .warnings
+            .iter()
+            .find(|w| w.code == "catalog_gap")
+            .expect("hueco visible");
+        assert!(gap.message.contains("libro"), "{}", gap.message);
+    }
 }
