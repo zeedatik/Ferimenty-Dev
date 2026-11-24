@@ -1,4 +1,4 @@
-# Contrato v10. Fidelidad de las escenas a la narración (F0 a F3)
+# Contrato v10. Fidelidad de las escenas a la narración (F0 a F3 y parte de F4 a F7)
 
 Cambio aditivo (proceso de docs/14 §4.4). `CONTRACT_VERSION` pasa de 9 a 10. Pedido del dueño: que lo que se ve en cada escena refleje lo que se narra (caso: «las células del cuerpo se preparan para combatir» debe dar células con casco en pose de acción y no la célula inicial). Diseño y plan completos: [ESCENAS-FIDELIDAD](ESCENAS-FIDELIDAD.md). Este contrato cubre las rebanadas F0 a F3. No cambia el modelo (Qwen3-4B instruct) ni su selección.
 
@@ -42,6 +42,19 @@ Cambio aditivo (proceso de docs/14 §4.4). `CONTRACT_VERSION` pasa de 9 a 10. Pe
 
 `GET .../prompt` y `POST .../prompt/validar` devuelven `image_prompt`. El editor muestra el campo «Prompt de la imagen» y la lista «Lo que se dibujará» (cada `must_show` con el elemento al que se resolvió o el aviso de que no se puede dibujar todavía). Al validar o regenerar, una línea cambiada se convierte en campos (`source: user`); una acción distinta de la guardada también queda como `user` aunque llegue por MCP (`edit_scene_prompt` acepta `visual_action`). `RegenMode::ApplyDirection` ya omitía al director: el autor recibe la acción editada.
 
+## Ampliación general (no solo para las células)
+
+- **Guion visual del director**: `visual_action` añade `form` (lista cerrada: `accion`, `numero`, `mito`, `antes-despues`, `comparacion`, `convergen`, `pasos`, `cita`, `capitulo`, `metafora`; recomienda plantilla al autor), `place` (lugar, se resuelve a fondo) y `moment` (instante a congelar). La línea editable pasa a «Sujeto: verbo. Como: ... Forma: ... Lugar: ... Momento: ... Mostrar: a, b.».
+- **Catálogo**: 6 fondos (`bg.scene`, símbolos `bg-<id>` de 200x355 que ocupan todo el lienzo, por debajo del arte) y 10 props (`libro`, `moneda`, `billete`, `escudo`, `puerta`, `germen`, `flecha-sube`, `reloj-arena`, `corazon`, `compartir`). Un fondo desconocido es `unknown_asset` y el `autofix` lo quita. El fondo se impone en este orden: dirección, lugar que nombra la narración, lugar estable de la memoria.
+- **Cámara**: Rust sustituye el movimiento por defecto del autor según `shot` (general: `pull-out` o `pan`; medio: `push-in`, `drift-up`, `pan-right`; detalle: `push-in`, `drift-down`) y evita repetir el de la escena anterior; si el movimiento no pasa la validación, se conserva el del autor.
+- **Prompts**: director y autor por bloques (sujeto y acción, metáfora y forma, composición y plano, estilo y paleta, RESTRICCIONES ABSOLUTAS con lista PROHIBIDA, formato de salida) y 6 ejemplos de la narración al guion visual (defensa, dinero, tiempo, dato «N de cada M», emoción, comparación). Existe `critico_direccion.md`, una pasada opcional del mismo modelo (`FERIMENTY_SCENE_DIRECTION_REVIEW=1`): apagada por defecto, ver la medición.
+- **Validación**: cobertura dura solo desde lo que pidió la dirección (el léxico a mano es orientativo y da falsos positivos); `low_coverage` es error con 2 o más elementos duros y menos de 0,5; el texto derivado de la acción ya no se revisa en busca de personajes nombrados (un lugar como «interior del cuerpo» no es el personaje `cuerpo`); una errata a una letra en el título (`DOCOR`) la corrige Rust sin otra llamada, y «prepara» y «preparan» se aceptan como la misma palabra.
+- `RegenMode::ApplyDirection` lleva `Box<SceneDirection>`.
+
+### Medición (Qwen3-4B instruct real, 10 narraciones)
+
+Base v9: 16/38 elementos, 3/10 válidas al primer intento, 706 s de pared. v10: 24/38, 8/10, 713 s, casi la mitad de tokens. La pasada de crítica: 21/38 y 1303 s (+83 %), sin mejora. Detalle, límites y lectura visual en [ESCENAS-FIDELIDAD](ESCENAS-FIDELIDAD.md#estado-de-implementación-2026-11-24-rama-featfidelidad-escenas-contrato-v10).
+
 ## Compatibilidad con v4 a v9
 
 Sin migración: `visual_action` y `outfit` faltan en proyectos antiguos y serde los lee vacíos; no se escriben mientras estén vacíos. Una dirección v7 a v9 (sin `visual_action`) se lee, se valida y se edita igual; el director nuevo siempre la escribe. Un binario v9 ignora los campos nuevos al leer. Cambio de comportamiento: las escenas generadas con v10 pueden llevar `pose` de acción y `outfit`; el hash del brief de todo proyecto cambia (ver arriba).
@@ -60,6 +73,9 @@ python3 -I bench/fidelidad/cobertura.py --fixtures     # fixtures de N01
 
 ## Pendiente
 
-- F4 en adelante (fondos, props, plantillas, metáforas, tokens con `json_schema`, cámara, capas, fragmento SVG): sin hacer.
+- Sin hacer: plantillas `formation`, `flow-steps` e `inside-out`, metáforas con receta, `json_schema` por rol, segundo plano por cambio de verbo, capas animadas (F8), fragmento SVG (F9), calibración final (F10). Los fondos son 6 de 8 y los props 10 de 12.
+- Cifras duras de composición (héroe ≥ 40 %, centrado) solo en el prompt, sin validación en Rust.
+- Un personaje de la narración que no cabe en el reparto del plano (máx. 2) no se dibuja (N07: el sabio que se tapa los oídos).
+- La degradación a plantilla segura sigue usando `fallback_spec` (no ilustra el sujeto de la acción visual).
 - `Beat.accion` (sugerencia del segmentador) no se implementó: el director escribe la acción sin ayuda del segmentador.
 - El léxico de cobertura es a mano y sesgado hacia los casos vistos; se calibra con el registro de `catalog_gap` (F10).

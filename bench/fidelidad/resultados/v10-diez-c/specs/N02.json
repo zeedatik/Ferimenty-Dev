@@ -1,0 +1,56 @@
+{
+ "schema_version": 1,
+ "scene_id": "s02",
+ "beat_id": "b02",
+ "est_duration": 5.6,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "solo-reaction",
+ "style_ref": "simple-eficaz",
+ "phase": "mecanismo",
+ "bg": {
+  "token": "granate",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "CÉLULA SE INFECCIONA",
+  "accent_word": "INFECCIONA"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "cuerpo",
+   "pose": "front",
+   "expression": "neutral",
+   "slot": "center",
+   "scale": 1.0
+  },
+  {
+   "id": "enemigo",
+   "pose": "side",
+   "expression": "angry",
+   "slot": "right",
+   "scale": 0.6
+  }
+ ],
+ "props": [
+  {
+   "id": "germen",
+   "slot": "above-left"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "drift-up",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4
+}

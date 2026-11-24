@@ -418,3 +418,24 @@ fn the_form_of_the_information_is_a_closed_list_that_recommends_a_template() {
     );
     assert!(action_prompt(d.visual_action.as_ref().unwrap()).contains("Forma: comparacion."));
 }
+
+#[test]
+fn a_place_named_by_the_narration_becomes_the_backdrop_even_without_a_director_place() {
+    let p = project(
+        "El doctor revisa la alarma en el pasillo del hospital.",
+        &["doctor"],
+    );
+    let brief = brief_of(&p);
+    let raw = json!({
+        "visual_action": {"subject":"doctor","verb":"revisar la alarma","must_show":["alarma"],"shot":"medio"},
+        "title":"EL DOCTOR REVISA LA ALARMA",
+        "cast":[{"who":"doctor","intent":"atento","size":"large"}],"props":[],"data_point":null
+    });
+    let d = parse_direction(&raw, &brief).expect("válida");
+    let mut spec = spec_json("front", None);
+    spec["cast"] =
+        json!([{"id":"doctor","pose":"front","expression":"calm","slot":"center","scale":1.0}]);
+    let notes = impose_visual_action(&mut spec, &brief, &d);
+    assert_eq!(spec["bg"]["scene"], json!("pasillo"));
+    assert!(notes.iter().any(|n| n.path == "/bg/scene"));
+}

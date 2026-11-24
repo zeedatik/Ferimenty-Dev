@@ -663,10 +663,17 @@ fn impose_backdrop(
         let r = resolve_element(&g.backdrop, brief);
         (r.kind.as_deref() == Some("bg")).then_some(r.id).flatten()
     });
+    // Orden: lo que pidió la dirección, el lugar que nombra la narración y, al final, el lugar estable
+    // de la historia (continuidad). Un lugar explícito de la narración gana a la memoria.
+    let from_narration = expectations(brief, None)
+        .iter()
+        .flat_map(|e| e.any.iter())
+        .find_map(|a| a.strip_prefix("bg:").map(String::from));
     let id = wanted
         .iter()
         .find(|(k, _)| k == "bg")
         .map(|(_, i)| i.clone())
+        .or(from_narration)
         .or(from_setting);
     let Some(id) = id else {
         return Vec::new();

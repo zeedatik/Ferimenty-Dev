@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "scene_id": "s06",
+ "beat_id": "b06",
+ "est_duration": 8.0,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "title-infographic",
+ "style_ref": "simple-eficaz",
+ "phase": "cierre",
+ "bg": {
+  "token": "marino",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "9 DE CADA 10 REVISAN LA ALARMA",
+  "accent_word": "9"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "doctor",
+   "pose": "peek",
+   "expression": "worried",
+   "slot": "grid-1",
+   "scale": 1.0
+  },
+  {
+   "id": "sabio",
+   "pose": "escribe",
+   "expression": "calm",
+   "slot": "grid-3",
+   "scale": 0.6,
+   "outfit": "gafas"
+  }
+ ],
+ "props": [
+  {
+   "id": "campana",
+   "slot": "grid-2"
+  },
+  {
+   "id": "reloj",
+   "slot": "grid-4"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "drift-up",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4
+}

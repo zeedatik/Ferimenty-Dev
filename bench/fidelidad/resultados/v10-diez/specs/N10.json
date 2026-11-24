@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "scene_id": "s10",
+ "beat_id": "b10",
+ "est_duration": 5.2,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "cta-end",
+ "style_ref": "simple-eficaz",
+ "phase": "cierre",
+ "bg": {
+  "token": "marino",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "CUIDA TU CÉLULA Y COMPARTE",
+  "accent_word": "CÉLULA"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "cuerpo",
+   "pose": "front",
+   "expression": "calm",
+   "slot": "center",
+   "scale": 1.0
+  }
+ ],
+ "props": [],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "push-in",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 0
+}
