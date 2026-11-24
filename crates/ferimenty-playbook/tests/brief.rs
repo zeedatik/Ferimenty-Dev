@@ -18,6 +18,7 @@ fn beat(kind: BeatType, text: &str, cast: &[&str]) -> Beat {
         audio: None,
         escena: None,
         visual_split: None,
+        voz: None,
     }
 }
 

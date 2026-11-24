@@ -112,13 +112,19 @@ impl SpeechSynthesizer for FakeTts {
         self.calls.fetch_add(1, Ordering::SeqCst);
         let n = (Self::duration_for(&req.text) * FAKE_SAMPLE_RATE as f32).round() as usize;
         let silent = word_count(&req.text) == 0;
+        // La voz alterna suena más aguda: así un cambio de voz cambia el WAV.
+        let hz = if req.voice == ferimenty_domain::VoiceRef::Builtin("alterna".into()) {
+            330.0
+        } else {
+            220.0
+        };
         let samples: Vec<i16> = (0..n)
             .map(|i| {
                 if silent {
                     0
                 } else {
                     let t = i as f32 / FAKE_SAMPLE_RATE as f32;
-                    ((t * 220.0 * std::f32::consts::TAU).sin() * 0.2 * i16::MAX as f32) as i16
+                    ((t * hz * std::f32::consts::TAU).sin() * 0.2 * i16::MAX as f32) as i16
                 }
             })
             .collect();
@@ -130,12 +136,15 @@ impl SpeechSynthesizer for FakeTts {
     }
 
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
-        Ok(vec![VoiceInfo {
-            id: "default".into(),
-            nombre: "Tono".into(),
-            idioma: "es".into(),
-            tipo: "builtin".into(),
-        }])
+        Ok(["default", "alterna"]
+            .into_iter()
+            .map(|id| VoiceInfo {
+                id: id.into(),
+                nombre: if id == "default" { "Tono" } else { "Tono agudo" }.into(),
+                idioma: "es".into(),
+                tipo: "builtin".into(),
+            })
+            .collect())
     }
 
     fn version(&self) -> String {

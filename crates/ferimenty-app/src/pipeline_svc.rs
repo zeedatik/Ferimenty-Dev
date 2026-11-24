@@ -335,6 +335,7 @@ impl PipelineService for App {
                 audio: prev.and_then(|o| o.audio.clone()),
                 escena: prev.and_then(|o| o.escena.clone()),
                 visual_split,
+                voz: prev.and_then(|o| o.voz.clone()),
             });
         }
         // El cliente decide cuántos beats, respetando el tope y preservando los existentes.

@@ -15,16 +15,24 @@ use ferimenty_domain::logic::timeline::{
 use ferimenty_domain::logic::validate::CONCEPT_MAX_WORDS;
 use ferimenty_domain::{
     Beat, BeatId, CancelToken, EventKind, FerimentyError, JobId, PipelineState, PngArtifact,
-    Project, ProjectId, SceneOrigin, SceneState, SceneStatus, ShotKind, ValidationReport,
+    Project, ProjectId, SceneDirection, SceneOrigin, SceneState, SceneStatus, ShotKind,
+    ValidationIssue, ValidationReport, VoiceRef,
 };
 use ferimenty_playbook::AssetCatalog;
-use ferimenty_playbook::brief::{BriefInput, compose};
+use ferimenty_playbook::brief::{
+    BriefInput, compose, normalize_user_direction, render_author_input, render_director_input,
+};
 use ferimenty_ports::{
-    BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, RegenMode, SceneBriefView,
-    SceneEditService, SceneSubmitReport, SceneSummary, ValidateLevel,
+    BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, CatalogService,
+    DirectionCheck, NarrationEdit, RedoScene, RegenMode, SceneBriefView, SceneEditOutcome,
+    SceneEditService, SceneRevisionInfo, ScenePromptView, SceneSubmitReport, SceneSummary,
+    ValidateLevel,
 };
 use ferimenty_scene::{COMPILER_VERSION, compile_to_html_at, spec_hash, validate_spec};
 use serde_json::json;
+
+/// Más palabras que esto (unos 17 s de voz) y el aviso sugiere dividir la escena.
+const NARRATION_WARN_WORDS: usize = 45;
 
 fn find<'a>(p: &'a Project, beat: &BeatId) -> Result<&'a Beat, FerimentyError> {
     p.beats
@@ -86,7 +94,113 @@ fn promote_complete_scenes(p: &mut Project) -> bool {
     }
 }
 
+/// Título de respaldo cuando el usuario edita una dirección sin título: las primeras palabras del
+/// concepto en mayúsculas (la etapa 2 impone el título de la dirección).
+fn fallback_title(beat: &Beat) -> String {
+    let mut title = String::new();
+    for word in beat.concepto.split_whitespace().take(7) {
+        let next = if title.is_empty() {
+            word.to_uppercase()
+        } else {
+            format!("{title} {}", word.to_uppercase())
+        };
+        if next.chars().count() > 64 {
+            break;
+        }
+        title = next;
+    }
+    if title.is_empty() {
+        "ESCENA".into()
+    } else {
+        title
+    }
+}
+
+fn info(code: &str, path: &str, message: impl Into<String>) -> ValidationIssue {
+    issue(code, path, message, None)
+}
+
+/// ¿Hay ya un MP4 que estas ediciones dejan atrás?
+fn video_exists(p: &Project) -> bool {
+    state::rank(p.estado) >= state::rank(PipelineState::Ensamblado)
+}
+
+fn revision_infos(scene: &SceneState) -> Vec<SceneRevisionInfo> {
+    scene
+        .historial
+        .iter()
+        .rev()
+        .map(|r| SceneRevisionInfo {
+            n: r.n,
+            motivo: r.motivo.clone(),
+            archivada_en: r.archivada_en,
+            spec_hash: r.spec_hash.clone(),
+            origen: r.origen,
+            titulo: r.spec.title.text.clone(),
+            png: r.png.clone(),
+        })
+        .collect()
+}
+
 impl App {
+    /// Resultado común de las ediciones de escena.
+    fn edit_outcome(
+        p: &Project,
+        beat: &BeatId,
+        job_id: Option<JobId>,
+        warnings: Vec<ValidationIssue>,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        let b = find(p, beat)?;
+        let mut obsoletos = Vec::new();
+        if b.audio.is_some() && b.audio.as_ref().is_some_and(|a| a.input_hash.is_empty()) {
+            obsoletos.push("audio".to_string());
+        }
+        if png_is_stale(b, &p.ajustes, COMPILER_VERSION) {
+            obsoletos.push("png".to_string());
+        }
+        Ok(SceneEditOutcome {
+            beat: b.clone(),
+            job_id,
+            warnings,
+            obsoletos,
+            reensamblar: video_exists(p),
+        })
+    }
+
+    /// Normaliza la dirección del usuario con el brief vigente. Los hallazgos son avisos.
+    fn prepare_direction(
+        p: &Project,
+        beat: &Beat,
+        direction: SceneDirection,
+    ) -> Result<(SceneDirection, Vec<ValidationIssue>), FerimentyError> {
+        let tokens = tokens_for(&p.ajustes.estilo)?;
+        let split = beat.active_split().is_some();
+        let shot = if split {
+            ShotKind::Before
+        } else {
+            ShotKind::Single
+        };
+        let scene_beat = shot_beat(beat, false);
+        let brief = compose(&BriefInput {
+            project: p,
+            beat: &scene_beat,
+            shot,
+            tokens: &tokens,
+            findings: &[],
+        });
+        let (mut d, warnings) = normalize_user_direction(&brief, direction);
+        let mut warnings = warnings;
+        if d.title.is_none() {
+            d.title = Some(fallback_title(beat));
+            warnings.push(info(
+                "title_from_concept",
+                "/title",
+                "La dirección no traía título: se usa el concepto en mayúsculas.",
+            ));
+        }
+        Ok((d, warnings))
+    }
+
     async fn emit_scenes_ready(&self, id: &ProjectId) {
         self.inner
             .bus
@@ -238,6 +352,324 @@ impl SceneEditService for App {
         })
     }
 
+    async fn scene_prompt(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+    ) -> Result<ScenePromptView, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let b = find(&p, beat)?;
+        let shot = if b.active_split().is_some() {
+            ShotKind::Before
+        } else {
+            ShotKind::Single
+        };
+        let view = self.scene_brief(id, beat, shot).await?;
+        let scene = b.escena.as_ref();
+        Ok(ScenePromptView {
+            scene_authoring: view.scene_authoring,
+            director_prompt: render_director_input(&view.brief),
+            author_prompt: view
+                .direction
+                .as_ref()
+                .map(|d| render_author_input(&view.brief, d)),
+            direction: view.direction,
+            direction_stale: view.direction_stale,
+            brief: view.brief,
+            spec: scene.map(|s| s.spec.clone()),
+            png: scene.and_then(|s| s.png.clone()),
+            warnings: scene
+                .and_then(|s| s.informe.as_ref())
+                .map(|r| r.warnings.clone())
+                .unwrap_or_default(),
+            revisions: scene.map(revision_infos).unwrap_or_default(),
+        })
+    }
+
+    async fn check_direction(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        direction: SceneDirection,
+    ) -> Result<DirectionCheck, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let b = find(&p, beat)?;
+        let (direction, warnings) = Self::prepare_direction(&p, b, direction)?;
+        let shot = if b.active_split().is_some() {
+            ShotKind::Before
+        } else {
+            ShotKind::Single
+        };
+        let tokens = tokens_for(&p.ajustes.estilo)?;
+        let brief = compose(&BriefInput {
+            project: &p,
+            beat: &shot_beat(b, false),
+            shot,
+            tokens: &tokens,
+            findings: &[],
+        });
+        Ok(DirectionCheck {
+            author_prompt: render_author_input(&brief, &direction),
+            direction,
+            warnings,
+        })
+    }
+
+    async fn regenerate_image_with_direction(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        direction: SceneDirection,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let (direction, warnings) = Self::prepare_direction(&p, find(&p, beat)?, direction)?;
+        let job = self
+            .launch(
+                id,
+                Plan::Redo {
+                    beat: beat.clone(),
+                    rewrite_narration: false,
+                    image: Some(RegenMode::ApplyDirection(direction)),
+                    voice: false,
+                    reason: "prompt_editado",
+                },
+            )
+            .await?;
+        Self::edit_outcome(&p, beat, Some(job), warnings)
+    }
+
+    async fn redo_scene(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        what: RedoScene,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        if !(what.narracion || what.imagen || what.voz) {
+            return Err(validation(vec![issue(
+                "nothing_to_redo",
+                "/",
+                "Elige al menos una parte de la escena para rehacer.",
+                Some("narracion, imagen o voz"),
+            )]));
+        }
+        let p = self.inner.load(id).await?;
+        find(&p, beat)?;
+        let job = self
+            .launch(
+                id,
+                Plan::Redo {
+                    beat: beat.clone(),
+                    rewrite_narration: what.narracion,
+                    image: what.imagen.then_some(RegenMode::Llm),
+                    voice: what.voz,
+                    reason: "rehecha",
+                },
+            )
+            .await?;
+        Self::edit_outcome(&p, beat, Some(job), Vec::new())
+    }
+
+    async fn edit_narration(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        edit: NarrationEdit,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        let text = strip_sound_annotations(&edit.texto);
+        let mut warnings = Vec::new();
+        let words = count_words(&text);
+        if words == 0 {
+            warnings.push(info(
+                "narration_empty",
+                "/texto",
+                "Sin texto narrado la escena queda en silencio de 1,5 s.",
+            ));
+        } else if words > NARRATION_WARN_WORDS {
+            warnings.push(info(
+                "narration_long",
+                "/texto",
+                format!(
+                    "La narración tiene {words} palabras (unos {:.0} s): conviene dividir la escena.",
+                    estimate_duration_seg(&text)
+                ),
+            ));
+        }
+        if !edit.regenerar_imagen {
+            warnings.push(info(
+                "image_not_regenerated",
+                "/imagen",
+                "La imagen se conserva tal cual; si ya no refleja lo que dice la narración, rehaz solo la imagen.",
+            ));
+        }
+        let b = beat.clone();
+        let t = text.clone();
+        self.edit(id, move |p| {
+            let i = pos(p, &b)?;
+            let beat = &mut p.beats[i];
+            if t.trim() == beat.texto_narracion.trim() {
+                return Ok(((), Vec::new()));
+            }
+            beat.duracion_estimada_seg = estimate_duration_seg(&t);
+            beat.texto_narracion = t;
+            // El audio queda obsoleto por hash y se marca para que el estado lo muestre. La imagen
+            // no depende de la narración: no se invalida. Los cortes por palabra ya no valen.
+            if let Some(a) = beat.audio.as_mut() {
+                a.input_hash.clear();
+            }
+            beat.visual_split = None;
+            Ok((
+                (),
+                vec![EventKind::SceneEdited {
+                    beat_id: b.clone(),
+                    action: "narracion".into(),
+                }],
+            ))
+        })
+        .await?;
+        let job = if edit.regenerar_voz || edit.regenerar_imagen {
+            Some(
+                self.launch(
+                    id,
+                    Plan::Redo {
+                        beat: beat.clone(),
+                        rewrite_narration: false,
+                        image: edit.regenerar_imagen.then_some(RegenMode::Llm),
+                        voice: edit.regenerar_voz,
+                        reason: "narracion_editada",
+                    },
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
+        let p = self.inner.load(id).await?;
+        Self::edit_outcome(&p, beat, job, warnings)
+    }
+
+    async fn set_scene_voice(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        voice_id: Option<String>,
+        regenerate: bool,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        if let Some(voice) = &voice_id
+            && !self.voices().await?.iter().any(|v| &v.id == voice)
+        {
+            return Err(validation(vec![issue(
+                "voice_unknown",
+                "/voice_id",
+                "Voz desconocida.",
+                Some("elige una voz de GET /api/voces"),
+            )]));
+        }
+        let b = beat.clone();
+        self.edit(id, move |p| {
+            let i = pos(p, &b)?;
+            p.beats[i].voz = voice_id.map(VoiceRef::Builtin);
+            Ok((
+                (),
+                vec![EventKind::SceneEdited {
+                    beat_id: b.clone(),
+                    action: "voz".into(),
+                }],
+            ))
+        })
+        .await?;
+        let job = if regenerate {
+            Some(
+                self.launch(
+                    id,
+                    Plan::Redo {
+                        beat: beat.clone(),
+                        rewrite_narration: false,
+                        image: None,
+                        voice: true,
+                        reason: "voz",
+                    },
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
+        let p = self.inner.load(id).await?;
+        Self::edit_outcome(&p, beat, job, Vec::new())
+    }
+
+    async fn revert_scene_image(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        revision: u32,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let target = find(&p, beat)?
+            .escena
+            .as_ref()
+            .and_then(|s| s.historial.iter().find(|r| r.n == revision))
+            .cloned()
+            .ok_or_else(|| FerimentyError::NotFound(format!("revisión {revision} de {beat}")))?;
+        if let Some(png) = &target.png
+            && !self.inner.d.artifacts.exists(id, &png.ruta).await
+        {
+            return Err(FerimentyError::NotFound(format!(
+                "el PNG de la revisión {revision} ya no está en el disco"
+            )));
+        }
+        let now = self.inner.d.clock.now();
+        let b = beat.clone();
+        let ready = self
+            .edit(id, move |p| {
+                let i = pos(p, &b)?;
+                let scene = p.beats[i]
+                    .escena
+                    .as_mut()
+                    .ok_or_else(|| FerimentyError::NotFound(format!("escena de {b}")))?;
+                let n = scene.next_revision();
+                let current = scene.to_revision(n, "restaurada", now);
+                scene.historial.retain(|r| r.n != target.n);
+                scene.historial.push(current);
+                let extra = scene
+                    .historial
+                    .len()
+                    .saturating_sub(ferimenty_domain::MAX_SCENE_REVISIONS);
+                scene.historial.drain(..extra);
+                scene.spec = target.spec;
+                scene.direction = target.direction;
+                scene.spec_hash = target.spec_hash;
+                scene.origen = target.origen;
+                scene.intentos = target.intentos;
+                scene.estado = target.estado;
+                scene.informe = target.informe;
+                scene.png = target.png;
+                let mut events = vec![EventKind::SceneEdited {
+                    beat_id: b.clone(),
+                    action: "revertir".into(),
+                }];
+                if promote_complete_scenes(p) {
+                    events.push(EventKind::StateChanged {
+                        from: PipelineState::AudioListo,
+                        to: PipelineState::ImagenesListas,
+                    });
+                }
+                Ok(((), events))
+            })
+            .await;
+        ready?;
+        let p = self.inner.load(id).await?;
+        let mut warnings = Vec::new();
+        if png_is_stale(find(&p, beat)?, &p.ajustes, COMPILER_VERSION) {
+            warnings.push(info(
+                "image_stale",
+                "/png",
+                "La imagen restaurada se hizo con otro estilo o compilador: recaptúrala para usarla.",
+            ));
+        }
+        Self::edit_outcome(&p, beat, None, warnings)
+    }
+
     async fn submit_scene_spec(
         &self,
         id: &ProjectId,
@@ -308,7 +740,21 @@ impl SceneEditService for App {
         // El PNG anterior se conserva (obsoleto por hash) hasta recapturar.
         let prev_png = p.beats[i].escena.as_ref().and_then(|e| e.png.clone());
         let fixes = report.auto_fixes.clone();
+        // La escena que se reemplaza pasa al historial (nunca se pierde); un guardado sin cambios no.
+        let mut historial = p.beats[i]
+            .escena
+            .as_ref()
+            .map(|s| s.historial.clone())
+            .unwrap_or_default();
+        if let Some(prev) = p.beats[i].escena.as_ref().filter(|s| s.spec_hash != sh) {
+            historial.push(prev.to_revision(prev.next_revision(), "spec_manual", inner.d.clock.now()));
+            let extra = historial
+                .len()
+                .saturating_sub(ferimenty_domain::MAX_SCENE_REVISIONS);
+            historial.drain(..extra);
+        }
         p.beats[i].escena = Some(SceneState {
+            historial,
             direction: None,
             spec,
             spec_hash: sh.clone(),
@@ -435,11 +881,19 @@ impl SceneEditService for App {
         let mut p = inner.load(id).await?;
         let i = pos(&p, beat)?;
         let sid = p.beats[i].id.scene_id();
-        let rel = if scale == 1 {
+        let mut rel = if scale == 1 {
             format!("png/{sid}.png")
         } else {
             format!("png/{sid}@{scale}x.png")
         };
+        // No se sobrescribe un PNG que una revisión archivada todavía referencia.
+        if p.beats[i].escena.as_ref().is_some_and(|s| {
+            s.historial
+                .iter()
+                .any(|r| r.png.as_ref().is_some_and(|x| x.ruta == rel))
+        }) {
+            rel = format!("png/{sid}-{}.png", inner.d.ids.new_id());
+        }
         let cap = self.capture_beat(&p, &p.beats[i], scale, &rel).await?;
         let scene = p.beats[i].escena.as_ref().expect("escena capturada");
         let mut report = scene.informe.clone().unwrap_or_default();
@@ -596,6 +1050,7 @@ impl SceneEditService for App {
                     audio: None,
                     escena: None,
                     visual_split: None,
+                    voz: None,
                 },
             );
             if p.personajes.is_empty() {

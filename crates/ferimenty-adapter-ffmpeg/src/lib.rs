@@ -333,6 +333,7 @@ impl FfmpegAssembler {
         // 1) un clip por beat (reutilizando los ya renderizados con la misma clave)
         let mut clip_paths: Vec<PathBuf> = Vec::with_capacity(plan.clips.len());
         let mut frames: Vec<u32> = Vec::with_capacity(plan.clips.len());
+        let mut reused = 0usize;
         for c in &plan.clips {
             if cancel.is_cancelled() {
                 return Err(FerimentyError::Cancelled);
@@ -364,6 +365,8 @@ impl FfmpegAssembler {
                 });
                 run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
                 tokio::fs::rename(&tmp, &cached).await.map_err(io_err)?;
+            } else {
+                reused += 1;
             }
             clip_paths.push(cached);
             step += 1;
@@ -472,6 +475,8 @@ impl FfmpegAssembler {
                 "words_in_subtitles_pct": if plan.ass_path.is_none() { serde_json::Value::Null } else { serde_json::json!(if events > 0 { 100.0 } else { 0.0 }) },
                 "subtitle_events": events,
                 "black_frames": black,
+                "clips_total": plan.clips.len(),
+                "clips_reused": reused,
             }),
         })
     }

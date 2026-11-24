@@ -79,7 +79,7 @@ pub(crate) async fn run(
                 .synthesize(
                     SpeechRequest {
                         text: text.clone(),
-                        voice: p.ajustes.voz.clone(),
+                        voice: beat.voz.clone().unwrap_or_else(|| p.ajustes.voz.clone()),
                         language: p.ajustes.idioma.clone(),
                         out_wav: wav.clone(),
                     },

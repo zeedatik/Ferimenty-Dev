@@ -133,6 +133,7 @@ impl RuleSegmenter {
                     audio: None,
                     escena: None,
                     visual_split: None,
+                    voz: None,
                 }
             })
             .collect();

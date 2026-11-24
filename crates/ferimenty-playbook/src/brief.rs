@@ -370,12 +370,19 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
     ));
     let shown = SceneDirection {
         brief_hash: None,
+        user_note: None,
         ..direction.clone()
     };
     s.push_str(&format!(
         "DIRECCIÓN ACEPTADA (impleméntala; el título ya está decidido):\n{}\n",
         json!(shown)
     ));
+    if let Some(note) = direction.user_note.as_deref().filter(|n| !n.is_empty()) {
+        s.push_str(&format!(
+            "INDICACIÓN DEL USUARIO (prevalece sobre lo demás mientras quepa en el catálogo y los límites): {}\n",
+            json!(note)
+        ));
+    }
     s.push_str(&findings_text(brief));
     s
 }
@@ -1194,6 +1201,46 @@ pub fn impose_direction_title(spec: &mut Value, direction: &SceneDirection) {
                 .then(|| current.to_string())
         });
     spec["title"]["accent_word"] = accent.map_or(Value::Null, |a| json!(a.to_uppercase()));
+}
+
+/// Longitud máxima de la indicación libre del usuario.
+pub const USER_NOTE_MAX_CHARS: usize = 400;
+
+/// Normaliza una dirección escrita por el usuario (contrato v9) y la valida con las mismas reglas que
+/// la del director. Nunca falla: los hallazgos vuelven como avisos para que no bloqueen la edición
+/// manual. El título pasa a mayúsculas, los props que el catálogo reconoce se reducen a su id y la
+/// dirección queda atada al brief vigente.
+pub fn normalize_user_direction(
+    brief: &SceneBrief,
+    mut direction: SceneDirection,
+) -> (SceneDirection, Vec<ValidationIssue>) {
+    let clean = |t: &mut String| *t = t.trim().to_string();
+    clean(&mut direction.action);
+    clean(&mut direction.focal_point);
+    clean(&mut direction.composition);
+    direction.title = direction
+        .title
+        .take()
+        .map(|t| t.trim().to_uppercase())
+        .filter(|t| !t.is_empty());
+    direction.user_note = direction
+        .user_note
+        .take()
+        .map(|n| n.trim().chars().take(USER_NOTE_MAX_CHARS).collect::<String>())
+        .filter(|n| !n.is_empty());
+    for text in [&mut direction.emphasis, &mut direction.mood, &mut direction.data_point] {
+        *text = text.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+    }
+    direction.props = direction
+        .props
+        .iter()
+        .map(|p| resolve_prop(brief, p).unwrap_or_else(|| p.trim().to_string()))
+        .filter(|p| !p.is_empty())
+        .collect();
+    let report = validate_direction(brief, &direction);
+    direction.brief_hash = Some(brief.hash.clone());
+    let warnings = report.errors.into_iter().chain(report.warnings).collect();
+    (direction, warnings)
 }
 
 /// Figura de ejemplo para pruebas y documentación.

@@ -14,7 +14,7 @@ pub fn audio_input_hash(b: &Beat, s: &ProjectSettings, tts_version: &str) -> Str
     let v = json!({
         "tag": AUDIO_TAG,
         "texto": b.texto_narracion.trim(),
-        "voz": serde_json::to_value(&s.voz).unwrap_or(Value::Null),
+        "voz": serde_json::to_value(b.voz.as_ref().unwrap_or(&s.voz)).unwrap_or(Value::Null),
         "idioma": s.idioma,
         "tts": tts_version,
     });

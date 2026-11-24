@@ -1,4 +1,5 @@
-use super::{BeatId, SceneSpec, ValidationReport};
+use super::{BeatId, SceneSpec, ValidationReport, VoiceRef};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -65,6 +66,9 @@ pub struct Beat {
     /// Segundo plano opcional dentro del mismo audio.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visual_split: Option<VisualSplit>,
+    /// Voz propia de esta escena (contrato v9). Sin ella se usa `ajustes.voz`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voz: Option<VoiceRef>,
 }
 
 /// Se corta después de la palabra indicada (posición desde 1).
@@ -130,6 +134,65 @@ pub struct SceneState {
     pub estado: SceneStatus,
     pub informe: Option<ValidationReport>,
     pub png: Option<PngArtifact>,
+    /// Versiones anteriores de la imagen, de la más antigua a la más reciente (contrato v9).
+    /// Inmutables: restaurar una la mueve a la cabeza y archiva la vigente.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub historial: Vec<SceneRevision>,
+}
+
+/// Máximo de revisiones que conserva una escena.
+pub const MAX_SCENE_REVISIONS: usize = 10;
+
+/// Copia inmutable de lo que definía la imagen de una escena antes de reemplazarla (contrato v9).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct SceneRevision {
+    /// Número creciente por escena; nunca se reutiliza.
+    pub n: u32,
+    /// Por qué se archivó: `regenerada`, `prompt_editado`, `spec_manual`, `rehecha`, `restaurada`...
+    pub motivo: String,
+    pub archivada_en: DateTime<Utc>,
+    pub spec: SceneSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<SceneDirection>,
+    pub spec_hash: String,
+    pub origen: SceneOrigin,
+    pub intentos: u32,
+    pub estado: SceneStatus,
+    pub informe: Option<ValidationReport>,
+    pub png: Option<PngArtifact>,
+}
+
+impl SceneState {
+    /// Copia de la escena como revisión archivable.
+    pub fn to_revision(&self, n: u32, motivo: &str, archivada_en: DateTime<Utc>) -> SceneRevision {
+        SceneRevision {
+            n,
+            motivo: motivo.to_string(),
+            archivada_en,
+            spec: self.spec.clone(),
+            direction: self.direction.clone(),
+            spec_hash: self.spec_hash.clone(),
+            origen: self.origen,
+            intentos: self.intentos,
+            estado: self.estado,
+            informe: self.informe.clone(),
+            png: self.png.clone(),
+        }
+    }
+
+    /// Número que recibirá la próxima revisión archivada.
+    pub fn next_revision(&self) -> u32 {
+        self.historial.iter().map(|r| r.n).max().unwrap_or(0) + 1
+    }
+
+    /// Archiva la escena vigente en `historial` (recorta las más antiguas).
+    pub fn archive(&mut self, motivo: &str, now: DateTime<Utc>) {
+        let n = self.next_revision();
+        let rev = self.to_revision(n, motivo, now);
+        self.historial.push(rev);
+        let extra = self.historial.len().saturating_sub(MAX_SCENE_REVISIONS);
+        self.historial.drain(..extra);
+    }
 }
 
 /// Dirección del plano (etapa 1): qué se ve, qué se lee primero y cómo se compone. Los tres campos
@@ -159,6 +222,10 @@ pub struct SceneDirection {
     /// Cómo se refleja el tono de la historia y el estilo elegido.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mood: Option<String>,
+    /// Indicación libre del usuario para la imagen (contrato v9). Prevalece sobre el resto si cabe en
+    /// el catálogo; el autor la recibe junto con la dirección. Hasta 400 caracteres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_note: Option<String>,
     /// Hash del `SceneBrief` con el que se escribió (detecta una dirección obsoleta).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_hash: Option<String>,
@@ -180,6 +247,7 @@ impl SceneDirection {
             emphasis: None,
             data_point: None,
             mood: None,
+            user_note: None,
             brief_hash: None,
         }
     }
