@@ -56,9 +56,21 @@ const n = ids.length;
 // 1. Prompt de la imagen: ver, validar sin guardar y regenerar SOLO esa escena.
 const view = await json(`${scene}/prompt`);
 assert.ok(view.director_prompt.includes("CATÁLOGO"));
-assert.ok(view.author_prompt && view.direction.title && view.png);
+// En `two_stage` la escena guarda la dirección que recibió el autor. En `single` no hay director:
+// la vista no trae dirección ni prompt del autor (se ve la spec), y quien edita escribe una
+// dirección desde cero; se regenera con el autor de dos etapas (contrato v9).
+const single = view.scene_authoring === "single";
+if (single) {
+  assert.equal(view.direction, null);
+  assert.equal(view.author_prompt, null);
+  assert.ok(view.spec?.title && view.png);
+} else {
+  assert.ok(view.author_prompt && view.direction.title && view.png);
+}
 assert.deepEqual(view.revisions, []);
-const direction = { ...view.direction, title: "titulo editado e2e", user_note: "Que el personaje mire a la derecha" };
+const direction = single
+  ? { action: "Un explorador observa una brújula", focal_point: "la brújula", composition: "plano medio centrado", title: "titulo editado e2e", user_note: "Que el personaje mire a la derecha" }
+  : { ...view.direction, title: "titulo editado e2e", user_note: "Que el personaje mire a la derecha" };
 delete direction.brief_hash;
 const checked = await json(`${scene}/prompt/validar`, { method: "POST", body: { direction }, status: 200 });
 assert.equal(checked.direction.title, "TITULO EDITADO E2E");
@@ -143,7 +155,7 @@ assert.equal(exportA.clips_total, n);
 // Un cambio que no altera duraciones (la imagen de una sola escena): solo esa escena se recalcula.
 const edit = ids[5];
 const view2 = await json(`${project}/escenas/${edit}/prompt`);
-const d2 = { ...view2.direction, title: "otro titulo e2e" };
+const d2 = { ...(view2.direction ?? direction), title: "otro titulo e2e" };
 delete d2.brief_hash;
 await done((await json(`${project}/escenas/${edit}/prompt`, { method: "PUT", body: { direction: d2 }, status: 202 })).job_id);
 const masterB = await assemble();

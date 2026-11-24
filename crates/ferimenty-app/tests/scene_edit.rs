@@ -437,3 +437,58 @@ async fn history_keeps_every_png_on_disk_even_across_full_stage_reruns() {
         assert!(h.artifacts.exists(&id, &r.png.as_ref().unwrap().ruta).await);
     }
 }
+
+/// Autoría en una etapa (`single`): no hay director, así que la vista no trae dirección ni prompt
+/// del autor, pero sí la spec y el PNG; se puede escribir una dirección, validarla y regenerar solo
+/// esa imagen (con el autor de dos etapas), y rehacer narración, imagen y voz.
+#[tokio::test]
+async fn single_authoring_shows_the_spec_and_still_allows_writing_a_direction() {
+    let h = harness(Opts::default());
+    let mut request = create_req(8);
+    request.ajustes.scene_authoring = SceneAuthoring::Single;
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::Ensamblado).await;
+    let target = b(3);
+    let before = h.app.get(&id).await.unwrap();
+    let view = h.app.scene_prompt(&id, &target).await.unwrap();
+    assert_eq!(view.scene_authoring, SceneAuthoring::Single);
+    assert!(view.direction.is_none() && view.author_prompt.is_none());
+    assert!(view.spec.is_some() && view.png.is_some());
+
+    let mut direction = ferimenty_domain::SceneDirection::basic(
+        "Una exploradora mira la brújula",
+        "la brújula",
+        "plano medio centrado",
+    );
+    direction.title = Some("TITULO MANUAL".into());
+    let check = h
+        .app
+        .check_direction(&id, &target, direction.clone())
+        .await
+        .unwrap();
+    assert!(!check.author_prompt.is_empty());
+    let out = h
+        .app
+        .regenerate_image_with_direction(&id, &target, direction)
+        .await
+        .unwrap();
+    wait_ok(&h, &out).await;
+    let after = h.app.get(&id).await.unwrap();
+    assert_eq!(others(&before, &target), others(&after, &target));
+    assert_eq!(after.beats[2].escena.as_ref().unwrap().historial.len(), 1);
+
+    let redo = h
+        .app
+        .redo_scene(
+            &id,
+            &b(4),
+            RedoScene {
+                narracion: true,
+                imagen: true,
+                voz: true,
+            },
+        )
+        .await
+        .unwrap();
+    wait_ok(&h, &redo).await;
+}
