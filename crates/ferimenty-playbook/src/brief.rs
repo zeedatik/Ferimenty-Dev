@@ -1226,10 +1226,22 @@ pub fn normalize_user_direction(
     direction.user_note = direction
         .user_note
         .take()
-        .map(|n| n.trim().chars().take(USER_NOTE_MAX_CHARS).collect::<String>())
+        .map(|n| {
+            n.trim()
+                .chars()
+                .take(USER_NOTE_MAX_CHARS)
+                .collect::<String>()
+        })
         .filter(|n| !n.is_empty());
-    for text in [&mut direction.emphasis, &mut direction.mood, &mut direction.data_point] {
-        *text = text.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+    for text in [
+        &mut direction.emphasis,
+        &mut direction.mood,
+        &mut direction.data_point,
+    ] {
+        *text = text
+            .take()
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
     }
     direction.props = direction
         .props

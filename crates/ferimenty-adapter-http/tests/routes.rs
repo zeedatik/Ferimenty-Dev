@@ -29,7 +29,11 @@ impl Mock {
     fn check(&self) -> Result<(), FerimentyError> {
         self.fail.lock().unwrap().clone().map_or(Ok(()), Err)
     }
-    fn outcome(&self, id: &ProjectId, job: Option<&str>) -> Result<SceneEditOutcome, FerimentyError> {
+    fn outcome(
+        &self,
+        id: &ProjectId,
+        job: Option<&str>,
+    ) -> Result<SceneEditOutcome, FerimentyError> {
         self.project(id)?;
         Ok(SceneEditOutcome {
             beat: beat(),
@@ -254,7 +258,10 @@ impl SceneEditService for Mock {
         _: &BeatId,
         edit: NarrationEdit,
     ) -> Result<SceneEditOutcome, FerimentyError> {
-        self.outcome(id, (edit.regenerar_voz || edit.regenerar_imagen).then_some("j6"))
+        self.outcome(
+            id,
+            (edit.regenerar_voz || edit.regenerar_imagen).then_some("j6"),
+        )
     }
     async fn set_scene_voice(
         &self,
@@ -699,7 +706,12 @@ async fn every_route_answers_with_its_status() {
             Some(json!({"nivel":"?"})),
             422,
         ),
-        (Method::GET, "/api/proyectos/p1/escenas/b01/prompt", None, 404),
+        (
+            Method::GET,
+            "/api/proyectos/p1/escenas/b01/prompt",
+            None,
+            404,
+        ),
         (
             Method::POST,
             "/api/proyectos/p1/escenas/b01/prompt/validar",
@@ -715,7 +727,9 @@ async fn every_route_answers_with_its_status() {
         (
             Method::PUT,
             "/api/proyectos/p1/escenas/b01/prompt",
-            Some(json!({"direction":{"action":"a","focal_point":"f","composition":"c","user_note":"n"}})),
+            Some(
+                json!({"direction":{"action":"a","focal_point":"f","composition":"c","user_note":"n"}}),
+            ),
             202,
         ),
         (

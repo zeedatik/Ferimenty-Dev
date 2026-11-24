@@ -31,7 +31,11 @@ async fn wait_ok(h: &Harness, out: &SceneEditOutcome) {
 }
 
 fn others(p: &Project, except: &BeatId) -> Vec<Beat> {
-    p.beats.iter().filter(|x| &x.id != except).cloned().collect()
+    p.beats
+        .iter()
+        .filter(|x| &x.id != except)
+        .cloned()
+        .collect()
 }
 
 async fn reassemble(h: &Harness, id: &ProjectId) -> Value {
@@ -42,7 +46,9 @@ async fn reassemble(h: &Harness, id: &ProjectId) -> Value {
 }
 
 fn direction_of(view: &ScenePromptView) -> ferimenty_domain::SceneDirection {
-    view.direction.clone().expect("dos etapas guarda la dirección")
+    view.direction
+        .clone()
+        .expect("dos etapas guarda la dirección")
 }
 
 #[tokio::test]
@@ -92,7 +98,10 @@ async fn editing_the_prompt_regenerates_only_that_scene() {
     let png = scene.png.as_ref().unwrap();
     assert_ne!(png.sha256, old.sha256);
     assert_ne!(png.ruta, old.ruta, "el PNG nuevo no pisa el anterior");
-    assert!(h.artifacts.exists(&id, &old.ruta).await, "el anterior sigue en disco");
+    assert!(
+        h.artifacts.exists(&id, &old.ruta).await,
+        "el anterior sigue en disco"
+    );
     assert_eq!(scene.historial.len(), 1);
     assert_eq!(scene.historial[0].motivo, "prompt_editado");
     assert_eq!(scene.historial[0].png.as_ref().unwrap().sha256, old.sha256);
@@ -119,7 +128,10 @@ async fn reverting_restores_the_previous_image_and_keeps_the_edit_in_history() {
         .await
         .unwrap();
     wait_ok(&h, &out).await;
-    let edited = h.app.get(&id).await.unwrap().beats[1].escena.clone().unwrap();
+    let edited = h.app.get(&id).await.unwrap().beats[1]
+        .escena
+        .clone()
+        .unwrap();
     assert_ne!(edited.spec_hash, old.spec_hash);
 
     let reverted = h.app.revert_scene_image(&id, &target, 1).await.unwrap();
@@ -128,7 +140,10 @@ async fn reverting_restores_the_previous_image_and_keeps_the_edit_in_history() {
     let scene = now.beats[1].escena.as_ref().unwrap();
     assert_eq!(scene.spec, old.spec);
     assert_eq!(scene.spec_hash, old.spec_hash);
-    assert_eq!(scene.png, old.png, "se restaura el mismo PNG sin recapturar");
+    assert_eq!(
+        scene.png, old.png,
+        "se restaura el mismo PNG sin recapturar"
+    );
     // La edición no se pierde: queda archivada y se puede volver a ella.
     assert_eq!(scene.historial.len(), 1);
     assert_eq!(scene.historial[0].spec_hash, edited.spec_hash);
@@ -165,7 +180,11 @@ async fn editing_the_narration_invalidates_only_the_audio_unless_the_image_is_re
     assert!(out.job_id.is_none());
     assert_eq!(out.obsoletos, ["audio"]);
     assert!(out.reensamblar);
-    assert!(out.warnings.iter().any(|w| w.code == "image_not_regenerated"));
+    assert!(
+        out.warnings
+            .iter()
+            .any(|w| w.code == "image_not_regenerated")
+    );
     let mid = h.app.get(&id).await.unwrap();
     assert_eq!(
         before.beats[3].escena, mid.beats[3].escena,
@@ -174,7 +193,10 @@ async fn editing_the_narration_invalidates_only_the_audio_unless_the_image_is_re
     assert_eq!(others(&before, &target), others(&mid, &target));
     // Reensamblar con el audio obsoleto se rechaza con `stale_audio`.
     let job = h.app.run_stage(&id, Stage::Assemble).await.unwrap();
-    assert_eq!(h.app.wait_job(&job).await.unwrap().status, JobStatus::Failed);
+    assert_eq!(
+        h.app.wait_job(&job).await.unwrap().status,
+        JobStatus::Failed
+    );
 
     // Regenerar solo la voz de esa escena.
     let out = h
@@ -250,7 +272,10 @@ async fn a_scene_can_have_its_own_voice_from_the_current_catalog() {
         .unwrap();
     wait_ok(&h, &out).await;
     let after = h.app.get(&id).await.unwrap();
-    assert_eq!(after.beats[1].voz, Some(VoiceRef::Builtin("alterna".into())));
+    assert_eq!(
+        after.beats[1].voz,
+        Some(VoiceRef::Builtin("alterna".into()))
+    );
     assert_ne!(
         before.beats[1].audio.as_ref().unwrap().sha256,
         after.beats[1].audio.as_ref().unwrap().sha256
@@ -261,7 +286,11 @@ async fn a_scene_can_have_its_own_voice_from_the_current_catalog() {
     let status = h.app.status(&id).await.unwrap();
     assert_eq!(status.nodos[1].audio, "lista");
     // Volver a la voz del proyecto es otra edición propia de esa escena.
-    let out = h.app.set_scene_voice(&id, &target, None, true).await.unwrap();
+    let out = h
+        .app
+        .set_scene_voice(&id, &target, None, true)
+        .await
+        .unwrap();
     wait_ok(&h, &out).await;
     let back = h.app.get(&id).await.unwrap();
     assert_eq!(back.beats[1].voz, None);
@@ -291,10 +320,17 @@ async fn redoing_the_whole_scene_rewrites_narration_then_image_then_voice() {
         .unwrap();
     wait_ok(&h, &out).await;
     let after = h.app.get(&id).await.unwrap();
-    assert!(after.beats[2].texto_narracion.starts_with("Dicho de otro modo"));
+    assert!(
+        after.beats[2]
+            .texto_narracion
+            .starts_with("Dicho de otro modo")
+    );
     assert_ne!(before.beats[2].audio, after.beats[2].audio);
     assert_ne!(before.beats[2].escena, after.beats[2].escena);
-    assert_eq!(after.beats[2].escena.as_ref().unwrap().historial[0].motivo, "rehecha");
+    assert_eq!(
+        after.beats[2].escena.as_ref().unwrap().historial[0].motivo,
+        "rehecha"
+    );
     assert_eq!(others(&before, &target), others(&after, &target));
     // Orden fijo de los pasos y eventos por escena.
     let ev = events(&h.app, &id).await;
@@ -302,15 +338,34 @@ async fn redoing_the_whole_scene_rewrites_narration_then_image_then_voice() {
         .iter()
         .filter_map(|e| match &e.kind {
             ferimenty_domain::EventKind::Progress {
-                stage, beat_id: Some(bid), ..
+                stage,
+                beat_id: Some(bid),
+                ..
             } if bid == &target => Some(*stage),
             _ => None,
         })
         .collect::<Vec<_>>();
-    let first_voice = beat_progress.iter().position(|s| *s == Stage::Voice).unwrap();
-    assert!(beat_progress[..first_voice].iter().all(|s| *s == Stage::Scenes));
+    let first_voice = beat_progress
+        .iter()
+        .position(|s| *s == Stage::Voice)
+        .unwrap();
+    assert!(
+        beat_progress[..first_voice]
+            .iter()
+            .all(|s| *s == Stage::Scenes)
+    );
     assert!(matches!(
-        h.app.redo_scene(&id, &target, RedoScene { narracion: false, imagen: false, voz: false }).await,
+        h.app
+            .redo_scene(
+                &id,
+                &target,
+                RedoScene {
+                    narracion: false,
+                    imagen: false,
+                    voz: false
+                }
+            )
+            .await,
         Err(ferimenty_domain::FerimentyError::Validation(_))
     ));
 }
@@ -324,9 +379,16 @@ async fn validators_warn_but_never_block_a_manual_prompt_edit() {
     direction.props = vec!["objeto-que-no-existe".into()];
     direction.title = Some("TITULO CON AVISOS".into());
     direction.action = "x".repeat(200); // supera los 160 caracteres que pide el validador
-    let check = h.app.check_direction(&id, &target, direction.clone()).await.unwrap();
+    let check = h
+        .app
+        .check_direction(&id, &target, direction.clone())
+        .await
+        .unwrap();
     assert!(!check.warnings.is_empty());
-    assert_eq!(check.direction.brief_hash.as_deref(), Some(view.brief.hash.as_str()));
+    assert_eq!(
+        check.direction.brief_hash.as_deref(),
+        Some(view.brief.hash.as_str())
+    );
     let out = h
         .app
         .regenerate_image_with_direction(&id, &target, direction)

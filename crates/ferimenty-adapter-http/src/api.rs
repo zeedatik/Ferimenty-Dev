@@ -12,9 +12,9 @@ use ferimenty_domain::{
     ProjectId, ProjectSummary, SceneDirection, ShotKind, Stage, ValidationReport,
 };
 use ferimenty_ports::{
-    BeatInput, BeatPatch, CreateProject, DirectionCheck, ExportVideos, HealthReport,
-    NarrationEdit, ProjectPatch, RedoScene, RegenMode, SceneBriefView, SceneEditOutcome,
-    ScenePromptView, SceneSubmitReport, SceneSummary, ValidateLevel,
+    BeatInput, BeatPatch, CreateProject, DirectionCheck, ExportVideos, HealthReport, NarrationEdit,
+    ProjectPatch, RedoScene, RegenMode, SceneBriefView, SceneEditOutcome, ScenePromptView,
+    SceneSubmitReport, SceneSummary, ValidateLevel,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -500,7 +500,9 @@ pub async fn edit_narration(
     Path((id, beat)): Path<(ProjectId, BeatId)>,
     Payload(body): Payload<NarrationEdit>,
 ) -> Result<(StatusCode, Json<Value>), Problem> {
-    Ok(edit_response(s.scenes.edit_narration(&id, &beat, body).await?))
+    Ok(edit_response(
+        s.scenes.edit_narration(&id, &beat, body).await?,
+    ))
 }
 
 #[derive(Deserialize)]

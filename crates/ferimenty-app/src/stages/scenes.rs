@@ -14,9 +14,8 @@ use ferimenty_domain::logic::hash::{scene_input_hash, scene_png_is_stale};
 use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
     Beat, BeatId, EventKind, FerimentyError, MAX_SCENE_REVISIONS, PipelineState, PngArtifact,
-    Project, SceneAuthoring, SceneRevision,
-    SceneBrief, SceneDirection, SceneOrigin, SceneSpec, SceneState, SceneStatus, ShotKind, Stage,
-    StyleConfig, ValidationIssue, ValidationReport,
+    Project, SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin, SceneRevision, SceneSpec,
+    SceneState, SceneStatus, ShotKind, Stage, StyleConfig, ValidationIssue, ValidationReport,
 };
 use ferimenty_playbook::AssetCatalog;
 use ferimenty_playbook::brief::{

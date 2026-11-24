@@ -50,7 +50,7 @@ pub fn with_scene(mut b: Beat, hash: &str) -> Beat {
             sha256: "11".repeat(32),
             input_hash: hash.into(),
         }),
-            historial: Vec::new(),
+        historial: Vec::new(),
     });
     b
 }

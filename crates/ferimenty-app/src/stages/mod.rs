@@ -124,7 +124,10 @@ async fn redo(
 ) -> Result<Outcome, FerimentyError> {
     let mut result = json!({"beat_id": beat, "steps": []});
     let mut done = |step: &str, r: Value| {
-        result["steps"].as_array_mut().expect("arreglo").push(json!(step));
+        result["steps"]
+            .as_array_mut()
+            .expect("arreglo")
+            .push(json!(step));
         result[step] = r;
     };
     if rewrite_narration {

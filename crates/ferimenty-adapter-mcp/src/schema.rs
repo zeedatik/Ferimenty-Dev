@@ -77,7 +77,10 @@ fn direction() -> Value {
                     &[("who", text(80)), ("intent", text(300)),
                       ("size", choice(&["small","medium","large"]))])}),
             ),
-            ("props", json!({"type":"array","items":text(80),"maxItems":8})),
+            (
+                "props",
+                json!({"type":"array","items":text(80),"maxItems":8}),
+            ),
             ("emphasis", text(600)),
             ("data_point", text(300)),
             ("mood", text(600)),
@@ -451,7 +454,10 @@ fn build() -> Catalog {
         true,
         true,
         &[],
-        &[("max_px", integer(1, 768)), ("revision", integer(1, 10_000))],
+        &[
+            ("max_px", integer(1, 768)),
+            ("revision", integer(1, 10_000)),
+        ],
     );
     add(
         "get_scene_prompt",
@@ -469,7 +475,10 @@ fn build() -> Catalog {
         true,
         true,
         &["direction"],
-        &[("direction", direction()), ("dry_run", json!({"type":"boolean"}))],
+        &[
+            ("direction", direction()),
+            ("dry_run", json!({"type":"boolean"})),
+        ],
     );
     add(
         "edit_scene_narration",
@@ -481,7 +490,10 @@ fn build() -> Catalog {
         &[
             ("text", text(2000)),
             ("regenerate_voice", json!({"type":"boolean","default":true})),
-            ("regenerate_image", json!({"type":"boolean","default":false})),
+            (
+                "regenerate_image",
+                json!({"type":"boolean","default":false}),
+            ),
         ],
     );
     add(
@@ -492,7 +504,10 @@ fn build() -> Catalog {
         true,
         &["voice_id"],
         &[
-            ("voice_id", json!({"type":["string","null"],"maxLength":160})),
+            (
+                "voice_id",
+                json!({"type":["string","null"],"maxLength":160}),
+            ),
             ("regenerate", json!({"type":"boolean","default":true})),
         ],
     );
@@ -696,19 +711,36 @@ mod tests {
         let direction = json!({"action":"a","focal_point":"f","composition":"c","title":"T",
             "cast":[{"who":"cuerpo","intent":"i","size":"large"}],"props":["alarma"],"user_note":"n"});
         assert!(ok("get_scene_prompt", base.clone()));
-        assert!(ok("edit_scene_prompt", with(json!({"direction": direction}))));
-        assert!(ok("edit_scene_prompt", with(json!({"direction": direction, "dry_run": true}))));
+        assert!(ok(
+            "edit_scene_prompt",
+            with(json!({"direction": direction}))
+        ));
+        assert!(ok(
+            "edit_scene_prompt",
+            with(json!({"direction": direction, "dry_run": true}))
+        ));
         // La dirección exige sus tres campos y rechaza claves ajenas (también `brief_hash`).
-        assert!(!ok("edit_scene_prompt", with(json!({"direction": {"action":"a"}}))));
         assert!(!ok(
             "edit_scene_prompt",
-            with(json!({"direction": {"action":"a","focal_point":"f","composition":"c","brief_hash":"x"}}))
+            with(json!({"direction": {"action":"a"}}))
+        ));
+        assert!(!ok(
+            "edit_scene_prompt",
+            with(
+                json!({"direction": {"action":"a","focal_point":"f","composition":"c","brief_hash":"x"}})
+            )
         ));
         assert!(!ok("edit_scene_prompt", base.clone()));
-        assert!(ok("edit_scene_narration", with(json!({"text":"hola","regenerate_image":true}))));
+        assert!(ok(
+            "edit_scene_narration",
+            with(json!({"text":"hola","regenerate_image":true}))
+        ));
         assert!(!ok("edit_scene_narration", with(json!({"text":""}))));
         assert!(ok("set_scene_voice", with(json!({"voice_id":"default"}))));
-        assert!(ok("set_scene_voice", with(json!({"voice_id":null,"regenerate":false}))));
+        assert!(ok(
+            "set_scene_voice",
+            with(json!({"voice_id":null,"regenerate":false}))
+        ));
         assert!(!ok("set_scene_voice", base.clone()));
         assert!(ok("redo_scene", with(json!({"narration":true}))));
         assert!(ok("redo_scene", base.clone()));

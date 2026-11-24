@@ -140,7 +140,12 @@ impl SpeechSynthesizer for FakeTts {
             .into_iter()
             .map(|id| VoiceInfo {
                 id: id.into(),
-                nombre: if id == "default" { "Tono" } else { "Tono agudo" }.into(),
+                nombre: if id == "default" {
+                    "Tono"
+                } else {
+                    "Tono agudo"
+                }
+                .into(),
                 idioma: "es".into(),
                 tipo: "builtin".into(),
             })

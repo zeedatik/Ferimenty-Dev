@@ -451,9 +451,7 @@ fn every_event_kind_roundtrips() {
             beat_id: b.clone(),
             reason: "r".into(),
         },
-        EventKind::SceneStale {
-            beat_id: b.clone(),
-        },
+        EventKind::SceneStale { beat_id: b.clone() },
         EventKind::SceneEdited {
             beat_id: b,
             action: "prompt".into(),

@@ -25,7 +25,7 @@ use ferimenty_playbook::brief::{
 use ferimenty_ports::{
     BeatInput, BeatPatch, CaptureLevel, CaptureRequest, CaptureResult, CatalogService,
     DirectionCheck, NarrationEdit, RedoScene, RegenMode, SceneBriefView, SceneEditOutcome,
-    SceneEditService, SceneRevisionInfo, ScenePromptView, SceneSubmitReport, SceneSummary,
+    SceneEditService, ScenePromptView, SceneRevisionInfo, SceneSubmitReport, SceneSummary,
     ValidateLevel,
 };
 use ferimenty_scene::{COMPILER_VERSION, compile_to_html_at, spec_hash, validate_spec};
@@ -747,7 +747,11 @@ impl SceneEditService for App {
             .map(|s| s.historial.clone())
             .unwrap_or_default();
         if let Some(prev) = p.beats[i].escena.as_ref().filter(|s| s.spec_hash != sh) {
-            historial.push(prev.to_revision(prev.next_revision(), "spec_manual", inner.d.clock.now()));
+            historial.push(prev.to_revision(
+                prev.next_revision(),
+                "spec_manual",
+                inner.d.clock.now(),
+            ));
             let extra = historial
                 .len()
                 .saturating_sub(ferimenty_domain::MAX_SCENE_REVISIONS);

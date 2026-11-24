@@ -294,6 +294,7 @@ async function verificarMocks(b) {
   await b.esperar("document.querySelectorAll('.version').length === 1");
   ok(true, "tras regenerar con el prompt editado se compara antes y despues");
   await b.foto("08c-editor-versiones-1100");
+  await b.esperar("document.querySelector('.button--volver:not([disabled])')", 15000);
   await b.clic(".button--volver");
   await b.esperar("document.querySelector('dialog[open]')");
   await b.evaluar("document.querySelector('dialog button[value=ok]').click()");
@@ -302,7 +303,7 @@ async function verificarMocks(b) {
   await b.evaluar("(() => { const s = document.querySelector('#voz-escena'); s.value = s.options[1].value; })()");
   await b.clic("#voz-escena ~ .row .button, .voice .row .button");
   await b.esperar("document.querySelector('.thumb[data-id=b05]')");
-  await b.esperar("!document.querySelector('.scene-card [role=status]')", 15000);
+  await b.esperar("!document.querySelector('.scene-card > p[role=status]')", 15000);
   ok(true, "cambiar la voz de una escena lanza solo su audio");
 
   console.log("Teclado y foco");

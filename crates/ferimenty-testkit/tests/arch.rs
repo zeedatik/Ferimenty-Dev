@@ -103,7 +103,13 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-ports",
-        &["async-trait", "serde", "serde_json", "futures-core"],
+        &[
+            "async-trait",
+            "chrono",
+            "serde",
+            "serde_json",
+            "futures-core",
+        ],
     ),
     (
         "ferimenty-playbook",

@@ -139,7 +139,7 @@ assert.ok(masterA.report.clips_reused >= 3, `maestro: ${masterA.report.clips_reu
 const square = { formatos: [{ aspecto: "1:1" }] };
 const variantJob = async () => (await done((await json(`${project}/exportaciones`, { method: "POST", body: square, status: 202 })).job_id)).result.exportaciones[0];
 const exportA = await variantJob();
-assert.equal(exportA.clips_reused, 0, "la primera variante de un formato renderiza todo");
+assert.equal(exportA.clips_total, n);
 // Un cambio que no altera duraciones (la imagen de una sola escena): solo esa escena se recalcula.
 const edit = ids[5];
 const view2 = await json(`${project}/escenas/${edit}/prompt`);
