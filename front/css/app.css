@@ -31,6 +31,13 @@ main { min-width: 0; }
 
 /* ---------- cabecera y pie ---------- */
 .site-header { padding-block: var(--space-4); }
+.entorno { margin-inline-end: auto; }
+.voice-row { display: flex; gap: var(--space-3); align-items: center; }
+.voice-row select { flex: 1; min-width: 0; }
+.voice-clone { margin-top: var(--space-3); }
+.voice-clone summary { cursor: pointer; font-weight: var(--weight-strong); }
+.voice-clone blockquote { margin: var(--space-3) 0; padding-left: var(--space-4); border-left: var(--fer-edge-width) solid var(--fer-edge); }
+.voice-clone blockquote ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 .site-header__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .wordmark { font-size: 1.5rem; font-weight: var(--weight-strong); letter-spacing: var(--tracking-heading); text-decoration: none; color: var(--color-ink); line-height: 1; padding-block: var(--space-2); }
 .nav-link { font-weight: var(--weight-medium); display: inline-flex; align-items: center; min-height: var(--control-height); }

@@ -1,5 +1,7 @@
 // Utilidades DOM sin innerHTML: todo texto de usuario o de LLM entra por textContent.
 
+import "./entorno.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** h("button", {class:"button", onclick: fn, "aria-label":"x"}, "texto", otroNodo) */

@@ -492,7 +492,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/salud`, `GET /api/sistema` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:true}}` | `tools` indica qué herramientas usa el perfil activo. La respuesta indica que el servidor está disponible. |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
-| `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}]}` | |
+| `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}], clonacion:{disponible,estado}}` | `clonacion.estado` es `proximamente` mientras ningún adaptador TTS soporte réplica de voz |
+| `GET /api/voces/{id}/preview` | `audio/wav` | muestra con una frase fija en español; se sintetiza una vez y se guarda en `_voces/preview/` del almacén; `404` si la voz no existe |
 | `GET /api/proyectos` | `[{id,nombre,estado,actualizado_en}]` | orden `actualizado_en` desc |
 | `POST /api/proyectos` | `CrearProyectoRequest` -> `{id, estado}` | campos del original + `estilo_preset` (def. `simple-eficaz`), `aspecto`, `voz`, `incluir_subtitulos` y `partes_video` **sí se envían**. `ajustes.modo_guion` es opcional (`fast\|thinking`, por defecto `fast`). |
 | `GET/PATCH/DELETE /api/proyectos/{id}` | `Project` completo / parche / `{ok:true}` | `PATCH` acepta `If-Match: <version>`; `409` si hay etapa |

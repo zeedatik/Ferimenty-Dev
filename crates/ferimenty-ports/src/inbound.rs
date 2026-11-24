@@ -160,6 +160,11 @@ pub trait CatalogService: Send + Sync {
     async fn restrictions(&self) -> BTreeMap<String, String>;
     async fn templates(&self, preset: Option<&str>) -> Vec<TemplateInfo>;
     async fn voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError>;
+    /// WAV con una frase fija en español para escuchar la voz `id` (cacheado). `NotFound` si la
+    /// voz no está en `voices()`.
+    async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError>;
+    /// `true` solo si hay un motor de clonación y el flujo con consentimiento está implementado.
+    fn voice_cloning_available(&self) -> bool;
     async fn health(&self) -> HealthReport;
 }
 

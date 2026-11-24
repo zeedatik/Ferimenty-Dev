@@ -40,6 +40,7 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))
         .route("/voces", get(api::voices))
+        .route("/voces/{id}/preview", get(api::voice_preview))
         .route(
             "/proyectos",
             get(api::list_projects).post(api::create_project),

@@ -109,6 +109,11 @@ pub trait SpeechSynthesizer: Send + Sync {
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError>;
     /// Entra en `audio_input_hash`.
     fn version(&self) -> String;
+    /// `true` si el motor sabe replicar una voz desde una muestra (`VoiceRef::Sample`). Ningún
+    /// adaptador actual lo ofrece: docs/12 §3.4 y docs/voz-clonacion-diseno.md.
+    fn supports_cloning(&self) -> bool {
+        false
+    }
 }
 
 #[async_trait]

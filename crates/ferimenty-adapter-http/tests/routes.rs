@@ -459,6 +459,8 @@ async fn every_route_answers_with_its_status() {
         (Method::GET, "/api/tonos-guion", None, 200),
         (Method::GET, "/api/restricciones-guion", None, 200),
         (Method::GET, "/api/voces", None, 200),
+        (Method::GET, "/api/voces/Paulina/preview", None, 200),
+        (Method::GET, "/api/voces/Nadie/preview", None, 404),
         (Method::GET, "/api/proyectos", None, 200),
         (
             Method::POST,
@@ -930,4 +932,26 @@ async fn sse_replays_after_last_event_id() {
     .await;
     let b = json_of(r).await;
     assert_eq!(b["eventos"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn voice_catalog_declares_cloning_unavailable_and_preview_is_wav() {
+    let f = fx();
+    let list = json_of(call(&f, Method::GET, "/api/voces", None, &[]).await).await;
+    assert_eq!(list["voces"][0]["id"], "Paulina");
+    assert_eq!(list["clonacion"]["disponible"], false);
+    assert_eq!(list["clonacion"]["estado"], "proximamente");
+    let r = call(&f, Method::GET, "/api/voces/Paulina/preview", None, &[]).await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(r.headers()[header::CONTENT_TYPE], "audio/wav");
+    assert_eq!(&to_bytes(r.into_body(), 1024).await.unwrap()[..4], b"RIFF");
+    let r = call(&f, Method::GET, "/api/voces/Nadie/preview", None, &[]).await;
+    assert_eq!(r.status(), 404);
+    assert_eq!(
+        r.headers()[header::CONTENT_TYPE],
+        "application/problem+json"
+    );
+    // No hay ruta de subida: la clonación no existe hasta que haya motor y consentimiento.
+    let r = call(&f, Method::POST, "/api/voces", Some(json!({})), &[]).await;
+    assert_eq!(r.status(), 405);
 }
