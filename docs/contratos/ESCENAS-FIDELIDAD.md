@@ -214,7 +214,7 @@ El modelo no cambia: todo lo anterior son decisiones de Rust a partir de `visual
 
 ## 3. Compatibilidad y contrato (CAMBIO nuevo)
 
-El cambio se llamará CAMBIO-10 si el editor por escena toma v9, y se redacta junto con la primera rebanada que toque el esquema. Resumen, todo aditivo:
+El cambio se numera al integrarse, después del contrato v9 del editor por escena (otro agente); el [modo anfitrión](MCP-LLM-ANFITRION.md) toma el número siguiente. Se redacta junto con la primera rebanada que toque el esquema. Resumen, todo aditivo:
 
 | Capa | Cambio |
 | --- | --- |
