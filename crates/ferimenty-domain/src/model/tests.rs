@@ -167,8 +167,20 @@ fn v6_direction_reads_and_round_trips_without_new_fields() {
 }
 
 #[test]
+fn project_settings_without_render_engine_stay_static_png() {
+    let mut stored = serde_json::to_value(ProjectSettings::default()).unwrap();
+    assert_eq!(stored["render_engine"], "static_png");
+    stored.as_object_mut().unwrap().remove("render_engine");
+    let legacy: ProjectSettings = serde_json::from_value(stored.clone()).unwrap();
+    assert_eq!(legacy.render_engine, RenderEngine::StaticPng);
+    stored["render_engine"] = serde_json::json!("animated_html");
+    let animated: ProjectSettings = serde_json::from_value(stored).unwrap();
+    assert_eq!(animated.render_engine, RenderEngine::AnimatedHtml);
+}
+
+#[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 8);
+    assert_eq!(CONTRACT_VERSION, 11);
 }
 
 #[test]
@@ -567,6 +579,7 @@ fn job_and_media_roundtrip() {
             focus: None,
             cache_key: "k".into(),
             second: None,
+            frames_dir: None,
         }],
         ass_path: Some("/a/captions.ass".into()),
         fonts_dir: None,

@@ -19,6 +19,17 @@ pub struct BeatInput {
     pub words: Vec<AlignedWord>,
     pub fx: ClipFx,
     pub second: Option<SecondImage>,
+    /// Motor `animated_html`: fotogramas ya capturados (o por capturar) de este beat.
+    pub motion: Option<MotionInput>,
+}
+
+/// Secuencia de fotogramas de un beat animado (contrato v11).
+#[derive(Clone)]
+pub struct MotionInput {
+    /// Directorio con `f%05d.jpg`.
+    pub frames_dir: PathBuf,
+    /// `motion_tag` del HTML animado: entra en la clave de caché del clip.
+    pub tag: String,
 }
 
 #[derive(Clone)]
@@ -72,7 +83,15 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
         .iter()
         .zip(&frames)
         .map(|(b, &f)| {
-            let second = b.second.as_ref().and_then(|shot| {
+            // Con movimiento, la cámara ya va dentro de los fotogramas: FFmpeg solo encuadra,
+            // aplica la transición de entrada y codifica.
+            let mut fx = b.fx;
+            let motion = b.motion.as_ref().filter(|_| b.second.is_none());
+            if motion.is_some() {
+                fx.movement = ferimenty_domain::CameraMove::None;
+            }
+            let b_second = b.second.as_ref();
+            let second = b_second.and_then(|shot| {
                 let cut_frame = (shot.cut_sec * fps as f32).round() as u32;
                 (cut_frame > 0 && cut_frame < f).then(|| PlanShot {
                     png: shot.png.clone(),
@@ -82,7 +101,7 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
                     focus: shot.fx.focus_field(),
                 })
             });
-            let suffix = match (&second, &b.second) {
+            let mut suffix = match (&second, &b.second) {
                 (Some(out), Some(shot)) => format!(
                     "-{}-{}-{}-{}-{}",
                     out.cut_frame,
@@ -93,23 +112,27 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
                 ),
                 _ => String::new(),
             };
+            if let Some(m) = motion {
+                suffix.push_str(&format!("-m{}", m.tag));
+            }
             PlanClip {
                 beat_id: b.beat_id.clone(),
                 png: b.png.clone(),
                 wav: b.wav.clone(),
                 duration_s: (f64::from(f) / f64::from(fps)) as f32,
-                camera_move: b.fx.camera_move(),
-                camera_amount: b.fx.amount,
-                transition: b.fx.transition_name(),
-                focus: b.fx.focus_field(),
+                camera_move: fx.camera_move(),
+                camera_amount: fx.amount,
+                transition: fx.transition_name(),
+                focus: fx.focus_field(),
                 // legible y sin hash propio: render-plan no depende de sha2
                 cache_key: format!(
                     "{}-{}-{}-{w}x{h}-{fps}-{f}{suffix}",
                     key_part(&b.png_sha256),
                     key_part(&b.wav_sha256),
-                    b.fx.cache_tag()
+                    fx.cache_tag()
                 ),
                 second,
+                frames_dir: motion.map(|m| m.frames_dir.clone()),
             }
         })
         .collect();
@@ -176,6 +199,7 @@ mod tests {
                 .collect(),
             fx: ClipFx::default(),
             second: None,
+            motion: None,
         }
     }
 
@@ -238,6 +262,26 @@ mod tests {
             .collect();
         assert_eq!(keys.len(), 3, "claves de caché distintas entre sí");
         assert!(built.plan.clips[0].cache_key.contains("1080x1920-30-90"));
+    }
+
+    #[test]
+    fn motion_clip_drops_ffmpeg_camera_and_keys_the_cache_by_tag() {
+        let mut b = beat("a", 2.0, "hola mundo");
+        b.fx.movement = ferimenty_domain::CameraMove::PushIn;
+        b.fx.transition = ferimenty_domain::TransitionKind::Fade;
+        let plain = build_plan(input(vec![b.clone()], 1)).plan.clips.remove(0);
+        assert_eq!(plain.camera_move, "push-in");
+        assert!(plain.frames_dir.is_none());
+        b.motion = Some(MotionInput {
+            frames_dir: "/p/frames/a".into(),
+            tag: "abc123".into(),
+        });
+        let animated = build_plan(input(vec![b], 1)).plan.clips.remove(0);
+        assert_eq!(animated.camera_move, "none");
+        assert_eq!(animated.transition, "fade");
+        assert_eq!(animated.frames_dir.as_deref(), Some(std::path::Path::new("/p/frames/a")));
+        assert!(animated.cache_key.ends_with("-mabc123"));
+        assert_ne!(plain.cache_key, animated.cache_key);
     }
 
     #[test]
