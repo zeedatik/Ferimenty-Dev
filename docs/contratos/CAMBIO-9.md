@@ -59,6 +59,10 @@ Los PNG de revisiones se sirven por `/media/proyectos/{id}/png/{archivo}` (nombr
 
 Sin migración de datos: `historial`, `voz` y `user_note` faltan en proyectos antiguos y serde los lee vacíos; no se escriben mientras estén vacíos (prueba SQLite). Un proyecto en modo `single` (v6) también se edita: `ApplyDirection` usa siempre el autor de dos etapas. Un binario v8 ignora los campos nuevos. Cambio de comportamiento: las exportaciones ya no borran su caché de clips y la carpeta temporal por job desaparece.
 
+### Decisión: proyectos `single` (2026-11-24)
+
+En `single` no hay director de escena, así que no existe un prompt del autor guardado: `GET .../escenas/{beat}/prompt` responde 200 con `direction` y `author_prompt` nulos, y trae `spec`, `png`, `scene_authoring` y `revisions`. Se descartó devolver 409/422: el editor sigue siendo útil porque `PUT`/`validar` aceptan una dirección escrita a mano y la regeneración usa el autor de dos etapas (crea revisión e historial, igual que en `two_stage`), y rehacer narración, imagen y voz no depende de la dirección. Lo que no se puede en `single` es ver «el prompt que generó la imagen», porque nunca existió; para eso hay que usar `two_stage`. La UI (`escena-prompt.js`) lo explica en un aviso accionable. `scripts/e2e-escenas.mjs` ramifica por `view.scene_authoring`: en `single` comprueba `direction`/`author_prompt` nulos y que hay spec, y parte de una dirección escrita a mano; el resto del recorrido (historial, revertir, reensamblado) es idéntico. Prueba Rust: `single_authoring_shows_the_spec_and_still_allows_writing_a_direction`.
+
 ## Verificación
 
 Entorno de las pruebas: macOS arm64, perfil `fake` (LLM, voz, captura y ensamblador simulados), `cargo -j2`.
