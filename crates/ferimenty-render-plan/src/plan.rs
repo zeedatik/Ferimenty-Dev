@@ -279,7 +279,10 @@ mod tests {
         let animated = build_plan(input(vec![b], 1)).plan.clips.remove(0);
         assert_eq!(animated.camera_move, "none");
         assert_eq!(animated.transition, "fade");
-        assert_eq!(animated.frames_dir.as_deref(), Some(std::path::Path::new("/p/frames/a")));
+        assert_eq!(
+            animated.frames_dir.as_deref(),
+            Some(std::path::Path::new("/p/frames/a"))
+        );
         assert!(animated.cache_key.ends_with("-mabc123"));
         assert_ne!(plain.cache_key, animated.cache_key);
     }

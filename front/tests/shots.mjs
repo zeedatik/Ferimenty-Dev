@@ -106,6 +106,7 @@ async function verificarReal(b) {
     await b.clic("#btn-nuevo");
     await b.esperar("document.querySelector('#f-tonos input') && document.querySelector('#f-voz option')");
     ok(await b.evaluar("document.querySelector('#f-esfuerzo').value === 'low'"), "el esfuerzo rápido es el predeterminado");
+    ok(await b.evaluar("document.querySelector('#f-motor').value === 'static_png'"), "el motor de render predeterminado es imagen estática");
   });
   await enTodosLosAnchos(b, "03-proyecto-video", `${BASE}/proyecto.html?id=${proyecto}`, "document.querySelectorAll('.stage--hecha').length === 5 && document.querySelector('a[download]')");
   await b.esperar("document.querySelector('video')?.readyState >= 1");
@@ -179,7 +180,8 @@ async function verificarMocks(b) {
   await b.clic("#btn-crear");
   await b.esperar("document.querySelector('#nuevo-errores [role=alert]')");
   ok(true, "campos vacios muestran el resumen de errores");
-  await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Proyecto de prueba e2e'; document.querySelector('#f-prompt').value = 'Una idea de prueba.'; document.querySelector('input[name=tono][value=humor]').click(); document.querySelector('#f-esfuerzo').value = 'medium'; document.querySelector('#f-esfuerzo').dispatchEvent(new Event('change')); })()`);
+  await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Proyecto de prueba e2e'; document.querySelector('#f-prompt').value = 'Una idea de prueba.'; document.querySelector('input[name=tono][value=humor]').click(); document.querySelector('#f-esfuerzo').value = 'medium'; document.querySelector('#f-esfuerzo').dispatchEvent(new Event('change')); document.querySelector('#f-motor').value = 'animated_html'; document.querySelector('#f-motor').dispatchEvent(new Event('change')); })()`);
+  ok(await b.evaluar("document.querySelector('#f-motor-ayuda').textContent.includes('cerca del doble') && document.querySelector('#f-motor-ayuda').textContent.includes('Chromium')"), "el motor animado explica el costo en tiempo y los requisitos");
   await b.clic("#btn-crear");
   await b.esperar("location.pathname === '/proyecto.html'");
   ok(true, "crear proyecto redirige a la pantalla del proyecto");
@@ -187,6 +189,7 @@ async function verificarMocks(b) {
   const creado = await (await fetch(`${BASE}/api/proyectos/${nuevoId}`)).json();
   ok(creado.ajustes.incluir_subtitulos === true && creado.ajustes.partes_video === 1 && creado.ajustes.tonos_guion.includes("humor") && creado.ajustes.voz.builtin, "el alta envia subtitulos, partes, voz y tonos");
 
+  ok(creado.ajustes.render_engine === "animated_html", "el alta conserva el motor de render animado");
   ok(creado.ajustes.esfuerzo === "medium" && creado.ajustes.modo_guion === "thinking", "el alta conserva el esfuerzo del guion");
   ok(creado.ajustes.max_iteraciones_guion === 3 && creado.ajustes.umbral_aprobacion_guion === 7.5, "el esfuerzo medio propone 3 rondas y umbral 7,5");
 

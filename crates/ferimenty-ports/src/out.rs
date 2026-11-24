@@ -199,7 +199,7 @@ pub trait MotionCapturer: Send + Sync {
         progress: &dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Result<MotionResult, FerimentyError>;
-    fn version(&self) -> String;
+    fn motion_version(&self) -> String;
 }
 
 #[derive(Clone, PartialEq, Debug)]

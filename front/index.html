@@ -120,6 +120,15 @@
         <p id="f-esfuerzo-ayuda" class="field__help">Solo cambia cómo se escribe el guion; las imágenes se generan igual. Los tiempos dependen del equipo.</p>
       </div>
 
+      <div class="field">
+        <label for="f-motor">Motor de render del video</label>
+        <select id="f-motor" name="render_engine" aria-describedby="f-motor-ayuda">
+          <option value="static_png" selected>Imagen estática (predeterminado)</option>
+          <option value="animated_html">Animado</option>
+        </select>
+        <p id="f-motor-ayuda" class="field__help">Imagen estática: cada escena es una imagen y el video aplica zoom y desplazamiento suaves. Es el modo más rápido.</p>
+      </div>
+
       <details class="advanced">
         <summary>Ajustes avanzados</summary>
         <div class="advanced__body">

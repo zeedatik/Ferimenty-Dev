@@ -126,6 +126,8 @@ pub struct Harness {
     pub artifacts: Arc<MemoryArtifactStore>,
     pub gate: Arc<SemaphoreGate>,
     pub alive: Arc<Alive>,
+    /// Capturador de fotogramas del motor animado (para contar secuencias).
+    pub motion: Arc<FakeCapturer>,
     pub tts: Arc<dyn SpeechSynthesizer>,
     pub llm_unloads: Arc<FakeLlmHandle>,
 }
@@ -169,6 +171,7 @@ pub fn harness(o: Opts) -> Harness {
         cancel_after: o.cancel_after,
     });
     let tts: Arc<dyn SpeechSynthesizer> = o.tts.unwrap_or_else(|| Arc::new(FakeTts::new()));
+    let motion = Arc::new(FakeCapturer::new());
     let deps = AppDeps {
         llm: llm.clone(),
         tts: tts.clone(),
@@ -177,6 +180,7 @@ pub fn harness(o: Opts) -> Harness {
             inner: FakeCapturer::new(),
             alive: alive.clone(),
         }),
+        motion: motion.clone(),
         assembler: Arc::new(FakeAssembler::new()),
         repo: repo.clone(),
         jobs: repo.clone(),
@@ -198,6 +202,7 @@ pub fn harness(o: Opts) -> Harness {
         artifacts,
         gate,
         alive,
+        motion,
         tts,
         llm_unloads: Arc::new(FakeLlmHandle(llm)),
     }

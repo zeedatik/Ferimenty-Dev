@@ -153,6 +153,21 @@ macro_rules! capturer_suite {
 }
 
 #[macro_export]
+macro_rules! motion_suite {
+    ($name:ident, $make:expr) => {
+        $crate::__conformance_tests!(
+            $name,
+            $make,
+            $crate::conformance::capturer,
+            [
+                motion_writes_numbered_frames,
+                motion_cancelled_returns_cancelled,
+            ]
+        );
+    };
+}
+
+#[macro_export]
 macro_rules! assembler_suite {
     ($name:ident, $make:expr) => {
         $crate::__conformance_tests!(

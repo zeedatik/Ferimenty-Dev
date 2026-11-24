@@ -12,7 +12,9 @@ use ferimenty_adapter_tts_say::{SayConfig, SayTts};
 use ferimenty_app::{App, AppConfig, AppDeps, RandomIdGen, SemaphoreGate};
 use ferimenty_config::Config;
 use ferimenty_domain::{Clock, FerimentyError};
-use ferimenty_ports::{LlmBackend, LlmRole, SceneCapturer, SpeechSynthesizer, VideoAssembler};
+use ferimenty_ports::{
+    LlmBackend, LlmRole, MotionCapturer, SceneCapturer, SpeechSynthesizer, VideoAssembler,
+};
 use ferimenty_testkit::{FakeAligner, FakeAssembler, FakeCapturer, FakeLlm, FakeTts};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -159,13 +161,15 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         _ => Arc::new(FakeTts::new()),
     };
     let real_capture = cfg.capture.adapter == "chromium";
-    let capturer: Arc<dyn SceneCapturer> = if real_capture {
-        Arc::new(ChromiumCapturer::new(ChromiumConfig {
+    let (capturer, motion): (Arc<dyn SceneCapturer>, Arc<dyn MotionCapturer>) = if real_capture {
+        let chromium = Arc::new(ChromiumCapturer::new(ChromiumConfig {
             binary: opt_path(&cfg.capture.binary, &["auto"]),
             ..Default::default()
-        }))
+        }));
+        (chromium.clone(), chromium)
     } else {
-        Arc::new(FakeCapturer::new())
+        let fake = Arc::new(FakeCapturer::new());
+        (fake.clone(), fake)
     };
     let real_ffmpeg = cfg.assembler.adapter == "ffmpeg";
     let assembler: Arc<dyn VideoAssembler> = if real_ffmpeg {
@@ -202,6 +206,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             Arc::new(FakeAligner)
         },
         capturer,
+        motion,
         assembler,
         repo: db.clone(),
         jobs: db.clone(),

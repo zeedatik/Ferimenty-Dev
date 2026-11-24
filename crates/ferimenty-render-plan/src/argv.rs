@@ -120,7 +120,12 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
     if let Some(dir) = job.frames_dir {
         a.extend(["-framerate"].map(s));
         a.push(job.fps.to_string());
-        a.extend([s("-start_number"), s("1"), s("-i"), p(&dir.join("f%05d.jpg"))]);
+        a.extend([
+            s("-start_number"),
+            s("1"),
+            s("-i"),
+            p(&dir.join("f%05d.jpg")),
+        ]);
         a.extend([s("-i"), p(job.wav)]);
         a.extend([s("-vf"), clip_vf(job.canvas, job.fps, job.frames, job.fx)]);
     } else {
@@ -164,32 +169,14 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
     }
     a.extend(["-af", "aresample=48000,apad"].map(s));
     a.extend([s("-t"), format!("{dur:.6}"), s("-r"), job.fps.to_string()]);
-    a.extend(
-        [
-            "-c:v",
-            "libx264",
-        ]
-        .map(s),
-    );
+    a.extend(["-c:v", "libx264"].map(s));
     if job.frames_dir.is_none() {
         a.extend([s("-tune"), s("stillimage")]);
     }
     a.extend(
         [
-            "-preset",
-            "veryfast",
-            "-crf",
-            "16",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-ar",
-            "48000",
-            "-ac",
-            "1",
+            "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a",
+            "192k", "-ar", "48000", "-ac", "1",
         ]
         .map(s),
     );

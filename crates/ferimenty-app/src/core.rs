@@ -9,8 +9,9 @@ use ferimenty_domain::{
     JobStatus, PipelineState, Project, ProjectId, Stage,
 };
 use ferimenty_ports::{
-    ArtifactStore, EventStore, GateGuard, JobRepository, LlmBackend, ProjectRepository, RegenMode,
-    ResourceGate, SceneCapturer, SpeechSynthesizer, SubtitleAligner, VideoAssembler,
+    ArtifactStore, EventStore, GateGuard, JobRepository, LlmBackend, MotionCapturer,
+    ProjectRepository, RegenMode, ResourceGate, SceneCapturer, SpeechSynthesizer, SubtitleAligner,
+    VideoAssembler,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
@@ -25,6 +26,8 @@ pub struct AppDeps {
     pub tts: Arc<dyn SpeechSynthesizer>,
     pub aligner: Arc<dyn SubtitleAligner>,
     pub capturer: Arc<dyn SceneCapturer>,
+    /// Captura de fotogramas del motor `animated_html` (contrato v11).
+    pub motion: Arc<dyn MotionCapturer>,
     pub assembler: Arc<dyn VideoAssembler>,
     pub repo: Arc<dyn ProjectRepository>,
     pub jobs: Arc<dyn JobRepository>,
@@ -38,6 +41,8 @@ pub struct AppDeps {
 #[derive(Clone, Debug)]
 pub struct AppConfig {
     pub fps: u32,
+    /// Fotogramas máximos por clip animado; un beat más largo usa el clip estático (contrato v11).
+    pub motion_max_frames: u32,
     /// Llamadas al LLM por escena (autor + correctores) antes de caer a `fallback_spec`.
     pub scene_max_attempts: u32,
     /// Llamadas al director de escena (etapa 1) antes de seguir la escena en modo `single`.
@@ -61,6 +66,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             fps: 30,
+            motion_max_frames: 900,
             scene_max_attempts: 3,
             scene_direction_attempts: 2,
             scene_capture_rounds: 2,

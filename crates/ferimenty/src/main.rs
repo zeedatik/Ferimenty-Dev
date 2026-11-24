@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
 use ferimenty_adapter_mcp::{McpServer, serve_stdio};
-use ferimenty_domain::{SceneAuthoring, ScriptEffort, ScriptMode};
+use ferimenty_domain::{RenderEngine, SceneAuthoring, ScriptEffort, ScriptMode};
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
@@ -67,6 +67,23 @@ impl From<SceneAuthoringArg> for SceneAuthoring {
     }
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum RenderEngineArg {
+    /// Imagen estática por escena; FFmpeg anima con zoom y desplazamiento (predeterminado).
+    StaticPng,
+    /// Escena HTML con línea de tiempo determinista capturada fotograma a fotograma.
+    AnimatedHtml,
+}
+
+impl From<RenderEngineArg> for RenderEngine {
+    fn from(engine: RenderEngineArg) -> Self {
+        match engine {
+            RenderEngineArg::StaticPng => Self::StaticPng,
+            RenderEngineArg::AnimatedHtml => Self::AnimatedHtml,
+        }
+    }
+}
+
 #[derive(Subcommand, Debug)]
 enum Command {
     /// Arranca la API HTTP + front (N5).
@@ -125,6 +142,10 @@ enum Command {
         /// Sin la opción se usa el valor predeterminado de los proyectos nuevos.
         #[arg(long, value_enum)]
         scene_authoring: Option<SceneAuthoringArg>,
+        /// Motor de render del video: `static-png` (predeterminado) o `animated-html` (movimiento
+        /// real de entrada, héroe y cámara; cuesta cerca del doble de tiempo de render).
+        #[arg(long, value_enum)]
+        render_engine: Option<RenderEngineArg>,
         /// Aprueba el guion automáticamente aunque el score no alcance el umbral.
         #[arg(long)]
         force_approve: bool,
@@ -186,6 +207,7 @@ async fn main() -> std::process::ExitCode {
             effort,
             script_mode,
             scene_authoring,
+            render_engine,
             force_approve,
         } => {
             let Some(prompt) = prompt else {
@@ -207,6 +229,7 @@ async fn main() -> std::process::ExitCode {
                 script_mode: script_mode.map(Into::into),
                 effort: effort.map(Into::into),
                 scene_authoring: scene_authoring.map(Into::into),
+                render_engine: render_engine.map(Into::into),
             };
             match run(&built, opts).await {
                 Ok(r) => {

@@ -256,6 +256,11 @@ fn build() -> Catalog {
                 json!({"type":"string","enum":["single","two_stage"],
                 "description":"Cómo autora las escenas el LLM interno: una llamada por escena o dirección y spec en dos etapas."}),
             ),
+            (
+                "render_engine",
+                json!({"type":"string","enum":["static_png","animated_html"],"default":"static_png",
+                "description":"Motor de render del video: static_png (una imagen por escena, zoom y desplazamiento con FFmpeg) o animated_html (la escena se anima con entrada, énfasis del héroe y cámara; cuesta cerca del doble de tiempo de render). Los proyectos antiguos siguen en static_png."}),
+            ),
             ("client_request_id", text(128)),
         ],
     );

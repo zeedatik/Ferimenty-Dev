@@ -134,10 +134,9 @@ pub fn motion_for_spec(spec: &SceneSpec, duration_s: f32) -> MotionPlan {
         hero_selector,
         camera: spec.camera.movement,
         camera_amount: spec.camera.amount.clamp(1, 3),
-        focus: spec
-            .framing
-            .as_ref()
-            .map_or((0.5, 0.5), |f| (f.focus.x.clamp(0.0, 1.0), f.focus.y.clamp(0.0, 1.0))),
+        focus: spec.framing.as_ref().map_or((0.5, 0.5), |f| {
+            (f.focus.x.clamp(0.0, 1.0), f.focus.y.clamp(0.0, 1.0))
+        }),
         duration_s: duration_s.max(0.1),
     }
 }

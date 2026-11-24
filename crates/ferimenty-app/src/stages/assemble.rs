@@ -2,13 +2,17 @@
 //! `video_vN.mp4` autoincremental; una sola pasada final. No toma puerta de recurso pesado (CPU).
 
 use crate::core::{Ctx, Outcome};
+use crate::stages::scenes::tokens_for;
 use crate::stages::{issue, validation};
+use crate::tags;
 use ferimenty_domain::logic::hash::{audio_is_stale, png_is_stale};
 use ferimenty_domain::logic::state;
-use ferimenty_domain::{CameraMove, FerimentyError, PipelineState, Project, Stage};
-use ferimenty_ports::{AssembleRequest, AssembleResult, ExportFormat, ExportVideos, ProgressSink};
+use ferimenty_domain::{CameraMove, FerimentyError, PipelineState, Project, RenderEngine, Stage};
+use ferimenty_ports::{
+    AssembleRequest, AssembleResult, ExportFormat, ExportVideos, MotionRequest, ProgressSink,
+};
 use ferimenty_render_plan as rp;
-use ferimenty_scene::COMPILER_VERSION;
+use ferimenty_scene::{AssetCatalog, COMPILER_VERSION, compile_to_html_at};
 use serde_json::json;
 use std::path::PathBuf;
 use tokio::sync::mpsc;
@@ -132,6 +136,7 @@ async fn source_inputs(ctx: &Ctx, p: &Project) -> Result<Vec<rp::BeatInput>, Fer
             audio_duration_s: audio.duracion_real_seg,
             words: audio.palabras.clone(),
             second,
+            motion: None,
             fx: rp::ClipFx::from_scene(
                 &sc.spec.camera,
                 sc.spec.transition_in.kind,
@@ -140,6 +145,176 @@ async fn source_inputs(ctx: &Ctx, p: &Project) -> Result<Vec<rp::BeatInput>, Fer
         });
     }
     Ok(inputs)
+}
+
+/// Secuencia de fotogramas que el motor `animated_html` debe tener lista antes de codificar un clip.
+pub(crate) struct PendingMotion {
+    /// Índice del beat (y del clip) en el plan.
+    index: usize,
+    beat_id: String,
+    html: String,
+    frames: u32,
+    dir: PathBuf,
+    size: (u32, u32),
+}
+
+const MOTION_DONE: &str = ".complete";
+
+/// Motor `animated_html`: compila cada escena a su HTML animado y deja en `inputs` la secuencia que
+/// FFmpeg debe codificar. Los beats con segundo plano y los más largos que `motion_max_frames` usan
+/// el clip estático. La captura se hace después, solo para los clips que no estén en caché.
+async fn prepare_motion(
+    ctx: &Ctx,
+    p: &Project,
+    inputs: &mut [rp::BeatInput],
+    base: &str,
+) -> Result<Vec<PendingMotion>, FerimentyError> {
+    if p.ajustes.render_engine != RenderEngine::AnimatedHtml {
+        return Ok(Vec::new());
+    }
+    let inner = &ctx.inner;
+    let fps = inner.cfg.fps.max(1);
+    let secs: Vec<f32> = inputs.iter().map(|b| b.audio_duration_s).collect();
+    let frames = rp::snap_frames(&secs, fps);
+    let tokens = tokens_for(&p.ajustes.estilo)?;
+    let catalog = AssetCatalog::embedded();
+    let size = p.ajustes.estilo.size();
+    let mut pending = Vec::new();
+    for (i, beat) in p.beats.iter().enumerate() {
+        if beat.active_split().is_some() {
+            continue;
+        }
+        let Some(scene) = beat.escena.as_ref() else {
+            continue;
+        };
+        if frames[i] > inner.cfg.motion_max_frames {
+            ctx.warn(
+                Stage::Assemble,
+                "motion_too_long",
+                format!(
+                    "{} dura {} fotogramas (máximo {}): usa el clip de imagen estática",
+                    beat.id, frames[i], inner.cfg.motion_max_frames
+                ),
+            )
+            .await;
+            continue;
+        }
+        let compiled = compile_to_html_at(&scene.spec, &tokens, catalog, size);
+        let plan = rp::motion_for_spec(&scene.spec, frames[i] as f32 / fps as f32);
+        let html = rp::animate_html(&compiled.html, &plan);
+        let tag = rp::motion_tag(&html, compiled.expected_size, fps);
+        let dir = inner.path(&ctx.pid, &format!("{base}/{i}")).await?;
+        inputs[i].motion = Some(rp::MotionInput {
+            frames_dir: dir.clone(),
+            tag,
+        });
+        pending.push(PendingMotion {
+            index: i,
+            beat_id: beat.id.to_string(),
+            html,
+            frames: frames[i],
+            dir,
+            size: compiled.expected_size,
+        });
+    }
+    Ok(pending)
+}
+
+async fn cleanup_motion(pending: &[PendingMotion]) {
+    for pm in pending {
+        let _ = tokio::fs::remove_dir_all(&pm.dir).await;
+    }
+}
+
+/// Captura los fotogramas que faltan. Devuelve los beats cuya captura falló (se codifican con el
+/// clip estático); la cancelación se propaga.
+async fn capture_motion(
+    ctx: &Ctx,
+    req: &AssembleRequest,
+    pending: &[PendingMotion],
+    assets_dir: &std::path::Path,
+    progress: (u32, u32),
+) -> Result<Vec<usize>, FerimentyError> {
+    let inner = &ctx.inner;
+    let mut guard = None;
+    let mut failed = Vec::new();
+    let (index, count) = progress;
+    let scenes = pending.len() as u32;
+    for (n, pm) in pending.iter().enumerate() {
+        if ctx.cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        if pm.dir.join(MOTION_DONE).is_file()
+            || inner.d.assembler.clip_is_cached(req, pm.index).await
+        {
+            continue;
+        }
+        if guard.is_none() {
+            guard = Some(inner.gate(tags::CHROMIUM).await?);
+        }
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let sink = ChanSink(tx);
+        let motion_req = MotionRequest {
+            html: pm.html.clone(),
+            assets_dir: assets_dir.to_path_buf(),
+            width: pm.size.0,
+            height: pm.size.1,
+            fps: inner.cfg.fps.max(1),
+            frames: pm.frames,
+            out_dir: pm.dir.clone(),
+        };
+        let work = async {
+            let r = inner
+                .d
+                .motion
+                .capture_frames(motion_req, &sink, &ctx.cancel)
+                .await;
+            drop(sink);
+            r
+        };
+        let drain = async {
+            while let Some((_, _, msg)) = rx.recv().await {
+                ctx.progress(
+                    Stage::Assemble,
+                    index * scenes + n as u32,
+                    count * scenes,
+                    format!("escena {}: {msg}", pm.beat_id),
+                    None,
+                )
+                .await;
+            }
+        };
+        let (res, ()) = tokio::join!(work, drain);
+        match res {
+            Ok(r) => {
+                if r.frames > 1 && r.distinct_frames <= 1 {
+                    ctx.warn(
+                        Stage::Assemble,
+                        "motion_static",
+                        format!(
+                            "{}: la escena animada no cambia entre fotogramas",
+                            pm.beat_id
+                        ),
+                    )
+                    .await;
+                }
+                let _ = tokio::fs::write(pm.dir.join(MOTION_DONE), b"ok").await;
+            }
+            Err(FerimentyError::Cancelled) => return Err(FerimentyError::Cancelled),
+            Err(e) => {
+                ctx.warn(
+                    Stage::Assemble,
+                    "motion_failed",
+                    format!("{}: {e}; se usa la imagen estática", pm.beat_id),
+                )
+                .await;
+                let _ = tokio::fs::remove_dir_all(&pm.dir).await;
+                failed.push(pm.index);
+            }
+        }
+    }
+    drop(guard);
+    Ok(failed)
 }
 
 struct Output {
@@ -152,24 +327,43 @@ struct Output {
 
 async fn render(
     ctx: &Ctx,
-    inputs: Vec<rp::BeatInput>,
+    mut inputs: Vec<rp::BeatInput>,
     output: &Output,
     progress: (u32, u32),
+    pending: &[PendingMotion],
 ) -> Result<AssembleResult, FerimentyError> {
     let inner = &ctx.inner;
     let out_mp4 = inner.path(&ctx.pid, &output.video).await?;
     let ass_path = inner.path(&ctx.pid, &output.ass).await?;
-    let built = rp::build_plan(rp::PlanInput {
-        aspect: output.format.aspecto,
-        resolution: output.format.resolucion,
-        fps: inner.cfg.fps,
-        beats: inputs,
-        incluir_subtitulos: output.subtitles,
-        partes_video: output.parts,
-        caption_style: rp::CaptionStyle::default(),
-        ass_path,
-        fonts_dir: None,
-    });
+    let build = |beats: Vec<rp::BeatInput>| {
+        rp::build_plan(rp::PlanInput {
+            aspect: output.format.aspecto,
+            resolution: output.format.resolucion,
+            fps: inner.cfg.fps,
+            beats,
+            incluir_subtitulos: output.subtitles,
+            partes_video: output.parts,
+            caption_style: rp::CaptionStyle::default(),
+            ass_path: ass_path.clone(),
+            fonts_dir: None,
+        })
+    };
+    let mut built = build(inputs.clone());
+    if !pending.is_empty() {
+        let assets_dir = inner.path(&ctx.pid, "assets").await?;
+        let _ = tokio::fs::create_dir_all(&assets_dir).await;
+        let probe = AssembleRequest {
+            plan: built.plan.clone(),
+            out_mp4: out_mp4.clone(),
+        };
+        let failed = capture_motion(ctx, &probe, pending, &assets_dir, progress).await?;
+        if !failed.is_empty() {
+            for i in failed {
+                inputs[i].motion = None;
+            }
+            built = build(inputs);
+        }
+    }
     for w in &built.warnings {
         ctx.warn(Stage::Assemble, "timing", w.clone()).await;
     }
@@ -220,7 +414,9 @@ async fn render(
 
 pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, FerimentyError> {
     let inner = &ctx.inner;
-    let inputs = source_inputs(ctx, p).await?;
+    let mut inputs = source_inputs(ctx, p).await?;
+    let motion_base = format!("work/motion/{}", ctx.job_id);
+    let pending = prepare_motion(ctx, p, &mut inputs, &motion_base).await?;
     let renders = inner.d.artifacts.list_renders(&p.id).await?;
     let n = next_video_number(&renders.iter().map(|r| r.nombre.clone()).collect::<Vec<_>>());
     let output = Output {
@@ -233,7 +429,9 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         video: format!("renders/video_v{n}.mp4"),
         ass: format!("work/video_v{n}.ass"),
     };
-    let res = render(ctx, inputs, &output, (0, 1)).await?;
+    let res = render(ctx, inputs, &output, (0, 1), &pending).await;
+    cleanup_motion(&pending).await;
+    let res = res?;
 
     // Estado: primer MP4 -> ENSAMBLADO; re-ensamblado con ediciones desde el último MP4 -> EDITADO.
     let edited = match inner.last_assembled_version(&p.id).await {
@@ -261,7 +459,7 @@ pub(crate) async fn export(
     p: &Project,
     request: ExportVideos,
 ) -> Result<Outcome, FerimentyError> {
-    let inputs = source_inputs(ctx, p).await?;
+    let mut inputs = source_inputs(ctx, p).await?;
     let subtitles = request
         .incluir_subtitulos
         .unwrap_or(p.ajustes.incluir_subtitulos);
@@ -270,7 +468,15 @@ pub(crate) async fn export(
         .inner
         .path(&ctx.pid, &format!("{work_rel}/staging"))
         .await?;
-    let result = render_exports(ctx, p, request, &inputs, &work_rel, subtitles).await;
+    let motion_base = format!("{work_rel}/motion");
+    let result = match prepare_motion(ctx, p, &mut inputs, &motion_base).await {
+        Ok(pending) => {
+            let r = render_exports(ctx, p, request, &inputs, &work_rel, subtitles, &pending).await;
+            cleanup_motion(&pending).await;
+            r
+        }
+        Err(e) => Err(e),
+    };
     if let Some(directory) = work.parent() {
         let _ = tokio::fs::remove_dir_all(directory).await;
     }
@@ -284,6 +490,7 @@ async fn render_exports(
     inputs: &[rp::BeatInput],
     work: &str,
     subtitles: bool,
+    pending: &[PendingMotion],
 ) -> Result<Outcome, FerimentyError> {
     let count = request.formatos.len() as u32;
     let mut files = Vec::new();
@@ -307,7 +514,7 @@ async fn render_exports(
                 }
             }
         }
-        let result = render(ctx, beats, &output, (index as u32, count)).await?;
+        let result = render(ctx, beats, &output, (index as u32, count), pending).await?;
         let [source] = result.parts.as_slice() else {
             return Err(FerimentyError::Internal(
                 "La exportación debe producir exactamente un MP4".into(),
