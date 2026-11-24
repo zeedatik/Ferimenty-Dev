@@ -140,7 +140,7 @@ pub struct BriefLimits {
 
 impl BriefLimits {
     pub const DEFAULT: Self = Self {
-        max_cast: 2,
+        max_cast: 3,
         max_props: 3,
         max_marks: 4,
         title_max_words: 7,

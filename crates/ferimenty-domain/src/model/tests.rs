@@ -318,6 +318,10 @@ fn scene_enums_roundtrip() {
         Template::QuoteCard,
         Template::CtaEnd,
         Template::SceneVector,
+        Template::FlowSteps,
+        Template::DataFigures,
+        Template::CompareSplit,
+        Template::TrioGroup,
     ] {
         rt(&t);
     }
