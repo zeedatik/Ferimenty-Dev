@@ -251,6 +251,18 @@ fn asset_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<Validatio
                 "neutral",
             );
         }
+        if let Some(outfit) = &c.outfit
+            && !cat.outfits.contains_key(outfit)
+        {
+            bad(
+                errors,
+                format!("/cast/{i}/outfit"),
+                "atuendo",
+                outfit,
+                cat.outfits.keys().collect(),
+                "",
+            );
+        }
     }
     for (i, p) in spec.props.iter().enumerate() {
         if !cat.props.contains_key(&p.id) {

@@ -1,0 +1,143 @@
+//! Atuendos y poses de acción (contrato v10, rebanada F3): validación, compilación determinista,
+//! compatibilidad con specs v1 y la hoja de contacto de los 14 elementos nuevos.
+
+use ferimenty_domain::{SceneSpec, StyleConfig};
+use ferimenty_playbook::{AssetCatalog, StyleTokens};
+use ferimenty_scene::{autofix, compile_to_html, spec_hash, validate_spec};
+use serde_json::{Value, json};
+
+fn style() -> StyleConfig {
+    StyleConfig::default()
+}
+
+fn tokens() -> StyleTokens {
+    let cfg = style();
+    StyleTokens::load(&cfg.preset, cfg.acento.as_deref()).unwrap()
+}
+
+fn spec_with(pose: &str, outfit: Option<&str>, id: &str) -> Value {
+    let mut member = json!({"id":id,"pose":pose,"expression":"calm","slot":"center","scale":1.0});
+    if let Some(o) = outfit {
+        member["outfit"] = json!(o);
+    }
+    json!({
+        "schema_version":1,"scene_id":"s01","beat_id":"b01","est_duration":3.0,"duration":null,"aspect":"9:16",
+        "template":"solo-reaction","style_ref":"simple-eficaz","phase":"mecanismo","bg":{"token":"granate","vignette":1},
+        "title":{"text":"CELULAS EN GUARDIA","accent_word":null},"chip":null,"cast":[member],"props":[],"marks":[],
+        "hero":"cast.0","framing":null,"camera":{"move":"none","amount":1,"anchor":"center"},
+        "transition_in":{"kind":"cut"},"fragment":null,"seed":3
+    })
+}
+
+fn compile(v: &Value) -> String {
+    let spec: SceneSpec = serde_json::from_value(v.clone()).unwrap();
+    compile_to_html(&spec, &tokens(), AssetCatalog::embedded()).html
+}
+
+#[test]
+fn every_new_pose_and_outfit_validates_and_compiles_deterministically() {
+    let cat = AssetCatalog::embedded();
+    assert_eq!(cat.outfits.len(), 7);
+    assert_eq!(cat.poses.len(), 12);
+    for outfit in cat.outfits.keys() {
+        let v = spec_with("front", Some(outfit), "cuerpo");
+        let r = validate_spec(&v, &style());
+        assert!(r.ok, "{outfit}: {:?}", r.errors);
+        let html = compile(&v);
+        assert!(html.contains(&format!("-o-{outfit}")), "{outfit} se dibuja");
+        assert_eq!(html, compile(&v), "compilación determinista");
+    }
+    for pose in &cat.poses {
+        let v = spec_with(pose, None, "cuerpo");
+        assert!(validate_spec(&v, &style()).ok, "{pose}");
+        let html = compile(&v);
+        let arms = &cat.pose_defs[pose].arms;
+        assert!(
+            arms.is_empty() || html.contains(&format!("-{arms}\"")),
+            "{pose} usa {arms}"
+        );
+        assert_eq!(
+            spec_hash(&serde_json::from_value(v.clone()).unwrap()),
+            spec_hash(&serde_json::from_value(v).unwrap())
+        );
+    }
+    // Cada símbolo de pose y de atuendo existe y define su propio dibujo.
+    for def in cat.pose_defs.values().filter(|d| !d.arms.is_empty()) {
+        assert!(cat.symbol(&def.arms).is_some(), "{}", def.arms);
+    }
+}
+
+#[test]
+fn an_unknown_outfit_is_rejected_with_the_alternatives_and_autofix_drops_it() {
+    let v = spec_with("front", Some("sombrero-de-copa"), "cuerpo");
+    let r = validate_spec(&v, &style());
+    assert!(!r.ok);
+    let e = &r.errors[0];
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("unknown_asset", "/cast/0/outfit")
+    );
+    assert!(e.hint.as_deref().unwrap().contains("casco-militar"));
+    let spec: SceneSpec = serde_json::from_value(v).unwrap();
+    let (fixed, log) = autofix(spec, &r);
+    assert!(fixed.cast[0].outfit.is_none());
+    assert!(log.iter().any(|l| l.contains("atuendo `sombrero-de-copa`")));
+    assert!(validate_spec(&serde_json::to_value(&fixed).unwrap(), &style()).ok);
+}
+
+#[test]
+fn a_v1_spec_without_outfit_compiles_to_the_same_markup_as_before() {
+    // Sin `outfit` la spec no lo serializa: un binario v9 la lee igual.
+    let v = spec_with("slump", None, "defensa");
+    let spec: SceneSpec = serde_json::from_value(v.clone()).unwrap();
+    assert!(
+        serde_json::to_value(&spec).unwrap()["cast"][0]
+            .get("outfit")
+            .is_none()
+    );
+    let html = compile(&v);
+    assert!(
+        html.contains("c-defensa-o"),
+        "el casco propio de defensa se conserva"
+    );
+    // Con atuendo explícito se dibuja ese en lugar del propio.
+    let html = compile(&spec_with("front", Some("gorro-militar"), "defensa"));
+    assert!(!html.contains("use href=\"#s01-c-defensa-o\""));
+    assert!(html.contains("o-gorro-militar"));
+}
+
+/// Hoja de contacto: los 7 atuendos (de frente, sobre `cuerpo`) y las 7 poses de acción, un `iframe`
+/// por escena. Con `FERIMENTY_SHEET_OUT=ruta.html` la escribe; se captura con Chromium o Brave
+/// (`--headless --screenshot`). Sin la variable solo comprueba que se arma.
+#[test]
+fn contact_sheet_of_the_fourteen_new_elements() {
+    let cat = AssetCatalog::embedded();
+    let mut cells = Vec::new();
+    for outfit in cat.outfits.keys() {
+        cells.push((
+            format!("atuendo {outfit}"),
+            spec_with("front", Some(outfit), "cuerpo"),
+        ));
+    }
+    for pose in cat
+        .poses
+        .iter()
+        .filter(|p| !["front", "side", "peek", "jump", "slump"].contains(&p.as_str()))
+    {
+        cells.push((format!("pose {pose}"), spec_with(pose, None, "defensa")));
+    }
+    assert_eq!(cells.len(), 14);
+    let mut html = String::from(
+        "<!doctype html><meta charset=utf-8><body style=\"margin:0;background:#222;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(7,270px);gap:8px;padding:8px\">",
+    );
+    for (label, v) in &cells {
+        let doc = compile(v).replace('&', "&amp;").replace('"', "&quot;");
+        html.push_str(&format!(
+            "<figure style=\"margin:0\"><div style=\"width:270px;height:480px;overflow:hidden\"><iframe srcdoc=\"{doc}\" width=\"1080\" height=\"1920\" style=\"border:0;transform:scale(.25);transform-origin:0 0\" scrolling=no></iframe></div><figcaption>{label}</figcaption></figure>"
+        ));
+    }
+    assert!(html.len() > 50_000);
+    if let Ok(path) = std::env::var("FERIMENTY_SHEET_OUT") {
+        std::fs::write(path, html).unwrap();
+    }
+}

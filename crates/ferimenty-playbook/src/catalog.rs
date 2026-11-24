@@ -21,6 +21,32 @@ pub struct PropDef {
     pub aliases: Vec<String>,
 }
 
+/// Atuendo reutilizable (contrato v10): símbolo `o-<id>` dibujado en el lienzo 200x200 del personaje.
+#[derive(Deserialize, Clone, Debug)]
+pub struct OutfitDef {
+    pub label: String,
+    /// `top`, `face` o `body` (informativo; el símbolo ya está colocado).
+    #[serde(default)]
+    pub anchor: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
+/// Parámetros de una pose: el compilador solo los aplica (inclinación en grados hacia el centro,
+/// desplazamiento vertical en fracción del tamaño, escala x/y, sombra, brazos y corrimiento de la cara).
+#[derive(Deserialize, Clone, Debug)]
+pub struct PoseDef {
+    pub rot: f32,
+    pub dy: f32,
+    pub sx: f32,
+    pub sy: f32,
+    pub shadow: f32,
+    pub arms: String,
+    pub face_dx: f32,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
 #[derive(Deserialize, Clone, Copy, Debug)]
 pub struct MarkDef {
     /// Desplazamiento respecto al centro del personaje, en unidades de su tamaño.
@@ -78,6 +104,10 @@ struct RawCatalog {
     files: Vec<String>,
     cast: BTreeMap<String, CastDef>,
     poses: Vec<String>,
+    #[serde(default)]
+    pose_defs: BTreeMap<String, PoseDef>,
+    #[serde(default)]
+    outfits: BTreeMap<String, OutfitDef>,
     expressions: Vec<String>,
     props: BTreeMap<String, PropDef>,
     marks: BTreeMap<String, MarkDef>,
@@ -88,6 +118,8 @@ struct RawCatalog {
 pub struct AssetCatalog {
     pub cast: BTreeMap<String, CastDef>,
     pub poses: Vec<String>,
+    pub pose_defs: BTreeMap<String, PoseDef>,
+    pub outfits: BTreeMap<String, OutfitDef>,
     pub expressions: Vec<String>,
     pub props: BTreeMap<String, PropDef>,
     pub marks: BTreeMap<String, MarkDef>,
@@ -145,6 +177,8 @@ impl AssetCatalog {
         Ok(Self {
             cast: raw.cast,
             poses: raw.poses,
+            pose_defs: raw.pose_defs,
+            outfits: raw.outfits,
             expressions: raw.expressions,
             props: raw.props,
             marks: raw.marks,

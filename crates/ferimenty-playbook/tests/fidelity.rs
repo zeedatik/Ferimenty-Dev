@@ -1,0 +1,256 @@
+//! Acción visual, resolución contra el catálogo, cobertura e imposición (contrato v10).
+
+use ferimenty_domain::*;
+use ferimenty_playbook::StyleTokens;
+use ferimenty_playbook::brief::*;
+use ferimenty_playbook::fidelity::*;
+use serde_json::{Value, json};
+
+const N01: &str = "Tu cuerpo detecta una amenaza y las células de defensa se preparan para combatir: se ponen el casco y se colocan en formación.";
+
+fn project(text: &str, cast: &[&str]) -> Project {
+    let t = "2026-11-24T08:00:00Z";
+    let beat = json!({
+        "id":"b01","texto_narracion":text,"concepto":"células listas para el combate","tipo":"duo",
+        "emocion":"tension","fase":"mecanismo","personajes_presentes":cast,"duracion_estimada_seg":4.2
+    });
+    serde_json::from_value(json!({
+        "id":"p1","nombre":"demo","prompt_inicial":"idea","duracion_objetivo_seg":60.0,
+        "estado":"SEGMENTADO","version":1,"ajustes":ProjectSettings::default(),
+        "guion":{"versiones":[],"aprobado_por_usuario":false,"version_aprobada":null},
+        "personajes":[
+            {"nombre":"cuerpo","descripcion":"Célula turquesa","symbol_id":"cuerpo"},
+            {"nombre":"defensa","descripcion":"Célula blanca de defensa","symbol_id":"defensa"},
+            {"nombre":"doctor","descripcion":"Doctor","symbol_id":"doctor"}
+        ],
+        "beats":[beat],"siguiente_beat":2,"creado_en":t,"actualizado_en":t
+    }))
+    .unwrap()
+}
+
+fn brief_of(p: &Project) -> SceneBrief {
+    let tokens =
+        StyleTokens::load(&p.ajustes.estilo.preset, p.ajustes.estilo.acento.as_deref()).unwrap();
+    compose(&BriefInput {
+        project: p,
+        beat: &p.beats[0],
+        shot: ShotKind::Single,
+        tokens: &tokens,
+        findings: &[],
+    })
+}
+
+fn n01_brief() -> SceneBrief {
+    brief_of(&project(N01, &["cuerpo", "defensa"]))
+}
+
+fn director_reply() -> Value {
+    json!({
+        "visual_action": {"subject":"células de defensa","verb":"prepararse para combatir",
+            "metaphor":"soldados en formación","must_show":["casco militar","formación","dos células"],"shot":"medio"},
+        "title":"LAS DEFENSAS SE PREPARAN",
+        "cast":[{"who":"defensa","intent":"en guardia","size":"large"},{"who":"cuerpo","intent":"atenta","size":"medium"}],
+        "props":[],"data_point":null
+    })
+}
+
+fn spec_json(pose: &str, outfit: Option<&str>) -> Value {
+    let member = |id: &str, slot: &str| {
+        let mut m = json!({"id":id,"pose":pose,"expression":"calm","slot":slot,"scale":1.0});
+        if let Some(o) = outfit {
+            m["outfit"] = json!(o);
+        }
+        m
+    };
+    json!({
+        "schema_version":1,"scene_id":"s01","beat_id":"b01","est_duration":4.2,"duration":null,"aspect":"9:16",
+        "template":"duo-dialogue","style_ref":"simple-eficaz","phase":"mecanismo","bg":{"token":"granate","vignette":1},
+        "title":{"text":"LAS DEFENSAS SE PREPARAN","accent_word":null},"chip":null,
+        "cast":[member("defensa","left"),member("cuerpo","right")],"props":[],"marks":[],"hero":"cast.0","framing":null,
+        "camera":{"move":"none","amount":1,"anchor":"center"},"transition_in":{"kind":"cut"},"fragment":null,"seed":1
+    })
+}
+
+fn spec_of(v: &Value) -> SceneSpec {
+    serde_json::from_value(v.clone()).unwrap()
+}
+
+#[test]
+fn director_reply_with_only_a_visual_action_derives_the_legacy_fields() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).expect("válida");
+    let va = d.visual_action.as_ref().expect("acción");
+    assert_eq!(va.source, ActionSource::Model);
+    assert!(!d.action.is_empty() && !d.focal_point.is_empty() && !d.composition.is_empty());
+    assert!(
+        d.composition.contains("defensa grande"),
+        "{}",
+        d.composition
+    );
+    let kinds: Vec<_> = va
+        .resolved
+        .iter()
+        .map(|r| (r.kind.as_deref(), r.id.as_deref()))
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            (Some("outfit"), Some("casco-militar")),
+            (Some("pose"), Some("marcha")),
+            (Some("cast"), Some("defensa")),
+        ]
+    );
+}
+
+#[test]
+fn limits_are_clamped_not_rejected_and_empty_actions_are_errors() {
+    let brief = n01_brief();
+    let mut raw = director_reply();
+    raw["visual_action"]["subject"] = json!("s".repeat(90));
+    raw["visual_action"]["must_show"] = json!(["a1", "b2", "c3", "d4", "e5", "f6"]);
+    let d = parse_direction(&raw, &brief).expect("se recorta");
+    let va = d.visual_action.unwrap();
+    assert_eq!(va.subject.chars().count(), SUBJECT_MAX);
+    assert_eq!(va.must_show.len(), MUST_SHOW_MAX);
+
+    let mut raw = director_reply();
+    raw["visual_action"]["verb"] = json!("");
+    raw["visual_action"]["must_show"] = json!([]);
+    let errors = parse_direction(&raw, &brief).unwrap_err();
+    let codes: Vec<_> = errors.iter().map(|e| e.code.as_str()).collect();
+    assert!(codes.contains(&"visual_action_verb") && codes.contains(&"visual_action_must_show"));
+}
+
+#[test]
+fn the_image_prompt_round_trips_and_free_text_degrades_to_one_must_show() {
+    let va = VisualAction {
+        subject: "células de defensa".into(),
+        verb: "prepararse para combatir".into(),
+        metaphor: Some("soldados en formación".into()),
+        must_show: vec!["casco militar".into(), "formación".into()],
+        ..VisualAction::default()
+    };
+    let line = action_prompt(&va);
+    assert_eq!(
+        line,
+        "Células de defensa: prepararse para combatir. Como: soldados en formación. Mostrar: casco militar, formación."
+    );
+    let back = parse_action_prompt(&line);
+    assert_eq!(back.verb, va.verb);
+    assert_eq!(back.metaphor, va.metaphor);
+    assert_eq!(back.must_show, va.must_show);
+    assert_eq!(back.source, ActionSource::User);
+
+    let free = parse_action_prompt("dos soldados marchando bajo la lluvia");
+    assert_eq!(
+        free.must_show,
+        vec!["dos soldados marchando bajo la lluvia"[..24].to_string()]
+    );
+    assert_eq!(free.source, ActionSource::User);
+}
+
+#[test]
+fn a_user_edited_prompt_replaces_the_fields_marks_the_user_and_resolves() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).unwrap();
+    let mut edit = d.clone();
+    edit.visual_action.as_mut().unwrap().prompt =
+        Some("Células: ponerse el gorro. Mostrar: gorro militar, guardia.".into());
+    let (norm, _) = normalize_user_direction(&brief, edit);
+    let va = norm.visual_action.unwrap();
+    assert_eq!(va.source, ActionSource::User);
+    assert_eq!(va.must_show, vec!["gorro militar", "guardia"]);
+    assert!(va.prompt.is_none());
+    assert_eq!(va.resolved[0].id.as_deref(), Some("gorro-militar"));
+    assert_eq!(va.resolved[1].id.as_deref(), Some("guardia"));
+    assert!(norm.action.starts_with("Células: ponerse el gorro"));
+}
+
+#[test]
+fn what_the_catalog_cannot_draw_is_a_gap_not_a_silent_loss() {
+    let brief = n01_brief();
+    for text in ["interior del cuerpo", "un libro", "bola de nieve"] {
+        let r = resolve_element(text, &brief);
+        assert!(r.kind.is_none(), "{text} no se puede dibujar todavía");
+    }
+    assert_eq!(
+        narration_gaps("El sabio abre un libro antiguo"),
+        vec!["libro"]
+    );
+    assert_eq!(catalog_gap("libro").code, "catalog_gap");
+}
+
+#[test]
+fn rust_imposes_outfit_and_action_pose_when_the_author_left_them_out() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).unwrap();
+    let mut spec = spec_json("front", None);
+    let notes = impose_visual_action(&mut spec, &brief, &d);
+    assert!(!notes.is_empty());
+    for member in spec["cast"].as_array().unwrap() {
+        assert_eq!(member["outfit"], json!("casco-militar"));
+        assert_eq!(member["pose"], json!("marcha"), "pose de acción impuesta");
+    }
+    assert!(notes.iter().all(|n| n.code == "visual_imposed"));
+
+    // Si el autor ya los puso, no se toca nada.
+    let mut done = spec_json("guardia", Some("gorro-militar"));
+    assert!(impose_visual_action(&mut done, &brief, &d).is_empty());
+    assert_eq!(done["cast"][0]["outfit"], json!("gorro-militar"));
+}
+
+#[test]
+fn coverage_rises_from_the_cell_of_before_to_the_helmeted_cell_of_after() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).unwrap();
+    let before = spec_of(&spec_json("front", None));
+    let after = spec_of(&spec_json("guardia", Some("casco-militar")));
+    let (a, b) = (
+        coverage(&brief, Some(&d), &before),
+        coverage(&brief, Some(&d), &after),
+    );
+    assert!(a.ratio() < LOW_COVERAGE, "antes: {:.2}", a.ratio());
+    assert!(b.ratio() > 0.7, "después: {:.2}", b.ratio());
+
+    let f = check_visual(&brief, &d, &before, None);
+    assert!(f.errors.iter().any(|e| e.code == "low_coverage"));
+    assert!(f.warnings.iter().any(|w| w.code == "action_not_shown"));
+    let f = check_visual(&brief, &d, &after, None);
+    assert!(f.errors.is_empty(), "{:?}", f.errors);
+}
+
+#[test]
+fn consecutive_identical_scenes_are_flagged() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).unwrap();
+    let a = spec_of(&spec_json("guardia", Some("casco-militar")));
+    let same = check_visual(&brief, &d, &a, Some(&a));
+    assert!(same.warnings.iter().any(|w| w.code == "repeats_previous"));
+    let other = spec_of(&spec_json("front", None));
+    assert!(similarity(&a, &other) < 1.0);
+    let none = check_visual(&brief, &d, &a, Some(&other));
+    assert!(!none.warnings.iter().any(|w| w.code == "repeats_previous"));
+}
+
+#[test]
+fn legacy_directions_without_visual_action_still_parse() {
+    let brief = n01_brief();
+    let raw = json!({"action":"Dos células se miran","focal_point":"La célula","composition":"Una a cada lado",
+        "title":"LAS DEFENSAS SE PREPARAN","cast":[{"who":"defensa","intent":"de frente","size":"large"},{"who":"cuerpo","intent":"de frente","size":"medium"}],
+        "props":[],"emphasis":null,"data_point":null,"mood":null});
+    let d = parse_direction(&raw, &brief).expect("v7 se lee igual");
+    assert!(d.visual_action.is_none());
+    assert!(image_prompt(&d).is_none());
+}
+
+#[test]
+fn the_author_input_shows_the_visual_plan_and_the_outfits() {
+    let brief = n01_brief();
+    let d = parse_direction(&director_reply(), &brief).unwrap();
+    let text = render_author_input(&brief, &d);
+    assert!(text.contains("ACCIÓN VISUAL"), "{text}");
+    assert!(text.contains("outfit casco-militar"));
+    assert!(text.contains("atuendos: "));
+    let dir = render_director_input(&brief);
+    assert!(dir.contains("casco-militar(casco militar)"));
+}

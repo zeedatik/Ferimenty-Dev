@@ -192,6 +192,7 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
             templates,
             symbols: catalog.cast.keys().cloned().collect(),
             poses: catalog.poses.clone(),
+            outfits: catalog.outfits.keys().cloned().collect(),
             expressions: catalog.expressions.clone(),
             props: catalog.props.keys().cloned().collect(),
             marks: catalog.marks.keys().cloned().collect(),
@@ -227,6 +228,20 @@ fn prop_list(brief: &SceneBrief) -> String {
         .iter()
         .map(|id| match catalog.props.get(id) {
             Some(def) => format!("{id}({})", def.label.to_lowercase()),
+            None => id.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn outfit_list(brief: &SceneBrief) -> String {
+    let catalog = AssetCatalog::embedded();
+    brief
+        .catalog
+        .outfits
+        .iter()
+        .map(|id| match catalog.outfits.get(id) {
+            Some(def) => format!("{id}({})", def.label),
             None => id.clone(),
         })
         .collect::<Vec<_>>()
@@ -320,10 +335,11 @@ pub fn render_director_input(brief: &SceneBrief) -> String {
     let l = &c.limits;
     let mut s = context_text(brief);
     s.push_str(&format!(
-        "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
+        "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\natuendos: {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
         c.symbols.join(", "),
         prop_list(brief),
         c.poses.join(", "),
+        outfit_list(brief),
         c.expressions.join(", "),
         l.max_cast,
         l.max_props,
@@ -354,9 +370,10 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
         ));
     }
     s.push_str(&format!(
-        "personajes: {}\nposes: {}\nexpresiones: {}\nprops: {}\nmarcas: {}\nfondos: {}\nLÍMITES: hasta {} personajes, {} props y {} marcas; scale entre {} y {}; chip de hasta {} caracteres.\n",
+        "personajes: {}\nposes: {}\natuendos: {}\nexpresiones: {}\nprops: {}\nmarcas: {}\nfondos: {}\nLÍMITES: hasta {} personajes, {} props y {} marcas; scale entre {} y {}; chip de hasta {} caracteres.\n",
         c.symbols.join(", "),
         c.poses.join(", "),
+        c.outfits.join(", "),
         c.expressions.join(", "),
         c.props.join(", "),
         c.marks.join(", "),
@@ -368,11 +385,18 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
         l.scale_range[1],
         l.chip_max_chars,
     ));
-    let shown = SceneDirection {
+    let mut shown = SceneDirection {
         brief_hash: None,
         user_note: None,
         ..direction.clone()
     };
+    if let Some(va) = shown.visual_action.as_mut() {
+        // El prompt de la imagen va aparte, en una línea; aquí solo lo que Rust resolvió.
+        va.resolved.clear();
+    }
+    if let Some(va) = &direction.visual_action {
+        s.push_str(&visual_plan_text(va));
+    }
     s.push_str(&format!(
         "DIRECCIÓN ACEPTADA (impleméntala; el título ya está decidido):\n{}\n",
         json!(shown)
@@ -387,9 +411,36 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
     s
 }
 
+/// Bloque «ACCIÓN VISUAL»: el prompt de la imagen y a qué elementos del catálogo se resolvió.
+fn visual_plan_text(va: &ferimenty_domain::VisualAction) -> String {
+    let prompt = crate::fidelity::action_prompt(va);
+    let mut s = format!("ACCIÓN VISUAL (lo que se debe ver): {prompt}\n");
+    let drawn: Vec<String> = va
+        .resolved
+        .iter()
+        .filter_map(|r| Some(format!("{} {}", r.kind.as_deref()?, r.id.as_deref()?)))
+        .collect();
+    let gaps: Vec<&str> = va
+        .resolved
+        .iter()
+        .filter(|r| r.kind.is_none())
+        .map(|r| r.text.as_str())
+        .collect();
+    if !drawn.is_empty() {
+        s.push_str(&format!("se dibuja con: {}\n", drawn.join(", ")));
+    }
+    if !gaps.is_empty() {
+        s.push_str(&format!(
+            "sin catálogo (no se puede dibujar, omítelo): {}\n",
+            gaps.join(", ")
+        ));
+    }
+    s
+}
+
 // ------------------------------------------------------------------ normalización
 
-fn fold(word: &str) -> String {
+pub(crate) fn fold(word: &str) -> String {
     word.chars()
         .map(|c| match c {
             'á' | 'à' | 'ä' => 'a',
@@ -404,7 +455,7 @@ fn fold(word: &str) -> String {
 }
 
 /// Singular aproximado: quita la -s o -es final.
-fn stem(word: &str) -> String {
+pub(crate) fn stem(word: &str) -> String {
     word.strip_suffix("es")
         .filter(|w| w.chars().count() >= 4)
         .or_else(|| word.strip_suffix('s'))
@@ -416,7 +467,7 @@ fn has_accent(word: &str) -> bool {
     word.chars().any(|c| "áéíóúüñ".contains(c))
 }
 
-fn words_of(text: &str) -> Vec<String> {
+pub(crate) fn words_of(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)
@@ -484,7 +535,7 @@ impl DirectionReport {
     }
 }
 
-fn issue(code: &str, path: &str, message: String, hint: &str) -> ValidationIssue {
+pub(crate) fn issue(code: &str, path: &str, message: String, hint: &str) -> ValidationIssue {
     ValidationIssue {
         code: code.into(),
         path: path.into(),
@@ -494,7 +545,7 @@ fn issue(code: &str, path: &str, message: String, hint: &str) -> ValidationIssue
     }
 }
 
-fn numbers_in(text: &str) -> Vec<String> {
+pub(crate) fn numbers_in(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     for c in text.chars().chain(std::iter::once(' ')) {
@@ -536,7 +587,7 @@ const SMALL_WORDS: &[&str] = &[
     "minima",
 ];
 
-fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a str> {
+pub(crate) fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a str> {
     let key = who.trim().to_lowercase();
     brief
         .cast
@@ -553,7 +604,7 @@ fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a str> {
         })
 }
 
-fn resolve_prop(brief: &SceneBrief, name: &str) -> Option<String> {
+pub(crate) fn resolve_prop(brief: &SceneBrief, name: &str) -> Option<String> {
     let key = name.trim().to_lowercase();
     let catalog = AssetCatalog::embedded();
     catalog
@@ -782,6 +833,11 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
                 ));
             }
         }
+    }
+
+    // ---- acción visual (v10)
+    if let Some(va) = &d.visual_action {
+        r.errors.extend(crate::fidelity::validate_action(va));
     }
 
     // ---- título
@@ -1021,7 +1077,9 @@ pub fn parse_direction_pruning_props(
 }
 
 fn read_direction(raw: &Value) -> Result<SceneDirection, Vec<ValidationIssue>> {
-    let mut direction: SceneDirection = serde_json::from_value(raw.clone()).map_err(|e| {
+    let mut raw = raw.clone();
+    crate::fidelity::fill_derived_fields(&mut raw);
+    let mut direction: SceneDirection = serde_json::from_value(raw).map_err(|e| {
         vec![issue(
             "direction_schema",
             "",
@@ -1033,17 +1091,27 @@ fn read_direction(raw: &Value) -> Result<SceneDirection, Vec<ValidationIssue>> {
     if let Some(title) = direction.title.take() {
         direction.title = Some(title.trim().to_uppercase()).filter(|t| !t.is_empty());
     }
+    if let Some(va) = direction.visual_action.as_mut() {
+        // El modelo no decide si la acción viene de él o del usuario, ni la resolución.
+        va.source = ferimenty_domain::ActionSource::Model;
+        va.resolved.clear();
+        va.prompt = None;
+        crate::fidelity::clamp_action(va);
+    }
     Ok(direction)
 }
 
 /// Deja la dirección en su forma canónica: ids de props del catálogo y el hash del brief.
-fn finish(direction: &mut SceneDirection, brief: &SceneBrief) {
+pub(crate) fn finish(direction: &mut SceneDirection, brief: &SceneBrief) {
     direction.props = direction
         .props
         .iter()
         .filter_map(|p| resolve_prop(brief, p))
         .collect();
     direction.brief_hash = Some(brief.hash.clone());
+    if let Some(va) = direction.visual_action.as_mut() {
+        crate::fidelity::finish_action(va, brief);
+    }
 }
 
 // ------------------------------------------------------------------ coherencia de la etapa 2
@@ -1249,6 +1317,20 @@ pub fn normalize_user_direction(
         .map(|p| resolve_prop(brief, p).unwrap_or_else(|| p.trim().to_string()))
         .filter(|p| !p.is_empty())
         .collect();
+    if let Some(va) = direction.visual_action.as_mut() {
+        // El prompt editado como una línea reemplaza los campos y marca la acción como del usuario.
+        if let Some(text) = va.prompt.take().filter(|t| !t.trim().is_empty()) {
+            let same = crate::fidelity::action_prompt(va).trim() == text.trim();
+            if !same {
+                *va = crate::fidelity::parse_action_prompt(&text);
+                direction.action = crate::fidelity::action_prompt(va);
+                if direction.focal_point.trim().is_empty() {
+                    direction.focal_point = va.must_show.first().cloned().unwrap_or_default();
+                }
+            }
+        }
+        crate::fidelity::finish_action(va, brief);
+    }
     let report = validate_direction(brief, &direction);
     direction.brief_hash = Some(brief.hash.clone());
     let warnings = report.errors.into_iter().chain(report.warnings).collect();

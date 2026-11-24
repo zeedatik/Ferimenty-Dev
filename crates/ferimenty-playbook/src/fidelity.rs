@@ -1,0 +1,778 @@
+//! Fidelidad escena-narración (contrato v10, `docs/contratos/ESCENAS-FIDELIDAD.md`): acción visual
+//! (el prompt de la imagen), su resolución contra el catálogo, la cobertura narración -> spec y las
+//! comprobaciones baratas entre escenas. Todo es puro y determinista; no llama al LLM.
+
+use crate::brief::{fold, issue, stem, words_of};
+use crate::{AssetCatalog, asset_str};
+use ferimenty_domain::{
+    ActionSource, ResolvedElement, SceneBrief, SceneDirection, SceneSpec, ValidationIssue,
+    VisualAction,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
+pub const SUBJECT_MAX: usize = 40;
+pub const VERB_MAX: usize = 32;
+pub const METAPHOR_MAX: usize = 40;
+pub const MUST_SHOW_MAX: usize = 4;
+pub const MUST_SHOW_CHARS: usize = 24;
+/// Poses del catálogo v1; el resto son poses de acción (v10).
+const BASE_POSES: &[&str] = &["front", "side", "peek", "jump", "slump"];
+/// Cobertura por debajo de la cual la spec se rechaza (con al menos `MIN_EXPECTED` conceptos).
+pub const LOW_COVERAGE: f32 = 0.5;
+pub const PARTIAL_COVERAGE: f32 = 0.8;
+pub const MIN_EXPECTED: usize = 3;
+/// Similitud de rasgos (Jaccard) desde la que se avisa de que una escena casi repite a la anterior.
+pub const SIMILARITY_WARN: f32 = 0.75;
+
+// ------------------------------------------------------------------ léxico
+
+#[derive(Deserialize)]
+struct RawConcept {
+    id: String,
+    lemas: Vec<String>,
+    cualquiera: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct RawGap {
+    lemas: Vec<String>,
+    texto: String,
+}
+
+#[derive(Deserialize)]
+struct RawLexicon {
+    conceptos: Vec<RawConcept>,
+    huecos: Vec<RawGap>,
+}
+
+fn lexicon() -> &'static RawLexicon {
+    static LEX: OnceLock<RawLexicon> = OnceLock::new();
+    LEX.get_or_init(|| {
+        serde_json::from_str(asset_str("vocab/semantica.json").expect("falta semantica.json"))
+            .expect("semantica.json inválido")
+    })
+}
+
+fn folded_words(text: &str) -> Vec<String> {
+    words_of(text).iter().map(|w| fold(w)).collect()
+}
+
+fn has_lemma(words: &[String], lemmas: &[String]) -> bool {
+    words
+        .iter()
+        .any(|w| lemmas.iter().any(|l| w.starts_with(l.as_str())))
+}
+
+fn tokens(text: &str) -> Vec<String> {
+    words_of(text).iter().map(|w| stem(&fold(w))).collect()
+}
+
+fn contains_phrase(hay: &[String], needle: &[String]) -> bool {
+    !needle.is_empty() && hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// Lo que el catálogo todavía no puede dibujar y la narración nombra (`catalog_gap`).
+pub fn narration_gaps(text: &str) -> Vec<String> {
+    let words = folded_words(text);
+    lexicon()
+        .huecos
+        .iter()
+        .filter(|g| has_lemma(&words, &g.lemas))
+        .map(|g| g.texto.clone())
+        .collect()
+}
+
+// ------------------------------------------------------------------ acción visual: texto
+
+fn cut(text: &str, max: usize) -> String {
+    text.trim()
+        .chars()
+        .take(max)
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+}
+
+fn upper_first(text: &str) -> String {
+    let mut c = text.chars();
+    c.next().map_or_else(String::new, |f| {
+        f.to_uppercase().collect::<String>() + c.as_str()
+    })
+}
+
+/// El prompt de la imagen como una sola línea: «Sujeto: verbo. Como: metáfora. Mostrar: a, b.»
+pub fn action_prompt(va: &VisualAction) -> String {
+    let mut s = String::new();
+    match (va.subject.trim(), va.verb.trim()) {
+        ("", "") => {}
+        (subject, "") => s.push_str(&format!("{}.", upper_first(subject))),
+        ("", verb) => s.push_str(&format!("{}.", upper_first(verb))),
+        (subject, verb) => s.push_str(&format!("{}: {verb}.", upper_first(subject))),
+    }
+    if let Some(m) = va
+        .metaphor
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| !m.is_empty())
+    {
+        s.push_str(&format!(" Como: {m}."));
+    }
+    let shown: Vec<&str> = va
+        .must_show
+        .iter()
+        .map(|m| m.trim())
+        .filter(|m| !m.is_empty())
+        .collect();
+    if !shown.is_empty() {
+        s.push_str(&format!(" Mostrar: {}.", shown.join(", ")));
+    }
+    s.trim().to_string()
+}
+
+fn find_marker(lower: &str, marker: &str) -> Option<usize> {
+    lower.find(marker)
+}
+
+/// Inversa de `action_prompt`. Lo que no cabe en el formato se guarda como un único `must_show`
+/// libre (degradación definida en §2.1 del diseño). Siempre devuelve `source: user`.
+pub fn parse_action_prompt(text: &str) -> VisualAction {
+    let text = text.trim();
+    let lower = text.to_lowercase();
+    let como = find_marker(&lower, "como:");
+    let mostrar = find_marker(&lower, "mostrar:");
+    let head_end = [como, mostrar]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(text.len());
+    let head = text[..head_end].trim().trim_end_matches('.').trim();
+    let slice = |from: usize, marker_len: usize, to: Option<usize>| -> String {
+        let end = to.unwrap_or(text.len());
+        if from + marker_len > end {
+            return String::new();
+        }
+        text[from + marker_len..end]
+            .trim()
+            .trim_end_matches('.')
+            .trim()
+            .to_string()
+    };
+    let metaphor = como.map(|i| {
+        let to = mostrar.filter(|m| *m > i);
+        slice(i, "como:".len(), to)
+    });
+    let must_show: Vec<String> = mostrar
+        .map(|i| {
+            let to = como.filter(|c| *c > i);
+            slice(i, "mostrar:".len(), to)
+        })
+        .map(|t| {
+            t.split(',')
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    let (subject, verb) = match head.split_once(':') {
+        Some((s, v)) => (s.trim().to_string(), v.trim().to_string()),
+        None => (String::new(), head.to_string()),
+    };
+    let structured = head.contains(':') || como.is_some() || mostrar.is_some();
+    let mut va = if structured {
+        VisualAction {
+            subject,
+            verb,
+            metaphor: metaphor.filter(|m| !m.is_empty()),
+            must_show,
+            ..VisualAction::default()
+        }
+    } else {
+        VisualAction {
+            must_show: vec![text.to_string()],
+            ..VisualAction::default()
+        }
+    };
+    va.source = ActionSource::User;
+    clamp_action(&mut va);
+    va
+}
+
+/// Recorta a los límites del contrato (un modelo de 4B se pasa de largo: Rust corrige sin reintentar).
+pub fn clamp_action(va: &mut VisualAction) {
+    va.subject = cut(&va.subject, SUBJECT_MAX);
+    va.verb = cut(&va.verb, VERB_MAX);
+    va.metaphor = va
+        .metaphor
+        .take()
+        .map(|m| cut(&m, METAPHOR_MAX))
+        .filter(|m| !m.is_empty());
+    va.must_show = va
+        .must_show
+        .iter()
+        .map(|m| cut(m, MUST_SHOW_CHARS))
+        .filter(|m| !m.is_empty())
+        .take(MUST_SHOW_MAX)
+        .collect();
+}
+
+/// Errores de contenido de la acción (vacíos). Los límites de longitud ya los corrigió `clamp_action`.
+pub fn validate_action(va: &VisualAction) -> Vec<ValidationIssue> {
+    let mut out = Vec::new();
+    if va.verb.trim().is_empty() {
+        out.push(issue(
+            "visual_action_verb",
+            "/visual_action/verb",
+            "falta el verbo de la acción visual".into(),
+            "un infinitivo que resuma lo que ocurre: «prepararse para combatir»",
+        ));
+    }
+    if va.must_show.is_empty() {
+        out.push(issue(
+            "visual_action_must_show",
+            "/visual_action/must_show",
+            "must_show debe listar de 1 a 4 elementos que se vean".into(),
+            "elementos cortos: «casco militar», «formación»",
+        ));
+    }
+    out
+}
+
+// ------------------------------------------------------------------ resolución contra el catálogo
+
+fn names_of(id: &str, label: &str, aliases: &[String]) -> Vec<Vec<String>> {
+    std::iter::once(id.replace('-', " "))
+        .chain(std::iter::once(label.to_string()))
+        .chain(aliases.iter().cloned())
+        .map(|n| tokens(&n))
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+/// Primer elemento de un concepto que sirve para dibujarlo en este brief: un personaje del reparto
+/// si lo hay, si no el primero que no sea personaje.
+fn pick_element(brief: &SceneBrief, any: &[String]) -> Option<String> {
+    any.iter()
+        .find(|a| {
+            a.strip_prefix("cast:")
+                .is_some_and(|id| brief.cast.iter().any(|c| c.symbol_id == id))
+        })
+        .or_else(|| any.iter().find(|a| !a.starts_with("cast:")))
+        .or_else(|| any.first())
+        .cloned()
+}
+
+/// Resuelve un `must_show` al elemento del catálogo que lo dibuja (o `None`: hueco del catálogo).
+pub fn resolve_element(text: &str, brief: &SceneBrief) -> ResolvedElement {
+    let cat = AssetCatalog::embedded();
+    let words = folded_words(text);
+    let toks = tokens(text);
+    let done = |kind: &str, id: &str| ResolvedElement {
+        text: text.to_string(),
+        kind: Some(kind.into()),
+        id: Some(id.into()),
+    };
+    if lexicon().huecos.iter().any(|g| has_lemma(&words, &g.lemas)) {
+        return ResolvedElement {
+            text: text.to_string(),
+            kind: None,
+            id: None,
+        };
+    }
+    for (id, def) in &cat.outfits {
+        if names_of(id, &def.label, &def.aliases)
+            .iter()
+            .any(|n| contains_phrase(&toks, n))
+        {
+            return done("outfit", id);
+        }
+    }
+    for (id, def) in &cat.pose_defs {
+        let own = if BASE_POSES.contains(&id.as_str()) {
+            ""
+        } else {
+            id.as_str()
+        };
+        let mut names = names_of(own, "", &def.aliases);
+        names.retain(|n| !n.is_empty());
+        if names.iter().any(|n| contains_phrase(&toks, n)) && !BASE_POSES.contains(&id.as_str()) {
+            return done("pose", id);
+        }
+    }
+    for (id, def) in &cat.props {
+        if names_of(id, &def.label, &def.aliases)
+            .iter()
+            .any(|n| contains_phrase(&toks, n))
+        {
+            return done("prop", id);
+        }
+    }
+    for (id, def) in &cat.cast {
+        let named = brief
+            .cast
+            .iter()
+            .filter(|c| c.symbol_id == *id)
+            .flat_map(|c| tokens(&c.name))
+            .collect::<Vec<_>>();
+        if (names_of(id, &def.label, &[])
+            .iter()
+            .any(|n| contains_phrase(&toks, n)))
+            || (!named.is_empty() && contains_phrase(&toks, &named))
+        {
+            return done("cast", id);
+        }
+    }
+    for concept in &lexicon().conceptos {
+        let lemas: Vec<String> = concept.lemas.clone();
+        if has_lemma(&words, &lemas)
+            && let Some(el) = pick_element(brief, &concept.cualquiera)
+            && let Some((kind, id)) = el.split_once(':')
+        {
+            return done(kind, id);
+        }
+    }
+    ResolvedElement {
+        text: text.to_string(),
+        kind: None,
+        id: None,
+    }
+}
+
+/// Deja la acción canónica: recortada, sin `prompt` de entrada y con `resolved` recalculado.
+pub fn finish_action(va: &mut VisualAction, brief: &SceneBrief) {
+    clamp_action(va);
+    va.prompt = None;
+    va.resolved = va
+        .must_show
+        .iter()
+        .map(|m| resolve_element(m, brief))
+        .collect();
+}
+
+/// Prompt de la imagen de una dirección (la línea que ve y edita el usuario).
+pub fn image_prompt(d: &SceneDirection) -> Option<String> {
+    d.visual_action
+        .as_ref()
+        .map(action_prompt)
+        .filter(|p| !p.is_empty())
+}
+
+/// Rellena `action`, `focal_point` y `composition` en la respuesta del director si faltan: Rust los
+/// deriva de `visual_action` y del reparto (la salida del modelo es más corta).
+pub fn fill_derived_fields(raw: &mut Value) {
+    let Some(obj) = raw.as_object_mut() else {
+        return;
+    };
+    let Some(va) = obj
+        .get("visual_action")
+        .and_then(|v| serde_json::from_value::<VisualAction>(v.clone()).ok())
+    else {
+        return;
+    };
+    let mut va = va;
+    clamp_action(&mut va);
+    if !obj.contains_key("action") {
+        obj.insert("action".into(), json!(cut(&action_prompt(&va), 160)));
+    }
+    if !obj.contains_key("focal_point") {
+        let focal = va
+            .must_show
+            .first()
+            .cloned()
+            .unwrap_or_else(|| va.subject.clone());
+        obj.insert("focal_point".into(), json!(focal));
+    }
+    if !obj.contains_key("composition") {
+        let size = |s: &str| match s {
+            "large" => "grande",
+            "small" => "pequeño",
+            _ => "mediano",
+        };
+        let parts: Vec<String> = obj
+            .get("cast")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|c| {
+                Some(format!(
+                    "{} {}",
+                    c.get("who")?.as_str()?,
+                    size(c.get("size").and_then(Value::as_str).unwrap_or("medium"))
+                ))
+            })
+            .collect();
+        obj.insert(
+            "composition".into(),
+            json!(if parts.is_empty() {
+                "sin personajes".to_string()
+            } else {
+                cut(&parts.join(", "), 160)
+            }),
+        );
+    }
+}
+
+// ------------------------------------------------------------------ expectativas y cobertura
+
+/// Algo que un espectador debería ver: basta uno de los elementos (`kind:id`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Expectation {
+    pub label: String,
+    pub any: Vec<String>,
+}
+
+fn narration_words(brief: &SceneBrief) -> Vec<String> {
+    folded_words(&format!("{} {}", brief.beat.narration, brief.beat.concept))
+}
+
+/// Conceptos esperados: los del léxico que la narración nombra más los `must_show` resueltos.
+pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> Vec<Expectation> {
+    let words = narration_words(brief);
+    let mut out: Vec<Expectation> = Vec::new();
+    let mut push = |e: Expectation| {
+        if !out.iter().any(|o| o.any == e.any) {
+            out.push(e);
+        }
+    };
+    for c in &lexicon().conceptos {
+        if has_lemma(&words, &c.lemas) {
+            push(Expectation {
+                label: c.id.clone(),
+                any: c.cualquiera.clone(),
+            });
+        }
+    }
+    if let Some(va) = direction.and_then(|d| d.visual_action.as_ref()) {
+        for r in &va.resolved {
+            if let (Some(k), Some(i)) = (&r.kind, &r.id) {
+                push(Expectation {
+                    label: r.text.clone(),
+                    any: vec![format!("{k}:{i}")],
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Evidencia que una spec puede mostrar: `cast:`, `pose:`, `outfit:`, `prop:` y `template:`.
+pub fn spec_evidence(spec: &SceneSpec) -> BTreeSet<String> {
+    let mut ev = BTreeSet::new();
+    for c in &spec.cast {
+        ev.insert(format!("cast:{}", c.id));
+        ev.insert(format!("pose:{}", c.pose));
+        if let Some(o) = &c.outfit {
+            ev.insert(format!("outfit:{o}"));
+        }
+    }
+    for p in &spec.props {
+        ev.insert(format!("prop:{}", p.id));
+    }
+    ev.insert(format!(
+        "template:{}",
+        serde_json::to_value(spec.template)
+            .ok()
+            .and_then(|v| v.as_str().map(String::from))
+            .unwrap_or_default()
+    ));
+    ev
+}
+
+#[derive(Clone, Debug)]
+pub struct Coverage {
+    pub expected: Vec<Expectation>,
+    pub missing: Vec<Expectation>,
+}
+
+impl Coverage {
+    pub fn ratio(&self) -> f32 {
+        if self.expected.is_empty() {
+            1.0
+        } else {
+            (self.expected.len() - self.missing.len()) as f32 / self.expected.len() as f32
+        }
+    }
+}
+
+pub fn coverage(
+    brief: &SceneBrief,
+    direction: Option<&SceneDirection>,
+    spec: &SceneSpec,
+) -> Coverage {
+    let ev = spec_evidence(spec);
+    let expected = expectations(brief, direction);
+    let missing = expected
+        .iter()
+        .filter(|e| !e.any.iter().any(|a| ev.contains(a)))
+        .cloned()
+        .collect();
+    Coverage { expected, missing }
+}
+
+// ------------------------------------------------------------------ imposición de Rust
+
+const PLURAL_WORDS: &[&str] = &[
+    "dos",
+    "par",
+    "ambos",
+    "ambas",
+    "varias",
+    "varios",
+    "todas",
+    "todos",
+    "grupo",
+    "ejercito",
+    "tropa",
+    "formacion",
+    "soldados",
+    "celulas",
+    "defensas",
+];
+
+fn is_action_pose(id: &str) -> bool {
+    !BASE_POSES.contains(&id)
+}
+
+/// Qué personajes de la spec reciben el atuendo y la pose: los que el sujeto nombra, o todos si la
+/// acción es colectiva o no nombra a nadie.
+fn targets(spec: &Value, va: &VisualAction) -> Vec<usize> {
+    let cast = spec["cast"].as_array().cloned().unwrap_or_default();
+    let text = format!("{} {} {}", va.subject, va.verb, va.must_show.join(" "));
+    let words = folded_words(&text);
+    if words.iter().any(|w| PLURAL_WORDS.contains(&w.as_str())) {
+        return (0..cast.len()).collect();
+    }
+    let named: Vec<usize> = cast
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| {
+            c["id"]
+                .as_str()
+                .is_some_and(|id| words.iter().any(|w| w.starts_with(&fold(id))))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if named.is_empty() {
+        (0..cast.len()).collect()
+    } else {
+        named
+    }
+}
+
+/// Aplica a la spec (JSON del autor) los atuendos y las poses de acción que la acción visual y la
+/// narración piden y el modelo no puso. Devuelve una nota por cambio (aviso `visual_imposed`).
+pub fn impose_visual_action(
+    spec: &mut Value,
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+) -> Vec<ValidationIssue> {
+    let mut notes = Vec::new();
+    let default_va = VisualAction::default();
+    let va = direction.visual_action.as_ref().unwrap_or(&default_va);
+    let mut wanted: Vec<(String, String)> = va
+        .resolved
+        .iter()
+        .filter_map(|r| Some((r.kind.clone()?, r.id.clone()?)))
+        .filter(|(k, _)| k == "outfit" || k == "pose")
+        .collect();
+    for e in expectations(brief, None) {
+        if let Some((k, i)) = e
+            .any
+            .iter()
+            .filter_map(|a| a.split_once(':'))
+            .find(|(k, _)| *k == "outfit" || *k == "pose")
+            && !wanted.iter().any(|(wk, _)| wk == k)
+        {
+            wanted.push((k.to_string(), i.to_string()));
+        }
+    }
+    let idx = targets(spec, va);
+    for (kind, id) in &wanted {
+        for &i in &idx {
+            let Some(member) = spec["cast"].get_mut(i) else {
+                continue;
+            };
+            let who = member["id"].as_str().unwrap_or("?").to_string();
+            let has = |m: &Value| {
+                let v = &m[if kind == "outfit" { "outfit" } else { "pose" }];
+                if kind == "outfit" {
+                    v.as_str().is_some()
+                } else {
+                    v.as_str().is_some_and(is_action_pose)
+                }
+            };
+            if has(member) {
+                continue;
+            }
+            if kind == "outfit" {
+                member["outfit"] = json!(id);
+            } else {
+                member["pose"] = json!(id);
+            }
+            notes.push(issue(
+                "visual_imposed",
+                &format!(
+                    "/cast/{i}/{}",
+                    if kind == "outfit" { "outfit" } else { "pose" }
+                ),
+                format!(
+                    "el autor no puso {kind} «{id}» a {who}; Rust lo aplicó por la acción visual"
+                ),
+                "la acción visual y la narración lo piden",
+            ));
+        }
+    }
+    notes
+}
+
+// ------------------------------------------------------------------ comprobaciones de la spec
+
+#[derive(Default, Debug)]
+pub struct VisualFindings {
+    pub errors: Vec<ValidationIssue>,
+    pub warnings: Vec<ValidationIssue>,
+}
+
+fn features(spec: &SceneSpec) -> BTreeSet<String> {
+    let mut f = spec_evidence(spec);
+    for c in &spec.cast {
+        f.insert(format!(
+            "figura:{}:{}:{}",
+            c.id,
+            c.pose,
+            c.outfit.as_deref().unwrap_or("-")
+        ));
+    }
+    f
+}
+
+/// Similitud de rasgos (Jaccard) entre dos escenas.
+pub fn similarity(a: &SceneSpec, b: &SceneSpec) -> f32 {
+    let (fa, fb) = (features(a), features(b));
+    let union = fa.union(&fb).count();
+    if union == 0 {
+        return 0.0;
+    }
+    fa.intersection(&fb).count() as f32 / union as f32
+}
+
+fn signature(spec: &SceneSpec) -> String {
+    let cast: Vec<String> = spec
+        .cast
+        .iter()
+        .map(|c| format!("{}/{}/{}", c.id, c.pose, c.outfit.as_deref().unwrap_or("-")))
+        .collect();
+    let props: Vec<&str> = spec.props.iter().map(|p| p.id.as_str()).collect();
+    format!(
+        "{:?}|{}|{}|{}",
+        spec.template,
+        cast.join(","),
+        props.join(","),
+        spec.bg.token
+    )
+}
+
+/// Cobertura, `action_not_shown`, `catalog_gap` y no repetición de una spec ya válida.
+pub fn check_visual(
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+    spec: &SceneSpec,
+    previous: Option<&SceneSpec>,
+) -> VisualFindings {
+    let mut out = VisualFindings::default();
+    let cov = coverage(brief, Some(direction), spec);
+    let ratio = cov.ratio();
+    let missing: Vec<String> = cov
+        .missing
+        .iter()
+        .map(|e| format!("{} ({})", e.label, e.any.join(" o ")))
+        .collect();
+    if cov.expected.len() >= MIN_EXPECTED && ratio < LOW_COVERAGE {
+        out.errors.push(issue(
+            "low_coverage",
+            "/",
+            format!(
+                "la spec muestra {} de {} cosas que la narración pide; faltan: {}",
+                cov.expected.len() - cov.missing.len(),
+                cov.expected.len(),
+                missing.join("; ")
+            ),
+            "añade personajes, atuendos, poses o props del catálogo que representen lo que falta",
+        ));
+    } else if cov.expected.len() >= 2 && ratio < PARTIAL_COVERAGE {
+        out.warnings.push(issue(
+            "coverage_partial",
+            "/",
+            format!(
+                "cobertura {:.0} %: faltan {}",
+                ratio * 100.0,
+                missing.join("; ")
+            ),
+            "revisa si la imagen refleja la narración",
+        ));
+    }
+    let all_base = !spec.cast.is_empty() && spec.cast.iter().all(|c| !is_action_pose(&c.pose));
+    if all_base
+        && let Some(pose) = cov
+            .missing
+            .iter()
+            .flat_map(|e| e.any.iter())
+            .find_map(|a| a.strip_prefix("pose:"))
+    {
+        out.warnings.push(issue(
+            "action_not_shown",
+            "/cast",
+            format!("la narración pide una acción y todos los personajes están en pose base; pose sugerida «{pose}»"),
+            "usa una pose de acción del catálogo",
+        ));
+    }
+    let mut gaps: BTreeSet<String> =
+        narration_gaps(&format!("{} {}", brief.beat.narration, brief.beat.concept))
+            .into_iter()
+            .collect();
+    if let Some(va) = &direction.visual_action {
+        gaps.extend(
+            va.resolved
+                .iter()
+                .filter(|r| r.kind.is_none())
+                .map(|r| r.text.clone()),
+        );
+    }
+    for g in gaps {
+        out.warnings.push(catalog_gap(&g));
+    }
+    if let Some(prev) = previous {
+        if signature(prev) == signature(spec) {
+            out.warnings.push(issue(
+                "repeats_previous",
+                "/",
+                "esta escena es igual a la anterior (misma plantilla, personajes, poses y props)"
+                    .into(),
+                "cambia pose, atuendo o fondo",
+            ));
+        } else if similarity(prev, spec) >= SIMILARITY_WARN {
+            out.warnings.push(issue(
+                "too_similar",
+                "/",
+                format!(
+                    "esta escena se parece un {:.0} % a la anterior",
+                    similarity(prev, spec) * 100.0
+                ),
+                "cambia pose, atuendo o fondo",
+            ));
+        }
+    }
+    out
+}
+
+/// Aviso de un elemento que el catálogo no puede dibujar todavía.
+pub fn catalog_gap(what: &str) -> ValidationIssue {
+    issue(
+        "catalog_gap",
+        "/",
+        format!("«{what}» no se puede dibujar todavía con el catálogo"),
+        "se muestra sin ese elemento; queda anotado para ampliar el catálogo",
+    )
+}

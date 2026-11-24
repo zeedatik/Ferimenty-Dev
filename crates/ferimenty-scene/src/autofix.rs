@@ -71,6 +71,11 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
                     if e.path.ends_with("/id") {
                         log.push(format!("personaje `{}` -> cuerpo", c.id));
                         c.id = "cuerpo".into();
+                    } else if e.path.ends_with("/outfit") {
+                        log.push(format!(
+                            "atuendo `{}` desconocido quitado",
+                            c.outfit.take().unwrap_or_default()
+                        ));
                     } else if e.path.ends_with("/pose") {
                         log.push(format!("pose `{}` -> front", c.pose));
                         c.pose = "front".into();

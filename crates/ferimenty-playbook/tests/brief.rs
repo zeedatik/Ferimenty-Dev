@@ -401,6 +401,7 @@ fn spec_coherence_checks_cast_props_and_relative_size() {
         expression: "worried".into(),
         slot: slot.into(),
         scale,
+        outfit: None,
     };
     spec.cast = vec![
         member("enemigo", "front", "right", 1.0),

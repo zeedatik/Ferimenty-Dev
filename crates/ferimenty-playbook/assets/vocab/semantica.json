@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "descripcion": "Léxico de cobertura (docs/contratos/ESCENAS-FIDELIDAD.md §2.3): lemas (prefijos de palabra sin tildes, en minúsculas) de la narración -> elementos del catálogo que la representan. `cualquiera` = basta uno. `huecos` = conceptos que el catálogo todavía no puede dibujar (se avisan como catalog_gap).",
+  "conceptos": [
+    {"id": "celula", "lemas": ["celul"], "cualquiera": ["cast:defensa", "cast:cuerpo"]},
+    {"id": "defensa", "lemas": ["defens", "inmun", "anticuerp"], "cualquiera": ["cast:defensa", "outfit:casco-militar", "outfit:gorro-militar"]},
+    {"id": "combate", "lemas": ["combat", "pelea", "pelear", "luch", "batall", "guerr", "ataqu"], "cualquiera": ["pose:guardia", "pose:marcha"]},
+    
+    {"id": "formacion", "lemas": ["formac", "desfil", "marcha", "marchan", "fila"], "cualquiera": ["pose:marcha", "pose:guardia"]},
+    {"id": "casco", "lemas": ["casco", "gorro", "quepis", "soldad", "milit", "ejercit", "tropa"], "cualquiera": ["outfit:casco-militar", "outfit:gorro-militar"]},
+    {"id": "correr", "lemas": ["corre", "corri", "corro", "prisa", "apresur", "huye", "huir"], "cualquiera": ["pose:corre"]},
+    {"id": "senalar", "lemas": ["senal", "apunt"], "cualquiera": ["pose:senala"]},
+    {"id": "oidos", "lemas": ["oido", "tapa", "tapan"], "cualquiera": ["pose:cubre-oidos"]},
+    {"id": "escribir", "lemas": ["escrib", "anota", "anotar"], "cualquiera": ["pose:escribe", "prop:burbuja"]},
+    {"id": "entrar", "lemas": ["entra", "entran", "entrar", "penetr", "invad", "mete", "meten"], "cualquiera": ["pose:entrando"]},
+    {"id": "alarma", "lemas": ["alarma", "campana", "sirena", "alert"], "cualquiera": ["prop:campana", "prop:alerta"]},
+    {"id": "tiempo", "lemas": ["reloj", "minuto", "segundo", "hora", "tiempo"], "cualquiera": ["prop:reloj"]},
+    {"id": "lupa", "lemas": ["lupa", "revis", "investig", "examin", "busca"], "cualquiera": ["prop:lupa"]},
+    {"id": "nube", "lemas": ["nube", "tormenta", "poluc"], "cualquiera": ["prop:nube"]},
+    {"id": "idea", "lemas": ["idea", "ocurre", "descubr"], "cualquiera": ["prop:bombilla", "prop:burbuja"]},
+    {"id": "amenaza", "lemas": ["virus", "amenaz", "enemig", "invasor", "bacteria", "germen"], "cualquiera": ["cast:enemigo", "prop:alerta"]},
+    {"id": "peligro", "lemas": ["peligro", "riesgo", "cuidado"], "cualquiera": ["prop:alerta", "prop:exclamacion"]},
+    {"id": "salud", "lemas": ["salud", "medic", "curar", "sanar"], "cualquiera": ["prop:cruz", "cast:doctor"]},
+    {"id": "doctor", "lemas": ["doctor", "medico"], "cualquiera": ["cast:doctor"]},
+    {"id": "sabio", "lemas": ["sabio", "experto", "profesor", "maestro"], "cualquiera": ["cast:sabio"]},
+    {"id": "gafas", "lemas": ["gafas", "lentes"], "cualquiera": ["outfit:gafas"]},
+    {"id": "corona", "lemas": ["corona", "reina"], "cualquiera": ["outfit:corona"]},
+    {"id": "capa", "lemas": ["heroe", "superher"], "cualquiera": ["outfit:capa"]}
+  ],
+  "huecos": [
+    {"lemas": ["libro"], "texto": "libro"},
+    {"lemas": ["moneda", "dinero", "billete", "ahorr"], "texto": "dinero o monedas"},
+    {"lemas": ["puerta"], "texto": "puerta"},
+    {"lemas": ["escudo"], "texto": "escudo"},
+    {"lemas": ["nieve"], "texto": "bola de nieve"},
+    {"lemas": ["montan"], "texto": "fondo de montaña"},
+    {"lemas": ["hospital"], "texto": "fondo de hospital"},
+    {"lemas": ["biblioteca"], "texto": "fondo de biblioteca"},
+    {"lemas": ["ciudad"], "texto": "fondo de ciudad"},
+    {"lemas": ["membrana"], "texto": "membrana de la célula"},
+    {"lemas": ["interior", "torrente", "sangre"], "texto": "fondo del interior del cuerpo"}
+  ]
+}

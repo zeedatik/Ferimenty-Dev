@@ -1,37 +1,419 @@
 {
   "version": 1,
-  "files": ["characters.svg", "faces.svg", "parts.svg", "props.svg", "marks.svg"],
+  "files": [
+    "characters.svg",
+    "faces.svg",
+    "parts.svg",
+    "props.svg",
+    "marks.svg",
+    "outfits.svg"
+  ],
   "cast": {
-    "cuerpo":  {"skin": "turquesa", "label": "CUERPO",  "description": "Protagonista turquesa"},
-    "defensa": {"skin": "blanco",   "label": "DEFENSA", "description": "Blanca con casco azul"},
-    "sabio":   {"skin": "beige",    "label": "SABIO",   "description": "Beige con gafas"},
-    "doctor":  {"skin": "naranja",  "label": "DOCTOR",  "description": "Naranja con bata y espejo frontal"},
-    "enemigo": {"skin": "verde",    "label": "ENEMIGO", "description": "Verde con espinas"}
+    "cuerpo": {
+      "skin": "turquesa",
+      "label": "CUERPO",
+      "description": "Protagonista turquesa"
+    },
+    "defensa": {
+      "skin": "blanco",
+      "label": "DEFENSA",
+      "description": "Blanca con casco azul"
+    },
+    "sabio": {
+      "skin": "beige",
+      "label": "SABIO",
+      "description": "Beige con gafas"
+    },
+    "doctor": {
+      "skin": "naranja",
+      "label": "DOCTOR",
+      "description": "Naranja con bata y espejo frontal"
+    },
+    "enemigo": {
+      "skin": "verde",
+      "label": "ENEMIGO",
+      "description": "Verde con espinas"
+    }
   },
-  "poses": ["front", "side", "peek", "jump", "slump"],
-  "expressions": ["neutral", "happy", "worried", "angry", "surprised", "sad", "suspicious", "calm"],
+  "poses": [
+    "front",
+    "side",
+    "peek",
+    "jump",
+    "slump",
+    "guardia",
+    "marcha",
+    "corre",
+    "senala",
+    "cubre-oidos",
+    "escribe",
+    "entrando"
+  ],
+  "expressions": [
+    "neutral",
+    "happy",
+    "worried",
+    "angry",
+    "surprised",
+    "sad",
+    "suspicious",
+    "calm"
+  ],
   "props": {
-    "flor":          {"label": "POLEN",    "aliases": ["flower"]},
-    "campana":       {"label": "ALARMA",   "aliases": ["bell"]},
-    "alerta":        {"label": "PELIGRO",  "aliases": ["warning"]},
-    "exclamacion":   {"label": "AVISO",    "aliases": ["exclaim"]},
-    "interrogacion": {"label": "DUDA",     "aliases": ["question"]},
-    "nube":          {"label": "NUBE",     "aliases": ["cloud"]},
-    "lupa":          {"label": "REVISAR",  "aliases": ["magnifier"]},
-    "burbuja":       {"label": "IDEA",     "aliases": ["bubble"]},
-    "cruz":          {"label": "SALUD",    "aliases": ["cross"]},
-    "reloj":         {"label": "TIEMPO",   "aliases": ["clock"]},
-    "ventana":       {"label": "VENTANA",  "aliases": ["window"]},
-    "avion":         {"label": "AVION",    "aliases": ["plane"]},
-    "play":          {"label": "VIDEO",    "aliases": ["video"]},
-    "bombilla":      {"label": "IDEA",     "aliases": ["bulb"]}
+    "flor": {
+      "label": "POLEN",
+      "aliases": [
+        "flower"
+      ]
+    },
+    "campana": {
+      "label": "ALARMA",
+      "aliases": [
+        "bell"
+      ]
+    },
+    "alerta": {
+      "label": "PELIGRO",
+      "aliases": [
+        "warning"
+      ]
+    },
+    "exclamacion": {
+      "label": "AVISO",
+      "aliases": [
+        "exclaim"
+      ]
+    },
+    "interrogacion": {
+      "label": "DUDA",
+      "aliases": [
+        "question"
+      ]
+    },
+    "nube": {
+      "label": "NUBE",
+      "aliases": [
+        "cloud"
+      ]
+    },
+    "lupa": {
+      "label": "REVISAR",
+      "aliases": [
+        "magnifier"
+      ]
+    },
+    "burbuja": {
+      "label": "IDEA",
+      "aliases": [
+        "bubble"
+      ]
+    },
+    "cruz": {
+      "label": "SALUD",
+      "aliases": [
+        "cross"
+      ]
+    },
+    "reloj": {
+      "label": "TIEMPO",
+      "aliases": [
+        "clock"
+      ]
+    },
+    "ventana": {
+      "label": "VENTANA",
+      "aliases": [
+        "window"
+      ]
+    },
+    "avion": {
+      "label": "AVION",
+      "aliases": [
+        "plane"
+      ]
+    },
+    "play": {
+      "label": "VIDEO",
+      "aliases": [
+        "video"
+      ]
+    },
+    "bombilla": {
+      "label": "IDEA",
+      "aliases": [
+        "bulb"
+      ]
+    }
   },
   "marks": {
-    "sweat": {"dx": 0.30,  "dy": -0.30, "size": 0.17},
-    "tear":  {"dx": -0.20, "dy": 0.04,  "size": 0.12},
-    "spark": {"dx": 0.42,  "dy": -0.38, "size": 0.20},
-    "star":  {"dx": -0.42, "dy": -0.38, "size": 0.18},
-    "shake": {"dx": -0.58, "dy": -0.05, "size": 0.22},
-    "sound": {"dx": 0.56,  "dy": -0.02, "size": 0.22}
+    "sweat": {
+      "dx": 0.3,
+      "dy": -0.3,
+      "size": 0.17
+    },
+    "tear": {
+      "dx": -0.2,
+      "dy": 0.04,
+      "size": 0.12
+    },
+    "spark": {
+      "dx": 0.42,
+      "dy": -0.38,
+      "size": 0.2
+    },
+    "star": {
+      "dx": -0.42,
+      "dy": -0.38,
+      "size": 0.18
+    },
+    "shake": {
+      "dx": -0.58,
+      "dy": -0.05,
+      "size": 0.22
+    },
+    "sound": {
+      "dx": 0.56,
+      "dy": -0.02,
+      "size": 0.22
+    }
+  },
+  "pose_defs": {
+    "front": {
+      "rot": 0,
+      "dy": 0,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 1,
+      "arms": "a-down",
+      "face_dx": 0,
+      "aliases": [
+        "de frente"
+      ]
+    },
+    "side": {
+      "rot": -4,
+      "dy": 0,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 1,
+      "arms": "a-down",
+      "face_dx": 0.07,
+      "aliases": [
+        "de lado",
+        "perfil"
+      ]
+    },
+    "peek": {
+      "rot": -10,
+      "dy": 0.05,
+      "sx": 0.94,
+      "sy": 0.94,
+      "shadow": 0.9,
+      "arms": "",
+      "face_dx": 0.03,
+      "aliases": [
+        "asomado",
+        "asoma"
+      ]
+    },
+    "jump": {
+      "rot": 0,
+      "dy": -0.1,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 0.7,
+      "arms": "a-up",
+      "face_dx": 0,
+      "aliases": [
+        "salta",
+        "saltando"
+      ]
+    },
+    "slump": {
+      "rot": 5,
+      "dy": 0.04,
+      "sx": 1.06,
+      "sy": 0.92,
+      "shadow": 1,
+      "arms": "a-down",
+      "face_dx": 0,
+      "aliases": [
+        "desplomado",
+        "abatido"
+      ]
+    },
+    "guardia": {
+      "rot": -3,
+      "dy": 0,
+      "sx": 1.04,
+      "sy": 0.98,
+      "shadow": 1,
+      "arms": "a-guard",
+      "face_dx": 0.02,
+      "aliases": [
+        "posicion de guardia",
+        "en guardia",
+        "preparado",
+        "listo para combatir",
+        "combate",
+        "combatir"
+      ]
+    },
+    "marcha": {
+      "rot": 4,
+      "dy": -0.03,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 0.9,
+      "arms": "a-march",
+      "face_dx": 0.05,
+      "aliases": [
+        "en formacion",
+        "formacion",
+        "desfila",
+        "marchando",
+        "marcha"
+      ]
+    },
+    "corre": {
+      "rot": 12,
+      "dy": -0.05,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 0.75,
+      "arms": "a-run",
+      "face_dx": 0.08,
+      "aliases": [
+        "corriendo",
+        "corre",
+        "correr",
+        "huye"
+      ]
+    },
+    "senala": {
+      "rot": -3,
+      "dy": 0,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 1,
+      "arms": "a-point",
+      "face_dx": 0.08,
+      "aliases": [
+        "señalando",
+        "señala",
+        "apunta",
+        "apuntando"
+      ]
+    },
+    "cubre-oidos": {
+      "rot": 0,
+      "dy": 0.02,
+      "sx": 0.98,
+      "sy": 0.98,
+      "shadow": 1,
+      "arms": "a-cover",
+      "face_dx": 0,
+      "aliases": [
+        "se tapa los oidos",
+        "tapa los oidos",
+        "tapando los oidos"
+      ]
+    },
+    "escribe": {
+      "rot": 6,
+      "dy": 0.02,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 1,
+      "arms": "a-write",
+      "face_dx": 0.05,
+      "aliases": [
+        "escribiendo",
+        "escribe",
+        "anota",
+        "anotando"
+      ]
+    },
+    "entrando": {
+      "rot": 8,
+      "dy": 0,
+      "sx": 0.9,
+      "sy": 0.9,
+      "shadow": 0.85,
+      "arms": "a-enter",
+      "face_dx": 0.06,
+      "aliases": [
+        "entra",
+        "entrando",
+        "se mete",
+        "penetra"
+      ]
+    }
+  },
+  "outfits": {
+    "casco-militar": {
+      "label": "casco militar",
+      "anchor": "top",
+      "aliases": [
+        "casco",
+        "cascos",
+        "casco de soldado",
+        "soldado",
+        "soldados"
+      ]
+    },
+    "gorro-militar": {
+      "label": "gorro militar",
+      "anchor": "top",
+      "aliases": [
+        "gorro",
+        "gorra",
+        "quepis",
+        "boina",
+        "sombrero militar"
+      ]
+    },
+    "gafas": {
+      "label": "gafas",
+      "anchor": "face",
+      "aliases": [
+        "lentes",
+        "anteojos"
+      ]
+    },
+    "bata": {
+      "label": "bata",
+      "anchor": "body",
+      "aliases": [
+        "bata blanca",
+        "bata de doctor"
+      ]
+    },
+    "capa": {
+      "label": "capa",
+      "anchor": "body",
+      "aliases": [
+        "capa de heroe",
+        "superheroe"
+      ]
+    },
+    "corona": {
+      "label": "corona",
+      "anchor": "top",
+      "aliases": [
+        "rey",
+        "reina",
+        "coronado"
+      ]
+    },
+    "banda": {
+      "label": "banda",
+      "anchor": "top",
+      "aliases": [
+        "cinta",
+        "vincha",
+        "diadema"
+      ]
+    }
   }
 }

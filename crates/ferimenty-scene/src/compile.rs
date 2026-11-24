@@ -80,13 +80,24 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     let c = &spec.cast[it.idx];
     let s = it.size;
     let dir = if c.slot == "right" { -1.0 } else { 1.0 };
-    let (rot, dy, sx, sy, shadow, arms, face_dx) = match c.pose.as_str() {
-        "side" => (-4.0 * dir, 0.0, 1.0, 1.0, 1.0, "a-down", 0.07 * dir * s),
-        "peek" => (-10.0 * dir, 0.05 * s, 0.94, 0.94, 0.9, "", 0.03 * dir * s),
-        "jump" => (0.0, -0.10 * s, 1.0, 1.0, 0.7, "a-up", 0.0),
-        "slump" => (5.0 * dir, 0.04 * s, 1.06, 0.92, 1.0, "a-down", 0.0),
-        _ => (0.0, 0.0, 1.0, 1.0, 1.0, "a-down", 0.0),
-    };
+    // Los parámetros de la pose viven en el catálogo (`pose_defs`); una pose desconocida se dibuja de frente.
+    let def = cx
+        .cat
+        .pose_defs
+        .get(c.pose.as_str())
+        .or_else(|| cx.cat.pose_defs.get("front"));
+    let (rot, dy, sx, sy, shadow, arms, face_dx) =
+        def.map_or((0.0, 0.0, 1.0, 1.0, 1.0, "a-down".to_string(), 0.0), |d| {
+            (
+                d.rot * dir,
+                d.dy * s,
+                d.sx,
+                d.sy,
+                d.shadow,
+                d.arms.clone(),
+                d.face_dx * dir * s,
+            )
+        });
     let sh = cx.use_(
         "sh",
         it.cx - 0.45 * s * shadow,
@@ -107,11 +118,16 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     );
     let h = -s / 2.0;
     if !arms.is_empty() {
-        out.push_str(&cx.use_(arms, h, h, s, s));
+        out.push_str(&cx.use_(&arms, h, h, s, s));
     }
     out.push_str(&cx.use_(&format!("c-{}", c.id), h, h, s, s));
     out.push_str(&cx.use_(&format!("f-{}", c.expression), h + face_dx, h, s, s));
-    let ov = format!("c-{}-o", c.id);
+    // Con atuendo explícito (v10) se dibuja ese; sin él, la superposición propia del personaje.
+    let ov = match c.outfit.as_deref() {
+        Some(id) if cx.cat.symbol(&format!("o-{id}")).is_some() => format!("o-{id}"),
+        Some(_) => String::new(),
+        None => format!("c-{}-o", c.id),
+    };
     if cx.cat.symbol(&ov).is_some() {
         out.push_str(&cx.use_(&ov, h, h, s, s));
     }
