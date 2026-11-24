@@ -86,6 +86,24 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         )
         .route("/proyectos/{id}/escenas/{beat}/spec", put(api::submit_spec))
         .route(
+            "/proyectos/{id}/escenas/{beat}/prompt",
+            get(api::scene_prompt).put(api::regenerate_with_direction),
+        )
+        .route(
+            "/proyectos/{id}/escenas/{beat}/prompt/validar",
+            post(api::check_direction),
+        )
+        .route("/proyectos/{id}/escenas/{beat}/rehacer", post(api::redo_scene))
+        .route(
+            "/proyectos/{id}/escenas/{beat}/narracion",
+            put(api::edit_narration),
+        )
+        .route("/proyectos/{id}/escenas/{beat}/voz", put(api::set_scene_voice))
+        .route(
+            "/proyectos/{id}/escenas/{beat}/imagen/revertir",
+            post(api::revert_image),
+        )
+        .route(
             "/proyectos/{id}/escenas/{beat}/validar",
             post(api::validate_scene),
         )
