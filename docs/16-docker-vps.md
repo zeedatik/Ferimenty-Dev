@@ -105,3 +105,22 @@ docker rm -f fi-web; docker compose -f deploy/docker/compose.yaml down -v --rmi 
 ```
 
 - **Pendientes.** No se probó Ollama CPU ni la descarga de Qwen (`up --wait` completo, perfil `docker.toml`), ni amd64, ni un VPS real. Falta decidir si se restringe la salida de `app` (por ejemplo con reglas del anfitrión) ahora que usa `edge`. Los crates Cloud añadidos a `main` se compilan en la imagen aunque `ferimenty` no los use. Medir el tamaño de imagen y el tiempo con caché tibia.
+
+## Ollama CPU en Docker en Mac: medición parcial y decisión (2026-11-23)
+
+- **Decisión.** El LLM no va en Docker para la app local. En Mac se usa Ollama nativo con Metal y en Windows Ollama nativo. Docker queda para la web y el VPS, donde el dimensionado de CPU sigue pendiente. Se descartó la prueba B (Docker con el Ollama del host por `host.docker.internal`) por decisión del dueño, y se retiraron el perfil y el override que se habían preparado para ella.
+- **Requisito de memoria de Docker Desktop.** Con el valor por omisión de esta Mac (3.8 GiB de 8) el contenedor Ollama murió por OOM (`OOMKilled=true`) con límites de 3g y 3500m, al procesar un prompt de unos 1 000 tokens con `num_ctx = 8192`. Qwen3-4B Q4_K_M con ese contexto necesita unos 3.3 GiB solo en Ollama y el pico medido fue 4.61 GiB. Para Compose completo se requieren al menos 6 GiB y 6 CPU asignados a la máquina virtual de Docker Desktop (`MemoryMiB` en su `settings-store.json`). La corrida válida usó 8 CPU y 6.77 GiB, con `FERIMENTY_OLLAMA_MEMORY=5500m`, `FERIMENTY_OLLAMA_CPUS=8` y `FERIMENTY_APP_MEMORY=1g`. Leccion: los límites de `mem_limit` por encima de la memoria de la máquina virtual no protegen, y con 8 GiB físicos la Mac no puede dar la RAM de Docker y mantener el Ollama del host a la vez.
+- **Corrida parcial (intento 6).** macOS arm64, Docker Engine 29.9.x, Ollama 0.40.16 en contenedor (CPU), `qwen3:4b-instruct-2507-q4_K_M`, perfil `docker.toml`, `--seconds 30 --nodes 8 --force-approve`. Se detuvo por decisión del dueño durante Scenes, sin MP4, por lo que no hay verificación ffprobe ni `verify-render.py`.
+
+| Etapa | Duración |
+|---|---|
+| Script (guion, dos rondas y memoria) | 22:59:33 a 23:07:00, 7 min 27 s |
+| Segment | 23:07:00 a 23:12:32, 5 min 32 s |
+| Voice (eSpeak) | menos de 1 s |
+| Scenes | iniciada 23:12:32, sin terminar a los 16 min |
+
+  Pico de Ollama: 4.61 GiB de 5.37 GiB y 1 030 % de CPU (de 800 % posibles por contenedor, margen de muestreo). La app llegó a 211 MiB en Scenes. Avisos del guion: 123 y luego 114 palabras frente a 69-93, sin protagonista con nombre, puntuación 9.0 con umbral 7 y máximo de rondas, extracción de memoria fallida («habitación» y «casa» no aparecen en el guion), voz de 38 s frente a 30 s (+26 %) y dirección degradada de la escena b05 (`title_unknown_word`). Es decir, el modelo instruct 4B en CPU produce guiones largos que el validador acepta con avisos y la generación completa tarda más de media hora.
+- **Intentos previos, conservados como evidencia.** Intento 1 (3g): OOM. Intento 2: cortado por el límite de tiempo de mi comando (corría el guion). Intento 3 (3500m): OOM. Intento 4 (3700m): guion terminado, detenido para subir la memoria. Intento 5 (4400m, 6 CPU): error de transporte en Scenes que coincidió con el reinicio de Docker Desktop; no cuenta como fallo del stack (`OOMKilled=false`).
+- **Dónde viven los datos.** Volumen Docker `ferimenty-pruebas_models` (pesos de Qwen, 2.5 GB, conservado para repetir) y `ferimenty-pruebas_projects` (SQLite y proyectos de las corridas, conservado). El Ollama del host guarda sus modelos en `~/.ollama` (4.9 GB: Qwen instruct, Qwen thinking y nomic-embed-text) y no se usó en estas corridas. Logs y estadísticas por intento en `/Users/luis/Documents/Ferimenty-pruebas/docker-A-ollama-contenedor/`.
+- **Reproducir.** `FERIMENTY_OLLAMA_MEMORY=5500m FERIMENTY_OLLAMA_CPUS=8 FERIMENTY_APP_MEMORY=1g docker compose -f deploy/docker/compose.yaml up -d --wait ollama tts`, `docker compose -f deploy/docker/compose.yaml run --rm app run --profile docker.toml --prompt 'Una historia corta sobre hábitos' --seconds 30 --nodes 8 --force-approve`. Ejecutar en segundo plano: dura más de 30 min.
+- **Pendientes.** Terminar Scenes y verificar el MP4 en una máquina con más CPU; medir el dimensionado del VPS; valorar `num_ctx` menor o cuantización de KV para bajar la RAM.

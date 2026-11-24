@@ -207,3 +207,10 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - **Comprobación.** macOS arm64, Docker 29.9.3, Compose 5.7.0, Rust 1.99.1, perfil `docker-smoke.toml` (LLM fake, eSpeak NG, Chromium y FFmpeg Linux). Build de imagen en 9 min 50 s con `CARGO_BUILD_JOBS=2`. El smoke de voz y medios produjo un MP4 H.264/AAC de 42.9 s. El smoke web respondió 200 en `/`, `/api/salud`, `/api/proyectos` y descarga `/media`. `cargo fmt --all -- --check` y `cargo test -j2 -p ferimenty-testkit --test arch` pasaron. Se limpiaron los recursos Docker temporales. Comandos en el documento enlazado.
 - **Pendientes.** Ollama CPU con Qwen, amd64 y VPS real; restringir la salida de `app` por `edge`; la rama no se publicó ni se fusionó a `main`.
 
+
+### Docker: Ollama CPU en contenedor, medición parcial (2026-11-23)
+
+- **Decisión.** El LLM no va en Docker para la app local: Mac usa Ollama nativo con Metal y Windows Ollama nativo. Docker queda para la web y el VPS, con el dimensionado de CPU pendiente. La prueba B (Ollama del host desde Docker) se descartó y no se dejó código. [Detalle](16-docker-vps.md#ollama-cpu-en-docker-en-mac-medición-parcial-y-decisión-2026-11-23)
+- **Resultado probado.** macOS arm64, Docker Desktop con 8 CPU y 6.77 GiB, Ollama 0.40.16 en contenedor, perfil `docker.toml`. Con la configuración por omisión (3.8 GiB) Ollama murió por OOM tres veces. Con 5500m: guion 7 min 27 s, segmentación 5 min 32 s, voz menos de 1 s, y Scenes sin terminar tras 16 min (detenida a decisión del dueño, sin MP4). Pico de Ollama 4.61 GiB. Avisos: guion de 114-123 palabras frente a 69-93, sin protagonista nombrado, memoria no extraída, voz de 38 s frente a 30 s y dirección degradada en b05. Evidencia: `/Users/luis/Documents/Ferimenty-pruebas/docker-A-ollama-contenedor/` (intentos 1 a 6).
+- **Reproducir.** Comandos en el documento enlazado.
+- **Pendientes.** MP4 completo con ffprobe y `verify-render.py` en una máquina con más CPU; dimensionado del VPS; el commit no se publicó.
