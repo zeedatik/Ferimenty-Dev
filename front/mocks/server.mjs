@@ -190,7 +190,16 @@ function aprobar(p, version) {
   cambiarEstado(p, "GUION_APROBADO");
 }
 
-function regenerarNodo(p, b, que) {
+/** Guarda la escena vigente en `historial` (contrato v9). La PNG archivada conserva su imagen. */
+function archivar(b, motivo) {
+  const e = b.escena; if (!e) return;
+  e.historial ??= [];
+  const n = Math.max(0, ...e.historial.map((r) => r.n)) + 1;
+  const png = e.png ? { ...e.png, ruta: `png/${b.id}-r${n}.png` } : null;
+  e.historial.push({ n, motivo, archivada_en: ahora(), spec: e.spec, direction: e.direction ?? null, spec_hash: e.spec_hash, origen: e.origen ?? "llm", intentos: e.intentos ?? 0, estado: e.estado, informe: e.informe ?? null, png });
+}
+
+function regenerarNodo(p, b, que, retoque) {
   const job = lanzar(p, null, async (j) => {
     emitir(p, "stage_started", { stage: que === "audio" ? "voice" : "scenes" });
     for (let i = 1; i <= 2; i++) {
@@ -202,6 +211,7 @@ function regenerarNodo(p, b, que) {
     else {
       const base = b.escena || BEATS_PLANTILLA()[0].escena;
       b.escena = { ...base, spec_hash: sha(b.id + Date.now()).slice(0, 16), intentos: (base.intentos || 0) + 1, estado: "capturada", png: { ...base.png, ruta: `png/${b.id}.png`, sha256: sha("p" + b.id + Date.now()) } };
+      retoque?.(b.escena);
       p._stale.escena.delete(b.id);
       emitir(p, "scene_ready", { beat_id: b.id, spec_hash: b.escena.spec_hash, origin: "llm", attempts: b.escena.intentos });
     }
@@ -329,6 +339,10 @@ function enviarRango(req, res, buf, tipo, nombre) {
 function media(req, res, partes, query) {
   const [, , id, tipo, archivo] = partes; // ["", "media"?...]
   const p = get(id); const nombre = decodeURIComponent(archivo || "");
+  if (tipo === "png" && /^b\d+-r\d+\.png$/.test(nombre)) {
+    const [bid, n] = nombre.slice(0, -4).split("-r"); const r = p.beats.find((x) => x.id === bid)?.escena?.historial?.find((x) => x.n === +n);
+    if (!r?.png) throw new HttpError(404, "NOT_FOUND", "sin imagen"); return enviarRango(req, res, pngEscena(bid, r.png.sha256), "image/png", null);
+  }
   if (tipo === "png") { const b = p.beats.find((x) => nombre === x.id + ".png"); if (!b?.escena) throw new HttpError(404, "NOT_FOUND", "sin imagen"); return enviarRango(req, res, pngEscena(b.id, b.escena.png.sha256), "image/png", query.get("descargar") ? nombre : null); }
   if (tipo === "audio") { const b = p.beats.find((x) => nombre === x.id + ".wav"); if (!b?.audio) throw new HttpError(404, "NOT_FOUND", "sin audio"); return enviarRango(req, res, wav(Math.max(1, b.audio.duracion_real_seg)), "audio/wav"); }
   if (tipo === "renders") { if (!p._renders.some((r) => r.nombre === nombre)) throw new HttpError(404, "NOT_FOUND", "sin render"); const f = mp4(); if (!f) throw new HttpError(404, "NOT_FOUND", "sin ffmpeg para generar la muestra"); return enviarRango(req, res, readFileSync(f), "video/mp4", query.get("descargar") ? nombre : null); }
@@ -491,6 +505,62 @@ async function api(req, res, url) {
           canvas: { aspect: p.ajustes.estilo.aspecto, width: 1080, height: 1920, layout: "vertical" },
           beat: { id: b.id, shot: "single", narration: b.texto_narracion, concept: b.concepto } },
       });
+    }
+    // ---- contrato v9: edición por escena
+    if (s[5] === "prompt" && s.length === 6 && m === "GET") {
+      const h = sha("brief" + b.id); const e = b.escena;
+      const dir = e?.direction ?? null;
+      return ok(res, {
+        scene_authoring: p.ajustes.scene_authoring ?? "single", direction: dir, direction_stale: false, spec: e?.spec ?? null,
+        director_prompt: `CATÁLOGO (mock) ${b.texto_narracion}`, author_prompt: dir ? `DIRECCIÓN ACEPTADA (mock) ${JSON.stringify(dir)}` : null,
+        png: e?.png ?? null, warnings: e?.informe?.warnings ?? [],
+        revisions: [...(e?.historial ?? [])].reverse().map((r) => ({ n: r.n, motivo: r.motivo, archivada_en: r.archivada_en, spec_hash: r.spec_hash, origen: r.origen, titulo: r.spec?.title?.text ?? "", png: r.png })),
+        brief: { brief_version: 1, memory_source: "derived", hash: h, setting: null, cast: [], tone: [], findings: [], style: { preset: p.ajustes.estilo.preset, accent: null, palette: [], phase_background: null }, canvas: { aspect: p.ajustes.estilo.aspecto, width: 1080, height: 1920, layout: "vertical" }, beat: { id: b.id, shot: "single", narration: b.texto_narracion, concept: b.concepto } },
+      });
+    }
+    if (s[5] === "prompt" && s[6] === "validar" && m === "POST") {
+      const c = await cuerpo(req); const d = { ...c.direction, title: (c.direction?.title ?? "").toUpperCase() || undefined };
+      const warnings = (d.action || "").length > 160 ? [{ code: "text_too_long", path: "/action", message: "La acción supera 160 caracteres.", hint: "Acórtala" }] : [];
+      return ok(res, { direction: d, warnings, author_prompt: `DIRECCIÓN ACEPTADA (mock) ${JSON.stringify(d)}` });
+    }
+    if (s[5] === "prompt" && s.length === 6 && m === "PUT") {
+      const c = await cuerpo(req); if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");
+      const d = c.direction; archivar(b, "prompt_editado");
+      const j = regenerarNodo(p, b, "imagen", (e) => { e.direction = { ...d, title: (d.title || "").toUpperCase() }; if (d.title) e.spec = { ...e.spec, title: { ...e.spec.title, text: d.title.toUpperCase() } }; });
+      return ok(res, { lanzado: true, job_id: j.id, warnings: [], obsoletos: ["png"], reensamblar: p.estado === "ENSAMBLADO" || p.estado === "EDITADO", beat: b }, 202);
+    }
+    if (s[5] === "rehacer" && m === "POST") {
+      const c = await cuerpo(req); if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");
+      if (c.narracion === false && c.imagen === false && c.voz === false) throw new HttpError(422, "SCHEMA_INVALID", "nada que rehacer");
+      if (c.narracion) { b.texto_narracion = "Dicho de otro modo, " + b.texto_narracion; }
+      if (c.imagen !== false) archivar(b, "rehecha");
+      const j = regenerarNodo(p, b, c.imagen !== false ? "imagen" : "audio");
+      return ok(res, { lanzado: true, job_id: j.id, warnings: [], obsoletos: [], reensamblar: true, beat: b }, 202);
+    }
+    if (s[5] === "narracion" && m === "PUT") {
+      const c = await cuerpo(req); if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");
+      if (typeof c.texto !== "string") throw new HttpError(422, "SCHEMA_INVALID", "falta texto");
+      b.texto_narracion = c.texto; b.duracion_estimada_seg = +(c.texto.split(/\s+/).length / 2.7).toFixed(1); if (b.audio) p._stale.audio.add(b.id);
+      emitir(p, "scene_edited", { beat_id: b.id, action: "narracion" }); tocar(p);
+      const job = c.regenerar_voz !== false || c.regenerar_imagen ? regenerarNodo(p, b, c.regenerar_imagen ? "imagen" : "audio") : null;
+      return ok(res, { lanzado: !!job, job_id: job?.id ?? null, warnings: [], obsoletos: ["audio"], reensamblar: true, beat: b }, job ? 202 : 200);
+    }
+    if (s[5] === "voz" && m === "PUT") {
+      const c = await cuerpo(req); if (p._activo) throw new HttpError(409, "STAGE_RUNNING", "etapa en curso");
+      const catalogo = json("voces.json").voces.map((v) => v.id);
+      if (c.voice_id !== null && !catalogo.includes(c.voice_id)) throw new HttpError(422, "SCHEMA_INVALID", "voz desconocida");
+      if (c.voice_id === null) delete b.voz; else b.voz = { builtin: c.voice_id };
+      emitir(p, "scene_edited", { beat_id: b.id, action: "voz" }); tocar(p);
+      const job = c.regenerar !== false ? regenerarNodo(p, b, "audio") : null;
+      return ok(res, { lanzado: !!job, job_id: job?.id ?? null, warnings: [], obsoletos: [], reensamblar: true, beat: b }, job ? 202 : 200);
+    }
+    if (s[5] === "imagen" && s[6] === "revertir" && m === "POST") {
+      const c = await cuerpo(req); const e = b.escena; const r = e?.historial?.find((x) => x.n === c.revision);
+      if (!r) throw new HttpError(404, "NOT_FOUND", "revisión inexistente");
+      archivar(b, "restaurada"); e.historial = e.historial.filter((x) => x !== r);
+      Object.assign(e, { spec: r.spec, direction: r.direction, spec_hash: r.spec_hash, png: r.png, estado: r.estado });
+      emitir(p, "scene_edited", { beat_id: b.id, action: "revertir" }); tocar(p);
+      return ok(res, { lanzado: false, job_id: null, warnings: [], obsoletos: [], reensamblar: true, beat: b });
     }
     if (s[5] === "validar" && m === "POST") { const c = await cuerpo(req); return ok(res, validarSpec(b.escena?.spec, c.nivel === "completo")); }
   }

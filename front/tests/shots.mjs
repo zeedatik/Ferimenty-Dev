@@ -261,7 +261,7 @@ async function verificarMocks(b) {
   await enTodosLosAnchos(b, "08-editor", `${BASE}/editor.html?id=${idVideo}#b03`, "document.querySelectorAll('.thumb').length === 8 && document.querySelector('.viewer img') && document.querySelector('#spec-json')");
   await b.ancho(1100); await b.ir(`${BASE}/editor.html?id=${idVideo}#b03`); await b.esperar("document.querySelector('.viewer img')");
   await b.evaluar("document.querySelector('#narracion').value = 'La piel es una barrera muy eficaz contra los microbios.'");
-  await b.clic(".scene-card__text .button");
+  await b.clic("#btn-narr-solo");
   await b.esperar("document.querySelector('.stale-tag')");
   ok(true, "editar la narracion marca voz/escena como obsoletas");
   await b.esperar("document.querySelector('.thumb[aria-current=true]').dataset.id === 'b04'");
@@ -280,6 +280,30 @@ async function verificarMocks(b) {
   ok(deshab >= 4, `regenerar escena deshabilita los controles mientras corre (${deshab} botones)`);
   await b.esperar("!document.querySelector('.scene-card__visual [role=status]')", 15000);
   ok(true, "la regeneracion termina y se actualiza la escena");
+
+  console.log("Edicion por escena (contrato v9)");
+  await enTodosLosAnchos(b, "08b-editor-prompt", `${BASE}/editor.html?id=${idVideo}#b05`, "document.querySelector('#pr-titulo') && document.querySelector('.thumb__text')");
+  ok(await b.evaluar("document.querySelectorAll('.thumb__text').length === 8 && [...document.querySelectorAll('.thumb__text')].every((t) => t.textContent.length > 3)"), "cada escena de la linea de tiempo muestra lo que narra");
+  await b.ancho(1100); await b.ir(`${BASE}/editor.html?id=${idVideo}#b05`); await b.esperar("document.querySelector('#pr-titulo') && document.querySelector('#voz-escena option:nth-child(2)')");
+  await b.evaluar("(() => { document.querySelector('#pr-titulo').value = 'prompt editado'; document.querySelector('#pr-accion').value = 'x'.repeat(200); document.querySelector('#pr-nota').value = 'Que mire a la derecha'; })()");
+  await b.clic("#btn-pr-validar");
+  await b.esperar("document.querySelector('.prompt .issue--warn')");
+  ok(true, "validar el prompt devuelve avisos que no bloquean");
+  await b.clic("#btn-pr-regenerar");
+  await b.esperar("document.querySelector('.compare img')", 15000);
+  await b.esperar("document.querySelectorAll('.version').length === 1");
+  ok(true, "tras regenerar con el prompt editado se compara antes y despues");
+  await b.foto("08c-editor-versiones-1100");
+  await b.clic(".button--volver");
+  await b.esperar("document.querySelector('dialog[open]')");
+  await b.evaluar("document.querySelector('dialog button[value=ok]').click()");
+  await b.esperar("document.querySelectorAll('.version').length === 1 && !document.querySelector('dialog[open]')");
+  ok(true, "volver a la version anterior archiva la actual");
+  await b.evaluar("(() => { const s = document.querySelector('#voz-escena'); s.value = s.options[1].value; })()");
+  await b.clic("#voz-escena ~ .row .button, .voice .row .button");
+  await b.esperar("document.querySelector('.thumb[data-id=b05]')");
+  await b.esperar("!document.querySelector('.scene-card [role=status]')", 15000);
+  ok(true, "cambiar la voz de una escena lanza solo su audio");
 
   console.log("Teclado y foco");
   await b.ir(`${BASE}/`);

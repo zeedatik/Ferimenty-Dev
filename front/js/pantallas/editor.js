@@ -5,6 +5,8 @@ import { $, h, icono, reemplazar, aviso, boton, confirmar, dialogo, anunciar, pa
 import { mensajeError } from "../nucleo/errores.js";
 import { segundos, ETAPA_NOMBRE, ESTADOS_PARA_ETAPA, TIPO_BEAT } from "../nucleo/formato.js";
 import { renderSpec } from "./escena-json.js";
+import { seccionPrompt } from "./escena-prompt.js";
+import { seccionVersiones } from "./escena-versiones.js";
 
 import { FORMATOS } from "../nucleo/formatos.js";
 
@@ -16,6 +18,8 @@ let regenerando = null; // {beat, que}
 let autoavance = true;
 let seguimiento = null;
 let temporizador = null;
+let voces = []; // catálogo vigente de voces (GET /api/voces)
+const trabajando = {}; // beat -> último mensaje de progreso de su trabajo
 
 const beats = () => proyecto.beats;
 const indiceActual = () => Math.max(0, beats().findIndex((b) => b.id === actual));
@@ -27,6 +31,8 @@ async function cargar({ inicial = false } = {}) {
   try {
     const [p, e] = await Promise.all([api.obtenerProyecto(id), api.estadoProyecto(id)]);
     proyecto = p; estado = e;
+    if (!voces.length) api.voces().then((r) => { voces = r.voces || []; if (proyecto) pintarNodo(); }).catch(() => {});
+    if (!e.job_activo) for (const k of Object.keys(trabajando)) delete trabajando[k];
     if (!beats().find((b) => b.id === actual)) actual = beats()[0]?.id ?? null;
     if (regenerando && !e.job_activo) regenerando = null;
     cambiarTitulo("Editor · " + p.nombre);
@@ -57,7 +63,9 @@ function pintarTira() {
     return h("li", { class: "strip__item" },
       h("button", { type: "button", class: "thumb", "data-id": b.id, "aria-current": sel ? "true" : null, "aria-label": `Escena ${i + 1}, ${b.concepto}${info?.obsoleto ? ", obsoleta" : ""}`, onclick: () => seleccionar(b.id, true) },
         url ? h("img", { src: url, alt: "", width: 54, height: 96, loading: "lazy" }) : h("span", { class: "thumb__empty" }, "Sin imagen"),
-        h("span", { class: "thumb__label" }, h("span", { class: "mono" }, String(i + 1)), info?.obsoleto ? h("span", { class: "stale-tag" }, "Obsoleta") : null)));
+        h("span", { class: "thumb__label" }, h("span", { class: "mono" }, String(i + 1)), info?.obsoleto ? h("span", { class: "stale-tag" }, "Obsoleta") : null,
+          trabajando[b.id] ? h("span", { class: "stale-tag" }, "Trabajando...") : null),
+        h("span", { class: "thumb__text" }, b.texto_narracion || "(sin narración)")));
   }));
 }
 
@@ -123,19 +131,43 @@ function agregarDespues() {
   });
 }
 
-async function guardarNarracion(b, area, btn) {
+function lanzado(que, b, r) {
+  if (r?.job_id) { regenerando = { beat: b.id, que }; trabajando[b.id] = "en cola"; }
+}
+
+/** `voz`: regenera el audio; `imagen`: rehace la dirección y la imagen con la narración nueva. */
+async function guardarNarracion(b, area, btn, { voz, imagen }) {
   const texto = area.value.trim();
   if (!texto) return reemplazar($("#narr-error"), aviso("error", "La narración no puede estar vacía."));
   reemplazar($("#narr-error"));
-  if (texto === b.texto_narracion) return anunciar("Sin cambios");
+  if (texto === b.texto_narracion && !voz && !imagen) return anunciar("Sin cambios");
   btn.disabled = true; btn.querySelector("span").textContent = "Guardando...";
-  const ok = await accion(() => api.editarNodo(id, b.id, { texto_narracion: texto }), { exito: "Narración guardada. La voz y la escena quedaron marcadas como obsoletas." });
-  if (ok) {
-    const sig = beats()[indiceActual() + 1]?.id;
-    if (autoavance && sig) actual = sig;
-    await cargar();
-    if (autoavance && sig) document.querySelector(`.thumb[data-id="${actual}"]`)?.scrollIntoView({ inline: "center", block: "nearest" });
+  const r = await accion(() => api.editarNarracion(id, b.id, { texto, regenerar_voz: voz, regenerar_imagen: imagen }), {
+    exito: voz || imagen ? "Narración guardada. Se regenera lo que pediste; el resto de las escenas no cambia." : "Narración guardada. La voz quedó marcada como obsoleta; la imagen se conserva.",
+  });
+  if (r && r !== true) {
+    lanzado(imagen ? "imagen" : "audio", b, r);
+    if (r.warnings?.length) reemplazar($("#avisos"), r.warnings.map((w) => aviso("info", w.message)));
   }
+  if (r) {
+    const sig = beats()[indiceActual() + 1]?.id;
+    if (autoavance && sig && !voz && !imagen) actual = sig;
+    await cargar();
+    if (autoavance && sig && !voz && !imagen) document.querySelector(`.thumb[data-id="${actual}"]`)?.scrollIntoView({ inline: "center", block: "nearest" });
+  }
+}
+
+async function cambiarVoz(b, valor) {
+  const r = await accion(() => api.cambiarVozEscena(id, b.id, valor || null, true), { exito: "Cambiando la voz de esta escena. Las demás no cambian." });
+  if (r && r !== true) lanzado("audio", b, r);
+  await cargar();
+}
+
+async function rehacer(b, que) {
+  if (!que.narracion && !que.imagen && !que.voz) return reemplazar($("#avisos"), aviso("error", "Elige al menos una parte para rehacer."));
+  const r = await accion(() => api.rehacerEscena(id, b.id, que), { exito: "Rehaciendo la escena. Las demás no cambian." });
+  if (r && r !== true) lanzado(que.imagen || que.narracion ? "imagen" : "audio", b, r);
+  await cargar();
 }
 
 async function regenerar(b, que, modo) {
@@ -163,11 +195,21 @@ function pintarNodo() {
   const dur = b.audio ? segundos(b.audio.duracion_real_seg) : "~" + segundos(b.duracion_estimada_seg);
   const audioStale = info.audio === "obsoleta" || (info.obsoleto && b.audio);
   const escStale = info.obsoleto && b.escena;
+  const vozActual = b.voz?.builtin ?? "";
+  const clase = FORMATOS[proyecto.ajustes.estilo.aspecto].vista;
 
   const area = h("textarea", { id: "narracion", rows: 5, maxlength: 600, "aria-describedby": "narr-ayuda", onkeydown: (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); bGuardar.click(); } } });
   area.value = b.texto_narracion;
-  const bGuardar = boton("Guardar narración", { disabled: ocupado, onclick: () => guardarNarracion(b, area, bGuardar) });
+  const conImagen = h("input", { type: "checkbox", id: "narr-imagen", disabled: bloq });
+  const bGuardar = boton("Guardar y regenerar la voz", { disabled: ocupado, onclick: () => guardarNarracion(b, area, bGuardar, { voz: true, imagen: conImagen.checked }) });
+  const bSolo = boton("Guardar sin regenerar", { clase: "button--quiet", disabled: ocupado, id: "btn-narr-solo", onclick: () => guardarNarracion(b, area, bSolo, { voz: false, imagen: conImagen.checked }) });
   const modo = h("select", { id: "modo-regen", "aria-label": "Cómo regenerar la escena", disabled: bloq }, h("option", { value: "llm" }, "Con el modelo de lenguaje"), h("option", { value: "plantilla" }, "Con la plantilla de respaldo"));
+  const selVoz = h("select", { id: "voz-escena", "aria-label": "Voz de esta escena", disabled: bloq },
+    h("option", { value: "", selected: !vozActual }, "Voz del proyecto"),
+    voces.map((v) => h("option", { value: v.id, selected: v.id === vozActual }, `${v.nombre} (${v.idioma})`)));
+  const quiere = { narracion: h("input", { type: "checkbox", id: "rh-narracion", disabled: bloq }), imagen: h("input", { type: "checkbox", id: "rh-imagen", checked: true, disabled: bloq }), voz: h("input", { type: "checkbox", id: "rh-voz", checked: true, disabled: bloq }) };
+  const progreso = trabajando[b.id] ? h("p", { class: "text-small", role: "status" }, `Trabajando en esta escena: ${trabajando[b.id]}. El resto sigue editable.`) : null;
+  const versiones = h("div", { id: "versiones" });
 
   reemplazar(cont, h("article", { class: "scene-card", "aria-labelledby": "escena-titulo" },
     h("div", { class: "scene-card__head" },
@@ -178,12 +220,13 @@ function pintarNodo() {
         boton("Mover", { clase: "button--quiet", ic: "izquierda", disabled: i === 0 || bloq, "aria-label": "Mover la escena a la izquierda", onclick: () => mover(-1) }),
         boton("Mover", { clase: "button--quiet", ic: "derecha", disabled: i === beats().length - 1 || bloq, "aria-label": "Mover la escena a la derecha", onclick: () => mover(1) }),
         boton("Borrar", { clase: "button--quiet", ic: "borrar", disabled: bloq, onclick: borrarActual }))),
+    progreso,
     h("div", { class: "scene-card__grid" },
       h("div", { class: "scene-card__visual" },
         h("figure", { class: "viewer" },
-          url ? h("img", { src: url, alt: `Imagen de la escena ${i + 1}: ${b.texto_narracion.slice(0, 120)}`, width: b.escena.png.ancho, height: b.escena.png.alto, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })
+          url ? h("img", { src: url, alt: `Imagen de la escena ${i + 1}: ${b.texto_narracion.slice(0, 120)}`, width: b.escena.png.ancho, height: b.escena.png.alto, class: clase })
               : h("p", { class: "viewer__empty" }, "Sin imagen todavía"),
-          escStale ? h("figcaption", { class: "viewer__cap" }, icono("aviso"), "Imagen obsoleta: la narración cambió") : null),
+          escStale ? h("figcaption", { class: "viewer__cap" }, icono("aviso"), "Imagen obsoleta: cambió su spec o el estilo") : null),
         h("div", { class: "stack" },
           h("label", { class: "text-small", for: "modo-regen" }, "Cómo regenerar"), modo,
           boton(reg?.que === "imagen" ? "Regenerando escena..." : "Regenerar escena", { ic: "refrescar", disabled: bloq, onclick: () => regenerar(b, "imagen", modo.value) }),
@@ -191,19 +234,44 @@ function pintarNodo() {
       h("div", { class: "scene-card__text" },
         h("label", { for: "narracion" }, "Narración"),
         area,
-        h("p", { id: "narr-ayuda", class: "field__help" }, "Al guardar, la voz y la imagen de esta escena quedan marcadas como obsoletas."),
+        h("p", { id: "narr-ayuda", class: "field__help" }, "Al guardar, solo cambia el audio de esta escena (queda obsoleto o se regenera). La imagen se conserva salvo que marques rehacerla."),
         h("div", { id: "narr-error" }),
-        h("div", { class: "row" }, bGuardar,
-          h("label", { class: "choice choice--inline" }, h("input", { type: "checkbox", checked: autoavance, onchange: (e) => { autoavance = e.target.checked; } }), h("span", null, "Pasar a la siguiente al guardar"))),
+        h("label", { class: "choice choice--inline", for: "narr-imagen" }, conImagen, h("span", null, "Rehacer también la imagen con la narración nueva")),
+        h("div", { class: "row" }, bGuardar, bSolo,
+          h("label", { class: "choice choice--inline" }, h("input", { type: "checkbox", checked: autoavance, onchange: (e) => { autoavance = e.target.checked; } }), h("span", null, "Pasar a la siguiente al guardar sin regenerar"))),
         h("div", { class: "voice" },
           h("h4", { class: "subhead" }, "Voz"),
           b.audio ? h("audio", { controls: true, preload: "none", src: api.mediaUrl(id, "audio", b.id + ".wav", b.audio.sha256.slice(0, 10)), "aria-label": `Voz de la escena ${i + 1}` }) : h("p", { class: "text-soft" }, "Sin voz todavía."),
-          audioStale ? h("p", { class: "text-small" }, h("span", { class: "stale-tag" }, "Obsoleta"), " La narración cambió desde que se generó.") : null,
-          boton(reg?.que === "audio" ? "Regenerando voz..." : "Regenerar audio", { clase: "button--quiet", ic: "refrescar", disabled: bloq, onclick: () => regenerar(b, "audio") }),
+          audioStale ? h("p", { class: "text-small" }, h("span", { class: "stale-tag" }, "Obsoleta"), " La narración o la voz cambiaron desde que se generó.") : null,
+          h("div", { class: "field" }, h("label", { for: "voz-escena" }, "Voz de esta escena"), selVoz,
+            h("p", { class: "field__help" }, "Solo cambia esta escena. «Voz del proyecto» la devuelve a la voz general.")),
+          h("div", { class: "row" },
+            boton("Cambiar voz y regenerar", { clase: "button--quiet", ic: "refrescar", disabled: bloq, onclick: () => cambiarVoz(b, selVoz.value) }),
+            boton(reg?.que === "audio" ? "Regenerando voz..." : "Regenerar audio", { clase: "button--quiet", ic: "refrescar", disabled: bloq, onclick: () => regenerar(b, "audio") })),
           reg?.que === "audio" ? h("p", { class: "text-small", role: "status" }, "Generando la voz de esta escena.") : null),
         boton("Agregar escena después de esta", { clase: "button--quiet", ic: "mas", disabled: bloq, onclick: agregarDespues }))),
+    b.escena ? seccionPrompt({ id, beat: b, bloqueado: bloq, alRegenerar: () => { regenerando = { beat: b.id, que: "imagen" }; trabajando[b.id] = "en cola"; cargar(); },
+      alVista: (vista) => { reemplazar(versiones, seccionVersiones({ id, beat: b, vista, bloqueado: bloq, clase, alRevertir: () => cargar() })); } }) : null,
+    versiones,
+    h("details", { class: "redo" }, h("summary", null, "Rehacer la escena completa"),
+      h("div", { class: "redo__body" },
+        h("p", { class: "field__help" }, "Rehace solo esta escena, en este orden: narración, dirección e imagen, voz. Las demás no se tocan y puedes volver a la imagen anterior desde «Versiones»."),
+        h("label", { class: "choice choice--inline", for: "rh-narracion" }, quiere.narracion, h("span", null, "Reescribir la narración con el modelo de lenguaje")),
+        h("label", { class: "choice choice--inline", for: "rh-imagen" }, quiere.imagen, h("span", null, "Rehacer la dirección y la imagen")),
+        h("label", { class: "choice choice--inline", for: "rh-voz" }, quiere.voz, h("span", null, "Regenerar la voz")),
+        boton("Rehacer la escena", { id: "btn-rehacer", ic: "refrescar", disabled: bloq, onclick: () => rehacer(b, { narracion: quiere.narracion.checked, imagen: quiere.imagen.checked, voz: quiere.voz.checked }) }))),
     h("div", { class: "spec", id: "spec" })));
   renderSpec($("#spec"), { id, beat: b, bloqueado: bloq, alCambiar: () => cargar(), alRegenerarPlantilla: () => regenerar(b, "imagen", "plantilla") });
+}
+
+function pintarAvisoVideo() {
+  const cont = $("#aviso-video");
+  const etapa = estado?.etapas?.find((e) => e.etapa === "assemble");
+  const hace = etapa?.obsoleta && !hayTrabajo();
+  if (!hace) return reemplazar(cont);
+  reemplazar(cont, aviso("warn", "El video ya no refleja tus cambios. Al reensamblar solo se recalculan las escenas que cambiaron; las demás se reutilizan.",
+    boton("Reensamblar el video", { id: "btn-reensamblar", onclick: renderizar }),
+    h("a", { class: "button button--quiet", href: `/proyecto.html?id=${encodeURIComponent(id)}` }, "Re-exportar variantes")));
 }
 
 function pintarRender() {
@@ -218,6 +286,7 @@ function pintar() {
   pintarTira();
   pintarNodo();
   pintarRender();
+  pintarAvisoVideo();
 }
 
 // ---------------------------------------------------------------- tiempo real
@@ -225,6 +294,7 @@ function alEvento(ev) {
   switch (ev.type) {
     case "progress":
       $("#estado-render").textContent = `${ETAPA_NOMBRE[ev.stage]}: ${ev.message} (${ev.step} de ${ev.total})`;
+      if (ev.beat_id) { trabajando[ev.beat_id] = ev.message; pintarTira(); }
       break;
     case "stage_completed":
       $("#estado-render").textContent = "";
@@ -234,7 +304,7 @@ function alEvento(ev) {
       reemplazar($("#avisos"), aviso("error", `${ETAPA_NOMBRE[ev.stage] || "La etapa"} falló. ${mensajeError({ code: ev.code })}`));
       regenerando = null; recargarPronto(); break;
     case "stage_canceled": regenerando = null; recargarPronto(); break;
-    case "scene_ready": case "scene_fallback": case "scene_stale": case "state_changed": case "stage_started": case "stage_queued": recargarPronto(); break;
+    case "scene_ready": case "scene_edited": case "scene_fallback": case "scene_stale": case "state_changed": case "stage_started": case "stage_queued": recargarPronto(); break;
   }
 }
 
