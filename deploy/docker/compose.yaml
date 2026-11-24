@@ -19,6 +19,7 @@ services:
         target: /opt/ferimenty/docker.toml
     networks:
       - private
+      - edge
     init: true
     read_only: true
     cap_drop: [ALL]
@@ -90,6 +91,8 @@ networks:
   private:
     internal: true
   downloads:
+  # Docker no publica puertos de servicios que sólo están en redes internal.
+  edge:
 
 volumes:
   projects:
