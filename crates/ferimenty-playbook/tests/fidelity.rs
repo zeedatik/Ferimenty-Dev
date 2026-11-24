@@ -377,3 +377,44 @@ fn camera_follows_the_shot_and_varies_from_the_previous_scene() {
     impose_camera(&mut spec, &d, None);
     assert_eq!(spec["camera"]["move"], json!("drift-up"));
 }
+
+#[test]
+fn a_place_that_contains_a_character_word_is_not_a_named_character() {
+    // «interior del cuerpo» es un lugar: no debe leerse como si se nombrara al personaje `cuerpo`.
+    let p = project("El doctor revisa la alarma sin parar.", &["doctor"]);
+    let brief = brief_of(&p);
+    let raw = json!({
+        "visual_action": {"subject":"doctor","verb":"revisar la alarma","place":"interior del cuerpo","form":"accion","must_show":["alarma"],"shot":"medio"},
+        "title":"EL DOCTOR REVISA LA ALARMA",
+        "cast":[{"who":"doctor","intent":"atento","size":"large"}],"props":[],"data_point":null
+    });
+    let d = parse_direction(&raw, &brief).expect("válida");
+    assert_eq!(
+        d.visual_action.as_ref().unwrap().form.as_deref(),
+        Some("accion")
+    );
+    assert!(!d.action.contains("cuerpo"));
+}
+
+#[test]
+fn the_form_of_the_information_is_a_closed_list_that_recommends_a_template() {
+    assert_eq!(template_for_form("numero"), Some("title-infographic"));
+    assert_eq!(template_for_form("comparacion"), Some("scale-compare"));
+    assert_eq!(template_for_form("dibujo-raro"), None);
+    let brief = n01_brief();
+    let mut raw = director_reply();
+    raw["visual_action"]["form"] = json!("DIBUJO-RARO");
+    let d = parse_direction(&raw, &brief).unwrap();
+    assert!(
+        d.visual_action.unwrap().form.is_none(),
+        "una forma fuera de la lista se descarta"
+    );
+    let mut raw = director_reply();
+    raw["visual_action"]["form"] = json!("Comparacion");
+    let d = parse_direction(&raw, &brief).unwrap();
+    assert!(
+        render_author_input(&brief, &d)
+            .contains("plantilla recomendada por la forma: scale-compare")
+    );
+    assert!(action_prompt(d.visual_action.as_ref().unwrap()).contains("Forma: comparacion."));
+}

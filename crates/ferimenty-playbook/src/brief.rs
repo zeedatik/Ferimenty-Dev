@@ -418,6 +418,13 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
 fn visual_plan_text(va: &ferimenty_domain::VisualAction) -> String {
     let prompt = crate::fidelity::action_prompt(va);
     let mut s = format!("ACCIÓN VISUAL (lo que se debe ver): {prompt}\n");
+    if let Some(t) = va
+        .form
+        .as_deref()
+        .and_then(crate::fidelity::template_for_form)
+    {
+        s.push_str(&format!("plantilla recomendada por la forma: {t}\n"));
+    }
     let drawn: Vec<String> = va
         .resolved
         .iter()
@@ -791,10 +798,15 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
             .map(|w| fold(w))
             .collect();
     let catalog = AssetCatalog::embedded();
+    // Con acción visual, `action`, `focal_point` y `composition` los deriva Rust: se comprueba el
+    // sujeto del modelo y no el texto derivado.
+    let derived = d.visual_action.is_some();
+    let subject = d.visual_action.as_ref().map(|v| v.subject.clone());
     let named: Vec<(&str, String)> = [
-        ("/action", Some(&d.action)),
-        ("/focal_point", Some(&d.focal_point)),
-        ("/composition", Some(&d.composition)),
+        ("/action", (!derived).then_some(&d.action)),
+        ("/focal_point", (!derived).then_some(&d.focal_point)),
+        ("/composition", (!derived).then_some(&d.composition)),
+        ("/visual_action/subject", subject.as_ref()),
         ("/emphasis", d.emphasis.as_ref()),
         ("/mood", d.mood.as_ref()),
         ("/title", d.title.as_ref()),

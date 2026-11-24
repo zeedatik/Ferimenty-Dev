@@ -9,6 +9,11 @@ HAZ LO QUE DICE LA DIRECCIÓN
 - `composition` y `focal_point` fijan los slots: lo que está a la izquierda va en un slot izquierdo, lo de arriba en un slot superior. `hero` es el elemento del `focal_point`: cast.0, cast.1, props.0 o title.
 - La plantilla sugerida del contexto es la de partida. Si exige reparto, debe verse; usa slots válidos del aspecto indicado y cada slot una sola vez.
 
+RESTRICCIONES ABSOLUTAS (sin ellas la geometría se desvía)
+- Solo ids, slots, poses, atuendos, fondos y props del CATÁLOGO del mensaje; nada inventado. El código dibuja todos los textos: no pongas texto en la spec salvo `title` y `chip`.
+- El héroe de la acción es el elemento más grande (`scale` 1.0 o más) y ocupa el slot principal; los secundarios, menores. Un solo movimiento héroe por escena.
+- PROHIBIDO: elementos pequeños flotando sin sujeto, todo del mismo tamaño y centrado, tres props en fila, decoración sin función, personajes de frente y quietos si la acción pide otra pose.
+
 REGLAS DE LA SPEC
 - Máximo 2 personajes, 3 props y 4 marcas; `chip` es null o ≤ 28 caracteres; `fragment` es null.
 - `bg.token` es el fondo de la fase del contexto (Rust lo fija); `vignette` entre 0 y 3.

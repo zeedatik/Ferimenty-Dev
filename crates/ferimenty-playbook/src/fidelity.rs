@@ -13,6 +13,25 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
+/// Formas de la información y la plantilla que mejor las muestra.
+pub const FORMS: &[(&str, &str)] = &[
+    ("accion", "solo-reaction"),
+    ("numero", "title-infographic"),
+    ("mito", "quote-card"),
+    ("antes-despues", "scale-compare"),
+    ("comparacion", "scale-compare"),
+    ("convergen", "title-infographic"),
+    ("pasos", "title-infographic"),
+    ("cita", "quote-card"),
+    ("capitulo", "title-infographic"),
+    ("metafora", "prop-focus"),
+];
+
+/// Plantilla recomendada por la forma de la información de una acción visual.
+pub fn template_for_form(form: &str) -> Option<&'static str> {
+    FORMS.iter().find(|(f, _)| *f == form).map(|(_, t)| *t)
+}
+
 pub const SUBJECT_MAX: usize = 40;
 pub const VERB_MAX: usize = 32;
 pub const METAPHOR_MAX: usize = 40;
@@ -23,7 +42,7 @@ const BASE_POSES: &[&str] = &["front", "side", "peek", "jump", "slump"];
 /// Cobertura por debajo de la cual la spec se rechaza (con al menos `MIN_EXPECTED` conceptos).
 pub const LOW_COVERAGE: f32 = 0.5;
 pub const PARTIAL_COVERAGE: f32 = 0.8;
-pub const MIN_EXPECTED: usize = 3;
+pub const MIN_EXPECTED: usize = 2;
 /// Similitud de rasgos (Jaccard) desde la que se avisa de que una escena casi repite a la anterior.
 pub const SIMILARITY_WARN: f32 = 0.75;
 
@@ -120,6 +139,9 @@ pub fn action_prompt(va: &VisualAction) -> String {
     {
         s.push_str(&format!(" Como: {m}."));
     }
+    if let Some(f) = va.form.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
+        s.push_str(&format!(" Forma: {f}."));
+    }
     if let Some(p) = va.place.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
         s.push_str(&format!(" Lugar: {p}."));
     }
@@ -143,7 +165,7 @@ pub fn action_prompt(va: &VisualAction) -> String {
     s.trim().to_string()
 }
 
-const MARKERS: [&str; 4] = ["como:", "lugar:", "momento:", "mostrar:"];
+const MARKERS: [&str; 5] = ["como:", "forma:", "lugar:", "momento:", "mostrar:"];
 
 /// Inversa de `action_prompt`. Lo que no cabe en el formato se guarda como un único `must_show`
 /// libre (degradación definida en §2.1 del diseño). Siempre devuelve `source: user`.
@@ -187,6 +209,7 @@ pub fn parse_action_prompt(text: &str) -> VisualAction {
             subject,
             verb,
             metaphor: part("como:").filter(|m| !m.is_empty()),
+            form: part("forma:").filter(|m| !m.is_empty()),
             place: part("lugar:").filter(|m| !m.is_empty()),
             moment: part("momento:").filter(|m| !m.is_empty()),
             must_show,
@@ -212,6 +235,11 @@ pub fn clamp_action(va: &mut VisualAction) {
         .take()
         .map(|m| cut(&m, METAPHOR_MAX))
         .filter(|m| !m.is_empty());
+    va.form = va
+        .form
+        .take()
+        .map(|f| f.trim().to_lowercase())
+        .filter(|f| FORMS.iter().any(|(k, _)| k == f));
     for field in [&mut va.place, &mut va.moment] {
         *field = field
             .take()
@@ -393,7 +421,11 @@ pub fn fill_derived_fields(raw: &mut Value) {
     let mut va = va;
     clamp_action(&mut va);
     if !obj.contains_key("action") {
-        obj.insert("action".into(), json!(cut(&action_prompt(&va), 160)));
+        // Sin lugar ni momento: «interior del cuerpo» no debe leerse como un personaje nombrado.
+        let mut brief_va = va.clone();
+        brief_va.place = None;
+        brief_va.moment = None;
+        obj.insert("action".into(), json!(cut(&action_prompt(&brief_va), 160)));
     }
     if !obj.contains_key("focal_point") {
         let focal = va
@@ -454,19 +486,16 @@ fn narration_words(brief: &SceneBrief) -> Vec<String> {
 pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> Vec<Expectation> {
     let words = narration_words(brief);
     let mut out: Vec<Expectation> = Vec::new();
-    let mut push = |e: Expectation| {
-        if !out.iter().any(|o| o.any == e.any) {
-            out.push(e);
-        }
+    let mut push = |e: Expectation| match out.iter_mut().find(|o| o.any == e.any) {
+        Some(existing) => existing.hard |= e.hard,
+        None => out.push(e),
     };
     for c in &lexicon().conceptos {
         if has_lemma(&words, &c.lemas) {
             push(Expectation {
                 label: c.id.clone(),
-                hard: c
-                    .cualquiera
-                    .iter()
-                    .any(|a| a.starts_with("cast:") || a.starts_with("prop:")),
+                // Solo lo que la dirección pidió es duro: un léxico a mano da falsos positivos.
+                hard: false,
                 any: c.cualquiera.clone(),
             });
         }

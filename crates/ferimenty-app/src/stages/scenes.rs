@@ -655,6 +655,36 @@ fn parse_direction_reply(
     Ok(direction)
 }
 
+/// Pasada de crítica: el mismo modelo revisa el guion visual contra la narración. Si su respuesta no
+/// es válida se conserva la dirección original (nunca empeora el resultado).
+async fn review_direction(
+    ctx: &Ctx,
+    brief: &SceneBrief,
+    direction: SceneDirection,
+) -> Result<SceneDirection, FerimentyError> {
+    let proposed = json!({
+        "visual_action": direction.visual_action,
+        "title": direction.title,
+        "cast": direction.cast,
+        "props": direction.props,
+        "data_point": direction.data_point,
+    });
+    let user = format!(
+        "{}GUION VISUAL PROPUESTO:\n{proposed}\n",
+        render_director_input(brief)
+    );
+    let resp = ctx
+        .inner
+        .chat(
+            &ctx.cancel,
+            Generation::fast(LlmRole::SceneDirector, 640, 0.2),
+            &system_prompt("critico_direccion"),
+            user,
+        )
+        .await?;
+    Ok(parse_direction_reply(&resp.content, resp.truncated, brief).unwrap_or(direction))
+}
+
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
 async fn direct(
     ctx: &Ctx,
@@ -688,6 +718,9 @@ async fn direct(
             .await?;
         match parse_direction_reply(&resp.content, resp.truncated, &brief) {
             Ok(mut direction) => {
+                if inner.cfg.scene_direction_review && w.user_action.is_none() {
+                    direction = review_direction(ctx, &brief, direction).await?;
+                }
                 direction.brief_hash = Some(base_hash.to_string());
                 if let Some(user) = &w.user_action {
                     // Lo que el usuario escribió prevalece sobre lo que el director propone.

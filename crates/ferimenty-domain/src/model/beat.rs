@@ -283,6 +283,10 @@ pub struct VisualAction {
     pub must_show: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shot: Option<ShotSize>,
+    /// Forma de la información (`accion`, `numero`, `mito`, `antes-despues`, `comparacion`, `convergen`,
+    /// `pasos`, `cita`, `capitulo`, `metafora`): se elige antes que la imagen y sugiere la plantilla.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<String>,
     /// Lugar o ambiente («interior del cuerpo», «biblioteca») que se resuelve a un fondo (≤ 40).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
