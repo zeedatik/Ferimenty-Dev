@@ -123,7 +123,7 @@ pub enum RegenMode {
     Template,
     ApplySpec(serde_json::Value),
     /// Contrato v9: omite al director y entrega al autor esta dirección (editada por el usuario).
-    ApplyDirection(SceneDirection),
+    ApplyDirection(Box<SceneDirection>),
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -202,6 +202,9 @@ pub struct ScenePromptView {
     /// Dirección vigente (etapa 1), la que el autor recibió.
     pub direction: Option<SceneDirection>,
     pub direction_stale: bool,
+    /// Prompt de la imagen (contrato v10): la línea derivada de `direction.visual_action`, editable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_prompt: Option<String>,
     pub spec: Option<SceneSpec>,
     /// Texto exacto que recibe el director (solo lectura).
     pub director_prompt: String,
@@ -221,6 +224,9 @@ pub struct DirectionCheck {
     pub direction: SceneDirection,
     /// Hallazgos del validador. SIEMPRE avisos: no impiden regenerar.
     pub warnings: Vec<ValidationIssue>,
+    /// Prompt de la imagen normalizado (contrato v10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_prompt: Option<String>,
     pub author_prompt: String,
 }
 

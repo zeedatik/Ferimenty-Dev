@@ -1,6 +1,6 @@
 # Fidelidad de las escenas a la narración: diagnóstico y rediseño
 
-Estado: diseño (2026-11-23). No cambia código de producción. Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
+Estado: diseño (2026-11-23); F0 a F3 implementadas el 2026-11-24 (ver «Estado de implementación»). Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
 
 ## 0. Resumen
 
@@ -15,6 +15,42 @@ Tres causas, en orden de peso:
 Qué se propone (§2): un campo explícito `visual_action` (verbo, sujeto, metáfora, elementos obligatorios) que el usuario ve y edita como el prompt de la imagen; un catálogo parametrizable (atuendos, poses de acción, expresiones, fondos, metáforas) con una lista priorizada; validación semántica barata en Rust (cobertura, no repetición, variedad); y dinamismo con lo que FFmpeg ya hace. Todo con Qwen3-4B, sin cambiar de modelo, y con menos tokens de salida. Plan en §7: 11 rebanadas, ≈ 30 días-persona en total; las cuatro primeras (≈ 11 días) ya hacen posible el caso de las células.
 
 Honestidad sobre la evidencia: no vi el video del dueño ni sus PNG. El diagnóstico sale de leer el catálogo, los prompts, los validadores y las 16 escenas medidas de la ronda 4 (Qwen3-4B instruct real). La narración de las células (N01) es una reconstrucción de su ejemplo; la primera tarea de medición (§7, F0) es generarla con el perfil real y guardar el PNG como línea base.
+
+## Estado de implementación (2026-11-24, rama `feat/fidelidad-escenas`, contrato [v10](CAMBIO-10.md))
+
+| Rebanada | Estado | Criterio de salida |
+| --- | --- | --- |
+| F0 línea base y pérdida visible | Parcial | Cumple: `autofix` ya no pierde en silencio (`catalog_gap`, prueba en `scenes.rs`). No cumple: la línea base real se midió con el binario v9 sobre las 10 narraciones (`bench/fidelidad/resultados/base-v9-diez/`) y sobre N01, N04 y N07 en dos corridas, pero sin la hoja de contacto de 10 escenas. |
+| F1 acción visual | Cumple | Pruebas de playbook (parseo, límites, derivado, edición); `two_stage` con fakes; con Qwen real 8/10 válidas al primer intento (línea base 3/10) y el director escribe 165 tokens de media (máx. 182). |
+| F2 validación semántica | Parcial | Hecho: léxico (34 conceptos), cobertura (duros solo desde la dirección), `action_not_shown`, `catalog_gap`, `repeats_previous` y `too_similar`, erratas de título corregidas por Rust. Falta: tabla de cobertura esperada de los 10 casos como prueba y la coincidencia Rust y `cobertura.py` sobre los 8 casos de la ronda 4; `repeats_previous` es aviso, no error. |
+| F3 atuendos y poses de acción | Cumple | Hoja de contacto de los 14 elementos (`hoja-f3.png`, Brave headless), compilación determinista y N01 con casco y pose de acción sin leer el título. |
+| F4 fondos | Parcial | 6 de 8 fondos (`interior-cuerpo`, `biblioteca`, `pasillo`, `ciudad`, `montana`, `espacio`), `bg.scene`, mapeo desde la acción, la narración y la memoria (`setting.backdrop`). Sin prueba de contraste por estilo. |
+| F5 props y plantillas | Parcial | 10 de 12 props nuevos. Faltan las plantillas `formation`, `flow-steps`, `inside-out` y las metáforas con receta: N09 («tres pasos») sigue sin imagen propia. |
+| F6 tokens | Parcial | Campos cortos y derivados por Rust (director 165 tokens). Sin `json_schema` por rol. |
+| F7 cámara y planos | Parcial | Cámara por `shot` variando respecto de la escena anterior. Sin segundo plano por cambio de verbo. |
+| F8 a F10 | Sin hacer | |
+
+### Medición con Qwen3-4B instruct real (perfil `dev-mac`, 10 narraciones, una corrida por configuración)
+
+Misma memoria aprobada y reparto para todas (el lugar de la historia es «interior del cuerpo»). Cobertura con `bench/fidelidad/resumen.py` (reglas de `narraciones.json`, un evaluador automático; no sustituye a la lectura visual). Comando: `python3 -I bench/fidelidad/run_fidelidad.py --bin RUTA --out DIR --ids N01,...,N10` y `python3 -I bench/fidelidad/resumen.py DIR`.
+
+| Configuración | Cobertura | Primer intento | Pared (10 escenas) | Tokens generados |
+| --- | --- | --- | --- | --- |
+| Base v9 (`base-v9-diez`) | 16/38 (42 %) | 3/10 | 706 s | 8585 |
+| v10, primera versión (`v10-diez`, con un fallo propio: el lugar en la acción derivada disparaba «personaje no está en el reparto») | 20/38 | 2/10 | 740 s | 10390 |
+| v10 con prompts por bloques (`v10-diez-b`) | 24/38 (63 %) | 6/10 | 727 s | 5533 |
+| v10 final (`v10-diez-c`) | 24/38 (63 %) | 8/10 | 713 s | 4630 |
+| v10 final con pasada de crítica del director (`v10-diez-revision`, `FERIMENTY_SCENE_DIRECTION_REVIEW=1`) | 21/38 | 6/10 | 1303 s | 8036 |
+
+Lectura honesta: la cobertura sube de 42 % a 63 % sin subir el tiempo (713 s frente a 706 s) y con casi la mitad de tokens, porque hay menos reintentos y el director escribe campos cortos. La pasada de crítica añadió +83 % de tiempo (+590 s en 10 escenas) y no mejoró la cobertura (21/38 frente a 24/38, dentro del ruido); queda apagada por defecto. En N01, N04 y N07 con tres corridas más por configuración, la cobertura fue 12/24 (base) frente a 27/36 (v10) y el tiempo por escena de 86 s a 35 s, en parte por la corrección de erratas del título, que también habría ayudado a v9. Una corrida por configuración y 10 escenas: el ruido de muestreo es grande. La corrida base v9 de 10 escenas coincidió con un `cargo check` breve en la misma máquina (no se repitió).
+
+Lectura visual (`/Users/luis/Documents/Ferimenty-pruebas/fidelidad/`, carpetas `base-v9/` y `v10-final/`): N01 pasa de dos células lisas a dos células con casco y brazos en guardia; N02 muestra al virus sobre la célula en el torrente; N03 muestra una moneda grande, una flecha que sube y una montaña. Fallos que se ven: en N01 las dos figuras se solapan; N05 y N09 llevan el fondo de interior del cuerpo de la memoria aunque la narración no lo pida (la memoria fija un lugar para toda la historia); N09 («tres pasos») es un personaje pequeño con una etiqueta y mucho vacío, porque `flow-steps` no existe (F5).
+
+### Principios del método de arte y de HyperFrames: cuáles se aplicaron
+
+HyperFrames (HeyGen, HTML a video) se leyó solo como fuente de método; no se ejecutó. Aplicados: guion visual explícito antes de la imagen y editable (sujeto, verbo físico, metáfora, lugar, momento, plano; `visual_action`); elegir primero la forma de la información (`form`, lista cerrada que recomienda plantilla); objetos legibles sin etiqueta (atuendos, 10 props y 6 fondos con material y detalles); bloque de RESTRICCIONES ABSOLUTAS y lista PROHIBIDA en los prompts del director y del autor; textos siempre dibujados por código; identidad consistente (mismo reparto y paleta, variedad por plano, pose y fondo); cámara por intención del plano y variada entre escenas; ejemplos variados (6, no solo biología); autocrítica determinista (cobertura, repetición, erratas). No aplicados: cifras duras de composición («el héroe ocupa 40 %», un movimiento héroe) solo están en el prompt, sin validación en Rust; «algo nuevo cada 2 a 4 s» y diagramas que crecen por beat (necesitan animación real); intercalado sistemático de tarjetas de datos; progresión de beats; validación de centrado. La lista BANNED no se amplió con un primer render sistemático. El segundo plano y las capas animadas siguen en F7 y F8.
+
+Opción a futuro (solo registrada): HyperFrames podría ser un motor de render con animación real (GSAP) en lugar de PNG estático más zoom de FFmpeg; no se evaluó.
 
 ## 1. Diagnóstico
 

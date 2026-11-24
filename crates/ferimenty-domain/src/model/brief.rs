@@ -103,6 +103,12 @@ pub struct BriefCatalog {
     pub templates: Vec<BriefTemplate>,
     pub symbols: Vec<String>,
     pub poses: Vec<String>,
+    /// Atuendos del catálogo (contrato v10); vacío en un brief anterior.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outfits: Vec<String>,
+    /// Fondos ambientales del catálogo (contrato v10).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<String>,
     pub expressions: Vec<String>,
     pub props: Vec<String>,
     pub marks: Vec<String>,

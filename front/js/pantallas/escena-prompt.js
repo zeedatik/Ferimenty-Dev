@@ -6,6 +6,8 @@ import { mensajeError } from "../nucleo/errores.js";
 
 const TAMANOS = { small: "Pequeño", medium: "Mediano", large: "Grande" };
 const NOTA_MAX = 400;
+const IMAGEN_MAX = 600;
+const KIND = { outfit: "atuendo", pose: "pose", prop: "objeto", cast: "personaje", bg: "fondo" };
 
 const campo = (id, etiqueta, control, ayuda) =>
   h("div", { class: "field" }, h("label", { for: id }, etiqueta), control, ayuda ? h("p", { class: "field__help" }, ayuda) : null);
@@ -16,6 +18,17 @@ function borrador(vista) {
   if (d) return { ...d, cast: (d.cast || []).map((c) => ({ ...c })), props: [...(d.props || [])] };
   const titulo = vista.spec?.title?.text || "";
   return { action: "", focal_point: "", composition: "", title: titulo, cast: [], props: [] };
+}
+
+/** «Lo que se dibujará»: cada elemento obligatorio y el del catálogo al que Rust lo resolvió. */
+function pintarResuelto(cont, va) {
+  const r = va?.resolved || [];
+  if (!r.length) return reemplazar(cont);
+  reemplazar(cont, h("div", { class: "resuelto" },
+    h("h4", { class: "subhead" }, "Lo que se dibujará"),
+    h("ul", { role: "list", class: "issues" }, r.map((e) => e.kind
+      ? h("li", { class: "issue" }, icono("hecha"), h("span", null, `${e.text} → ${KIND[e.kind] || e.kind} `, h("span", { class: "mono" }, e.id)))
+      : h("li", { class: "issue issue--warn" }, icono("aviso"), h("span", null, `${e.text}: no se puede dibujar todavía (se mostrará sin ese elemento).`))))));
 }
 
 function pintarAvisos(cont, avisos) {
@@ -51,7 +64,11 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
       data: h("input", { id: "pr-dato", type: "text", maxlength: 300, disabled: bloqueado }),
       props: h("input", { id: "pr-props", type: "text", maxlength: 300, disabled: bloqueado }),
       note: h("textarea", { id: "pr-nota", rows: 3, maxlength: NOTA_MAX, disabled: bloqueado }),
+      imagen: h("textarea", { id: "pr-imagen", rows: 3, maxlength: IMAGEN_MAX, disabled: bloqueado }),
     };
+    f.imagen.value = vista.image_prompt || "";
+    const resuelto = h("div", { class: "prompt__resuelto", "aria-live": "polite" });
+    pintarResuelto(resuelto, d.visual_action);
     f.title.value = d.title || ""; f.action.value = d.action; f.focal.value = d.focal_point; f.comp.value = d.composition;
     f.emphasis.value = d.emphasis || ""; f.mood.value = d.mood || ""; f.data.value = d.data_point || "";
     f.props.value = (d.props || []).join(", "); f.note.value = d.user_note || "";
@@ -81,6 +98,8 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
       if (tx(f.data)) dir.data_point = tx(f.data);
       if (tx(f.mood)) dir.mood = tx(f.mood);
       if (tx(f.note)) dir.user_note = tx(f.note).slice(0, NOTA_MAX);
+      // El prompt de la imagen (contrato v10) viaja como una línea; Rust la convierte en campos.
+      if (tx(f.imagen)) dir.visual_action = { ...(d.visual_action || {}), prompt: tx(f.imagen) };
       return dir;
     };
     const avisos = h("div", { class: "prompt__avisos" });
@@ -96,6 +115,8 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
     };
     const bValidar = boton("Validar el prompt", { id: "btn-pr-validar", clase: "button--quiet", disabled: bloqueado, onclick: () => ocupar(bValidar, "Validando...", async () => {
       const r = await api.validarPrompt(id, beat.id, leer());
+      if (r.image_prompt) f.imagen.value = r.image_prompt;
+      if (r.direction?.visual_action) { d.visual_action = r.direction.visual_action; pintarResuelto(resuelto, d.visual_action); }
       pintarAvisos(avisos, r.warnings);
       previo.textContent = r.author_prompt;
       anunciar(r.warnings.length ? `${r.warnings.length} avisos, puedes regenerar igual` : "Prompt sin avisos");
@@ -113,6 +134,8 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
         ? "Este proyecto usa autoría en una etapa: no hay director de escena, así que no existe un prompt guardado de esta imagen (la spec de abajo es lo que se dibujó). Puedes escribir tú una dirección y regenerar solo esta imagen con el autor de dos etapas; para que las próximas escenas también tengan prompt editable, cambia el proyecto a dos etapas."
         : "Esta escena no tiene dirección guardada (se creó con una spec propia). Escribe una y se usará para regenerar la imagen.") : null,
       h("p", { class: "field__help" }, "Es la dirección que recibe el autor de la escena. Al regenerar solo se rehace esta imagen; la anterior queda en «Versiones» y puedes volver a ella."),
+      campo("pr-imagen", "Prompt de la imagen (qué debe verse)", f.imagen, "Una línea: «Sujeto: verbo. Como: metáfora. Mostrar: casco militar, formación.» Si lo cambias, la regeneración lo respeta. Déjalo vacío para que lo decida el director."),
+      resuelto,
       campo("pr-titulo", "Título en pantalla", f.title, "Hasta 7 palabras. Se imprime tal cual, en mayúsculas."),
       campo("pr-accion", "Qué se ve (acción)", f.action),
       campo("pr-foco", "Punto focal", f.focal),

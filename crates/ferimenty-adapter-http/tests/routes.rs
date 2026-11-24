@@ -230,6 +230,7 @@ impl SceneEditService for Mock {
         Ok(DirectionCheck {
             direction,
             warnings: vec![],
+            image_prompt: None,
             author_prompt: "p".into(),
         })
     }

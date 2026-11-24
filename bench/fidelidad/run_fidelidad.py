@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Medición de fidelidad escena-narración con el modelo real (docs/contratos/ESCENAS-FIDELIDAD.md §5).
+
+Reutiliza el arnés de la ronda 4 (`bench/twil/ronda4/run_ronda4.py`): levanta `ferimenty serve` con el
+perfil `dev-mac` detrás de un proxy de registro, crea un proyecto `two_stage` con memoria aprobada y las
+narraciones elegidas de `narraciones.json`, y corre la etapa `imagenes` completa (una sola carga pesada).
+Guarda por escena: spec, dirección, informe, intentos, tiempo del LLM, tokens y el PNG.
+
+Uso: run_fidelidad.py --bin RUTA/ferimenty --out DIR --ids N01,N04,N07
+NO compilar mientras corre (Qwen en memoria). Requiere Ollama en :11434 con qwen3:4b-instruct-2507-q4_K_M.
+Salida: DIR/resultados.jsonl, DIR/png/<id>.png, DIR/specs/<id>.json (para `cobertura.py --dir DIR/specs`).
+"""
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+R4 = os.path.join(HERE, "..", "twil", "ronda4", "run_ronda4.py")
+spec = importlib.util.spec_from_file_location("ronda4", R4)
+r4 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(r4)
+
+CONCEPTOS = {
+    "N01": "células de defensa listas para combatir",
+    "N02": "el virus entra en una célula",
+    "N03": "el interés compuesto hace crecer el dinero",
+    "N04": "el doctor corre contra el reloj",
+    "N05": "el sabio abre un libro antiguo",
+    "N06": "9 de cada 10 doctores revisan la alarma",
+    "N07": "enemigo gigante frente al doctor",
+    "N08": "la lupa descubre una nube en el reloj",
+    "N09": "tres pasos para reaccionar",
+    "N10": "cuida tus defensas y comparte",
+}
+r4.MEMORY_SETTING = {"place": "Interior del cuerpo humano", "era": "Actual",
+                     "backdrop": "Torrente sanguíneo rojizo con paredes de tejido"}
+r4.CAST = [
+    {"name": "Cuerpo", "symbol_id": "cuerpo", "anchor": "Célula turquesa, redonda y expresiva", "accessories": []},
+    {"name": "Defensa", "symbol_id": "defensa", "anchor": "Célula blanca de defensa", "accessories": []},
+    {"name": "Doctor", "symbol_id": "doctor", "anchor": "Bata naranja, espejo frontal y su lupa siempre a mano", "accessories": ["lupa"]},
+    {"name": "Sabio", "symbol_id": "sabio", "anchor": "Gafas y un libro antiguo bajo el brazo", "accessories": []},
+    {"name": "Enemigo", "symbol_id": "enemigo", "anchor": "Verde con espinas y mirada amenazante", "accessories": []},
+]
+r4.PERSONAJES = [{"nombre": c["symbol_id"], "descripcion": c["anchor"], "symbol_id": c["symbol_id"]} for c in r4.CAST]
+r4.TONES = ["suspenso"]
+
+
+def beats(ids):
+    data = json.load(open(os.path.join(HERE, "narraciones.json"), encoding="utf-8"))
+    por_id = {n["id"].split("-")[0]: n for n in data["narraciones"]}
+    out = []
+    for i, key in enumerate(ids, 1):
+        n = por_id[key]
+        palabras = len(n["texto"].split())
+        out.append((key, "fidelidad", r4.beat(i, n["tipo"], n["fase"], n["emocion"], CONCEPTOS.get(key, n["id"]),
+                                               n["texto"], n["reparto"][:2], round(palabras / 2.7, 1))))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bin", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--ids", default="N01,N04,N07")
+    a = ap.parse_args()
+    assert r4.ollama_ps().strip().count("\n") == 0, "Ollama debe estar sin modelos cargados"
+    os.makedirs(os.path.join(a.out, "png"), exist_ok=True)
+    os.makedirs(os.path.join(a.out, "specs"), exist_ok=True)
+    r4.PROJECTS = {"F": {"preset": "simple-eficaz", "aspecto": "9:16", "palette": ["blanco", "teal", "granate"],
+                         "beats": beats(a.ids.split(","))}}
+    r4.start_proxy()
+    work = tempfile.mkdtemp(prefix="fid-")
+    rows, total = r4.run_one(a.bin, "F", "two_stage", work, a.out)
+    with open(os.path.join(a.out, "resultados.jsonl"), "w") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        f.write(json.dumps({"total": total}, ensure_ascii=False) + "\n")
+    for (key, _, _), r in zip(r4.PROJECTS["F"]["beats"], rows):
+        if r.get("spec"):
+            json.dump(r["spec"], open(os.path.join(a.out, "specs", f"{key}.json"), "w"), ensure_ascii=False, indent=1)
+        png_src = os.path.join(a.out, "png", f"{r['prueba']}_two_stage.png")
+        if os.path.exists(png_src):
+            os.replace(png_src, os.path.join(a.out, "png", f"{key}.png"))
+        print(key, "intentos", r["intentos"], "llm_s", r["llm_s"], "tokens", r["eval_tokens"], "/", r["prompt_tokens"],
+              "origen", r["origen"], "estado", r["estado"])
+    json.dump(r4.CALLS, open(os.path.join(a.out, "llamadas_proxy.json"), "w"))
+    print(json.dumps(total))
+
+
+if __name__ == "__main__":
+    main()

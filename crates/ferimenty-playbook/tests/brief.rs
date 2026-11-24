@@ -281,7 +281,7 @@ fn a_good_direction_is_accepted_normalized_and_stamped_with_the_brief_hash() {
 fn direction_props_outside_the_catalog_or_over_the_limit_are_rejected() {
     let brief = brief_for(&full_project(), &[]);
     let mut v = good_direction();
-    v["props"] = json!(["libro"]);
+    v["props"] = json!(["pizarra"]);
     assert_eq!(codes(&brief, v), ["unknown_prop"]);
     let mut v = good_direction();
     v["props"] = json!(["campana", "lupa", "nube", "reloj"]);
@@ -401,6 +401,7 @@ fn spec_coherence_checks_cast_props_and_relative_size() {
         expression: "worried".into(),
         slot: slot.into(),
         scale,
+        outfit: None,
     };
     spec.cast = vec![
         member("enemigo", "front", "right", 1.0),
@@ -460,7 +461,7 @@ fn pruning_drops_only_decorative_props_and_canonicalizes_ids() {
     // Un error que no es de props sigue siendo un error.
     let mut v = good_direction();
     v["title"] = json!("");
-    v["props"] = json!(["libro"]);
+    v["props"] = json!(["pizarra"]);
     assert!(parse_direction_pruning_props(&v, &brief).is_err());
     // La vía estricta también devuelve ids canónicos.
     let mut v = good_direction();

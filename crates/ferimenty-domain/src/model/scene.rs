@@ -65,6 +65,9 @@ pub enum Template {
 pub struct Background {
     pub token: String,
     pub vignette: u8,
+    /// Fondo ambiental del catálogo (`interior-cuerpo`, `biblioteca`...), contrato v10.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -84,6 +87,10 @@ pub struct CastMember {
     pub expression: String,
     pub slot: String,
     pub scale: f32,
+    /// Atuendo del catálogo (`casco-militar`, `gorro-militar`...), contrato v10. Sin él el personaje
+    /// conserva su aspecto (el casco de `defensa`, las gafas de `sabio`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outfit: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

@@ -3,6 +3,7 @@
 
 pub mod brief;
 mod catalog;
+pub mod fidelity;
 mod style;
 
 pub use catalog::{AssetCatalog, CastDef, LayoutDef, MarkDef, PropDef, TemplateDef, TitleBox};

@@ -170,7 +170,7 @@ fn v6_direction_reads_and_round_trips_without_new_fields() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 9);
+    assert_eq!(CONTRACT_VERSION, 10);
 }
 
 #[test]

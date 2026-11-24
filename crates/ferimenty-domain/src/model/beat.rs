@@ -229,6 +229,79 @@ pub struct SceneDirection {
     /// Hash del `SceneBrief` con el que se escribió (detecta una dirección obsoleta).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_hash: Option<String>,
+    /// Acción visual (contrato v10): qué debe ver un espectador sin audio. Es el prompt de la imagen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual_action: Option<VisualAction>,
+}
+
+/// Quién escribió la acción visual. `User` impide que una regeneración la reescriba.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionSource {
+    #[default]
+    Model,
+    User,
+    Template,
+}
+
+/// Encuadre que sugiere la acción visual (orienta la cámara en rebanadas futuras).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum ShotSize {
+    General,
+    Medio,
+    Detalle,
+}
+
+/// Elemento del catálogo al que Rust resolvió un `must_show` (solo lectura para el usuario).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct ResolvedElement {
+    /// Texto original del `must_show`.
+    pub text: String,
+    /// `outfit`, `pose`, `prop`, `cast`; `None` si el catálogo no lo puede dibujar (`catalog_gap`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
+/// Acción visual de una escena: sujeto, verbo, metáfora y lo que el espectador debe ver.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct VisualAction {
+    /// Sustantivo de la narración o personaje del reparto (≤ 40 caracteres).
+    #[serde(default)]
+    pub subject: String,
+    /// Infinitivo que resume lo que ocurre (≤ 32 caracteres).
+    #[serde(default)]
+    pub verb: String,
+    /// Imagen concreta para un concepto abstracto (≤ 40 caracteres).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metaphor: Option<String>,
+    /// 1 a 4 elementos que se deben ver (≤ 24 caracteres cada uno).
+    #[serde(default)]
+    pub must_show: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shot: Option<ShotSize>,
+    /// Forma de la información (`accion`, `numero`, `mito`, `antes-despues`, `comparacion`, `convergen`,
+    /// `pasos`, `cita`, `capitulo`, `metafora`): se elige antes que la imagen y sugiere la plantilla.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<String>,
+    /// Lugar o ambiente («interior del cuerpo», «biblioteca») que se resuelve a un fondo (≤ 40).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// Momento clave que se congela en el fotograma (≤ 40).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moment: Option<String>,
+    #[serde(default)]
+    pub source: ActionSource,
+    /// A qué elemento del catálogo se resolvió cada `must_show`. Lo calcula Rust; se ignora al leer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resolved: Vec<ResolvedElement>,
+    /// Prompt de la imagen editado como una línea de texto («Sujeto: verbo. Como: ... Mostrar: a, b.»).
+    /// Solo entrada: Rust lo convierte en los campos de arriba y lo borra.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
 }
 
 impl SceneDirection {
@@ -249,6 +322,7 @@ impl SceneDirection {
             mood: None,
             user_note: None,
             brief_hash: None,
+            visual_action: None,
         }
     }
 }

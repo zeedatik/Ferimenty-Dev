@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "scene_id": "s07",
+ "beat_id": "b07",
+ "est_duration": 8.0,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "duo-dialogue",
+ "style_ref": "simple-eficaz",
+ "phase": "peligro",
+ "bg": {
+  "token": "carbon",
+  "vignette": 1
+ },
+ "title": {
+  "text": "ENEMIGO GIGANTE",
+  "accent_word": "GIGANTE"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "doctor",
+   "pose": "front",
+   "expression": "worried",
+   "slot": "left",
+   "scale": 0.8
+  },
+  {
+   "id": "enemigo",
+   "pose": "front",
+   "expression": "suspicious",
+   "slot": "right",
+   "scale": 0.9
+  }
+ ],
+ "props": [
+  {
+   "id": "campana",
+   "slot": "above-right"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.1",
+ "framing": null,
+ "camera": {
+  "move": "none",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4
+}
