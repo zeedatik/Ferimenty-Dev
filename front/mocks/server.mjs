@@ -364,6 +364,68 @@ function media(req, res, partes, query) {
   throw new HttpError(404, "NOT_FOUND", "tipo de medio desconocido");
 }
 
+// ---------------- voz: motor, atestación y réplica (contrato v14) ----------------
+const ATEST_TITULO = "Declaro, bajo mi responsabilidad, que:";
+const ATEST_ITEMS = [
+  "La voz de esta grabación es mía, o su titular, mayor de edad, me ha dado autorización expresa, específica y vigente para clonarla y usarla en mis videos en Ferimenty, y puedo demostrarlo si se me pide.",
+  "No es la voz de un menor, ni de una persona fallecida sin autorización de quien legalmente corresponda, ni de una figura pública ni de ninguna otra persona sin su permiso.",
+  "Usaré esta voz solo en mis propios videos. No la usaré para imitar a otra persona, hacerme pasar por ella, engañar, estafar ni difamar, y no quitaré el aviso de contenido generado por IA.",
+  "Entiendo que Ferimenty bloqueará la voz de inmediato si recibe una denuncia y podrá borrarla y retirar los videos asociados si la denuncia procede, que puedo presentar una contranotificación, que puedo borrarla cuando quiera, y que soy responsable ante el titular de la voz y ante terceros por el uso que haga de ella.",
+];
+const ATEST_TEXTO = [ATEST_TITULO, ...ATEST_ITEMS.map((t, i) => `${i + 1}. ${t}`)].join("\n");
+const ATEST_VERSION = "voz-atestacion-2026-11-r1";
+const ATEST_SHA = sha(ATEST_TEXTO);
+const TOTAL_MODELO = 1_309_000_000;
+let motor = { estado: "no_instalado", motor: "Qwen3-TTS (local, MLX)", modelo: "Qwen3-TTS-12Hz-0.6B-Base-8bit", bytes_hechos: 0, bytes_total: TOTAL_MODELO, clonacion: true };
+let temporizador = null;
+const vocesPropias = [];
+
+function vocesMock(req, res, m, s, q) {
+  if (s[2] === "atestacion") return ok(res, { version: ATEST_VERSION, sha256: ATEST_SHA, titulo: ATEST_TITULO, declaraciones: ATEST_ITEMS, texto: ATEST_TEXTO, minimo_seg: 3, maximo_seg: 60, recomendado_seg: 30, tamano_maximo_bytes: 25 * 1024 * 1024, maximo_voces_propias: 3 });
+  if (s[2] === "modelo") {
+    if (s[3] === "descargar" && m === "POST") {
+      if (motor.estado === "no_instalado" || motor.estado === "error") {
+        motor = { ...motor, estado: "instalando", fase: "Descargando los pesos del modelo", archivo: "model.safetensors" };
+        temporizador = setInterval(() => {
+          motor.bytes_hechos = Math.min(TOTAL_MODELO, motor.bytes_hechos + TOTAL_MODELO / 12);
+          if (motor.bytes_hechos >= TOTAL_MODELO) { clearInterval(temporizador); motor = { ...motor, estado: "listo", fase: "", archivo: "" }; }
+        }, 400 * SPEED);
+      }
+      return ok(res, motor, 202);
+    }
+    if (s[3] === "cancelar" && m === "POST") { clearInterval(temporizador); if (motor.estado === "instalando") motor = { ...motor, estado: "no_instalado", fase: "", archivo: "" }; return ok(res, { ok: true }); }
+    return ok(res, motor);
+  }
+  if (s[2] === "propias" && m === "POST") return clonarMock(req, res, q);
+  if (s[2] && s.length === 3 && m === "DELETE") {
+    const i = vocesPropias.findIndex((v) => v.id === decodeURIComponent(s[2]));
+    if (i < 0) throw new HttpError(404, "NOT_FOUND", "voz propia no encontrada");
+    vocesPropias.splice(i, 1);
+    return ok(res, { ok: true });
+  }
+  const base = json("voces.json");
+  const listo = motor.estado === "listo";
+  const voces = [...base.voces.map((v) => (v.requiere_modelo ? { ...v, requiere_modelo: !listo } : v)), ...vocesPropias.map((v) => ({ ...v, requiere_modelo: !listo }))];
+  return ok(res, { voces, clonacion: { disponible: listo, estado: listo ? "disponible" : "modelo_no_descargado" }, motor });
+}
+
+async function clonarMock(req, res, q) {
+  const trozos = []; let n = 0;
+  for await (const t of req) { n += t.length; if (n > 25 * 1024 * 1024) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "muestra demasiado grande"); trozos.push(t); }
+  const datos = Buffer.concat(trozos);
+  const err = (code, message) => { throw new HttpError(422, "SCHEMA_INVALID", message, { ok: false, errors: [{ code, path: "/muestra", message }], warnings: [] }); };
+  if (motor.estado !== "listo") err("voice_engine_not_ready", "el modelo de voz todavía no está descargado");
+  if (q.get("atestacion_sha256") !== ATEST_SHA || q.get("atestacion_version") !== ATEST_VERSION) err("attestation_outdated", "el texto de la atestación no es el vigente");
+  if ((q.get("declaraciones") || "") !== "1,2,3,4") err("consent_missing", "faltan declaraciones por marcar");
+  if (q.get("mayor_de_edad") !== "true") err("adult_required", "hay que confirmar que eres mayor de edad");
+  if (!datos.length) err("sample_empty", "la muestra está vacía");
+  if (!(datos.subarray(0, 4).toString() === "RIFF" || datos.subarray(0, 3).toString() === "ID3" || datos.subarray(0, 4).toString() === "OggS")) err("sample_format", "el archivo no es un audio admitido");
+  if (vocesPropias.length >= 3) err("voice_limit", "ya tienes 3 voces propias");
+  const id = "clon-" + sha(datos).slice(0, 12);
+  if (!vocesPropias.some((v) => v.id === id)) vocesPropias.push({ id, nombre: (q.get("nombre") || "Mi voz").slice(0, 60), idioma: "es", tipo: "sample", calidad: "alta" });
+  return ok(res, vocesPropias.find((v) => v.id === id), 201);
+}
+
 async function cuerpo(req) { const trozos = []; for await (const t of req) trozos.push(t); if (!trozos.length) return {}; try { return JSON.parse(Buffer.concat(trozos).toString("utf8")); } catch { throw new HttpError(400, "SCHEMA_INVALID", "JSON inválido"); } }
 
 async function api(req, res, url) {
@@ -374,10 +436,10 @@ async function api(req, res, url) {
   if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
   if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));
   if (s[1] === "voces" && s[3] === "preview" && m === "GET") {
-    if (!json("voces.json").voces.some((v) => v.id === decodeURIComponent(s[2]))) throw new HttpError(404, "NOT_FOUND", "voz no encontrada");
+    if (![...json("voces.json").voces, ...vocesPropias].some((v) => v.id === decodeURIComponent(s[2]))) throw new HttpError(404, "NOT_FOUND", "voz no encontrada");
     return enviarRango(req, res, wav(2), "audio/wav");
   }
-  if (s[1] === "voces") return ok(res, json("voces.json"));
+  if (s[1] === "voces") return vocesMock(req, res, m, s, q);
   if (s[1] === "trabajos" && m === "GET") { const j = trabajos.get(s[2]); if (!j) throw new HttpError(404, "NOT_FOUND", "trabajo no encontrado"); return ok(res, j); }
   if (s[1] !== "proyectos") throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
 

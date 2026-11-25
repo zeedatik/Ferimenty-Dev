@@ -17,9 +17,13 @@ export class ApiError extends Error {
 
 const enc = encodeURIComponent;
 
-async function req(method, path, { body, headers, query = "" } = {}) {
+async function req(method, path, { body, crudo, headers, query = "" } = {}) {
   const init = { method, headers: { Accept: "application/json", ...(headers || {}) } };
-  if (body !== undefined) {
+  if (crudo !== undefined) {
+    // Cuerpo binario (la muestra de voz): el servidor decide el tipo por el contenido.
+    init.headers["Content-Type"] = "application/octet-stream";
+    init.body = crudo;
+  } else if (body !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
@@ -52,6 +56,30 @@ export const restriccionesGuion = () => req("GET", "/api/restricciones-guion");
 export const voces = () => req("GET", "/api/voces");
 /** URL del WAV de muestra de una voz (se reproduce con <audio>; el servidor lo guarda en disco). */
 export const vozPreviewUrl = (id) => `/api/voces/${enc(id)}/preview`;
+/** Texto vigente de la atestación (con su huella) y límites de la subida (contrato v14). */
+export const vozAtestacion = () => req("GET", "/api/voces/atestacion");
+/** Estado del motor de voz: modelo descargado o no, progreso y bytes. */
+export const vozModelo = () => req("GET", "/api/voces/modelo");
+export const vozModeloDescargar = () => req("POST", "/api/voces/modelo/descargar");
+export const vozModeloCancelar = () => req("POST", "/api/voces/modelo/cancelar");
+/**
+ * Sube la muestra (cuerpo binario) con el consentimiento en la query. Devuelve la voz creada.
+ * `datos`: {nombre, atestacion_version, atestacion_sha256, declaraciones:[1..4], mayor_de_edad, texto_muestra?}.
+ */
+export const clonarVoz = (archivo, datos) => {
+  const q = new URLSearchParams({
+    nombre: datos.nombre,
+    atestacion_version: datos.atestacion_version,
+    atestacion_sha256: datos.atestacion_sha256,
+    declaraciones: datos.declaraciones.join(","),
+    mayor_de_edad: String(datos.mayor_de_edad),
+    idioma: "es",
+  });
+  if (datos.texto_muestra) q.set("texto_muestra", datos.texto_muestra);
+  return req("POST", "/api/voces/propias", { crudo: archivo, query: "?" + q.toString() });
+};
+/** «Olvidar esta voz»: borra la muestra y todo lo derivado. */
+export const olvidarVoz = (id) => req("DELETE", `/api/voces/${enc(id)}`);
 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");

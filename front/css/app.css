@@ -37,6 +37,9 @@ main { min-width: 0; }
 .voice-clone { margin-top: var(--space-3); }
 .voice-clone summary { cursor: pointer; font-weight: var(--weight-strong); }
 .voice-clone blockquote { margin: var(--space-3) 0; padding-left: var(--space-4); border-left: var(--fer-edge-width) solid var(--fer-edge); }
+.voice-own-list { list-style: none; margin: var(--space-2) 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.voice-own { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.voice-clone__form { display: grid; gap: var(--space-3); }
 .voice-clone blockquote ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 .site-header__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .wordmark { font-size: 1.5rem; font-weight: var(--weight-strong); letter-spacing: var(--tracking-heading); text-decoration: none; color: var(--color-ink); line-height: 1; padding-block: var(--space-2); }

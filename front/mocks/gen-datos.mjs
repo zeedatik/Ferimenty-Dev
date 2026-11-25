@@ -46,11 +46,13 @@ guardar("restricciones-guion.json", {
 });
 guardar("voces.json", {
   voces: [
-    { id: "default", nombre: "Predeterminada", idioma: "es", tipo: "builtin" },
-    { id: "Monica", nombre: "Mónica", idioma: "es-ES", tipo: "builtin" },
-    { id: "Paulina", nombre: "Paulina", idioma: "es-MX", tipo: "builtin" },
+    { id: "default", nombre: "Predeterminada", idioma: "es", tipo: "builtin", calidad: "baja" },
+    { id: "qwen-es-f", nombre: "Lucía", idioma: "es-MX", tipo: "builtin", genero: "f", calidad: "alta", requiere_modelo: true },
+    { id: "qwen-es-m", nombre: "Mateo", idioma: "es-MX", tipo: "builtin", genero: "m", calidad: "alta", requiere_modelo: true },
+    { id: "Monica", nombre: "Mónica", idioma: "es-ES", tipo: "builtin", calidad: "baja" },
+    { id: "Paulina", nombre: "Paulina", idioma: "es-MX", tipo: "builtin", calidad: "baja" },
   ],
-  clonacion: { disponible: false, estado: "proximamente" },
+  clonacion: { disponible: false, estado: "modelo_no_descargado" },
 });
 
 // ---- proyecto base ----
