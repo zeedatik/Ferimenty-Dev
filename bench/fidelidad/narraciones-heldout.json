@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "descripcion": "Conjunto held-out de 12 narraciones de retencion (contrato v13). Escrito y congelado ANTES de medir la linea base y de construir la biblioteca de simbolos: no se usa para ajustar prompts, glosario, umbrales ni validadores (el conjunto de ajuste es narraciones.json). Temas: historia, cocina, deporte, naturaleza, tecnologia, relaciones, viajes, ciencia, dinero, salud mental, dialogo y dato N de cada M. Cada `requerido` es algo que un espectador sin audio debe poder ver; `evidencia` lista las pruebas aceptables (clase:valor). Las evidencias `prop:ic-*` son simbolos de la biblioteca v13: con un binario v12 cuentan como no representables (techo del catalogo). La rubrica visual se puntua mirando el PNG.",
+  "memoria": {
+    "setting": {"place": "Un mundo cotidiano", "era": "Actual", "backdrop": "Escenario neutro y luminoso"},
+    "cast_nota": "mismos cinco simbolos de personaje que el conjunto de ajuste, con rasgos neutros: no hay lugar propio de ningun tema"
+  },
+  "clases_representables_hoy": ["cast", "pose", "expr", "prop", "mark", "template", "bg", "outfit"],
+  "rubrica_visual": {
+    "escala": "0 = ausente o contradice, 1 = parcial o ambiguo, 2 = claro sin audio",
+    "criterios": [
+      {"id": "S", "nombre": "Sujeto correcto", "pregunta": "¿Se ve quien hace la accion (personaje o cosa) y no otro?"},
+      {"id": "A", "nombre": "Accion correcta", "pregunta": "¿Se reconoce el verbo por pose, gesto, disposicion o plantilla, sin leer el titulo?"},
+      {"id": "O", "nombre": "Objeto o metafora reconocible", "pregunta": "¿Aparecen los objetos y la metafora que nombra la narracion, reconocibles sin etiqueta?"},
+      {"id": "L", "nombre": "Lugar", "pregunta": "¿El fondo ubica el lugar o clima narrado, o al menos no lo contradice?"},
+      {"id": "C", "nombre": "Coherencia con la anterior", "pregunta": "¿Mismo personaje y paleta que la escena anterior, con plano o composicion distintos?"}
+    ],
+    "aprobacion": "media >= 1,5 y S, A, O sin ceros en al menos 8 de las 12 escenas"
+  },
+  "narraciones": [
+    {"id": "H01-carabelas", "tema": "historia", "tipo": "duo", "fase": "gancho", "emocion": "tension", "reparto": ["sabio", "cuerpo"],
+     "texto": "En 1492 tres carabelas cruzaron el océano; el capitán miraba el mapa mientras la tripulación dudaba del rumbo.",
+     "concepto": "carabelas cruzan el océano con dudas",
+     "accion_esperada": {"sujeto": "capitán y tripulación", "verbo": "cruzar el mar dudando", "metafora": "-", "obligatorios": ["barco", "mapa", "mar", "duda"]},
+     "requerido": [
+       {"id": "barco", "tipo": "objeto", "evidencia": ["prop:ic-ship", "prop:ic-sailboat", "prop:ic-speedboat", "prop:ic-ferry"]},
+       {"id": "mapa", "tipo": "objeto", "evidencia": ["prop:ic-map", "prop:ic-world-map", "prop:ic-compass", "prop:ic-map-route"]},
+       {"id": "mar", "tipo": "ambiente", "evidencia": ["prop:ic-waves", "bg:mar"]},
+       {"id": "duda", "tipo": "expresion", "evidencia": ["expr:doubt", "expr:worried", "expr:scared", "prop:interrogacion", "prop:ic-mood-puzzled", "prop:ic-help", "prop:ic-question-mark"]}
+     ]},
+    {"id": "H02-cocina", "tema": "cocina", "tipo": "solo", "fase": "mecanismo", "emocion": "calm", "reparto": ["cuerpo"],
+     "texto": "Bate dos huevos, añade la harina y deja el pan en el horno veinte minutos, hasta que toda la casa huela a hogar.",
+     "concepto": "hornear pan con huevos y harina",
+     "accion_esperada": {"sujeto": "cocinero", "verbo": "hornear", "metafora": "casa que huele a hogar", "obligatorios": ["huevos", "pan", "horno", "tiempo (veinte minutos)"]},
+     "requerido": [
+       {"id": "huevos", "tipo": "objeto", "evidencia": ["prop:ic-egg", "prop:ic-egg-fried", "prop:ic-eggs"]},
+       {"id": "pan", "tipo": "objeto", "evidencia": ["prop:ic-bread", "prop:ic-baguette"]},
+       {"id": "horno", "tipo": "objeto", "evidencia": ["prop:ic-cooker", "prop:ic-microwave", "prop:ic-flame", "prop:ic-tools-kitchen"]},
+       {"id": "tiempo", "tipo": "objeto", "evidencia": ["prop:reloj", "prop:reloj-arena", "prop:ic-clock", "prop:ic-stopwatch", "prop:ic-alarm", "prop:ic-hourglass"]}
+     ]},
+    {"id": "H03-gol", "tema": "deporte", "tipo": "solo", "fase": "ejemplo", "emocion": "revelation", "reparto": ["cuerpo"],
+     "texto": "El delantero corre, patea el balón y marca el gol en el último minuto; el estadio entero se pone de pie.",
+     "concepto": "el delantero marca el gol",
+     "accion_esperada": {"sujeto": "delantero", "verbo": "correr y patear", "metafora": "-", "obligatorios": ["balón de fútbol", "movimiento de carrera", "estadio"]},
+     "requerido": [
+       {"id": "balon", "tipo": "objeto", "evidencia": ["prop:ic-ball-football", "prop:ic-soccer-field", "prop:ic-play-football"]},
+       {"id": "correr", "tipo": "accion", "evidencia": ["pose:corre", "pose:marcha", "pose:jump", "prop:ic-run", "prop:ic-play-football"]},
+       {"id": "estadio", "tipo": "ambiente", "evidencia": ["prop:ic-building-stadium", "prop:ic-soccer-field", "bg:estadio"]}
+     ]},
+    {"id": "H04-semilla", "tema": "naturaleza", "tipo": "prop", "fase": "concepto", "emocion": "revelation", "reparto": [],
+     "texto": "Una semilla cae en la tierra, la lluvia la despierta y en pocas semanas se convierte en un árbol que da sombra.",
+     "concepto": "de semilla a árbol con la lluvia",
+     "accion_esperada": {"sujeto": "semilla", "verbo": "crecer", "metafora": "semilla que se vuelve árbol", "obligatorios": ["semilla o brote", "lluvia", "árbol"]},
+     "requerido": [
+       {"id": "semilla", "tipo": "objeto", "evidencia": ["prop:ic-seedling", "prop:ic-plant", "prop:ic-leaf", "prop:ic-grain"]},
+       {"id": "lluvia", "tipo": "objeto", "evidencia": ["prop:ic-cloud-rain", "prop:ic-droplets", "prop:ic-droplet", "prop:nube"]},
+       {"id": "arbol", "tipo": "objeto", "evidencia": ["prop:ic-tree", "prop:ic-trees"]}
+     ]},
+    {"id": "H05-nube-clave", "tema": "tecnologia", "tipo": "alert", "fase": "peligro", "emocion": "tension", "reparto": ["sabio"],
+     "texto": "Tu teléfono guarda tus fotos en la nube, pero una contraseña débil deja la puerta abierta a cualquiera.",
+     "concepto": "contraseña débil expone tus fotos",
+     "accion_esperada": {"sujeto": "sabio", "verbo": "advertir", "metafora": "puerta abierta", "obligatorios": ["teléfono", "nube", "contraseña o candado", "puerta abierta"]},
+     "requerido": [
+       {"id": "telefono", "tipo": "objeto", "evidencia": ["prop:ic-device-mobile", "prop:ic-phone", "prop:ic-camera", "prop:ic-photo"]},
+       {"id": "nube", "tipo": "objeto", "evidencia": ["prop:nube", "prop:ic-cloud-upload", "prop:ic-cloud-computing", "prop:ic-cloud-download"]},
+       {"id": "contrasena", "tipo": "objeto", "evidencia": ["prop:ic-password", "prop:ic-lock", "prop:ic-lock-open", "prop:ic-key", "prop:ic-lock-access"]},
+       {"id": "puerta", "tipo": "metafora", "evidencia": ["prop:puerta", "prop:ic-door", "prop:ic-door-enter", "prop:ic-lock-open"]}
+     ]},
+    {"id": "H06-silencio", "tema": "emociones y relaciones", "tipo": "duo", "fase": "mecanismo", "emocion": "calm", "reparto": ["cuerpo", "defensa"],
+     "texto": "Después de la discusión, ella guardó silencio y él entendió que un abrazo vale más que tener la razón.",
+     "concepto": "un abrazo vale más que la razón",
+     "accion_esperada": {"sujeto": "pareja (dos personas)", "verbo": "reconciliarse", "metafora": "corazón", "obligatorios": ["dos personas", "silencio o tristeza", "corazón"]},
+     "requerido": [
+       {"id": "dos-personas", "tipo": "sujeto", "evidencia": ["cast:cuerpo", "cast:defensa", "cast:sabio", "cast:doctor"], "minimo": 2},
+       {"id": "silencio", "tipo": "expresion", "evidencia": ["expr:sad", "expr:calm", "prop:ic-mood-silence", "prop:ic-mood-sad", "prop:ic-mood-neutral"]},
+       {"id": "corazon", "tipo": "metafora", "evidencia": ["prop:corazon", "prop:ic-heart", "prop:ic-hearts", "prop:ic-heart-broken", "prop:ic-heart-handshake"]}
+     ]},
+    {"id": "H07-viaje", "tema": "viajes", "tipo": "solo", "fase": "ejemplo", "emocion": "revelation", "reparto": ["cuerpo"],
+     "texto": "Con una mochila y un boleto de tren llegas a una ciudad nueva, donde cada calle esconde una sorpresa.",
+     "concepto": "llegar en tren a una ciudad nueva",
+     "accion_esperada": {"sujeto": "viajero", "verbo": "llegar", "metafora": "-", "obligatorios": ["mochila", "tren", "boleto", "ciudad"]},
+     "requerido": [
+       {"id": "mochila", "tipo": "objeto", "evidencia": ["prop:ic-backpack", "prop:ic-luggage"]},
+       {"id": "tren", "tipo": "objeto", "evidencia": ["prop:ic-train", "prop:ic-bus"]},
+       {"id": "boleto", "tipo": "objeto", "evidencia": ["prop:ic-ticket"]},
+       {"id": "ciudad", "tipo": "ambiente", "evidencia": ["bg:ciudad", "prop:ic-buildings", "prop:ic-building-skyscraper", "prop:ic-building"]}
+     ]},
+    {"id": "H08-microscopio", "tema": "ciencia", "tipo": "prop", "fase": "concepto", "emocion": "revelation", "reparto": ["sabio"],
+     "texto": "La científica mira por el microscopio y descubre que una sola gota de agua está llena de vida.",
+     "concepto": "una gota de agua llena de vida bajo el microscopio",
+     "accion_esperada": {"sujeto": "científica", "verbo": "observar", "metafora": "-", "obligatorios": ["microscopio", "gota", "seres vivos"]},
+     "requerido": [
+       {"id": "microscopio", "tipo": "objeto", "evidencia": ["prop:ic-microscope", "prop:lupa", "prop:ic-search", "prop:ic-zoom"]},
+       {"id": "gota", "tipo": "objeto", "evidencia": ["prop:ic-droplet", "prop:ic-droplets"]},
+       {"id": "vida", "tipo": "objeto", "evidencia": ["prop:ic-bug", "prop:ic-dna", "prop:ic-virus", "prop:germen", "prop:ic-butterfly", "prop:ic-fish", "prop:ic-leaf"]}
+     ]},
+    {"id": "H09-alcancia", "tema": "dinero", "tipo": "stat", "fase": "ejemplo", "emocion": "revelation", "reparto": ["cuerpo"],
+     "texto": "Si ahorras mil pesos al mes en una alcancía, en un año tendrás doce mil y un colchón para las emergencias.",
+     "concepto": "ahorrar mil pesos al mes",
+     "accion_esperada": {"sujeto": "ahorrador", "verbo": "ahorrar", "metafora": "alcancía que se llena", "obligatorios": ["alcancía", "monedas", "calendario"]},
+     "requerido": [
+       {"id": "alcancia", "tipo": "objeto", "evidencia": ["prop:ic-pig-money", "prop:ic-moneybag", "prop:ic-wallet"]},
+       {"id": "monedas", "tipo": "objeto", "evidencia": ["prop:moneda", "prop:billete", "prop:ic-coin", "prop:ic-coins", "prop:ic-cash", "prop:ic-cash-banknote"]},
+       {"id": "calendario", "tipo": "objeto", "evidencia": ["prop:ic-calendar", "prop:ic-calendar-month", "prop:ic-calendar-event", "prop:reloj"]}
+     ]},
+    {"id": "H10-respirar", "tema": "salud mental", "tipo": "solo", "fase": "cierre", "emocion": "calm", "reparto": ["cuerpo"],
+     "texto": "Cuando la mente se llena de ruido, respira hondo, cierra los ojos y recuerda que descansar también es avanzar.",
+     "concepto": "respirar hondo y descansar la mente",
+     "accion_esperada": {"sujeto": "persona", "verbo": "respirar y descansar", "metafora": "mente con ruido", "obligatorios": ["mente o cerebro", "respiración", "ojos cerrados o descanso"]},
+     "requerido": [
+       {"id": "mente", "tipo": "objeto", "evidencia": ["prop:ic-brain", "prop:ic-thinking-high", "prop:burbuja"]},
+       {"id": "respirar", "tipo": "accion", "evidencia": ["prop:ic-lungs", "prop:ic-wind", "prop:ic-yoga", "prop:ic-stretching"]},
+       {"id": "descanso", "tipo": "expresion", "evidencia": ["expr:calm", "prop:ic-eye-closed", "prop:ic-bed", "prop:ic-moon", "prop:ic-moon-stars", "prop:ic-yoga", "prop:ic-om"]}
+     ]},
+    {"id": "H11-dialogo", "tema": "diálogo", "tipo": "quote", "fase": "mecanismo", "emocion": "neutral", "reparto": ["doctor", "sabio"],
+     "texto": "—¿Y si no funciona? —preguntó el doctor. —Entonces habremos aprendido algo —respondió el sabio.",
+     "concepto": "el doctor duda y el sabio responde",
+     "accion_esperada": {"sujeto": "doctor y sabio", "verbo": "dialogar", "metafora": "-", "obligatorios": ["doctor", "sabio", "pregunta", "idea o aprendizaje"]},
+     "requerido": [
+       {"id": "doctor", "tipo": "sujeto", "evidencia": ["cast:doctor"]},
+       {"id": "sabio", "tipo": "sujeto", "evidencia": ["cast:sabio"]},
+       {"id": "pregunta", "tipo": "objeto", "evidencia": ["prop:interrogacion", "prop:ic-question-mark", "prop:ic-help", "mark:question", "expr:doubt", "expr:worried"]},
+       {"id": "aprendizaje", "tipo": "objeto", "evidencia": ["prop:bombilla", "prop:ic-bulb", "prop:libro", "prop:ic-book", "prop:burbuja"]}
+     ]},
+    {"id": "H12-sueno", "tema": "dato N de cada M", "tipo": "stat", "fase": "peligro", "emocion": "tension", "reparto": ["cuerpo"],
+     "texto": "7 de cada 10 personas duermen menos de lo que necesitan, y el cansancio acumulado les roba la memoria.",
+     "concepto": "7 de cada 10 duermen poco",
+     "accion_esperada": {"sujeto": "personas", "verbo": "dormir poco", "metafora": "7 de 10 figuras resaltadas", "obligatorios": ["cifra 7 de 10", "cama o luna", "cerebro o memoria"]},
+     "requerido": [
+       {"id": "cifra", "tipo": "dato", "evidencia": ["action:dato-n-de-m"]},
+       {"id": "dormir", "tipo": "objeto", "evidencia": ["prop:ic-bed", "prop:ic-moon", "prop:ic-moon-stars", "prop:ic-alarm", "prop:ic-eye-closed"]},
+       {"id": "memoria", "tipo": "objeto", "evidencia": ["prop:ic-brain", "prop:ic-memory", "prop:ic-history"]}
+     ]}
+  ]
+}

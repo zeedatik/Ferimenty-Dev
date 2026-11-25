@@ -48,14 +48,26 @@ r4.PERSONAJES = [{"nombre": c["symbol_id"], "descripcion": c["anchor"], "symbol_
 r4.TONES = ["suspenso"]
 
 
+SET = os.environ.get("FIDELIDAD_SET", "ajuste")  # ajuste | heldout (contrato v13)
+NARR = os.path.join(HERE, "narraciones-heldout.json" if SET == "heldout" else "narraciones.json")
+
+
 def beats(ids):
-    data = json.load(open(os.path.join(HERE, "narraciones.json"), encoding="utf-8"))
+    data = json.load(open(NARR, encoding="utf-8"))
+    if SET == "heldout":
+        r4.MEMORY_SETTING = data["memoria"]["setting"]
+        neutros = {"cuerpo": "Persona sencilla de piel turquesa, expresiva", "defensa": "Persona de blanco, amable y atenta",
+                   "doctor": "Bata naranja y una lupa a mano", "sabio": "Gafas, pelo blanco y aire de maestro",
+                   "enemigo": "Figura verde con espinas, amenazante"}
+        for c in r4.CAST:
+            c["anchor"] = neutros[c["symbol_id"]]
+        r4.PERSONAJES = [{"nombre": c["symbol_id"], "descripcion": c["anchor"], "symbol_id": c["symbol_id"]} for c in r4.CAST]
     por_id = {n["id"].split("-")[0]: n for n in data["narraciones"]}
     out = []
     for i, key in enumerate(ids, 1):
         n = por_id[key]
         palabras = len(n["texto"].split())
-        out.append((key, "fidelidad", r4.beat(i, n["tipo"], n["fase"], n["emocion"], CONCEPTOS.get(key, n["id"]),
+        out.append((key, "fidelidad", r4.beat(i, n["tipo"], n["fase"], n["emocion"], n.get("concepto") or CONCEPTOS.get(key, n["id"]),
                                                n["texto"], n["reparto"][:3], round(palabras / 2.7, 1))))
     return out
 
@@ -64,8 +76,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--ids", default="N01,N04,N07")
+    ap.add_argument("--ids", default=None)
     a = ap.parse_args()
+    if a.ids is None:
+        a.ids = ",".join(f"H{i:02d}" for i in range(1, 13)) if SET == "heldout" else "N01,N04,N07"
     assert r4.ollama_ps().strip().count("\n") == 0, "Ollama debe estar sin modelos cargados"
     os.makedirs(os.path.join(a.out, "png"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "specs"), exist_ok=True)
