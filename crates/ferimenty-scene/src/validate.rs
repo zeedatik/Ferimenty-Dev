@@ -49,7 +49,7 @@ fn schema_issues(spec: &Value, errors: &mut Vec<ValidationIssue>) {
         let (code, hint) = match (e.kind(), path.as_str()) {
             (K::MaxItems { .. }, "/cast") => (
                 "too_many_cast",
-                "maximo 2 personajes (1 grande + 1 pequeno)",
+                "maximo 3 personajes (el heroe y hasta dos secundarios)",
             ),
             (K::MaxItems { .. }, "/props") => ("too_many_props", "maximo 3 props"),
             (K::MaxItems { .. }, "/marks") => ("too_many_marks", "maximo 4 marcas"),
@@ -249,6 +249,18 @@ fn asset_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<Validatio
                 &c.expression,
                 cat.expressions.iter().collect(),
                 "neutral",
+            );
+        }
+        if let Some(body) = &c.body
+            && !cat.bodies.contains_key(body)
+        {
+            bad(
+                errors,
+                format!("/cast/{i}/body"),
+                "cuerpo",
+                body,
+                cat.bodies.keys().collect(),
+                "",
             );
         }
         if let Some(outfit) = &c.outfit
@@ -501,11 +513,24 @@ fn semantic(
     fragment_issues(spec, st, cat, errors);
 
     // zona segura
-    for it in layout::place(spec, lay, wf, hf, vert) {
+    for it in crate::composition::place_all(spec, tpl, st, cat, wf, hf, vert) {
         if let Some(px) = layout::overflow_px(&it, wf, hf, vert, st) {
             report.errors.push(safe_issue(spec, &it, px));
         }
     }
+    // composición (contrato v12): tamaño del héroe, vacío por cuadrante; solo avisos
+    if !text.is_empty() && (spec.hero != "title" || crate::composition::is_info(spec.template)) {
+        let (m, warnings) = crate::composition::check(spec, None, st, cat, wf, hf);
+        report.warnings.extend(warnings);
+        report.metrics["composition"] = json!({
+            "shot": spec.composition.as_ref().map(|c| c.shot),
+            "hero_h_pct": (m.hero_h_pct * 1000.0).round() / 10.0,
+            "hero_w_pct": (m.hero_w_pct * 1000.0).round() / 10.0,
+            "hero_area_pct": (m.hero_area_pct * 1000.0).round() / 10.0,
+            "max_empty_pct": (m.max_empty_pct * 1000.0).round() / 10.0,
+        });
+    }
+    info_issues(spec, cat, &mut report.errors);
     if spec.camera.movement != ferimenty_domain::CameraMove::None {
         let m = layout::focus_margin(layout::max_zoom(spec.camera.movement, spec.camera.amount));
         if let Some(f) = &spec.framing
@@ -527,6 +552,69 @@ fn semantic(
     }
     report.metrics["cast"] = json!(spec.cast.len());
     report.metrics["props"] = json!(spec.props.len());
+}
+
+/// Paneles y figuras de las plantillas de información (contrato v12).
+fn info_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<ValidationIssue>) {
+    use ferimenty_domain::Template as T;
+    let known = |id: &str| cat.cast.contains_key(id) || cat.props.contains_key(id);
+    match spec.template {
+        T::FlowSteps if !(2..=4).contains(&spec.panels.len()) => errors.push(issue(
+            "missing_panels",
+            "/panels",
+            "flow-steps necesita de 2 a 4 pasos en `panels`",
+            "panels: [{\"label\": \"DETECTAS\"}, ...]",
+            None,
+        )),
+        T::CompareSplit if spec.panels.len() != 2 => errors.push(issue(
+            "missing_panels",
+            "/panels",
+            "compare-split necesita exactamente 2 paneles",
+            "panels: [{\"label\": \"ANTES\"}, {\"label\": \"DESPUES\"}]",
+            None,
+        )),
+        T::DataFigures => match &spec.figures {
+            None => errors.push(issue(
+                "missing_figures",
+                "/figures",
+                "data-figures necesita `figures`",
+                "figures: {\"total\": 10, \"highlighted\": 9, \"icon\": \"doctor\"}",
+                None,
+            )),
+            Some(f) => {
+                if f.highlighted > f.total {
+                    errors.push(issue(
+                        "bad_figures",
+                        "/figures/highlighted",
+                        "highlighted no puede superar a total",
+                        "highlighted <= total",
+                        Some(json!({"path": "/figures/highlighted", "value": f.total})),
+                    ));
+                }
+                if !known(&f.icon) {
+                    errors.push(issue(
+                        "unknown_asset",
+                        "/figures/icon",
+                        format!("icono `{}` no existe", f.icon),
+                        "id de personaje o de prop del catalogo",
+                        Some(json!({"path": "/figures/icon", "value": "cuerpo"})),
+                    ));
+                }
+            }
+        },
+        _ => {}
+    }
+    for (i, p) in spec.panels.iter().enumerate() {
+        if let Some(icon) = p.icon.as_deref().filter(|ic| !known(ic)) {
+            errors.push(issue(
+                "unknown_asset",
+                &format!("/panels/{i}/icon"),
+                format!("icono `{icon}` no existe"),
+                "id de personaje o de prop del catalogo, o null",
+                Some(json!({"path": format!("/panels/{i}/icon"), "value": null})),
+            ));
+        }
+    }
 }
 
 fn safe_issue(spec: &SceneSpec, it: &Item, px: f32) -> ValidationIssue {

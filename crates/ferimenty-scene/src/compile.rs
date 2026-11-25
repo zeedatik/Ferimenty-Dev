@@ -1,6 +1,7 @@
 //! `compile_to_html`: spec -> HTML estático determinista (<= 150 líneas). Sin red ni animaciones;
 //! el único script es una constante que expone métricas del DOM (`window.__scene`).
 
+use crate::composition;
 use crate::layout::{self, Item};
 use crate::svg::sanitize_svg;
 use ferimenty_domain::SceneSpec;
@@ -98,10 +99,20 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
                 d.face_dx * dir * s,
             )
         });
+    let body = c
+        .body
+        .as_deref()
+        .filter(|b| cx.cat.symbol(&format!("bd-{b}")).is_some());
+    // la sombra va en los pies si hay cuerpo entero, bajo la cabeza si es un busto
+    let shadow_dy = if body.is_some() && it.feet > 0.0 {
+        it.feet - 0.01 * s
+    } else {
+        0.42 * s
+    };
     let sh = cx.use_(
         "sh",
         it.cx - 0.45 * s * shadow,
-        it.cy + 0.42 * s - 0.45 * s,
+        it.cy + shadow_dy - 0.45 * s,
         0.9 * s * shadow,
         0.9 * s,
     );
@@ -117,8 +128,29 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
         n(sy)
     );
     let h = -s / 2.0;
+    if let Some(b) = body {
+        let _ = write!(
+            out,
+            "<use href=\"{}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>",
+            cx.href(&format!("bd-{b}")),
+            n(h),
+            n(h),
+            n(s),
+            n(1.8 * s)
+        );
+    }
     if !arms.is_empty() {
-        out.push_str(&cx.use_(&arms, h, h, s, s));
+        if body.is_some() {
+            // con cuerpo, los brazos cuelgan de los hombros
+            let _ = write!(
+                out,
+                "<g transform=\"translate(0 {}) scale(0.8 1)\">{}</g>",
+                n(0.4 * s),
+                cx.use_(&arms, h, h, s, s)
+            );
+        } else {
+            out.push_str(&cx.use_(&arms, h, h, s, s));
+        }
     }
     out.push_str(&cx.use_(&format!("c-{}", c.id), h, h, s, s));
     out.push_str(&cx.use_(&format!("f-{}", c.expression), h + face_dx, h, s, s));
@@ -196,6 +228,208 @@ fn fragment_svg(
     );
 }
 
+/// Dibuja un icono de plantilla de información: un personaje (busto con cara) o un prop.
+fn icon_svg(cx: &mut Ctx, id: &str, x: f32, y: f32, size: f32, out: &mut String) {
+    let h = -size / 2.0;
+    if cx.cat.cast.contains_key(id) {
+        let _ = write!(
+            out,
+            "<g class=\"k-{}\" transform=\"translate({} {})\">",
+            ident(id),
+            n(x),
+            n(y)
+        );
+        out.push_str(&cx.use_(&format!("c-{id}"), h, h, size, size));
+        out.push_str(&cx.use_("f-neutral", h, h, size, size));
+        let ov = format!("c-{id}-o");
+        if cx.cat.symbol(&ov).is_some() {
+            out.push_str(&cx.use_(&ov, h, h, size, size));
+        }
+        out.push_str("</g>\n");
+    } else if cx.cat.symbol(&format!("p-{id}")).is_some() {
+        let u = cx.use_(&format!("p-{id}"), x - size / 2.0, y - size / 2.0, size, size);
+        let _ = writeln!(out, "{u}");
+    }
+}
+
+/// Plantillas de información (`flow-steps`, `data-figures`, `compare-split`): tarjetas, figuras y
+/// rótulos de texto dibujados por código.
+fn info_art(
+    cx: &mut Ctx,
+    spec: &SceneSpec,
+    st: &StyleTokens,
+    art: &mut String,
+    labels: &mut String,
+    (w, h, vert): (f32, f32, bool),
+) {
+    let g = crate::info::geometry(spec, st, w, h, vert);
+    let sid = cx.sid.clone();
+    if let Some(fr) = g.rects.last() {
+        let _ = writeln!(
+            art,
+            "<rect x=\"0\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"var(--ink)\" opacity=\".16\"/><rect x=\"0\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"var(--ac)\" opacity=\".7\"/>",
+            n(fr[1]),
+            n(w),
+            n(fr[3] - fr[1]),
+            n(fr[1]),
+            n(w),
+            n(0.005 * h)
+        );
+        if spec.template == ferimenty_domain::Template::FlowSteps && !g.rows.is_empty() {
+            // pista de progreso: un tramo por paso
+            let k = g.rows.len() as f32;
+            let (x0, gap) = (0.08 * w, 0.015 * w);
+            let seg = (0.84 * w - gap * (k - 1.0)) / k;
+            for i in 0..g.rows.len() {
+                let _ = writeln!(
+                    art,
+                    "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"{}\" fill=\"var(--ac)\"/>",
+                    n(x0 + i as f32 * (seg + gap)),
+                    n(fr[1] + 0.07 * h),
+                    n(seg),
+                    n(0.016 * h),
+                    n(0.008 * h)
+                );
+            }
+        }
+    }
+    match spec.template {
+        ferimenty_domain::Template::FlowSteps => {
+            let last = g.rows.len().saturating_sub(1);
+            for (i, r) in g.rows.iter().enumerate() {
+                let rh = r.rect[3] - r.rect[1];
+                let _ = writeln!(
+                    art,
+                    "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"{}\" fill=\"var(--fg)\" opacity=\"{}\"/>",
+                    n(r.rect[0]),
+                    n(r.rect[1]),
+                    n(r.rect[2] - r.rect[0]),
+                    n(rh),
+                    n(rh * 0.18),
+                    if i == last { ".18" } else { ".10" }
+                );
+                let _ = writeln!(
+                    art,
+                    "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"var(--ac)\" stroke=\"var(--ink)\" stroke-width=\"5\"/>",
+                    n(r.disc[0]),
+                    n(r.disc[1]),
+                    n(r.disc[2])
+                );
+                if let Some(id) = r.icon_id.as_deref() {
+                    icon_svg(cx, id, r.icon[0], r.icon[1], r.icon[2], art);
+                }
+                if i < last {
+                    let (x, y) = (r.disc[0], r.rect[3]);
+                    let _ = writeln!(
+                        art,
+                        "<polygon points=\"{} {} {} {} {} {}\" fill=\"var(--ac)\"/>",
+                        n(x - 0.02 * h),
+                        n(y + 0.002 * h),
+                        n(x + 0.02 * h),
+                        n(y + 0.002 * h),
+                        n(x),
+                        n(y + 0.022 * h)
+                    );
+                }
+                let _ = writeln!(
+                    labels,
+                    "<div class=\"nm\" style=\"left:{}px;top:{}px;font-size:{}px\">{}</div>",
+                    n(r.disc[0]),
+                    n(r.disc[1]),
+                    n(r.disc[2] * 1.25),
+                    i + 1
+                );
+                let _ = writeln!(
+                    labels,
+                    "<div class=\"pl\" data-m=\"label\" id=\"{sid}-pl{i}\" style=\"left:{}px;top:{}px;width:{}px;font-size:{}px\">{}</div>",
+                    n(r.text[0]),
+                    n(r.text[1]),
+                    n(r.text[2]),
+                    n(g.font_px * 1.05),
+                    esc(&r.label)
+                );
+            }
+        }
+        ferimenty_domain::Template::DataFigures => {
+            let fg = spec.figures.clone();
+            if let (Some(hd), Some(f)) = (g.head, fg.as_ref()) {
+                let _ = writeln!(
+                    labels,
+                    "<div class=\"hd\" data-m=\"label\" id=\"{sid}-hd\" style=\"top:{}px;font-size:{}px\"><em>{}</em> DE CADA {}</div>",
+                    n(hd[1]),
+                    n(hd[2]),
+                    f.highlighted,
+                    f.total
+                );
+            }
+            let icon = fg.as_ref().map_or("cuerpo", |f| f.icon.as_str()).to_string();
+            for c in &g.cells {
+                if c.on {
+                    let _ = writeln!(
+                        art,
+                        "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"none\" stroke=\"var(--ac)\" stroke-width=\"6\"/>",
+                        n(c.cx),
+                        n(c.cy),
+                        n(c.size * 0.5)
+                    );
+                    icon_svg(cx, &icon, c.cx, c.cy, c.size * 0.9, art);
+                } else {
+                    let _ = write!(art, "<g opacity=\".3\" style=\"filter:grayscale(1)\">");
+                    icon_svg(cx, &icon, c.cx, c.cy, c.size * 0.8, art);
+                    let _ = writeln!(art, "</g>");
+                }
+            }
+        }
+        ferimenty_domain::Template::CompareSplit => {
+            for (i, r) in g.rows.iter().enumerate() {
+                let rh = r.rect[3] - r.rect[1];
+                let _ = writeln!(
+                    art,
+                    "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"{}\" fill=\"{}\" opacity=\"{}\"/>",
+                    n(r.rect[0]),
+                    n(r.rect[1]),
+                    n(r.rect[2] - r.rect[0]),
+                    n(rh),
+                    n(0.03 * rh),
+                    if i == 0 { "var(--ac)" } else { "var(--fg)" },
+                    if i == 0 { ".16" } else { ".10" }
+                );
+                if let Some(id) = r.icon_id.as_deref() {
+                    let s = 0.13 * w;
+                    icon_svg(cx, id, r.text[0] + r.text[2] / 2.0, r.text[1] - rh * 0.28, s, art);
+                }
+                let _ = writeln!(
+                    labels,
+                    "<div class=\"pl\" data-m=\"label\" id=\"{sid}-pl{i}\" style=\"left:{}px;top:{}px;width:{}px;font-size:{}px;text-align:{}\">{}</div>",
+                    n(r.text[0]),
+                    n(r.text[1] + if r.icon_id.is_some() { rh * 0.12 } else { 0.0 }),
+                    n(r.text[2]),
+                    n(g.font_px * 1.5),
+                    if vert { "left" } else { "center" },
+                    esc(&r.label)
+                );
+            }
+            if let Some(v) = g.vs {
+                let _ = writeln!(
+                    art,
+                    "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"var(--ac)\" stroke=\"var(--ink)\" stroke-width=\"5\"/>",
+                    n(v[0]),
+                    n(v[1]),
+                    n(v[2])
+                );
+                let _ = writeln!(
+                    labels,
+                    "<div class=\"nm\" style=\"left:{}px;top:{}px;font-size:{}px\">VS</div>",
+                    n(v[0]),
+                    n(v[1]),
+                    n(v[2] * 0.95)
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
 fn burst(cx: f32, cy: f32, r: f32) -> String {
     let mut d = String::new();
     for i in 0..12 {
@@ -267,15 +501,28 @@ pub fn compile_to_html_at(
     });
 
     // --- arte
+    let placed = composition::place_all(spec, tpl, style, assets, w, h, vert);
+    let composed = spec.composition.is_some() && composition::is_composable(spec.template);
     let items = {
-        let mut v = layout::place(spec, lay, w, h, vert);
-        v.sort_by(|a, b| b.size.total_cmp(&a.size));
+        let mut v = placed.clone();
+        if composed {
+            // el héroe (más grande) delante; los props encima de todo
+            v.sort_by(|a, b| {
+                a.is_cast
+                    .cmp(&b.is_cast)
+                    .reverse()
+                    .then(a.size.total_cmp(&b.size))
+            });
+        } else {
+            v.sort_by(|a, b| b.size.total_cmp(&a.size));
+        }
         v
     };
     let hero_item = {
         let pick = |cast: bool, i: usize| {
-            layout::place(spec, lay, w, h, vert)
-                .into_iter()
+            placed
+                .iter()
+                .copied()
                 .find(|t| t.is_cast == cast && t.idx == i)
         };
         match spec.hero.split_once('.') {
@@ -287,11 +534,36 @@ pub fn compile_to_html_at(
         .or_else(|| pick(false, 0))
     };
     let mut art = String::new();
+    let mut labels = String::new();
+    let is_info = composition::is_info(spec.template);
     // Fondo ambiental (contrato v10): ocupa todo el lienzo, por debajo de todo lo demás.
     if let Some(scene) = spec.bg.scene.as_deref()
         && assets.symbol(&format!("bg-{scene}")).is_some()
     {
         let _ = writeln!(art, "{}", cx.use_(&format!("bg-{scene}"), 0.0, 0.0, w, h));
+    }
+    // Suelo (contrato v12): banda bajo los pies que usa el espacio inferior.
+    if composed
+        && spec.composition.as_ref().is_some_and(|c| c.floor)
+        && let Some(fy) = placed
+            .iter()
+            .filter(|i| i.is_cast && i.feet > 0.0)
+            .map(|i| i.cy + i.feet - 0.03 * i.size)
+            .reduce(f32::max)
+    {
+        let _ = writeln!(
+            art,
+            "<rect x=\"0\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"var(--ink)\" opacity=\".18\"/><rect x=\"0\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"var(--fg)\" opacity=\".22\"/>",
+            n(fy),
+            n(w),
+            n((h - fy).max(0.0)),
+            n(fy),
+            n(w),
+            n(0.004 * h)
+        );
+    }
+    if is_info {
+        info_art(&mut cx, spec, style, &mut art, &mut labels, (w, h, vert));
     }
     if tpl.has_deco("burst")
         && let Some(c) = hero_item
@@ -312,7 +584,6 @@ pub fn compile_to_html_at(
     if spec.template == ferimenty_domain::Template::SceneVector {
         fragment_svg(&mut cx, spec, lay.fragment, w, h, base, &mut art);
     }
-    let mut labels = String::new();
     for it in &items {
         if it.is_cast {
             cast_svg(&mut cx, spec, it, &mut art);
@@ -458,10 +729,21 @@ pub fn compile_to_html_at(
         n(ui_px),
         n((0.22 * h).round())
     );
+    let _ = writeln!(
+        css,
+        ".pl{{position:absolute;font-weight:700;text-transform:uppercase;line-height:1.02;transform:translateY(-50%);color:var(--fg)}}.nm{{position:absolute;font-weight:700;line-height:1;color:var(--ink);transform:translate(-50%,-50%)}}.hd{{position:absolute;left:0;width:{wu}px;text-align:center;font-weight:700;text-transform:uppercase;line-height:1;transform:translateY(-50%);color:var(--fg)}}.hd em{{font-style:normal;color:var(--ac)}}"
+    );
+    let extra_icons: Vec<&str> = spec
+        .figures
+        .iter()
+        .map(|f| f.icon.as_str())
+        .chain(spec.panels.iter().filter_map(|p| p.icon.as_deref()))
+        .collect();
     for id in spec
         .cast
         .iter()
         .map(|c| c.id.as_str())
+        .chain(extra_icons)
         .collect::<BTreeSet<_>>()
     {
         if let Some(c) = assets.cast.get(id) {

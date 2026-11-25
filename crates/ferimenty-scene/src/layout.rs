@@ -92,11 +92,32 @@ pub struct Item {
     pub cx: f32,
     pub cy: f32,
     pub size: f32,
+    /// Extensión (px) por encima, por debajo y a cada lado del centro que cuenta para la zona segura.
+    pub up: f32,
+    pub down: f32,
+    pub hw: f32,
+    /// Distancia (px) de los pies bajo el centro; 0 si es un busto o un prop.
+    pub feet: f32,
 }
 
 impl Item {
+    pub fn new(is_cast: bool, idx: usize, cx: f32, cy: f32, size: f32) -> Self {
+        let half = size * if is_cast { 0.49 } else { 0.5 };
+        Self {
+            is_cast,
+            idx,
+            cx,
+            cy,
+            size,
+            up: half,
+            down: half,
+            hw: half,
+            feet: 0.0,
+        }
+    }
+
     pub fn half(&self) -> f32 {
-        self.size * if self.is_cast { 0.49 } else { 0.5 }
+        self.up.max(self.down)
     }
 }
 
@@ -106,24 +127,12 @@ pub fn place(spec: &SceneSpec, lay: &LayoutDef, w: f32, h: f32, vert: bool) -> V
     let mut v = Vec::new();
     for (i, c) in spec.cast.iter().enumerate() {
         if let Some(g) = lay.cast.get(&c.slot) {
-            v.push(Item {
-                is_cast: true,
-                idx: i,
-                cx: g[0] * w,
-                cy: g[1] * h,
-                size: g[2] * base * c.scale,
-            });
+            v.push(Item::new(true, i, g[0] * w, g[1] * h, g[2] * base * c.scale));
         }
     }
     for (i, p) in spec.props.iter().enumerate() {
         if let Some(g) = lay.props.get(&p.slot) {
-            v.push(Item {
-                is_cast: false,
-                idx: i,
-                cx: g[0] * w,
-                cy: g[1] * h,
-                size: g[2] * base,
-            });
+            v.push(Item::new(false, i, g[0] * w, g[1] * h, g[2] * base));
         }
     }
     v
@@ -134,12 +143,11 @@ pub fn overflow_px(it: &Item, w: f32, h: f32, vert: bool, st: &StyleTokens) -> O
     let s = &st.safe;
     let (l, r) = (s.x * w, (1.0 - s.x) * w);
     let (t, b) = (s.top * h, (if vert { s.bottom_v } else { s.bottom_h }) * h);
-    let e = it.half();
     let worst = [
-        l - (it.cx - e),
-        (it.cx + e) - r,
-        t - (it.cy - e),
-        (it.cy + e) - b,
+        l - (it.cx - it.hw),
+        (it.cx + it.hw) - r,
+        t - (it.cy - it.up),
+        (it.cy + it.down) - b,
     ]
     .into_iter()
     .fold(0.0_f32, f32::max);
