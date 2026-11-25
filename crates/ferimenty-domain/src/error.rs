@@ -44,6 +44,25 @@ pub enum FerimentyError {
 }
 
 impl FerimentyError {
+    /// Rechazo de validación con un solo hallazgo (`SCHEMA_INVALID`, HTTP 422).
+    pub fn invalid(code: &str, path: &str, message: impl Into<String>, hint: &str) -> Self {
+        Self::from_issues(vec![crate::ValidationIssue {
+            code: code.into(),
+            path: path.into(),
+            message: message.into(),
+            hint: Some(hint.into()),
+            fix: None,
+        }])
+    }
+
+    pub fn from_issues(issues: Vec<crate::ValidationIssue>) -> Self {
+        Self::Validation(crate::ValidationReport {
+            ok: false,
+            errors: issues,
+            ..Default::default()
+        })
+    }
+
     /// Código estable para HTTP (`problem+json`) y MCP.
     pub fn code(&self) -> &'static str {
         match self {

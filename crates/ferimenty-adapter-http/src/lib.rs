@@ -11,7 +11,7 @@ use axum::{
     http::{HeaderName, HeaderValue, Method, header},
     middleware::{self, Next},
     response::Response,
-    routing::{get, patch, post, put},
+    routing::{delete, get, patch, post, put},
 };
 use ferimenty_ports::{
     ArtifactStore, CatalogService, EventQuery, PipelineService, ProjectService, SceneEditService,
@@ -40,7 +40,19 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))
         .route("/voces", get(api::voices))
+        .route("/voces/atestacion", get(api::voice_attestation))
+        .route("/voces/modelo", get(api::voice_engine))
+        .route("/voces/modelo/descargar", post(api::voice_engine_install))
+        .route("/voces/modelo/cancelar", post(api::voice_engine_cancel))
+        .route(
+            "/voces/propias",
+            // La subida de una muestra lleva su propio tope; el resto de la API sigue en 128 KiB.
+            post(api::clone_voice).layer(DefaultBodyLimit::max(
+                ferimenty_domain::SAMPLE_MAX_UPLOAD_BYTES as usize,
+            )),
+        )
         .route("/voces/{id}/preview", get(api::voice_preview))
+        .route("/voces/{id}", delete(api::forget_voice))
         .route(
             "/proyectos",
             get(api::list_projects).post(api::create_project),

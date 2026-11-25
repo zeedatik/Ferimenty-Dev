@@ -18,6 +18,7 @@ mod script_prompts;
 mod segmenter;
 mod stages;
 mod status;
+mod voice_svc;
 
 pub mod scenario;
 

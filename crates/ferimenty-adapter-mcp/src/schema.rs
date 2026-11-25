@@ -633,6 +633,27 @@ fn build() -> Catalog {
         &["include"],
         &[("include", choice(&["png", "mp4", "all"]))],
     );
+    add(
+        "get_voice_engine",
+        "Estado del motor de voz local: modelo descargado o no, progreso de la descarga y si puede replicar una voz. La réplica de una voz se sube solo desde la interfaz, con el consentimiento de la persona.",
+        Read,
+        false,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "forget_voice",
+        "Borra una voz propia (muestra y derivados) con confirmación explícita del usuario. No borra las voces incluidas.",
+        RepeatableWrite,
+        false,
+        false,
+        &["voice_id", "confirm"],
+        &[
+            ("voice_id", json!({"type":"string","pattern":"^clon-[0-9a-f]{12}$"})),
+            ("confirm", json!({"type":"boolean","const":true})),
+        ],
+    );
     catalog
 }
 
@@ -640,7 +661,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 30] = [
+    const EXPECTED: [&str; 32] = [
         "approve_script",
         "assemble_video",
         "cancel_job",
@@ -651,11 +672,13 @@ mod tests {
         "edit_scene_narration",
         "edit_scene_prompt",
         "export_project",
+        "forget_voice",
         "generate_voice",
         "get_job",
         "get_project_status",
         "get_scene_preview",
         "get_scene_prompt",
+        "get_voice_engine",
         "list_projects",
         "list_scene_templates",
         "list_scenes",
@@ -674,7 +697,7 @@ mod tests {
     ];
 
     #[test]
-    fn closed_list_of_30_tools() {
+    fn closed_list_of_32_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());

@@ -38,11 +38,96 @@ pub async fn restrictions(State(s): State<HttpState>) -> Json<Value> {
 
 pub async fn voices(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
     let disponible = s.catalog.voice_cloning_available();
+    let motor = s.catalog.voice_engine_status().await;
+    // `proximamente`: sin motor de réplica; `modelo_no_descargado`: hay motor pero faltan los pesos.
+    let estado = if disponible {
+        "disponible"
+    } else if motor.clonacion && motor.estado != "no_aplica" {
+        "modelo_no_descargado"
+    } else {
+        "proximamente"
+    };
     Ok(Json(json!({
         "voces": s.catalog.voices().await?,
-        // La réplica de voz solo se ofrece con motor y consentimiento (docs/voz-clonacion-diseno.md).
-        "clonacion": {"disponible": disponible, "estado": if disponible { "disponible" } else { "proximamente" }},
+        "clonacion": {"disponible": disponible, "estado": estado},
+        "motor": motor,
     })))
+}
+
+/// Texto vigente de la atestación y límites de la subida (contrato v14).
+pub async fn voice_attestation(State(s): State<HttpState>) -> Json<Value> {
+    Json(json!(s.catalog.voice_attestation().await))
+}
+
+pub async fn voice_engine(State(s): State<HttpState>) -> Json<Value> {
+    Json(json!(s.catalog.voice_engine_status().await))
+}
+
+pub async fn voice_engine_install(
+    State(s): State<HttpState>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let status = s.catalog.voice_engine_install().await?;
+    Ok((StatusCode::ACCEPTED, Json(json!(status))))
+}
+
+pub async fn voice_engine_cancel(State(s): State<HttpState>) -> Json<Value> {
+    s.catalog.voice_engine_cancel().await;
+    ok()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CloneQuery {
+    nombre: String,
+    #[serde(default)]
+    idioma: Option<String>,
+    #[serde(default)]
+    texto_muestra: Option<String>,
+    atestacion_version: String,
+    atestacion_sha256: String,
+    /// `1,2,3,4`
+    declaraciones: String,
+    #[serde(default)]
+    mayor_de_edad: bool,
+}
+
+/// `POST /api/voces/propias?nombre=...`: el cuerpo es el archivo de audio tal cual (binario, hasta
+/// 25 MiB; el resto de la API sigue en 128 KiB). La validación es del servicio, no de este
+/// adaptador: aquí solo se traduce.
+pub async fn clone_voice(
+    State(s): State<HttpState>,
+    query: Result<Query<CloneQuery>, QueryRejection>,
+    body: axum::body::Bytes,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    let Query(q) = query.map_err(|e| Problem::bad_request(e.body_text()))?;
+    let declarations = q
+        .declaraciones
+        .split(',')
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| p.trim().parse::<u8>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| Problem::bad_request("declaraciones debe ser una lista como 1,2,3,4"))?;
+    let voice = s
+        .catalog
+        .clone_voice(ferimenty_ports::VoiceCloneUpload {
+            data: body.to_vec(),
+            name: q.nombre,
+            language: q.idioma.unwrap_or_else(|| "es".into()),
+            ref_text: q.texto_muestra,
+            attestation_version: q.atestacion_version,
+            attestation_sha256: q.atestacion_sha256,
+            declarations,
+            adult: q.mayor_de_edad,
+        })
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(voice))))
+}
+
+pub async fn forget_voice(
+    State(s): State<HttpState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Problem> {
+    s.catalog.forget_voice(&id).await?;
+    Ok(ok())
 }
 
 pub async fn voice_preview(

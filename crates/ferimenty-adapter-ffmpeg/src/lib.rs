@@ -4,7 +4,7 @@
 //! Requiere un ffmpeg con libass (filtro `subtitles`): se verifica al construir.
 
 use async_trait::async_trait;
-use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo};
+use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo, VoiceSampleInfo};
 use ferimenty_ports::{AssembleRequest, AssembleResult, ProgressSink, VideoAssembler};
 use ferimenty_render_plan as rp;
 use std::env::{self, consts::EXE_SUFFIX};
@@ -337,6 +337,235 @@ impl VideoAssembler for FfmpegAssembler {
         let media = abs(media)?;
         let o = run(&self.ffprobe, &rp::ffprobe_argv(&media), None, None).await?;
         rp::parse_ffprobe(&o.stdout).map_err(ext)
+    }
+
+    async fn normalize_voice_sample(
+        &self,
+        input: &Path,
+        kind_format: &str,
+        out_wav: &Path,
+        min_s: f32,
+        max_s: f32,
+        keep_s: f32,
+    ) -> Result<VoiceSampleInfo, FerimentyError> {
+        voice_sample::normalize(self, input, kind_format, out_wav, min_s, max_s, keep_s).await
+    }
+}
+
+/// Decodificación segura de las muestras de voz (contrato v14, ENT-3).
+mod voice_sample {
+    use super::*;
+    use serde_json::Value;
+
+    const DECODE_TIMEOUT: Duration = Duration::from_secs(90);
+    /// Por debajo de este volumen medio la muestra es silencio.
+    const SILENT_DBFS: f32 = -55.0;
+    const OUT_RATE: u32 = 24_000;
+
+    fn bad(code: &str, message: impl Into<String>, hint: &str) -> FerimentyError {
+        FerimentyError::invalid(code, "/muestra", message, hint)
+    }
+
+    /// Como `run`, pero con tope de tiempo: un archivo hostil no cuelga el servidor.
+    async fn run_limited(bin: &Path, args: &[String]) -> Result<Output, FerimentyError> {
+        match tokio::time::timeout(DECODE_TIMEOUT, run(bin, args, None, None)).await {
+            Ok(r) => r,
+            Err(_) => Err(bad(
+                "sample_malformed",
+                "la muestra tardó demasiado en decodificarse",
+                "usa un audio normal de unos 30 segundos",
+            )),
+        }
+    }
+
+    pub(super) async fn normalize(
+        a: &FfmpegAssembler,
+        input: &Path,
+        fmt: &str,
+        out_wav: &Path,
+        min_s: f32,
+        max_s: f32,
+        keep_s: f32,
+    ) -> Result<VoiceSampleInfo, FerimentyError> {
+        let input = abs(input)?;
+        let out_wav = abs(out_wav)?;
+        if !input.is_file() {
+            return Err(FerimentyError::NotFound(input.display().to_string()));
+        }
+        let malformed = |what: &str| {
+            bad(
+                "sample_malformed",
+                format!("la muestra no se puede leer como audio ({what})"),
+                "exporta la grabación de nuevo como WAV o MP3 de una sola voz",
+            )
+        };
+        // 1. ffprobe con el demuxer forzado: no se auto-detecta ningún otro.
+        let probe_args: Vec<String> = [
+            "-v",
+            "error",
+            "-f",
+            fmt,
+            "-protocol_whitelist",
+            "file",
+            "-print_format",
+            "json",
+            "-show_format",
+            "-show_streams",
+        ]
+        .iter()
+        .map(|s| (*s).to_string())
+        .chain([input.display().to_string()])
+        .collect();
+        let o = match run_limited(&a.ffprobe, &probe_args).await {
+            Ok(o) => o,
+            Err(FerimentyError::External { .. }) => return Err(malformed("ffprobe")),
+            Err(e) => return Err(e),
+        };
+        let v: Value = serde_json::from_str(&o.stdout).map_err(|_| malformed("json"))?;
+        let streams = v["streams"].as_array().cloned().unwrap_or_default();
+        let audio = streams
+            .iter()
+            .filter(|s| s["codec_type"] == "audio")
+            .count();
+        let others = streams.iter().filter(|s| s["codec_type"] != "audio").count();
+        if audio == 0 {
+            return Err(bad(
+                "sample_no_audio",
+                "el archivo no contiene una pista de audio",
+                "sube una grabación de voz",
+            ));
+        }
+        if others > 0 {
+            return Err(bad(
+                "sample_not_audio_only",
+                "el archivo trae vídeo, subtítulos u otras pistas",
+                "exporta solo el audio (WAV o MP3)",
+            ));
+        }
+        let original = v["format"]["duration"]
+            .as_str()
+            .and_then(|d| d.parse::<f32>().ok())
+            .or_else(|| {
+                streams
+                    .iter()
+                    .find_map(|s| s["duration"].as_str()?.parse::<f32>().ok())
+            })
+            .unwrap_or(0.0);
+        if !original.is_finite() || original <= 0.0 {
+            return Err(bad(
+                "sample_empty",
+                "la muestra no tiene duración",
+                "graba al menos 3 segundos de voz",
+            ));
+        }
+        if original < min_s {
+            return Err(bad(
+                "sample_too_short",
+                format!("la muestra dura {original:.1} s; el mínimo es {min_s:.0} s"),
+                "graba entre 20 y 30 segundos de voz clara",
+            ));
+        }
+        if original > max_s {
+            return Err(bad(
+                "sample_too_long",
+                format!("la muestra dura {original:.1} s; el máximo es {max_s:.0} s"),
+                "recorta la grabación a unos 30 segundos",
+            ));
+        }
+        // 2. Decodificar a WAV mono 24 kHz, sin metadatos, recortado.
+        if let Some(d) = out_wav.parent() {
+            tokio::fs::create_dir_all(d).await.map_err(io_err)?;
+        }
+        let dec: Vec<String> = [
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            fmt,
+            "-protocol_whitelist",
+            "file",
+            "-i",
+        ]
+        .iter()
+        .map(|s| (*s).to_string())
+        .chain([input.display().to_string()])
+        .chain(
+            [
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-sn",
+                "-dn",
+                "-map_metadata",
+                "-1",
+                "-t",
+                &format!("{keep_s:.3}"),
+                "-ac",
+                "1",
+                "-ar",
+                &OUT_RATE.to_string(),
+                "-c:a",
+                "pcm_s16le",
+                "-f",
+                "wav",
+                "-y",
+            ]
+            .iter()
+            .map(|s| (*s).to_string()),
+        )
+        .chain([out_wav.display().to_string()])
+        .collect();
+        match run_limited(&a.ffmpeg, &dec).await {
+            Ok(_) => {}
+            Err(FerimentyError::External { .. }) => {
+                let _ = tokio::fs::remove_file(&out_wav).await;
+                return Err(malformed("ffmpeg"));
+            }
+            Err(e) => return Err(e),
+        }
+        // La duración real es la del WAV escrito (un WAV truncado dice más de lo que trae).
+        let len = tokio::fs::metadata(&out_wav).await.map_err(io_err)?.len();
+        let duration = len.saturating_sub(44) as f32 / (OUT_RATE as f32 * 2.0);
+        if duration < min_s {
+            let _ = tokio::fs::remove_file(&out_wav).await;
+            return Err(bad(
+                "sample_too_short",
+                format!("solo se pudo leer {duration:.1} s de audio; el mínimo es {min_s:.0} s"),
+                "el archivo parece truncado: grábalo o expórtalo de nuevo",
+            ));
+        }
+        // 3. Volumen medio: rechaza silencio.
+        let vd: Vec<String> = ["-nostdin", "-v", "info", "-i"]
+            .iter()
+            .map(|s| (*s).to_string())
+            .chain([out_wav.display().to_string()])
+            .chain(
+                ["-af", "volumedetect", "-f", "null", "-"]
+                    .iter()
+                    .map(|s| (*s).to_string()),
+            )
+            .collect();
+        let o = run_limited(&a.ffmpeg, &vd).await?;
+        let mean = o
+            .stderr
+            .lines()
+            .find_map(|l| l.split("mean_volume:").nth(1))
+            .and_then(|r| r.trim().trim_end_matches("dB").trim().parse::<f32>().ok())
+            .unwrap_or(-91.0);
+        if mean < SILENT_DBFS {
+            let _ = tokio::fs::remove_file(&out_wav).await;
+            return Err(bad(
+                "sample_silent",
+                format!("la muestra es casi silencio (volumen medio {mean:.0} dBFS)"),
+                "graba más cerca del micrófono, con voz clara",
+            ));
+        }
+        Ok(VoiceSampleInfo {
+            original_duration_s: original,
+            duration_s: duration,
+            mean_dbfs: mean,
+            sample_rate: OUT_RATE,
+        })
     }
 }
 

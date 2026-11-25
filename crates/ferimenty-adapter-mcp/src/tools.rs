@@ -540,10 +540,21 @@ where
                     .map(|v| {
                         json!({
                             "voice_id":v.id,"name":v.nombre,"language":v.idioma,
+                            "kind":v.tipo,"quality":v.calidad,"gender":v.genero,
+                            "requires_model":v.requiere_modelo,
                         })
                     })
                     .collect();
                 (json!(voices), "Voces disponibles.")
+            }
+            "get_voice_engine" => (
+                json!(self.app.voice_engine_status().await),
+                "Estado del motor de voz.",
+            ),
+            "forget_voice" => {
+                let voice: String = arg(args, "voice_id")?;
+                self.app.forget_voice(&voice).await?;
+                (json!({"ok":true}), "Voz olvidada.")
             }
             "generate_voice" => {
                 let id = project()?;

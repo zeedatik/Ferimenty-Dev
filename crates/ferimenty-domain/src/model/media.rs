@@ -50,6 +50,18 @@ impl VoiceInfo {
     }
 }
 
+/// Resultado de normalizar una muestra de voz subida (contrato v14).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct VoiceSampleInfo {
+    /// Duración de la muestra ORIGINAL (la guardada se recorta).
+    pub original_duration_s: f32,
+    /// Duración del WAV normalizado.
+    pub duration_s: f32,
+    /// Volumen medio en dBFS del WAV normalizado.
+    pub mean_dbfs: f32,
+    pub sample_rate: u32,
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct MediaInfo {
     pub duration_s: f32,

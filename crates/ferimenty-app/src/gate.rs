@@ -26,7 +26,7 @@ pub struct SemaphoreGate {
 }
 
 pub(crate) fn uses_host_turn(tag: &str) -> bool {
-    matches!(tag, tags::LLM | tags::CHROMIUM)
+    matches!(tag, tags::LLM | tags::CHROMIUM | tags::TTS)
 }
 
 impl SemaphoreGate {

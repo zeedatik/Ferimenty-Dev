@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use ferimenty_domain::{
     Beat, BeatId, FerimentyError, Job, JobId, PipelineState, PipelineStatus, PngArtifact,
     ProgressEvent, Project, ProjectId, ProjectSummary, SceneDirection, ShotKind, Stage, StaleMark,
-    ValidationReport, VoiceInfo,
+    ValidationReport, VoiceEngineStatus, VoiceInfo,
 };
 use futures_core::stream::BoxStream;
 use std::collections::BTreeMap;
@@ -214,6 +214,42 @@ pub trait CatalogService: Send + Sync {
     async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError>;
     /// `true` solo si hay un motor de clonación y el flujo con consentimiento está implementado.
     fn voice_cloning_available(&self) -> bool;
+    /// Texto vigente de la atestación y límites de la subida (contrato v14).
+    async fn voice_attestation(&self) -> VoiceAttestation {
+        let t = ferimenty_domain::attestation_text();
+        VoiceAttestation {
+            version: ferimenty_domain::ATTESTATION_VERSION.into(),
+            sha256: ferimenty_domain::attestation_sha256(),
+            titulo: ferimenty_domain::ATTESTATION_TITLE_ES.into(),
+            declaraciones: ferimenty_domain::ATTESTATION_ITEMS_ES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            texto: t,
+            minimo_seg: ferimenty_domain::SAMPLE_MIN_SECONDS,
+            maximo_seg: ferimenty_domain::SAMPLE_MAX_SECONDS,
+            recomendado_seg: ferimenty_domain::SAMPLE_RECOMMENDED_SECONDS,
+            tamano_maximo_bytes: ferimenty_domain::SAMPLE_MAX_UPLOAD_BYTES,
+            maximo_voces_propias: ferimenty_domain::SAMPLE_MAX_OWN_VOICES,
+        }
+    }
+    /// Descarga y servicio del motor de voz (contrato v14).
+    async fn voice_engine_status(&self) -> VoiceEngineStatus {
+        VoiceEngineStatus::not_applicable("sin motor")
+    }
+    /// Inicia la descarga del modelo en segundo plano; devuelve el estado inicial.
+    async fn voice_engine_install(&self) -> Result<VoiceEngineStatus, FerimentyError> {
+        Ok(self.voice_engine_status().await)
+    }
+    async fn voice_engine_cancel(&self) {}
+    /// Valida y guarda una voz replicada. Con el motor sin clonación responde 404.
+    async fn clone_voice(&self, _upload: VoiceCloneUpload) -> Result<VoiceInfo, FerimentyError> {
+        Err(FerimentyError::NotFound("réplica de voz".into()))
+    }
+    /// «Olvidar esta voz»: borra muestra y derivados. Las voces incluidas no se borran.
+    async fn forget_voice(&self, id: &str) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound(format!("voz {id}")))
+    }
     async fn health(&self) -> HealthReport;
 }
 
