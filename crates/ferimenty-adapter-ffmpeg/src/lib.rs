@@ -214,6 +214,22 @@ async fn run(
     })
 }
 
+/// Ruta del clip en la caché: la clave ya distingue imagen, audio, efectos, movimiento y lienzo.
+fn clip_cache_path(
+    cache_dir: &Path,
+    clip: &ferimenty_domain::PlanClip,
+    canvas: (u32, u32),
+    fps: u32,
+    frames: u32,
+) -> PathBuf {
+    cache_dir.join(format!(
+        "{}-{}x{}-{fps}-{frames}.mp4",
+        sanitize_name(&clip.cache_key),
+        canvas.0,
+        canvas.1
+    ))
+}
+
 fn sanitize_name(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -242,6 +258,9 @@ impl VideoAssembler for FfmpegAssembler {
         for c in &mut req.plan.clips {
             c.png = abs(&c.png)?;
             c.wav = abs(&c.wav)?;
+            if let Some(d) = c.frames_dir.as_mut() {
+                *d = abs(d)?;
+            }
         }
         if let Some(p) = req.plan.ass_path.as_mut() {
             *p = abs(p)?;
@@ -298,6 +317,19 @@ impl VideoAssembler for FfmpegAssembler {
         .map(|_| ())
     }
 
+    async fn clip_is_cached(&self, req: &AssembleRequest, index: usize) -> bool {
+        let plan = &req.plan;
+        let (Some(clip), Ok(out)) = (plan.clips.get(index), abs(&req.out_mp4)) else {
+            return false;
+        };
+        let Some(dir) = out.parent() else {
+            return false;
+        };
+        let fps = plan.fps.max(1);
+        let frames = rp::frames_for(clip.duration_s, fps);
+        clip_cache_path(&dir.join(".clips"), clip, plan.size(), fps, frames).is_file()
+    }
+
     async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError> {
         if !media.exists() {
             return Err(FerimentyError::NotFound(media.display().to_string()));
@@ -340,12 +372,7 @@ impl FfmpegAssembler {
             }
             let f = rp::frames_for(c.duration_s, fps);
             frames.push(f);
-            let cached = cache_dir.join(format!(
-                "{}-{}x{}-{fps}-{f}.mp4",
-                sanitize_name(&c.cache_key),
-                canvas.0,
-                canvas.1
-            ));
+            let cached = clip_cache_path(cache_dir, c, canvas, fps, f);
             if !cached.is_file() {
                 let fx = rp::ClipFx::from_clip(c);
                 let tmp = cached.with_extension("part.mp4");
@@ -357,6 +384,7 @@ impl FfmpegAssembler {
                     canvas,
                     fx: &fx,
                     out: &tmp,
+                    frames_dir: c.frames_dir.as_deref(),
                     second: c.second.as_ref().map(|shot| rp::SecondClipJob {
                         png: &shot.png,
                         cut_frame: shot.cut_frame,

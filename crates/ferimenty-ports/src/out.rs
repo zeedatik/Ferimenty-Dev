@@ -168,6 +168,45 @@ pub trait SceneCapturer: Send + Sync {
     fn version(&self) -> String;
 }
 
+/// Captura de una escena como secuencia de fotogramas (motor `animated_html`, contrato v11).
+#[derive(Clone, PartialEq, Debug)]
+pub struct MotionRequest {
+    /// HTML con el runtime de movimiento (`window.__setTime(t)` y `window.__anim.ready`).
+    pub html: String,
+    pub assets_dir: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    /// Fotogramas a capturar: el fotograma `i` se fija en `t = i / fps`.
+    pub frames: u32,
+    /// Directorio de salida; escribe `f00001.jpg`, `f00002.jpg`... (1 a `frames`).
+    pub out_dir: PathBuf,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct MotionResult {
+    pub frames: u32,
+    pub width: u32,
+    pub height: u32,
+    /// Fotogramas con contenido distinto (0 si la escena no se mueve).
+    pub distinct_frames: u32,
+    /// SHA-256 del primer fotograma.
+    pub first_sha256: String,
+}
+
+#[async_trait]
+pub trait MotionCapturer: Send + Sync {
+    /// Una sola sesión de navegador por llamada. Cancelable entre fotogramas; el progreso
+    /// notifica `(fotograma, total)`.
+    async fn capture_frames(
+        &self,
+        req: MotionRequest,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<MotionResult, FerimentyError>;
+    fn motion_version(&self) -> String;
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct AssembleRequest {
     /// De `render-plan`; rutas absolutas ya resueltas.
@@ -192,6 +231,11 @@ pub trait VideoAssembler: Send + Sync {
         cancel: &CancelToken,
     ) -> Result<AssembleResult, FerimentyError>;
     async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError>;
+    /// `true` si el clip `index` del plan ya está en la caché de clips y no hace falta aportar sus
+    /// fotogramas (contrato v11). Los ensambladores sin caché devuelven `false`.
+    async fn clip_is_cached(&self, _req: &AssembleRequest, _index: usize) -> bool {
+        false
+    }
     /// ffprobe.
     async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError>;
 }

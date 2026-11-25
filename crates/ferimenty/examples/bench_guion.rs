@@ -243,6 +243,7 @@ async fn main() {
                 tts: Arc::new(FakeTts::new()),
                 aligner: Arc::new(FakeAligner),
                 capturer: Arc::new(FakeCapturer::new()),
+                motion: Arc::new(FakeCapturer::new()),
                 assembler: Arc::new(FakeAssembler::new()),
                 repo: repo.clone(),
                 jobs: repo.clone(),

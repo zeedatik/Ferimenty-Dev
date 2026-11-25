@@ -38,6 +38,7 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
             script_mode: None,
             effort: None,
             scene_authoring: None,
+            render_engine: None,
             nodes: None,
         },
     )

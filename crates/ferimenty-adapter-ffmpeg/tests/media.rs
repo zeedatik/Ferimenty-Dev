@@ -3,7 +3,9 @@
 use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
 use ferimenty_domain::{AlignedWord, Aspect, CameraMove, CancelToken, FrameSize, TransitionKind};
 use ferimenty_ports::{AssembleRequest, ProgressSink, VideoAssembler};
-use ferimenty_render_plan::{BeatInput, CaptionStyle, ClipFx, PlanInput, SecondImage, build_plan};
+use ferimenty_render_plan::{
+    BeatInput, CaptionStyle, ClipFx, MotionInput, PlanInput, SecondImage, build_plan,
+};
 use ferimenty_testkit::conformance::{assembler as suite, block_on};
 use std::path::Path;
 use std::process::Command;
@@ -124,6 +126,7 @@ fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: Cli
             .collect(),
         fx,
         second: None,
+        motion: None,
     }
 }
 
@@ -461,5 +464,96 @@ fn relative_and_special_paths() {
         let wav = dir.join("sil ence's.wav");
         a.silence(&wav, 0.5).await.unwrap();
         assert!(a.probe(&wav).await.unwrap().has_audio);
+    });
+}
+
+#[ignore = "requiere ffmpeg: FERIMENTY_IT_MEDIA=1"]
+#[test]
+fn motion_frames_encode_into_a_clip_that_moves_and_is_cached() {
+    if !enabled() {
+        return;
+    }
+    block_on(async {
+        let assembler = asm();
+        let dir = tempfile::tempdir().unwrap();
+        let frames = dir.path().join("frames");
+        std::fs::create_dir_all(&frames).unwrap();
+        // 2 s de fotogramas que cambian (patrón con reloj propio de la fuente).
+        ff(
+            &assembler,
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=360x640:r=30:d=2",
+                "-start_number",
+                "1",
+                "-q:v",
+                "3",
+                frames.join("f%05d.jpg").to_str().unwrap(),
+            ],
+        );
+        let mut b = beat(
+            &assembler,
+            dir.path(),
+            0,
+            2.0,
+            "hola mundo",
+            ClipFx {
+                movement: CameraMove::PushIn,
+                amount: 2,
+                transition: TransitionKind::Fade,
+                focus: (0.5, 0.5),
+            },
+        );
+        b.motion = Some(MotionInput {
+            frames_dir: frames.clone(),
+            tag: "t1".into(),
+        });
+        let built = build_plan(PlanInput {
+            aspect: Aspect::Vertical,
+            resolution: Some(FrameSize {
+                ancho: 360,
+                alto: 640,
+            }),
+            fps: 30,
+            beats: vec![b],
+            incluir_subtitulos: false,
+            partes_video: 1,
+            caption_style: CaptionStyle::default(),
+            ass_path: dir.path().join("c.ass"),
+            fonts_dir: None,
+        });
+        assert_eq!(built.plan.clips[0].camera_move, "none");
+        let out = dir.path().join("renders/video.mp4");
+        let req = AssembleRequest {
+            plan: built.plan,
+            out_mp4: out.clone(),
+        };
+        assert!(!assembler.clip_is_cached(&req, 0).await);
+        let rec = Rec::default();
+        let res = assembler
+            .assemble(req.clone(), &rec, &CancelToken::new())
+            .await
+            .unwrap();
+        assert!((res.duration_s - 2.0).abs() < 0.1, "{}", res.duration_s);
+        assert!(assembler.clip_is_cached(&req, 0).await);
+        let hash = |t: &str| {
+            ff(
+                &assembler,
+                &[
+                    "-ss",
+                    t,
+                    "-i",
+                    out.to_str().unwrap(),
+                    "-frames:v",
+                    "1",
+                    "-f",
+                    "md5",
+                    "-",
+                ],
+            )
+        };
+        assert_ne!(hash("0.6"), hash("1.4"), "el clip animado debe moverse");
     });
 }

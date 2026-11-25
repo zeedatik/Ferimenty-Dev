@@ -146,6 +146,15 @@ function pintarErrores(errs) {
   cont.focus();
 }
 
+const AYUDA_MOTOR = {
+  static_png: "Imagen estática: cada escena es una imagen y el video aplica zoom y desplazamiento suaves. Es el modo más rápido.",
+  animated_html: "Animado: cada escena se anima con entrada de los elementos, énfasis del personaje principal y cámara, calculados de la misma escena. Tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y requiere Chromium (o Chrome, Edge o Brave) y FFmpeg, igual que el modo estático. Las escenas con segundo plano y las de más de 30 s usan la imagen estática.",
+};
+
+function aplicarMotor() {
+  $("#f-motor-ayuda").textContent = AYUDA_MOTOR[$("#f-motor").value] ?? "";
+}
+
 function cuerpo() {
   return {
     nombre: $("#f-nombre").value.trim(),
@@ -164,6 +173,7 @@ function cuerpo() {
       esfuerzo: $("#f-esfuerzo").value,
       modo_guion: $("#f-esfuerzo").value === "low" ? "fast" : "thinking",
       scene_authoring: $("#f-autoria-escenas").value,
+      render_engine: $("#f-motor").value,
       tonos_guion: marcados("tono"),
       restricciones_guion_catalogo: marcados("restriccion"),
       restricciones_guion: $("#f-restr-libre").value.trim(),
@@ -182,6 +192,8 @@ export function iniciarNuevo() {
   $("#f-aspecto").addEventListener("change", predeterminarResolucion);
   $("#f-esfuerzo").addEventListener("change", aplicarEsfuerzo);
   aplicarEsfuerzo();
+  $("#f-motor").addEventListener("change", aplicarMotor);
+  aplicarMotor();
   form.querySelectorAll('input[name=modo-formato]').forEach((input) => input.addEventListener("change", () => {
     $("#f-formato-exacto").hidden = !formatoExacto();
     $("#f-varios-ayuda").hidden = formatoExacto();

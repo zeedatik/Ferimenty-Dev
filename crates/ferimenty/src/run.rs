@@ -3,8 +3,8 @@
 
 use crate::compose::Built;
 use ferimenty_domain::{
-    EventKind, FerimentyError, PipelineState, ProjectId, SceneAuthoring, ScriptEffort, ScriptMode,
-    VoiceRef,
+    EventKind, FerimentyError, PipelineState, ProjectId, RenderEngine, SceneAuthoring,
+    ScriptEffort, ScriptMode, VoiceRef,
 };
 use ferimenty_ports::{ArtifactStore, CreateProject, EventQuery, PipelineService, ProjectService};
 use std::path::PathBuf;
@@ -20,6 +20,8 @@ pub struct RunOptions {
     pub effort: Option<ScriptEffort>,
     /// `None` = el predeterminado de los proyectos nuevos.
     pub scene_authoring: Option<SceneAuthoring>,
+    /// `None` = el predeterminado de los proyectos nuevos (`static_png`).
+    pub render_engine: Option<RenderEngine>,
     /// Máximo de imágenes; `None` = según la duración (~1 por cada 3 s, mínimo 8).
     pub nodes: Option<u32>,
 }
@@ -57,6 +59,9 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
     req.ajustes.sync_legacy_mode();
     if let Some(mode) = opts.scene_authoring {
         req.ajustes.scene_authoring = mode;
+    }
+    if let Some(engine) = opts.render_engine {
+        req.ajustes.render_engine = engine;
     }
     req.ajustes.nodos_objetivo = opts
         .nodes

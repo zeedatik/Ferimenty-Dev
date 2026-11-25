@@ -85,7 +85,7 @@ def export(base, project_url, subtitles):
     return launch["job_id"], result, seconds
 
 
-def smoke(base, data, ffmpeg, ffprobe, legacy_id):
+def smoke(base, data, ffmpeg, ffprobe, legacy_id, render_engine="static_png", check_pixels=True):
     health = request(base + "/api/salud")
     assert health["adapters"]["llm"].startswith("fake")
     assert health["adapters"]["capture"].startswith("capture-chromium")
@@ -103,6 +103,7 @@ def smoke(base, data, ffmpeg, ffprobe, legacy_id):
     exact_settings = {
         **old_settings,
         "nodos_objetivo": 8,
+        "render_engine": render_engine,
         "estilo": {"preset": "simple-eficaz", "aspecto": "4:5", "resolucion": {"ancho": 320, "alto": 400}},
     }
     project = request(base + "/api/proyectos", {**body, "ajustes": exact_settings}, 201)
@@ -155,7 +156,7 @@ def smoke(base, data, ffmpeg, ffprobe, legacy_id):
             sum(on > 175 and off < 120 for on, off in zip(luma(ffmpeg, files[0], at), luma(ffmpeg, files[1], at)))
             for at in (0.3, 0.8, 1.3)
         )
-        assert pixels[aspect] > 20, pixels
+        assert not check_pixels or pixels[aspect] > 20, pixels
         url = next(render["url"] for render in renders if render["nombre"] == captioned["nombre"])
         with urlopen(Request(base + url, headers={"Range": "bytes=0-15"}), timeout=5) as response:
             assert response.status == 206 and len(response.read()) == 16
@@ -193,6 +194,10 @@ def main():
     parser.add_argument("--bin", default=ROOT / "target/debug/ferimenty", type=Path)
     parser.add_argument("--ffmpeg-dir", type=Path)
     parser.add_argument("--legacy-bin", type=Path, help="binario v4 para generar un proyecto persistido previo")
+    parser.add_argument("--render-engine", choices=["static_png", "animated_html"],
+                        default="static_png", help="motor de render del proyecto maestro (contrato v11)")
+    parser.add_argument("--no-subtitle-pixels", action="store_true",
+                        help="omite la comparación de luminancia de los glifos (falla con FFmpeg 9.1 también en static_png)")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="ferimenty-export-") as temporary:
         data = Path(temporary) / "data"
@@ -219,7 +224,8 @@ def main():
                 assert process.poll() is None, logfile.read_text()
                 time.sleep(0.1)
             assert url, logfile.read_text()
-            smoke(url, data, ffmpeg_tool(args.ffmpeg_dir, "ffmpeg"), ffmpeg_tool(args.ffmpeg_dir, "ffprobe"), legacy_id)
+            smoke(url, data, ffmpeg_tool(args.ffmpeg_dir, "ffmpeg"), ffmpeg_tool(args.ffmpeg_dir, "ffprobe"), legacy_id,
+                  args.render_engine, not args.no_subtitle_pixels)
         finally:
             process.terminate()
             process.wait(timeout=5)

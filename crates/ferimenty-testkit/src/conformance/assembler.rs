@@ -32,6 +32,7 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
                 focus: None,
                 cache_key: format!("k{i}"),
                 second: None,
+                frames_dir: None,
             }
         })
         .collect();

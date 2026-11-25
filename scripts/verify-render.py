@@ -30,7 +30,13 @@ def ffmpeg_with_subtitles(explicit):
 
 def project_and_job(data_dir, project_id):
     db = (data_dir / "ferimenty.db").as_uri() + "?mode=ro"
-    with sqlite3.connect(db, uri=True) as conn:
+    try:
+        conn = sqlite3.connect(db, uri=True)
+        conn.execute("select 1 from sqlite_master limit 1")
+    except sqlite3.OperationalError:
+        # Una base WAL sin -shm (el servidor ya cerró) no abre con mode=ro: se lee como inmutable.
+        conn = sqlite3.connect(db + "&immutable=1", uri=True)
+    with conn:
         if project_id:
             rows = conn.execute("select doc from projects where id = ?", (project_id,)).fetchall()
         else:
@@ -53,14 +59,23 @@ def wav_duration(path):
 
 
 def cached_clips(root, beats):
+    """Un clip en caché por beat. Dos beats con el mismo PNG y audio pueden tener movimientos
+    distintos (motor animado): se reparten en orden entre los clips con ese prefijo."""
+    taken = {}
     clips = []
     for beat in beats:
         png_hash = beat["escena"]["png"]["sha256"][:16]
         wav_hash = beat["audio"]["sha256"][:16]
-        matches = list((root / "renders" / ".clips").glob(f"{png_hash}-{wav_hash}-*.mp4"))
-        if len(matches) != 1:
-            raise ValueError(f"se esperaba un clip en caché para {beat['id']}, hay {len(matches)}")
-        clips.append(matches[0])
+        key = (png_hash, wav_hash)
+        matches = sorted((root / "renders" / ".clips").glob(f"{png_hash}-{wav_hash}-*.mp4"))
+        count = sum(
+            (b["escena"]["png"]["sha256"][:16], b["audio"]["sha256"][:16]) == key for b in beats)
+        index = taken.get(key, 0)
+        taken[key] = index + 1
+        if not matches or (len(matches) != 1 and len(matches) != count):
+            raise ValueError(
+                f"se esperaba un clip en caché para {beat['id']}, hay {len(matches)}")
+        clips.append(matches[0] if len(matches) == 1 else matches[index])
     return clips
 
 
@@ -74,6 +89,32 @@ def gray_frame(ffmpeg, movie, seconds):
         ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{seconds:.8f}",
         "-i", movie, "-an", "-frames:v", "1", "-vf", "format=gray", "-f", "rawvideo", "-",
     ])
+
+
+def small_gray_frame(ffmpeg, movie, seconds):
+    return subprocess.check_output([
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{seconds:.8f}",
+        "-i", movie, "-an", "-frames:v", "1", "-vf", "scale=108:192,format=gray",
+        "-f", "rawvideo", "-",
+    ])
+
+
+def motion_samples(ffmpeg, movie, beats, root, fps):
+    """Diferencia media de gris entre un fotograma temprano y otro de cada escena en el MP4 final
+    (0 a 255). Los inicios salen de las duraciones de audio acumuladas, ajustadas al fotograma."""
+    samples = []
+    start = 0.0
+    for beat in beats:
+        length = float(wav_duration(root / beat["audio"]["ruta"]))
+        first, last = start + 0.05, start + max(0.2, min(1.2, length - 0.1))
+        a = small_gray_frame(ffmpeg, movie, first)
+        b = small_gray_frame(ffmpeg, movie, last)
+        if len(a) != len(b) or not a:
+            raise ValueError(f"fotogramas incompletos en {beat['id']}")
+        samples.append({"beat": beat["id"],
+                        "mean_abs_diff": sum(abs(x - y) for x, y in zip(a, b)) / len(a)})
+        start += length
+    return samples
 
 
 def subtitle_mask(ffmpeg, work, seconds, width, height):
@@ -188,7 +229,15 @@ def verify(args):
             sample["changed_glyph_pixels"] >= sample["expected_glyph_pixels"] / 5
             for sample in samples),
     }
+    engine = project["ajustes"].get("render_engine", "static_png")
+    motion = motion_samples(ffmpeg, movie, beats, root, fps)
+    if engine == "animated_html":
+        # Movimiento real dentro del propio clip: entrada de elementos, énfasis y cámara.
+        checks["animated_motion"] = (
+            sum(sample["mean_abs_diff"] >= 0.5 for sample in motion) >= 0.9 * len(motion)
+        )
     report = {
+        "render_engine": engine, "motion_samples": motion,
         "movie": str(movie), "scenes": len(beats), "duration_s": duration,
         "video_duration_s": float(video["duration"]), "audio_duration_s": float(audio["duration"]),
         "source_wav_total_s": wav_total, "frame_s": frame_duration,

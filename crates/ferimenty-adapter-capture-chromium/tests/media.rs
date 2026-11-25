@@ -25,6 +25,13 @@ fn out_dir() -> std::path::PathBuf {
 }
 
 #[test]
+fn motion_cancelled_returns_cancelled() {
+    block_on(capturer::motion_cancelled_returns_cancelled(
+        &ChromiumCapturer::default(),
+    ));
+}
+
+#[test]
 fn cancelled_returns_cancelled() {
     block_on(capturer::cancelled_returns_cancelled(
         &ChromiumCapturer::default(),

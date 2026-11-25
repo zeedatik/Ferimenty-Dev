@@ -41,8 +41,8 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | - | [Fidelidad de las escenas a la narración](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23) y estado de implementación (2026-11-24): F0 a F3 hechas, F4 a F7 parciales, medición con Qwen real (cobertura 42 % a 63 % sin subir el tiempo). Contrato [v10](contratos/CAMBIO-10.md): `visual_action`, atuendos, poses de acción, fondos, props, cámara por plano. |
 | - | [Contrato v10: fidelidad de las escenas](contratos/CAMBIO-10.md) | Implementado (rama `feat/fidelidad-escenas`, sin integrar en `main`). |
 | - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23): un LLM externo (Claude Code, Codex…) ejecuta cada rol por una cola de tareas (`next_task`, `submit_task_result`, `release_task`) sobre el puerto `LlmBackend`; sampling como complemento opcional; seguridad, pruebas con cliente simulado y plan de 9 rebanadas. Sin implementar ni probado con clientes reales. |
-
 | - | [Réplica de voz: diseño pendiente](voz-clonacion-diseno.md) | Diseño corto: motor requerido, contrato del sidecar y flujo con consentimiento. Sin motor ni endpoint de subida; el selector muestra «Próximamente». |
+| - | [Motor de render animado (contrato v11)](contratos/CAMBIO-11.md) · [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md) | Implementado como alternativa seleccionable al crear el proyecto (`static_png` predeterminado, `animated_html`). Veredicto B: motor propio sobre el adaptador Chromium; HyperFrames solo como referencia. Medido en la Mac de 8 GB: cerca del doble de tiempo de render y la misma memoria pico. Windows nativo sin probar. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
@@ -139,7 +139,7 @@ stateDiagram-v2
 - Solo historias narradas con voz en la primera etapa; comerciales sin voz después.
 - Guion: Qwen3-4B instruct (rápido) y Qwen3-4B thinking con tope de razonamiento (el mismo modelo completa la respuesta con el razonamiento parcial).
 - Generación de escenas (imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct.
-- Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. No hay render animado ni modelo de difusión.
+- Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. El render animado es opcional (contrato v11); no hay modelo de difusión.
 - Datos del usuario: solo correo y nombre de usuario **en premium**; el plan gratis no exige cuenta (derecho anónimo por instalación, `install_id`; ver [18](18-plan-suscripcion-referidos-y-proteccion.md), 2026-11-19).
 
 ## Decisiones tomadas (ronda 2)

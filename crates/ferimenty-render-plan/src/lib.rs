@@ -7,6 +7,7 @@
 pub mod argv;
 pub mod captions;
 pub mod fx;
+pub mod motion;
 pub mod parts;
 pub mod plan;
 pub mod probe;
@@ -20,7 +21,10 @@ pub use captions::{
     CaptionGroup, CaptionStyle, build_groups, count_events, generate_ass, group_words, slice_ass,
 };
 pub use fx::ClipFx;
+pub use motion::{
+    Emphasis, Entrance, MOTION_VERSION, MotionPlan, animate_html, motion_for_spec, motion_tag,
+};
 pub use parts::split_parts;
-pub use plan::{BeatInput, BuiltPlan, PlanInput, SecondImage, build_plan};
+pub use plan::{BeatInput, BuiltPlan, MotionInput, PlanInput, SecondImage, build_plan};
 pub use probe::{count_black_intervals, parse_ffprobe};
 pub use timing::{DEFAULT_FPS, frames_for, snap_frames, timing_warnings};
