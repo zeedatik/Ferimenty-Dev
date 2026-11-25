@@ -3,7 +3,9 @@
 
 mod autofix;
 mod compile;
+pub mod composition;
 mod fallback;
+mod info;
 mod layout;
 mod svg;
 mod validate;

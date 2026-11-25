@@ -7,7 +7,8 @@
     "props.svg",
     "marks.svg",
     "outfits.svg",
-    "backdrops.svg"
+    "backdrops.svg",
+    "bodies.svg"
   ],
   "cast": {
     "cuerpo": {
@@ -58,7 +59,11 @@
     "surprised",
     "sad",
     "suspicious",
-    "calm"
+    "calm",
+    "determined",
+    "scared",
+    "joy",
+    "doubt"
   ],
   "props": {
     "flor": {
@@ -514,6 +519,11 @@
         "venas",
         "organismo",
         "interior"
+      ],
+      "native_cast": [
+        "cuerpo",
+        "defensa",
+        "enemigo"
       ]
     },
     "biblioteca": {
@@ -522,6 +532,9 @@
         "libreria",
         "estanteria",
         "estudio"
+      ],
+      "native_cast": [
+        "sabio"
       ]
     },
     "pasillo": {
@@ -532,6 +545,9 @@
         "consultorio",
         "pasillo azul",
         "pasillo"
+      ],
+      "native_cast": [
+        "doctor"
       ]
     },
     "ciudad": {
@@ -541,7 +557,8 @@
         "edificios",
         "urbano",
         "pueblo"
-      ]
+      ],
+      "native_cast": []
     },
     "montana": {
       "label": "montaña",
@@ -551,7 +568,8 @@
         "cumbre",
         "colina",
         "campo"
-      ]
+      ],
+      "native_cast": []
     },
     "espacio": {
       "label": "espacio",
@@ -561,6 +579,49 @@
         "cosmos",
         "universo",
         "estrellas"
+      ],
+      "native_cast": []
+    }
+  },
+  "bodies": {
+    "parado": {
+      "label": "de pie",
+      "feet": 1.23,
+      "aliases": [
+        "de pie",
+        "parado",
+        "quieto"
+      ]
+    },
+    "zancada": {
+      "label": "en zancada",
+      "feet": 1.2,
+      "aliases": [
+        "corriendo",
+        "marchando",
+        "en marcha",
+        "avanza",
+        "entrando"
+      ]
+    },
+    "guardia": {
+      "label": "en guardia",
+      "feet": 1.23,
+      "aliases": [
+        "en guardia",
+        "piernas abiertas",
+        "firme",
+        "combate"
+      ]
+    },
+    "agachado": {
+      "label": "agachado",
+      "feet": 1.15,
+      "aliases": [
+        "agachado",
+        "encogido",
+        "se tapa los oidos",
+        "abatido"
       ]
     }
   }

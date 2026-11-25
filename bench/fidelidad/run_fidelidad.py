@@ -56,7 +56,7 @@ def beats(ids):
         n = por_id[key]
         palabras = len(n["texto"].split())
         out.append((key, "fidelidad", r4.beat(i, n["tipo"], n["fase"], n["emocion"], CONCEPTOS.get(key, n["id"]),
-                                               n["texto"], n["reparto"][:2], round(palabras / 2.7, 1))))
+                                               n["texto"], n["reparto"][:3], round(palabras / 2.7, 1))))
     return out
 
 

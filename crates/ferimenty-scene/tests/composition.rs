@@ -1,0 +1,226 @@
+//! Composición v12: tamaño del héroe, planos distintos, 3 personajes, plantillas de información,
+//! expresiones y compatibilidad con specs sin composición.
+
+use ferimenty_domain::{Emotion, SceneSpec, ShotScale, StyleConfig, Template};
+use ferimenty_scene::composition::{
+    self, ComposeContext, HERO_MIN, expression_for, parse_n_of_m, parse_steps,
+};
+use ferimenty_scene::{AssetCatalog, StyleTokens, compile_to_html, spec_hash, validate_spec};
+use serde_json::{Value, json};
+
+fn base() -> Value {
+    json!({
+        "schema_version": 1, "scene_id": "s01", "beat_id": "b01", "est_duration": 3.0,
+        "duration": null, "aspect": "9:16", "template": "solo-reaction", "style_ref": "simple-eficaz",
+        "phase": "mecanismo", "bg": {"token": "granate", "vignette": 1, "scene": null},
+        "title": {"text": "LAS DEFENSAS SE PREPARAN", "accent_word": null}, "chip": null,
+        "cast": [{"id": "defensa", "pose": "guardia", "expression": "neutral", "slot": "center", "scale": 1.0}],
+        "props": [], "marks": [], "hero": "cast.0", "framing": null,
+        "camera": {"move": "none", "amount": 1, "anchor": "center"},
+        "transition_in": {"kind": "cut"}, "fragment": null, "seed": 1
+    })
+}
+
+fn spec(v: &Value) -> SceneSpec {
+    serde_json::from_value(v.clone()).expect("spec")
+}
+
+fn ctx<'a>(text: &'a str, hint: Option<ShotScale>) -> ComposeContext<'a> {
+    ComposeContext {
+        shot_hint: hint,
+        previous: None,
+        emotion: Some(Emotion::Tension),
+        narration: text,
+        form: None,
+        data_point: None,
+    }
+}
+
+fn st() -> StyleTokens {
+    StyleTokens::load("simple-eficaz", None).expect("estilo")
+}
+
+#[test]
+fn every_shot_fills_the_hero_and_scales_differ() {
+    let (st, cat) = (st(), AssetCatalog::embedded());
+    let mut areas = Vec::new();
+    for shot in [ShotScale::General, ShotScale::Medio, ShotScale::PrimerPlano] {
+        let mut s = spec(&base());
+        composition::compose(
+            &mut s,
+            &st,
+            &ctx("Las defensas se preparan.", Some(shot)),
+            1080.0,
+            1920.0,
+        );
+        let c = s.composition.as_ref().expect("composición");
+        assert!(c.shot as u8 <= 2);
+        let m = composition::analyze(&s, &st, cat, 1080.0, 1920.0);
+        assert!(m.hero_h_pct >= HERO_MIN, "{shot:?}: {}", m.hero_h_pct);
+        areas.push(m.hero_area_pct);
+        // la spec compuesta valida y compila de forma determinista
+        let v = serde_json::to_value(&s).unwrap();
+        assert!(validate_spec(&v, &StyleConfig::default()).ok, "{shot:?}");
+        assert_eq!(spec_hash(&s), spec_hash(&s.clone()));
+    }
+    assert!(
+        areas[0] + 0.05 < areas[1] && areas[1] + 0.03 < areas[2],
+        "{areas:?}"
+    );
+}
+
+#[test]
+fn bodies_expressions_and_motion_are_set() {
+    let st = st();
+    let mut s = spec(&base());
+    let notes = composition::compose(
+        &mut s,
+        &st,
+        &ctx("Se preparan para combatir.", None),
+        1080.0,
+        1920.0,
+    );
+    assert_eq!(s.cast[0].body.as_deref(), Some("guardia"));
+    assert_eq!(s.cast[0].expression, "determined");
+    assert!(s.composition.is_some() && s.motion.is_some());
+    assert!(notes.iter().any(|n| n.code == "composition_imposed"));
+}
+
+#[test]
+fn three_characters_use_the_trio_template_and_all_are_placed() {
+    let st = st();
+    let mut v = base();
+    v["cast"] = json!([
+        {"id": "enemigo", "pose": "front", "expression": "angry", "slot": "center", "scale": 1.2},
+        {"id": "doctor", "pose": "side", "expression": "worried", "slot": "left", "scale": 0.8},
+        {"id": "sabio", "pose": "cubre-oidos", "expression": "scared", "slot": "right", "scale": 0.8}
+    ]);
+    let mut s = spec(&v);
+    composition::compose(&mut s, &st, &ctx("Suena la campana.", None), 1080.0, 1920.0);
+    assert_eq!(s.template, Template::TrioGroup);
+    let vv = serde_json::to_value(&s).unwrap();
+    let r = validate_spec(&vv, &StyleConfig::default());
+    assert!(r.ok, "{:?}", r.errors);
+    let html = compile_to_html(&s, &st, AssetCatalog::embedded()).html;
+    for id in ["enemigo", "doctor", "sabio"] {
+        assert!(
+            html.contains(&format!("class=\"k-{id}\"")),
+            "{id} no se dibuja"
+        );
+    }
+    let hero = composition::analyze(&s, &st, AssetCatalog::embedded(), 1080.0, 1920.0);
+    assert!(hero.hero_h_pct >= HERO_MIN);
+}
+
+#[test]
+fn legacy_small_hero_warns_and_composition_fixes_it() {
+    let st = st();
+    let mut v = base();
+    v["template"] = json!("title-infographic");
+    v["cast"][0]["slot"] = json!("grid-1");
+    v["cast"][0]["pose"] = json!("front");
+    let r = validate_spec(&v, &StyleConfig::default());
+    assert!(
+        r.warnings.iter().any(|w| w.code == "hero_too_small"),
+        "{:?}",
+        r.warnings
+    );
+    let mut s = spec(&v);
+    s.template = Template::SoloReaction;
+    s.cast[0].slot = "center".into();
+    composition::compose(&mut s, &st, &ctx("", None), 1080.0, 1920.0);
+    let m = composition::analyze(&s, &st, AssetCatalog::embedded(), 1080.0, 1920.0);
+    assert!(m.hero_h_pct >= HERO_MIN);
+}
+
+#[test]
+fn variety_warning_when_the_shot_repeats() {
+    let st = st();
+    let mut a = spec(&base());
+    composition::compose(
+        &mut a,
+        &st,
+        &ctx("", Some(ShotScale::Medio)),
+        1080.0,
+        1920.0,
+    );
+    let mut b = a.clone();
+    b.scene_id = "s02".into();
+    let (_, w) = composition::check(&b, Some(&a), &st, AssetCatalog::embedded(), 1080.0, 1920.0);
+    assert!(w.iter().any(|w| w.code == "composition_repeats"));
+    let mut c = spec(&base());
+    let mut x = ctx("", None);
+    x.previous = Some(&a);
+    composition::compose(&mut c, &st, &x, 1080.0, 1920.0);
+    assert_ne!(
+        c.composition.as_ref().unwrap().shot,
+        a.composition.as_ref().unwrap().shot
+    );
+}
+
+#[test]
+fn n_of_m_and_steps_are_parsed() {
+    assert_eq!(parse_n_of_m("9 de cada 10 doctores"), Some((9, 10)));
+    assert_eq!(parse_n_of_m("3 de cada 100"), None);
+    let p = parse_steps(
+        "Primero detectas la señal, después avisas al equipo y por último cierras la puerta.",
+    );
+    let labels: Vec<_> = p.iter().map(|p| p.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        ["DETECTAS LA SEÑAL", "AVISAS AL EQUIPO", "CIERRAS LA PUERTA"]
+    );
+    assert_eq!(p[2].icon.as_deref(), Some("puerta"));
+}
+
+#[test]
+fn information_templates_validate_and_compile() {
+    let st = st();
+    let cat = AssetCatalog::embedded();
+    let mut v = base();
+    v["template"] = json!("data-figures");
+    v["cast"] = json!([]);
+    v["hero"] = json!("title");
+    v["figures"] = json!({"total": 10, "highlighted": 9, "icon": "doctor"});
+    let r = validate_spec(&v, &StyleConfig::default());
+    assert!(r.ok, "{:?}", r.errors);
+    let html = compile_to_html(&spec(&v), &st, cat).html;
+    assert!(html.contains("DE CADA 10") && html.matches("class=\"k-doctor\"").count() >= 10);
+
+    v["template"] = json!("flow-steps");
+    v["figures"] = Value::Null;
+    v["panels"] = json!([{"label": "UNO"}, {"label": "DOS", "icon": "lupa"}, {"label": "TRES"}]);
+    assert!(validate_spec(&v, &StyleConfig::default()).ok);
+    v["panels"] = json!([{"label": "UNO"}]);
+    assert!(!validate_spec(&v, &StyleConfig::default()).ok);
+
+    v["template"] = json!("compare-split");
+    v["panels"] = json!([{"label": "ANTES"}, {"label": "DESPUÉS"}]);
+    v["cast"] = json!([
+        {"id": "cuerpo", "pose": "slump", "expression": "sad", "slot": "left", "scale": 1.0},
+        {"id": "cuerpo", "pose": "jump", "expression": "joy", "slot": "right", "scale": 1.0}
+    ]);
+    v["hero"] = json!("cast.0");
+    let r = validate_spec(&v, &StyleConfig::default());
+    assert!(r.ok, "{:?}", r.errors);
+    assert!(compile_to_html(&spec(&v), &st, cat).html.contains("VS"));
+}
+
+#[test]
+fn expression_follows_emotion_and_narration() {
+    assert_eq!(expression_for(None, "Sienten miedo"), Some("scared"));
+    assert_eq!(
+        expression_for(None, "se preparan para combatir"),
+        Some("determined")
+    );
+    assert_eq!(expression_for(None, "¿será verdad?"), Some("doubt"));
+    assert_eq!(expression_for(Some(Emotion::Humor), "un día"), Some("joy"));
+    assert_eq!(expression_for(Some(Emotion::Calm), "un día"), None);
+}
+
+#[test]
+fn spec_without_composition_still_compiles_without_body() {
+    let st = st();
+    let html = compile_to_html(&spec(&base()), &st, AssetCatalog::embedded()).html;
+    assert!(!html.contains("bd-parado") && !html.contains("bd-guardia"));
+}

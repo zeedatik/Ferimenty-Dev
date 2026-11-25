@@ -1,0 +1,71 @@
+{
+ "schema_version": 1,
+ "scene_id": "s04",
+ "beat_id": "b04",
+ "est_duration": 5.2,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "solo-reaction",
+ "style_ref": "simple-eficaz",
+ "phase": "peligro",
+ "bg": {
+  "token": "carbon",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "EL TIEMPO SE ACABA",
+  "accent_word": "TIEMPO"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "doctor",
+   "pose": "corre",
+   "expression": "worried",
+   "slot": "center",
+   "scale": 1.0,
+   "outfit": "bata",
+   "body": "zancada"
+  }
+ ],
+ "props": [
+  {
+   "id": "reloj-arena",
+   "slot": "above-left"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "drift-up",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4,
+ "composition": {
+  "shot": "general",
+  "anchor": "third-right"
+ },
+ "motion": {
+  "entry": "fade",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6,
+  "emphasis": {
+   "target": "hero",
+   "kind": "shake",
+   "at": 0.6
+  },
+  "zoom": {
+   "from": 1.0,
+   "to": 1.05,
+   "target": "hero"
+  }
+ }
+}

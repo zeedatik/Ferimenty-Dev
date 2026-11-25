@@ -1,0 +1,27 @@
+{
+  "id": "trio-group",
+  "name": "Tres personajes",
+  "type": "trio",
+  "description": "Tres personajes a la vez: el heroe al centro (el mas grande) y dos flanqueando; hasta 3 props.",
+  "phase_fit": ["concepto", "mecanismo", "ejemplo", "peligro", "cierre"],
+  "emotion_fit": ["tension", "humor", "revelation", "neutral"],
+  "cast_min": 3,
+  "cast_max": 3,
+  "props_max": 3,
+  "deco": [],
+  "requires_fragment": false,
+  "v": {
+    "title": {"y": 0.06, "size_max": 0.06, "max_lines": 3},
+    "chip_y": 0.268,
+    "cast": {"left": [0.2, 0.52, 0.34], "center": [0.5, 0.5, 0.42], "right": [0.8, 0.52, 0.34]},
+    "props": {"above-left": [0.17, 0.36, 0.22], "above-right": [0.83, 0.36, 0.22], "below-left": [0.17, 0.63, 0.22], "below-right": [0.83, 0.63, 0.22]},
+    "fragment": [0.5, 0.53, 0.5]
+  },
+  "h": {
+    "title": {"y": 0.05, "size_max": 0.09, "max_lines": 3},
+    "chip_y": 0.33,
+    "cast": {"left": [0.22, 0.64, 0.4], "center": [0.5, 0.62, 0.5], "right": [0.78, 0.64, 0.4]},
+    "props": {"above-left": [0.16, 0.47, 0.24], "above-right": [0.84, 0.47, 0.24], "below-left": [0.16, 0.76, 0.22], "below-right": [0.84, 0.76, 0.22]},
+    "fragment": [0.5, 0.62, 0.5]
+  }
+}

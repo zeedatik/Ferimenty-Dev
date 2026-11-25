@@ -38,6 +38,20 @@ pub struct BackdropDef {
     pub label: String,
     #[serde(default)]
     pub aliases: Vec<String>,
+    /// Personajes que pertenecen a este lugar: la memoria de la historia solo impone el fondo a una
+    /// escena que los muestra (contrato v12).
+    #[serde(default)]
+    pub native_cast: Vec<String>,
+}
+
+/// Cuerpo entero (contrato v12): símbolo `bd-<id>` con piernas y torso, en el lienzo 200x360 del
+/// personaje. `feet` es la altura de los pies bajo el centro de la cabeza, en tamaños del personaje.
+#[derive(Deserialize, Clone, Debug)]
+pub struct BodyDef {
+    pub label: String,
+    pub feet: f32,
+    #[serde(default)]
+    pub aliases: Vec<String>,
 }
 
 /// Parámetros de una pose: el compilador solo los aplica (inclinación en grados hacia el centro,
@@ -118,6 +132,8 @@ struct RawCatalog {
     outfits: BTreeMap<String, OutfitDef>,
     #[serde(default)]
     backdrops: BTreeMap<String, BackdropDef>,
+    #[serde(default)]
+    bodies: BTreeMap<String, BodyDef>,
     expressions: Vec<String>,
     props: BTreeMap<String, PropDef>,
     marks: BTreeMap<String, MarkDef>,
@@ -131,6 +147,7 @@ pub struct AssetCatalog {
     pub pose_defs: BTreeMap<String, PoseDef>,
     pub outfits: BTreeMap<String, OutfitDef>,
     pub backdrops: BTreeMap<String, BackdropDef>,
+    pub bodies: BTreeMap<String, BodyDef>,
     pub expressions: Vec<String>,
     pub props: BTreeMap<String, PropDef>,
     pub marks: BTreeMap<String, MarkDef>,
@@ -191,6 +208,7 @@ impl AssetCatalog {
             pose_defs: raw.pose_defs,
             outfits: raw.outfits,
             backdrops: raw.backdrops,
+            bodies: raw.bodies,
             expressions: raw.expressions,
             props: raw.props,
             marks: raw.marks,

@@ -1230,7 +1230,7 @@ async fn catalog_service_serves_playbook_data() {
     let h = harness(Opts::default());
     assert!(h.app.styles().await.iter().any(|s| s.id == "simple-eficaz"));
     assert!(!h.app.tones().await.is_empty() && !h.app.restrictions().await.is_empty());
-    assert_eq!(h.app.templates(Some("simple-eficaz")).await.len(), 10);
+    assert_eq!(h.app.templates(Some("simple-eficaz")).await.len(), 14);
     assert!(h.app.templates(Some("zzz")).await.is_empty());
     assert_eq!(h.app.voices().await.unwrap()[0].id, "default");
     let r = h.app.health().await;

@@ -182,7 +182,7 @@ fn project_settings_without_render_engine_stay_static_png() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 11);
+    assert_eq!(CONTRACT_VERSION, 12);
 }
 
 #[test]
@@ -330,6 +330,10 @@ fn scene_enums_roundtrip() {
         Template::QuoteCard,
         Template::CtaEnd,
         Template::SceneVector,
+        Template::FlowSteps,
+        Template::DataFigures,
+        Template::CompareSplit,
+        Template::TrioGroup,
     ] {
         rt(&t);
     }

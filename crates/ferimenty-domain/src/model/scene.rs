@@ -42,6 +42,18 @@ pub struct SceneSpec {
     /// Solo modo `HtmlExperimental` (<= 80 líneas); no es el camino por defecto.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub html: Option<String>,
+    /// Plano, anclaje y suelo (contrato v12). Sin él se usa la geometría fija de la plantilla (v1 a v11).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub composition: Option<Composition>,
+    /// Parámetros de micro-movimiento para el render animado y FFmpeg (contrato v12). Solo datos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<MotionHints>,
+    /// Pasos en orden (`flow-steps`) o los dos paneles de `compare-split` (contrato v12).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<Panel>,
+    /// «N de cada M» con figuras resaltadas (`data-figures`, contrato v12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub figures: Option<Figures>,
 }
 
 /// Enum cerrado de plantillas del núcleo (v1). Amplía solo A + C (docs/14 §4.4).
@@ -58,6 +70,121 @@ pub enum Template {
     QuoteCard,
     CtaEnd,
     SceneVector,
+    /// Pasos numerados en orden (contrato v12).
+    FlowSteps,
+    /// «N de cada M» con figuras resaltadas (contrato v12).
+    DataFigures,
+    /// Dos paneles enfrentados (contrato v12).
+    CompareSplit,
+    /// Tres personajes a la vez (contrato v12).
+    TrioGroup,
+}
+
+/// Escala del plano: cuánto del cuadro ocupa el héroe.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShotScale {
+    General,
+    Medio,
+    PrimerPlano,
+}
+
+/// Dónde se ancla el héroe (regla de tercios o centro bajo).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Anchor {
+    Center,
+    CenterLow,
+    ThirdLeft,
+    ThirdRight,
+}
+
+/// Composición explícita de una escena de personajes (contrato v12).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Composition {
+    pub shot: ShotScale,
+    pub anchor: Anchor,
+    /// Dibuja un suelo y la sombra bajo los personajes cuando no hay fondo ambiental.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub floor: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum EntryKind {
+    None,
+    Fade,
+    Pop,
+    SlideUp,
+    SlideLeft,
+    SlideRight,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum EmphasisKind {
+    None,
+    Pulse,
+    Pop,
+    Shake,
+}
+
+/// Énfasis puntual sobre un elemento (`hero`, `title`, `cast.N`, `props.N`).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Emphasis {
+    pub target: String,
+    pub kind: EmphasisKind,
+    /// Instante dentro de la escena, de 0 a 1.
+    pub at: f32,
+}
+
+/// Zoom suave hacia un elemento: `from` y `to` en [1.0, 1.25].
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Zoom {
+    pub from: f32,
+    pub to: f32,
+    pub target: String,
+}
+
+/// Parámetros de entrada, énfasis y zoom que consumen el render animado y FFmpeg (HyperFrames:
+/// un movimiento héroe por plano, los secundarios 50 a 70 % de recorrido y 100 a 200 ms después).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct MotionHints {
+    pub entry: EntryKind,
+    /// Duración de la entrada del héroe (200 a 800 ms).
+    pub entry_ms: u32,
+    /// Retraso entre elementos (0 a 200 ms).
+    pub stagger_ms: u32,
+    /// Fracción del recorrido de los movimientos secundarios (0.5 a 0.7).
+    pub secondary_scale: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emphasis: Option<Emphasis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<Zoom>,
+}
+
+/// Un paso (o un panel) con su rótulo y un icono opcional (id de prop o de personaje).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Panel {
+    /// <= 28 caracteres.
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+/// «N de cada M»: `total` figuras de las que `highlighted` van resaltadas.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Figures {
+    pub total: u8,
+    pub highlighted: u8,
+    /// Id de personaje o de prop con el que se dibuja cada figura.
+    pub icon: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -91,6 +218,10 @@ pub struct CastMember {
     /// conserva su aspecto (el casco de `defensa`, las gafas de `sabio`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outfit: Option<String>,
+    /// Postura del cuerpo entero (contrato v12): `parado`, `zancada`, `guardia`, `agachado`. Sin ella
+    /// el personaje es un busto (v1 a v11) o Rust le asigna un cuerpo según el plano.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

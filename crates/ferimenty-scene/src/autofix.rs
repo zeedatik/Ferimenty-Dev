@@ -82,6 +82,11 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
                             "atuendo `{}` desconocido quitado",
                             c.outfit.take().unwrap_or_default()
                         ));
+                    } else if e.path.ends_with("/body") {
+                        log.push(format!(
+                            "cuerpo `{}` desconocido quitado",
+                            c.body.take().unwrap_or_default()
+                        ));
                     } else if e.path.ends_with("/pose") {
                         log.push(format!("pose `{}` -> front", c.pose));
                         c.pose = "front".into();
@@ -126,10 +131,10 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
             log.push("marca desconocida quitada".into());
         }
     }
-    if has("too_many_cast") && s.cast.len() > 2 {
-        removed_cast.extend(2..s.cast.len());
-        s.cast.truncate(2);
-        log.push("reparto recortado a 2".into());
+    if has("too_many_cast") && s.cast.len() > 3 {
+        removed_cast.extend(3..s.cast.len());
+        s.cast.truncate(3);
+        log.push("reparto recortado a 3".into());
     }
     if has("too_many_props") {
         s.props.truncate(3);
@@ -207,14 +212,26 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
     if has("out_of_safe_zone") {
         let (wf, hf) = (w as f32, h as f32);
         for _ in 0..24 {
-            let items = layout::place(&s, lay, wf, hf, vert);
+            let items = crate::composition::place_all(&s, tpl, &st, cat, wf, hf, vert);
             let Some(it) = items
                 .iter()
                 .find(|i| layout::overflow_px(i, wf, hf, vert, &st).is_some())
             else {
                 break;
             };
-            if it.is_cast {
+            if let Some(c) = s.composition.as_mut()
+                && crate::composition::is_composable(s.template)
+            {
+                // composición: se baja el plano (el tamaño sale del plano, no de `scale`)
+                use ferimenty_domain::ShotScale as S;
+                let next = match c.shot {
+                    S::PrimerPlano => S::Medio,
+                    S::Medio => S::General,
+                    S::General => break,
+                };
+                log.push(format!("plano {:?} -> {next:?} por zona segura", c.shot));
+                c.shot = next;
+            } else if it.is_cast {
                 let c = &mut s.cast[it.idx];
                 c.scale = ((c.scale - 0.1) * 10.0).round() / 10.0;
                 log.push(format!("scale de cast.{} -> {}", it.idx, c.scale));

@@ -15,7 +15,7 @@ RESTRICCIONES ABSOLUTAS (sin ellas la geometría se desvía)
 - PROHIBIDO: elementos pequeños flotando sin sujeto, todo del mismo tamaño y centrado, tres props en fila, decoración sin función, personajes de frente y quietos si la acción pide otra pose.
 
 REGLAS DE LA SPEC
-- Máximo 2 personajes, 3 props y 4 marcas; `chip` es null o ≤ 28 caracteres; `fragment` es null.
+- Máximo 3 personajes (con 3 usa trio-group: héroe `center`, otros `left` y `right`), 3 props y 4 marcas. Rust fija después el plano, el cuerpo entero y el suelo: tú elige bien `expression` según la emoción (determined, scared, joy, doubt, surprised, worried, angry...) y no dejes a todos en neutral o calm; `chip` es null o ≤ 28 caracteres; `fragment` es null.
 - `bg.token` es el fondo de la fase del contexto (Rust lo fija); `vignette` entre 0 y 3.
 - Conserva `scene_id`, `beat_id`, `aspect`, `style_ref` (el estilo vigente), `phase` (en español: gancho, concepto, mecanismo, ejemplo, peligro o cierre) y `est_duration` del contexto. Cámara none o push-in suave; transición cut, o fade si cambia la fase.
 - Cara y héroe dentro de la zona segura. `props` contiene objetos con solo `id` y `slot`.

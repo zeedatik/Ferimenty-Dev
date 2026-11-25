@@ -1,0 +1,27 @@
+{
+  "id": "compare-split",
+  "name": "Comparacion en dos paneles",
+  "type": "compare",
+  "description": "Dos paneles enfrentados (arriba y abajo en vertical), cada uno con su personaje y un rotulo (panels); VS en el medio.",
+  "phase_fit": ["concepto", "mecanismo", "ejemplo", "peligro"],
+  "emotion_fit": ["neutral", "tension", "humor", "revelation"],
+  "cast_min": 0,
+  "cast_max": 2,
+  "props_max": 0,
+  "deco": [],
+  "requires_fragment": false,
+  "v": {
+    "title": {"y": 0.06, "size_max": 0.06, "max_lines": 3},
+    "chip_y": 0.268,
+    "cast": {"left": [0.3, 0.4, 0.4], "right": [0.3, 0.6, 0.4]},
+    "props": {},
+    "fragment": [0.5, 0.53, 0.5]
+  },
+  "h": {
+    "title": {"y": 0.05, "size_max": 0.09, "max_lines": 2},
+    "chip_y": 0.3,
+    "cast": {"left": [0.25, 0.55, 0.4], "right": [0.75, 0.55, 0.4]},
+    "props": {},
+    "fragment": [0.5, 0.62, 0.5]
+  }
+}

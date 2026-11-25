@@ -13,7 +13,7 @@ TRADUCCIÓN DE HALLAZGOS A REGLAS DE UNA LÍNEA:
 - text_overflow / unreadable_at_576 -> `title.text` a <= 5 palabras (máx. 7, <= 64 caracteres), sin perder el sentido; quita adjetivos, no la idea.
 - out_of_safe_zone / clipped_edges -> mueve el elemento de `path` a otro `slot` del catálogo o baja su `scale` (0.6-1.0).
 - missing_cast → agrega el reparto que exige la plantilla con símbolos y slots pertinentes, o elige una plantilla que admita una escena sin personajes.
-- too_many_cast -> deja <= 2 personajes (el héroe y uno secundario con scale 0.6).
+- too_many_cast -> deja <= 3 personajes (el héroe y hasta dos secundarios más pequeños).
 - fragment_rejected -> rehaz el `fragment` solo con <use href="#id"> y formas básicas (circle, rect, path), <= 40 nodos, colores var(--tok-*); si no lo logras, pon "fragment": null.
 - low_contrast / blank_image / font_missing -> no dependen del texto: cambia `bg.token` por otro del catálogo con más contraste, o `bg.vignette` a 1-2.
 - fragment_rejected por etiqueta prohibida (script, image, foreignObject, filter, animate) -> elimina esa etiqueta.

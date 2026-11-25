@@ -162,7 +162,7 @@ pub(crate) fn parse_segmentation(
             .flatten()
             .filter_map(|x| x.as_str().map(str::to_lowercase))
             .filter(|x| names.contains(x))
-            .take(2)
+            .take(3)
             .collect();
         let visual_split = parse_visual_split(n.get("visual_split"), &texto);
         beats.push(Beat {

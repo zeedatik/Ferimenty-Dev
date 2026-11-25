@@ -90,9 +90,12 @@ mod tests {
     }
 
     #[test]
-    fn catalog_has_ten_templates_and_enough_symbols() {
+    fn catalog_has_fourteen_templates_and_enough_symbols() {
         let c = AssetCatalog::embedded();
-        assert_eq!(c.templates.len(), 10);
+        assert_eq!(c.templates.len(), 14);
+        for id in c.bodies.keys() {
+            assert!(c.symbol(&format!("bd-{id}")).is_some(), "{id}");
+        }
         assert!(c.symbol_count() >= 20, "{}", c.symbol_count());
         for id in c.cast.keys() {
             assert!(c.symbol(&format!("c-{id}")).is_some(), "{id}");

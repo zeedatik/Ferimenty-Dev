@@ -463,11 +463,145 @@ fn do_fallback(inner: &Inner, w: &mut Work, b: &Beat, style: &StyleConfig) {
     let mut spec = fallback_spec(b, style);
     spec.scene_id = w.shot_id(b);
     w.report = validate_spec(&json!(spec), style);
+    // Aun la plantilla segura usa el motor de composición (plano, cuerpo entero, suelo).
+    if let Ok(tokens) = StyleTokens::load(&style.preset, style.acento.as_deref()) {
+        let (cw, ch) = style.size();
+        let mut composed = spec.clone();
+        ferimenty_scene::composition::compose(
+            &mut composed,
+            &tokens,
+            &ferimenty_scene::composition::ComposeContext {
+                shot_hint: None,
+                previous: None,
+                emotion: Some(b.emocion),
+                narration: &b.texto_narracion,
+                form: None,
+                data_point: None,
+            },
+            cw as f32,
+            ch as f32,
+        );
+        let r = validate_spec(&json!(composed), style);
+        if r.ok {
+            spec = composed;
+            w.report = r;
+        }
+    }
     w.spec = Some(spec);
     w.direction = None;
     w.origin = SceneOrigin::Plantilla;
     w.need_llm = false;
     w.need_capture = true;
+}
+
+/// Respaldo que ilustra el sujeto principal de la narración (contrato v12): el personaje que actúa,
+/// su atuendo, su pose y los objetos que la narración nombra, compuestos con el mismo motor de
+/// planos. Si no valida, se queda la plantilla genérica.
+fn illustrate_fallback(
+    p: &Project,
+    tokens: &StyleTokens,
+    w: &mut Work,
+    beat: &Beat,
+    direction: Option<SceneDirection>,
+) {
+    use ferimenty_domain::{CastMember, PropRef, Template};
+    use ferimenty_playbook::fidelity::{expectations, resolve_element};
+    let Some(mut spec) = w.spec.clone() else {
+        return;
+    };
+    let style = &p.ajustes.estilo;
+    let brief = brief_for(p, beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+    let cat = AssetCatalog::embedded();
+    let ex = expectations(&brief, direction.as_ref());
+    let mut ids: Vec<String> = Vec::new();
+    let (mut outfit, mut pose): (Option<String>, Option<String>) = (None, None);
+    let mut props: Vec<String> = Vec::new();
+    let mut bg: Option<String> = None;
+    let mut seen_cast: Vec<String> = Vec::new();
+    for e in &ex {
+        let pick = e
+            .any
+            .iter()
+            .find(|a| !a.starts_with("cast:"))
+            .or_else(|| e.any.first());
+        for a in e.any.iter().filter(|a| a.starts_with("cast:")) {
+            seen_cast.push(a[5..].to_string());
+        }
+        let Some((kind, id)) = pick.and_then(|a| a.split_once(':')) else {
+            continue;
+        };
+        match kind {
+            "outfit" if outfit.is_none() => outfit = Some(id.to_string()),
+            "pose" if pose.is_none() => pose = Some(id.to_string()),
+            "prop" if props.len() < 2 && !props.iter().any(|x| x == id) => {
+                props.push(id.to_string())
+            }
+            "bg" if bg.is_none() => bg = Some(id.to_string()),
+            _ => {}
+        }
+    }
+    if let Some(va) = direction.as_ref().and_then(|d| d.visual_action.as_ref()) {
+        let r = resolve_element(&va.subject, &brief);
+        if let (Some("cast"), Some(id)) = (r.kind.as_deref(), r.id) {
+            ids.push(id);
+        }
+    }
+    ids.extend(beat.personajes_presentes.iter().cloned());
+    ids.extend(seen_cast);
+    ids.retain(|i| cat.cast.contains_key(i));
+    let mut uniq: Vec<String> = Vec::new();
+    for i in ids {
+        if !uniq.contains(&i) {
+            uniq.push(i);
+        }
+    }
+    uniq.truncate(3);
+    if uniq.is_empty() {
+        return;
+    }
+    let (template, slots): (Template, &[&str]) = match uniq.len() {
+        1 => (Template::SoloReaction, &["center"]),
+        2 => (Template::DuoDialogue, &["left", "right"]),
+        _ => (Template::TrioGroup, &["center", "left", "right"]),
+    };
+    spec.template = template;
+    spec.cast = uniq
+        .iter()
+        .zip(slots)
+        .enumerate()
+        .map(|(i, (id, slot))| CastMember {
+            id: id.clone(),
+            pose: pose.clone().unwrap_or_else(|| "front".into()),
+            expression: "neutral".into(),
+            slot: (*slot).into(),
+            scale: if i == 0 { 1.0 } else { 0.8 },
+            outfit: outfit.clone(),
+            body: None,
+        })
+        .collect();
+    let prop_slots = ["above-right", "above-left"];
+    spec.props = props
+        .iter()
+        .zip(prop_slots)
+        .filter(|(id, _)| cat.props.contains_key(*id))
+        .map(|(id, slot)| PropRef {
+            id: id.clone(),
+            slot: slot.into(),
+        })
+        .collect();
+    spec.hero = "cast.0".into();
+    spec.marks.clear();
+    spec.bg.scene = bg.filter(|b| cat.backdrops.contains_key(b));
+    let d = direction.unwrap_or_else(|| SceneDirection::basic("", "", ""));
+    let report = validate_spec(&json!(spec), style);
+    let previous = previous_spec(p, w);
+    let (spec, report, notes) =
+        compose_final(spec, report, style, tokens, (&brief, &d), previous.as_ref());
+    if report.ok {
+        accept_spec(w, spec, report, notes);
+        w.origin = SceneOrigin::Plantilla;
+        w.need_capture = true;
+    }
 }
 
 /// Autoría de una escena según el modo del proyecto. Deja la spec aceptada en `w` (o el respaldo).
@@ -505,7 +639,9 @@ async fn author_single(
                 .map(|i| format!("[{}] {}", i.code, i.path))
                 .collect::<Vec<_>>()
                 .join("; ");
+            let dir = w.direction.clone();
             do_fallback(inner, w, &beat, style);
+            illustrate_fallback(p, tokens, w, &beat, dir);
             w.fallback = true;
             ctx.emit(EventKind::SceneFallback {
                 beat_id: beat.id.clone(),
@@ -756,6 +892,142 @@ fn author_feedback(w: &Work) -> String {
 }
 
 /// Acepta una spec válida; recuerda los avisos de coherencia con la dirección si quedaron.
+/// Una plantilla de información sin sus datos (`panels`, `figures`) los recibe de la narración; si no
+/// se pueden derivar, la escena pasa a `solo-reaction` en lugar de fallar (contrato v12).
+fn prefill_info(v: &mut Value, narration: &str, data_point: Option<&str>) {
+    use ferimenty_scene::composition::{parse_n_of_m, parse_steps};
+    let template = v["template"].as_str().unwrap_or("").to_string();
+    let have = |k: &str| v.get(k).is_some_and(|x| !x.is_null() && x != &json!([]));
+    match template.as_str() {
+        "flow-steps" if !have("panels") => {
+            let steps = parse_steps(narration);
+            if steps.is_empty() {
+                v["template"] = json!("solo-reaction");
+            } else {
+                v["panels"] = json!(steps);
+            }
+        }
+        "data-figures" if !have("figures") => {
+            let text = format!("{} {narration}", data_point.unwrap_or(""));
+            match parse_n_of_m(&text) {
+                Some((n, m)) => {
+                    let icon = v["cast"][0]["id"].as_str().unwrap_or("cuerpo").to_string();
+                    v["figures"] = json!({"total": m, "highlighted": n, "icon": icon});
+                }
+                None => v["template"] = json!("solo-reaction"),
+            }
+        }
+        "compare-split" if !have("panels") => v["template"] = json!("duo-dialogue"),
+        _ => {}
+    }
+    if v["template"] == json!("solo-reaction")
+        && v["cast"].as_array().is_some_and(|c| c.len() == 1)
+        && let Some(c) = v["cast"][0].as_object_mut()
+    {
+        c.insert("slot".into(), json!("center"));
+    }
+}
+
+/// Un fondo ambiental solo se queda si la escena muestra a un personaje de ese lugar o la narración
+/// lo nombra: el lugar de la memoria no se impone a una escena que no tiene que ver (contrato v12).
+fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
+    let Some(id) = spec.bg.scene.clone() else {
+        return;
+    };
+    let cat = AssetCatalog::embedded();
+    let Some(def) = cat.backdrops.get(&id) else {
+        return;
+    };
+    let text = ferimenty_playbook::brief::fold(narration);
+    let named = std::iter::once(def.label.as_str())
+        .chain(def.aliases.iter().map(String::as_str))
+        .any(|a| text.contains(&ferimenty_playbook::brief::fold(a)));
+    let native = spec.cast.iter().any(|c| def.native_cast.contains(&c.id));
+    if !named && !native {
+        spec.bg.scene = None;
+    }
+}
+
+/// Composición determinista (contrato v12): plano, cuerpo entero, suelo, plantilla de información y
+/// expresión por la emoción. Si la spec compuesta no valida, se conserva la del autor.
+fn compose_final(
+    spec: SceneSpec,
+    mut report: ValidationReport,
+    style: &StyleConfig,
+    tokens: &StyleTokens,
+    (brief, direction): (&SceneBrief, &SceneDirection),
+    previous: Option<&SceneSpec>,
+) -> (SceneSpec, ValidationReport, Vec<ValidationIssue>) {
+    use ferimenty_scene::composition::{self as comp, ComposeContext};
+    let (cw, ch) = style.size();
+    let (wf, hf) = (cw as f32, ch as f32);
+    let va = direction.visual_action.as_ref();
+    let hint = va.and_then(|v| v.shot).map(|s| match s {
+        ferimenty_domain::ShotSize::General => ferimenty_domain::ShotScale::General,
+        ferimenty_domain::ShotSize::Medio => ferimenty_domain::ShotScale::Medio,
+        ferimenty_domain::ShotSize::Detalle => ferimenty_domain::ShotScale::PrimerPlano,
+    });
+    let mut composed = spec.clone();
+    justify_backdrop(&mut composed, &brief.beat.narration);
+    let mut notes = comp::compose(
+        &mut composed,
+        tokens,
+        &ComposeContext {
+            shot_hint: hint,
+            previous,
+            emotion: Some(brief.beat.emotion),
+            narration: &brief.beat.narration,
+            form: va.and_then(|v| v.form.as_deref()),
+            data_point: direction.data_point.as_deref(),
+        },
+        wf,
+        hf,
+    );
+    let mut r2 = validate_spec(&json!(composed), style);
+    let (spec, mut report) = if r2.ok {
+        r2.auto_fixes = report.auto_fixes.clone();
+        // los avisos de composición del autor ya no valen: se recalcularon sobre la spec compuesta
+        r2.warnings.extend(
+            report
+                .warnings
+                .iter()
+                .filter(|w| {
+                    !matches!(
+                        w.code.as_str(),
+                        "hero_too_small"
+                            | "empty_quadrant"
+                            | "composition_repeats"
+                            | "template_mismatch"
+                    )
+                })
+                .cloned(),
+        );
+        (composed, r2)
+    } else {
+        notes.clear();
+        let why = r2
+            .errors
+            .first()
+            .map_or_else(String::new, |e| format!("[{}] {}", e.code, e.path));
+        report.warnings.push(issue(
+            "composition_skipped",
+            "/composition",
+            format!("la composición automática no validó ({why}); se conserva la spec del autor"),
+            Some("revisa plantilla, slots y props"),
+        ));
+        (spec, report)
+    };
+    let (_, warnings) = comp::check(&spec, previous, tokens, AssetCatalog::embedded(), wf, hf);
+    // el aviso de variedad solo existe con la escena anterior: se añade aquí
+    for w in warnings
+        .into_iter()
+        .filter(|w| w.code == "composition_repeats")
+    {
+        report.warnings.push(w);
+    }
+    (spec, report, notes)
+}
+
 fn accept_spec(
     w: &mut Work,
     spec: SceneSpec,
@@ -839,7 +1111,16 @@ async fn author_two_stage(
         }
         if w.attempts >= inner.cfg.scene_max_attempts {
             if let Some((spec, report, notes)) = best.take() {
-                accept_spec(w, spec, report, notes);
+                let previous = previous_spec(p, w);
+                let (spec, report, extra) = compose_final(
+                    spec,
+                    report,
+                    style,
+                    tokens,
+                    (&base, &direction),
+                    previous.as_ref(),
+                );
+                accept_spec(w, spec, report, notes.into_iter().chain(extra).collect());
                 return Ok(TwoStage::Done);
             }
             let reason = w
@@ -848,7 +1129,9 @@ async fn author_two_stage(
                 .map(|i| format!("[{}] {}", i.code, i.path))
                 .collect::<Vec<_>>()
                 .join("; ");
+            let dir = w.direction.clone();
             do_fallback(inner, w, &beat, style);
+            illustrate_fallback(p, tokens, w, &beat, dir);
             w.fallback = true;
             ctx.emit(EventKind::SceneFallback {
                 beat_id: beat.id.clone(),
@@ -911,6 +1194,11 @@ async fn author_two_stage(
         prune_props_not_in_direction(&mut v, &brief, &direction);
         resolve_slot_collisions(&mut v, &brief);
         let imposed = impose_visual_action(&mut v, &brief, &direction);
+        prefill_info(
+            &mut v,
+            &brief.beat.narration,
+            direction.data_point.as_deref(),
+        );
         // Campos que el beat ya decide: fase y duración se imponen, no se piden al modelo.
         v["phase"] = json!(brief.beat.phase);
         v["est_duration"] = json!(brief.beat.est_duration);
@@ -960,7 +1248,15 @@ async fn author_two_stage(
                     );
                 }
                 if found.is_empty() {
-                    accept_spec(w, spec, report, notes);
+                    let (spec, report, extra) = compose_final(
+                        spec,
+                        report,
+                        style,
+                        tokens,
+                        (&brief, &direction),
+                        previous.as_ref(),
+                    );
+                    accept_spec(w, spec, report, notes.into_iter().chain(extra).collect());
                     return Ok(TwoStage::Done);
                 }
                 if !found.iter().any(|i| i.code == "missing_cast") {

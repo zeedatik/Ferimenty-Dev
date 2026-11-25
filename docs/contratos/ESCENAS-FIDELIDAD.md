@@ -46,6 +46,41 @@ Lectura honesta: la cobertura sube de 42 % a 63 % sin subir el tiempo (713 s fre
 
 Lectura visual (`/Users/luis/Documents/Ferimenty-pruebas/fidelidad/`, carpetas `base-v9/` y `v10-final/`): N01 pasa de dos células lisas a dos células con casco y brazos en guardia; N02 muestra al virus sobre la célula en el torrente; N03 muestra una moneda grande, una flecha que sube y una montaña. Fallos que se ven: en N01 las dos figuras se solapan; N05 y N09 llevan el fondo de interior del cuerpo de la memoria aunque la narración no lo pida (la memoria fija un lugar para toda la historia); N09 («tres pasos») es un personaje pequeño con una etiqueta y mucho vacío, porque `flow-steps` no existe (F5).
 
+## Estado v12: composición
+
+Rama `feat/fidelidad-composicion`, contrato [v12](CAMBIO-12.md). Problema que ataca: en 9:16 el héroe de v10 ocupaba ≈ 25 % del alto, quedaba arriba y la mitad inferior estaba vacía; caras iguales y de ojos cerrados; «tres pasos» casi vacío; sin tercer personaje; respaldo genérico; fondo de la memoria impuesto sin venir al caso.
+
+| Rebanada | Estado v12 | Qué hay |
+| --- | --- | --- |
+| Composición por plano y espacio inferior | Cumple en las escenas de personajes con plano medio; parcial en `general` de un solo personaje | `composition::place` (general, medio, primer plano; cuerpo entero, suelo y sombra), `analyze`/`check` y avisos `hero_too_small`, `empty_quadrant`, `composition_repeats`; autoajuste en `compose` y baja de plano en el `autofix`. Prueba: `cargo test -p ferimenty-scene --test composition` |
+| F3 cuerpo entero y expresiones | Cumple | 4 cuerpos (`parado`, `zancada`, `guardia`, `agachado`) con brazos en los hombros; `determined`, `scared`, `joy`, `doubt` y `calm` con ojos abiertos; expresión por emoción y narración |
+| F5 plantillas de información | Cumple en N06 y N09 | `flow-steps`, `data-figures` («N de cada M» resaltadas), `compare-split` (probada en pruebas y hoja offline, sin caso en las 10 narraciones), `trio-group`; `panels` y `figures` los deriva Rust de la narración |
+| Reparto de 2 y 3 | Cumple | N07 dibuja los tres personajes (`trio-group`) |
+| F4 fondo condicionado | Cumple en N04, N05, N06, N08, N09 | El fondo de la memoria solo se queda si la escena muestra a un personaje del lugar (`native_cast`) o la narración lo nombra |
+| Respaldo ilustrado | Parcial | `illustrate_fallback` (sujeto, atuendo, pose, props, fondo de la dirección) y la plantilla segura también se compone; probado solo con fakes (en la medición ninguna escena cayó al respaldo) |
+| F7 micro-movimiento | Solo datos | `SceneSpec.motion` con entrada, énfasis y zoom derivados por plano, fase y emoción; el render animado de v11 aún no lo lee |
+| Calibración (F10) | Sin hacer | Los umbrales 40 % y 62 % de vacío son de HyperFrames y de ojo, no calibrados |
+
+### Medición con Qwen3-4B instruct real (perfil `dev-mac`, 10 narraciones, una corrida; `bench/fidelidad/resultados/v12-diez`)
+
+Comando: `python3 -I bench/fidelidad/run_fidelidad.py --bin RUTA --out DIR --ids N01,...,N10`; luego `resumen.py DIR` y `composicion.py DIR_PNG`. Entorno: macOS arm64, 8 GB, Ollama con `qwen3:4b-instruct-2507-q4_K_M`, binario release del commit medido. Imágenes y hoja de contacto: `/Users/luis/Documents/Ferimenty-pruebas/fidelidad/v11/` (la carpeta se llama v11 por pedido del orquestador; el contrato es v12).
+
+| | v10-final | v12 |
+| --- | --- | --- |
+| Cobertura (`resumen.py`) | 24/38 | 20/38 (ver nota) |
+| Primer intento válido | 8/10 | 5/10 |
+| Pared de 10 escenas | 713 s | 507 s |
+| Tokens generados | 4630 | 5641 |
+| Métrica de tinta sobre el PNG (`composicion.py`): caja del contenido, % del alto del campo / del ancho | 49,3 % / 71,0 % (media) | 65,0 % / 77,8 % (media) |
+| Peor cuadrante vacío según esa métrica (media) | 97,0 % | 93,8 % |
+| Escenas con personaje de cuerpo entero y suelo o fondo | 0/10 | 7/10 |
+
+La métrica de tinta (`composicion.py`) cuenta solo los píxeles del color de contorno: el suelo, la sombra y los fondos planos no tienen contorno y cuentan como vacío, así que subestima el uso del espacio inferior y la mejora que se ve en la hoja (el torso y las piernas sí cuentan; el suelo no). La métrica por cajas de Rust (`composition::analyze`, avisos `empty_quadrant` y `hero_too_small`) cuenta el suelo y el fondo ambiental. Con ella, sobre las specs de v10 compuestas con `compose` (`examples/hoja.rs`), el héroe pasó de ≈ 25 % a 45–74 % del alto del campo y el peor cuadrante vacío quedó entre 23 y 84 % (el 84 % es N04, un solo personaje en plano general). Sobre la corrida real quedaron 4 avisos `empty_quadrant` (N04, N05, N08 y N10) y ningún `hero_too_small`.
+
+Notas honestas. La cobertura baja porque `cobertura.py` busca ids de personaje y props en la spec: en N06 y N09 el héroe pasó a ser una plantilla de información sin reparto (0/5 y 0/3), y la lectura visual sí las da por buenas. N09 se aceptó con los avisos `direction_cast_missing` y `low_coverage` tras tres intentos. El primer intento válido bajó de 8 a 5 porque el director y el autor ahora pueden pedir tres personajes y plantillas con datos (`direction_cast_missing`, esquema); la pared bajó porque hay menos reintentos largos y el autor escribe menos en N06. Una corrida por configuración: el ruido de muestreo es grande.
+
+**Lectura visual** (hoja `v11/hoja-v11.png` frente a `v10-final`): ahora hay jerarquía y variedad. N01 muestra dos defensas con casco, la grande en zancada con cuerpo entero y la pequeña en guardia; N02 y N07 usan plano general y medio con sombra en el suelo; N07 dibuja los tres personajes (sabio asustado tapándose los oídos, enemigo, doctor pequeño); N03, N05 y N08 son planos medios con el héroe en torno al 70 % del alto del campo y expresiones distintas (determinación, alegría, ceño); N06 es una rejilla de 10 figuras con 9 resaltadas y N09 tres pasos numerados con icono y pista de progreso. Fallos que se ven: N10 sigue con el personaje pequeño en la plantilla `cta-end` (la composición no se aplicó y no quedó el aviso `composition_skipped`; causa sin diagnosticar); N04 y N08, con un solo personaje en plano general, dejan cuadrantes vacíos (`empty_quadrant`); en N02 el virus es muy pequeño frente a la célula.
+
 ### Principios del método de arte y de HyperFrames: cuáles se aplicaron
 
 HyperFrames (HeyGen, HTML a video) se leyó solo como fuente de método; no se ejecutó. Aplicados: guion visual explícito antes de la imagen y editable (sujeto, verbo físico, metáfora, lugar, momento, plano; `visual_action`); elegir primero la forma de la información (`form`, lista cerrada que recomienda plantilla); objetos legibles sin etiqueta (atuendos, 10 props y 6 fondos con material y detalles); bloque de RESTRICCIONES ABSOLUTAS y lista PROHIBIDA en los prompts del director y del autor; textos siempre dibujados por código; identidad consistente (mismo reparto y paleta, variedad por plano, pose y fondo); cámara por intención del plano y variada entre escenas; ejemplos variados (6, no solo biología); autocrítica determinista (cobertura, repetición, erratas). No aplicados: cifras duras de composición («el héroe ocupa 40 %», un movimiento héroe) solo están en el prompt, sin validación en Rust; «algo nuevo cada 2 a 4 s» y diagramas que crecen por beat (necesitan animación real); intercalado sistemático de tarjetas de datos; progresión de beats; validación de centrado. La lista BANNED no se amplió con un primer render sistemático. El segundo plano y las capas animadas siguen en F7 y F8.
