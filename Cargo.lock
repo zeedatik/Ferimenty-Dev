@@ -1041,6 +1041,8 @@ dependencies = [
  "ferimenty-testkit",
  "reqwest",
  "serde_json",
+ "sha2",
+ "tempfile",
  "tokio",
  "wiremock",
 ]

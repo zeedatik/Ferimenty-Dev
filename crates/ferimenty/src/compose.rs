@@ -7,7 +7,7 @@ use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
 use ferimenty_adapter_fs::FsArtifactStore;
 use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig, RequestLimits};
 use ferimenty_adapter_sqlite::SqliteRepository;
-use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig};
+use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig, QwenConfig, QwenTts};
 use ferimenty_adapter_tts_say::{SayConfig, SayTts};
 use ferimenty_app::{App, AppConfig, AppDeps, RandomIdGen, SemaphoreGate};
 use ferimenty_config::Config;
@@ -158,6 +158,17 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         "http" => Arc::new(HttpTts::new(HttpTtsConfig::new(
             cfg.tts.base_url.clone().unwrap_or_default(),
         ))?),
+        "qwen" => {
+            let mut q = QwenConfig::new(&data_dir);
+            q.fallback = match cfg.tts.fallback.as_deref() {
+                Some("say") => Some(Arc::new(SayTts::new(SayConfig::default()))),
+                _ => None,
+            };
+            if let Some(s) = cfg.tts.idle_seconds {
+                q.idle_seconds = s;
+            }
+            Arc::new(QwenTts::new(q))
+        }
         _ => Arc::new(FakeTts::new()),
     };
     let real_capture = cfg.capture.adapter == "chromium";

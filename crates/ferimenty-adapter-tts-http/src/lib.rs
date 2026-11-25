@@ -8,6 +8,12 @@
 //! La duración se **mide** en el WAV recibido. Texto vacío: silencio de 1.5 s sin llamar al
 //! sidecar. El JSON se construye y lee con `serde_json`.
 
+pub mod installer;
+pub mod manifest;
+pub mod qwen;
+
+pub use qwen::{LaunchOverride, QwenConfig, QwenTts};
+
 use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError, VoiceInfo, VoiceRef};
 use ferimenty_ports::{SpeechRequest, SpeechResult, SpeechSynthesizer};

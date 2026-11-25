@@ -17,8 +17,12 @@ thinking_budget_tokens = 2048
 keep_alive = "5m"                                  # residencia entre llamadas de una misma etapa; la descarga la hace el turno pesado (unload verificado)
 
 [tts]
-adapter = "say"
-voice = "Monica"
+# Qwen3-TTS local (contrato v14). Los pesos se descargan bajo demanda desde el selector de voz;
+# hasta entonces responde `say` (calidad baja, con aviso en el selector).
+adapter = "qwen"
+fallback = "say"
+voice = "default"          # qwen-es-f si el modelo está descargado; si no, la voz de `say`
+idle_seconds = 120         # el servicio libera la memoria tras este tiempo sin uso
 
 [align]
 adapter = "proportional"
