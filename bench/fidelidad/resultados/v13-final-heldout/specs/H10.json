@@ -1,0 +1,73 @@
+{
+ "schema_version": 1,
+ "scene_id": "s10",
+ "beat_id": "b10",
+ "est_duration": 7.0,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "solo-reaction",
+ "style_ref": "simple-eficaz",
+ "phase": "cierre",
+ "bg": {
+  "token": "marino",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "RESPIRA HONDO Y DESCANSAR",
+  "accent_word": "HONDO"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "cuerpo",
+   "pose": "front",
+   "expression": "calm",
+   "slot": "center",
+   "scale": 1.0,
+   "body": "parado"
+  }
+ ],
+ "props": [
+  {
+   "id": "ic-eye-closed",
+   "slot": "above-left"
+  },
+  {
+   "id": "ic-brain",
+   "slot": "above-right"
+  },
+  {
+   "id": "ic-volume",
+   "slot": "below-left"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "push-in",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4,
+ "composition": {
+  "shot": "medio",
+  "anchor": "third-right"
+ },
+ "motion": {
+  "entry": "fade",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6,
+  "zoom": {
+   "from": 1.0,
+   "to": 1.08,
+   "target": "hero"
+  }
+ }
+}

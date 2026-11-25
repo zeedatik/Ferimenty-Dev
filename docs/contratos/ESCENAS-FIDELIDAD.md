@@ -81,6 +81,36 @@ Notas honestas. La cobertura baja porque `cobertura.py` busca ids de personaje y
 
 **Lectura visual** (hoja `v11/hoja-v11.png` frente a `v10-final`): ahora hay jerarquía y variedad. N01 muestra dos defensas con casco, la grande en zancada con cuerpo entero y la pequeña en guardia; N02 y N07 usan plano general y medio con sombra en el suelo; N07 dibuja los tres personajes (sabio asustado tapándose los oídos, enemigo, doctor pequeño); N03, N05 y N08 son planos medios con el héroe en torno al 70 % del alto del campo y expresiones distintas (determinación, alegría, ceño); N06 es una rejilla de 10 figuras con 9 resaltadas y N09 tres pasos numerados con icono y pista de progreso. Fallos que se ven: N10 sigue con el personaje pequeño en la plantilla `cta-end` (la composición no se aplicó y no quedó el aviso `composition_skipped`; causa sin diagnosticar); N04 y N08, con un solo personaje en plano general, dejan cuadrantes vacíos (`empty_quadrant`); en N02 el virus es muy pequeño frente a la célula.
 
+## Estado v13: biblioteca de símbolos y cobertura
+
+Rama `feat/fidelidad-iconos-cobertura`, contrato [v13](CAMBIO-13.md). Evaluación honesta primero: conjunto held-out de 12 narraciones de temas variados ([narraciones-heldout.json](../../bench/fidelidad/narraciones-heldout.json), escrito y congelado antes de medir y de construir la biblioteca; no se usó para ajustar nada) y evaluador (`cobertura.py`) que entiende las plantillas v12 (`data-figures`, `flow-steps`) y cuenta como no representable lo que el binario medido no podía dibujar.
+
+| Rebanada | Estado v13 |
+| --- | --- |
+| Evaluación held-out y línea base | Cumple (v12 medido con el binario `ferimenty-v12-base`) |
+| Biblioteca de símbolos y recuperación | Cumple en léxico (821 iconos, saneador, estilo, editor); embedding guardado y probado pero apagado por defecto (no mejoró) |
+| Reintento por cobertura y composición determinista | Cumple, con la salvedad de falsos positivos por alias |
+| Variedad y continuidad | Parcial: plano nunca repetido y avisos de secuencia; sin validar identidad de atuendo entre escenas |
+| Deudas v12 | Parcial: plano general de un solo personaje corregido; N10/`cta-end`, título repetido con subtítulo y comparación sin caso sin resolver |
+
+### Medición con Qwen3-4B instruct real (`dev-mac`, una corrida por configuración, `bench/fidelidad/resultados/v13-*`)
+
+Entorno: macOS arm64 8 GB, Ollama nativo, binario release de cada commit; la máquina tenía otra carga durante la línea base (load average 11 a 23): sus tiempos son altos y no comparables con la tabla v12. Cobertura con el evaluador corregido, con `--sin-biblioteca` para la línea base. Imágenes y hojas: `/Users/luis/Documents/Ferimenty-pruebas/fidelidad/v13/`.
+
+| | Ajuste (10) base v12 | Ajuste v13 | Held-out (12) base v12 | Held-out v13 |
+| --- | --- | --- | --- | --- |
+| Cobertura | 22/38 (58 %) | 27/38 (71 %) | 12/41 (29 %) | 25/41 (61 %) |
+| No representables | 2 | 2 | 20 | 1 |
+| Primer intento válido | 7/10 | 4/10 | 9/12 | 7/12 |
+| Pared | 813 s | 715 s | 855 s | 653 s |
+| Tiempo LLM por escena | 77,6 s | 69,9 s | 69,2 s | 53,2 s |
+| Tokens generados por escena | 602 | 679 | 569 | 562 |
+| `catalog_gap` | 3 | 2 | 15 | 6 |
+
+Lectura honesta. La cobertura casi se duplica en el held-out (29 % a 61 %) porque ahora hay con qué dibujar; en el conjunto de ajuste sube de 58 % a 71 %. El primer intento válido baja (7/10 a 4/10 y 9/12 a 7/12): el reintento por cobertura cuenta como segundo intento. El tiempo no sube, pero la línea base se midió con la máquina cargada, así que la bajada de pared no se puede atribuir a v13. Una corrida por configuración: el ruido es grande.
+
+Lectura visual (`hoja-final-heldout.png` frente a `hoja-base-heldout.png`): ahora aparecen mapa y brújula (H01), balón y estadio (H03; el estadio se ve como un icono ambiguo), puerta (H05), corazón (H06), tren, mochila y boleto (H07), microscopio y gota (H08), cerebro y ojo cerrado (H10), libro (H11); antes todas eran el mismo personaje sin objetos. Siguen sin reflejar la narración: H02 (cocina: el título quedó en «baja la harina», sin huevos, pan ni horno), H04 (semilla a árbol: cayó al respaldo de plantilla y muestra una lupa), H05 (teléfono y candado no aparecen), H09 (alcancía: composición casi vacía con tres iconos pequeños de la plantilla genérica), H12 (cifra y figuras bien, sin cama ni cerebro). Defectos nuevos: los símbolos se colocan en slots que a veces tapan la cara del héroe (H03, H06, H08, H10); «cuenta» dio una calculadora (N04) y aparece un signo de interrogación en N03; N10 (`cta-end`) sigue con el personaje pequeño y sin composición.
+
 ### Principios del método de arte y de HyperFrames: cuáles se aplicaron
 
 HyperFrames (HeyGen, HTML a video) se leyó solo como fuente de método; no se ejecutó. Aplicados: guion visual explícito antes de la imagen y editable (sujeto, verbo físico, metáfora, lugar, momento, plano; `visual_action`); elegir primero la forma de la información (`form`, lista cerrada que recomienda plantilla); objetos legibles sin etiqueta (atuendos, 10 props y 6 fondos con material y detalles); bloque de RESTRICCIONES ABSOLUTAS y lista PROHIBIDA en los prompts del director y del autor; textos siempre dibujados por código; identidad consistente (mismo reparto y paleta, variedad por plano, pose y fondo); cámara por intención del plano y variada entre escenas; ejemplos variados (6, no solo biología); autocrítica determinista (cobertura, repetición, erratas). No aplicados: cifras duras de composición («el héroe ocupa 40 %», un movimiento héroe) solo están en el prompt, sin validación en Rust; «algo nuevo cada 2 a 4 s» y diagramas que crecen por beat (necesitan animación real); intercalado sistemático de tarjetas de datos; progresión de beats; validación de centrado. La lista BANNED no se amplió con un primer render sistemático. El segundo plano y las capas animadas siguen en F7 y F8.

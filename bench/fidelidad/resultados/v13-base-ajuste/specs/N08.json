@@ -1,0 +1,71 @@
+{
+ "schema_version": 1,
+ "scene_id": "s08",
+ "beat_id": "b08",
+ "est_duration": 5.2,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "solo-reaction",
+ "style_ref": "simple-eficaz",
+ "phase": "ejemplo",
+ "bg": {
+  "token": "teal",
+  "vignette": 1
+ },
+ "title": {
+  "text": "LA LUPA REVELA UNA NUBE",
+  "accent_word": "REVELA"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "doctor",
+   "pose": "front",
+   "expression": "determined",
+   "slot": "center",
+   "scale": 1.0,
+   "outfit": "bata",
+   "body": "parado"
+  }
+ ],
+ "props": [
+  {
+   "id": "lupa",
+   "slot": "above-left"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "drift-up",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4,
+ "composition": {
+  "shot": "general",
+  "anchor": "third-right",
+  "floor": true
+ },
+ "motion": {
+  "entry": "fade",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6,
+  "emphasis": {
+   "target": "hero",
+   "kind": "pop",
+   "at": 0.6
+  },
+  "zoom": {
+   "from": 1.0,
+   "to": 1.05,
+   "target": "hero"
+  }
+ }
+}
