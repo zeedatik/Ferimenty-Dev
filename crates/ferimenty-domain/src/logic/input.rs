@@ -303,6 +303,22 @@ pub fn clean_into(
     }
 }
 
+/// Limpieza defensiva de texto que ya está guardado y se emite a un formato de salida (ASS,
+/// listas de FFmpeg): los caracteres de control pasan a espacio y los invisibles se eliminan. No
+/// valida ni recorta: es la última barrera por si el texto llegó sin pasar por [`clean_text`].
+pub fn sanitize_display(s: &str) -> String {
+    s.chars()
+        .filter(|c| !is_invisible(*c))
+        .map(|c| {
+            if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 // ------------------------------------------------------------------------- identificadores
 
 /// Identificador ASCII `[A-Za-z0-9._-]`, sin empezar por `.` ni contener `..`.

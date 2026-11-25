@@ -1,6 +1,7 @@
 //! Subtítulos: agrupación en 2-4 palabras y generación de `.ass` con la palabra activa en caja
 //! (docs/02 E7; un evento por palabra activa, un grupo visible a la vez).
 
+use ferimenty_domain::logic::input;
 use ferimenty_domain::{AlignedWord, Aspect};
 
 /// Separación mínima entre inicios de palabra (evita eventos de duración cero).
@@ -152,7 +153,8 @@ fn ass_time(t: f64) -> String {
 }
 
 fn escape_ass(s: &str, upper: bool) -> String {
-    let s: String = s
+    // ENT-3: sin controles ni marcas bidi; sin llaves ni barras invertidas (override tags de ASS).
+    let s: String = input::sanitize_display(s)
         .chars()
         .map(|c| match c {
             '{' => '(',
@@ -196,7 +198,7 @@ pub fn generate_ass(
     let font: String = style
         .font
         .chars()
-        .filter(|c| *c != ',' && *c != '\n')
+        .filter(|c| *c != ',' && !c.is_control())
         .collect();
     let mut out = format!(
         "[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n\
@@ -369,6 +371,71 @@ mod tests {
         let g = build_groups(&[(0.0, 1.0, &ws)], 4);
         let ass = generate_ass(&g, (1080, 1920), Aspect::Vertical, &CaptionStyle::default());
         assert!(ass.contains("(x) N"));
+    }
+
+    /// ENT-3: ninguna palabra puede abrir un bloque de override propio ni terminar el evento.
+    #[test]
+    fn hostile_words_cannot_inject_ass_overrides_or_extra_lines() {
+        let payloads = [
+            "{\\an8\\fs500}",
+            "{\\p1}m 0 0 l 9999 9999{\\p0}",
+            "\\N\\n\\h",
+            "a\nDialogue: 0,0:00:00.00,0:00:09.00,Default,,0,0,0,,PWNED",
+            "a\r[Events]",
+            "x\0y\u{1b}z",
+            "\u{202E}evil\u{2066}",
+            "a\u{2028}b\u{2029}c",
+            "$(touch /tmp/x); rm -rf /",
+            "file:///etc/passwd",
+        ];
+        for payload in payloads {
+            let ws = vec![w(payload, 0.0, 0.5), w("ok", 0.5, 1.0)];
+            let g = build_groups(&[(0.0, 1.0, &ws)], 4);
+            let style = CaptionStyle {
+                font: format!("Arial\n[Events],{payload}"),
+                ..CaptionStyle::default()
+            };
+            let ass = generate_ass(&g, (1080, 1920), Aspect::Vertical, &style);
+            // Una sola sección de eventos y una línea `Dialogue` por palabra activa.
+            let sections: Vec<&str> = ass.lines().filter(|l| l.starts_with('[')).collect();
+            assert_eq!(
+                sections,
+                ["[Script Info]", "[V4+ Styles]", "[Events]"],
+                "{payload:?}"
+            );
+            assert_eq!(ass.lines().filter(|l| l.starts_with("Style:")).count(), 1);
+            let events = ass.lines().filter(|l| l.starts_with("Dialogue:")).count();
+            assert_eq!(events, 2, "{payload:?}");
+            for line in ass.lines().filter(|l| l.starts_with("Dialogue:")) {
+                let text = line.splitn(10, ',').nth(9).unwrap();
+                // Todo bloque `{...}` es el resaltado propio; el resto del texto no trae `\` ni `{`.
+                let mut rest = text;
+                while let Some(i) = rest.find('{') {
+                    let end = rest[i..].find('}').unwrap() + i;
+                    let block = &rest[i..=end];
+                    assert!(
+                        block == "{\\r}"
+                            || block.starts_with("{\\3c&H") && block.ends_with("\\bord14}"),
+                        "{payload:?}: bloque ajeno {block:?}"
+                    );
+                    rest = &rest[end + 1..];
+                }
+                let plain = text
+                    .replace("{\\r}", "")
+                    .split('{')
+                    .map(|part| part.split_once('}').map_or(part, |(_, t)| t))
+                    .collect::<String>();
+                assert!(
+                    !plain.contains('\\') && !plain.chars().any(char::is_control),
+                    "{payload:?}: {plain:?}"
+                );
+                assert!(
+                    !plain
+                        .chars()
+                        .any(|c| "\u{202E}\u{2066}\u{2028}\u{2029}".contains(c))
+                );
+            }
+        }
     }
 
     #[test]

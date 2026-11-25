@@ -316,3 +316,47 @@ fn v9_scene_history_and_voice_round_trip_and_v8_opens_empty() {
         assert!(!text.contains("historial") && !text.contains("\"voz\""));
     });
 }
+
+/// ENT-3: cargas de inyección SQL como texto y como id. Todo viaja por parámetros: los datos
+/// vuelven idénticos, no hay efectos laterales y las tablas siguen ahí.
+#[test]
+fn sql_injection_payloads_are_stored_and_returned_verbatim() {
+    block_on(async {
+        let r = mem();
+        let at = FixedClock::default_instant();
+        let payloads = [
+            "'; DROP TABLE projects;--",
+            "\" OR 1=1 --",
+            "x'); DELETE FROM projects; --",
+            "Robert'); DROP TABLE jobs;--",
+            "\\'; ATTACH DATABASE '/tmp/x.db' AS pwn;--",
+            "<script>alert(1)</script>\u{202E}",
+            "%27%3B%20DROP%20TABLE%20projects",
+        ];
+        for (i, payload) in payloads.iter().enumerate() {
+            let id = format!("{payload}{i}");
+            let mut p = sample_project(&id, payload, at);
+            p.prompt_inicial = (*payload).into();
+            r.create(&p).await.unwrap();
+            let got = ProjectRepository::get(&r, &ProjectId::new(&id))
+                .await
+                .unwrap();
+            assert_eq!(got.nombre, *payload);
+            assert_eq!(got.prompt_inicial, *payload);
+            r.append(sample_event(&id, 1)).await.unwrap();
+        }
+        let all = r.list().await.unwrap();
+        assert_eq!(all.len(), payloads.len(), "ningún payload borró filas");
+        for (i, payload) in payloads.iter().enumerate() {
+            r.delete(&ProjectId::new(format!("{payload}{i}")))
+                .await
+                .unwrap();
+        }
+        assert!(r.list().await.unwrap().is_empty());
+        // Las tablas siguen: se puede crear de nuevo.
+        r.create(&sample_project("p1", "Otra vez", at))
+            .await
+            .unwrap();
+        assert_eq!(r.list().await.unwrap().len(), 1);
+    });
+}

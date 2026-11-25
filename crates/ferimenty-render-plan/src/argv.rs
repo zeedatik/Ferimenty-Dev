@@ -188,7 +188,11 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
 pub fn concat_list_text(clips: &[&Path]) -> String {
     clips
         .iter()
-        .map(|c| format!("file '{}'\n", p(c).replace('\'', "'\\''")))
+        // Un salto de línea en la ruta añadiría directivas a la lista (`file`, `ffconcat`...).
+        .map(|c| {
+            let path = p(c).replace(['\n', '\r'], "");
+            format!("file '{}'\n", path.replace('\'', "'\\''"))
+        })
         .collect()
 }
 
@@ -447,6 +451,73 @@ fade=t=in:st=0:d=0.150,format=yuv420p"
             subtitles_filter(&sf),
             "subtitles=filename=C\\\\:\\\\\\\\x\\\\\\'s\\,y.ass"
         );
+    }
+
+    /// ENT-3: rutas con metacaracteres de shell o del filtro viajan como UN argumento (sin shell)
+    /// y, dentro del filtro `subtitles`, escapadas en los dos niveles.
+    #[test]
+    fn hostile_paths_stay_one_argument_and_escaped_in_filters() {
+        let paths = [
+            "/p/$(touch /tmp/x).mp4",
+            "/p/; rm -rf /.mp4",
+            "/p/a b `id`.png",
+            "/p/it's \"q\".wav",
+            "/p/a|b&c>d.mp4",
+            "/p/file:///etc/passwd.png",
+        ];
+        for raw in paths {
+            let (png, wav, out) = (
+                PathBuf::from(format!("{raw}.png")),
+                PathBuf::from(format!("{raw}.wav")),
+                PathBuf::from(format!("{raw}.mp4")),
+            );
+            let fx = ClipFx::default();
+            let argv = clip_argv(&job(&png, &wav, &out, &fx));
+            for path in [&png, &wav, &out] {
+                let one = path.display().to_string();
+                assert_eq!(argv.iter().filter(|a| **a == one).count(), 1, "{one}");
+            }
+            assert!(
+                argv.iter().all(|a| !a.starts_with('-') || a.len() < 24),
+                "{raw}"
+            );
+            let sf = SubtitleFilter {
+                ass: raw.into(),
+                fonts_dir: Some(raw.into()),
+            };
+            let argv = assemble_argv(&png, Some(&sf), &out);
+            let filter = &argv[argv.iter().position(|a| a == "-vf").unwrap() + 1];
+            // Fuera de pares de escape no queda ningún separador del grafo de filtros.
+            let mut chars = filter.chars();
+            let mut unescaped = String::new();
+            while let Some(c) = chars.next() {
+                if c == '\\' {
+                    chars.next();
+                } else {
+                    unescaped.push(c);
+                }
+            }
+            let option_part = unescaped.strip_prefix("subtitles=filename=").unwrap();
+            assert!(
+                !option_part.contains([',', ';', '[', ']', '\'']),
+                "{raw}: {filter}"
+            );
+            assert_eq!(
+                option_part.matches(":fontsdir=").count(),
+                1,
+                "{raw}: {filter}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_newline_in_a_path_cannot_add_concat_directives() {
+        let evil = PathBuf::from("/x/a.mp4'\nfile '/etc/passwd");
+        let text = concat_list_text(&[&evil]);
+        assert_eq!(text.lines().count(), 1, "{text:?}");
+        assert!(text.starts_with("file '") && text.ends_with("'\n"));
+        let nl = PathBuf::from("/x/a\nb\rc.mp4");
+        assert_eq!(concat_list_text(&[&nl]).lines().count(), 1);
     }
 
     #[test]
