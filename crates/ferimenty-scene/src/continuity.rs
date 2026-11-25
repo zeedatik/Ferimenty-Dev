@@ -85,7 +85,9 @@ pub fn check_sequence(specs: &[&SceneSpec], cast: &[String]) -> Vec<ValidationIs
                     .collect()
             };
             let (a, b, c) = (key(before), key(prev), key(s));
-            if c.iter().any(|(id, v)| a.get(id) == Some(v) && b.get(id) == Some(v)) {
+            if c.iter()
+                .any(|(id, v)| a.get(id) == Some(v) && b.get(id) == Some(v))
+            {
                 out.push(finding(
                     "expression_stuck",
                     i,

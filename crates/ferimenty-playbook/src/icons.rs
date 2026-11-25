@@ -73,7 +73,9 @@ fn attr_ok(tag: &str, name: &str, v: &str) -> Option<&'static str> {
         ("fill", _) => matches!(v, "none" | "currentColor").then_some("fill"),
         ("stroke", _) => matches!(v, "none" | "currentColor").then_some("stroke"),
         ("stroke-width", _) => num_ok(v).then_some("stroke-width"),
-        ("stroke-linecap", _) => matches!(v, "round" | "butt" | "square").then_some("stroke-linecap"),
+        ("stroke-linecap", _) => {
+            matches!(v, "round" | "butt" | "square").then_some("stroke-linecap")
+        }
         ("stroke-linejoin", _) => {
             matches!(v, "round" | "miter" | "bevel").then_some("stroke-linejoin")
         }
@@ -112,7 +114,10 @@ pub fn sanitize_icon(raw: &str) -> Result<Vec<Shape>, String> {
     let mut shapes = Vec::new();
     let (mut depth, mut nodes, mut root_seen) = (0usize, 0usize, false);
     loop {
-        match reader.read_event().map_err(|e| format!("XML inválido: {e}"))? {
+        match reader
+            .read_event()
+            .map_err(|e| format!("XML inválido: {e}"))?
+        {
             Event::Start(e) => {
                 let name = e.name().as_ref().to_string();
                 nodes += 1;
@@ -169,8 +174,14 @@ fn check_root(e: &BytesStart<'_>) -> Result<(), String> {
             "fill" => v == "none",
             "stroke" => v == "currentColor",
             "stroke-width" => num_ok(&v),
-            "stroke-linecap" | "stroke-linejoin" => matches!(v.as_str(), "round" | "butt" | "miter" | "bevel" | "square"),
-            "class" => v.len() <= 120 && v.chars().all(|c| c.is_ascii_alphanumeric() || " _-".contains(c)),
+            "stroke-linecap" | "stroke-linejoin" => {
+                matches!(v.as_str(), "round" | "butt" | "miter" | "bevel" | "square")
+            }
+            "class" => {
+                v.len() <= 120
+                    && v.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || " _-".contains(c))
+            }
             _ => false,
         };
         if !ok {
@@ -198,8 +209,14 @@ pub fn style_symbol(id: &str, shapes: &[Shape]) -> String {
     );
     for sh in shapes {
         // el recuadro de Tabler (`M0 0h24v24H0z` sin trazo) no se dibuja
-        if sh.attrs.iter().any(|(k, v)| *k == "stroke" && v.as_str() == "none")
-            && sh.attrs.iter().any(|(k, v)| *k == "fill" && v.as_str() == "none")
+        if sh
+            .attrs
+            .iter()
+            .any(|(k, v)| *k == "stroke" && v.as_str() == "none")
+            && sh
+                .attrs
+                .iter()
+                .any(|(k, v)| *k == "fill" && v.as_str() == "none")
         {
             continue;
         }
@@ -320,8 +337,8 @@ pub const EMBEDDING_MIN: f32 = 0.80;
 pub const EMBEDDING_MARGIN: f32 = 0.03;
 
 const FILLER: &[&str] = &[
-    "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "al", "en", "con", "y", "o",
-    "a", "por", "para", "que", "se", "su", "sus", "mi", "tu",
+    "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "al", "en", "con", "y",
+    "o", "a", "por", "para", "que", "se", "su", "sus", "mi", "tu",
 ];
 
 fn norm_tokens(text: &str) -> Vec<String> {
@@ -338,7 +355,8 @@ impl Library {
         static LIB: OnceLock<Library> = OnceLock::new();
         LIB.get_or_init(|| {
             Self::load(
-                asset_str("library/iconos.json").unwrap_or("{\"fuente\":\"\",\"version\":\"\",\"licencia\":\"\",\"icons\":[]}"),
+                asset_str("library/iconos.json")
+                    .unwrap_or("{\"fuente\":\"\",\"version\":\"\",\"licencia\":\"\",\"icons\":[]}"),
                 ASSETS
                     .get_file("library/embeddings.bin")
                     .map(|f| f.contents()),
@@ -348,7 +366,8 @@ impl Library {
     }
 
     pub fn load(json: &str, embeddings: Option<&[u8]>) -> Result<Library, String> {
-        let raw: RawLibrary = serde_json::from_str(json).map_err(|e| format!("iconos.json: {e}"))?;
+        let raw: RawLibrary =
+            serde_json::from_str(json).map_err(|e| format!("iconos.json: {e}"))?;
         let mut icons = Vec::new();
         let mut rejected = Vec::new();
         let mut rows = Vec::new();
@@ -473,7 +492,11 @@ impl Library {
                 && v.len() == *dim
             {
                 let row = &data[icon.row * dim..(icon.row + 1) * dim];
-                let dot: f32 = row.iter().zip(v).map(|(a, b)| f32::from(*a) / 127.0 * b).sum();
+                let dot: f32 = row
+                    .iter()
+                    .zip(v)
+                    .map(|(a, b)| f32::from(*a) / 127.0 * b)
+                    .sum();
                 let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
                 let cos = dot / norm;
                 if s < LEXICAL_MIN && cos > score {

@@ -11,7 +11,9 @@ fn wrap(inner: &str) -> String {
 
 #[test]
 fn a_tabler_style_icon_is_accepted() {
-    let svg = wrap("<path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M5 3v18\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>");
+    let svg = wrap(
+        "<path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/><path d=\"M5 3v18\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+    );
     let shapes = sanitize_icon(&svg).expect("válido");
     assert_eq!(shapes.len(), 3);
 }
@@ -20,41 +22,123 @@ fn a_tabler_style_icon_is_accepted() {
 fn hostile_payloads_are_rejected() {
     let hostile: Vec<(&str, String)> = vec![
         ("script", wrap("<script>alert(1)</script>")),
-        ("script en path", wrap("<path d=\"M0 0\"><script>alert(1)</script></path>")),
-        ("onload en la raíz", format!("{} </svg>", HEAD.replace("<svg ", "<svg onload=\"alert(1)\" "))),
-        ("onclick en path", wrap("<path d=\"M0 0\" onclick=\"alert(1)\"/>")),
-        ("onmouseover en circle", wrap("<circle cx=\"1\" cy=\"1\" r=\"1\" onmouseover=\"x()\"/>")),
-        ("foreignObject", wrap("<foreignObject width=\"10\" height=\"10\"><div>hola</div></foreignObject>")),
-        ("image con href externo", wrap("<image href=\"http://evil.test/x.png\" width=\"1\" height=\"1\"/>")),
-        ("use con href", wrap("<use href=\"http://evil.test/a.svg#x\"/>")),
+        (
+            "script en path",
+            wrap("<path d=\"M0 0\"><script>alert(1)</script></path>"),
+        ),
+        (
+            "onload en la raíz",
+            format!(
+                "{} </svg>",
+                HEAD.replace("<svg ", "<svg onload=\"alert(1)\" ")
+            ),
+        ),
+        (
+            "onclick en path",
+            wrap("<path d=\"M0 0\" onclick=\"alert(1)\"/>"),
+        ),
+        (
+            "onmouseover en circle",
+            wrap("<circle cx=\"1\" cy=\"1\" r=\"1\" onmouseover=\"x()\"/>"),
+        ),
+        (
+            "foreignObject",
+            wrap("<foreignObject width=\"10\" height=\"10\"><div>hola</div></foreignObject>"),
+        ),
+        (
+            "image con href externo",
+            wrap("<image href=\"http://evil.test/x.png\" width=\"1\" height=\"1\"/>"),
+        ),
+        (
+            "use con href",
+            wrap("<use href=\"http://evil.test/a.svg#x\"/>"),
+        ),
         ("use con xlink", wrap("<use xlink:href=\"#a\"/>")),
-        ("a con javascript", wrap("<a href=\"javascript:alert(1)\"><path d=\"M0 0\"/></a>")),
-        ("style", wrap("<style>@import url(http://evil.test/x.css);</style><path d=\"M0 0\"/>")),
-        ("style en atributo", wrap("<path d=\"M0 0\" style=\"fill:url(http://evil.test)\"/>")),
-        ("animate", wrap("<path d=\"M0 0\"><animate attributeName=\"d\" values=\"M0 0\"/></path>")),
-        ("set", wrap("<set attributeName=\"onmouseover\" to=\"alert(1)\"/>")),
-        ("d con función", wrap("<path d=\"M0 0 url(http://evil.test)\"/>")),
-        ("d con comillas", wrap("<path d=\"M0 0&quot; onload=&quot;x\"/>")),
+        (
+            "a con javascript",
+            wrap("<a href=\"javascript:alert(1)\"><path d=\"M0 0\"/></a>"),
+        ),
+        (
+            "style",
+            wrap("<style>@import url(http://evil.test/x.css);</style><path d=\"M0 0\"/>"),
+        ),
+        (
+            "style en atributo",
+            wrap("<path d=\"M0 0\" style=\"fill:url(http://evil.test)\"/>"),
+        ),
+        (
+            "animate",
+            wrap("<path d=\"M0 0\"><animate attributeName=\"d\" values=\"M0 0\"/></path>"),
+        ),
+        (
+            "set",
+            wrap("<set attributeName=\"onmouseover\" to=\"alert(1)\"/>"),
+        ),
+        (
+            "d con función",
+            wrap("<path d=\"M0 0 url(http://evil.test)\"/>"),
+        ),
+        (
+            "d con comillas",
+            wrap("<path d=\"M0 0&quot; onload=&quot;x\"/>"),
+        ),
         ("fill con url", wrap("<path d=\"M0 0\" fill=\"url(#a)\"/>")),
-        ("fill con javascript", wrap("<path d=\"M0 0\" fill=\"javascript:alert(1)\"/>")),
-        ("entidad en atributo", wrap("<path d=\"M0 0\" fill=\"&lt;script&gt;\"/>")),
+        (
+            "fill con javascript",
+            wrap("<path d=\"M0 0\" fill=\"javascript:alert(1)\"/>"),
+        ),
+        (
+            "entidad en atributo",
+            wrap("<path d=\"M0 0\" fill=\"&lt;script&gt;\"/>"),
+        ),
         (
             "doctype con entidad externa",
-            format!("<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>{}<path d=\"M0 0\"/></svg>", HEAD),
+            format!(
+                "<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>{}<path d=\"M0 0\"/></svg>",
+                HEAD
+            ),
         ),
         ("cdata", wrap("<![CDATA[<script>alert(1)</script>]]>")),
-        ("comentario", wrap("<!-- <script>alert(1)</script> --><path d=\"M0 0\"/>")),
-        ("instrucción de proceso", wrap("<?xml-stylesheet href=\"http://evil.test/x.css\"?><path d=\"M0 0\"/>")),
+        (
+            "comentario",
+            wrap("<!-- <script>alert(1)</script> --><path d=\"M0 0\"/>"),
+        ),
+        (
+            "instrucción de proceso",
+            wrap("<?xml-stylesheet href=\"http://evil.test/x.css\"?><path d=\"M0 0\"/>"),
+        ),
         ("texto suelto", wrap("hola<path d=\"M0 0\"/>")),
         ("svg anidado", wrap("<svg><path d=\"M0 0\"/></svg>")),
-        ("xmlns extra", HEAD.replace("<svg ", "<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\" ").to_string() + "<path d=\"M0 0\"/></svg>"),
-        ("espacio de nombres ajeno", HEAD.replace("http://www.w3.org/2000/svg", "http://evil.test/ns").to_string() + "<path d=\"M0 0\"/></svg>"),
-        ("raíz que no es svg", "<html><path d=\"M0 0\"/></html>".to_string()),
+        (
+            "xmlns extra",
+            HEAD.replace(
+                "<svg ",
+                "<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\" ",
+            )
+            .to_string()
+                + "<path d=\"M0 0\"/></svg>",
+        ),
+        (
+            "espacio de nombres ajeno",
+            HEAD.replace("http://www.w3.org/2000/svg", "http://evil.test/ns")
+                .to_string()
+                + "<path d=\"M0 0\"/></svg>",
+        ),
+        (
+            "raíz que no es svg",
+            "<html><path d=\"M0 0\"/></html>".to_string(),
+        ),
         ("sin formas", wrap("")),
-        ("lienzo distinto", HEAD.replace("0 0 24 24", "0 0 99999 99999").to_string() + "<path d=\"M0 0\"/></svg>"),
+        (
+            "lienzo distinto",
+            HEAD.replace("0 0 24 24", "0 0 99999 99999").to_string() + "<path d=\"M0 0\"/></svg>",
+        ),
         ("etiqueta con prefijo", wrap("<svg:path d=\"M0 0\"/>")),
         ("etiqueta en mayúsculas", wrap("<PATH d=\"M0 0\"/>")),
-        ("número enorme", wrap("<circle cx=\"1e999\" cy=\"1\" r=\"1\"/>")),
+        (
+            "número enorme",
+            wrap("<circle cx=\"1e999\" cy=\"1\" r=\"1\"/>"),
+        ),
         ("byte nulo", wrap("<path d=\"M0 0\u{0}\"/>")),
         ("XML roto", format!("{HEAD}<path d=\"M0 0\"")),
     ];
@@ -85,7 +169,11 @@ fn the_styled_symbol_only_uses_theme_variables_and_safe_elements() {
     // el recuadro de Tabler no se dibuja
     assert!(!sym.contains("M0 0h24v24H0z"));
     // todo color es una variable del tema
-    for part in sym.split("fill=\"").skip(1).chain(sym.split("stroke=\"").skip(1)) {
+    for part in sym
+        .split("fill=\"")
+        .skip(1)
+        .chain(sym.split("stroke=\"").skip(1))
+    {
         let v = part.split('"').next().unwrap();
         assert!(v == "none" || v.starts_with("var(--"), "{v}");
     }
@@ -127,8 +215,11 @@ fn every_shipped_icon_passes_the_sanitizer() {
 fn license_and_attribution_ship_with_the_library() {
     let lic = asset_str("library/TABLER-LICENSE").expect("falta la licencia de Tabler");
     assert!(lic.contains("MIT License") && lic.contains("Paweł Kuna"));
-    let notices = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../THIRD-PARTY-NOTICES.md"))
-        .expect("falta THIRD-PARTY-NOTICES.md en la raíz");
+    let notices = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../THIRD-PARTY-NOTICES.md"
+    ))
+    .expect("falta THIRD-PARTY-NOTICES.md en la raíz");
     assert!(notices.contains("Tabler Icons") && notices.contains("MIT"));
 }
 
@@ -145,7 +236,9 @@ fn lexical_search_is_deterministic_and_ignores_accents_and_plurals() {
         ("semillas", "ic-seedling"),
         ("cerebro", "ic-brain"),
     ] {
-        let hit = lib.resolve(q, None).unwrap_or_else(|| panic!("sin resultado para {q}"));
+        let hit = lib
+            .resolve(q, None)
+            .unwrap_or_else(|| panic!("sin resultado para {q}"));
         assert_eq!(hit.id, want, "{q}");
         assert_eq!(lib.resolve(q, None), Some(hit), "no determinista: {q}");
     }
@@ -157,7 +250,9 @@ fn lexical_search_is_deterministic_and_ignores_accents_and_plurals() {
 #[test]
 fn embeddings_are_versioned_and_consistent_with_the_icons() {
     let lib = Library::embedded();
-    let (model, prefix, dim) = lib.embedding_info().expect("faltan los embeddings guardados");
+    let (model, prefix, dim) = lib
+        .embedding_info()
+        .expect("faltan los embeddings guardados");
     assert_eq!(model, "nomic-embed-text");
     assert_eq!(prefix, "search_query: ");
     assert_eq!(dim, 768);

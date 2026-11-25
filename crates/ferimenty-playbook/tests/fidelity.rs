@@ -467,7 +467,10 @@ fn the_library_resolves_what_the_own_catalog_lacks_and_the_catalog_wins_first() 
     let r = resolve_element("capitalismo salvaje", &brief);
     assert!(r.kind.is_none() && r.id.is_none());
     // lo resuelto es determinista
-    assert_eq!(resolve_element("mochila", &brief), resolve_element("mochila", &brief));
+    assert_eq!(
+        resolve_element("mochila", &brief),
+        resolve_element("mochila", &brief)
+    );
 }
 
 #[test]
@@ -483,9 +486,15 @@ fn a_pinned_symbol_survives_the_image_prompt_round_trip() {
     assert_eq!(va.resolved[1].id.as_deref(), Some("ic-building-stadium"));
     assert!(action_prompt(&va).contains("balón @ic-ball-basketball"));
     // el símbolo fijado no cuenta en el límite de 24 caracteres de la etiqueta
-    let mut long = parse_action_prompt("Mostrar: un balón de fútbol americano muy largo @ic-ball-american-football.");
+    let mut long = parse_action_prompt(
+        "Mostrar: un balón de fútbol americano muy largo @ic-ball-american-football.",
+    );
     clamp_action(&mut long);
-    assert!(long.must_show[0].ends_with("@ic-ball-american-football"), "{:?}", long.must_show);
+    assert!(
+        long.must_show[0].ends_with("@ic-ball-american-football"),
+        "{:?}",
+        long.must_show
+    );
 }
 
 #[test]
@@ -505,20 +514,50 @@ fn nouns_of_the_narration_are_expected_and_missing_ones_are_composed_by_rust() {
         "title":"EL MAPA", "cast":[{"who":"cuerpo","intent":"mira","size":"large"}], "props":[], "data_point":null
     });
     let d = parse_direction(&reply, &brief).unwrap();
-    assert_eq!(d.visual_action.as_ref().unwrap().resolved[0].id.as_deref(), Some("ic-map"));
+    assert_eq!(
+        d.visual_action.as_ref().unwrap().resolved[0].id.as_deref(),
+        Some("ic-map")
+    );
     let mut spec = spec_json("front", None);
     let missing = missing_drawables(&brief, Some(&d), &spec_of(&spec));
-    assert!(missing.iter().any(|m| m.element == "prop:ic-map" && m.origin == "accion"));
+    assert!(
+        missing
+            .iter()
+            .any(|m| m.element == "prop:ic-map" && m.origin == "accion")
+    );
     assert!(missing.iter().any(|m| m.element == "prop:ic-ball-football"));
     let hint = coverage_hint(&missing);
-    assert!(hint.starts_with("falta: ") && hint.contains("(prop ic-map)"), "{hint}");
+    assert!(
+        hint.starts_with("falta: ") && hint.contains("(prop ic-map)"),
+        "{hint}"
+    );
 
     let notes = impose_missing_props(&mut spec, &missing);
-    assert!(notes.iter().all(|n| n.code == "coverage_imposed"), "{notes:?}");
-    let ids: Vec<&str> = spec["props"].as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap()).collect();
-    assert!(ids.contains(&"ic-map") && ids.contains(&"ic-ball-football"), "{ids:?}");
-    let slots: std::collections::BTreeSet<&str> = spec["props"].as_array().unwrap().iter().map(|p| p["slot"].as_str().unwrap()).collect();
-    assert_eq!(slots.len(), spec["props"].as_array().unwrap().len(), "slots distintos");
+    assert!(
+        notes.iter().all(|n| n.code == "coverage_imposed"),
+        "{notes:?}"
+    );
+    let ids: Vec<&str> = spec["props"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        ids.contains(&"ic-map") && ids.contains(&"ic-ball-football"),
+        "{ids:?}"
+    );
+    let slots: std::collections::BTreeSet<&str> = spec["props"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["slot"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        slots.len(),
+        spec["props"].as_array().unwrap().len(),
+        "slots distintos"
+    );
     // ya cubierto: no falta nada
     assert!(missing_drawables(&brief, Some(&d), &spec_of(&spec)).is_empty());
 }
@@ -533,7 +572,11 @@ fn what_does_not_fit_is_reported_not_silently_lost() {
         {"id":"reloj","slot":"above-right"},
         {"id":"campana","slot":"below-left"}
     ]);
-    let missing = vec![MissingDrawable { label: "mapa".into(), element: "prop:ic-map".into(), origin: "narracion" }];
+    let missing = vec![MissingDrawable {
+        label: "mapa".into(),
+        element: "prop:ic-map".into(),
+        origin: "narracion",
+    }];
     let notes = impose_missing_props(&mut spec, &missing);
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].code, "coverage_dropped");

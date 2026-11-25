@@ -58,10 +58,7 @@ pub async fn library_search(
     State(s): State<HttpState>,
     axum::extract::Query(q): axum::extract::Query<LibraryQuery>,
 ) -> Json<Value> {
-    let found = s
-        .catalog
-        .library_search(&q.q, q.limite.unwrap_or(6))
-        .await;
+    let found = s.catalog.library_search(&q.q, q.limite.unwrap_or(6)).await;
     Json(json!({"simbolos": found}))
 }
 

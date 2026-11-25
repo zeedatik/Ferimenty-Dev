@@ -1002,7 +1002,11 @@ pub fn coverage_hint(missing: &[MissingDrawable]) -> String {
         "falta: {}",
         missing
             .iter()
-            .map(|m| format!("{} (prop {})", m.label, m.element.trim_start_matches("prop:")))
+            .map(|m| format!(
+                "{} (prop {})",
+                m.label,
+                m.element.trim_start_matches("prop:")
+            ))
             .collect::<Vec<_>>()
             .join(", ")
     )

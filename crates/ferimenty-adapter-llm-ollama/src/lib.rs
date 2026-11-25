@@ -480,7 +480,11 @@ impl LlmBackend for OllamaBackend {
                 rows.iter()
                     .map(|r| {
                         r.as_array()
-                            .map(|v| v.iter().filter_map(|x| x.as_f64().map(|f| f as f32)).collect())
+                            .map(|v| {
+                                v.iter()
+                                    .filter_map(|x| x.as_f64().map(|f| f as f32))
+                                    .collect()
+                            })
                             .unwrap_or_default()
                     })
                     .collect()

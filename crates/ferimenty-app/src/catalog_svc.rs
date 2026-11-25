@@ -36,17 +36,25 @@ impl CatalogService for App {
             .collect()
     }
 
-    async fn library_search(&self, query: &str, limit: usize) -> Vec<ferimenty_ports::LibrarySymbolInfo> {
+    async fn library_search(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Vec<ferimenty_ports::LibrarySymbolInfo> {
         let lib = ferimenty_playbook::icons::Library::embedded();
-        lib.search(query.trim().chars().take(80).collect::<String>().as_str(), limit.clamp(1, 12), None)
-            .into_iter()
-            .filter(|h| h.score >= 0.35)
-            .map(|h| ferimenty_ports::LibrarySymbolInfo {
-                label: lib.label(&h.id).unwrap_or_default().to_string(),
-                score: (h.score.clamp(0.0, 1.0) * 100.0).round() as u8,
-                id: h.id,
-            })
-            .collect()
+        lib.search(
+            query.trim().chars().take(80).collect::<String>().as_str(),
+            limit.clamp(1, 12),
+            None,
+        )
+        .into_iter()
+        .filter(|h| h.score >= 0.35)
+        .map(|h| ferimenty_ports::LibrarySymbolInfo {
+            label: lib.label(&h.id).unwrap_or_default().to_string(),
+            score: (h.score.clamp(0.0, 1.0) * 100.0).round() as u8,
+            id: h.id,
+        })
+        .collect()
     }
 
     async fn library_symbol_svg(&self, id: &str) -> Result<String, FerimentyError> {

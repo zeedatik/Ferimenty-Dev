@@ -195,6 +195,8 @@ const INFO_CODES: &[&str] = &[
     "action_not_shown",
     "repeats_previous",
     "too_similar",
+    "coverage_imposed",
+    "coverage_dropped",
 ];
 
 /// Hallazgos de la última captura o validación de una escena (errores y avisos no triviales).
@@ -1188,7 +1190,8 @@ async fn author_two_stage(
         if w.attempts >= inner.cfg.scene_max_attempts {
             if let Some((spec, report, mut notes)) = best.take() {
                 let previous = previous_spec(p, w);
-                let (spec, report) = impose_coverage(spec, report, &base, &direction, style, &mut notes);
+                let (spec, report) =
+                    impose_coverage(spec, report, &base, &direction, style, &mut notes);
                 let (spec, report, extra) = compose_final(
                     spec,
                     report,
@@ -1309,12 +1312,19 @@ async fn author_two_stage(
                 let visual = check_visual(&brief, &direction, &spec, previous.as_ref());
                 // La cobertura (contrato v13) la gobierna `missing_drawables`: un reintento puntual y,
                 // si sigue faltando, composición determinista; ya no es un error que repita la spec.
-                found.extend(visual.errors.into_iter().filter(|e| e.code != "low_coverage"));
+                found.extend(
+                    visual
+                        .errors
+                        .into_iter()
+                        .filter(|e| e.code != "low_coverage"),
+                );
                 let mut notes: Vec<ValidationIssue> =
                     imposed.into_iter().chain(visual.warnings).collect();
                 let (spec, report) = if found.is_empty() {
                     let missing = missing_drawables(&brief, Some(&direction), &spec);
-                    if !missing.is_empty()
+                    // Solo lo que pidió el director justifica otra llamada al modelo; los sustantivos
+                    // de la narración se componen directamente (cuesta microsegundos, no 25 s).
+                    if missing.iter().any(|m| m.origin == "accion")
                         && !w.coverage_retried
                         && w.attempts < inner.cfg.scene_max_attempts
                     {
@@ -1364,7 +1374,12 @@ async fn author_two_stage(
                         report,
                         notes
                             .into_iter()
-                            .chain(found.iter().filter(|i| i.code != "coverage_missing").cloned())
+                            .chain(
+                                found
+                                    .iter()
+                                    .filter(|i| i.code != "coverage_missing")
+                                    .cloned(),
+                            )
                             .collect(),
                     ));
                 }
@@ -1598,7 +1613,10 @@ pub(crate) async fn run(
             ctx.warn(
                 Stage::Scenes,
                 "sequence_variety",
-                &format!("{} aviso(s) de variedad entre escenas: {resumen}", found.len()),
+                &format!(
+                    "{} aviso(s) de variedad entre escenas: {resumen}",
+                    found.len()
+                ),
             )
             .await;
         }
