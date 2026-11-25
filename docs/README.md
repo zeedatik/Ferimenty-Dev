@@ -44,6 +44,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23): un LLM externo (Claude Code, Codex…) ejecuta cada rol por una cola de tareas (`next_task`, `submit_task_result`, `release_task`) sobre el puerto `LlmBackend`; sampling como complemento opcional; seguridad, pruebas con cliente simulado y plan de 9 rebanadas. Sin implementar ni probado con clientes reales. |
 | - | [Réplica de voz: diseño pendiente](voz-clonacion-diseno.md) | Diseño corto: motor requerido, contrato del sidecar y flujo con consentimiento. Sin motor ni endpoint de subida; el selector muestra «Próximamente». |
 | - | [Motor de render animado (contrato v11)](contratos/CAMBIO-11.md) · [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md) | Implementado como alternativa seleccionable al crear el proyecto (`static_png` predeterminado, `animated_html`). Veredicto B: motor propio sobre el adaptador Chromium; HyperFrames solo como referencia. Medido en la Mac de 8 GB: cerca del doble de tiempo de render y la misma memoria pico. Windows nativo sin probar. |
+| - | [Seguridad de entradas del flujo local (ENT-1 a ENT-3)](contratos/SEGURIDAD-ENTRADAS.md) | Implementado y probado en la rama `feat/seguridad-entradas`: validación central con límites por campo, CSP por hash en el HTML de escena, Chromium sin lectura de archivos y pruebas con cargas hostiles por destino (`scripts/check-security.sh`). Diferidos con disparador: prompt injection en el modo LLM anfitrión y subida de muestras de voz. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
@@ -227,6 +228,7 @@ Técnicas (detalle y prioridades en el [backlog de continuidad](continuidad.md#m
 - Atestación de voz: 4 párrafos en el texto legal vs 5 códigos en 05/09 y 5 conceptos en 06 VOZ-01; unificar.
 - Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13). Los de este índice sí se renderizaron el 2026-11-23.
 - Fidelidad de escenas: F0 a F3 hechas y F4 a F7 parciales en `feat/fidelidad-escenas` ([estado](contratos/ESCENAS-FIDELIDAD.md#estado-de-implementación-2026-11-24-rama-featfidelidad-escenas-contrato-v10)); quedan plantillas, metáforas, `json_schema` por rol y segundo plano ([plan](contratos/ESCENAS-FIDELIDAD.md#7-plan-por-rebanadas)); depende del contrato v9 del editor por escena.
+- Seguridad de entradas: ENT-1 a ENT-3 hechas ([contrato](contratos/SEGURIDAD-ENTRADAS.md)); quedan prompt injection en el modo LLM anfitrión y la validación de muestras de voz, ambas con disparador en el documento.
 - Modo LLM anfitrión: implementar la cola de tareas y probarla con un cliente simulado, luego con Claude Code, Codex y Claude Desktop ([plan](contratos/MCP-LLM-ANFITRION.md#11-plan-por-rebanadas)).
 
 Legales y proveedores:

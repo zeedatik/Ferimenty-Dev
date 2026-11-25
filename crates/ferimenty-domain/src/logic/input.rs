@@ -15,6 +15,10 @@
 //! - Los límites son constantes documentadas ([`InputLimits::DEFAULT`]) y solo se pueden **bajar**
 //!   ([`InputLimits::lowered_by`], [`install_limits`]).
 
+// `ValidationIssue` es el tipo de error de todo el sistema (contrato); se produce una vez por entrada
+// rechazada, nunca en un bucle caliente.
+#![allow(clippy::result_large_err)]
+
 use crate::model::{ProjectSettings, SceneDirection, ValidationIssue, VoiceRef};
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;

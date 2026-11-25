@@ -58,7 +58,7 @@ pub(crate) fn clean_beat_inputs(beats: Vec<BeatInput>) -> Result<Vec<BeatInput>,
         issues.push(issue(
             "too_many",
             "/beats",
-            &format!(
+            format!(
                 "se enviaron {} beats; el máximo es {}",
                 beats.len(),
                 l.beats_max
@@ -788,7 +788,7 @@ impl SceneEditService for App {
             return Err(validation(vec![issue(
                 "too_long",
                 "/spec",
-                &format!(
+                format!(
                     "la spec ocupa {spec_bytes} bytes; el máximo es {}",
                     input::limits().scene_spec_bytes
                 ),
@@ -1214,7 +1214,7 @@ impl SceneEditService for App {
             limit_issues.push(issue(
                 "too_many",
                 "/orden",
-                &format!("el orden tiene {} ids; el máximo es {max}", order.len()),
+                format!("el orden tiene {} ids; el máximo es {max}", order.len()),
                 None,
             ));
         }
