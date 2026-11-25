@@ -6,6 +6,7 @@
 //! `window.__setTime(t)` fotograma a fotograma (seek determinista). Contrato en
 //! `docs/contratos/CAMBIO-11.md`.
 
+use ferimenty_domain::logic::csp;
 use ferimenty_domain::{CameraMove, SceneSpec, Template, VisualAction};
 use std::fmt::Write;
 
@@ -176,11 +177,17 @@ impl MotionPlan {
 
 /// Inserta configuración y runtime antes de `</body>` (o al final si no existe).
 pub fn animate_html(html: &str, plan: &MotionPlan) -> String {
-    let tail = format!(
-        "<script>window.__anim_cfg={};</script>\n<script>{}</script>\n",
-        plan.config_json(),
-        RUNTIME_JS
+    let config = format!("window.__anim_cfg={};", plan.config_json());
+    let tail = format!("<script>{config}</script>\n<script>{RUNTIME_JS}</script>\n");
+    // ENT-2: la CSP de la escena autoriza solo estos dos scripts, por hash.
+    let html = csp::allow_scripts(
+        html,
+        &[
+            csp::script_hash_source(&config),
+            csp::script_hash_source(RUNTIME_JS),
+        ],
     );
+    let html = html.as_str();
     match html.rfind("</body>") {
         Some(i) => format!("{}{}{}", &html[..i], tail, &html[i..]),
         None => format!("{html}{tail}"),
@@ -234,6 +241,27 @@ mod tests {
         assert_eq!(out.matches("window.__anim_cfg=").count(), 1);
         assert!(out.contains("window.__setTime"));
         assert!(out.ends_with("</body></html>"));
+    }
+
+    #[test]
+    fn the_policy_of_the_page_allows_exactly_the_two_motion_scripts() {
+        // ENT-2: la meta CSP de la escena estática se extiende con los hashes del motor animado.
+        let base = format!(
+            "<html><head>{}</head><body></body></html>",
+            csp::scene_meta(&[csp::script_hash_source("static()")])
+        );
+        let plan = motion_for_spec(&spec(), 2.0, None);
+        let out = animate_html(&base, &plan);
+        let cfg = format!("window.__anim_cfg={};", plan.config_json());
+        for js in [cfg.as_str(), RUNTIME_JS, "static()"] {
+            assert!(
+                out.contains(&csp::script_hash_source(js)),
+                "falta el hash de {js:.30}"
+            );
+        }
+        assert_eq!(out.matches("<script>").count(), 2);
+        assert!(out.contains(&format!("<script>{cfg}</script>")));
+        assert!(!out.contains("unsafe-eval"));
     }
 
     #[test]

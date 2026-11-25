@@ -1,6 +1,7 @@
 //! Lógica pura del dominio. Propiedad: slice B (N1). En N0 solo hay las firmas congeladas.
 
 pub mod catalog;
+pub mod csp;
 pub mod effort;
 pub mod hash;
 pub mod input;

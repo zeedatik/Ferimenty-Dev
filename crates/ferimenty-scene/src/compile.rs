@@ -5,6 +5,7 @@ use crate::composition;
 use crate::layout::{self, Item};
 use crate::svg::sanitize_svg;
 use ferimenty_domain::SceneSpec;
+use ferimenty_domain::logic::csp;
 use ferimenty_playbook::{AssetCatalog, StyleTokens};
 use regex::Regex;
 use std::collections::BTreeSet;
@@ -38,6 +39,7 @@ fn esc(s: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 fn ident(s: &str) -> String {
@@ -68,7 +70,7 @@ impl Ctx<'_> {
     fn use_(&mut self, dom: &str, x: f32, y: f32, w: f32, h: f32) -> String {
         format!(
             "<use href=\"{}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>",
-            self.href(dom),
+            esc(&self.href(dom)),
             n(x),
             n(y),
             n(w),
@@ -776,7 +778,8 @@ pub fn compile_to_html_at(
     let mut html = String::new();
     let _ = writeln!(
         html,
-        "<!doctype html>\n<html lang=\"es\"><head><meta charset=\"utf-8\"><title>{}</title>",
+        "<!doctype html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">{}<title>{}</title>",
+        csp::scene_meta(&[csp::script_hash_source(SCRIPT)]),
         esc(&spec.scene_id)
     );
     let _ = writeln!(
