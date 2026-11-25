@@ -1,0 +1,876 @@
+# Glosario español de la biblioteca de símbolos (Tabler Icons, MIT). Formato:
+#   id-tabler | términos principales, separados por comas ; alias y relacionados, separados por comas
+# Solo se incluyen los iconos listados aquí (lista blanca curada a mano: sustantivos dibujables).
+# `tools/biblioteca/construir.py` falla si un id no existe en Tabler.
+
+# --- animales y naturaleza
+cat | gato ; felino, mascota, minino
+dog | perro ; mascota, can, cachorro
+fish | pez, pescado ; pecera, pesca
+fish-bone | espina de pescado ; pescado
+bug | insecto, bicho ; error, plaga, escarabajo
+butterfly | mariposa ; insecto
+horse | caballo ; equino
+horse-toy | caballito de juguete ; juguete
+pig | cerdo, chancho ; cochino
+pig-money | alcancía, cerdito ahorrador ; ahorro, ahorros, dinero
+snail | caracol ; lento, lentitud
+spider | araña ; telaraña
+deer | ciervo, venado
+dragon | dragón
+bone | hueso ; esqueleto
+paw | huella, pata ; animal, mascota
+feather | pluma ; ave
+egg | huevo
+egg-cracked | huevo roto ; romper
+leaf | hoja ; planta, naturaleza
+leaf-maple | hoja de arce ; otoño
+plant | planta ; maceta
+seedling | brote, semilla, plántula ; crecimiento, crecer, empezar
+flower | flor ; polen
+tree | árbol
+trees | árboles, bosque
+cactus | cactus ; desierto
+clover | trébol ; suerte
+mushroom | hongo, seta
+wheat | trigo ; cereal, cosecha
+mountain | montaña ; cumbre, cima, sierra
+volcano | volcán ; erupción
+waves | olas, ondas ; mar
+droplet | gota ; agua, líquido
+droplets | gotas ; agua, lluvia
+flame | llama, fuego ; incendio, quemar
+campfire | fogata ; hoguera, campamento
+snowflake | copo de nieve ; nieve, frío, invierno
+snowman | muñeco de nieve
+sun | sol ; verano, calor, día
+sun-high | sol alto ; mediodía
+sunrise | amanecer ; mañana, alba
+sunset | atardecer ; ocaso, anochecer
+moon | luna ; noche
+moon-stars | luna y estrellas ; noche, dormir, sueño
+stars | estrellas ; cielo, noche
+cloud | nube ; cielo
+cloud-rain | lluvia, nube con lluvia ; llover, tormenta
+cloud-snow | nevada, nieve
+cloud-storm | tormenta, tormenta eléctrica ; rayo, trueno
+cloud-fog | niebla ; neblina
+wind | viento ; aire, brisa
+tornado | tornado ; huracán, torbellino
+rainbow | arcoíris
+comet | cometa
+meteor | meteorito ; asteroide
+planet | planeta ; saturno
+galaxy | galaxia ; espacio
+universe | universo ; cosmos, espacio
+rocket | cohete ; despegar, lanzamiento, impulso, emprender
+satellite | satélite
+ufo | ovni, platillo volador
+alien | extraterrestre, alienígena
+telescope | telescopio ; astronomía, observar
+iceberg | iceberg ; hielo
+beach | playa ; sombrilla, vacaciones, verano
+tent | tienda de campaña ; acampar, camping
+umbrella-closed | paraguas ; lluvia
+waves-electricity | corriente eléctrica
+flood | inundación
+thermometer | termómetro ; temperatura, fiebre
+temperature-snow | frío extremo ; helada
+temperature-sun | calor extremo ; ola de calor
+mist | bruma
+haze | calima
+
+# --- comida y bebida
+apple | manzana ; fruta
+avocado | aguacate, palta
+banana | plátano, banana ; fruta
+baguette | baguette, pan largo
+bread | pan
+burger | hamburguesa ; comida rápida
+cake | pastel, torta ; cumpleaños, tarta
+cake-roll | brazo de gitano, rollo de pastel
+candy | caramelo, dulce
+cane | bastón de caramelo
+carrot | zanahoria ; verdura
+cheese | queso
+cherry | cereza ; fruta
+chef-hat | gorro de chef, cocinero ; cocina, chef
+cookie | galleta
+cookie-man | galleta de jengibre
+cup | taza, copa ; bebida
+coffee | café ; taza de café, cafeína, desayuno
+mug | tazón, jarra
+teapot | tetera ; té
+glass | vaso ; beber
+glass-full | vaso lleno ; agua
+glass-champagne | copa de champán ; brindis, celebrar
+glass-cocktail | cóctel
+beer | cerveza
+bottle | botella
+baby-bottle | biberón
+bowl | cuenco, plato hondo ; tazón
+bowl-chopsticks | fideos, comida asiática
+soup | sopa ; caldo
+salad | ensalada
+grape | uva ; fruta
+ice-cream | helado
+lemon | limón ; cítrico
+melon | melón ; sandía
+meat | carne
+milk | leche
+milkshake | batido
+pizza | pizza
+salt | sal
+sausage | salchicha
+pepper | pimiento ; chile, picante
+egg-fried | huevo frito ; desayuno
+dumpling | empanadilla
+lollipop | paleta, chupetín
+bubble-tea | té de burbujas
+tools-kitchen | cocina, cubiertos ; cuchara, tenedor, comer
+microwave | microondas
+fridge | refrigerador, nevera
+cooker | cocina de gas, fogón, olla
+grill | parrilla, asado
+whisk | batidor ; cocinar, batir
+ladle | cucharón
+blender | licuadora
+carambola | carambola, fruta estrella
+ice-cream | helado
+
+# --- deportes y actividad
+ball-football | balón de fútbol, balón, pelota ; fútbol, futbol, soccer, gol
+ball-basketball | balón de baloncesto, baloncesto ; básquet, basquetbol, canasta, balón, pelota
+ball-baseball | pelota de béisbol, béisbol ; pelota
+ball-tennis | pelota de tenis, tenis ; raqueta
+ball-volleyball | balón de voleibol, voleibol ; vóley
+ball-bowling | bola de boliche, boliche
+ball-american-football | balón de fútbol americano ; rugby
+soccer-field | cancha de fútbol, campo de fútbol ; cancha
+play-football | jugador de fútbol, jugar al fútbol ; futbolista, patear
+play-basketball | jugador de baloncesto, jugar al baloncesto ; encestar
+play-volleyball | jugar al voleibol
+rugby | rugby
+cricket | críquet
+golf | golf ; hoyo
+ping-pong | ping pong, tenis de mesa
+sport-billiard | billar
+barbell | barra de pesas, pesas ; gimnasio, levantar
+dumbbell | mancuerna ; gimnasio, ejercicio
+weight | pesa ; peso
+bike | bicicleta, ciclista ; pedalear, ciclismo
+run | correr, corredor ; carrera, trotar, prisa
+run-sprint | velocista ; correr, sprint
+walk | caminar, caminante ; paseo
+swimming | nadar, nadador ; natación, piscina
+scuba-diving | buceo, buzo ; bucear
+kayak | kayak ; remar, canoa
+sailboat | velero ; barco de vela, navegar
+yoga | yoga ; meditar, meditación, postura
+stretching | estiramiento ; estirar, flexibilidad
+treadmill | cinta de correr
+jump-rope | cuerda de saltar ; saltar
+exercise | ejercicio ; entrenamiento
+gymnastics | gimnasia
+karate | karate ; artes marciales
+skateboarding | patinador, skate ; monopatín
+skateboard | patineta, monopatín
+ice-skating | patinaje sobre hielo
+roller-skating | patines
+snowboarding | snowboard ; nieve
+ski-jumping | salto de esquí
+trekking | senderismo ; excursión, caminata
+archery-arrow | tiro con arco, flecha ; arco
+bow | arco ; flecha
+curling | curling
+olympics | olímpicos, juegos olímpicos ; anillos
+olympic-torch | antorcha olímpica
+trophy | trofeo, copa ; campeón, premio, ganar, victoria, ganador
+medal | medalla ; premio, podio
+podium | podio ; ganador, primer lugar
+award | premio ; reconocimiento
+laurel-wreath | corona de laurel ; victoria
+scoreboard | marcador ; puntos, resultado
+tournament | torneo ; competencia, eliminatoria
+target-arrow | diana con flecha ; objetivo, meta, acertar
+target | objetivo, diana ; meta, blanco, apuntar
+hula-hoop | aro
+fidget-spinner | spinner
+whistle | silbato
+chess | ajedrez ; estrategia
+chess-knight | caballo de ajedrez ; estrategia
+chess-king | rey de ajedrez
+chess-queen | reina de ajedrez
+dice | dado, dados ; azar, suerte, juego
+cards | naipes, baraja ; cartas de juego, póker
+poker-chip | ficha de casino ; apuesta, azar
+puzzle | rompecabezas ; pieza, acertijo, solución
+joker | comodín ; bufón
+pacman | comecocos ; videojuego
+go-game | go ; juego de mesa
+meeple | ficha de juego de mesa
+lego | bloques de construcción ; ladrillos, juguete
+balloon | globo ; fiesta
+confetti | confeti ; celebración, fiesta
+gift | regalo ; obsequio, sorpresa, cumpleaños
+christmas-tree | árbol de navidad ; navidad
+pumpkin-scary | calabaza ; halloween
+guitar-pick | púa de guitarra
+piano | piano ; música
+music | música, nota musical ; canción, melodía
+microphone | micrófono ; hablar, cantar, entrevista
+headphones | audífonos, auriculares ; escuchar, música
+theater | teatro ; escenario, obra
+masks-theater | máscaras de teatro ; actuar, drama, comedia
+movie | película, cine ; filme, clapper
+camera | cámara ; foto, fotografía, grabar
+video | video, grabación
+roulette | ruleta ; casino, azar
+slice | rebanada
+
+# --- edificios y lugares
+home | casa, hogar ; vivienda
+building | edificio ; oficina
+buildings | edificios, ciudad ; urbano
+building-skyscraper | rascacielos ; ciudad, torre
+building-bank | banco ; finanzas, ahorro, crédito, préstamo
+building-hospital | hospital ; clínica
+hospital | hospital ; salud, urgencias
+building-factory | fábrica ; industria, producción
+building-castle | castillo ; reino, edad media
+building-church | iglesia ; templo
+mosque | mezquita
+building-lighthouse | faro ; guía
+building-stadium | estadio ; deporte, partido
+building-store | tienda, comercio ; negocio, local
+building-warehouse | almacén, bodega
+building-bridge | puente
+building-monument | monumento
+building-arch | arco, arco de triunfo
+building-cottage | cabaña, casita
+building-carousel | carrusel
+building-circus | circo
+building-community | comunidad, barrio
+building-eiffel-tower | torre eiffel ; parís, francia
+building-broadcast-tower | torre de transmisión ; antena
+building-wind-turbine | aerogenerador, molino eólico ; energía eólica
+windmill | molino de viento
+school | escuela, colegio ; educación, alumnos
+library | biblioteca ; libros, estudio
+prison | cárcel, prisión
+tower | torre
+torii | torii ; japón
+pyramid | pirámide ; egipto
+wall | pared, muro ; ladrillo
+stairs | escaleras ; peldaños, subir, avanzar
+elevator | ascensor
+escalator | escalera mecánica
+door | puerta ; entrada, salida, abrir
+door-enter | entrar por la puerta ; entrada, ingresar, entrando
+door-exit | salir por la puerta ; salida, saliendo
+window | ventana ; ventanal
+fence | cerca, valla
+garden-cart | carretilla de jardín
+road | camino, carretera ; ruta
+road-sign | señal de tráfico ; letrero
+direction-sign | poste de dirección ; señalización, rumbo
+map | mapa ; ubicación, territorio
+map-pin | marcador de mapa ; ubicación, lugar, punto
+map-route | ruta en el mapa ; trayecto
+compass | brújula ; orientación, rumbo, norte
+route | ruta, recorrido ; camino, trayecto
+location | ubicación, lugar ; dónde, localización
+world | mundo, planeta tierra ; globo terráqueo, global
+globe | globo terráqueo ; mundo, internacional
+world-map | mapamundi ; mapa del mundo
+gas-station | gasolinera ; combustible
+parking | estacionamiento ; aparcamiento
+traffic-lights | semáforo ; tráfico
+traffic-cone | cono de tráfico ; obras, precaución
+barrier-block | barrera ; bloqueo, obstáculo
+anchor | ancla ; puerto
+lifebuoy | salvavidas ; rescate, ayuda
+sos | auxilio, sos ; emergencia, socorro
+picnic-table | mesa de picnic
+sandbox | arenero ; juego infantil
+treasure-chest | cofre del tesoro ; tesoro, riquezas
+vault | caja fuerte, bóveda ; seguridad
+campfire | fogata
+
+# --- vehículos
+car | coche, carro, auto ; automóvil, conducir
+car-suv | camioneta
+car-garage | garaje
+car-crash | choque, accidente de coche ; accidente, colisión
+bus | autobús, bus ; transporte público, colectivo
+train | tren ; ferrocarril, estación
+plane | avión ; vuelo, viajar, aeropuerto
+plane-departure | despegue, avión despegando ; salida, partida
+plane-arrival | aterrizaje, avión aterrizando ; llegada
+helicopter | helicóptero
+ship | barco, buque ; navegar, crucero
+speedboat | lancha
+ferry | transbordador
+submarine | submarino
+motorbike | motocicleta, moto
+moped | ciclomotor
+scooter | patinete, scooter
+truck | camión ; transporte, carga
+truck-delivery | camión de reparto ; entrega, envío, pedido
+tractor | tractor ; agricultura, campo
+bulldozer | excavadora, topadora ; construcción
+crane | grúa ; construcción
+forklift | montacargas
+ambulance | ambulancia ; emergencia
+firetruck | camión de bomberos ; bomberos
+parachute | paracaídas ; saltar
+air-balloon | globo aerostático
+zeppelin | dirigible
+wheelchair | silla de ruedas ; discapacidad
+steering-wheel | volante ; conducir, dirigir
+wheel | rueda
+engine | motor
+caravan | caravana
+rv-truck | casa rodante
+sleigh | trineo
+unicycle | monociclo
+helmet | casco ; protección, seguridad, ciclista
+
+# --- salud y cuerpo
+heartbeat | latido, pulso ; corazón, cardiaco
+activity-heartbeat | electrocardiograma ; ritmo cardiaco
+brain | cerebro ; mente, pensar, inteligencia, memoria
+ear | oreja, oído ; escuchar, oír
+eye | ojo ; mirar, ver, vista
+eye-closed | ojo cerrado ; dormir, ciego
+lungs | pulmones ; respirar, respiración
+dna | adn ; genética, gen, hélice
+pill | pastilla ; medicina, medicamento
+pills | pastillas ; medicinas, tratamiento
+vaccine | vacuna ; inmunización, inyección
+vaccine-bottle | frasco de vacuna
+medicine-syrup | jarabe ; medicina
+stethoscope | estetoscopio ; médico, doctor, revisión
+virus | virus ; germen, microbio, bacteria, infección, enfermedad
+biohazard | riesgo biológico ; contagio
+radioactive | radiactivo ; radiación, peligro
+bandage | venda, curita ; herida, curar
+first-aid-kit | botiquín ; primeros auxilios
+medical-cross | cruz médica ; salud, farmacia
+prescription | receta médica
+nurse | enfermera, enfermero ; salud
+face-mask | mascarilla, cubrebocas ; protección
+hand-sanitizer | gel antibacterial ; desinfectar
+wash-hand | lavarse las manos ; higiene, limpieza
+microscope | microscopio ; ciencia, laboratorio, célula, observar
+flask | matraz, frasco ; química, laboratorio, experimento
+test-pipe | tubo de ensayo ; laboratorio
+atom | átomo ; ciencia, física, partícula
+dental | diente, dentista ; muela, sonrisa
+crutches | muletas ; lesión
+bed | cama ; dormir, descansar, sueño
+bed-flat | camilla
+emergency-bed | cama de hospital
+massage | masaje ; relajación
+heart-rate-monitor | monitor cardiaco
+fingerprint | huella digital ; identidad
+body-scan | escáner corporal
+physiotherapist | fisioterapeuta ; rehabilitación
+thinking-high | pensando ; reflexionar
+smoking-no | prohibido fumar ; tabaco
+smoking | fumar ; cigarrillo, tabaco
+cannabis | marihuana ; cannabis
+mood-sick | enfermo ; malestar, náuseas
+coffin | ataúd ; muerte, funeral
+grave | tumba ; cementerio
+skull | calavera ; muerte, peligro, veneno
+ghost | fantasma ; miedo, espíritu
+pray | rezar, plegaria ; orar, esperanza, fe
+yin-yang | yin yang ; equilibrio, armonía
+om | om ; meditación
+peace | paz
+baby-carriage | cochecito de bebé ; bebé, niño
+old | anciano, abuelo ; vejez, viejo, mayor
+man | hombre ; chico, señor
+woman | mujer ; chica, señora
+users | personas, gente ; grupo, usuarios, equipo
+users-group | grupo de personas ; equipo, comunidad, multitud
+user | persona, usuario ; individuo, alguien
+friends | amigos ; compañeros, amistad
+heart-handshake | apretón de manos con corazón ; ayuda, amistad
+spy | espía ; secreto, detective
+wheelchair | silla de ruedas
+robot | robot ; automatización, máquina
+robot-face | cara de robot ; inteligencia artificial
+ai | inteligencia artificial ; ia
+mood-nerd | nerd, estudioso ; inteligente
+sleep | dormir
+
+# --- emociones y gestos
+mood-happy | feliz, alegre ; contento, alegría, sonrisa, felicidad
+mood-smile | sonrisa, sonriente ; contento, amable
+mood-smile-beam | sonrisa radiante ; entusiasmo
+mood-crazy-happy | euforia, eufórico ; emoción, loco de alegría
+mood-xd | risa, carcajada ; reír, humor, gracioso
+mood-sad | triste ; tristeza, pena, desánimo
+mood-sad-dizzy | abrumado, mareado ; agobio, estrés
+mood-sad-squint | desolado ; decepción, dolor
+mood-cry | llanto, llorar ; lágrimas, tristeza
+mood-angry | enojado, furioso ; enfado, ira, rabia
+mood-annoyed | molesto, fastidiado ; irritación
+mood-unamused | indiferente, aburrido ; desinterés
+mood-confused | confundido, confuso ; desconcierto, duda
+mood-puzzled | perplejo, dudoso ; dudar, pregunta
+mood-nervous | nervioso ; ansiedad, ansioso, preocupado, nervios
+mood-neutral | neutral, sereno ; calma, tranquilo
+mood-empty | vacío ; apatía, sin emoción
+mood-surprised | sorprendido, asombro ; sorpresa, impacto
+mood-wink | guiño ; complicidad
+mood-tongue | lengua afuera ; burla, travieso
+mood-silence | silencio ; callado, mudo
+mood-sing | cantando ; cantar
+mood-kid | niño ; infancia
+mood-boy | chico
+mood-wrrr | gruñido ; rabia
+thumb-up | pulgar arriba ; aprobar, bien, me gusta, aceptar
+thumb-down | pulgar abajo ; rechazar, mal, no me gusta
+hand-stop | mano alto, detener ; parar, prohibido, stop
+hand-love-you | mano te quiero ; cariño
+hand-grab | agarrar mano ; sujetar
+hand-finger | dedo señalando ; apuntar, indicar
+hand-click | clic con la mano ; pulsar
+hearts | corazones ; amor, cariño
+heart | corazón ; amor, cariño, querer, vida, pasión
+heart-broken | corazón roto ; desamor, ruptura, separación, desilusión
+heart-handshake | acuerdo con cariño
+friends | amigos
+mood-sick | enfermo
+thinking-medium | meditando
+
+# --- hogar y objetos
+armchair | sillón ; asiento
+sofa | sofá ; sala
+rocking-chair | mecedora
+chair-director | silla de director
+desk | escritorio ; mesa de trabajo
+lamp | lámpara ; luz
+bulb | bombilla, foco ; idea, luz, ocurrencia, inspiración, ingenio
+candle | vela ; cumpleaños, luz
+key | llave ; acceso, clave, abrir
+lock | candado ; cerrar, seguridad, privado, protegido
+lock-open | candado abierto ; desbloquear, acceso
+bath | bañera ; baño, bañarse
+toilet-paper | papel higiénico
+trash | basura, papelera ; desechar, tirar
+recycle | reciclaje ; reciclar, ecología
+vacuum-cleaner | aspiradora ; limpiar
+bucket | cubeta, balde
+shovel | pala ; cavar
+hammer | martillo ; golpear, herramienta, construir
+axe | hacha ; talar, cortar
+tool | herramienta ; reparar
+tools | herramientas ; arreglar, reparar, taller
+ladder | escalera de mano ; subir, ascender
+broom | escoba
+needle-thread | aguja e hilo ; coser
+yarn | ovillo de lana ; tejer
+scissors | tijeras ; cortar, recorte
+ruler | regla ; medir
+ruler-measure | regla de medir ; medida
+paperclip | clip ; adjunto
+pencil | lápiz ; escribir, dibujar, editar
+ballpen | bolígrafo ; pluma, escribir, firmar
+brush | pincel, brocha ; pintar
+palette | paleta de colores ; arte, pintura, colores
+paint | pintura ; pintar
+eraser | borrador, goma ; borrar
+notebook | cuaderno, libreta ; apuntes, notas
+note | nota ; apunte
+notes | notas ; apuntes
+book | libro ; leer, lectura, estudio, volumen
+books | libros ; biblioteca, lectura
+bible | biblia ; libro sagrado
+bookmark | marcador de libro ; guardar
+article | artículo ; texto
+news | noticias ; periódico, prensa
+report | informe ; reporte
+report-analytics | informe con gráficas ; análisis, estadística
+clipboard | portapapeles, tablilla
+clipboard-list | lista de tareas ; checklist, pendientes
+clipboard-text | notas en tabla
+checklist | lista de verificación ; tareas, pasos, requisitos
+certificate | certificado, diploma ; título, graduación
+contract | contrato ; acuerdo, firma, pacto
+signature | firma ; firmar
+rubber-stamp | sello ; aprobar, aprobado
+chalkboard | pizarra ; clase, explicar
+chalkboard-teacher | profesor, maestro ; docente, enseñar, clase
+presentation | presentación ; exposición, diapositivas
+presentation-analytics | presentación con datos
+abacus | ábaco ; contar, calcular
+calculator | calculadora ; cuentas, cálculo, números
+calendar | calendario ; fecha, día, agenda, plazo
+calendar-event | evento ; cita
+calendar-time | cita con hora
+calendar-week | semana
+calendar-month | mes
+clock | reloj ; hora, tiempo, puntualidad
+clock-hour-12 | reloj a las doce ; mediodía, medianoche
+alarm | despertador, alarma ; levantarse, madrugar
+alarm-snooze | posponer alarma
+alarm-smoke | alarma de humo
+stopwatch | cronómetro ; medir tiempo, carrera, velocidad
+hourglass | reloj de arena ; tiempo, esperar, paciencia
+hourglass-low | reloj de arena casi vacío ; se acaba el tiempo, urgencia
+hourglass-high | reloj de arena lleno
+history | historial ; pasado, historia, recuerdo
+timeline | línea de tiempo ; cronología, historia
+timeline-event | evento de la línea de tiempo ; hito
+timezone | zona horaria
+bell | campana, timbre ; alarma, aviso, notificación
+bell-ringing | campana sonando ; alarma, suena
+bell-school | campana escolar ; timbre
+flag | bandera ; meta, objetivo, país
+pennant | banderín
+tag | etiqueta ; precio
+tags | etiquetas
+ticket | boleto, entrada ; billete, pase
+backpack | mochila ; escuela, viaje
+luggage | maleta, equipaje ; viaje
+briefcase | maletín ; trabajo, empleo, negocio, profesional
+shopping-bag | bolsa de compras ; compras, tienda
+shopping-cart | carrito de compras ; supermercado, comprar
+basket | cesta ; canasta, compras
+paper-bag | bolsa de papel
+package | paquete ; envío, caja
+packages | paquetes ; cajas
+box | caja
+cube | cubo ; bloque
+container | contenedor
+barrel | barril ; tonel
+umbrella | paraguas
+shirt | camisa, playera ; ropa
+jacket | chaqueta, abrigo ; ropa
+shoe | zapato ; calzado
+sock | calcetín
+tie | corbata ; traje, formal
+hanger | percha ; ropa
+sunglasses | gafas de sol ; lentes
+eyeglass | gafas, anteojos, lentes ; ver
+crown | corona ; rey, reina, poder, líder
+diamond | diamante ; joya, valioso
+rings | anillos ; boda, compromiso
+perfume | perfume ; fragancia
+razor | navaja, rasuradora ; afeitar
+moustache | bigote
+washing-machine | lavadora
+wash-machine | lavadora ; lavar ropa
+ironing | planchar ; plancha
+flip-flops | chanclas ; playa
+cap-straight | gorra
+hat | sombrero
+
+# --- tecnología y comunicación
+device-laptop | computadora portátil, laptop ; ordenador, trabajar
+device-desktop | computadora de escritorio ; ordenador, pantalla
+device-mobile | teléfono móvil, celular ; smartphone
+device-tv | televisión, televisor ; tele
+device-watch | reloj inteligente ; smartwatch
+device-gamepad | control de videojuegos ; videojuego, consola, jugar
+phone | teléfono ; llamar, llamada
+phone-call | llamada ; llamar
+mail | correo, carta ; email, mensaje, sobre
+mail-opened | carta abierta ; leer correo
+mailbox | buzón
+message | mensaje ; chat, conversación, comentario
+messages | mensajes ; chats, conversación
+message-dots | escribiendo mensaje ; conversar
+bubble | burbuja de diálogo ; hablar, comentario
+bubble-text | burbuja de texto ; decir, diálogo
+quote | cita ; frase, comillas
+speakerphone | altavoz, megáfono ; anuncio, avisar, gritar, difundir
+broadcast | transmisión ; difusión, emitir, señal
+antenna | antena ; señal
+wifi | wifi ; internet, conexión, red
+bluetooth | bluetooth
+signal-5g | señal 5g ; cobertura
+keyboard | teclado ; escribir, teclear
+mouse | ratón ; computadora
+cpu | procesador ; chip, computadora
+memory | memoria ; ram
+router | enrutador ; internet
+usb | usb ; memoria usb
+plug | enchufe ; electricidad, conectar
+battery | batería, pila ; energía, carga
+battery-charging | batería cargando ; cargar
+bolt | rayo, relámpago ; energía, electricidad, velocidad
+solar-panel | panel solar ; energía solar
+printer | impresora ; imprimir
+radar | radar
+network | red ; conexiones
+sitemap | organigrama ; jerarquía, estructura
+hierarchy | jerarquía ; niveles, organización
+topology-star | red en estrella
+api | api ; programación
+terminal | terminal ; consola, comandos
+code | código ; programar
+browser | navegador ; web, página
+qrcode | código qr ; escanear
+barcode | código de barras
+cloud-computing | nube de datos ; servidores
+cloud-upload | subir a la nube ; respaldo
+cloud-download | descargar de la nube ; descarga
+database | base de datos ; datos, almacenamiento
+server | servidor
+bug | error de software
+settings | engranaje, ajustes ; configuración, mecanismo, funcionamiento, engranajes
+adjustments | ajustes, controles ; deslizadores
+filter | filtro ; filtrar, embudo
+funnel | embudo ; conversión
+magnet | imán ; atraer, atracción
+magnet-off | sin imán
+link | enlace, cadena ; vínculo, conexión, unir
+unlink | enlace roto ; romper vínculo, desconectar
+copy | copia ; duplicar
+share | compartir ; difundir, enviar
+send | enviar ; mandar
+download | descargar
+upload | subir
+search | búsqueda, lupa ; buscar, encontrar, investigar, revisar, examinar
+zoom | lupa ; zoom, ampliar, observar, detalle
+zoom-money | lupa con dinero ; auditoría, revisar gastos
+zoom-in | acercar ; ampliar
+eye-table | revisión de datos
+binoculars | binoculares, prismáticos ; observar, explorar
+focus | enfoque ; concentración, atención
+camera-selfie | selfie ; autorretrato
+photo | fotografía, imagen ; foto
+image | imagen
+picture | cuadro ; pintura
+polaroid | foto instantánea ; recuerdo
+presentation | exposición
+language | idioma, lenguaje ; traducir
+alphabet-latin | alfabeto, letras ; abecedario
+abc | abc ; aprender a leer, letras
+vocabulary | vocabulario ; palabras, diccionario
+writing | escritura, escribir ; redactar
+writing-sign | firmar, escribir con pluma
+script | guion ; libreto
+language-hiragana | japonés ; hiragana
+dialpad | teclado numérico ; marcar
+infinity | infinito ; eterno, sin fin, siempre
+percentage | porcentaje ; por ciento, descuento
+equal | igual ; igualdad
+sum | suma ; sumar, total
+function | función ; fórmula
+square-root | raíz cuadrada
+pi | pi ; matemáticas
+math | matemáticas ; cálculo
+binary | binario ; ceros y unos
+cube-3d-sphere | geometría ; figuras
+geometry | geometría ; figuras
+shape | formas ; figuras
+circles | círculos
+squares | cuadrados
+triangle | triángulo
+cube | cubo
+sphere | esfera
+cone | cono
+cylinder | cilindro
+diamonds | diamantes
+clubs | tréboles
+spade | picas
+
+# --- dinero, negocios y gráficos
+coin | moneda ; dinero, centavo, ahorro, ahorrar, pago
+coins | monedas ; dinero, cambio, ahorros, riqueza, fortuna
+cash | billete, efectivo ; dinero, pago, plata
+cash-banknote | billete de banco ; dinero, efectivo
+cash-coin | efectivo y monedas ; dinero
+cash-register | caja registradora ; cobrar, vender, tienda
+moneybag | bolsa de dinero ; riqueza, fortuna, saco
+moneybag-move | bolsa de dinero saliendo ; gasto, gastar, gastos
+moneybag-move-back | bolsa de dinero volviendo ; reembolso, devolución
+wallet | cartera, billetera ; dinero, pagar
+credit-card | tarjeta de crédito ; pago, deuda, tarjeta, pagar
+credit-card-pay | pagar con tarjeta ; compra
+receipt | recibo, ticket ; factura, comprobante
+receipt-tax | recibo de impuestos ; impuestos, factura
+invoice | factura ; cobro
+tax | impuestos ; impuesto, hacienda
+discount | descuento ; oferta, rebaja
+percentage-50 | cincuenta por ciento ; mitad, medio
+percentage-25 | veinticinco por ciento ; cuarto
+percentage-100 | cien por ciento ; todo, total
+currency-dollar | dólar ; moneda, usd
+currency-euro | euro ; moneda
+currency-bitcoin | bitcoin ; criptomoneda
+currency-peso | peso ; moneda
+currency-pound | libra ; moneda
+currency-yen | yen ; moneda
+coin-bitcoin | moneda bitcoin ; criptomoneda
+businessplan | plan de negocio ; emprendimiento, estrategia
+scale | balanza, báscula ; equilibrio, justicia, comparar, pesar
+scale-outline | balanza ; comparación
+gavel | mazo ; juicio, ley, subasta, juez
+certificate-2 | diploma
+chart-line | gráfica de líneas, gráfica ; tendencia, crecimiento, datos, evolución, estadística
+chart-bar | gráfica de barras ; datos, estadística, comparación
+chart-pie | gráfica circular ; porcentaje, reparto, proporción
+chart-area | gráfica de área ; datos, áreas
+chart-arrows | flechas de gráfica ; tendencia
+chart-dots | gráfica de puntos ; datos
+chart-candle | velas japonesas ; bolsa, inversión, trading
+chart-histogram | histograma ; frecuencia
+chart-infographic | infografía ; datos
+chart-donut | gráfica de dona ; proporción
+trending-up | tendencia al alza ; subir, crecer, crecimiento, aumento, ganancias, mejora
+trending-down | tendencia a la baja ; bajar, caer, pérdida, disminuir, crisis, recesión
+trending-up | ascenso
+arrow-up | flecha arriba ; subir
+arrow-down | flecha abajo ; bajar
+arrow-right | flecha derecha ; siguiente, avanzar
+arrow-left | flecha izquierda ; anterior, volver
+arrow-back-up | deshacer, volver atrás ; regresar
+arrows-exchange | intercambio ; cambiar, trueque
+arrows-shuffle | mezclar ; aleatorio
+arrows-split | dividir ; bifurcación, decidir, elegir
+arrows-join | unir ; fusionar, converger
+arrows-maximize | expandir ; agrandar
+arrows-minimize | reducir ; encoger
+arrow-fork | bifurcación ; decisión, caminos
+arrow-merge | converger ; unir caminos
+arrow-ramp-right | desvío ; cambio de rumbo
+arrow-curve-right | giro ; curva
+corner-right-up | subir y girar
+repeat | repetir ; ciclo, bucle, hábito, rutina
+rotate-clockwise | girar ; rotar, vuelta
+refresh | actualizar ; renovar
+reload | recargar ; reintentar
+pig-money | ahorro
+growth | crecimiento ; crecer, aumentar, progreso, plantar
+award | logro
+medal-2 | medalla de honor
+rosette | rosetón ; premio, listón
+military-award | condecoración ; honor, valor
+military-rank | rango militar ; grado, soldado
+sword | espada ; combate, batalla, lucha
+swords | espadas ; duelo, guerra, combatir, pelea
+shield | escudo ; protección, defensa, proteger, seguridad, defender
+shield-check | escudo con visto ; protegido, seguro, verificado
+shield-half | escudo partido ; defensa parcial
+shield-lock | escudo con candado ; privacidad, seguridad
+bomb | bomba ; explosión, explotar
+boom | explosión ; estallido, boom
+trident | tridente ; diablo
+pickaxe | pico ; minería
+pick | pico ; mina
+wand | varita mágica ; magia, hechizo
+sparkles | destellos, magia ; brillo, novedad, especial
+sparkle | brillo ; destello
+magic | magia
+crystal-ball | bola de cristal ; futuro, predicción, adivinar
+star | estrella ; favorito, calificación, destacar
+alert-triangle | triángulo de advertencia ; peligro, cuidado, precaución, advertencia, riesgo
+alert-circle | aviso ; atención, alerta
+exclamation-mark | exclamación ; atención, aviso
+help | ayuda, pregunta ; duda, interrogante, por qué, cómo
+question-mark | signo de interrogación ; pregunta, duda, misterio, incógnita
+info-circle | información ; dato, detalle
+urgent | urgente ; urgencia, emergencia
+ban | prohibido ; no, vetado, prohibición
+forbid | prohibición ; no permitido
+fire-extinguisher | extintor ; incendio
+fire-hydrant | hidrante
+flare | destello brillante ; luz
+brightness | brillo ; luminosidad
+contrast | contraste ; claro y oscuro
+eye-off | ojo tachado ; ocultar
+lock-access | acceso ; permiso
+password | contraseña ; clave secreta
+fingerprint | identidad
+secret-phrases | frase secreta
+check | visto bueno, palomita ; correcto, hecho, verificado, aprobado, sí
+checks | doble visto ; completado
+checkbox | casilla marcada ; seleccionar
+x | cruz, tache ; error, incorrecto, no, cerrar, cancelar
+plus | más ; añadir, sumar
+minus | menos ; restar, quitar
+circle-check | círculo con visto ; confirmado
+circle-x | círculo con tache ; rechazado
+square-check | casilla verificada
+cross | cruz ; religión
+ribbon-health | lazo de salud ; solidaridad, cáncer
+badge | insignia ; distintivo
+id-badge | credencial ; gafete, identificación
+id | identificación ; documento
+vip | vip ; exclusivo
+license | licencia ; permiso
+passport | pasaporte ; viaje
+affiliate | afiliados ; red de referidos
+atom-2 | átomo
+brand-tabler | marca
+analyze | analizar ; examinar
+heart-rate-monitor | pulso
+list | lista ; elementos
+list-check | lista con visto ; tareas hechas
+list-numbers | lista numerada ; pasos, orden
+file | archivo ; documento
+file-text | documento de texto ; escrito, papel
+folder | carpeta ; archivos
+archive | archivo ; guardar
+inbox | bandeja de entrada ; pendientes
+stack | pila ; apilar
+layers | capas ; niveles
+layout-grid | cuadrícula ; organizar
+table | tabla ; datos
+sort-ascending | ordenar ascendente ; orden
+filter-off | sin filtro
+history-toggle | historial
+brightness-half | medio brillo
+grain | grano ; cereal
+building-pavilion | pabellón
+campfire | campamento
+dots | puntos ; más opciones
+point | punto ; lugar
+pointer | puntero ; apuntar, señalar
+cursor-text | cursor de texto
+click | clic ; pulsar
+swipe | deslizar ; gesto
+drag-drop | arrastrar y soltar
+hand-move | mover ; mano moviendo
+focus-centered | centrar ; foco
+crosshair | mira ; apuntar, objetivo
+location-pin | alfiler ; chincheta
+pin | chincheta ; fijar
+pinned | fijado ; destacado
+bookmarks | marcadores
+bolt-off | sin energía
+flask-2 | matraz ; ciencia
+vs | versus ; contra, comparación, enfrentamiento, duelo
+exchange | intercambio ; canje, cambio
+transfer | transferencia ; trasladar
+transaction-euro | transacción ; pago
+mood-happy | alegría
+air-conditioning | aire acondicionado ; climatización
+sun-moon | día y noche ; ciclo
+temperature | temperatura ; clima
+meter-cube | volumen ; medida
+gauge | medidor, velocímetro ; nivel, velocidad, rendimiento, indicador
+dashboard | tablero ; panel, indicadores, control
+progress | progreso ; avance, carga
+progress-check | progreso completado ; avanzando
+loader | cargando ; espera
+live-photo | foto en vivo
+hexagon | hexágono
+star-half | media estrella
+wave-sine | onda ; vibración, sonido
+waveform | forma de onda ; audio, voz
+volume | volumen, altavoz ; sonido, ruido, escuchar
+volume-3 | sonido alto ; ruido
+voice | voz ; hablar
+ear-off | sordo ; no oír
+deaf | sordera ; sordo
+blind | ceguera ; ciego
+accessible | accesibilidad ; inclusión
+disabled | discapacidad ; incapacidad

@@ -77,6 +77,16 @@ pub trait LlmBackend: Send + Sync {
     async fn ensure_idle(&self) -> Result<(), FerimentyError> {
         Ok(())
     }
+    /// Vectores de embedding de textos cortos (contrato v13: búsqueda de símbolos). Una lista vacía
+    /// significa «no disponible» y quien llama usa el respaldo léxico determinista; nunca es un error
+    /// del flujo. El adaptador de Ollama descarga el modelo de embeddings al terminar (`keep_alive: 0`).
+    async fn embed(
+        &self,
+        _texts: &[String],
+        _cancel: &CancelToken,
+    ) -> Result<Vec<Vec<f32>>, FerimentyError> {
+        Ok(Vec::new())
+    }
     /// `{adapter, model, license}`.
     fn describe(&self) -> BackendInfo;
 }

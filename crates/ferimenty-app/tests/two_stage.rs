@@ -71,10 +71,15 @@ async fn happy_path_writes_a_direction_then_a_spec_with_one_heavy_load() {
     run_stage_ok(&h.app, &id, Stage::Scenes).await;
 
     let roles = scene_roles(&h, before);
-    assert_eq!(roles.len(), 16);
-    for pair in roles.chunks(2) {
-        assert_eq!(pair, [LlmRole::SceneDirector, LlmRole::SceneAuthor]);
-    }
+    // 8 escenas: director y autor; las que piden un objeto de la biblioteca que la spec no trae
+    // (p. ej. el faro de b01) añaden UN reintento del autor por cobertura (contrato v13).
+    let directors = roles
+        .iter()
+        .filter(|r| **r == LlmRole::SceneDirector)
+        .count();
+    assert_eq!(directors, 8);
+    assert!(roles.len() >= 16 && roles.len() <= 24, "{}", roles.len());
+    assert_eq!(roles[0], LlmRole::SceneDirector);
     assert_eq!(
         h.llm_unloads.0.inner.unload_count(),
         unloads + 1,
@@ -103,7 +108,7 @@ async fn happy_path_writes_a_direction_then_a_spec_with_one_heavy_load() {
     assert!(author.user.contains("beat_id: b01"));
     for beat in &p.beats {
         let scene = beat.escena.as_ref().unwrap();
-        assert_eq!(scene.intentos, 1, "{}", beat.id);
+        assert!(scene.intentos <= 2, "{}: {}", beat.id, scene.intentos);
         assert_eq!(scene.origen, SceneOrigin::Llm);
         let d = scene.direction.as_ref().unwrap();
         assert_eq!(
@@ -145,8 +150,8 @@ async fn invalid_direction_is_retried_with_structured_findings() {
     let p = h.app.get(&id).await.unwrap();
     let first = p.beats[0].escena.as_ref().unwrap();
     assert_eq!(
-        first.intentos, 2,
-        "un reintento de la etapa 1 cuenta como intento"
+        first.intentos, 3,
+        "un reintento de la etapa 1 cuenta como intento (más el de cobertura de b01)"
     );
     assert_eq!(first.origen, SceneOrigin::Llm);
     assert!(first.direction.as_ref().unwrap().title.is_some());
@@ -179,7 +184,7 @@ async fn invalid_spec_is_fixed_by_stage_two_without_repeating_stage_one() {
     );
     let p = h.app.get(&id).await.unwrap();
     let first = p.beats[0].escena.as_ref().unwrap();
-    assert_eq!((first.intentos, first.origen), (2, SceneOrigin::Llm));
+    assert_eq!((first.intentos, first.origen), (3, SceneOrigin::Llm));
     assert!(first.direction.is_some());
 }
 
@@ -339,4 +344,39 @@ async fn regenerating_a_scene_feeds_the_previous_findings_to_the_director() {
     let director = &h.llm_unloads.0.inner.calls()[before];
     assert_eq!(director.role, LlmRole::SceneDirector);
     assert!(director.user.contains("low_contrast"), "{}", director.user);
+}
+
+#[tokio::test]
+async fn a_missing_drawable_object_gets_one_targeted_retry_and_then_a_deterministic_composition() {
+    let (h, id) = two_stage(FakeLlm::new(), None).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    let calls = h.llm_unloads.0.inner.calls();
+    // b01 («la linterna del faro»): el director pide el faro y el autor del fake no lo dibuja
+    let retry = calls[before..]
+        .iter()
+        .find(|c| c.user.contains("coverage_missing") && c.user.contains("beat_id: b01"))
+        .expect("un reintento con el mensaje de cobertura");
+    assert!(retry.user.contains("falta: ") && retry.user.contains("ic-building-lighthouse"));
+    assert_eq!(
+        calls[before..]
+            .iter()
+            .filter(|c| c.user.contains("coverage_missing") && c.user.contains("beat_id: b01"))
+            .count(),
+        1,
+        "un solo reintento por cobertura"
+    );
+    // como el fake repite la misma spec, Rust compone el elemento y lo deja anotado
+    let p = h.app.get(&id).await.unwrap();
+    let b01 = p.beats[0].escena.as_ref().unwrap();
+    assert!(
+        b01.spec
+            .props
+            .iter()
+            .any(|p| p.id == "ic-building-lighthouse"),
+        "{:?}",
+        b01.spec.props
+    );
+    let report = b01.informe.as_ref().unwrap();
+    assert!(report.warnings.iter().any(|w| w.code == "coverage_imposed"));
 }

@@ -24,6 +24,12 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RONDA4 = os.path.join(AQUI, "..", "twil", "ronda4", "resultados", "ronda4.jsonl")
 CATALOGO = os.path.join(AQUI, "..", "..", "crates", "ferimenty-playbook", "assets", "symbols", "catalog.json")
 NO_REPRESENTABLES = {"outfit", "bg", "metaphor", "action"}
+LIBRERIA = os.path.join(AQUI, "..", "..", "crates", "ferimenty-playbook", "assets", "library", "iconos.json")
+# Conjunto de narraciones: FIDELIDAD_SET=heldout usa narraciones-heldout.json (contrato v13).
+CONJUNTO = os.environ.get("FIDELIDAD_SET", "ajuste")
+NARRACIONES = os.path.join(AQUI, "narraciones-heldout.json" if CONJUNTO == "heldout" else "narraciones.json")
+# Formas de informacion que el contrato v12 si dibuja (plantillas flow-steps, data-figures, compare-split).
+ACCIONES_V12 = {"action:dato-n-de-m", "action:pasos-numerados", "action:comparacion"}
 
 
 POSES_V1 = ["front", "side", "peek", "jump", "slump"]
@@ -38,6 +44,11 @@ def dibujable(version="actual"):
         ok |= {f"outfit:{k}" for k in c.get("outfits", {})}
     ok |= {f"expr:{k}" for k in c["expressions"]} | {f"prop:{k}" for k in c["props"]}
     ok |= {f"mark:{k}" for k in c["marks"]}
+    ok |= {f"bg:{k}" for k in c.get("backdrops", {})}
+    if version != "v1":
+        ok |= ACCIONES_V12
+    if version != "v1" and "--sin-biblioteca" not in sys.argv and os.path.exists(LIBRERIA):
+        ok |= {f"prop:ic-{i['id']}" for i in json.load(open(LIBRERIA, encoding="utf-8"))["icons"]}
     return ok
 
 
@@ -55,6 +66,21 @@ def evidencia(spec):
     ev += [f"prop:{p['id']}" for p in spec.get("props", [])]
     ev += [f"mark:{m}" for m in spec.get("marks", [])]
     ev.append(f"template:{spec.get('template')}")
+    # contrato v12: fondo ambiental, plantillas de informacion y sus iconos
+    scene = (spec.get("bg") or {}).get("scene")
+    if scene:
+        ev.append(f"bg:{scene}")
+    fig = spec.get("figures")
+    if fig:
+        ev += ["action:dato-n-de-m", f"cast:{fig['icon']}", f"prop:{fig['icon']}"]
+    paneles = spec.get("panels") or []
+    if spec.get("template") == "flow-steps" and len(paneles) >= 2:
+        ev.append("action:pasos-numerados")
+    if spec.get("template") == "compare-split" and len(paneles) == 2:
+        ev.append("action:comparacion")
+    for p in paneles:
+        if p.get("icon"):
+            ev += [f"prop:{p['icon']}", f"cast:{p['icon']}"]
     return ev
 
 
@@ -64,6 +90,7 @@ def evaluar(narr, spec):
     for req in narr["requerido"]:
         puede = [e for e in req["evidencia"]
                  if e in DIBUJABLE or e.startswith("template:")]
+        # una evidencia de la biblioteca (prop:ic-*) que no esta en el catalogo no se puede dibujar
         if not puede:
             res["no_representable"].append(req["id"])
             continue
@@ -108,7 +135,7 @@ def evaluar_carpeta(por_id, carpeta):
 
 
 def main():
-    data = json.load(open(os.path.join(AQUI, "narraciones.json"), encoding="utf-8"))
+    data = json.load(open(NARRACIONES, encoding="utf-8"))
     por_id = {n["id"].split("-")[0]: n for n in data["narraciones"]}
     if len(sys.argv) >= 4 and sys.argv[1] == "--spec":
         spec = json.load(open(sys.argv[3], encoding="utf-8"))

@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "scene_id": "s12",
+ "beat_id": "b12",
+ "est_duration": 7.0,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "data-figures",
+ "style_ref": "simple-eficaz",
+ "phase": "peligro",
+ "bg": {
+  "token": "carbon",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "7 DE CADA 10 DUERMEN POCO",
+  "accent_word": "7"
+ },
+ "chip": null,
+ "cast": [],
+ "props": [],
+ "marks": [],
+ "hero": "title",
+ "framing": null,
+ "camera": {
+  "move": "push-in",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4,
+ "motion": {
+  "entry": "slide-up",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6,
+  "emphasis": {
+   "target": "hero",
+   "kind": "shake",
+   "at": 0.6
+  }
+ },
+ "figures": {
+  "total": 10,
+  "highlighted": 7,
+  "icon": "cuerpo"
+ }
+}

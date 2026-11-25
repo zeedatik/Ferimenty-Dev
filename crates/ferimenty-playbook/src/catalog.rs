@@ -192,6 +192,10 @@ impl AssetCatalog {
             let svg = asset_str(&format!("symbols/{f}")).ok_or(format!("falta symbols/{f}"))?;
             split_symbols(svg, &mut symbols);
         }
+        // contrato v13: los símbolos de la biblioteca ya saneados y estilizados (`p-ic-<id>`)
+        for icon in &crate::icons::Library::embedded().icons {
+            symbols.insert(format!("p-ic-{}", icon.id), icon.symbol.clone());
+        }
         let mut templates = BTreeMap::new();
         for file in crate::ASSETS
             .get_dir("templates")
@@ -219,6 +223,11 @@ impl AssetCatalog {
 
     pub fn symbol(&self, dom_id: &str) -> Option<&str> {
         self.symbols.get(dom_id).map(String::as_str)
+    }
+
+    /// ¿Existe el prop `id` en el catálogo propio o en la biblioteca de símbolos (`ic-<nombre>`)?
+    pub fn has_prop(&self, id: &str) -> bool {
+        self.props.contains_key(id) || crate::icons::Library::embedded().contains(id)
     }
 
     pub fn symbol_count(&self) -> usize {

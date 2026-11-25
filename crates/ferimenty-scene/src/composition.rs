@@ -1042,6 +1042,28 @@ pub fn compose(
     } else {
         shot
     };
+    // Un personaje solo en plano general deja el cuadro inferior vacío (v12: N04, N08): sin fondo
+    // ambiental que lo llene, se sube a plano medio.
+    let shot = if shot == ShotScale::General && n == 1 && spec.bg.scene.is_none() {
+        ShotScale::Medio
+    } else {
+        shot
+    };
+    // Variedad validada en código (contrato v13): nunca el mismo plano que la escena anterior, aunque
+    // la dirección lo pida; se elige el siguiente que respete las reglas de arriba.
+    let shot = if prev_c.is_some_and(|p| p.shot == shot) {
+        let allowed = |s: &ShotScale| {
+            *s != shot
+                && !(*s == ShotScale::PrimerPlano && (n > 1 || !spec.props.is_empty()))
+                && !(*s == ShotScale::General && n == 1 && spec.bg.scene.is_none())
+        };
+        [ShotScale::Medio, ShotScale::PrimerPlano, ShotScale::General]
+            .into_iter()
+            .find(allowed)
+            .unwrap_or(shot)
+    } else {
+        shot
+    };
     // anclaje
     let prev_side = prev_c.map(|p| match p.anchor {
         Anchor::ThirdLeft => -1.0,
@@ -1106,6 +1128,8 @@ pub fn compose(
             };
         } else if m.max_empty_pct > EMPTY_MAX && !c.floor {
             c.floor = true;
+        } else if m.max_empty_pct > EMPTY_MAX && c.shot == ShotScale::General && n <= 2 {
+            c.shot = ShotScale::Medio;
         } else if m.max_empty_pct > EMPTY_MAX
             && n == 1
             && spec.props.is_empty()

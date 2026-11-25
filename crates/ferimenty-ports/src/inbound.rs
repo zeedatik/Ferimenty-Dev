@@ -212,6 +212,16 @@ pub trait CatalogService: Send + Sync {
     /// WAV con una frase fija en español para escuchar la voz `id` (cacheado). `NotFound` si la
     /// voz no está en `voices()`.
     async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError>;
+    /// Busca símbolos de la biblioteca por palabras clave en español (contrato v13). Léxica y
+    /// determinista; vacío si no hay coincidencias.
+    async fn library_search(&self, _query: &str, _limit: usize) -> Vec<crate::LibrarySymbolInfo> {
+        Vec::new()
+    }
+    /// SVG autónomo de un símbolo de la biblioteca (`ic-<nombre>`) para la vista previa; `NotFound`
+    /// si no existe.
+    async fn library_symbol_svg(&self, id: &str) -> Result<String, FerimentyError> {
+        Err(FerimentyError::NotFound(format!("símbolo {id}")))
+    }
     /// `true` solo si hay un motor de clonación y el flujo con consentimiento está implementado.
     fn voice_cloning_available(&self) -> bool;
     async fn health(&self) -> HealthReport;

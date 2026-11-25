@@ -289,7 +289,7 @@ fn asset_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<Validatio
         );
     }
     for (i, p) in spec.props.iter().enumerate() {
-        if !cat.props.contains_key(&p.id) {
+        if !cat.has_prop(&p.id) {
             bad(
                 errors,
                 format!("/props/{i}/id"),
@@ -557,7 +557,7 @@ fn semantic(
 /// Paneles y figuras de las plantillas de información (contrato v12).
 fn info_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<ValidationIssue>) {
     use ferimenty_domain::Template as T;
-    let known = |id: &str| cat.cast.contains_key(id) || cat.props.contains_key(id);
+    let known = |id: &str| cat.cast.contains_key(id) || cat.has_prop(id);
     match spec.template {
         T::FlowSteps if !(2..=4).contains(&spec.panels.len()) => errors.push(issue(
             "missing_panels",

@@ -41,6 +41,8 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/restricciones-guion", get(api::restrictions))
         .route("/voces", get(api::voices))
         .route("/voces/{id}/preview", get(api::voice_preview))
+        .route("/biblioteca", get(api::library_search))
+        .route("/biblioteca/{id}/svg", get(api::library_symbol))
         .route(
             "/proyectos",
             get(api::list_projects).post(api::create_project),

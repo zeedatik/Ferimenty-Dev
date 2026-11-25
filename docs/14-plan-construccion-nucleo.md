@@ -69,7 +69,7 @@ ferimenty/
 |---|---|---|---|---|
 | `ferimenty-domain` | Dominio | Tipos (`Project`, `Beat`, `SceneSpec`...), `PipelineState` y transiciones, hashes de entrada/obsolescencia, catálogos de tonos/restricciones, limpieza de texto de LLM (`llm_text`), errores, eventos, `Clock`/`IdGen` como traits, `CancelToken` | ninguna | `serde`, `serde_json`, `thiserror`, `chrono`, `sha2`, `hex`, `regex` |
 | `ferimenty-ports` | Puertos | Traits salientes y entrantes (sección 3.4-3.5) | `domain` | `async-trait`, `serde`, `serde_json`, `futures-core` |
-| `ferimenty-playbook` | Contenido | Archivos embebidos (`include_dir`): `scene.schema.json`, plantillas HTML, `styles/*.json`, símbolos SVG, prompts, ejemplos; API de lectura tipada | `domain` | `include_dir`, `serde`, `serde_json` |
+| `ferimenty-playbook` | Contenido | Archivos embebidos (`include_dir`): `scene.schema.json`, plantillas HTML, `styles/*.json`, símbolos SVG, prompts, ejemplos; API de lectura tipada | `domain` | `include_dir`, `quick-xml`, `serde`, `serde_json` |
 | `ferimenty-scene` | Lógica pura | `validate_spec`, `sanitize_svg`, `autofix`, `compile_to_html`, límites, métricas de contraste calculadas a partir de tokens, plantilla de respaldo | `domain`, `playbook` | `jsonschema`, `quick-xml`, `minijinja`, `regex`, `sha2`, `serde_json` |
 | `ferimenty-render-plan` | Lógica pura | Resolución de tiempos por beat, agrupación de palabras, generador `.ass`, planificador de comandos ffmpeg (argv), partes de video, presets y runtime del motor animado (`motion`, contrato v11) | `domain` | `serde_json` |
 | `ferimenty-app` | Aplicación | Implementa los traits entrantes; roles LLM (`ScriptWriterRole`, `CriticRole`, `SegmenterRole`, `SceneAuthorRole`); ejecutor de etapas; bus de eventos en memoria; `SemaphoreGate`; bucle de autocorrección | `domain`, `ports`, `playbook`, `scene`, `render-plan` | `tokio`, `tokio-util`, `async-trait`, `tracing`, `futures`, `serde_json` |
@@ -494,6 +494,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}], clonacion:{disponible,estado}}` | `clonacion.estado` es `proximamente` mientras ningún adaptador TTS soporte réplica de voz |
 | `GET /api/voces/{id}/preview` | `audio/wav` | muestra con una frase fija en español; se sintetiza una vez y se guarda en `_voces/preview/` del almacén; `404` si la voz no existe |
+| `GET /api/biblioteca` | `{simbolos:[{id,label,score}]}` | búsqueda de símbolos de la biblioteca (contrato v13) por palabras clave en español, `?q=` y `?limite=` (1 a 12); léxica y determinista |
+| `GET /api/biblioteca/{id}/svg` | `image/svg+xml` | vista previa del símbolo `ic-<nombre>` ya saneado y estilizado, con colores fijos; `404` si no existe |
 | `GET /api/proyectos` | `[{id,nombre,estado,actualizado_en}]` | orden `actualizado_en` desc |
 | `POST /api/proyectos` | `CrearProyectoRequest` -> `{id, estado}` | campos del original + `estilo_preset` (def. `simple-eficaz`), `aspecto`, `voz`, `incluir_subtitulos` y `partes_video` **sí se envían**. `ajustes.modo_guion` es opcional (`fast\|thinking`, por defecto `fast`). |
 | `GET/PATCH/DELETE /api/proyectos/{id}` | `Project` completo / parche / `{ok:true}` | `PATCH` acepta `If-Match: <version>`; `409` si hay etapa |
