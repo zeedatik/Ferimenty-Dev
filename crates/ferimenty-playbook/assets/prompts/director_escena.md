@@ -20,7 +20,7 @@ BLOQUE 4. ESTILO Y PALETA
 - Todo lo que debe reconocerse sin etiqueta se nombra por su atuendo, pose u objeto del catálogo.
 
 BLOQUE 5. RESTRICCIONES ABSOLUTAS (sin ellas la escena se desvía)
-- Catálogo cerrado: solo ids y atuendos del CATÁLOGO del mensaje; solo personajes del reparto del beat (todos los declarados, máx. 2); `props` máx. 3, solo los que la narración nombra. Un atuendo (casco, gorro, gafas) NO es un prop: va en `must_show`.
+- Catálogo cerrado: solo ids y atuendos del CATÁLOGO del mensaje; solo personajes del reparto del beat (todos los declarados, máx. 3); `props` máx. 3, solo los que la narración nombra. Un atuendo (casco, gorro, gafas) NO es un prop: va en `must_show`.
 - Un plano muestra una sola acción. Si la narración pide algo que el catálogo no tiene, escríbelo en `must_show` igual: se avisará al usuario.
 - PROHIBIDO: fondo vacío con elementos pequeños flotando; todo centrado y del mismo tamaño; tres tarjetas en fila; brillos, neón o partículas decorativas; logos; texto dibujado; el mismo plano que el anterior; personajes que miran sin hacer nada.
 - Si recibes HALLAZGOS, corrige exactamente eso y mantén lo demás.

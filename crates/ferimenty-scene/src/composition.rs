@@ -8,7 +8,7 @@
 
 use crate::layout::{self, Item};
 use ferimenty_domain::{
-    Anchor, Composition, Emotion, EmphasisKind, EntryKind, Emphasis, MotionHints, Phase, SceneSpec,
+    Anchor, Composition, Emotion, Emphasis, EmphasisKind, EntryKind, MotionHints, Phase, SceneSpec,
     ShotScale, Template, ValidationIssue, Zoom,
 };
 use ferimenty_playbook::{AssetCatalog, LayoutDef, StyleTokens, TemplateDef};
@@ -73,7 +73,11 @@ pub fn field(
 ) -> Field {
     Field {
         top: title_bottom(spec, lay, st, w, h, vert) + 0.012 * h,
-        safe_bottom: (if vert { st.safe.bottom_v } else { st.safe.bottom_h }) * h,
+        safe_bottom: (if vert {
+            st.safe.bottom_v
+        } else {
+            st.safe.bottom_h
+        }) * h,
         left: st.safe.x * w,
         right: (1.0 - st.safe.x) * w,
     }
@@ -189,8 +193,12 @@ pub fn place(
     }
     // ajuste de ancho del grupo
     if n >= 2 {
-        let lo = (0..n).map(|i| cx[i] - HEAD_HW * sizes[i]).fold(f32::MAX, f32::min);
-        let hi = (0..n).map(|i| cx[i] + HEAD_HW * sizes[i]).fold(f32::MIN, f32::max);
+        let lo = (0..n)
+            .map(|i| cx[i] - HEAD_HW * sizes[i])
+            .fold(f32::MAX, f32::min);
+        let hi = (0..n)
+            .map(|i| cx[i] + HEAD_HW * sizes[i])
+            .fold(f32::MIN, f32::max);
         let avail = f.right - f.left;
         if hi - lo > avail {
             let k = avail / (hi - lo);
@@ -199,8 +207,12 @@ pub fn place(
                 cx[i] = 0.5 * w + (cx[i] - 0.5 * w) * k;
             }
         }
-        let lo = (0..n).map(|i| cx[i] - HEAD_HW * sizes[i]).fold(f32::MAX, f32::min);
-        let hi = (0..n).map(|i| cx[i] + HEAD_HW * sizes[i]).fold(f32::MIN, f32::max);
+        let lo = (0..n)
+            .map(|i| cx[i] - HEAD_HW * sizes[i])
+            .fold(f32::MAX, f32::min);
+        let hi = (0..n)
+            .map(|i| cx[i] + HEAD_HW * sizes[i])
+            .fold(f32::MIN, f32::max);
         let shift = if lo < f.left {
             f.left - lo
         } else if hi > f.right {
@@ -216,7 +228,11 @@ pub fn place(
         cx[i] = cx[i].clamp(f.left + HEAD_HW * sizes[i], f.right - HEAD_HW * sizes[i]);
     }
     // centros verticales
-    let low = if comp.anchor == Anchor::CenterLow { 0.035 * h } else { 0.0 };
+    let low = if comp.anchor == Anchor::CenterLow {
+        0.035 * h
+    } else {
+        0.0
+    };
     let mut cy = vec![0.0_f32; n];
     let head_cy = |s: f32| (f.top + (HEAD_UP + 0.01) * s + low).min(f.safe_bottom - HEAD_DOWN * s);
     if prop_hero {
@@ -279,7 +295,11 @@ pub fn place(
         let side = side_of(&p.slot).unwrap_or(if hero_side_x < 0.5 * w { 1.0 } else { -1.0 });
         let upper = !p.slot.starts_with("below");
         let mut size = 0.27 * base;
-        let mut px = if side < 0.0 { f.left + size * 0.55 } else { f.right - size * 0.55 };
+        let mut px = if side < 0.0 {
+            f.left + size * 0.55
+        } else {
+            f.right - size * 0.55
+        };
         let mut py = if upper {
             f.top + 0.16 * fh + size / 2.0
         } else {
@@ -287,18 +307,32 @@ pub fn place(
         };
         for _ in 0..4 {
             let hit = items.iter().filter(|it| it.is_cast).any(|c| {
-                let (dx, dy) = ((px - c.cx).abs() - size / 2.0, (py - c.cy).abs() - size / 2.0);
+                let (dx, dy) = (
+                    (px - c.cx).abs() - size / 2.0,
+                    (py - c.cy).abs() - size / 2.0,
+                );
                 dx < c.hw * 0.92 && dy < c.up.max(c.down) * 0.92
             });
             if !hit {
                 break;
             }
             size *= 0.88;
-            px = if side < 0.0 { f.left + size * 0.55 } else { f.right - size * 0.55 };
+            px = if side < 0.0 {
+                f.left + size * 0.55
+            } else {
+                f.right - size * 0.55
+            };
         }
-        if let Some(&(ux, uy)) = used.iter().find(|(ux, uy)| (ux - px).abs() < size && (uy - py).abs() < size) {
+        if let Some(&(ux, uy)) = used
+            .iter()
+            .find(|(ux, uy)| (ux - px).abs() < size && (uy - py).abs() < size)
+        {
             let _ = ux;
-            py = if upper { uy + size * 0.95 } else { uy - size * 0.95 };
+            py = if upper {
+                uy + size * 0.95
+            } else {
+                uy - size * 0.95
+            };
         }
         py = py.clamp(f.top + size / 2.0, f.safe_bottom - size / 2.0);
         used.push((px, py));
@@ -351,7 +385,12 @@ pub struct Metrics {
 fn rects_of(spec: &SceneSpec, it: &Item, cat: &AssetCatalog) -> Vec<Rect> {
     if !it.is_cast {
         let hs = it.size * 0.42;
-        return vec![Rect { x0: it.cx - hs, y0: it.cy - hs, x1: it.cx + hs, y1: it.cy + hs }];
+        return vec![Rect {
+            x0: it.cx - hs,
+            y0: it.cy - hs,
+            x1: it.cx + hs,
+            y1: it.cy + hs,
+        }];
     }
     let s = it.size;
     let mut v = vec![Rect {
@@ -362,21 +401,25 @@ fn rects_of(spec: &SceneSpec, it: &Item, cat: &AssetCatalog) -> Vec<Rect> {
     }];
     let has_body = spec.composition.is_some() || spec.cast[it.idx].body.is_some();
     if has_body && it.feet > 0.0 {
-        v.push(Rect { x0: it.cx - 0.27 * s, y0: it.cy + 0.34 * s, x1: it.cx + 0.27 * s, y1: it.cy + 0.96 * s });
-        v.push(Rect { x0: it.cx - 0.34 * s, y0: it.cy + 0.96 * s, x1: it.cx + 0.34 * s, y1: it.cy + it.feet });
+        v.push(Rect {
+            x0: it.cx - 0.27 * s,
+            y0: it.cy + 0.34 * s,
+            x1: it.cx + 0.27 * s,
+            y1: it.cy + 0.96 * s,
+        });
+        v.push(Rect {
+            x0: it.cx - 0.34 * s,
+            y0: it.cy + 0.96 * s,
+            x1: it.cx + 0.34 * s,
+            y1: it.cy + it.feet,
+        });
     }
     let _ = cat;
     v
 }
 
 /// Mide la jerarquía y el vacío de la spec ya colocada (aproximación por cajas, no por píxeles).
-pub fn analyze(
-    spec: &SceneSpec,
-    st: &StyleTokens,
-    cat: &AssetCatalog,
-    w: f32,
-    h: f32,
-) -> Metrics {
+pub fn analyze(spec: &SceneSpec, st: &StyleTokens, cat: &AssetCatalog, w: f32, h: f32) -> Metrics {
     let vert = layout::is_vertical(spec.aspect);
     let tpl = cat.template(spec.template);
     let lay = if vert { &tpl.v } else { &tpl.h };
@@ -387,7 +430,12 @@ pub fn analyze(
     let mut hero_rects: Vec<Rect> = Vec::new();
     if is_info(spec.template) {
         let g = crate::info::geometry(spec, st, w, h, vert);
-        rects.extend(g.rects.iter().map(|r| Rect { x0: r[0], y0: r[1], x1: r[2], y1: r[3] }));
+        rects.extend(g.rects.iter().map(|r| Rect {
+            x0: r[0],
+            y0: r[1],
+            x1: r[2],
+            y1: r[3],
+        }));
         // la última caja es la franja inferior: ocupa el espacio pero no es el héroe
         hero_rects = rects[..rects.len().saturating_sub(1)].to_vec();
     } else {
@@ -395,7 +443,11 @@ pub fn analyze(
         let (hc, hp) = hero_index(spec);
         for it in &items {
             let rs = rects_of(spec, it, cat);
-            let is_hero = if it.is_cast { Some(it.idx) == hc || (hc.is_none() && hp.is_none() && it.idx == 0) } else { Some(it.idx) == hp && hc.is_none() };
+            let is_hero = if it.is_cast {
+                Some(it.idx) == hc || (hc.is_none() && hp.is_none() && it.idx == 0)
+            } else {
+                Some(it.idx) == hp && hc.is_none()
+            };
             if is_hero {
                 hero_rects.extend(rs.iter().copied());
             }
@@ -440,7 +492,10 @@ pub fn analyze(
     for (ry, row) in cell.iter_mut().enumerate() {
         for (rx, c) in row.iter_mut().enumerate() {
             let (cx0, cx1) = (w * rx as f32 / N as f32, w * (rx + 1) as f32 / N as f32);
-            let (cy0, cy1) = (fy0 + fhh * ry as f32 / N as f32, fy0 + fhh * (ry + 1) as f32 / N as f32);
+            let (cy0, cy1) = (
+                fy0 + fhh * ry as f32 / N as f32,
+                fy0 + fhh * (ry + 1) as f32 / N as f32,
+            );
             let area = (cx1 - cx0) * (cy1 - cy0);
             let mut cov = 0.0_f32;
             for r in &rects {
@@ -507,7 +562,12 @@ pub fn check(
         ));
     }
     if m.max_empty_pct > EMPTY_MAX {
-        let names = ["arriba a la izquierda", "arriba a la derecha", "abajo a la izquierda", "abajo a la derecha"];
+        let names = [
+            "arriba a la izquierda",
+            "arriba a la derecha",
+            "abajo a la izquierda",
+            "abajo a la derecha",
+        ];
         let (i, _) = m
             .empty_pct
             .iter()
@@ -525,8 +585,10 @@ pub fn check(
             "suelo, fondo, un segundo personaje o un prop grande",
         ));
     }
-    if let (Some(p), Some(c)) = (previous.and_then(|p| p.composition.as_ref()), spec.composition.as_ref())
-        && p.shot == c.shot
+    if let (Some(p), Some(c)) = (
+        previous.and_then(|p| p.composition.as_ref()),
+        spec.composition.as_ref(),
+    ) && p.shot == c.shot
         && p.anchor == c.anchor
     {
         out.push(warn(
@@ -579,15 +641,30 @@ pub fn body_for_pose(pose: &str) -> &'static str {
 pub fn expression_for(emotion: Option<Emotion>, narration: &str) -> Option<&'static str> {
     let t = fold_text(narration);
     let has = |ks: &[&str]| ks.iter().any(|k| t.contains(k));
-    if has(&["miedo", "panico", "terror", "asust", "susto", "huye", "se tapa"]) {
+    if has(&[
+        "miedo", "panico", "terror", "asust", "susto", "huye", "se tapa",
+    ]) {
         Some("scared")
-    } else if has(&["combat", "pele", "enfrent", "decid", "defiend", "protege", "luch", "casco"]) {
+    } else if has(&[
+        "combat", "pele", "enfrent", "decid", "defiend", "protege", "luch", "casco",
+    ]) {
         Some("determined")
-    } else if has(&["?", "duda", "quiza", "tal vez", "ignora", "no sabe", "pregunt"]) {
+    } else if has(&[
+        "?", "duda", "quiza", "tal vez", "ignora", "no sabe", "pregunt",
+    ]) {
         Some("doubt")
-    } else if has(&["alegr", "feliz", "logr", "exito", "celebr", "gana", "sonri", "aprender"]) {
+    } else if has(&[
+        "alegr", "feliz", "logr", "exito", "celebr", "gana", "sonri", "aprender",
+    ]) {
         Some("joy")
-    } else if has(&["descubre", "revela", "sorpresa", "de pronto", "aparece", "inesperad"]) {
+    } else if has(&[
+        "descubre",
+        "revela",
+        "sorpresa",
+        "de pronto",
+        "aparece",
+        "inesperad",
+    ]) {
         Some("surprised")
     } else {
         match emotion {
@@ -666,9 +743,12 @@ pub fn parse_n_of_m(text: &str) -> Option<(u8, u8)> {
         .into_iter()
         .rev()
         .collect();
-    let m: String = t[i + 9..].chars().take_while(char::is_ascii_digit).collect();
+    let m: String = t[i + 9..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
     let (n, m) = (n.parse::<u8>().ok()?, m.parse::<u8>().ok()?);
-    (m >= 2 && m <= 12 && n <= m).then_some((n, m))
+    ((2..=12).contains(&m) && n <= m).then_some((n, m))
 }
 
 const ORDINALS: &[&str] = &[
@@ -720,7 +800,10 @@ pub fn parse_steps(text: &str) -> Vec<ferimenty_domain::Panel> {
             Some(&"y") | Some(&"e") | Some(&"que") => words[1..].to_vec(),
             _ => words,
         };
-        while words.last().is_some_and(|w| matches!(*w, "y" | "e" | "o" | "u")) {
+        while words
+            .last()
+            .is_some_and(|w| matches!(*w, "y" | "e" | "o" | "u"))
+        {
             words.pop();
         }
         if words.is_empty() {
@@ -728,7 +811,11 @@ pub fn parse_steps(text: &str) -> Vec<ferimenty_domain::Panel> {
         }
         let mut label = String::new();
         for w in words.iter().take(4) {
-            let next = if label.is_empty() { (*w).to_string() } else { format!("{label} {w}") };
+            let next = if label.is_empty() {
+                (*w).to_string()
+            } else {
+                format!("{label} {w}")
+            };
             if next.chars().count() > 28 {
                 break;
             }
@@ -785,13 +872,26 @@ pub fn impose_info(spec: &mut SceneSpec, cx: &InfoContext<'_>) -> Vec<Validation
             .or_else(|| spec.cast.first().map(|c| c.id.clone()))
             .unwrap_or_else(|| "cuerpo".into());
         spec.template = Template::DataFigures;
-        spec.figures = Some(ferimenty_domain::Figures { total: m, highlighted: n, icon });
+        spec.figures = Some(ferimenty_domain::Figures {
+            total: m,
+            highlighted: n,
+            icon,
+        });
         spec.panels.clear();
         clear(spec);
-        notes.push(note("/template", format!("«{n} de cada {m}»: data-figures con figuras resaltadas")));
+        notes.push(note(
+            "/template",
+            format!("«{n} de cada {m}»: data-figures con figuras resaltadas"),
+        ));
         return notes;
     }
-    let steps = if cx.form == Some("pasos") || ORDINALS.iter().filter(|o| fold_text(cx.narration).contains(*o)).count() >= 2 {
+    let steps = if cx.form == Some("pasos")
+        || ORDINALS
+            .iter()
+            .filter(|o| fold_text(cx.narration).contains(*o))
+            .count()
+            >= 2
+    {
         parse_steps(cx.narration)
     } else {
         Vec::new()
@@ -807,8 +907,12 @@ pub fn impose_info(spec: &mut SceneSpec, cx: &InfoContext<'_>) -> Vec<Validation
     }
     if matches!(cx.form, Some("comparacion" | "antes-despues")) && spec.cast.len() == 2 {
         let t = fold_text(cx.narration);
-        let big = ["gigante", "enorme", "grande"].iter().any(|k| t.contains(k));
-        let small = ["pequen", "diminut", "apenas"].iter().any(|k| t.contains(k));
+        let big = ["gigante", "enorme", "grande"]
+            .iter()
+            .any(|k| t.contains(k));
+        let small = ["pequen", "diminut", "apenas"]
+            .iter()
+            .any(|k| t.contains(k));
         let label = |i: usize| {
             let base = cat
                 .cast
@@ -822,8 +926,14 @@ pub fn impose_info(spec: &mut SceneSpec, cx: &InfoContext<'_>) -> Vec<Validation
             format!("{base}{extra}")
         };
         spec.panels = vec![
-            ferimenty_domain::Panel { label: label(0), icon: None },
-            ferimenty_domain::Panel { label: label(1), icon: None },
+            ferimenty_domain::Panel {
+                label: label(0),
+                icon: None,
+            },
+            ferimenty_domain::Panel {
+                label: label(1),
+                icon: None,
+            },
         ];
         spec.template = Template::CompareSplit;
         spec.cast[0].slot = "left".into();
@@ -836,7 +946,12 @@ pub fn impose_info(spec: &mut SceneSpec, cx: &InfoContext<'_>) -> Vec<Validation
 }
 
 fn note(path: &str, message: String) -> ValidationIssue {
-    warn("composition_imposed", path, message, "Rust compuso el plano de forma determinista")
+    warn(
+        "composition_imposed",
+        path,
+        message,
+        "Rust compuso el plano de forma determinista",
+    )
 }
 
 /// Autoajuste determinista: plantilla según el reparto, plano, anclaje, cuerpos, suelo, expresión y
@@ -880,20 +995,29 @@ pub fn compose(
     }
     // expresión por la emoción y la narración
     if let Some(e) = expression_for(cx.emotion, cx.narration) {
-        let prev = cx.previous.and_then(|p| p.cast.first()).map(|c| c.expression.as_str());
+        let prev = cx
+            .previous
+            .and_then(|p| p.cast.first())
+            .map(|c| c.expression.as_str());
         for (i, c) in spec.cast.iter_mut().enumerate() {
             let flat = matches!(c.expression.as_str(), "neutral" | "calm");
             let same = i == 0 && prev == Some(c.expression.as_str()) && c.expression != e;
             if (flat || same) && cat.expressions.iter().any(|x| x == e) {
                 notes.push(note(
                     &format!("/cast/{i}/expression"),
-                    format!("expresión «{}» por la emoción del beat: «{e}»", c.expression),
+                    format!(
+                        "expresión «{}» por la emoción del beat: «{e}»",
+                        c.expression
+                    ),
                 ));
                 c.expression = e.into();
             }
         }
     }
-    if is_info(spec.template) || !is_composable(spec.template) || (n == 0 && !spec.hero.starts_with("props.")) {
+    if is_info(spec.template)
+        || !is_composable(spec.template)
+        || (n == 0 && !spec.hero.starts_with("props."))
+    {
         spec.motion = Some(motion_for(spec, cx.emotion));
         return notes;
     }
@@ -902,9 +1026,7 @@ pub fn compose(
     let shot = cx.shot_hint.map(shot_from_hint).unwrap_or_else(|| {
         let order = if n >= 3 {
             [ShotScale::General, ShotScale::Medio, ShotScale::PrimerPlano]
-        } else if n == 2 || !spec.props.is_empty() {
-            [ShotScale::Medio, ShotScale::General, ShotScale::PrimerPlano]
-        } else if spec.bg.scene.is_some() {
+        } else if n == 2 || !spec.props.is_empty() || spec.bg.scene.is_some() {
             [ShotScale::Medio, ShotScale::General, ShotScale::PrimerPlano]
         } else {
             // un personaje solo, sin props ni fondo: un plano general lo dejaría perdido en el cuadro
@@ -926,9 +1048,21 @@ pub fn compose(
         Anchor::ThirdRight => 1.0,
         _ => 0.0,
     });
-    let right_props = spec.props.iter().filter(|p| p.slot.contains("right")).count();
-    let left_props = spec.props.iter().filter(|p| p.slot.contains("left")).count();
-    let alt = if prev_side == Some(-1.0) { Anchor::ThirdRight } else { Anchor::ThirdLeft };
+    let right_props = spec
+        .props
+        .iter()
+        .filter(|p| p.slot.contains("right"))
+        .count();
+    let left_props = spec
+        .props
+        .iter()
+        .filter(|p| p.slot.contains("left"))
+        .count();
+    let alt = if prev_side == Some(-1.0) {
+        Anchor::ThirdRight
+    } else {
+        Anchor::ThirdLeft
+    };
     let anchor = if n >= 3 || shot == ShotScale::PrimerPlano {
         Anchor::Center
     } else if n == 2 {
@@ -938,7 +1072,11 @@ pub fn compose(
             _ => alt,
         }
     } else if spec.props.is_empty() {
-        if prev_c.is_some_and(|p| p.anchor == Anchor::Center) { Anchor::CenterLow } else { Anchor::Center }
+        if prev_c.is_some_and(|p| p.anchor == Anchor::Center) {
+            Anchor::CenterLow
+        } else {
+            Anchor::Center
+        }
     } else if right_props > left_props {
         Anchor::ThirdLeft
     } else if left_props > right_props {
@@ -968,7 +1106,11 @@ pub fn compose(
             };
         } else if m.max_empty_pct > EMPTY_MAX && !c.floor {
             c.floor = true;
-        } else if m.max_empty_pct > EMPTY_MAX && n == 1 && spec.props.is_empty() && c.anchor != Anchor::Center {
+        } else if m.max_empty_pct > EMPTY_MAX
+            && n == 1
+            && spec.props.is_empty()
+            && c.anchor != Anchor::Center
+        {
             c.anchor = Anchor::Center;
         } else {
             break;
@@ -977,7 +1119,10 @@ pub fn compose(
     let c = spec.composition.clone().expect("composition");
     notes.push(note(
         "/composition",
-        format!("plano {:?}, anclaje {:?}, suelo {}", c.shot, c.anchor, c.floor),
+        format!(
+            "plano {:?}, anclaje {:?}, suelo {}",
+            c.shot, c.anchor, c.floor
+        ),
     ));
     spec.motion = Some(motion_for(spec, cx.emotion));
     notes

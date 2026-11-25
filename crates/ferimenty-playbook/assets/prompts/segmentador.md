@@ -32,7 +32,7 @@ REGLAS DE "nodos":
 - "tipo" elige la composición: title (gancho o título de sección), solo (un personaje reacciona), duo (dos personajes interactúan), prop (un objeto es el protagonista), compare (contraste de tamaños o de dos cosas), thought (recuerdo o pensamiento), alert (peligro o advertencia), stat (un dato o cifra que viene del guion), quote (una frase citada), list (enumeración), cta (llamada a la acción final).
 - El PRIMER nodo es el gancho (tipo "title" o "alert", fase "gancho"). El ÚLTIMO es el cierre (tipo "cta", fase "cierre"). No repitas el mismo "tipo" más de 3 veces seguidas: alterna.
 - "fase" avanza en orden a lo largo del guion: gancho -> concepto -> mecanismo -> ejemplo -> peligro -> cierre (puedes omitir fases, no retroceder).
-- "personajes_presentes" solo con slugs definidos en "personajes"; máximo 2 por nodo (un "title", "stat", "quote", "list", "cta" o "prop" puede llevar []).
+- "personajes_presentes" solo con slugs definidos en "personajes"; máximo 3 por nodo (un "title", "stat", "quote", "list", "cta" o "prop" puede llevar []).
 
 ERROR MÁS COMÚN A EVITAR: devolver todos los nodos como "solo" con la misma emoción: el video queda monótono. Varía tipo y emoción según lo que pasa en cada momento.
 

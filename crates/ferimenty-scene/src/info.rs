@@ -101,11 +101,20 @@ pub fn geometry(spec: &SceneSpec, st: &StyleTokens, w: f32, h: f32, vert: bool) 
             for i in 0..total {
                 let (r, c) = (i / cols, i % cols);
                 // la última fila se centra
-                let in_row = if r == rows - 1 { total - r * cols } else { cols };
+                let in_row = if r == rows - 1 {
+                    total - r * cols
+                } else {
+                    cols
+                };
                 let shift = (cols - in_row) as f32 * cell / 2.0;
                 let cx = ox + shift + (c as f32 + 0.5) * cell;
                 let cy = oy + (r as f32 + 0.5) * cell;
-                g.rects.push([cx - cell * 0.42, cy - cell * 0.42, cx + cell * 0.42, cy + cell * 0.42]);
+                g.rects.push([
+                    cx - cell * 0.42,
+                    cy - cell * 0.42,
+                    cx + cell * 0.42,
+                    cy + cell * 0.42,
+                ]);
                 g.cells.push(Cell {
                     cx,
                     cy,
@@ -133,7 +142,11 @@ pub fn geometry(spec: &SceneSpec, st: &StyleTokens, w: f32, h: f32, vert: bool) 
                 g.rects.push(r);
                 let p = spec.panels.get(i);
                 let (pw, ph) = (r[2] - r[0], r[3] - r[1]);
-                let (lx, ly) = if vert { (r[0] + pw * 0.58, r[1] + ph * 0.5) } else { (r[0] + pw * 0.5, r[1] + ph * 0.84) };
+                let (lx, ly) = if vert {
+                    (r[0] + pw * 0.58, r[1] + ph * 0.5)
+                } else {
+                    (r[0] + pw * 0.5, r[1] + ph * 0.84)
+                };
                 g.rows.push(Row {
                     rect: r,
                     disc: [0.0; 3],
@@ -144,7 +157,11 @@ pub fn geometry(spec: &SceneSpec, st: &StyleTokens, w: f32, h: f32, vert: bool) 
                 });
             }
             let c = [(a[0] + a[2]) / 2.0, (a[3] + b[1]) / 2.0];
-            g.vs = Some(if vert { [0.5 * w, c[1], 0.04 * h] } else { [w / 2.0, (top + sb) / 2.0, 0.045 * h] });
+            g.vs = Some(if vert {
+                [0.5 * w, c[1], 0.04 * h]
+            } else {
+                [w / 2.0, (top + sb) / 2.0, 0.045 * h]
+            });
         }
         _ => {}
     }
@@ -165,16 +182,23 @@ pub fn items(spec: &SceneSpec, st: &StyleTokens, w: f32, h: f32, vert: bool) -> 
     let mut out = Vec::new();
     for (i, c) in spec.cast.iter().enumerate().take(2) {
         let side = usize::from(c.slot == "right" || c.slot == "bottom");
-        let Some(row) = g.rows.get(side) else { continue };
+        let Some(row) = g.rows.get(side) else {
+            continue;
+        };
         let r = row.rect;
         let (pw, ph) = (r[2] - r[0], r[3] - r[1]);
         let s = if vert {
-            (ph * 0.92 / (HEAD_UP + HEAD_DOWN)).min(pw * 0.50 / HEAD_HW / 2.0) * c.scale.clamp(0.6, 1.1)
+            (ph * 0.92 / (HEAD_UP + HEAD_DOWN)).min(pw * 0.50 / HEAD_HW / 2.0)
+                * c.scale.clamp(0.6, 1.1)
         } else {
-            (ph * 0.62 / (HEAD_UP + HEAD_DOWN)).min(pw * 0.8 / HEAD_HW / 2.0) * c.scale.clamp(0.6, 1.1)
+            (ph * 0.62 / (HEAD_UP + HEAD_DOWN)).min(pw * 0.8 / HEAD_HW / 2.0)
+                * c.scale.clamp(0.6, 1.1)
         };
         let (cx, cy) = if vert {
-            (r[0] + pw * 0.27, r[1] + ph * 0.5 + (HEAD_UP - HEAD_DOWN) * s / 2.0 * -1.0)
+            (
+                r[0] + pw * 0.27,
+                r[1] + ph * 0.5 + (HEAD_DOWN - HEAD_UP) * s / 2.0,
+            )
         } else {
             (r[0] + pw * 0.5, r[1] + ph * 0.36)
         };

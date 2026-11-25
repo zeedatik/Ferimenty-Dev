@@ -247,7 +247,13 @@ fn icon_svg(cx: &mut Ctx, id: &str, x: f32, y: f32, size: f32, out: &mut String)
         }
         out.push_str("</g>\n");
     } else if cx.cat.symbol(&format!("p-{id}")).is_some() {
-        let u = cx.use_(&format!("p-{id}"), x - size / 2.0, y - size / 2.0, size, size);
+        let u = cx.use_(
+            &format!("p-{id}"),
+            x - size / 2.0,
+            y - size / 2.0,
+            size,
+            size,
+        );
         let _ = writeln!(out, "{u}");
     }
 }
@@ -362,7 +368,10 @@ fn info_art(
                     f.total
                 );
             }
-            let icon = fg.as_ref().map_or("cuerpo", |f| f.icon.as_str()).to_string();
+            let icon = fg
+                .as_ref()
+                .map_or("cuerpo", |f| f.icon.as_str())
+                .to_string();
             for c in &g.cells {
                 if c.on {
                     let _ = writeln!(
@@ -396,7 +405,14 @@ fn info_art(
                 );
                 if let Some(id) = r.icon_id.as_deref() {
                     let s = 0.13 * w;
-                    icon_svg(cx, id, r.text[0] + r.text[2] / 2.0, r.text[1] - rh * 0.28, s, art);
+                    icon_svg(
+                        cx,
+                        id,
+                        r.text[0] + r.text[2] / 2.0,
+                        r.text[1] - rh * 0.28,
+                        s,
+                        art,
+                    );
                 }
                 let _ = writeln!(
                     labels,

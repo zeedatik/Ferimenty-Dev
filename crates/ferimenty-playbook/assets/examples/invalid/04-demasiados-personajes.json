@@ -1,5 +1,5 @@
 {
-  "description": "3 personajes (> 2) en title-infographic: too_many_cast.",
+  "description": "4 personajes (> 3) en title-infographic: too_many_cast.",
   "style_acento": null,
   "expect_code": "too_many_cast",
   "expect_path": "/cast",
@@ -42,6 +42,13 @@
         "pose": "front",
         "expression": "calm",
         "slot": "grid-3",
+        "scale": 1.0
+      },
+      {
+        "id": "doctor",
+        "pose": "front",
+        "expression": "neutral",
+        "slot": "grid-4",
         "scale": 1.0
       }
     ],

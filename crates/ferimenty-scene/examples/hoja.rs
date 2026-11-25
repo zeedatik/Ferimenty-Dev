@@ -13,7 +13,8 @@ fn main() {
     let (dir, out, nar) = (&a[1], &a[2], &a[3]);
     let compose = a.iter().any(|x| x == "--compose");
     fs::create_dir_all(out).expect("out");
-    let narr: Value = serde_json::from_str(&fs::read_to_string(nar).expect("narraciones")).expect("json");
+    let narr: Value =
+        serde_json::from_str(&fs::read_to_string(nar).expect("narraciones")).expect("json");
     let st = StyleTokens::load("simple-eficaz", None).expect("estilo");
     let cat = AssetCatalog::embedded();
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -27,10 +28,14 @@ fn main() {
     for name in names {
         let key = name.trim_end_matches(".json").to_string();
         let mut spec: SceneSpec =
-            serde_json::from_str(&fs::read_to_string(format!("{dir}/{name}")).expect("spec")).expect("spec json");
+            serde_json::from_str(&fs::read_to_string(format!("{dir}/{name}")).expect("spec"))
+                .expect("spec json");
         let n = narr["narraciones"]
             .as_array()
-            .and_then(|v| v.iter().find(|n| n["id"].as_str().is_some_and(|i| i.starts_with(&key))))
+            .and_then(|v| {
+                v.iter()
+                    .find(|n| n["id"].as_str().is_some_and(|i| i.starts_with(&key)))
+            })
             .cloned()
             .unwrap_or(Value::Null);
         let text = n["texto"].as_str().unwrap_or("").to_string();
@@ -48,7 +53,11 @@ fn main() {
         let (w, h) = (1080.0, 1920.0);
         let mut notes = Vec::new();
         if compose {
-            spec.bg.scene = if matches!(key.as_str(), "N01" | "N02") { spec.bg.scene.clone() } else { None };
+            spec.bg.scene = if matches!(key.as_str(), "N01" | "N02") {
+                spec.bg.scene.clone()
+            } else {
+                None
+            };
             notes = composition::compose(
                 &mut spec,
                 &st,
@@ -65,8 +74,16 @@ fn main() {
             );
         }
         let (m, warns) = composition::check(&spec, prev.as_ref(), &st, cat, w, h);
-        fs::write(format!("{out}/{key}.html"), compile_to_html(&spec, &st, cat).html).expect("html");
-        fs::write(format!("{out}/{key}.spec.json"), serde_json::to_string_pretty(&spec).unwrap()).expect("spec");
+        fs::write(
+            format!("{out}/{key}.html"),
+            compile_to_html(&spec, &st, cat).html,
+        )
+        .expect("html");
+        fs::write(
+            format!("{out}/{key}.spec.json"),
+            serde_json::to_string_pretty(&spec).unwrap(),
+        )
+        .expect("spec");
         all.push(json!({
             "id": key, "template": spec.template, "shot": m.shot,
             "hero_h_pct": (m.hero_h_pct * 1000.0).round() / 10.0,
@@ -78,5 +95,9 @@ fn main() {
         }));
         prev = Some(spec);
     }
-    fs::write(format!("{out}/metricas.json"), serde_json::to_string_pretty(&all).unwrap()).expect("m");
+    fs::write(
+        format!("{out}/metricas.json"),
+        serde_json::to_string_pretty(&all).unwrap(),
+    )
+    .expect("m");
 }

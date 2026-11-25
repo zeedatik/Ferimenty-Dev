@@ -21,7 +21,7 @@ pub const FORMS: &[(&str, &str)] = &[
     ("antes-despues", "scale-compare"),
     ("comparacion", "scale-compare"),
     ("convergen", "title-infographic"),
-    ("pasos", "title-infographic"),
+    ("pasos", "flow-steps"),
     ("cita", "quote-card"),
     ("capitulo", "title-infographic"),
     ("metafora", "prop-focus"),
@@ -659,10 +659,28 @@ fn impose_backdrop(
     if !spec["bg"]["scene"].is_null() {
         return Vec::new();
     }
-    let from_setting = brief.setting.as_ref().and_then(|g| {
-        let r = resolve_element(&g.backdrop, brief);
-        (r.kind.as_deref() == Some("bg")).then_some(r.id).flatten()
-    });
+    // La memoria fija el lugar de la historia, pero solo se impone a una escena cuyos personajes
+    // pertenecen a ese lugar (contrato v12): un sabio abriendo un libro no va dentro del cuerpo.
+    let cast_ids: Vec<String> = spec["cast"]
+        .as_array()
+        .map(|c| {
+            c.iter()
+                .filter_map(|m| m["id"].as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    let from_setting = brief
+        .setting
+        .as_ref()
+        .and_then(|g| {
+            let r = resolve_element(&g.backdrop, brief);
+            (r.kind.as_deref() == Some("bg")).then_some(r.id).flatten()
+        })
+        .filter(|id| {
+            cat.backdrops
+                .get(id)
+                .is_some_and(|b| b.native_cast.iter().any(|n| cast_ids.contains(n)))
+        });
     // Orden: lo que pidió la dirección, el lugar que nombra la narración y, al final, el lugar estable
     // de la historia (continuidad). Un lugar explícito de la narración gana a la memoria.
     let from_narration = expectations(brief, None)

@@ -127,7 +127,13 @@ pub fn place(spec: &SceneSpec, lay: &LayoutDef, w: f32, h: f32, vert: bool) -> V
     let mut v = Vec::new();
     for (i, c) in spec.cast.iter().enumerate() {
         if let Some(g) = lay.cast.get(&c.slot) {
-            v.push(Item::new(true, i, g[0] * w, g[1] * h, g[2] * base * c.scale));
+            v.push(Item::new(
+                true,
+                i,
+                g[0] * w,
+                g[1] * h,
+                g[2] * base * c.scale,
+            ));
         }
     }
     for (i, p) in spec.props.iter().enumerate() {
