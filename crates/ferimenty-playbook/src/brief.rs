@@ -450,7 +450,7 @@ fn visual_plan_text(va: &ferimenty_domain::VisualAction) -> String {
 
 // ------------------------------------------------------------------ normalización
 
-pub(crate) fn fold(word: &str) -> String {
+pub fn fold(word: &str) -> String {
     word.chars()
         .map(|c| match c {
             'á' | 'à' | 'ä' => 'a',

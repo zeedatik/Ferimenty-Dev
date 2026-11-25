@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "scene_id": "s09",
+ "beat_id": "b09",
+ "est_duration": 5.2,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "flow-steps",
+ "style_ref": "simple-eficaz",
+ "phase": "mecanismo",
+ "bg": {
+  "token": "granate",
+  "vignette": 1
+ },
+ "title": {
+  "text": "TRES PASOS PARA REACCIONAR",
+  "accent_word": "PASOS"
+ },
+ "chip": null,
+ "cast": [],
+ "props": [],
+ "marks": [],
+ "hero": "title",
+ "framing": null,
+ "camera": {
+  "move": "push-in",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 0,
+ "motion": {
+  "entry": "slide-up",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6
+ },
+ "panels": [
+  {
+   "label": "DETECTAS LA SEÑAL",
+   "icon": "lupa"
+  },
+  {
+   "label": "AVISAS AL EQUIPO",
+   "icon": "campana"
+  },
+  {
+   "label": "CIERRAS LA PUERTA",
+   "icon": "puerta"
+  }
+ ]
+}

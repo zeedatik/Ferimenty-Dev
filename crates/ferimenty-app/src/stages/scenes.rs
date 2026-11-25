@@ -892,11 +892,67 @@ fn author_feedback(w: &Work) -> String {
 }
 
 /// Acepta una spec válida; recuerda los avisos de coherencia con la dirección si quedaron.
+/// Una plantilla de información sin sus datos (`panels`, `figures`) los recibe de la narración; si no
+/// se pueden derivar, la escena pasa a `solo-reaction` en lugar de fallar (contrato v12).
+fn prefill_info(v: &mut Value, narration: &str, data_point: Option<&str>) {
+    use ferimenty_scene::composition::{parse_n_of_m, parse_steps};
+    let template = v["template"].as_str().unwrap_or("").to_string();
+    let have = |k: &str| v.get(k).is_some_and(|x| !x.is_null() && x != &json!([]));
+    match template.as_str() {
+        "flow-steps" if !have("panels") => {
+            let steps = parse_steps(narration);
+            if steps.is_empty() {
+                v["template"] = json!("solo-reaction");
+            } else {
+                v["panels"] = json!(steps);
+            }
+        }
+        "data-figures" if !have("figures") => {
+            let text = format!("{} {narration}", data_point.unwrap_or(""));
+            match parse_n_of_m(&text) {
+                Some((n, m)) => {
+                    let icon = v["cast"][0]["id"].as_str().unwrap_or("cuerpo").to_string();
+                    v["figures"] = json!({"total": m, "highlighted": n, "icon": icon});
+                }
+                None => v["template"] = json!("solo-reaction"),
+            }
+        }
+        "compare-split" if !have("panels") => v["template"] = json!("duo-dialogue"),
+        _ => {}
+    }
+    if v["template"] == json!("solo-reaction")
+        && v["cast"].as_array().is_some_and(|c| c.len() == 1)
+        && let Some(c) = v["cast"][0].as_object_mut()
+    {
+        c.insert("slot".into(), json!("center"));
+    }
+}
+
+/// Un fondo ambiental solo se queda si la escena muestra a un personaje de ese lugar o la narración
+/// lo nombra: el lugar de la memoria no se impone a una escena que no tiene que ver (contrato v12).
+fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
+    let Some(id) = spec.bg.scene.clone() else {
+        return;
+    };
+    let cat = AssetCatalog::embedded();
+    let Some(def) = cat.backdrops.get(&id) else {
+        return;
+    };
+    let text = ferimenty_playbook::brief::fold(narration);
+    let named = std::iter::once(def.label.as_str())
+        .chain(def.aliases.iter().map(String::as_str))
+        .any(|a| text.contains(&ferimenty_playbook::brief::fold(a)));
+    let native = spec.cast.iter().any(|c| def.native_cast.contains(&c.id));
+    if !named && !native {
+        spec.bg.scene = None;
+    }
+}
+
 /// Composición determinista (contrato v12): plano, cuerpo entero, suelo, plantilla de información y
 /// expresión por la emoción. Si la spec compuesta no valida, se conserva la del autor.
 fn compose_final(
     spec: SceneSpec,
-    report: ValidationReport,
+    mut report: ValidationReport,
     style: &StyleConfig,
     tokens: &StyleTokens,
     (brief, direction): (&SceneBrief, &SceneDirection),
@@ -912,6 +968,7 @@ fn compose_final(
         ferimenty_domain::ShotSize::Detalle => ferimenty_domain::ShotScale::PrimerPlano,
     });
     let mut composed = spec.clone();
+    justify_backdrop(&mut composed, &brief.beat.narration);
     let mut notes = comp::compose(
         &mut composed,
         tokens,
@@ -929,10 +986,35 @@ fn compose_final(
     let mut r2 = validate_spec(&json!(composed), style);
     let (spec, mut report) = if r2.ok {
         r2.auto_fixes = report.auto_fixes.clone();
-        r2.warnings.extend(report.warnings.iter().cloned());
+        // los avisos de composición del autor ya no valen: se recalcularon sobre la spec compuesta
+        r2.warnings.extend(
+            report
+                .warnings
+                .iter()
+                .filter(|w| {
+                    !matches!(
+                        w.code.as_str(),
+                        "hero_too_small"
+                            | "empty_quadrant"
+                            | "composition_repeats"
+                            | "template_mismatch"
+                    )
+                })
+                .cloned(),
+        );
         (composed, r2)
     } else {
         notes.clear();
+        let why = r2
+            .errors
+            .first()
+            .map_or_else(String::new, |e| format!("[{}] {}", e.code, e.path));
+        report.warnings.push(issue(
+            "composition_skipped",
+            "/composition",
+            format!("la composición automática no validó ({why}); se conserva la spec del autor"),
+            Some("revisa plantilla, slots y props"),
+        ));
         (spec, report)
     };
     let (_, warnings) = comp::check(&spec, previous, tokens, AssetCatalog::embedded(), wf, hf);
@@ -1112,6 +1194,11 @@ async fn author_two_stage(
         prune_props_not_in_direction(&mut v, &brief, &direction);
         resolve_slot_collisions(&mut v, &brief);
         let imposed = impose_visual_action(&mut v, &brief, &direction);
+        prefill_info(
+            &mut v,
+            &brief.beat.narration,
+            direction.data_point.as_deref(),
+        );
         // Campos que el beat ya decide: fase y duración se imponen, no se piden al modelo.
         v["phase"] = json!(brief.beat.phase);
         v["est_duration"] = json!(brief.beat.est_duration);

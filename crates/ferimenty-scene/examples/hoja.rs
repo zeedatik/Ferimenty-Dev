@@ -90,6 +90,8 @@ fn main() {
             "hero_w_pct": (m.hero_w_pct * 1000.0).round() / 10.0,
             "hero_area_pct": (m.hero_area_pct * 1000.0).round() / 10.0,
             "max_empty_pct": (m.max_empty_pct * 1000.0).round() / 10.0,
+            "errors": ferimenty_scene::validate_spec(&serde_json::to_value(&spec).unwrap(), &ferimenty_domain::StyleConfig::default())
+                .errors.iter().map(|e| format!("{} {} {}", e.code, e.path, e.message)).collect::<Vec<_>>(),
             "warnings": warns.iter().map(|w| w.code.clone()).collect::<Vec<_>>(),
             "notes": notes.iter().map(|w| w.message.clone()).collect::<Vec<_>>(),
         }));

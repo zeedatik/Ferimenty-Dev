@@ -1,0 +1,89 @@
+{
+ "schema_version": 1,
+ "scene_id": "s07",
+ "beat_id": "b07",
+ "est_duration": 8.0,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "trio-group",
+ "style_ref": "simple-eficaz",
+ "phase": "peligro",
+ "bg": {
+  "token": "carbon",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "CUANDO SUENA LA CAMPANA",
+  "accent_word": "CAMPANA"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "sabio",
+   "pose": "cubre-oidos",
+   "expression": "scared",
+   "slot": "center",
+   "scale": 1.2,
+   "outfit": "gafas",
+   "body": "agachado"
+  },
+  {
+   "id": "enemigo",
+   "pose": "front",
+   "expression": "angry",
+   "slot": "left",
+   "scale": 1.1,
+   "outfit": "gafas",
+   "body": "parado"
+  },
+  {
+   "id": "doctor",
+   "pose": "side",
+   "expression": "worried",
+   "slot": "right",
+   "scale": 0.6,
+   "outfit": "bata",
+   "body": "parado"
+  }
+ ],
+ "props": [
+  {
+   "id": "lupa",
+   "slot": "below-right"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "push-in",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4,
+ "composition": {
+  "shot": "medio",
+  "anchor": "center"
+ },
+ "motion": {
+  "entry": "slide-left",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6,
+  "emphasis": {
+   "target": "hero",
+   "kind": "shake",
+   "at": 0.6
+  },
+  "zoom": {
+   "from": 1.0,
+   "to": 1.08,
+   "target": "hero"
+  }
+ }
+}
