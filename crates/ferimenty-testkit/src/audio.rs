@@ -138,16 +138,17 @@ impl SpeechSynthesizer for FakeTts {
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
         Ok(["default", "alterna"]
             .into_iter()
-            .map(|id| VoiceInfo {
-                id: id.into(),
-                nombre: if id == "default" {
-                    "Tono"
-                } else {
-                    "Tono agudo"
-                }
-                .into(),
-                idioma: "es".into(),
-                tipo: "builtin".into(),
+            .map(|id| {
+                VoiceInfo::new(
+                    id,
+                    if id == "default" {
+                        "Tono"
+                    } else {
+                        "Tono agudo"
+                    },
+                    "es",
+                    "builtin",
+                )
             })
             .collect())
     }

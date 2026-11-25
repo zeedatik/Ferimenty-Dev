@@ -85,12 +85,15 @@ pub fn parse_voices(json: &str) -> Vec<VoiceInfo> {
     list.iter()
         .filter_map(|o| {
             let id = field(o, "id")?;
-            Some(VoiceInfo {
-                nombre: field(o, "nombre").unwrap_or_else(|| id.clone()),
-                idioma: field(o, "idioma").unwrap_or_default(),
-                tipo: field(o, "tipo").unwrap_or_else(|| "builtin".into()),
-                id,
-            })
+            let mut v = VoiceInfo::new(
+                id.clone(),
+                field(o, "nombre").unwrap_or_else(|| id.clone()),
+                field(o, "idioma").unwrap_or_default(),
+                field(o, "tipo").unwrap_or_else(|| "builtin".into()),
+            );
+            v.calidad = field(o, "calidad");
+            v.genero = field(o, "genero");
+            Some(v)
         })
         .collect()
 }
