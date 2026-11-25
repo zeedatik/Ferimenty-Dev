@@ -7,6 +7,7 @@ use crate::stages::{image_budget_issue, issue, validation};
 use crate::tags;
 use async_trait::async_trait;
 use ferimenty_domain::logic::hash::{png_is_stale, scene_input_hash};
+use ferimenty_domain::logic::input::{self, TextKind};
 use ferimenty_domain::logic::llm_text::strip_sound_annotations;
 use ferimenty_domain::logic::state;
 use ferimenty_domain::logic::timeline::{
@@ -47,6 +48,54 @@ fn pos(p: &Project, beat: &BeatId) -> Result<usize, FerimentyError> {
         .iter()
         .position(|b| &b.id == beat)
         .ok_or_else(|| FerimentyError::NotFound(format!("beat {beat}")))
+}
+
+/// ENT-1: limpia y valida los beats que envía un cliente (`submit_beats`, `add_beat`).
+pub(crate) fn clean_beat_inputs(beats: Vec<BeatInput>) -> Result<Vec<BeatInput>, FerimentyError> {
+    let l = input::limits();
+    let mut issues = Vec::new();
+    if beats.len() > l.beats_max {
+        issues.push(issue(
+            "too_many",
+            "/beats",
+            &format!(
+                "se enviaron {} beats; el máximo es {}",
+                beats.len(),
+                l.beats_max
+            ),
+            Some("envía como máximo el tope de nodos del proyecto"),
+        ));
+    }
+    let cleaned: Vec<BeatInput> = beats
+        .into_iter()
+        .take(l.beats_max)
+        .enumerate()
+        .map(|(i, b)| {
+            let prefix = format!("/beats/{i}");
+            if let Some(id) = &b.beat_id {
+                issues
+                    .extend(input::check_beat_id(&format!("{prefix}/beat_id"), id.as_str()).err());
+            }
+            let c = input::clean_beat_fields(
+                &prefix,
+                Some(&b.texto_narracion),
+                Some(&b.concepto),
+                Some(&b.personajes_presentes),
+                &mut issues,
+            );
+            BeatInput {
+                texto_narracion: c.narration.unwrap_or(b.texto_narracion),
+                concepto: c.concept.unwrap_or(b.concepto),
+                personajes_presentes: c.characters.unwrap_or(b.personajes_presentes),
+                ..b
+            }
+        })
+        .collect();
+    if issues.is_empty() {
+        Ok(cleaned)
+    } else {
+        Err(validation(issues))
+    }
 }
 
 fn need_beats(p: &Project) -> Result<(), FerimentyError> {
@@ -174,6 +223,12 @@ impl App {
         beat: &Beat,
         direction: SceneDirection,
     ) -> Result<(SceneDirection, Vec<ValidationIssue>), FerimentyError> {
+        let mut direction = direction;
+        let mut limit_issues = Vec::new();
+        input::clean_direction(&mut direction, &mut limit_issues);
+        if !limit_issues.is_empty() {
+            return Err(validation(limit_issues));
+        }
         let tokens = tokens_for(&p.ajustes.estilo)?;
         let split = beat.active_split().is_some();
         let shot = if split {
@@ -499,7 +554,21 @@ impl SceneEditService for App {
         beat: &BeatId,
         edit: NarrationEdit,
     ) -> Result<SceneEditOutcome, FerimentyError> {
-        let text = strip_sound_annotations(&edit.texto);
+        let mut limit_issues = Vec::new();
+        let clean = input::clean_text(
+            "/texto",
+            &edit.texto,
+            TextKind::Block,
+            input::limits().beat_narration_chars,
+            false,
+        );
+        let text = match clean {
+            Ok(c) => strip_sound_annotations(&c.text),
+            Err(e) => {
+                limit_issues.push(e);
+                return Err(validation(limit_issues));
+            }
+        };
         let mut warnings = Vec::new();
         let words = count_words(&text);
         if words == 0 {
@@ -714,6 +783,18 @@ impl SceneEditService for App {
         expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError> {
         let inner = &self.inner;
+        let spec_bytes = spec.to_string().len();
+        if spec_bytes > input::limits().scene_spec_bytes {
+            return Err(validation(vec![issue(
+                "too_long",
+                "/spec",
+                &format!(
+                    "la spec ocupa {spec_bytes} bytes; el máximo es {}",
+                    input::limits().scene_spec_bytes
+                ),
+                Some("reduce el SVG del fragmento o el texto de la escena"),
+            )]));
+        }
         inner.ensure_idle(id)?;
         let mut p = inner.load(id).await?;
         if let Some(e) = expected_version
@@ -982,6 +1063,23 @@ impl SceneEditService for App {
         patch: BeatPatch,
     ) -> Result<Beat, FerimentyError> {
         let beat = beat.clone();
+        let mut limit_issues = Vec::new();
+        let clean = input::clean_beat_fields(
+            "",
+            patch.texto_narracion.as_deref(),
+            patch.concepto.as_deref(),
+            patch.personajes_presentes.as_deref(),
+            &mut limit_issues,
+        );
+        if !limit_issues.is_empty() {
+            return Err(validation(limit_issues));
+        }
+        let patch = BeatPatch {
+            texto_narracion: clean.narration,
+            concepto: clean.concept,
+            personajes_presentes: clean.characters,
+            ..patch
+        };
         self.edit(id, move |p| {
             let i = pos(p, &beat)?;
             if let Some(c) = &patch.concepto
@@ -1051,6 +1149,7 @@ impl SceneEditService for App {
         after: Option<BeatId>,
         input: BeatInput,
     ) -> Result<BeatId, FerimentyError> {
+        let input = clean_beat_inputs(vec![input])?.remove(0);
         self.edit(id, move |p| {
             need_beats(p)?;
             if p.planned_image_count() >= p.ajustes.nodos_objetivo as usize {
@@ -1104,6 +1203,24 @@ impl SceneEditService for App {
         id: &ProjectId,
         order: Vec<BeatId>,
     ) -> Result<(), FerimentyError> {
+        let max = input::limits().beats_max.saturating_mul(2);
+        let mut limit_issues: Vec<ValidationIssue> = order
+            .iter()
+            .take(max)
+            .enumerate()
+            .filter_map(|(i, b)| input::check_beat_id(&format!("/orden/{i}"), b.as_str()).err())
+            .collect();
+        if order.len() > max {
+            limit_issues.push(issue(
+                "too_many",
+                "/orden",
+                &format!("el orden tiene {} ids; el máximo es {max}", order.len()),
+                None,
+            ));
+        }
+        if !limit_issues.is_empty() {
+            return Err(validation(limit_issues));
+        }
         self.edit(id, move |p| {
             let ids: Vec<String> = order.iter().map(|b| b.to_string()).collect();
             reorder_beats(&mut p.beats, &ids)?;

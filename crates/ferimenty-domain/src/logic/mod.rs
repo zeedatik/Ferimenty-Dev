@@ -3,6 +3,7 @@
 pub mod catalog;
 pub mod effort;
 pub mod hash;
+pub mod input;
 pub mod llm_text;
 pub mod memory_checks;
 pub mod rubric;

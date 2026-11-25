@@ -295,6 +295,8 @@ impl Inner {
     }
 
     pub async fn load(&self, id: &ProjectId) -> Result<Project, FerimentyError> {
+        // ENT-1: un id con forma de ruta, control o bidi nunca llega al repositorio.
+        valid_project_id(id)?;
         self.d.repo.get(id).await
     }
 
@@ -513,4 +515,10 @@ impl Ctx {
             tracing::warn!(error = %e, "no se pudo guardar el estado final del job");
         }
     }
+}
+
+/// ENT-1: valida un id de proyecto recibido de fuera (HTTP, MCP o CLI).
+pub(crate) fn valid_project_id(id: &ProjectId) -> Result<(), FerimentyError> {
+    ferimenty_domain::logic::input::check_project_id(id.as_str())
+        .map_err(|e| stages::validation(vec![e]))
 }

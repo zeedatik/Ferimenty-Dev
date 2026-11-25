@@ -5,6 +5,7 @@ use crate::stages::scenes::tokens_for;
 use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
 use ferimenty_domain::logic::effort::apply_policy_on_create;
+use ferimenty_domain::logic::input::{self, TextKind};
 use ferimenty_domain::logic::validate::validate_settings;
 use ferimenty_domain::{
     FerimentyError, PipelineState, PipelineStatus, Project, ProjectId, ProjectSummary, Script,
@@ -42,6 +43,30 @@ impl ProjectService for App {
         let inner = &self.inner;
         let now = inner.d.clock.now();
         let mut req = req;
+        // ENT-1: límites, normalización y rechazo de control/bidi antes de construir nada.
+        let (l, mut issues) = (input::limits(), Vec::new());
+        req.nombre = input::clean_into(
+            &mut issues,
+            "/nombre",
+            &req.nombre,
+            TextKind::Line,
+            l.project_name_chars,
+            true,
+        )
+        .text;
+        req.prompt_inicial = input::clean_into(
+            &mut issues,
+            "/prompt_inicial",
+            &req.prompt_inicial,
+            TextKind::Block,
+            l.idea_chars,
+            true,
+        )
+        .text;
+        input::clean_settings(&mut req.ajustes, None, &mut issues);
+        if !issues.is_empty() {
+            return Err(validation(issues));
+        }
         apply_policy_on_create(&mut req.ajustes);
         let p = Project {
             id: ProjectId::new(inner.d.ids.new_id()),
@@ -93,11 +118,51 @@ impl ProjectService for App {
                 actual: p.version,
             });
         }
+        // ENT-1: solo se validan los campos que cambian; un proyecto guardado antes del límite
+        // sigue pudiendo editarse en lo demás.
+        let (l, mut issues) = (input::limits(), Vec::new());
+        let mut patch = patch;
+        if let Some(n) = patch.nombre.take().filter(|n| *n != p.nombre) {
+            patch.nombre = Some(
+                input::clean_into(
+                    &mut issues,
+                    "/nombre",
+                    &n,
+                    TextKind::Line,
+                    l.project_name_chars,
+                    true,
+                )
+                .text,
+            );
+        }
+        if let Some(x) = patch
+            .prompt_inicial
+            .take()
+            .filter(|x| *x != p.prompt_inicial)
+        {
+            patch.prompt_inicial = Some(
+                input::clean_into(
+                    &mut issues,
+                    "/prompt_inicial",
+                    &x,
+                    TextKind::Block,
+                    l.idea_chars,
+                    true,
+                )
+                .text,
+            );
+        }
+        if let Some(a) = patch.ajustes.as_mut() {
+            input::clean_settings(a, Some(&p.ajustes), &mut issues);
+        }
+        if !issues.is_empty() {
+            return Err(validation(issues));
+        }
         if let Some(n) = patch.nombre {
-            p.nombre = n.trim().to_string();
+            p.nombre = n;
         }
         if let Some(x) = patch.prompt_inicial {
-            p.prompt_inicial = x.trim().to_string();
+            p.prompt_inicial = x;
         }
         if let Some(d) = patch.duracion_objetivo_seg {
             p.duracion_objetivo_seg = d;
@@ -118,6 +183,7 @@ impl ProjectService for App {
 
     async fn delete(&self, id: &ProjectId) -> Result<(), FerimentyError> {
         let inner = &self.inner;
+        crate::core::valid_project_id(id)?;
         inner.ensure_idle(id)?;
         inner.d.repo.delete(id).await?;
         inner.d.artifacts.remove_project(id).await

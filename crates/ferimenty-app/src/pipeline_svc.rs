@@ -6,6 +6,7 @@ use crate::segmenter::default_characters;
 use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
 use ferimenty_domain::logic::hash::script_text_hash;
+use ferimenty_domain::logic::input;
 use ferimenty_domain::logic::llm_text::strip_sound_annotations;
 use ferimenty_domain::logic::state;
 use ferimenty_domain::logic::timeline::{
@@ -171,7 +172,36 @@ impl PipelineService for App {
                 to: PipelineState::GuionGenerado,
             });
         }
+        // ENT-1: límites, control y bidi del guion enviado por el cliente.
+        let mut limit_issues = Vec::new();
+        let (clean, removed) = input::clean_script(
+            &paragraphs
+                .iter()
+                .map(|para| (para.text.as_str(), para.emphasis.as_deref()))
+                .collect::<Vec<_>>(),
+            &mut limit_issues,
+        );
+        if !limit_issues.is_empty() {
+            return Err(validation(limit_issues));
+        }
+        let paragraphs: Vec<ScriptParagraph> = paragraphs
+            .into_iter()
+            .zip(clean)
+            .map(|(para, c)| ScriptParagraph {
+                text: c.text,
+                emphasis: c.emphasis,
+                ..para
+            })
+            .collect();
         let (mut errors, mut warnings) = (Vec::new(), Vec::new());
+        if removed > 0 {
+            warnings.push(issue(
+                "invisible_removed",
+                "/paragraphs",
+                format!("se eliminaron {removed} marcas bidireccionales o caracteres invisibles"),
+                None,
+            ));
+        }
         if paragraphs.is_empty() {
             errors.push(issue(
                 "empty_script",
@@ -274,6 +304,7 @@ impl PipelineService for App {
         beats: Vec<BeatInput>,
         expected_version: Option<u64>,
     ) -> Result<ValidationReport, FerimentyError> {
+        let beats = crate::edit_svc::clean_beat_inputs(beats)?;
         let inner = &self.inner;
         inner.ensure_idle(id)?;
         let p = inner.load(id).await?;

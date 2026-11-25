@@ -99,6 +99,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "sha2",
             "hex",
             "regex",
+            "unicode-normalization",
         ],
     ),
     (
