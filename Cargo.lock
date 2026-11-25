@@ -1218,6 +1218,7 @@ version = "0.1.0"
 dependencies = [
  "ferimenty-domain",
  "include_dir",
+ "quick-xml",
  "serde",
  "serde_json",
 ]

@@ -439,6 +439,11 @@ async function api(req, res, url) {
     if (![...json("voces.json").voces, ...vocesPropias].some((v) => v.id === decodeURIComponent(s[2]))) throw new HttpError(404, "NOT_FOUND", "voz no encontrada");
     return enviarRango(req, res, wav(2), "audio/wav");
   }
+  if (s[1] === "biblioteca" && s[3] === "svg" && m === "GET") {
+    res.writeHead(200, { "Content-Type": "image/svg+xml" });
+    return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="93" fill="#f5c84c" stroke="#231f2b" stroke-width="4"/></svg>');
+  }
+  if (s[1] === "biblioteca") return ok(res, { simbolos: [{ id: "ic-ball-football", label: "balón de fútbol", score: 100 }, { id: "ic-ball-basketball", label: "balón de baloncesto", score: 85 }] });
   if (s[1] === "voces") return vocesMock(req, res, m, s, q);
   if (s[1] === "trabajos" && m === "GET") { const j = trabajos.get(s[2]); if (!j) throw new HttpError(404, "NOT_FOUND", "trabajo no encontrado"); return ok(res, j); }
   if (s[1] !== "proyectos") throw new HttpError(404, "NOT_FOUND", "ruta desconocida");

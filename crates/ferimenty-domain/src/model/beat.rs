@@ -254,7 +254,7 @@ pub enum ShotSize {
 }
 
 /// Elemento del catálogo al que Rust resolvió un `must_show` (solo lectura para el usuario).
-#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
 pub struct ResolvedElement {
     /// Texto original del `must_show`.
     pub text: String,
@@ -263,6 +263,19 @@ pub struct ResolvedElement {
     pub kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    /// De dónde salió (contrato v13): `catalog` (catálogo propio), `library` (biblioteca de símbolos,
+    /// `id` = `ic-<nombre>`) o `user` (el usuario fijó el símbolo con `@ic-<nombre>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    /// Cómo se halló en la biblioteca: `lexico` o `embedding`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub how: Option<String>,
+    /// Puntuación de la recuperación, 0 a 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<u8>,
+    /// Otros símbolos de la biblioteca que también encajan (el usuario puede elegir uno).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternatives: Vec<String>,
 }
 
 /// Acción visual de una escena: sujeto, verbo, metáfora y lo que el espectador debe ver.

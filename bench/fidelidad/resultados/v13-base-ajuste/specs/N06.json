@@ -1,0 +1,51 @@
+{
+ "schema_version": 1,
+ "scene_id": "s06",
+ "beat_id": "b06",
+ "est_duration": 8.0,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "data-figures",
+ "style_ref": "simple-eficaz",
+ "phase": "cierre",
+ "bg": {
+  "token": "marino",
+  "vignette": 1
+ },
+ "title": {
+  "text": "9 DE CADA 10 REVISAN LA ALARMA",
+  "accent_word": "9"
+ },
+ "chip": null,
+ "cast": [],
+ "props": [],
+ "marks": [],
+ "hero": "title",
+ "framing": null,
+ "camera": {
+  "move": "drift-up",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 12,
+ "motion": {
+  "entry": "slide-up",
+  "entry_ms": 450,
+  "stagger_ms": 150,
+  "secondary_scale": 0.6,
+  "emphasis": {
+   "target": "hero",
+   "kind": "pop",
+   "at": 0.6
+  }
+ },
+ "figures": {
+  "total": 10,
+  "highlighted": 9,
+  "icon": "doctor"
+ }
+}

@@ -4,6 +4,7 @@
 mod autofix;
 mod compile;
 pub mod composition;
+pub mod continuity;
 mod fallback;
 mod info;
 mod layout;

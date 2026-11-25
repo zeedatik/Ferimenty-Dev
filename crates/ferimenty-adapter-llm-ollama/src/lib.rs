@@ -28,6 +28,12 @@ use std::time::Duration;
 use stream::{Streamed, external, or_cancel, trim_reasoning};
 use tokio::sync::Mutex;
 
+/// Modelo de embeddings de la biblioteca de símbolos (el mismo con el que se calcularon los vectores
+/// guardados). `FERIMENTY_EMBED_MODEL` lo cambia; si no está instalado, `embed` devuelve vacío.
+const EMBED_MODEL: &str = "nomic-embed-text";
+/// Una consulta de símbolos no debe retrasar la escena: pasado este tiempo se usa el respaldo léxico.
+const EMBED_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// Techo duro del razonamiento de una llamada (modo alto: 4096).
 const MAX_THINKING_TOKENS: u32 = 4096;
 
@@ -444,6 +450,51 @@ impl LlmBackend for OllamaBackend {
         cancel: &CancelToken,
     ) -> Result<ChatResponse, FerimentyError> {
         Ok(self.chat_detailed(req, cancel).await?.response)
+    }
+
+    async fn embed(
+        &self,
+        texts: &[String],
+        cancel: &CancelToken,
+    ) -> Result<Vec<Vec<f32>>, FerimentyError> {
+        if texts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let model = std::env::var("FERIMENTY_EMBED_MODEL").unwrap_or_else(|_| EMBED_MODEL.into());
+        let send = self
+            .http
+            .post(self.url("/api/embed"))
+            .json(&json!({"model": model, "input": texts, "keep_alive": 0}))
+            .send();
+        let resp = match or_cancel(send, cancel, EMBED_TIMEOUT).await {
+            Ok(Ok(r)) if r.status().is_success() => r,
+            Err(FerimentyError::Cancelled) => return Err(FerimentyError::Cancelled),
+            _ => return Ok(Vec::new()),
+        };
+        let Ok(body) = resp.json::<Value>().await else {
+            return Ok(Vec::new());
+        };
+        let vectors: Vec<Vec<f32>> = body["embeddings"]
+            .as_array()
+            .map(|rows| {
+                rows.iter()
+                    .map(|r| {
+                        r.as_array()
+                            .map(|v| {
+                                v.iter()
+                                    .filter_map(|x| x.as_f64().map(|f| f as f32))
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(if vectors.len() == texts.len() {
+            vectors
+        } else {
+            Vec::new()
+        })
     }
 
     async fn ensure_idle(&self) -> Result<(), FerimentyError> {

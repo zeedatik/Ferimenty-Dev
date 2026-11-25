@@ -80,6 +80,9 @@ export const clonarVoz = (archivo, datos) => {
 };
 /** «Olvidar esta voz»: borra la muestra y todo lo derivado. */
 export const olvidarVoz = (id) => req("DELETE", `/api/voces/${enc(id)}`);
+// Biblioteca de símbolos (contrato v13): búsqueda por palabras clave en español y vista previa.
+export const bibliotecaBuscar = (q, limite = 6) => req("GET", "/api/biblioteca", { query: `?q=${enc(q)}&limite=${limite}` });
+export const bibliotecaSvgUrl = (id) => `/api/biblioteca/${enc(id)}/svg`;
 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");

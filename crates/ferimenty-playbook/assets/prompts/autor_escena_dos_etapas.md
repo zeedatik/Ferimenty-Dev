@@ -4,7 +4,7 @@ HAZ LO QUE DICE LA DIRECCIÓN
 - Cada personaje de `direction.cast` aparece en `cast` con `id` igual a su símbolo, la `pose` y la `expression` del catálogo que mejor traduzcan su `intent`, y un `scale` según su `size`: large 1.0 (1.2 si hay contraste fuerte), medium 0.8, small 0.6.
 - `ACCIÓN VISUAL` es lo que el espectador debe ver. Cada atuendo resuelto (casco militar, gorro militar, gafas...) va en `outfit` de los personajes que lo llevan, y cada pose de acción resuelta (guardia, marcha, corre...) es la `pose` de esos personajes: un personaje que actúa NO va en `front`. Sin atuendo, `outfit` es null.
 - Si la acción visual resuelve un fondo (`bg`), pon su id en `bg.scene`; si no, `bg.scene` es null. El objeto o el lugar que la acción visual resuelve y el catálogo tiene debe verse: no lo omitas.
-- Cada id de `direction.props` aparece en `props` con un slot distinto. No agregues props que la dirección no pida.
+- Cada id de `direction.props` aparece en `props` con un slot distinto. Cada elemento de «se dibuja con» que sea `prop ic-...` también va en `props` con ese id exacto (es un símbolo válido aunque no esté en la lista del catálogo). No agregues props que la dirección no pida.
 - `title.text` es exactamente `direction.title` y `accent_word` es una palabra de ese título (la cifra si hay `data_point`) o null.
 - `composition` y `focal_point` fijan los slots: lo que está a la izquierda va en un slot izquierdo, lo de arriba en un slot superior. `hero` es el elemento del `focal_point`: cast.0, cast.1, props.0 o title.
 - La plantilla sugerida del contexto es la de partida. Si exige reparto, debe verse; usa slots válidos del aspecto indicado y cada slot una sola vez.

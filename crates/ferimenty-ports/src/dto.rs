@@ -126,6 +126,17 @@ pub enum RegenMode {
     ApplyDirection(Box<SceneDirection>),
 }
 
+/// Un símbolo de la biblioteca (contrato v13) tal como lo ve el editor.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct LibrarySymbolInfo {
+    /// `ic-<nombre>`: el id que se usa como prop de la escena.
+    pub id: String,
+    /// Etiqueta en español.
+    pub label: String,
+    /// Puntuación de la búsqueda, 0 a 100.
+    pub score: u8,
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct StylePresetInfo {
     pub id: String,

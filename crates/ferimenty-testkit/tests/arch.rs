@@ -114,7 +114,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-playbook",
-        &["include_dir", "serde", "serde_json"],
+        &["include_dir", "quick-xml", "serde", "serde_json"],
     ),
     (
         "ferimenty-scene",

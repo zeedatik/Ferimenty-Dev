@@ -96,10 +96,13 @@ fn contains_phrase(hay: &[String], needle: &[String]) -> bool {
 /// Lo que el catálogo todavía no puede dibujar y la narración nombra (`catalog_gap`).
 pub fn narration_gaps(text: &str) -> Vec<String> {
     let words = folded_words(text);
+    let lib = crate::icons::Library::embedded();
     lexicon()
         .huecos
         .iter()
         .filter(|g| has_lemma(&words, &g.lemas))
+        // contrato v13: si la biblioteca ya sabe dibujarlo, deja de ser un hueco
+        .filter(|g| lib.resolve(&g.texto, None).is_none())
         .map(|g| g.texto.clone())
         .collect()
 }
@@ -249,7 +252,15 @@ pub fn clamp_action(va: &mut VisualAction) {
     va.must_show = va
         .must_show
         .iter()
-        .map(|m| cut(m, MUST_SHOW_CHARS))
+        .map(|m| {
+            // el símbolo fijado por el usuario («balón @ic-ball-football») no cuenta en el límite
+            let (label, pin) = split_pin(m);
+            let label = cut(label, MUST_SHOW_CHARS);
+            match pin {
+                Some(id) if !label.is_empty() => format!("{label} @{}", id.trim_start_matches('@')),
+                _ => label,
+            }
+        })
         .filter(|m| !m.is_empty())
         .take(MUST_SHOW_MAX)
         .collect();
@@ -301,23 +312,101 @@ fn pick_element(brief: &SceneBrief, any: &[String]) -> Option<String> {
         .cloned()
 }
 
+/// Vectores de consulta ya calculados (embedding) por texto normalizado. Vacío = solo búsqueda léxica.
+pub type QueryVectors = std::collections::HashMap<String, Vec<f32>>;
+
+/// Clave de `QueryVectors`: el texto de la consulta sin el símbolo fijado, en minúsculas.
+pub fn query_key(text: &str) -> String {
+    split_pin(text).0.trim().to_lowercase()
+}
+
+/// Separa «balón @ic-ball-football» en la etiqueta y el símbolo que fijó el usuario.
+pub fn split_pin(text: &str) -> (&str, Option<&str>) {
+    match text.rsplit_once('@') {
+        Some((label, id))
+            if id.starts_with("ic-")
+                && id.len() <= 51
+                && id[3..]
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') =>
+        {
+            (label.trim_end(), Some(id))
+        }
+        _ => (text, None),
+    }
+}
+
 /// Resuelve un `must_show` al elemento del catálogo que lo dibuja (o `None`: hueco del catálogo).
 pub fn resolve_element(text: &str, brief: &SceneBrief) -> ResolvedElement {
-    let cat = AssetCatalog::embedded();
-    let words = folded_words(text);
-    let toks = tokens(text);
-    let done = |kind: &str, id: &str| ResolvedElement {
-        text: text.to_string(),
-        kind: Some(kind.into()),
-        id: Some(id.into()),
-    };
-    if lexicon().huecos.iter().any(|g| has_lemma(&words, &g.lemas)) {
+    resolve_element_with(text, brief, &QueryVectors::new())
+}
+
+/// Cómo se resuelve un elemento solicitado (contrato v13): primero el catálogo propio (atuendos, poses,
+/// fondos, props y personajes, con sus alias y el léxico), después la biblioteca de símbolos por palabras
+/// clave y embedding con umbral. Un símbolo fijado por el usuario (`@ic-nombre`) gana a todo. Solo si
+/// nada supera el umbral queda como hueco (`catalog_gap`), con los mejores candidatos como alternativas.
+pub fn resolve_element_with(
+    text: &str,
+    brief: &SceneBrief,
+    vecs: &QueryVectors,
+) -> ResolvedElement {
+    use crate::icons::Library;
+    let lib = Library::embedded();
+    let (label, pin) = split_pin(text);
+    if let Some(id) = pin
+        && lib.contains(id)
+    {
         return ResolvedElement {
             text: text.to_string(),
-            kind: None,
-            id: None,
+            kind: Some("prop".into()),
+            id: Some(id.into()),
+            via: Some("user".into()),
+            ..ResolvedElement::default()
         };
     }
+    let found = resolve_in_catalog(label, text, brief);
+    if found.kind.is_some() {
+        return ResolvedElement {
+            via: Some("catalog".into()),
+            ..found
+        };
+    }
+    let qvec = vecs.get(&query_key(text)).map(Vec::as_slice);
+    let hits = lib.search(label, 4, qvec);
+    let alternatives = |skip: &str| -> Vec<String> {
+        hits.iter()
+            .filter(|h| h.id != skip && h.score >= 0.35)
+            .take(3)
+            .map(|h| h.id.clone())
+            .collect()
+    };
+    if let Some(best) = lib.resolve(label, qvec) {
+        return ResolvedElement {
+            text: text.to_string(),
+            kind: Some("prop".into()),
+            id: Some(best.id.clone()),
+            via: Some("library".into()),
+            how: Some(best.via.into()),
+            score: Some((best.score.clamp(0.0, 1.0) * 100.0).round() as u8),
+            alternatives: alternatives(&best.id),
+        };
+    }
+    ResolvedElement {
+        alternatives: alternatives(""),
+        ..found
+    }
+}
+
+fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> ResolvedElement {
+    let cat = AssetCatalog::embedded();
+    let toks = tokens(label);
+    let words = folded_words(label);
+    let done = |kind: &str, id: &str| ResolvedElement {
+        text: original.to_string(),
+        kind: Some(kind.into()),
+        id: Some(id.into()),
+        ..ResolvedElement::default()
+    };
     for (id, def) in &cat.outfits {
         if names_of(id, &def.label, &def.aliases)
             .iter()
@@ -379,14 +468,18 @@ pub fn resolve_element(text: &str, brief: &SceneBrief) -> ResolvedElement {
         }
     }
     ResolvedElement {
-        text: text.to_string(),
-        kind: None,
-        id: None,
+        text: original.to_string(),
+        ..ResolvedElement::default()
     }
 }
 
 /// Deja la acción canónica: recortada, sin `prompt` de entrada y con `resolved` recalculado.
 pub fn finish_action(va: &mut VisualAction, brief: &SceneBrief) {
+    finish_action_with(va, brief, &QueryVectors::new());
+}
+
+/// Igual que `finish_action`, con los vectores de consulta que el que llama haya podido calcular.
+pub fn finish_action_with(va: &mut VisualAction, brief: &SceneBrief, vecs: &QueryVectors) {
     clamp_action(va);
     va.prompt = None;
     va.resolved = va
@@ -394,7 +487,7 @@ pub fn finish_action(va: &mut VisualAction, brief: &SceneBrief) {
         .iter()
         .map(String::as_str)
         .chain(va.place.as_deref())
-        .map(|m| resolve_element(m, brief))
+        .map(|m| resolve_element_with(m, brief, vecs))
         .collect();
 }
 
@@ -814,6 +907,194 @@ pub fn impose_visual_action(
                 ),
                 "la acción visual y la narración lo piden",
             ));
+        }
+    }
+    notes
+}
+
+// ------------------------------------------------------------------ cobertura dibujable (contrato v13)
+
+/// Una cosa dibujable que la narración o la acción visual piden y la spec todavía no muestra.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingDrawable {
+    /// Palabra o texto de lo que se pide («balón»).
+    pub label: String,
+    /// `prop:<id>` del catálogo propio o de la biblioteca (`prop:ic-...`).
+    pub element: String,
+    /// `accion` (lo pidió el director) o `narracion` (la palabra está en el texto del beat).
+    pub origin: &'static str,
+}
+
+/// Máximo de sustantivos de la narración que se exigen dibujados en una escena.
+pub const MAX_NOUN_EXPECTATIONS: usize = 3;
+const MIN_NOUN_LEN: usize = 4;
+
+/// Sustantivos de la narración que el programa sabe dibujar como prop (catálogo propio o biblioteca),
+/// en orden de aparición y sin repetir símbolo. Solo coincidencias léxicas de una palabra: no se usa
+/// el embedding para decidir qué exige la narración.
+pub fn narration_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
+    use crate::icons::Library;
+    let lib = Library::embedded();
+    let mut out: Vec<(String, String)> = Vec::new();
+    for word in words_of(&brief.beat.narration) {
+        if word.chars().count() < MIN_NOUN_LEN || out.len() >= MAX_NOUN_EXPECTATIONS {
+            continue;
+        }
+        let r = resolve_in_catalog(&word, &word, brief);
+        let element = match (r.kind.as_deref(), r.id.as_deref()) {
+            (Some("prop"), Some(id)) => Some(format!("prop:{id}")),
+            (Some(_), _) => None,
+            _ => lib
+                .search(&word, 1, None)
+                .into_iter()
+                .next()
+                .filter(|h| h.score >= crate::icons::LEXICAL_MIN)
+                .map(|h| format!("prop:{}", h.id)),
+        };
+        if let Some(e) = element
+            && !out.iter().any(|(_, o)| *o == e)
+        {
+            out.push((word, e));
+        }
+    }
+    out
+}
+
+/// Lo dibujable que falta en la spec: los props que pidió la acción visual (ya resueltos) y los
+/// sustantivos dibujables de la narración. Vacío si la plantilla no admite props.
+pub fn missing_drawables(
+    brief: &SceneBrief,
+    direction: Option<&SceneDirection>,
+    spec: &SceneSpec,
+) -> Vec<MissingDrawable> {
+    if AssetCatalog::embedded().template(spec.template).props_max == 0 {
+        return Vec::new();
+    }
+    let ev = spec_evidence(spec);
+    let mut wanted: Vec<MissingDrawable> = Vec::new();
+    if let Some(va) = direction.and_then(|d| d.visual_action.as_ref()) {
+        for r in &va.resolved {
+            if let (Some("prop"), Some(id)) = (r.kind.as_deref(), r.id.as_deref()) {
+                wanted.push(MissingDrawable {
+                    label: split_pin(&r.text).0.to_string(),
+                    element: format!("prop:{id}"),
+                    origin: "accion",
+                });
+            }
+        }
+    }
+    for (word, element) in narration_nouns(brief) {
+        if !wanted.iter().any(|w| w.element == element) {
+            wanted.push(MissingDrawable {
+                label: word,
+                element,
+                origin: "narracion",
+            });
+        }
+    }
+    wanted.retain(|w| !ev.contains(&w.element));
+    wanted
+}
+
+/// Mensaje corto y accionable para el reintento del autor: «falta: reloj (prop reloj), balón (prop ic-...)».
+pub fn coverage_hint(missing: &[MissingDrawable]) -> String {
+    format!(
+        "falta: {}",
+        missing
+            .iter()
+            .map(|m| format!(
+                "{} (prop {})",
+                m.label,
+                m.element.trim_start_matches("prop:")
+            ))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
+/// Compone lo que falta de forma determinista: cada prop va a un slot libre de la plantilla; si no
+/// quedan, la acción visual sustituye a un prop que nadie pidió. Devuelve una nota por cambio
+/// (`coverage_imposed`) y un aviso `coverage_dropped` por lo que no cupo. Opera sobre el JSON de la
+/// spec antes de validar.
+pub fn impose_missing_props(spec: &mut Value, missing: &[MissingDrawable]) -> Vec<ValidationIssue> {
+    let cat = AssetCatalog::embedded();
+    let mut notes = Vec::new();
+    let Some(template) = spec["template"].as_str().and_then(|t| cat.templates.get(t)) else {
+        return notes;
+    };
+    let layout = if spec["aspect"].as_str() == Some("16:9") {
+        &template.h
+    } else {
+        &template.v
+    };
+    let wanted: BTreeSet<&str> = missing
+        .iter()
+        .filter_map(|m| m.element.strip_prefix("prop:"))
+        .collect();
+    for m in missing {
+        let Some(id) = m.element.strip_prefix("prop:") else {
+            continue;
+        };
+        let used: BTreeSet<String> = spec["cast"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .chain(spec["props"].as_array().into_iter().flatten())
+            .filter_map(|e| e["slot"].as_str().map(String::from))
+            .collect();
+        let props = spec["props"].as_array().cloned().unwrap_or_default();
+        if props.iter().any(|p| p["id"].as_str() == Some(id)) {
+            continue;
+        }
+        let free = layout.props.keys().find(|k| !used.contains(*k)).cloned();
+        match free {
+            Some(slot) if props.len() < template.props_max => {
+                if !spec["props"].is_array() {
+                    spec["props"] = json!([]);
+                }
+                if let Some(list) = spec["props"].as_array_mut() {
+                    list.push(json!({"id": id, "slot": slot}));
+                }
+                notes.push(issue(
+                    "coverage_imposed",
+                    "/props",
+                    format!(
+                        "Rust añadió «{}» (prop {id}): la narración lo pide y la spec no lo mostraba",
+                        m.label
+                    ),
+                    "composición determinista por falta de cobertura",
+                ));
+            }
+            _ => {
+                let victim = props
+                    .iter()
+                    .position(|p| p["id"].as_str().is_some_and(|i| !wanted.contains(i)));
+                match victim {
+                    Some(i) if m.origin == "accion" => {
+                        let slot = props[i]["slot"].clone();
+                        let old = props[i]["id"].as_str().unwrap_or("?").to_string();
+                        spec["props"][i] = json!({"id": id, "slot": slot});
+                        notes.push(issue(
+                            "coverage_imposed",
+                            &format!("/props/{i}"),
+                            format!(
+                                "Rust cambió el prop «{old}» por «{}» (prop {id}) que pide la acción visual",
+                                m.label
+                            ),
+                            "composición determinista por falta de cobertura",
+                        ));
+                    }
+                    _ => notes.push(issue(
+                        "coverage_dropped",
+                        "/props",
+                        format!(
+                            "«{}» (prop {id}) no cupo en la plantilla (sin slots libres)",
+                            m.label
+                        ),
+                        "quitar otro objeto o usar otra plantilla",
+                    )),
+                }
+            }
         }
     }
     notes
