@@ -13,3 +13,4 @@ pub mod state;
 pub mod timeline;
 pub mod tts_text;
 pub mod validate;
+pub mod voice_sample;

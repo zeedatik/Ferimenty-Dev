@@ -11,6 +11,7 @@ pub mod runtime;
 pub mod scene;
 pub mod script;
 pub mod status;
+pub mod voice;
 
 pub use beat::*;
 pub use brief::*;
@@ -23,6 +24,7 @@ pub use runtime::*;
 pub use scene::*;
 pub use script::*;
 pub use status::*;
+pub use voice::*;
 
 #[cfg(test)]
 mod tests;
