@@ -1,0 +1,33 @@
+<symbol id="o-casco-militar" viewBox="0 0 200 200">
+<path d="M26 76 Q26 16 100 16 Q174 16 174 76 Z" fill="var(--tok-verde-d)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<rect x="18" y="66" width="164" height="14" rx="7" fill="var(--tok-verde-d)" stroke="var(--ink)" stroke-width="3.5"/>
+<ellipse cx="68" cy="36" rx="18" ry="7" transform="rotate(-25 68 36)" fill="var(--tok-blanco)" opacity=".4"/>
+<polygon points="100 28 105 43 121 43 108 52 113 67 100 58 87 67 92 52 79 43 95 43" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>
+</symbol>
+<symbol id="o-gorro-militar" viewBox="0 0 200 200">
+<path d="M40 68 Q42 22 100 22 Q158 22 160 68 Z" fill="var(--tok-granate)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M32 70 Q100 90 168 70 Q168 60 160 60 L40 60 Q32 60 32 70 Z" fill="var(--tok-carbon)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="100" cy="46" r="11" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="2.5"/>
+</symbol>
+<symbol id="o-gafas" viewBox="0 0 200 200">
+<circle cx="72" cy="100" r="25" fill="var(--tok-blanco)" fill-opacity=".18" stroke="var(--ink)" stroke-width="4.5"/>
+<circle cx="128" cy="100" r="25" fill="var(--tok-blanco)" fill-opacity=".18" stroke="var(--ink)" stroke-width="4.5"/>
+<path d="M97 98 Q100 92 103 98" fill="none" stroke="var(--ink)" stroke-width="4.5"/>
+<path d="M47 98 L30 92 M153 98 L170 92" fill="none" stroke="var(--ink)" stroke-width="4.5" stroke-linecap="round"/>
+</symbol>
+<symbol id="o-bata" viewBox="0 0 200 200">
+<path d="M28.9 136 Q100 164 171.1 136 A78 78 0 0 1 28.9 136 Z" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M80 152 L100 180 L120 152" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+</symbol>
+<symbol id="o-capa" viewBox="0 0 200 200">
+<path d="M22 140 Q100 176 178 140 L190 192 L10 192 Z" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="100" cy="158" r="9" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="2.5"/>
+</symbol>
+<symbol id="o-corona" viewBox="0 0 200 200">
+<path d="M52 66 L52 24 L76 44 L100 14 L124 44 L148 24 L148 66 Z" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="100" cy="50" r="7" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="2.5"/>
+</symbol>
+<symbol id="o-banda" viewBox="0 0 200 200">
+<path d="M30 70 Q100 52 170 70 L170 86 Q100 68 30 86 Z" fill="var(--tok-rojo)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M168 74 L190 62 M168 82 L192 90" fill="none" stroke="var(--tok-rojo)" stroke-width="9" stroke-linecap="round"/>
+</symbol>

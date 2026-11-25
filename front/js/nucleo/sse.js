@@ -6,7 +6,7 @@ import { eventosUrl, progreso } from "./api.js";
 
 export const TIPOS_EVENTO = [
   "stage_queued", "stage_started", "progress", "warning", "scene_ready", "scene_fallback",
-  "scene_stale", "script_version", "stage_completed", "stage_failed", "stage_canceled", "state_changed",
+  "scene_stale", "scene_edited", "script_version", "stage_completed", "stage_failed", "stage_canceled", "state_changed",
 ];
 
 const FALLOS_PARA_SONDEO = 3;

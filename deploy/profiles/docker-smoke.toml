@@ -1,0 +1,27 @@
+# Perfil de prueba rápida con voz y medios Linux. No carga Ollama.
+[server]
+bind = "0.0.0.0:8787"
+container_network = true
+
+[data]
+dir = "/data"
+
+[llm]
+adapter = "fake"
+
+[tts]
+adapter = "http"
+base_url = "http://tts:8765"
+voice = "espeak-es"
+
+[align]
+adapter = "proportional"
+
+[capture]
+adapter = "chromium"
+binary = "/usr/bin/chromium"
+extra_args = ["--no-sandbox"]
+
+[assembler]
+adapter = "ffmpeg"
+binary = "/usr/bin/ffmpeg"

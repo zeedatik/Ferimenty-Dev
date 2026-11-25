@@ -84,6 +84,9 @@ impl FakeLlm {
                 "aprobado": true
             })
             .to_string(),
+            LlmRole::Segmenter if req.user.starts_with("REESCRITURA DE UN MOMENTO CLAVE") => {
+                rewrite_json(&req.user)
+            }
             LlmRole::Segmenter => segmenter_json(&req.user),
             LlmRole::SceneAuthor | LlmRole::SceneFixer => scene_json(&req.user),
             LlmRole::SceneDirector => direction_json(&req.user),
@@ -250,6 +253,16 @@ fn segmenter_json(user: &str) -> String {
     .to_string()
 }
 
+/// Reescritura simulada de la narración de un beat: antepone un giro al texto actual.
+fn rewrite_json(user: &str) -> String {
+    let current = user
+        .lines()
+        .find_map(|l| l.strip_prefix("narración actual: "))
+        .and_then(|raw| serde_json::from_str::<String>(raw).ok())
+        .unwrap_or_default();
+    json!({"texto_narracion": format!("Dicho de otro modo, {current}")}).to_string()
+}
+
 fn scene_json(user: &str) -> String {
     let tokens: Vec<&str> = user
         .split(|c: char| !c.is_alphanumeric() && c != '_')
@@ -367,7 +380,13 @@ fn direction_json(user: &str) -> String {
             json!({"who": who, "intent": "de frente, atento", "size": if i == 0 { "large" } else { "small" }})
         })
         .collect();
+    let shown = cast
+        .first()
+        .and_then(|c| c["who"].as_str())
+        .unwrap_or("título")
+        .to_string();
     json!({
+        "visual_action": {"subject": shown, "verb": "mostrar la escena", "must_show": [shown], "shot": "medio"},
         "action": "Se ve el momento que cuenta la narración",
         "focal_point": "La figura principal",
         "composition": "Figura principal centrada y el resto a un lado",

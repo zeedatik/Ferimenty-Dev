@@ -164,6 +164,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
     let (capturer, motion): (Arc<dyn SceneCapturer>, Arc<dyn MotionCapturer>) = if real_capture {
         let chromium = Arc::new(ChromiumCapturer::new(ChromiumConfig {
             binary: opt_path(&cfg.capture.binary, &["auto"]),
+            extra_args: cfg.capture.extra_args.clone(),
             ..Default::default()
         }));
         (chromium.clone(), chromium)

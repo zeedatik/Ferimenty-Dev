@@ -1,3 +1,5 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 too-many-arguments-threshold = 8
+# FerimentyError (contrato congelado, docs/14 §4.4) pesa 152 bytes por Validation; el umbral por defecto es 128.
+large-error-threshold = 160

@@ -177,6 +177,7 @@ pub(crate) fn parse_segmentation(
             audio: None,
             escena: None,
             visual_split,
+            voz: None,
         });
     }
     let mut spare = (nodos_objetivo as usize).saturating_sub(beats.len());

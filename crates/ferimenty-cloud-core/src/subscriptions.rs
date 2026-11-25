@@ -104,13 +104,14 @@ impl Cloud {
         })
     }
 
-    /// Persiste el evento antes de devolver éxito. El runtime no tiene rutas webhook activas en este corte.
+    /// Persiste el evento antes de devolver éxito y devuelve su clave (`proveedor:evento_id`), que
+    /// `apply_event` usa para aplicarlo. El ingreso por sí solo no concede derechos.
     pub async fn receive_webhook(
         &self,
         verifier: &dyn WebhookVerifier,
         headers: &BTreeMap<String, String>,
         body: &[u8],
-    ) -> Result<(), ApiError> {
+    ) -> Result<String, ApiError> {
         if body.is_empty() || body.len() > 1024 * 1024 {
             return Err(ApiError::validation());
         }
@@ -131,6 +132,7 @@ impl Cloud {
             return Err(ApiError::unavailable());
         }
         let now = self.now();
+        let key = format!("{}:{}", provider.name(), event.event_id);
         let event = WebhookEvent {
             proveedor: provider.name().into(),
             evento_id: event.event_id,
@@ -149,8 +151,8 @@ impl Cloud {
             v: 0,
         };
         match self.store.transact(vec![store::ins(&event)]).await {
-            Ok(()) => Ok(()),
-            Err(e) if e.is_duplicate() => Ok(()),
+            Ok(()) => Ok(key),
+            Err(e) if e.is_duplicate() => Ok(key),
             Err(e) => Err(e.into()),
         }
     }

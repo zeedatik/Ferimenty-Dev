@@ -30,6 +30,15 @@ impl Clock for TestClock {
 #[derive(Default)]
 pub struct MemoryStore {
     docs: Mutex<Collections>,
+    /// Simula una base caída: `ready()` pasa a `false` (los servicios responden 503).
+    down: std::sync::atomic::AtomicBool,
+}
+
+impl MemoryStore {
+    /// `false` simula que el almacén no puede ejecutar transacciones.
+    pub fn set_ready(&self, ready: bool) {
+        self.down.store(!ready, SeqCst);
+    }
 }
 
 type Collections = BTreeMap<String, BTreeMap<String, Doc>>;
@@ -201,7 +210,7 @@ impl DocStore for MemoryStore {
     }
 
     async fn ready(&self) -> Result<bool, StoreError> {
-        Ok(true)
+        Ok(!self.down.load(SeqCst))
     }
 }
 
@@ -244,4 +253,5 @@ mod tests {
     }
 }
 
+pub mod conformance;
 pub mod fixture;

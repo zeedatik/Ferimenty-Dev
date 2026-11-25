@@ -317,8 +317,14 @@ pub struct CheckoutSolicitud {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CheckoutRespuesta {
     pub intento_id: String,
+    pub proveedor: String,
     pub checkout_url: String,
     pub expira_en: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PortalRespuesta {
+    pub portal_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

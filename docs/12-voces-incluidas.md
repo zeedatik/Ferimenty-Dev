@@ -171,6 +171,8 @@ Aplica sin importar la voz elegida:
 - Aviso en la tarjeta de voz propia: la voz clonada se parece a una persona real y requiere consentimiento; la incluida no.
 - Accesibilidad: botón con `aria-label`, teclado, y transcripción de la frase de muestra visible.
 
+**Estado en el front local (2026-11-23).** El selector de voz del diálogo «Nuevo proyecto» ya tiene un botón «Escuchar» por voz (`GET /api/voces/{id}/preview`, WAV con una frase fija en español, caché en disco). Lo que se escucha son las voces del adaptador activo (`say` en Mac, sidecar HTTP en otros), no las voces incluidas de este documento. «Subir un fragmento para replicar la voz» aparece como «Próximamente»: [diseño](voz-clonacion-diseno.md).
+
 ## 6. Verificación auditiva y prueba A/B
 
 **Antes de elegir (selección):**

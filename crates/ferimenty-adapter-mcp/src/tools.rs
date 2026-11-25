@@ -128,6 +128,48 @@ fn stage_job(job: JobId) -> Value {
     json!({"job_id":job, "status":"queued", "next_steps":["Consulta get_job hasta que termine."]})
 }
 
+/// Resultado común de las ediciones por escena (contrato v9).
+fn edit_view(beat: &BeatId, out: SceneEditOutcome) -> Value {
+    let mut steps = Vec::new();
+    if out.job_id.is_some() {
+        steps.push("Consulta get_job hasta que termine.");
+    }
+    if out.reensamblar {
+        steps.push("Reensambla con assemble_video: solo se recalculan las escenas que cambiaron.");
+    }
+    json!({
+        "scene_id": beat.scene_id(),
+        "job_id": out.job_id,
+        "status": if out.job_id.is_some() { "queued" } else { "done" },
+        "warnings": out.warnings,
+        "stale": out.obsoletos,
+        "reassemble_needed": out.reensamblar,
+        "next_steps": steps,
+    })
+}
+
+fn prompt_view(id: &ProjectId, beat: &BeatId, view: &ScenePromptView) -> Value {
+    json!({
+        "scene_id": beat.scene_id(),
+        "scene_authoring": view.scene_authoring,
+        "direction": view.direction,
+        "direction_stale": view.direction_stale,
+        "brief_hash": view.brief.hash,
+        "brief_resource": scene_uri(id, beat, "brief"),
+        "spec": view.spec,
+        "director_prompt": view.director_prompt,
+        "author_prompt": view.author_prompt,
+        "png_sha256": view.png.as_ref().map(|p| &p.sha256),
+        "png_resource": scene_uri(id, beat, "png"),
+        "warnings": view.warnings,
+        "revisions": view.revisions.iter().map(|r| json!({
+            "revision": r.n, "reason": r.motivo, "archived_at": r.archivada_en,
+            "spec_hash": r.spec_hash, "title": r.titulo,
+            "png_sha256": r.png.as_ref().map(|p| &p.sha256),
+        })).collect::<Vec<_>>(),
+    })
+}
+
 pub(crate) fn script_view(
     project: &Project,
     version: Option<u32>,
@@ -390,7 +432,73 @@ where
                 let id = project()?;
                 let beat = scene()?;
                 let max_px = arg::<Option<u32>>(args, "max_px")?.unwrap_or(768);
-                return self.preview(&id, &beat, max_px).await;
+                let revision = arg::<Option<u32>>(args, "revision")?;
+                return self.preview(&id, &beat, max_px, revision).await;
+            }
+            "get_scene_prompt" => {
+                let (id, beat) = (project()?, scene()?);
+                let view = self.app.scene_prompt(&id, &beat).await?;
+                (
+                    prompt_view(&id, &beat, &view),
+                    "Prompt y revisiones de la escena.",
+                )
+            }
+            "edit_scene_prompt" => {
+                let (id, beat) = (project()?, scene()?);
+                let direction: SceneDirection = arg(args, "direction")?;
+                if args["dry_run"].as_bool().unwrap_or(false) {
+                    let check = self.app.check_direction(&id, &beat, direction).await?;
+                    (
+                        json!({"scene_id":beat.scene_id(),"direction":check.direction,
+                        "warnings":check.warnings,"author_prompt":check.author_prompt,
+                        "next_steps":["Repite sin dry_run para regenerar la imagen con esta dirección."]}),
+                        "Dirección normalizada y validada; no se guardó.",
+                    )
+                } else {
+                    let out = self
+                        .app
+                        .regenerate_image_with_direction(&id, &beat, direction)
+                        .await?;
+                    (edit_view(&beat, out), "Regeneración de la imagen encolada.")
+                }
+            }
+            "edit_scene_narration" => {
+                let (id, beat) = (project()?, scene()?);
+                let edit = NarrationEdit {
+                    texto: arg(args, "text")?,
+                    regenerar_voz: args["regenerate_voice"].as_bool().unwrap_or(true),
+                    regenerar_imagen: args["regenerate_image"].as_bool().unwrap_or(false),
+                };
+                let out = self.app.edit_narration(&id, &beat, edit).await?;
+                (edit_view(&beat, out), "Narración guardada.")
+            }
+            "set_scene_voice" => {
+                let (id, beat) = (project()?, scene()?);
+                let voice: Option<String> = arg(args, "voice_id")?;
+                let regenerate = args["regenerate"].as_bool().unwrap_or(true);
+                let out = self
+                    .app
+                    .set_scene_voice(&id, &beat, voice, regenerate)
+                    .await?;
+                (edit_view(&beat, out), "Voz de la escena actualizada.")
+            }
+            "redo_scene" => {
+                let (id, beat) = (project()?, scene()?);
+                let what = RedoScene {
+                    narracion: args["narration"].as_bool().unwrap_or(false),
+                    imagen: args["image"].as_bool().unwrap_or(true),
+                    voz: args["voice"].as_bool().unwrap_or(true),
+                };
+                let out = self.app.redo_scene(&id, &beat, what).await?;
+                (edit_view(&beat, out), "Escena rehecha en cola.")
+            }
+            "revert_scene_image" => {
+                let (id, beat) = (project()?, scene()?);
+                let out = self
+                    .app
+                    .revert_scene_image(&id, &beat, arg(args, "revision")?)
+                    .await?;
+                (edit_view(&beat, out), "Imagen restaurada.")
             }
             "regenerate_scene" => {
                 let id = project()?;
@@ -734,9 +842,18 @@ where
         id: &ProjectId,
         beat: &BeatId,
         max_px: u32,
+        revision: Option<u32>,
     ) -> Result<CallToolResult, FerimentyError> {
         let stored = self.app.get_scene(id, beat).await?;
-        let png = captured_png(&stored)?;
+        let png = match revision {
+            None => captured_png(&stored)?,
+            Some(n) => scene_state(&stored)?
+                .historial
+                .iter()
+                .find(|r| r.n == n)
+                .and_then(|r| r.png.as_ref())
+                .ok_or_else(|| FerimentyError::NotFound(format!("PNG de la revisión {n}")))?,
+        };
         let bytes = self.png_bytes(id, &png.ruta).await?;
         let (width, height, png) = tokio::task::spawn_blocking(move || {
             let mut decoder =

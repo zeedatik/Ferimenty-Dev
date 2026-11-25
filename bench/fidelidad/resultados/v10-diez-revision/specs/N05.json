@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "scene_id": "s05",
+ "beat_id": "b05",
+ "est_duration": 4.8,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "solo-reaction",
+ "style_ref": "simple-eficaz",
+ "phase": "gancho",
+ "bg": {
+  "token": "blanco",
+  "vignette": 1,
+  "scene": "interior-cuerpo"
+ },
+ "title": {
+  "text": "HOY TOCA APRENDER",
+  "accent_word": "APRENDER"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "sabio",
+   "pose": "front",
+   "expression": "calm",
+   "slot": "center",
+   "scale": 1.0,
+   "outfit": "gafas"
+  }
+ ],
+ "props": [
+  {
+   "id": "libro",
+   "slot": "above-left"
+  }
+ ],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "push-in",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4
+}

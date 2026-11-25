@@ -6,7 +6,7 @@
 //! `window.__setTime(t)` fotograma a fotograma (seek determinista). Contrato en
 //! `docs/contratos/CAMBIO-11.md`.
 
-use ferimenty_domain::{CameraMove, SceneSpec, Template};
+use ferimenty_domain::{CameraMove, SceneSpec, Template, VisualAction};
 use std::fmt::Write;
 
 /// Versión del runtime y de los presets; entra en la clave de caché de los clips.
@@ -93,11 +93,22 @@ fn camera_name(m: CameraMove) -> &'static str {
 
 /// Deriva el movimiento de la spec: entrada por plantilla, énfasis por la pose del héroe, cámara y
 /// foco de la propia spec. Determinista: la misma spec y duración dan el mismo plan.
-pub fn motion_for_spec(spec: &SceneSpec, duration_s: f32) -> MotionPlan {
-    let entrance = match spec.template {
-        Template::AlertScene | Template::PropFocus => Entrance::Pop,
-        Template::QuoteCard | Template::ThoughtMemory | Template::CtaEnd => Entrance::Fade,
-        _ => Entrance::Rise,
+///
+/// `action` (la `visual_action` de la dirección, contrato v10) afina la entrada según la forma de la
+/// información: una cita o un capítulo entran con fundido y un número, con rebote.
+pub fn motion_for_spec(
+    spec: &SceneSpec,
+    duration_s: f32,
+    action: Option<&VisualAction>,
+) -> MotionPlan {
+    let entrance = match action.and_then(|a| a.form.as_deref()) {
+        Some("cita" | "capitulo") => Entrance::Fade,
+        Some("numero") => Entrance::Pop,
+        _ => match spec.template {
+            Template::AlertScene | Template::PropFocus => Entrance::Pop,
+            Template::QuoteCard | Template::ThoughtMemory | Template::CtaEnd => Entrance::Fade,
+            _ => Entrance::Rise,
+        },
     };
     let (hero_selector, emphasis) = match spec.hero.split_once('.') {
         Some(("cast", i)) => {
@@ -202,8 +213,16 @@ mod tests {
     #[test]
     fn plan_is_derived_from_the_spec_and_deterministic() {
         let s = spec();
-        let a = motion_for_spec(&s, 3.0);
-        assert_eq!(a, motion_for_spec(&s, 3.0));
+        let a = motion_for_spec(&s, 3.0, None);
+        assert_eq!(a, motion_for_spec(&s, 3.0, None));
+        let quote = VisualAction {
+            form: Some("cita".into()),
+            ..VisualAction::default()
+        };
+        assert_eq!(
+            motion_for_spec(&s, 3.0, Some(&quote)).entrance,
+            Entrance::Fade
+        );
         assert_eq!(a.camera, s.camera.movement);
         assert!(a.hero_selector.is_some() || s.hero == "title");
     }
@@ -211,7 +230,7 @@ mod tests {
     #[test]
     fn animated_html_injects_config_and_runtime_once() {
         let html = "<html><body><div id=\"s1-root\"></div></body></html>";
-        let out = animate_html(html, &motion_for_spec(&spec(), 2.0));
+        let out = animate_html(html, &motion_for_spec(&spec(), 2.0, None));
         assert_eq!(out.matches("window.__anim_cfg=").count(), 1);
         assert!(out.contains("window.__setTime"));
         assert!(out.ends_with("</body></html>"));

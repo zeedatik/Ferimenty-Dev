@@ -266,3 +266,53 @@ fn v8_effort_and_continuity_round_trip_through_sqlite() {
         );
     });
 }
+
+/// Contrato v9: historial de la imagen, voz por escena y nota del usuario sobreviven a SQLite, y un
+/// proyecto v8 (sin esos campos) se abre con valores vacíos.
+#[test]
+fn v9_scene_history_and_voice_round_trip_and_v8_opens_empty() {
+    block_on(async {
+        let dir = tempfile::tempdir().unwrap();
+        let at = FixedClock::default_instant();
+        let r = SqliteRepository::open(dir.path().join("v9.db"), Arc::new(FixedClock::default()))
+            .unwrap();
+        let mut p = sample_project("p9", "Nuevo", at);
+        let spec: serde_json::Value = serde_json::from_str(include_str!(
+            "../../ferimenty-domain/src/model/fixtures/scene_spec_duo.json"
+        ))
+        .unwrap();
+        p.beats.push(
+            serde_json::from_value(serde_json::json!({
+                "id": "b01", "texto_narracion": "hola", "concepto": "c", "tipo": "solo",
+                "emocion": "neutral", "fase": "gancho", "personajes_presentes": [],
+                "duracion_estimada_seg": 1.0, "audio": null,
+                "escena": {"spec": spec, "spec_hash": "h", "origen": "llm", "intentos": 1,
+                           "estado": "valida", "informe": null, "png": null}
+            }))
+            .unwrap(),
+        );
+        let scene = p.beats[0].escena.as_mut().unwrap();
+        scene.direction = Some({
+            let mut d = ferimenty_domain::SceneDirection::basic("a", "f", "c");
+            d.user_note = Some("mirar a la derecha".into());
+            d
+        });
+        scene.archive("prompt_editado", at);
+        p.beats[0].voz = Some(ferimenty_domain::VoiceRef::Builtin("alterna".into()));
+        r.create(&p).await.unwrap();
+        let back = ProjectRepository::get(&r, &ProjectId::new("p9"))
+            .await
+            .unwrap();
+        assert_eq!(back.beats[0], p.beats[0]);
+        assert_eq!(back.beats[0].escena.as_ref().unwrap().historial.len(), 1);
+
+        // v8: sin `historial` ni `voz` el JSON se lee y no los inventa al reescribirlo.
+        let mut old = serde_json::to_value(&back.beats[0]).unwrap();
+        old.as_object_mut().unwrap().remove("voz");
+        old["escena"].as_object_mut().unwrap().remove("historial");
+        let beat: ferimenty_domain::Beat = serde_json::from_value(old).unwrap();
+        assert!(beat.voz.is_none() && beat.escena.as_ref().unwrap().historial.is_empty());
+        let text = serde_json::to_string(&beat).unwrap();
+        assert!(!text.contains("historial") && !text.contains("\"voz\""));
+    });
+}

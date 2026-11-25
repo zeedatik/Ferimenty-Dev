@@ -59,6 +59,12 @@ pub enum EventKind {
     SceneStale {
         beat_id: BeatId,
     },
+    /// Edición manual de una escena que no lanza un trabajo (contrato v9): `action` es `prompt`,
+    /// `narracion`, `voz`, `revertir` o `spec`.
+    SceneEdited {
+        beat_id: BeatId,
+        action: String,
+    },
     ScriptVersion {
         version: u32,
         score: Option<f32>,

@@ -339,5 +339,7 @@ pub const SECONDARY_INDEXES: &[(&str, &[&str])] = &[
     ("codigos_dispositivo", &["cuenta_id", "estado"]),
     ("licencias", &["dispositivo_id", "plan", "estado"]),
     ("eventos_webhook", &["proveedor", "evento_id"]),
+    // Barrido de `process_pending` (estado + vencimiento del backoff o del lease).
+    ("eventos_webhook", &["estado", "siguiente_intento_en"]),
     ("intentos_pago", &["cuenta_id", "estado"]),
 ];

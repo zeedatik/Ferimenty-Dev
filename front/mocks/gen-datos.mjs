@@ -50,6 +50,7 @@ guardar("voces.json", {
     { id: "Monica", nombre: "Mónica", idioma: "es-ES", tipo: "builtin" },
     { id: "Paulina", nombre: "Paulina", idioma: "es-MX", tipo: "builtin" },
   ],
+  clonacion: { disponible: false, estado: "proximamente" },
 });
 
 // ---- proyecto base ----

@@ -149,6 +149,7 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
             } else {
                 1.0
             },
+            outfit: None,
         });
     }
     let (prop_id, prop_prefs): (Option<&str>, &[&str]) = match beat.tipo {
@@ -202,6 +203,7 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         style_ref: style.preset.clone(),
         phase: beat.fase,
         bg: Background {
+            scene: None,
             token: bg,
             vignette: 1,
         },

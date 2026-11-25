@@ -13,15 +13,19 @@ use crate::tags;
 use ferimenty_domain::logic::hash::{scene_input_hash, scene_png_is_stale};
 use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
-    Beat, BeatId, EventKind, FerimentyError, PipelineState, PngArtifact, Project, SceneAuthoring,
-    SceneBrief, SceneDirection, SceneOrigin, SceneSpec, SceneState, SceneStatus, ShotKind, Stage,
-    StyleConfig, ValidationIssue, ValidationReport,
+    ActionSource, Beat, BeatId, EventKind, FerimentyError, MAX_SCENE_REVISIONS, PipelineState,
+    PngArtifact, Project, SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin, SceneRevision,
+    SceneSpec, SceneState, SceneStatus, ShotKind, Stage, StyleConfig, ValidationIssue,
+    ValidationReport, VisualAction,
 };
 use ferimenty_playbook::AssetCatalog;
 use ferimenty_playbook::brief::{
     BriefInput, check_spec_against_direction, compose, impose_direction_title,
     parse_direction_pruning_props, prune_props_not_in_direction, render_author_input,
     render_director_input, resolve_slot_collisions,
+};
+use ferimenty_playbook::fidelity::{
+    action_prompt, catalog_gap, check_visual, finish_action, impose_camera, impose_visual_action,
 };
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
@@ -72,6 +76,14 @@ struct Work {
     direction_feedback: Vec<ValidationIssue>,
     direction_reruns: u32,
     spec_failures: u32,
+    /// Revisiones ya archivadas de la escena (contrato v9); se conservan al reemplazarla.
+    history: Vec<SceneRevision>,
+    /// La escena vigente antes de esta regeneración puntual, que pasa a `history` al guardar.
+    snapshot: Option<SceneRevision>,
+    /// La dirección la escribió el usuario: el autor la implementa tal cual y no se reescribe.
+    fixed_direction: bool,
+    /// Acción visual escrita por el usuario (`source: user`): una regeneración no la reescribe.
+    user_action: Option<VisualAction>,
 }
 
 impl Work {
@@ -93,7 +105,26 @@ impl Work {
             direction_feedback: Vec::new(),
             direction_reruns: 0,
             spec_failures: 0,
+            history: Vec::new(),
+            snapshot: None,
+            fixed_direction: false,
+            user_action: None,
         }
+    }
+
+    /// Historial que se guarda con la escena: el previo más la versión que esta ejecución reemplaza.
+    fn history_for(&self, spec_hash: &str, png: Option<&PngArtifact>) -> Vec<SceneRevision> {
+        let mut history = self.history.clone();
+        if let Some(snap) = &self.snapshot {
+            let same_image = snap.spec_hash == spec_hash
+                && snap.png.as_ref().map(|x| &x.sha256) == png.map(|x| &x.sha256);
+            if !same_image {
+                history.push(snap.clone());
+            }
+        }
+        let extra = history.len().saturating_sub(MAX_SCENE_REVISIONS);
+        history.drain(..extra);
+        history
     }
 
     fn shot_kind(&self, beat: &Beat) -> ShotKind {
@@ -149,6 +180,17 @@ pub(crate) fn shot_beat(original: &Beat, after: bool) -> Beat {
     beat
 }
 
+/// Avisos informativos de fidelidad (contrato v10): se guardan en el informe de la escena pero no son
+/// «hallazgos que evitar» al regenerar (no entran al brief ni a su hash).
+const INFO_CODES: &[&str] = &[
+    "catalog_gap",
+    "visual_imposed",
+    "coverage_partial",
+    "action_not_shown",
+    "repeats_previous",
+    "too_similar",
+];
+
 /// Hallazgos de la última captura o validación de una escena (errores y avisos no triviales).
 pub(crate) fn prior_findings(scene: Option<&SceneState>) -> Vec<ValidationIssue> {
     let Some(report) = scene.and_then(|s| s.informe.as_ref()) else {
@@ -157,12 +199,10 @@ pub(crate) fn prior_findings(scene: Option<&SceneState>) -> Vec<ValidationIssue>
     report
         .errors
         .iter()
-        .chain(
-            report
-                .warnings
-                .iter()
-                .filter(|i| !CAPTURE_WARNING_CODES.contains(&i.code.as_str())),
-        )
+        .chain(report.warnings.iter().filter(|i| {
+            !CAPTURE_WARNING_CODES.contains(&i.code.as_str())
+                && !INFO_CODES.contains(&i.code.as_str())
+        }))
         .take(4)
         .cloned()
         .collect()
@@ -359,6 +399,20 @@ fn issues_json(issues: &[ValidationIssue]) -> String {
 
 // ---------------------------------------------------------------- validación sin LLM
 
+/// Una corrección automática que quitó un elemento desconocido se avisa como hueco del catálogo:
+/// el usuario se entera de lo que no se pudo dibujar (antes se perdía en silencio).
+fn catalog_gap_from_autofix(entry: &str) -> Option<ValidationIssue> {
+    if !entry.contains("desconocid") {
+        return None;
+    }
+    let what = entry
+        .split('`')
+        .nth(1)
+        .filter(|w| !w.is_empty())
+        .unwrap_or("un elemento");
+    Some(catalog_gap(what))
+}
+
 /// Valida; si hay errores aplica `autofix` (sin LLM) y revalida. `Err` = (hallazgos, spec rechazada).
 pub(crate) fn check_spec(
     v: &Value,
@@ -382,6 +436,8 @@ pub(crate) fn check_spec(
             let fv = json!(fixed);
             let mut r2 = validate_spec(&fv, style);
             if r2.ok {
+                r2.warnings
+                    .extend(log.iter().filter_map(|l| catalog_gap_from_autofix(l)));
                 r2.auto_fixes = log;
                 Ok((fixed, r2))
             } else {
@@ -421,7 +477,7 @@ async fn author(
     tokens: &StyleTokens,
     w: &mut Work,
 ) -> Result<(), FerimentyError> {
-    if p.ajustes.scene_authoring == SceneAuthoring::TwoStage
+    if (p.ajustes.scene_authoring == SceneAuthoring::TwoStage || w.fixed_direction)
         && author_two_stage(ctx, p, tokens, w).await? == TwoStage::Done
     {
         return Ok(());
@@ -587,7 +643,46 @@ fn parse_direction_reply(
             Some("responde solo con el objeto JSON de la dirección"),
         )]
     })?;
-    parse_direction_pruning_props(&raw, brief).map(|(direction, _)| direction)
+    let (direction, _) = parse_direction_pruning_props(&raw, brief)?;
+    if direction.visual_action.is_none() {
+        return Err(vec![issue(
+            "visual_action_missing",
+            "/visual_action",
+            "falta visual_action: sujeto, verbo y lo que debe verse",
+            Some("incluye visual_action con subject, verb y must_show (1 a 4 elementos cortos)"),
+        )]);
+    }
+    Ok(direction)
+}
+
+/// Pasada de crítica: el mismo modelo revisa el guion visual contra la narración. Si su respuesta no
+/// es válida se conserva la dirección original (nunca empeora el resultado).
+async fn review_direction(
+    ctx: &Ctx,
+    brief: &SceneBrief,
+    direction: SceneDirection,
+) -> Result<SceneDirection, FerimentyError> {
+    let proposed = json!({
+        "visual_action": direction.visual_action,
+        "title": direction.title,
+        "cast": direction.cast,
+        "props": direction.props,
+        "data_point": direction.data_point,
+    });
+    let user = format!(
+        "{}GUION VISUAL PROPUESTO:\n{proposed}\n",
+        render_director_input(brief)
+    );
+    let resp = ctx
+        .inner
+        .chat(
+            &ctx.cancel,
+            Generation::fast(LlmRole::SceneDirector, 640, 0.2),
+            &system_prompt("critico_direccion"),
+            user,
+        )
+        .await?;
+    Ok(parse_direction_reply(&resp.content, resp.truncated, brief).unwrap_or(direction))
 }
 
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
@@ -623,7 +718,17 @@ async fn direct(
             .await?;
         match parse_direction_reply(&resp.content, resp.truncated, &brief) {
             Ok(mut direction) => {
+                if inner.cfg.scene_direction_review && w.user_action.is_none() {
+                    direction = review_direction(ctx, &brief, direction).await?;
+                }
                 direction.brief_hash = Some(base_hash.to_string());
+                if let Some(user) = &w.user_action {
+                    // Lo que el usuario escribió prevalece sobre lo que el director propone.
+                    let mut va = user.clone();
+                    finish_action(&mut va, &brief);
+                    direction.action = action_prompt(&va).chars().take(160).collect();
+                    direction.visual_action = Some(va);
+                }
                 return Ok(Some(direction));
             }
             Err(issues) => {
@@ -664,6 +769,21 @@ fn accept_spec(
     w.last_json = None;
     w.need_llm = false;
     w.need_capture = true;
+}
+
+/// Spec de la escena anterior del video (la última que se vio antes de este plano).
+fn previous_spec(p: &Project, w: &Work) -> Option<SceneSpec> {
+    let prev_beat = |i: usize| -> Option<SceneSpec> {
+        let b = p.beats.get(i)?;
+        b.active_split()
+            .and_then(|(split, _)| split.scene_after.as_ref())
+            .or(b.escena.as_ref())
+            .map(|s| s.spec.clone())
+    };
+    if w.after {
+        return p.beats.get(w.idx)?.escena.as_ref().map(|s| s.spec.clone());
+    }
+    w.idx.checked_sub(1).and_then(prev_beat)
 }
 
 /// Etapa 1 (dirección) y etapa 2 (spec) con el mismo modelo, dentro de la misma carga.
@@ -790,12 +910,21 @@ async fn author_two_stage(
         impose_direction_title(&mut v, &direction);
         prune_props_not_in_direction(&mut v, &brief, &direction);
         resolve_slot_collisions(&mut v, &brief);
+        let imposed = impose_visual_action(&mut v, &brief, &direction);
         // Campos que el beat ya decide: fase y duración se imponen, no se piden al modelo.
         v["phase"] = json!(brief.beat.phase);
         v["est_duration"] = json!(brief.beat.est_duration);
         // El fondo de la fase lo fija el estilo: continuidad visual entre escenas.
         if let Some(token) = &brief.style.phase_background {
             v["bg"]["token"] = json!(token);
+        }
+        // Cámara por la intención de la escena (plano) y variada respecto de la anterior; si el
+        // movimiento no pasa la validación (zona segura), se conserva el del autor.
+        let previous = previous_spec(p, w);
+        let mut with_camera = v.clone();
+        impose_camera(&mut with_camera, &direction, previous.as_ref());
+        if check_spec(&with_camera, style).is_ok() {
+            v = with_camera;
         }
         match check_spec(&v, style) {
             Ok((spec, report)) => {
@@ -812,6 +941,10 @@ async fn author_two_stage(
                 };
                 let template = AssetCatalog::embedded().template(spec.template);
                 let mut found = check_spec_against_direction(&brief, &direction, &spec);
+                let visual = check_visual(&brief, &direction, &spec, previous.as_ref());
+                found.extend(visual.errors);
+                let notes: Vec<ValidationIssue> =
+                    imposed.into_iter().chain(visual.warnings).collect();
                 if !allow_legacy && spec.cast.len() < template.cast_min {
                     found.insert(
                         0,
@@ -827,11 +960,15 @@ async fn author_two_stage(
                     );
                 }
                 if found.is_empty() {
-                    accept_spec(w, spec, report, Vec::new());
+                    accept_spec(w, spec, report, notes);
                     return Ok(TwoStage::Done);
                 }
                 if !found.iter().any(|i| i.code == "missing_cast") {
-                    best = Some((spec.clone(), report, found.clone()));
+                    best = Some((
+                        spec.clone(),
+                        report,
+                        notes.into_iter().chain(found.clone()).collect(),
+                    ));
                 }
                 w.issues = found;
                 w.last_json = Some(json!(spec));
@@ -843,6 +980,7 @@ async fn author_two_stage(
         }
         w.spec_failures += 1;
         if w.spec_failures >= 2
+            && !w.fixed_direction
             && w.direction_reruns < 1
             && direction_is_origin(&w.issues)
             && w.attempts < inner.cfg.scene_max_attempts
@@ -885,14 +1023,17 @@ fn scene_state(
         intentos: w.attempts,
         estado,
         informe,
+        historial: w.history_for(&spec_hash(spec), png.as_ref()),
         png,
     }
 }
 
+/// `reason`: motivo con el que se archiva la escena que reemplaza una regeneración puntual.
 pub(crate) async fn run(
     ctx: &Ctx,
     p: &mut Project,
     only: Option<(BeatId, RegenMode)>,
+    reason: Option<&str>,
 ) -> Result<Outcome, FerimentyError> {
     let inner = &ctx.inner;
     if p.beats.is_empty() {
@@ -918,6 +1059,7 @@ pub(crate) async fn run(
                     .chain(second.map(|(split, _)| (true, split.scene_after.as_ref())));
                 for (after, scene) in slots {
                     let mut w = Work::new(i, after);
+                    w.history = scene.map(|s| s.historial.clone()).unwrap_or_default();
                     match scene {
                         Some(sc)
                             if sc.png.is_some()
@@ -953,9 +1095,33 @@ pub(crate) async fn run(
                 .position(|b| &b.id == id)
                 .ok_or_else(|| FerimentyError::NotFound(format!("beat {id}")))?;
             let mut w = Work::new(i, false);
+            // La escena que se reemplaza se archiva (nunca se pierde); una escena aún sin spec no.
+            if let Some(prev) = p.beats[i].escena.as_ref() {
+                w.history = prev.historial.clone();
+                let n = prev.next_revision();
+                let motivo = reason.unwrap_or(match mode {
+                    RegenMode::Llm => "regenerada",
+                    RegenMode::Template => "plantilla",
+                    RegenMode::ApplySpec(_) => "spec_manual",
+                    RegenMode::ApplyDirection(_) => "prompt_editado",
+                });
+                w.snapshot = Some(prev.to_revision(n, motivo, inner.d.clock.now()));
+            }
             match mode {
                 RegenMode::Llm => {
                     w.need_llm = true;
+                    w.prior = prior_findings(w.scene_slot(&mut p.beats[i]).as_ref());
+                    w.user_action = p.beats[i]
+                        .escena
+                        .as_ref()
+                        .and_then(|s| s.direction.as_ref())
+                        .and_then(|d| d.visual_action.clone())
+                        .filter(|va| va.source == ActionSource::User);
+                }
+                RegenMode::ApplyDirection(direction) => {
+                    w.need_llm = true;
+                    w.fixed_direction = true;
+                    w.direction = Some((**direction).clone());
                     w.prior = prior_findings(w.scene_slot(&mut p.beats[i]).as_ref());
                 }
                 RegenMode::Template => do_fallback(inner, &mut w, &p.beats[i], &style),
@@ -1068,7 +1234,9 @@ async fn llm_loop(
         } else {
             "escribiendo"
         };
-        let what = if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
+        let what = if w.fixed_direction {
+            "la spec con la dirección editada"
+        } else if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
             "la dirección y la spec en dos etapas"
         } else {
             "la spec"
@@ -1131,7 +1299,21 @@ async fn capture_phase(
             .await;
         let spec = w.spec.clone().expect("hay spec que capturar");
         let compiled = compile_to_html_at(&spec, tokens, catalog, p.ajustes.estilo.size());
-        let rel = format!("png/{}.png", spec.scene_id);
+        let mut rel = format!("png/{}.png", spec.scene_id);
+        // Un PNG que la escena vigente o una revisión archivada ya referencia no se sobrescribe.
+        let in_use = |png: Option<&PngArtifact>| png.is_some_and(|x| x.ruta == rel);
+        let taken = in_use(
+            w.scene_slot(&mut p.beats[w.idx])
+                .as_ref()
+                .and_then(|s| s.png.as_ref()),
+        ) || w
+            .history
+            .iter()
+            .chain(&w.snapshot)
+            .any(|r| in_use(r.png.as_ref()));
+        if taken {
+            rel = format!("png/{}-{}.png", spec.scene_id, inner.d.ids.new_id());
+        }
         let out_png = match inner.path(&p.id, &rel).await {
             Ok(x) => x,
             Err(e) => {
@@ -1239,5 +1421,29 @@ mod tests {
             at("/cast/0/scale")
         ]));
         assert!(!direction_is_origin(&[]));
+    }
+
+    #[test]
+    fn autofix_that_drops_an_unknown_prop_leaves_a_visible_catalog_gap() {
+        // F0: la «pizarra» que el catálogo no tiene ya no desaparece en silencio.
+        let style = StyleConfig::default();
+        let mut v = json!({
+            "schema_version":1,"scene_id":"s01","beat_id":"b01","est_duration":3.0,"duration":null,"aspect":"9:16",
+            "template":"solo-reaction","style_ref":"simple-eficaz","phase":"gancho","bg":{"token":"blanco","vignette":0},
+            "title":{"text":"EL SABIO ABRE UN LIBRO","accent_word":null},"chip":null,
+            "cast":[{"id":"sabio","pose":"front","expression":"happy","slot":"center","scale":1.0}],
+            "props":[{"id":"pizarra","slot":"above-right"}],"marks":[],"hero":"cast.0","framing":null,
+            "camera":{"move":"none","amount":1,"anchor":"center"},"transition_in":{"kind":"cut"},"fragment":null,"seed":1
+        });
+        v["aspect"] = json!(style.aspecto);
+        let (spec, report) = check_spec(&v, &style).expect("el autofix lo repara");
+        assert!(spec.props.is_empty());
+        assert!(report.auto_fixes.iter().any(|f| f.contains("pizarra")));
+        let gap = report
+            .warnings
+            .iter()
+            .find(|w| w.code == "catalog_gap")
+            .expect("hueco visible");
+        assert!(gap.message.contains("pizarra"), "{}", gap.message);
     }
 }

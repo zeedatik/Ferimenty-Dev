@@ -1,0 +1,43 @@
+{
+ "schema_version": 1,
+ "scene_id": "s05",
+ "beat_id": "b05",
+ "est_duration": 4.8,
+ "duration": null,
+ "aspect": "9:16",
+ "template": "solo-reaction",
+ "style_ref": "simple-eficaz",
+ "phase": "gancho",
+ "bg": {
+  "token": "blanco",
+  "vignette": 0
+ },
+ "title": {
+  "text": "SABIO ABRE LIBRO ANTIGUO",
+  "accent_word": "ABRE"
+ },
+ "chip": null,
+ "cast": [
+  {
+   "id": "sabio",
+   "pose": "front",
+   "expression": "calm",
+   "slot": "center",
+   "scale": 1.0
+  }
+ ],
+ "props": [],
+ "marks": [],
+ "hero": "cast.0",
+ "framing": null,
+ "camera": {
+  "move": "none",
+  "amount": 1,
+  "anchor": "center"
+ },
+ "transition_in": {
+  "kind": "cut"
+ },
+ "fragment": null,
+ "seed": 4
+}

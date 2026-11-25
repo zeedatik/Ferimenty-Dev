@@ -28,6 +28,7 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | 19 | [Antiingeniería inversa y blindaje del MCP](19-antiingenieria-inversa-y-mcp.md) | Diseño de licencias, MCP y protección del cliente. DD-10 fija una máscara RE-17 de retención corta. DD-14 fija distribución sin firma oficial, con canal oficial, SHA-256 y minisign del proyecto. El crate de formatos y la integración de Cloud tienen avances distintos. |
 | - | [Escenas en dos etapas (contrato v7)](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y predeterminado de proyectos nuevos. Medido con Qwen3-4B (n = 6, ronda 4) con salvedades: ajustado sobre la misma muestra y sin mejora visual clara (ver [continuidad](continuidad.md#salvedades-verificadas-de-la-ronda-4-resumen-benchtwilronda4resumenmd-y-revisión-visual-del-orquestador)). |
 | - | [Diseño: esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md) · [prompts](contratos/prompts-guion/README.md) | Implementado (contrato v8, [CAMBIO-8](contratos/CAMBIO-8.md)) y medido con Qwen3-4B ([ronda 5](../bench/twil/ronda5/resumen.md), n = 4 por esfuerzo, alto n = 1). El crítico 4B puntúa casi siempre 10: no se demuestra que medio o alto mejoren la historia. |
+| - | [Edición y rehecho parcial por escena (contrato v9)](contratos/CAMBIO-9.md) | Implementado (rama `feat/editor-escenas`): prompt, narración, voz, rehacer y volver a una versión por escena, con reensamblado parcial. Probado con fakes; sin medición con el modelo real. |
 | 18 | [Plan de suscripción, referidos y protección](18-plan-suscripcion-referidos-y-proteccion.md) | Diseño y decisiones DD-1 a DD-16. Cuenta y cobro por la web, Premium local sin cuota, créditos de cómputo en la Fase W y distribución sin firma oficial. DD-16 fija `ferimenty.com` y añade PayPal Subscriptions como segundo método. La sección inicial conserva las preguntas del dueño. |
 | 20 | [Revisión Codex del plan de suscripción](20-revision-codex-plan-suscripcion.md) | Revisión X5 del 20 de noviembre y seguimiento del 21. Hallazgos, decisiones posteriores y evidencia de C1 y de las tareas X1–X6. |
 | 22 | [Política de reembolsos y baja por piratería: análisis](22-politica-reembolsos-y-piratería-análisis.md) | Análisis y recomendación (2026-11-20): garantía de 7 días sin penalización, sin reembolso por insatisfacción después, tabla por jurisdicción con lo verificado, textos de casillas ES/EN. Cambios aplicados a 18, 19, 05 y los borradores legales; aprobada por el dueño como propuesta (DD-11, Q25 cerrada), pendiente de revisión legal. No es asesoría legal; revisar con abogado. |
@@ -35,10 +36,102 @@ Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), 
 | — | [Guía de instalación sin firma (macOS y Windows)](guia-instalacion-sin-firma.md) | Guía para el usuario final (2026-11-20, DD-14): canal oficial, SHA-256 y minisign, Gatekeeper y SmartScreen, problemas, desinstalación. macOS verificado con fuentes de Apple; Windows **pendiente de probar**; clave pública y dominio por publicar |
 | - | [Borrador: política de reembolsos, cancelación y bajas](legal/politica-de-reembolsos-y-bajas.md) | Propuesta aprobada por DD-11. Revisión con abogado y datos del titular pendientes. Los borradores requieren alinear el tratamiento de PayPal con DD-16 antes de publicarlos. |
 | - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md) y [pendientes](contratos/CLOUD-C1-PENDIENTES.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). [IOP-1](../services/cloud/README.md) pasó localmente con un verificador Node independiente del servicio Rust. |
-| - | [X3 Mongo local](../deploy/cloud/README.md) | Réplica de un miembro con commit, abort y copia/restauración sintética verificados localmente. Pendiente la aceptación del servicio Cloud según C1. |
+| - | [X3 Mongo local](../deploy/cloud/README.md) | Réplica de un miembro con commit, abort y copia/restauración sintética verificados localmente. El adaptador Mongo pasa la conformidad de `DocStore` contra ella y el servidor `ferimenty-cloud` (solo desarrollo) responde `/readyz`. Pendiente la aceptación del servicio Cloud según C1. |
+| - | [Cobro con Stripe (modo test)](continuidad.md#x2--cobro-de-suscripciones-con-stripe-en-modo-test-2026-11-23) | Adaptadores Stripe y Mongo, casos de uso de Checkout, portal, cancelación y aplicación convergente de webhooks, con pruebas sin red y un E2E opcional (`FERIMENTY_IT_STRIPE=1`). Faltan el trabajador completo, reembolsos y disputas, PayPal, la raíz de producción y los textos legales. |
+| - | [Fidelidad de las escenas a la narración](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23) y estado de implementación (2026-11-24): F0 a F3 hechas, F4 a F7 parciales, medición con Qwen real (cobertura 42 % a 63 % sin subir el tiempo). Contrato [v10](contratos/CAMBIO-10.md): `visual_action`, atuendos, poses de acción, fondos, props, cámara por plano. |
+| - | [Contrato v10: fidelidad de las escenas](contratos/CAMBIO-10.md) | Implementado (rama `feat/fidelidad-escenas`, sin integrar en `main`). |
+| - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23): un LLM externo (Claude Code, Codex…) ejecuta cada rol por una cola de tareas (`next_task`, `submit_task_result`, `release_task`) sobre el puerto `LlmBackend`; sampling como complemento opcional; seguridad, pruebas con cliente simulado y plan de 9 rebanadas. Sin implementar ni probado con clientes reales. |
+| - | [Réplica de voz: diseño pendiente](voz-clonacion-diseno.md) | Diseño corto: motor requerido, contrato del sidecar y flujo con consentimiento. Sin motor ni endpoint de subida; el selector muestra «Próximamente». |
 | - | [Motor de render animado (contrato v11)](contratos/CAMBIO-11.md) · [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md) | Implementado como alternativa seleccionable al crear el proyecto (`static_png` predeterminado, `animated_html`). Veredicto B: motor propio sobre el adaptador Chromium; HyperFrames solo como referencia. Medido en la Mac de 8 GB: cerca del doble de tiempo de render y la misma memoria pico. Windows nativo sin probar. |
 | - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
+
+## Pipeline y máquinas de estado tal como están hoy en el código
+
+Leído de `crates/ferimenty-domain/src/logic/state.rs` (`allowed_transitions`, `required_state_for`, `reopen_target`), `crates/ferimenty-domain/src/model/job.rs`, `crates/ferimenty-app/src/stages/` y `crates/ferimenty-app/src/core.rs` (2026-11-23). Los diagramas se renderizaron con `@mermaid-js/mermaid-cli` (ver el registro de continuidad). Las etapas `voice` y `assemble` no usan LLM; el guion, la memoria, la segmentación y las escenas usan el rol indicado de `LlmRole`.
+
+### Pipeline completo
+
+```mermaid
+flowchart TD
+    IN["Proyecto: prompt inicial, duración, tonos, estilo, nodos_objetivo"] --> SC
+    subgraph SC["Etapa script (gate llm)"]
+        W["ScriptWriter escribe"] --> CK{"check_script: longitud, protagonista, gancho"}
+        CK -->|"errores y quedan rondas"| W
+        CK -->|"ok"| CR["Critic puntúa con rúbrica"]
+        CR -->|"score bajo, rondas y tiempo disponibles"| W
+        CR --> ME["MemoryExtractor sobre la mejor versión"]
+    end
+    SC --> GG(["GUION_GENERADO"])
+    GG -->|"approve_script del usuario, o run_all si el crítico aprueba o force_approve"| GA(["GUION_APROBADO"])
+    GA --> SG["Etapa segment: Segmenter (respaldo RuleSegmenter)"]
+    SG --> SE(["SEGMENTADO"])
+    SE --> VO["Etapa voice: TTS y alineado por beat"]
+    VO --> AL(["AUDIO_LISTO"])
+    AL --> ES
+    subgraph ES["Etapa scenes"]
+        BR["compose: SceneBrief por beat"] --> MD{"scene_authoring"}
+        MD -->|"two_stage"| DI["SceneDirector, validate_direction"]
+        DI --> AU["SceneAuthor, validate_spec y autofix, coherencia"]
+        MD -->|"single"| AS["SceneAuthor devuelve direction y spec"]
+        AU --> FX{"válida?"}
+        AS --> FX
+        FX -->|"no, quedan intentos"| CF["SceneFixer"]
+        CF --> FX
+        FX -->|"agotados"| FB["fallback_spec"]
+        FX -->|"sí"| CP["Captura PNG con Chromium (gate chromium)"]
+        FB --> CP
+        CP -->|"captura rechaza la spec"| BR
+    end
+    ES --> IL(["IMAGENES_LISTAS"])
+    IL --> AS2["Etapa assemble: ffmpeg, zoompan, transiciones, subtítulos, concat"]
+    AS2 --> EN(["ENSAMBLADO"])
+    EN -->|"edición de escenas o narración"| ED(["EDITADO"])
+    ED --> AS2
+```
+
+### Estado del proyecto (`PipelineState`)
+
+Las flechas son la tabla `allowed_transitions`. `reopen_from(etapa)` también retrocede varios pasos (por ejemplo de ENSAMBLADO a SEGMENTADO) y marca como obsoleto, sin borrar, lo que dependía de esa etapa.
+
+```mermaid
+stateDiagram-v2
+    [*] --> BORRADOR
+    BORRADOR --> GUION_GENERADO: script
+    GUION_GENERADO --> GUION_GENERADO: nueva versión
+    GUION_GENERADO --> GUION_APROBADO: approve_script
+    GUION_APROBADO --> SEGMENTADO: segment
+    GUION_APROBADO --> GUION_GENERADO: reabrir script
+    SEGMENTADO --> AUDIO_LISTO: voice
+    SEGMENTADO --> GUION_APROBADO: reabrir segment
+    AUDIO_LISTO --> IMAGENES_LISTAS: scenes
+    AUDIO_LISTO --> SEGMENTADO: reabrir voice
+    IMAGENES_LISTAS --> ENSAMBLADO: assemble
+    IMAGENES_LISTAS --> AUDIO_LISTO: reabrir scenes
+    ENSAMBLADO --> ENSAMBLADO: reensamblar
+    ENSAMBLADO --> EDITADO: ediciones
+    EDITADO --> EDITADO: más ediciones
+    EDITADO --> ENSAMBLADO: reensamblar
+```
+
+### Trabajos (`JobStatus`)
+
+Un proyecto admite un solo trabajo activo (si no, `StageRunning`). `run_all` es un trabajo con `stage = None` que encadena etapas según el estado y se detiene en GUION_GENERADO si nadie aprueba el guion. Al arrancar, los trabajos `queued` o `running` pasan a `interrupted`; el estado del proyecto solo avanza al terminar una etapa, así que relanzar continúa con lo ya guardado por beat.
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: launch tras precheck
+    queued --> running: mark_running
+    running --> succeeded: etapa terminada
+    running --> failed: error de la etapa
+    running --> canceled: cancel_job
+    queued --> interrupted: arranque del proceso
+    running --> interrupted: arranque del proceso
+    succeeded --> [*]
+    failed --> [*]
+    canceled --> [*]
+    interrupted --> [*]
+```
 
 ## Decisiones tomadas
 
@@ -131,7 +224,9 @@ Técnicas (detalle y prioridades en el [backlog de continuidad](continuidad.md#m
 - Docker/VPS: imagen y Compose, perfil Linux con Qwen habilitado (también el modelo thinking), navegador y ffmpeg fijados para Linux, benchmarks de 08 en el VPS real antes de contratar.
 - TTS con clonación aún no implementado: el perfil local usa `say`; el sidecar HTTP de Linux está definido pero no implementado. Fuentes y logo de Ferimenty faltantes.
 - Atestación de voz: 4 párrafos en el texto legal vs 5 códigos en 05/09 y 5 conceptos en 06 VOZ-01; unificar.
-- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13).
+- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13). Los de este índice sí se renderizaron el 2026-11-23.
+- Fidelidad de escenas: F0 a F3 hechas y F4 a F7 parciales en `feat/fidelidad-escenas` ([estado](contratos/ESCENAS-FIDELIDAD.md#estado-de-implementación-2026-11-24-rama-featfidelidad-escenas-contrato-v10)); quedan plantillas, metáforas, `json_schema` por rol y segundo plano ([plan](contratos/ESCENAS-FIDELIDAD.md#7-plan-por-rebanadas)); depende del contrato v9 del editor por escena.
+- Modo LLM anfitrión: implementar la cola de tareas y probarla con un cliente simulado, luego con Claude Code, Codex y Claude Desktop ([plan](contratos/MCP-LLM-ANFITRION.md#11-plan-por-rebanadas)).
 
 Legales y proveedores:
 - Revisión de abogado ([J] en 09, 13 y `legal/`; los borradores tienen campos `[POR COMPLETAR]`): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act; contenido sexual con menores; DMCA.

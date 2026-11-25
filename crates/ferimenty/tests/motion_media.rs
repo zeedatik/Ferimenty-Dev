@@ -67,7 +67,7 @@ async fn seek_is_deterministic_and_the_scene_moves() {
     let frames = 45;
     let html = animate_html(
         &compiled.html,
-        &motion_for_spec(&spec, frames as f32 / 30.0),
+        &motion_for_spec(&spec, frames as f32 / 30.0, None),
     );
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let first = capture(&html, a.path().to_path_buf(), frames).await;

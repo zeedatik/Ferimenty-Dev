@@ -47,6 +47,9 @@ pub struct AppConfig {
     pub scene_max_attempts: u32,
     /// Llamadas al director de escena (etapa 1) antes de seguir la escena en modo `single`.
     pub scene_direction_attempts: u32,
+    /// Pasada de crítica del director (una llamada LLM extra por escena: más calidad, más tiempo).
+    /// Se activa con `FERIMENTY_SCENE_DIRECTION_REVIEW=1` mientras se mide su costo.
+    pub scene_direction_review: bool,
     /// Rondas extra (captura -> corrector -> captura) por errores que solo ve el capturador.
     pub scene_capture_rounds: u32,
     /// Reintentos con feedback ante salida inválida del LLM (guion, crítico, segmentador).
@@ -69,6 +72,8 @@ impl Default for AppConfig {
             motion_max_frames: 900,
             scene_max_attempts: 3,
             scene_direction_attempts: 2,
+            scene_direction_review: std::env::var("FERIMENTY_SCENE_DIRECTION_REVIEW")
+                .is_ok_and(|v| v == "1"),
             scene_capture_rounds: 2,
             llm_max_retries: 3,
             script_thinking_budget_tokens: Some(2048),
@@ -117,6 +122,15 @@ pub(crate) enum Plan {
     /// Vuelve a extraer la memoria enriquecida de una versión del guion (contrato v8).
     Memory {
         version: Option<u32>,
+    },
+    /// Rehace partes de UNA escena en orden fijo: narración (LLM), imagen y voz (contrato v9).
+    Redo {
+        beat: BeatId,
+        rewrite_narration: bool,
+        image: Option<RegenMode>,
+        voice: bool,
+        /// Motivo con el que se archiva la imagen anterior.
+        reason: &'static str,
     },
 }
 
@@ -335,7 +349,7 @@ impl Inner {
                 }
                 Ok(Stage::Script)
             }
-            Plan::Scene { beat, .. } | Plan::Voice { beat } => {
+            Plan::Scene { beat, .. } | Plan::Voice { beat } | Plan::Redo { beat, .. } => {
                 if !p.beats.iter().any(|b| &b.id == beat) {
                     return Err(FerimentyError::NotFound(format!("beat {beat}")));
                 }
@@ -345,10 +359,14 @@ impl Inner {
                         to: PipelineState::Segmentado,
                     });
                 }
-                Ok(if matches!(plan, Plan::Voice { .. }) {
-                    Stage::Voice
-                } else {
-                    Stage::Scenes
+                Ok(match plan {
+                    Plan::Voice { .. }
+                    | Plan::Redo {
+                        rewrite_narration: false,
+                        image: None,
+                        ..
+                    } => Stage::Voice,
+                    _ => Stage::Scenes,
                 })
             }
         }

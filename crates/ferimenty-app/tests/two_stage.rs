@@ -112,6 +112,10 @@ async fn happy_path_writes_a_direction_then_a_spec_with_one_heavy_load() {
             "título impuesto"
         );
         assert!(d.brief_hash.as_deref().is_some_and(|h| h.len() == 64));
+        // Contrato v10: el director deja la acción visual resuelta y el prompt de la imagen.
+        let va = d.visual_action.as_ref().expect("visual_action");
+        assert!(!va.verb.is_empty() && !va.must_show.is_empty() && !va.resolved.is_empty());
+        assert!(ferimenty_playbook::fidelity::image_prompt(d).is_some());
         assert!(matches!(
             scene.estado,
             SceneStatus::Capturada | SceneStatus::ConAdvertencias

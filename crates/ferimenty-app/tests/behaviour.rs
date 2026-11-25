@@ -1262,3 +1262,35 @@ fn memory_json(place: &str, marta_anchor: &str, tomas_anchor: &str) -> String {
     })
     .to_string()
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn voice_preview_is_synthesized_once_cached_and_rejects_unknown_voices() {
+    let tts = Arc::new(FakeTts::new());
+    let h = harness(Opts {
+        tts: Some(tts.clone()),
+        ..Opts::default()
+    });
+    let first = h.app.voice_preview("default").await.unwrap();
+    assert_eq!(&first[..4], b"RIFF");
+    assert_eq!(tts.calls(), 1);
+    // Segunda petición: sale de la caché en disco y no vuelve a sintetizar.
+    assert_eq!(h.app.voice_preview("default").await.unwrap(), first);
+    assert_eq!(tts.calls(), 1);
+    let cached = h
+        .artifacts
+        .root()
+        .join("_voces/preview")
+        .read_dir()
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(cached.len(), 1, "sin temporales: {cached:?}");
+    assert!(cached[0].ends_with(".wav") && !cached[0].contains("tmp"));
+    assert!(matches!(
+        h.app.voice_preview("no-existe").await,
+        Err(FerimentyError::NotFound(_))
+    ));
+    assert_eq!(tts.calls(), 1);
+    assert!(!h.app.voice_cloning_available());
+}

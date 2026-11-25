@@ -492,7 +492,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/salud`, `GET /api/sistema` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:true}}` | `tools` indica qué herramientas usa el perfil activo. La respuesta indica que el servidor está disponible. |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
-| `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}]}` | |
+| `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}], clonacion:{disponible,estado}}` | `clonacion.estado` es `proximamente` mientras ningún adaptador TTS soporte réplica de voz |
+| `GET /api/voces/{id}/preview` | `audio/wav` | muestra con una frase fija en español; se sintetiza una vez y se guarda en `_voces/preview/` del almacén; `404` si la voz no existe |
 | `GET /api/proyectos` | `[{id,nombre,estado,actualizado_en}]` | orden `actualizado_en` desc |
 | `POST /api/proyectos` | `CrearProyectoRequest` -> `{id, estado}` | campos del original + `estilo_preset` (def. `simple-eficaz`), `aspecto`, `voz`, `incluir_subtitulos` y `partes_video` **sí se envían**. `ajustes.modo_guion` es opcional (`fast\|thinking`, por defecto `fast`). |
 | `GET/PATCH/DELETE /api/proyectos/{id}` | `Project` completo / parche / `{ok:true}` | `PATCH` acepta `If-Match: <version>`; `409` si hay etapa |
@@ -513,6 +514,12 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/proyectos/{id}/nodos/reordenar` | `{orden:[ids]}` | permutación exacta, `400` si no |
 | `GET /api/proyectos/{id}/escenas`, `GET .../escenas/{nodo}` | resumen / `Beat` con `escena` | nuevo |
 | `GET /api/proyectos/{id}/escenas/{nodo}/brief` | `?shot=single|before|after` -> `SceneBriefView` (contexto determinista + dirección vigente) | solo lectura, contrato v7 |
+| `GET/PUT /api/proyectos/{id}/escenas/{nodo}/prompt` | `GET` -> `ScenePromptView` (brief, dirección, spec, prompts del director y del autor, avisos y revisiones); `PUT {direction}` -> `{lanzado:true, job_id, warnings, obsoletos, reensamblar, beat}` (202) | contrato v9: regenera SOLO la imagen con la dirección editada; la anterior queda en `historial` |
+| `POST /api/proyectos/{id}/escenas/{nodo}/prompt/validar` | `{direction}` -> `DirectionCheck {direction, warnings, author_prompt}` | no guarda; los hallazgos son avisos |
+| `POST /api/proyectos/{id}/escenas/{nodo}/rehacer` | `{narracion?:false, imagen?:true, voz?:true}` -> 202 `{lanzado, job_id, ...}` | rehace solo esa escena en orden narración, dirección e imagen, voz |
+| `PUT /api/proyectos/{id}/escenas/{nodo}/narracion` | `{texto, regenerar_voz?:true, regenerar_imagen?:false}` -> 200 (sin job) o 202 | invalida solo el audio; la imagen se conserva salvo que se pida |
+| `PUT /api/proyectos/{id}/escenas/{nodo}/voz` | `{voice_id:string\|null, regenerar?:true}` -> 200 o 202 | voz propia de la escena (catálogo de `/api/voces`); `null` vuelve a la del proyecto |
+| `POST /api/proyectos/{id}/escenas/{nodo}/imagen/revertir` | `{revision}` -> 200 `{lanzado:false, warnings, obsoletos, reensamblar, beat}` | restaura una versión anterior; la vigente se archiva |
 | `PUT /api/proyectos/{id}/escenas/{nodo}/spec` | `SceneSpec` (JSON) -> `SceneSubmitReport` | valida + autocorrige + captura si `?nivel=completo` |
 | `POST /api/proyectos/{id}/escenas/{nodo}/validar` | `{nivel:"esquema"|"completo"}` -> `ValidationReport` | |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-imagen` | `{modo?:"llm"|"plantilla"}` -> `{lanzado:true, job_id}` | nombre heredado |

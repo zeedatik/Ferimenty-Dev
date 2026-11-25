@@ -5,7 +5,7 @@ use crate::dto::*;
 use async_trait::async_trait;
 use ferimenty_domain::{
     Beat, BeatId, FerimentyError, Job, JobId, PipelineState, PipelineStatus, PngArtifact,
-    ProgressEvent, Project, ProjectId, ProjectSummary, ShotKind, Stage, StaleMark,
+    ProgressEvent, Project, ProjectId, ProjectSummary, SceneDirection, ShotKind, Stage, StaleMark,
     ValidationReport, VoiceInfo,
 };
 use futures_core::stream::BoxStream;
@@ -134,6 +134,55 @@ pub trait SceneEditService: Send + Sync {
         id: &ProjectId,
         beat: &BeatId,
     ) -> Result<JobId, FerimentyError>;
+    /// Qué generó la imagen (brief, dirección, spec y prompts renderizados) y sus revisiones (v9).
+    async fn scene_prompt(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+    ) -> Result<ScenePromptView, FerimentyError>;
+    /// Normaliza y valida un borrador de dirección sin guardarlo. Los hallazgos son avisos (v9).
+    async fn check_direction(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        direction: SceneDirection,
+    ) -> Result<DirectionCheck, FerimentyError>;
+    /// Regenera SOLO la imagen de la escena con la dirección editada (v9). Job.
+    async fn regenerate_image_with_direction(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        direction: SceneDirection,
+    ) -> Result<SceneEditOutcome, FerimentyError>;
+    /// Rehace la escena: narración (opcional), dirección e imagen, y voz (v9). Job.
+    async fn redo_scene(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        what: RedoScene,
+    ) -> Result<SceneEditOutcome, FerimentyError>;
+    /// Cambia el texto narrado; invalida solo el audio salvo que se pida la imagen (v9).
+    async fn edit_narration(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        edit: NarrationEdit,
+    ) -> Result<SceneEditOutcome, FerimentyError>;
+    /// Fija (o quita con `None`) la voz de una sola escena y, si se pide, regenera su audio (v9).
+    async fn set_scene_voice(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        voice_id: Option<String>,
+        regenerate: bool,
+    ) -> Result<SceneEditOutcome, FerimentyError>;
+    /// Restaura una revisión anterior de la imagen; la vigente queda archivada (v9). Síncrono.
+    async fn revert_scene_image(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        revision: u32,
+    ) -> Result<SceneEditOutcome, FerimentyError>;
     /// `texto_narracion`, `concepto`, ...
     async fn edit_beat(
         &self,
@@ -160,6 +209,11 @@ pub trait CatalogService: Send + Sync {
     async fn restrictions(&self) -> BTreeMap<String, String>;
     async fn templates(&self, preset: Option<&str>) -> Vec<TemplateInfo>;
     async fn voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError>;
+    /// WAV con una frase fija en español para escuchar la voz `id` (cacheado). `NotFound` si la
+    /// voz no está en `voices()`.
+    async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError>;
+    /// `true` solo si hay un motor de clonación y el flujo con consentimiento está implementado.
+    fn voice_cloning_available(&self) -> bool;
     async fn health(&self) -> HealthReport;
 }
 

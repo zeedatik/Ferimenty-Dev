@@ -13,6 +13,8 @@ pub const PLACEHOLDER_MP4: &[u8] = include_bytes!("../assets/placeholder.mp4");
 #[derive(Default)]
 pub struct FakeAssembler {
     durations: Mutex<HashMap<PathBuf, f32>>,
+    /// Claves de clip ya «renderizadas»: imita la caché `.clips` del ensamblador real.
+    clips: Mutex<std::collections::HashSet<String>>,
 }
 
 impl FakeAssembler {
@@ -35,7 +37,11 @@ impl VideoAssembler for FakeAssembler {
     ) -> Result<AssembleResult, FerimentyError> {
         let total = req.plan.clips.len().max(1) as u32;
         let mut duration = 0.0f32;
+        let mut reused = 0usize;
         for (i, c) in req.plan.clips.iter().enumerate() {
+            if !self.clips.lock().unwrap().insert(c.cache_key.clone()) {
+                reused += 1;
+            }
             if cancel.is_cancelled() {
                 return Err(FerimentyError::Cancelled);
             }
@@ -78,7 +84,9 @@ impl VideoAssembler for FakeAssembler {
             report: serde_json::json!({
                 "audio_present": true,
                 "words_in_subtitles_pct": 100.0,
-                "black_frames": 0
+                "black_frames": 0,
+                "clips_total": req.plan.clips.len(),
+                "clips_reused": reused,
             }),
         })
     }

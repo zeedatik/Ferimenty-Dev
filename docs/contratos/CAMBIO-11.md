@@ -1,6 +1,6 @@
 # Contrato v11. Motor de render animado
 
-Cambio aditivo (proceso de docs/14 §4.4). `CONTRACT_VERSION` pasa de 8 a 11. Los números 9 y 10 pertenecen al editor de escenas (`feat/editor-escenas`) y a la fidelidad de escenas (`feat/fidelidad-escenas`), que aún no están en `main`; esta rama toma 11 por acuerdo y la integración deberá resolver `CONTRACT_VERSION` y su prueba al fusionar. Evaluación y veredicto: [RENDER-ANIMADO-EVALUACION](RENDER-ANIMADO-EVALUACION.md).
+Cambio aditivo (proceso de docs/14 §4.4). `CONTRACT_VERSION` pasa de 10 (fidelidad de escenas, que ya incluye el editor v9) a 11. El número 12 queda reservado para la composición. Evaluación y veredicto: [RENDER-ANIMADO-EVALUACION](RENDER-ANIMADO-EVALUACION.md).
 
 ## Qué cambia
 
@@ -11,7 +11,7 @@ Cambio aditivo (proceso de docs/14 §4.4). `CONTRACT_VERSION` pasa de 8 a 11. Lo
 | render-plan | Módulo `motion`: `motion_for_spec(spec, duración)` deriva un `MotionPlan` (entrada, énfasis del héroe, cámara, foco), `animate_html` añade configuración y runtime al HTML estático y `motion_tag` produce la etiqueta de caché. `BeatInput.motion` y `MotionInput`. `clip_argv` acepta una secuencia `f%05d.jpg` (`ClipJob.frames_dir`). Sin dependencias nuevas. |
 | Adaptador Chromium | Implementa `MotionCapturer` con una sesión de navegador por escena: fija `t = i / fps` con `window.__setTime(t)` y captura cada fotograma como JPEG calidad 92. Tope de 900 fotogramas por clip y de `30 s + 0,5 s` por fotograma de tiempo; cancelación entre fotogramas. Informa `distinct_frames`. |
 | Adaptador FFmpeg | Codifica el clip desde la secuencia (sin `-tune stillimage`) y expone `clip_is_cached`. |
-| App | `AppDeps.motion`. Con `animated_html`, la etapa `assemble` (y las exportaciones) compila el HTML animado de cada escena desde su misma `SceneSpec`, captura solo los clips que no están en caché y borra los fotogramas al terminar. Si una captura falla, ese beat usa el clip estático con el aviso `motion_failed`; `motion_static` avisa de una escena que no cambia y `motion_too_long`, de un beat de más de `motion_max_frames` (900). Los beats con segundo plano usan el clip estático. |
+| App | `AppDeps.motion`. Convive con la caché de clips por resolución del editor v9: cada exportación sigue usando `work/exports/{ancho}x{alto}/.clips` (que se conserva) y los fotogramas viven en `work/motion/{job}` y se borran al terminar el trabajo. `motion_for_spec` recibe también la `visual_action` de la dirección (v10): una `form` de `cita` o `capitulo` entra con fundido y `numero`, con rebote. Con `animated_html`, la etapa `assemble` (y las exportaciones) compila el HTML animado de cada escena desde su misma `SceneSpec`, captura solo los clips que no están en caché y borra los fotogramas al terminar. Si una captura falla, ese beat usa el clip estático con el aviso `motion_failed`; `motion_static` avisa de una escena que no cambia y `motion_too_long`, de un beat de más de `motion_max_frames` (900). Los beats con segundo plano usan el clip estático. |
 | HTTP | `ajustes.render_engine` en el alta y el parche (el objeto `ajustes` viaja completo). Sin rutas nuevas. |
 | MCP | `create_project.render_engine`. Las 24 herramientas se mantienen. |
 | CLI | `ferimenty run --render-engine static-png\|animated-html`. |
@@ -28,8 +28,8 @@ Cambio aditivo (proceso de docs/14 §4.4). `CONTRACT_VERSION` pasa de 8 a 11. Lo
 
 ## Compatibilidad
 
-- Un proyecto v8 abre sin migrar datos y conserva `static_png`. Al guardarlo se escribe `render_engine`.
-- Un binario v8 lee un proyecto v11: `ProjectSettings` ignora el campo desconocido. No se verificó con un binario v8 real.
+- Un proyecto v8 a v10 abre sin migrar datos y conserva `static_png`. Al guardarlo se escribe `render_engine`.
+- Un binario v10 lee un proyecto v11: `ProjectSettings` ignora el campo desconocido. No se verificó con un binario v10 real.
 - Cambiar el motor de un proyecto con un PATCH aplica en el siguiente ensamblado; no invalida PNG ni audio (no entra en los hashes de entrada).
 - Exportaciones 9:16, 16:9, 1:1 y 4:5: los fotogramas se capturan en el lienzo maestro y FFmpeg los encuadra como a un PNG; la cámara viaja dentro de los fotogramas.
 

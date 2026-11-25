@@ -6,14 +6,16 @@ use axum::{
     Json,
     extract::{Path, Query, State, rejection::QueryRejection},
     http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
 };
 use ferimenty_domain::{
     Beat, BeatId, BeatType, Emotion, FerimentyError, Job, JobId, Phase, PipelineStatus, Project,
-    ProjectId, ProjectSummary, ShotKind, Stage, ValidationReport,
+    ProjectId, ProjectSummary, SceneDirection, ShotKind, Stage, ValidationReport,
 };
 use ferimenty_ports::{
-    BeatInput, BeatPatch, CreateProject, ExportVideos, HealthReport, ProjectPatch, RegenMode,
-    SceneBriefView, SceneSubmitReport, SceneSummary, ValidateLevel,
+    BeatInput, BeatPatch, CreateProject, DirectionCheck, ExportVideos, HealthReport, NarrationEdit,
+    ProjectPatch, RedoScene, RegenMode, SceneBriefView, SceneEditOutcome, ScenePromptView,
+    SceneSubmitReport, SceneSummary, ValidateLevel,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -35,7 +37,20 @@ pub async fn restrictions(State(s): State<HttpState>) -> Json<Value> {
 }
 
 pub async fn voices(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
-    Ok(Json(json!({"voces": s.catalog.voices().await?})))
+    let disponible = s.catalog.voice_cloning_available();
+    Ok(Json(json!({
+        "voces": s.catalog.voices().await?,
+        // La réplica de voz solo se ofrece con motor y consentimiento (docs/voz-clonacion-diseno.md).
+        "clonacion": {"disponible": disponible, "estado": if disponible { "disponible" } else { "proximamente" }},
+    })))
+}
+
+pub async fn voice_preview(
+    State(s): State<HttpState>,
+    Path(id): Path<String>,
+) -> Result<Response, Problem> {
+    let wav = s.catalog.voice_preview(&id).await?;
+    Ok(([(header::CONTENT_TYPE, "audio/wav")], wav).into_response())
 }
 
 pub async fn list_projects(
@@ -423,6 +438,128 @@ pub async fn regenerate_voice(
     Path((id, beat)): Path<(ProjectId, BeatId)>,
 ) -> Result<(StatusCode, Json<Value>), Problem> {
     Ok(launch(s.scenes.regenerate_voice(&id, &beat).await?))
+}
+
+// ---------------------------------------------------------------- contrato v9: edición por escena
+
+/// `GET .../escenas/{beat}/prompt`: brief, dirección, spec, prompts renderizados y revisiones.
+pub async fn scene_prompt(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+) -> Result<Json<ScenePromptView>, Problem> {
+    Ok(Json(s.scenes.scene_prompt(&id, &beat).await?))
+}
+
+#[derive(Deserialize)]
+pub struct DirectionBody {
+    direction: SceneDirection,
+}
+
+/// `POST .../prompt/validar`: normaliza y valida un borrador sin guardarlo (siempre avisos).
+pub async fn check_direction(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<DirectionBody>,
+) -> Result<Json<DirectionCheck>, Problem> {
+    Ok(Json(
+        s.scenes.check_direction(&id, &beat, body.direction).await?,
+    ))
+}
+
+/// Respuesta común: 202 si lanzó un trabajo, 200 si la edición fue síncrona.
+fn edit_response(outcome: SceneEditOutcome) -> (StatusCode, Json<Value>) {
+    let launched = outcome.job_id.is_some();
+    (
+        if launched {
+            StatusCode::ACCEPTED
+        } else {
+            StatusCode::OK
+        },
+        Json(json!({
+            "lanzado": launched,
+            "job_id": outcome.job_id,
+            "warnings": outcome.warnings,
+            "obsoletos": outcome.obsoletos,
+            "reensamblar": outcome.reensamblar,
+            "beat": outcome.beat,
+        })),
+    )
+}
+
+/// `PUT .../prompt`: regenera SOLO la imagen con la dirección editada.
+pub async fn regenerate_with_direction(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<DirectionBody>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(edit_response(
+        s.scenes
+            .regenerate_image_with_direction(&id, &beat, body.direction)
+            .await?,
+    ))
+}
+
+/// `POST .../rehacer`: rehace la escena completa (narración opcional, imagen y voz).
+pub async fn redo_scene(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<RedoScene>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(edit_response(s.scenes.redo_scene(&id, &beat, body).await?))
+}
+
+/// `PUT .../narracion`: cambia el texto narrado; invalida solo el audio.
+pub async fn edit_narration(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<NarrationEdit>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(edit_response(
+        s.scenes.edit_narration(&id, &beat, body).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct VoiceBody {
+    /// `null` devuelve la escena a la voz del proyecto.
+    voice_id: Option<String>,
+    #[serde(default = "yes")]
+    regenerar: bool,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+/// `PUT .../voz`: voz propia de la escena (del catálogo vigente) y, por defecto, regenera su audio.
+pub async fn set_scene_voice(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<VoiceBody>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(edit_response(
+        s.scenes
+            .set_scene_voice(&id, &beat, body.voice_id, body.regenerar)
+            .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct RevertBody {
+    revision: u32,
+}
+
+/// `POST .../imagen/revertir`: restaura una revisión anterior de la imagen (síncrono).
+pub async fn revert_image(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<RevertBody>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    Ok(edit_response(
+        s.scenes
+            .revert_scene_image(&id, &beat, body.revision)
+            .await?,
+    ))
 }
 
 pub async fn get_job(

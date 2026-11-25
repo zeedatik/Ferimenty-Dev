@@ -92,7 +92,12 @@
       </fieldset>
       <div class="field">
         <label for="f-voz">Voz</label>
-        <select id="f-voz" name="voz"></select>
+        <div class="voice-row">
+          <select id="f-voz" name="voz" aria-describedby="f-voz-ayuda"></select>
+          <span id="f-voz-play-slot"></span>
+        </div>
+        <p id="f-voz-ayuda" class="field__help">Pulsa «Escuchar» para oír una muestra corta de la voz elegida.</p>
+        <div id="f-voz-clonar"></div>
       </div>
 
       <fieldset class="field" aria-describedby="tonos-ayuda">

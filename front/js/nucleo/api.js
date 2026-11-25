@@ -50,6 +50,8 @@ export const presetsEstilo = () => req("GET", "/api/presets-estilo");
 export const tonosGuion = () => req("GET", "/api/tonos-guion");
 export const restriccionesGuion = () => req("GET", "/api/restricciones-guion");
 export const voces = () => req("GET", "/api/voces");
+/** URL del WAV de muestra de una voz (se reproduce con <audio>; el servidor lo guarda en disco). */
+export const vozPreviewUrl = (id) => `/api/voces/${enc(id)}/preview`;
 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");
@@ -116,6 +118,23 @@ export const guardarSpec = (id, nodo, spec, completo = false) =>
   });
 export const validarEscena = (id, nodo, nivel) =>
   req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/validar`, { body: { nivel } });
+
+// ---- edición por escena (contrato v9) ----
+/** Qué generó la imagen: brief, dirección, spec, prompts renderizados y revisiones anteriores. */
+export const obtenerPrompt = (id, nodo) => req("GET", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/prompt`);
+/** Normaliza y valida un borrador de dirección sin guardarlo (los hallazgos son avisos). */
+export const validarPrompt = (id, nodo, direction) => req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/prompt/validar`, { body: { direction } });
+/** Regenera SOLO la imagen con la dirección editada (202 con job_id). */
+export const regenerarConPrompt = (id, nodo, direction) => req("PUT", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/prompt`, { body: { direction } });
+/** Rehace la escena: {narracion?, imagen?, voz?} (202 con job_id). */
+export const rehacerEscena = (id, nodo, que) => req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/rehacer`, { body: que });
+/** Cambia el texto narrado: {texto, regenerar_voz?, regenerar_imagen?}. */
+export const editarNarracion = (id, nodo, cuerpo) => req("PUT", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/narracion`, { body: cuerpo });
+/** Voz propia de la escena (null = la del proyecto) y, por defecto, regenera su audio. */
+export const cambiarVozEscena = (id, nodo, voiceId, regenerar = true) =>
+  req("PUT", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/voz`, { body: { voice_id: voiceId, regenerar } });
+/** Restaura una revisión anterior de la imagen (síncrono). */
+export const revertirImagen = (id, nodo, revision) => req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/imagen/revertir`, { body: { revision } });
 
 // ---- trabajos ----
 export const obtenerTrabajo = (jobId) => req("GET", `/api/trabajos/${enc(jobId)}`);

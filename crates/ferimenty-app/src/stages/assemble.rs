@@ -200,7 +200,14 @@ async fn prepare_motion(
             continue;
         }
         let compiled = compile_to_html_at(&scene.spec, &tokens, catalog, size);
-        let plan = rp::motion_for_spec(&scene.spec, frames[i] as f32 / fps as f32);
+        let plan = rp::motion_for_spec(
+            &scene.spec,
+            frames[i] as f32 / fps as f32,
+            scene
+                .direction
+                .as_ref()
+                .and_then(|d| d.visual_action.as_ref()),
+        );
         let html = rp::animate_html(&compiled.html, &plan);
         let tag = rp::motion_tag(&html, compiled.expected_size, fps);
         let dir = inner.path(&ctx.pid, &format!("{base}/{i}")).await?;
@@ -463,22 +470,20 @@ pub(crate) async fn export(
     let subtitles = request
         .incluir_subtitulos
         .unwrap_or(p.ajustes.incluir_subtitulos);
-    let work_rel = format!("work/exports/{}", ctx.job_id);
-    let work = ctx
-        .inner
-        .path(&ctx.pid, &format!("{work_rel}/staging"))
-        .await?;
-    let motion_base = format!("{work_rel}/motion");
-    let result = match prepare_motion(ctx, p, &mut inputs, &motion_base).await {
-        Ok(pending) => {
-            let r = render_exports(ctx, p, request, &inputs, &work_rel, subtitles, &pending).await;
-            cleanup_motion(&pending).await;
-            r
-        }
-        Err(e) => Err(e),
+    // Los fotogramas del motor animado son temporales por trabajo; los clips ya codificados viven
+    // en la caché `.clips` de cada resolución (su clave incluye la etiqueta de movimiento).
+    let motion_base = format!("work/motion/{}", ctx.job_id);
+    let pending = match prepare_motion(ctx, p, &mut inputs, &motion_base).await {
+        Ok(pending) => pending,
+        Err(e) => return Err(e),
     };
-    if let Some(directory) = work.parent() {
-        let _ = tokio::fs::remove_dir_all(directory).await;
+    let mut staged = Vec::new();
+    let result = render_exports(ctx, p, request, &inputs, subtitles, &mut staged, &pending).await;
+    cleanup_motion(&pending).await;
+    // El MP4 de trabajo sobra una vez publicado el enlace; los clips de `.clips` se conservan para
+    // que la próxima exportación del mismo formato reutilice las escenas que no cambiaron.
+    for path in staged {
+        let _ = tokio::fs::remove_file(path).await;
     }
     result
 }
@@ -488,8 +493,8 @@ async fn render_exports(
     p: &Project,
     request: ExportVideos,
     inputs: &[rp::BeatInput],
-    work: &str,
     subtitles: bool,
+    staged: &mut Vec<PathBuf>,
     pending: &[PendingMotion],
 ) -> Result<Outcome, FerimentyError> {
     let count = request.formatos.len() as u32;
@@ -498,6 +503,8 @@ async fn render_exports(
     for (index, format) in request.formatos.into_iter().enumerate() {
         let (width, height) = format.size();
         let name = format!("export_{width}x{height}_{}.mp4", ctx.job_id);
+        // Una carpeta por resolución: su caché de clips sobrevive entre exportaciones.
+        let work = format!("work/exports/{width}x{height}");
         let output = Output {
             format,
             parts: 1,
@@ -515,6 +522,7 @@ async fn render_exports(
             }
         }
         let result = render(ctx, beats, &output, (index as u32, count), pending).await?;
+        staged.extend(result.parts.iter().cloned());
         let [source] = result.parts.as_slice() else {
             return Err(FerimentyError::Internal(
                 "La exportación debe producir exactamente un MP4".into(),
@@ -526,6 +534,8 @@ async fn render_exports(
             "nombre": name,
             "aspecto": format.aspecto,
             "resolucion": { "ancho": width, "alto": height },
+            "clips_total": result.report["clips_total"],
+            "clips_reused": result.report["clips_reused"],
         }));
     }
     if ctx.cancelled() {

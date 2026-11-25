@@ -9,3 +9,38 @@
 <symbol id="sh" viewBox="0 0 200 200">
 <ellipse cx="100" cy="100" rx="92" ry="22" fill="var(--ink)" opacity=".28"/>
 </symbol>
+<symbol id="a-guard" viewBox="0 0 200 200">
+<path d="M32 134 L14 104" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M32 134 L14 104" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M168 134 L186 104" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M168 134 L186 104" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<circle cx="13" cy="99" r="13" fill="var(--skin)" stroke="var(--ink)" stroke-width="3.5"/>
+<circle cx="187" cy="99" r="13" fill="var(--skin)" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="a-march" viewBox="0 0 200 200">
+<path d="M30 118 L14 82" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M30 118 L14 82" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M170 118 L186 152" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M170 118 L186 152" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<circle cx="13" cy="78" r="13" fill="var(--skin)" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="a-run" viewBox="0 0 200 200">
+<path d="M30 112 L8 78" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M30 112 L8 78" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M170 120 L194 150" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M170 120 L194 150" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+</symbol>
+<symbol id="a-point" viewBox="0 0 200 200">
+<path d="M30 118 L18 152" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M30 118 L18 152" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M170 112 L194 72" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M170 112 L194 72" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<circle cx="195" cy="68" r="13" fill="var(--skin)" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="a-cover" viewBox="0 0 200 200">
+<path d="M34 122 L18 94" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M34 122 L18 94" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M166 122 L182 94" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M166 122 L182 94" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<circle cx="18" cy="90" r="13" fill="var(--skin)" stroke="var(--ink)" stroke-width="3.5"/>
+<circle cx="182" cy="90" r="13" fill="var(--skin)" stroke="var(--ink)" stroke-width="3.5"/>
+</symbol>
+<symbol id="a-write" viewBox="0 0 200 200">
+<path d="M30 118 L18 152" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M30 118 L18 152" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M170 118 L132 152" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M170 118 L132 152" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M122 164 L136 148" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/>
+</symbol>
+<symbol id="a-enter" viewBox="0 0 200 200">
+<path d="M30 114 L14 70" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M30 114 L14 70" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+<path d="M170 114 L186 70" fill="none" stroke="var(--ink)" stroke-width="24" stroke-linecap="round"/><path d="M170 114 L186 70" fill="none" stroke="var(--skin)" stroke-width="15" stroke-linecap="round"/>
+</symbol>

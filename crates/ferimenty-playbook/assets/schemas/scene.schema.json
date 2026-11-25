@@ -25,7 +25,8 @@
       "required": ["token", "vignette"],
       "properties": {
         "token": {"type": "string", "minLength": 1},
-        "vignette": {"type": "integer", "minimum": 0, "maximum": 3}
+        "vignette": {"type": "integer", "minimum": 0, "maximum": 3},
+        "scene": {"type": ["string", "null"]}
       }
     },
     "title": {
@@ -104,7 +105,8 @@
         "pose": {"type": "string", "minLength": 1},
         "expression": {"type": "string", "minLength": 1},
         "slot": {"type": "string", "minLength": 1},
-        "scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 2}
+        "scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 2},
+        "outfit": {"type": ["string", "null"]}
       }
     },
     "prop": {
