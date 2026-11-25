@@ -463,6 +463,30 @@ fn do_fallback(inner: &Inner, w: &mut Work, b: &Beat, style: &StyleConfig) {
     let mut spec = fallback_spec(b, style);
     spec.scene_id = w.shot_id(b);
     w.report = validate_spec(&json!(spec), style);
+    // Aun la plantilla segura usa el motor de composición (plano, cuerpo entero, suelo).
+    if let Ok(tokens) = StyleTokens::load(&style.preset, style.acento.as_deref()) {
+        let (cw, ch) = style.size();
+        let mut composed = spec.clone();
+        ferimenty_scene::composition::compose(
+            &mut composed,
+            &tokens,
+            &ferimenty_scene::composition::ComposeContext {
+                shot_hint: None,
+                previous: None,
+                emotion: Some(b.emocion),
+                narration: &b.texto_narracion,
+                form: None,
+                data_point: None,
+            },
+            cw as f32,
+            ch as f32,
+        );
+        let r = validate_spec(&json!(composed), style);
+        if r.ok {
+            spec = composed;
+            w.report = r;
+        }
+    }
     w.spec = Some(spec);
     w.direction = None;
     w.origin = SceneOrigin::Plantilla;

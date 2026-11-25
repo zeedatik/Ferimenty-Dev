@@ -46,7 +46,13 @@ fn every_shot_fills_the_hero_and_scales_differ() {
     let mut areas = Vec::new();
     for shot in [ShotScale::General, ShotScale::Medio, ShotScale::PrimerPlano] {
         let mut s = spec(&base());
-        composition::compose(&mut s, &st, &ctx("Las defensas se preparan.", Some(shot)), 1080.0, 1920.0);
+        composition::compose(
+            &mut s,
+            &st,
+            &ctx("Las defensas se preparan.", Some(shot)),
+            1080.0,
+            1920.0,
+        );
         let c = s.composition.as_ref().expect("composición");
         assert!(c.shot as u8 <= 2);
         let m = composition::analyze(&s, &st, cat, 1080.0, 1920.0);
@@ -57,14 +63,23 @@ fn every_shot_fills_the_hero_and_scales_differ() {
         assert!(validate_spec(&v, &StyleConfig::default()).ok, "{shot:?}");
         assert_eq!(spec_hash(&s), spec_hash(&s.clone()));
     }
-    assert!(areas[0] + 0.05 < areas[1] && areas[1] + 0.03 < areas[2], "{areas:?}");
+    assert!(
+        areas[0] + 0.05 < areas[1] && areas[1] + 0.03 < areas[2],
+        "{areas:?}"
+    );
 }
 
 #[test]
 fn bodies_expressions_and_motion_are_set() {
     let st = st();
     let mut s = spec(&base());
-    let notes = composition::compose(&mut s, &st, &ctx("Se preparan para combatir.", None), 1080.0, 1920.0);
+    let notes = composition::compose(
+        &mut s,
+        &st,
+        &ctx("Se preparan para combatir.", None),
+        1080.0,
+        1920.0,
+    );
     assert_eq!(s.cast[0].body.as_deref(), Some("guardia"));
     assert_eq!(s.cast[0].expression, "determined");
     assert!(s.composition.is_some() && s.motion.is_some());
@@ -88,7 +103,10 @@ fn three_characters_use_the_trio_template_and_all_are_placed() {
     assert!(r.ok, "{:?}", r.errors);
     let html = compile_to_html(&s, &st, AssetCatalog::embedded()).html;
     for id in ["enemigo", "doctor", "sabio"] {
-        assert!(html.contains(&format!("class=\"k-{id}\"")), "{id} no se dibuja");
+        assert!(
+            html.contains(&format!("class=\"k-{id}\"")),
+            "{id} no se dibuja"
+        );
     }
     let hero = composition::analyze(&s, &st, AssetCatalog::embedded(), 1080.0, 1920.0);
     assert!(hero.hero_h_pct >= HERO_MIN);
@@ -102,7 +120,11 @@ fn legacy_small_hero_warns_and_composition_fixes_it() {
     v["cast"][0]["slot"] = json!("grid-1");
     v["cast"][0]["pose"] = json!("front");
     let r = validate_spec(&v, &StyleConfig::default());
-    assert!(r.warnings.iter().any(|w| w.code == "hero_too_small"), "{:?}", r.warnings);
+    assert!(
+        r.warnings.iter().any(|w| w.code == "hero_too_small"),
+        "{:?}",
+        r.warnings
+    );
     let mut s = spec(&v);
     s.template = Template::SoloReaction;
     s.cast[0].slot = "center".into();
@@ -115,7 +137,13 @@ fn legacy_small_hero_warns_and_composition_fixes_it() {
 fn variety_warning_when_the_shot_repeats() {
     let st = st();
     let mut a = spec(&base());
-    composition::compose(&mut a, &st, &ctx("", Some(ShotScale::Medio)), 1080.0, 1920.0);
+    composition::compose(
+        &mut a,
+        &st,
+        &ctx("", Some(ShotScale::Medio)),
+        1080.0,
+        1920.0,
+    );
     let mut b = a.clone();
     b.scene_id = "s02".into();
     let (_, w) = composition::check(&b, Some(&a), &st, AssetCatalog::embedded(), 1080.0, 1920.0);
@@ -124,16 +152,24 @@ fn variety_warning_when_the_shot_repeats() {
     let mut x = ctx("", None);
     x.previous = Some(&a);
     composition::compose(&mut c, &st, &x, 1080.0, 1920.0);
-    assert_ne!(c.composition.as_ref().unwrap().shot, a.composition.as_ref().unwrap().shot);
+    assert_ne!(
+        c.composition.as_ref().unwrap().shot,
+        a.composition.as_ref().unwrap().shot
+    );
 }
 
 #[test]
 fn n_of_m_and_steps_are_parsed() {
     assert_eq!(parse_n_of_m("9 de cada 10 doctores"), Some((9, 10)));
     assert_eq!(parse_n_of_m("3 de cada 100"), None);
-    let p = parse_steps("Primero detectas la señal, después avisas al equipo y por último cierras la puerta.");
+    let p = parse_steps(
+        "Primero detectas la señal, después avisas al equipo y por último cierras la puerta.",
+    );
     let labels: Vec<_> = p.iter().map(|p| p.label.as_str()).collect();
-    assert_eq!(labels, ["DETECTAS LA SEÑAL", "AVISAS AL EQUIPO", "CIERRAS LA PUERTA"]);
+    assert_eq!(
+        labels,
+        ["DETECTAS LA SEÑAL", "AVISAS AL EQUIPO", "CIERRAS LA PUERTA"]
+    );
     assert_eq!(p[2].icon.as_deref(), Some("puerta"));
 }
 
@@ -173,7 +209,10 @@ fn information_templates_validate_and_compile() {
 #[test]
 fn expression_follows_emotion_and_narration() {
     assert_eq!(expression_for(None, "Sienten miedo"), Some("scared"));
-    assert_eq!(expression_for(None, "se preparan para combatir"), Some("determined"));
+    assert_eq!(
+        expression_for(None, "se preparan para combatir"),
+        Some("determined")
+    );
     assert_eq!(expression_for(None, "¿será verdad?"), Some("doubt"));
     assert_eq!(expression_for(Some(Emotion::Humor), "un día"), Some("joy"));
     assert_eq!(expression_for(Some(Emotion::Calm), "un día"), None);
