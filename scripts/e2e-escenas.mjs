@@ -22,7 +22,7 @@ async function call(path, { method = "GET", body, status } = {}) {
 const json = async (path, opts) => (await call(path, opts)).json();
 
 async function done(job) {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < Number(process.env.E2E_ESCENAS_POLLS ?? 200); i++) {
     const j = await json(`/api/trabajos/${job}`);
     if (j.status === "succeeded") return j;
     assert.ok(["queued", "running"].includes(j.status), JSON.stringify(j));

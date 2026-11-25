@@ -11,6 +11,12 @@ En **Nuevo proyecto**, selecciona **Una imagen para varios formatos** para gener
 
 El lienzo específico admite dimensiones pares de 256 a 3840 píxeles por lado, con la proporción del preset seleccionado. Un proyecto anterior conserva su aspecto y tamaño.
 
+## Motor de render: imagen estática o animado
+
+En **Nuevo proyecto** elige **Motor de render del video**. **Imagen estática** es el predeterminado: cada escena es una imagen y FFmpeg aplica zoom y desplazamiento suaves. **Animado** captura cada escena fotograma a fotograma con una línea de tiempo determinista (entrada de los elementos, énfasis del personaje principal y la cámara), derivada de la misma escena, y FFmpeg codifica la secuencia. En la Mac de 8 GB tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y necesita el mismo Chromium y FFmpeg. Las escenas con segundo plano y las de más de 30 s usan la imagen estática. Los proyectos anteriores siguen en estático. Detalle: [contrato v11](contratos/CAMBIO-11.md) y [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md).
+
+- HTTP: `ajustes.render_engine` (`static_png` | `animated_html`). MCP: `create_project.render_engine`. CLI: `ferimenty run --render-engine animated-html`.
+
 ## Subtítulos y variantes
 
 **Quemar subtítulos en el video** viene marcado al crear un proyecto. Se puede cambiar en los ajustes para el siguiente ensamblado maestro. Las palabras alineadas al audio de cada escena son la fuente de los subtítulos. Cada video se genera con una tipografía y posición calculadas para su tamaño.

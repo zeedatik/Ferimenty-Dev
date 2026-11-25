@@ -75,6 +75,10 @@ pub struct ProjectSettings {
     /// carecen del campo y conservan `single`.
     #[serde(default = "legacy_scene_authoring")]
     pub scene_authoring: SceneAuthoring,
+    /// Motor de render del video (contrato v11). Los proyectos anteriores carecen del campo y
+    /// conservan `static_png`.
+    #[serde(default)]
+    pub render_engine: RenderEngine,
     /// Slugs del catálogo.
     pub tonos_guion: Vec<String>,
     pub restricciones_guion_catalogo: Vec<String>,
@@ -108,6 +112,7 @@ impl Default for ProjectSettings {
             modo_guion: ScriptMode::Fast,
             esfuerzo: Some(ScriptEffort::DEFAULT_FOR_NEW),
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
+            render_engine: RenderEngine::DEFAULT_FOR_NEW,
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
             restricciones_guion: String::new(),
@@ -177,6 +182,27 @@ impl ProjectSettings {
         let ignored = self.modo_guion != effort.legacy_mode();
         self.modo_guion = effort.legacy_mode();
         ignored
+    }
+}
+
+/// Motor de render del clip de cada escena (contrato v11). `static_png`: un PNG por escena que FFmpeg
+/// anima con zoom y desplazamiento. `animated_html`: la misma escena se captura como secuencia de
+/// fotogramas con una línea de tiempo determinista (entrada, énfasis del héroe y cámara).
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderEngine {
+    #[default]
+    StaticPng,
+    AnimatedHtml,
+}
+
+impl RenderEngine {
+    pub const DEFAULT_FOR_NEW: Self = Self::StaticPng;
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::StaticPng => "static_png",
+            Self::AnimatedHtml => "animated_html",
+        }
     }
 }
 

@@ -23,6 +23,8 @@ pub struct ClipJob<'a> {
     pub fx: &'a ClipFx,
     pub out: &'a Path,
     pub second: Option<SecondClipJob<'a>>,
+    /// Motor animado: directorio con `f%05d.jpg`; sustituye al PNG y a `second`.
+    pub frames_dir: Option<&'a Path>,
 }
 
 pub struct SecondClipJob<'a> {
@@ -115,10 +117,25 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
     let mut a: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-nostdin"]
         .map(s)
         .to_vec();
-    a.extend(["-loop", "1", "-framerate"].map(s));
-    a.push(job.fps.to_string());
-    a.extend([s("-i"), p(job.png)]);
-    if let Some(shot) = &job.second
+    if let Some(dir) = job.frames_dir {
+        a.extend(["-framerate"].map(s));
+        a.push(job.fps.to_string());
+        a.extend([
+            s("-start_number"),
+            s("1"),
+            s("-i"),
+            p(&dir.join("f%05d.jpg")),
+        ]);
+        a.extend([s("-i"), p(job.wav)]);
+        a.extend([s("-vf"), clip_vf(job.canvas, job.fps, job.frames, job.fx)]);
+    } else {
+        a.extend(["-loop", "1", "-framerate"].map(s));
+        a.push(job.fps.to_string());
+        a.extend([s("-i"), p(job.png)]);
+    }
+    if job.frames_dir.is_some() {
+        // ya construido arriba
+    } else if let Some(shot) = &job.second
         && shot.cut_frame > 0
         && shot.cut_frame < job.frames
     {
@@ -152,26 +169,14 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
     }
     a.extend(["-af", "aresample=48000,apad"].map(s));
     a.extend([s("-t"), format!("{dur:.6}"), s("-r"), job.fps.to_string()]);
+    a.extend(["-c:v", "libx264"].map(s));
+    if job.frames_dir.is_none() {
+        a.extend([s("-tune"), s("stillimage")]);
+    }
     a.extend(
         [
-            "-c:v",
-            "libx264",
-            "-tune",
-            "stillimage",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "16",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-ar",
-            "48000",
-            "-ac",
-            "1",
+            "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a",
+            "192k", "-ar", "48000", "-ac", "1",
         ]
         .map(s),
     );
@@ -311,11 +316,32 @@ mod tests {
             fx,
             out,
             second: None,
+            frames_dir: None,
         }
     }
 
     fn line(a: &[String]) -> String {
         a.join(" ")
+    }
+
+    #[test]
+    fn clip_from_frames_reads_the_sequence_and_drops_still_tuning() {
+        let (png, wav, out) = (
+            PathBuf::from("/p/a.png"),
+            PathBuf::from("/p/a.wav"),
+            PathBuf::from("/p/out.mp4"),
+        );
+        let fx = ClipFx {
+            transition: TransitionKind::Fade,
+            ..ClipFx::default()
+        };
+        let mut j = job(&png, &wav, &out, &fx);
+        let dir = PathBuf::from("/p/frames");
+        j.frames_dir = Some(&dir);
+        let l = line(&clip_argv(&j));
+        assert!(l.contains("-framerate 30 -start_number 1 -i /p/frames/f%05d.jpg -i /p/a.wav"));
+        assert!(!l.contains("-loop") && !l.contains("stillimage") && !l.contains("zoompan"));
+        assert!(l.contains("fade=t=in") && l.contains("-t 3.000000"));
     }
 
     #[test]

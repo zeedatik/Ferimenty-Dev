@@ -16,6 +16,7 @@
 //! proceso. Al terminar se cierra el grupo Unix o se intenta cerrar el árbol en Windows.
 
 mod cdp;
+mod motion;
 mod pixels;
 mod sha;
 
@@ -207,6 +208,81 @@ impl ChromiumCapturer {
         }
     }
 
+    /// Lanza el navegador (un solo proceso a la vez), escribe la página, ejecuta `f(puerto, url)` con
+    /// un tope de tiempo y cancelación, y cierra el árbol de procesos.
+    pub(crate) async fn with_browser<T>(
+        &self,
+        html: &str,
+        assets_dir: &Path,
+        (w, h): (u32, u32),
+        timeout: Duration,
+        cancel: &CancelToken,
+        f: impl AsyncFnOnce(u16, String) -> Result<T, FerimentyError>,
+    ) -> Result<T, FerimentyError> {
+        let bin = resolve_binary(self.cfg.binary.as_deref())?;
+        let _permit = gate()
+            .acquire()
+            .await
+            .map_err(|e| external(e.to_string(), false))?;
+        if cancel.is_cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        let work = tempfile::Builder::new()
+            .prefix("ferimenty-capture-")
+            .tempdir()
+            .map_err(io)?;
+        let page = work.path().join("scene.html");
+        std::fs::write(&page, inject(html, assets_dir)?).map_err(io)?;
+        let url = file_url(&page, false)?;
+        let profile = work.path().join("profile");
+
+        let mut command = Command::new(&bin);
+        command
+            .args(self.args(&profile, w, h))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        #[cfg(unix)]
+        command.process_group(0);
+        let mut child = command
+            .spawn()
+            .map_err(|e| FerimentyError::ToolMissing(format!("{}: {e}", bin.display())))?;
+        let pid = child.id();
+        let watch = async {
+            let started = tokio::time::Instant::now();
+            loop {
+                tokio::time::sleep(Duration::from_millis(40)).await;
+                if cancel.is_cancelled() {
+                    return FerimentyError::Cancelled;
+                }
+                if started.elapsed() > timeout {
+                    return external(format!("tiempo agotado ({} s)", timeout.as_secs()), true);
+                }
+            }
+        };
+        let work_fut = async {
+            let port = wait_port(&profile).await?;
+            f(port, url.to_string()).await
+        };
+        let outcome = tokio::select! {
+            r = work_fut => r,
+            e = watch => Err(e),
+        };
+        // En Unix el grupo puede seguir vivo cuando el proceso raíz ya terminó.
+        // Windows no debe invocar taskkill con el PID de un proceso ya retirado.
+        #[cfg(windows)]
+        let pid = if matches!(child.try_wait(), Ok(None)) {
+            pid
+        } else {
+            None
+        };
+        kill_browser_tree(pid).await;
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        outcome
+    }
+
     fn args(&self, profile: &Path, w: u32, h: u32) -> Vec<String> {
         let mut a: Vec<String> = [
             "--headless=new",
@@ -287,12 +363,12 @@ async fn wait_port(profile: &Path) -> Result<u16, FerimentyError> {
     }
 }
 
-/// Sesión CDP completa: navegar, esperar `ready`, métricas y PNG.
-async fn session(
+/// Conecta con la página del navegador y la deja cargada con el viewport pedido.
+async fn open_page(
     port: u16,
     url: &str,
-    req: &CaptureRequest,
-) -> Result<(Vec<u8>, Option<Value>), FerimentyError> {
+    (width, height, scale): (u32, u32, u32),
+) -> Result<cdp::Ws, FerimentyError> {
     let cdp = |e: String| external(format!("CDP: {e}"), true);
     let mut targets: Value = Value::Null;
     for _ in 0..100 {
@@ -319,8 +395,8 @@ async fn session(
     ws.call("Page.enable", json!({})).await.map_err(cdp)?;
     ws.call(
         "Emulation.setDeviceMetricsOverride",
-        json!({"width": req.width, "height": req.height,
-               "deviceScaleFactor": req.scale, "mobile": false}),
+        json!({"width": width, "height": height,
+               "deviceScaleFactor": scale, "mobile": false}),
     )
     .await
     .map_err(cdp)?;
@@ -328,6 +404,17 @@ async fn session(
         .await
         .map_err(cdp)?;
     ws.wait_event("Page.loadEventFired").await.map_err(cdp)?;
+    Ok(ws)
+}
+
+/// Sesión CDP completa: navegar, esperar `ready`, métricas y PNG.
+async fn session(
+    port: u16,
+    url: &str,
+    req: &CaptureRequest,
+) -> Result<(Vec<u8>, Option<Value>), FerimentyError> {
+    let cdp = |e: String| external(format!("CDP: {e}"), true);
+    let mut ws = open_page(port, url, (req.width, req.height, req.scale)).await?;
     let probe = "(async()=>{await document.fonts.ready;const s=window.__scene;\
                  if(!s)return null;await s.ready;return JSON.stringify(s.metrics());})()";
     let r = ws
@@ -446,70 +533,17 @@ impl SceneCapturer for ChromiumCapturer {
                 req.width, req.height, req.scale
             )));
         }
-        let bin = resolve_binary(self.cfg.binary.as_deref())?;
-        let _permit = gate()
-            .acquire()
-            .await
-            .map_err(|e| external(e.to_string(), false))?;
-        if cancel.is_cancelled() {
-            return Err(FerimentyError::Cancelled);
-        }
-        let work = tempfile::Builder::new()
-            .prefix("ferimenty-capture-")
-            .tempdir()
-            .map_err(io)?;
-        let page = work.path().join("scene.html");
-        std::fs::write(&page, inject(&req.html, &req.assets_dir)?).map_err(io)?;
-        let url = file_url(&page, false)?;
         let (w, h, s) = (req.width, req.height, req.scale);
-        let profile = work.path().join("profile");
-
-        let mut command = Command::new(&bin);
-        command
-            .args(self.args(&profile, w, h))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .kill_on_drop(true);
-        #[cfg(unix)]
-        command.process_group(0);
-        let mut child = command
-            .spawn()
-            .map_err(|e| FerimentyError::ToolMissing(format!("{}: {e}", bin.display())))?;
-        let pid = child.id();
-        let timeout = self.cfg.timeout;
-        let watch = async {
-            let started = tokio::time::Instant::now();
-            loop {
-                tokio::time::sleep(Duration::from_millis(40)).await;
-                if cancel.is_cancelled() {
-                    return FerimentyError::Cancelled;
-                }
-                if started.elapsed() > timeout {
-                    return external(format!("tiempo agotado ({} s)", timeout.as_secs()), true);
-                }
-            }
-        };
-        let work_fut = async {
-            let port = wait_port(&profile).await?;
-            session(port, url.as_str(), &req).await
-        };
-        let outcome = tokio::select! {
-            r = work_fut => r,
-            e = watch => Err(e),
-        };
-        // En Unix el grupo puede seguir vivo cuando el proceso raíz ya terminó.
-        // Windows no debe invocar taskkill con el PID de un proceso ya retirado.
-        #[cfg(windows)]
-        let pid = if matches!(child.try_wait(), Ok(None)) {
-            pid
-        } else {
-            None
-        };
-        kill_browser_tree(pid).await;
-        let _ = child.kill().await;
-        let _ = child.wait().await;
-        let (bytes, metrics) = outcome?;
+        let (bytes, metrics) = self
+            .with_browser(
+                &req.html,
+                &req.assets_dir,
+                (req.width, req.height),
+                self.cfg.timeout,
+                cancel,
+                async |port, url| session(port, &url, &req).await,
+            )
+            .await?;
         let (pw, ph) = png_size(&bytes).ok_or_else(|| external("PNG ilegible", true))?;
         if (pw, ph) != (w * s, h * s) {
             return Err(external(

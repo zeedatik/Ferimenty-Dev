@@ -157,6 +157,7 @@ mod tests {
             focus: fx.focus_field(),
             cache_key: "k".into(),
             second: None,
+            frames_dir: None,
         };
         assert_eq!(clip.camera_move, "push-in");
         assert_eq!(clip.transition, "fade");

@@ -642,6 +642,9 @@ where
         if let Some(mode) = arg::<Option<SceneAuthoring>>(args, "scene_authoring")? {
             settings.scene_authoring = mode;
         }
+        if let Some(engine) = arg::<Option<RenderEngine>>(args, "render_engine")? {
+            settings.render_engine = engine;
+        }
         if let Some(target) = arg(args, "target_beats")? {
             settings.nodos_objetivo = target;
         }

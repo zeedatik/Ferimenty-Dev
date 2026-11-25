@@ -82,6 +82,10 @@ pub struct PlanClip {
     /// Corte opcional a un segundo PNG dentro del mismo WAV.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second: Option<PlanShot>,
+    /// Directorio con los fotogramas `f%05d.jpg` del motor animado (contrato v11). Si existe, el
+    /// clip se codifica desde la secuencia y la cámara ya viene dentro de los fotogramas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frames_dir: Option<PathBuf>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

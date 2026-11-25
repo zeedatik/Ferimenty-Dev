@@ -6,7 +6,7 @@ pub mod logic;
 pub mod model;
 
 /// Versión del contrato congelado en N0. Se sube solo por el proceso de docs/14 §4.4.
-pub const CONTRACT_VERSION: u32 = 10;
+pub const CONTRACT_VERSION: u32 = 11;
 
 pub use error::FerimentyError;
 pub use events::{EventKind, NewEvent, ProgressEvent};
