@@ -494,6 +494,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"}], clonacion:{disponible,estado}}` | `clonacion.estado` es `proximamente` mientras ningún adaptador TTS soporte réplica de voz |
 | `GET /api/voces/{id}/preview` | `audio/wav` | muestra con una frase fija en español; se sintetiza una vez y se guarda en `_voces/preview/` del almacén; `404` si la voz no existe |
+| `GET /api/biblioteca` | `{simbolos:[{id,label,score}]}` | búsqueda de símbolos de la biblioteca (contrato v13) por palabras clave en español, `?q=` y `?limite=` (1 a 12); léxica y determinista |
+| `GET /api/biblioteca/{id}/svg` | `image/svg+xml` | vista previa del símbolo `ic-<nombre>` ya saneado y estilizado, con colores fijos; `404` si no existe |
 | `GET /api/proyectos` | `[{id,nombre,estado,actualizado_en}]` | orden `actualizado_en` desc |
 | `POST /api/proyectos` | `CrearProyectoRequest` -> `{id, estado}` | campos del original + `estilo_preset` (def. `simple-eficaz`), `aspecto`, `voz`, `incluir_subtitulos` y `partes_video` **sí se envían**. `ajustes.modo_guion` es opcional (`fast\|thinking`, por defecto `fast`). |
 | `GET/PATCH/DELETE /api/proyectos/{id}` | `Project` completo / parche / `{ok:true}` | `PATCH` acepta `If-Match: <version>`; `409` si hay etapa |

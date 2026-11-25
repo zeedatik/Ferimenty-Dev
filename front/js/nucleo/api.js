@@ -52,6 +52,9 @@ export const restriccionesGuion = () => req("GET", "/api/restricciones-guion");
 export const voces = () => req("GET", "/api/voces");
 /** URL del WAV de muestra de una voz (se reproduce con <audio>; el servidor lo guarda en disco). */
 export const vozPreviewUrl = (id) => `/api/voces/${enc(id)}/preview`;
+// Biblioteca de símbolos (contrato v13): búsqueda por palabras clave en español y vista previa.
+export const bibliotecaBuscar = (q, limite = 6) => req("GET", "/api/biblioteca", { query: `?q=${enc(q)}&limite=${limite}` });
+export const bibliotecaSvgUrl = (id) => `/api/biblioteca/${enc(id)}/svg`;
 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");

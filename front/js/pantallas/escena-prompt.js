@@ -20,15 +20,61 @@ function borrador(vista) {
   return { action: "", focal_point: "", composition: "", title: titulo, cast: [], props: [] };
 }
 
-/** «Lo que se dibujará»: cada elemento obligatorio y el del catálogo al que Rust lo resolvió. */
-function pintarResuelto(cont, va) {
+const ES_SIMBOLO = /^ic-[a-z0-9-]+$/;
+const etiquetaDe = (texto) => texto.replace(/\s*@ic-[a-z0-9-]+\s*$/, "").trim();
+const COMO = { lexico: "palabras clave", embedding: "significado" };
+
+/** Fija el símbolo `id` para el elemento `etiqueta` dentro de la línea del prompt de la imagen. */
+export function fijarSimbolo(linea, etiqueta, id) {
+  const esc = etiqueta.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(${esc})(\\s*@ic-[a-z0-9-]+)?(?=\\s*[,.]|\\s*$)`);
+  return re.test(linea) ? linea.replace(re, `$1 @${id}`) : linea;
+}
+
+/** Panel para elegir otro símbolo de la biblioteca: busca por palabra y devuelve el id elegido. */
+function panelSimbolos(e, alElegir) {
+  const q = h("input", { type: "text", maxlength: 60, "aria-label": `Buscar un símbolo para «${etiquetaDe(e.text)}»` });
+  q.value = etiquetaDe(e.text);
+  const lista = h("ul", { role: "list", class: "simbolos" });
+  const buscar = async () => {
+    let r;
+    try { r = await api.bibliotecaBuscar(q.value.trim() || etiquetaDe(e.text), 8); } catch (x) { return reemplazar(lista, h("li", null, mensajeError(x))); }
+    const s = r.simbolos || [];
+    reemplazar(lista, s.length ? s.map((x) => h("li", null,
+      h("button", { type: "button", class: "simbolo", onclick: () => alElegir(e, x.id), "aria-label": `Usar ${x.label}` },
+        h("img", { src: api.bibliotecaSvgUrl(x.id), alt: "", width: 40, height: 40, class: "simbolo__img" }), h("span", null, x.label))))
+      : [h("li", { class: "text-soft" }, "Sin coincidencias: prueba con otra palabra.")]);
+  };
+  q.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); buscar(); } });
+  const alt = (e.alternatives || []).filter((id) => ES_SIMBOLO.test(id));
+  if (alt.length) reemplazar(lista, alt.map((id) => h("li", null,
+    h("button", { type: "button", class: "simbolo", onclick: () => alElegir(e, id), "aria-label": `Usar ${id.slice(3).replace(/-/g, " ")}` },
+      h("img", { src: api.bibliotecaSvgUrl(id), alt: "", width: 40, height: 40, class: "simbolo__img" }), h("span", null, id.slice(3).replace(/-/g, " "))))));
+  return h("div", { class: "simbolos__panel" }, h("div", { class: "field" }, h("label", null, "Buscar otro símbolo"), q),
+    boton("Buscar", { clase: "button--quiet", onclick: buscar }), lista);
+}
+
+/** «Lo que se dibujará»: cada elemento obligatorio y el símbolo al que Rust lo resolvió (catálogo propio o biblioteca). */
+function pintarResuelto(cont, va, { bloqueado, alElegir } = {}) {
   const r = va?.resolved || [];
   if (!r.length) return reemplazar(cont);
+  const fila = (e) => {
+    const lib = ES_SIMBOLO.test(e.id || "");
+    const abierto = h("div", { class: "simbolos__abierto" });
+    const cambiar = !bloqueado && alElegir
+      ? boton(lib ? "Cambiar el símbolo" : "Elegir un símbolo", { clase: "button--quiet", onclick: () => reemplazar(abierto, abierto.firstChild ? null : panelSimbolos(e, alElegir)) })
+      : null;
+    if (!e.kind) {
+      return h("li", { class: "issue issue--warn" }, icono("aviso"), h("div", null,
+        h("p", null, `${etiquetaDe(e.text)}: no hay símbolo que supere el umbral (se mostrará sin ese elemento).`), cambiar, abierto));
+    }
+    const origen = e.via === "user" ? "elegido por ti" : lib ? `biblioteca, por ${COMO[e.how] || "palabras clave"}${e.score != null ? " " + e.score + " %" : ""}` : KIND[e.kind] || e.kind;
+    return h("li", { class: "issue" }, lib ? h("img", { src: api.bibliotecaSvgUrl(e.id), alt: "", width: 40, height: 40, class: "simbolo__img" }) : icono("hecha"),
+      h("div", null, h("p", null, `${etiquetaDe(e.text)} → `, h("span", { class: "mono" }, e.id), ` (${origen})`), cambiar, abierto));
+  };
   reemplazar(cont, h("div", { class: "resuelto" },
     h("h4", { class: "subhead" }, "Lo que se dibujará"),
-    h("ul", { role: "list", class: "issues" }, r.map((e) => e.kind
-      ? h("li", { class: "issue" }, icono("hecha"), h("span", null, `${e.text} → ${KIND[e.kind] || e.kind} `, h("span", { class: "mono" }, e.id)))
-      : h("li", { class: "issue issue--warn" }, icono("aviso"), h("span", null, `${e.text}: no se puede dibujar todavía (se mostrará sin ese elemento).`))))));
+    h("ul", { role: "list", class: "issues" }, r.map(fila))));
 }
 
 function pintarAvisos(cont, avisos) {
@@ -68,7 +114,12 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
     };
     f.imagen.value = vista.image_prompt || "";
     const resuelto = h("div", { class: "prompt__resuelto", "aria-live": "polite" });
-    pintarResuelto(resuelto, d.visual_action);
+    const elegir = (e, id) => {
+      f.imagen.value = fijarSimbolo(f.imagen.value, etiquetaDe(e.text), id);
+      document.getElementById("btn-pr-validar")?.click();
+    };
+    const opcionesResuelto = { bloqueado, alElegir: elegir };
+    pintarResuelto(resuelto, d.visual_action, opcionesResuelto);
     f.title.value = d.title || ""; f.action.value = d.action; f.focal.value = d.focal_point; f.comp.value = d.composition;
     f.emphasis.value = d.emphasis || ""; f.mood.value = d.mood || ""; f.data.value = d.data_point || "";
     f.props.value = (d.props || []).join(", "); f.note.value = d.user_note || "";
@@ -116,7 +167,7 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
     const bValidar = boton("Validar el prompt", { id: "btn-pr-validar", clase: "button--quiet", disabled: bloqueado, onclick: () => ocupar(bValidar, "Validando...", async () => {
       const r = await api.validarPrompt(id, beat.id, leer());
       if (r.image_prompt) f.imagen.value = r.image_prompt;
-      if (r.direction?.visual_action) { d.visual_action = r.direction.visual_action; pintarResuelto(resuelto, d.visual_action); }
+      if (r.direction?.visual_action) { d.visual_action = r.direction.visual_action; pintarResuelto(resuelto, d.visual_action, opcionesResuelto); }
       pintarAvisos(avisos, r.warnings);
       previo.textContent = r.author_prompt;
       anunciar(r.warnings.length ? `${r.warnings.length} avisos, puedes regenerar igual` : "Prompt sin avisos");

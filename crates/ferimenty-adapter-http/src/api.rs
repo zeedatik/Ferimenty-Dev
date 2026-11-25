@@ -45,6 +45,35 @@ pub async fn voices(State(s): State<HttpState>) -> Result<Json<Value>, Problem> 
     })))
 }
 
+#[derive(serde::Deserialize)]
+pub struct LibraryQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    limite: Option<usize>,
+}
+
+/// `GET /api/biblioteca?q=...&limite=6`: símbolos de la biblioteca que encajan con una palabra.
+pub async fn library_search(
+    State(s): State<HttpState>,
+    axum::extract::Query(q): axum::extract::Query<LibraryQuery>,
+) -> Json<Value> {
+    let found = s
+        .catalog
+        .library_search(&q.q, q.limite.unwrap_or(6))
+        .await;
+    Json(json!({"simbolos": found}))
+}
+
+/// `GET /api/biblioteca/{id}/svg`: vista previa del símbolo (ya saneado y con colores fijos).
+pub async fn library_symbol(
+    State(s): State<HttpState>,
+    Path(id): Path<String>,
+) -> Result<Response, Problem> {
+    let svg = s.catalog.library_symbol_svg(&id).await?;
+    Ok(([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response())
+}
+
 pub async fn voice_preview(
     State(s): State<HttpState>,
     Path(id): Path<String>,

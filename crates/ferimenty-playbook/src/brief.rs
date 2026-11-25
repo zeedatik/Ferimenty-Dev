@@ -1283,11 +1283,20 @@ pub fn prune_props_not_in_direction(
     brief: &SceneBrief,
     direction: &SceneDirection,
 ) {
-    let wanted: BTreeSet<String> = direction
+    let mut wanted: BTreeSet<String> = direction
         .props
         .iter()
         .filter_map(|p| resolve_prop(brief, p))
         .collect();
+    // contrato v13: los símbolos de la biblioteca que resolvió la acción visual también son de la dirección
+    if let Some(va) = &direction.visual_action {
+        wanted.extend(
+            va.resolved
+                .iter()
+                .filter(|r| r.kind.as_deref() == Some("prop"))
+                .filter_map(|r| r.id.clone()),
+        );
+    }
     if let Some(props) = spec["props"].as_array_mut() {
         props.retain(|p| p["id"].as_str().is_some_and(|id| wanted.contains(id)));
     }

@@ -170,7 +170,7 @@ fn a_user_edited_prompt_replaces_the_fields_marks_the_user_and_resolves() {
 #[test]
 fn what_the_catalog_cannot_draw_is_a_gap_not_a_silent_loss() {
     let brief = n01_brief();
-    for text in ["una oficina", "bola de nieve", "la membrana"] {
+    for text in ["capitalismo salvaje", "paradoja cuántica", "la membrana"] {
         let r = resolve_element(text, &brief);
         assert!(r.kind.is_none(), "{text} no se puede dibujar todavía");
     }
@@ -438,4 +438,105 @@ fn a_place_named_by_the_narration_becomes_the_backdrop_even_without_a_director_p
     let notes = impose_visual_action(&mut spec, &brief, &d);
     assert_eq!(spec["bg"]["scene"], json!("pasillo"));
     assert!(notes.iter().any(|n| n.path == "/bg/scene"));
+}
+
+#[test]
+fn the_library_resolves_what_the_own_catalog_lacks_and_the_catalog_wins_first() {
+    let brief = n01_brief();
+    let r = resolve_element("balón", &brief);
+    assert_eq!(
+        (r.kind.as_deref(), r.id.as_deref(), r.via.as_deref()),
+        (Some("prop"), Some("ic-ball-football"), Some("library"))
+    );
+    assert_eq!(r.how.as_deref(), Some("lexico"));
+    assert!(r.score.unwrap() >= 70);
+    // el catálogo propio va primero
+    for (text, id) in [("libro", "libro"), ("reloj", "reloj"), ("escudo", "escudo")] {
+        let r = resolve_element(text, &brief);
+        assert_eq!(r.id.as_deref(), Some(id), "{text}");
+        assert_eq!(r.via.as_deref(), Some("catalog"), "{text}");
+    }
+    // el usuario fija el símbolo
+    let r = resolve_element("balón @ic-ball-basketball", &brief);
+    assert_eq!(r.id.as_deref(), Some("ic-ball-basketball"));
+    assert_eq!(r.via.as_deref(), Some("user"));
+    // un símbolo fijado que no existe no se obedece
+    let r = resolve_element("balón @ic-no-existe", &brief);
+    assert_eq!(r.id.as_deref(), Some("ic-ball-football"));
+    // sin coincidencia es un hueco registrado, no un icono cualquiera
+    let r = resolve_element("capitalismo salvaje", &brief);
+    assert!(r.kind.is_none() && r.id.is_none());
+    // lo resuelto es determinista
+    assert_eq!(resolve_element("mochila", &brief), resolve_element("mochila", &brief));
+}
+
+#[test]
+fn a_pinned_symbol_survives_the_image_prompt_round_trip() {
+    let brief = n01_brief();
+    let mut va = parse_action_prompt(
+        "Sujeto: delantero: patear. Mostrar: balón @ic-ball-basketball, estadio.",
+    );
+    assert_eq!(va.must_show[0], "balón @ic-ball-basketball");
+    finish_action(&mut va, &brief);
+    assert_eq!(va.resolved[0].id.as_deref(), Some("ic-ball-basketball"));
+    assert_eq!(va.resolved[0].via.as_deref(), Some("user"));
+    assert_eq!(va.resolved[1].id.as_deref(), Some("ic-building-stadium"));
+    assert!(action_prompt(&va).contains("balón @ic-ball-basketball"));
+    // el símbolo fijado no cuenta en el límite de 24 caracteres de la etiqueta
+    let mut long = parse_action_prompt("Mostrar: un balón de fútbol americano muy largo @ic-ball-american-football.");
+    clamp_action(&mut long);
+    assert!(long.must_show[0].ends_with("@ic-ball-american-football"), "{:?}", long.must_show);
+}
+
+#[test]
+fn nouns_of_the_narration_are_expected_and_missing_ones_are_composed_by_rust() {
+    let p = project(
+        "El capitán miraba el mapa mientras el balón rodaba por el estadio.",
+        &["cuerpo"],
+    );
+    let brief = brief_of(&p);
+    let nouns = narration_nouns(&brief);
+    let elements: Vec<&str> = nouns.iter().map(|(_, e)| e.as_str()).collect();
+    assert!(elements.contains(&"prop:ic-map") && elements.contains(&"prop:ic-ball-football"));
+    assert!(nouns.len() <= MAX_NOUN_EXPECTATIONS);
+
+    let reply = json!({
+        "visual_action": {"subject":"capitán","verb":"mirar el mapa","must_show":["mapa","balón"],"shot":"medio"},
+        "title":"EL MAPA", "cast":[{"who":"cuerpo","intent":"mira","size":"large"}], "props":[], "data_point":null
+    });
+    let d = parse_direction(&reply, &brief).unwrap();
+    assert_eq!(d.visual_action.as_ref().unwrap().resolved[0].id.as_deref(), Some("ic-map"));
+    let mut spec = spec_json("front", None);
+    let missing = missing_drawables(&brief, Some(&d), &spec_of(&spec));
+    assert!(missing.iter().any(|m| m.element == "prop:ic-map" && m.origin == "accion"));
+    assert!(missing.iter().any(|m| m.element == "prop:ic-ball-football"));
+    let hint = coverage_hint(&missing);
+    assert!(hint.starts_with("falta: ") && hint.contains("(prop ic-map)"), "{hint}");
+
+    let notes = impose_missing_props(&mut spec, &missing);
+    assert!(notes.iter().all(|n| n.code == "coverage_imposed"), "{notes:?}");
+    let ids: Vec<&str> = spec["props"].as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap()).collect();
+    assert!(ids.contains(&"ic-map") && ids.contains(&"ic-ball-football"), "{ids:?}");
+    let slots: std::collections::BTreeSet<&str> = spec["props"].as_array().unwrap().iter().map(|p| p["slot"].as_str().unwrap()).collect();
+    assert_eq!(slots.len(), spec["props"].as_array().unwrap().len(), "slots distintos");
+    // ya cubierto: no falta nada
+    assert!(missing_drawables(&brief, Some(&d), &spec_of(&spec)).is_empty());
+}
+
+#[test]
+fn what_does_not_fit_is_reported_not_silently_lost() {
+    let p = project("El capitán miraba el mapa y el balón.", &["cuerpo"]);
+    let brief = brief_of(&p);
+    let mut spec = spec_json("front", None);
+    spec["props"] = json!([
+        {"id":"libro","slot":"above-left"},
+        {"id":"reloj","slot":"above-right"},
+        {"id":"campana","slot":"below-left"}
+    ]);
+    let missing = vec![MissingDrawable { label: "mapa".into(), element: "prop:ic-map".into(), origin: "narracion" }];
+    let notes = impose_missing_props(&mut spec, &missing);
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].code, "coverage_dropped");
+    assert_eq!(spec["props"].as_array().unwrap().len(), 3);
+    let _ = brief;
 }

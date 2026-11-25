@@ -45,7 +45,10 @@ fn every_shot_fills_the_hero_and_scales_differ() {
     let (st, cat) = (st(), AssetCatalog::embedded());
     let mut areas = Vec::new();
     for shot in [ShotScale::General, ShotScale::Medio, ShotScale::PrimerPlano] {
-        let mut s = spec(&base());
+        // con fondo ambiental: un personaje solo sin él no recibe plano general (contrato v13)
+        let mut b = base();
+        b["bg"]["scene"] = json!("ciudad");
+        let mut s = spec(&b);
         composition::compose(
             &mut s,
             &st,
@@ -223,4 +226,53 @@ fn spec_without_composition_still_compiles_without_body() {
     let st = st();
     let html = compile_to_html(&spec(&base()), &st, AssetCatalog::embedded()).html;
     assert!(!html.contains("bd-parado") && !html.contains("bd-guardia"));
+}
+
+#[test]
+fn a_lone_character_gets_no_general_shot_without_a_backdrop_and_never_repeats_the_shot() {
+    let st = st();
+    let mut a = spec(&base());
+    composition::compose(&mut a, &st, &ctx("", Some(ShotScale::General)), 1080.0, 1920.0);
+    assert_eq!(a.composition.as_ref().unwrap().shot, ShotScale::Medio);
+    // la dirección pide el mismo plano que la escena anterior: el código lo cambia
+    let mut b = spec(&base());
+    let mut x = ctx("", Some(ShotScale::Medio));
+    x.previous = Some(&a);
+    composition::compose(&mut b, &st, &x, 1080.0, 1920.0);
+    assert_ne!(b.composition.as_ref().unwrap().shot, ShotScale::Medio);
+    assert!(validate_spec(&serde_json::to_value(&b).unwrap(), &StyleConfig::default()).ok);
+}
+
+#[test]
+fn library_symbols_validate_compile_and_stay_inside_the_csp() {
+    let mut v = base();
+    v["props"] = json!([{"id": "ic-ball-football", "slot": "above-left"}, {"id": "ic-no-existe", "slot": "above-right"}]);
+    let bad = validate_spec(&v, &StyleConfig::default());
+    assert!(!bad.ok && bad.errors.iter().any(|e| e.code == "unknown_asset" && e.path == "/props/1/id"));
+    v["props"] = json!([{"id": "ic-ball-football", "slot": "above-left"}, {"id": "ic-microscope", "slot": "above-right"}]);
+    assert!(validate_spec(&v, &StyleConfig::default()).ok);
+    let s = spec(&v);
+    let html = compile_to_html(&s, &st(), AssetCatalog::embedded()).html;
+    assert!(html.contains("p-ic-ball-football") && html.contains("p-ic-microscope"));
+    assert_eq!(html.matches("<script").count(), 1, "solo el script constante del compilador");
+    assert!(!html.contains("javascript:") && !html.contains("onload"));
+    assert_eq!(spec_hash(&s), spec_hash(&s.clone()));
+}
+
+#[test]
+fn the_sequence_checker_flags_repeated_shots_streaks_and_stuck_expressions() {
+    let st = st();
+    let mk = |id: &str| {
+        let mut s = spec(&base());
+        s.scene_id = id.into();
+        composition::compose(&mut s, &st, &ctx("", Some(ShotScale::Medio)), 1080.0, 1920.0);
+        s
+    };
+    let (a, b, c) = (mk("s01"), mk("s02"), mk("s03"));
+    let found = ferimenty_scene::continuity::check_sequence(&[&a, &b, &c], &[]);
+    let codes: Vec<&str> = found.iter().map(|f| f.code.as_str()).collect();
+    assert!(codes.contains(&"shot_repeats") && codes.contains(&"template_streak") && codes.contains(&"expression_stuck"), "{codes:?}");
+    assert!(ferimenty_scene::continuity::check_sequence(&[&a], &[]).is_empty());
+    let unknown = ferimenty_scene::continuity::check_sequence(&[&a], &["cuerpo".into()]);
+    assert_eq!(unknown[0].code, "character_unknown");
 }

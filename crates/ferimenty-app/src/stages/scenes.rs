@@ -25,8 +25,11 @@ use ferimenty_playbook::brief::{
     render_director_input, resolve_slot_collisions,
 };
 use ferimenty_playbook::fidelity::{
-    action_prompt, catalog_gap, check_visual, finish_action, impose_camera, impose_visual_action,
+    QueryVectors, action_prompt, catalog_gap, check_visual, coverage_hint, finish_action,
+    finish_action_with, impose_camera, impose_missing_props, impose_visual_action,
+    missing_drawables, query_key,
 };
+use ferimenty_playbook::icons::Library;
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
     COMPILER_VERSION, StyleTokens, autofix, compile_to_html_at, fallback_spec, spec_hash,
@@ -84,6 +87,8 @@ struct Work {
     fixed_direction: bool,
     /// Acción visual escrita por el usuario (`source: user`): una regeneración no la reescribe.
     user_action: Option<VisualAction>,
+    /// Ya se hizo el único reintento por cobertura (contrato v13).
+    coverage_retried: bool,
 }
 
 impl Work {
@@ -109,6 +114,7 @@ impl Work {
             snapshot: None,
             fixed_direction: false,
             user_action: None,
+            coverage_retried: false,
         }
     }
 
@@ -821,6 +827,47 @@ async fn review_direction(
     Ok(parse_direction_reply(&resp.content, resp.truncated, brief).unwrap_or(direction))
 }
 
+/// Vectores de consulta para los `must_show` que el catálogo propio y la búsqueda léxica no resolvieron
+/// (contrato v13). Una sola llamada corta por escena y solo si hay algo sin resolver; si Ollama no
+/// responde o no tiene el modelo, queda vacío y se usa el respaldo léxico determinista.
+async fn embed_unresolved(ctx: &Ctx, va: &VisualAction) -> QueryVectors {
+    let mut out = QueryVectors::new();
+    if std::env::var("FERIMENTY_SYMBOL_EMBEDDINGS").as_deref() != Ok("1") {
+        return out;
+    }
+    let Some((_, prefix, _)) = Library::embedded().embedding_info() else {
+        return out;
+    };
+    let texts: Vec<String> = va
+        .resolved
+        .iter()
+        .filter(|r| r.kind.is_none())
+        .map(|r| query_key(&r.text))
+        .filter(|t| !t.is_empty())
+        .collect();
+    if texts.is_empty() {
+        return out;
+    }
+    let inputs: Vec<String> = texts.iter().map(|t| format!("{prefix}{t}")).collect();
+    if let Ok(vectors) = ctx.inner.d.llm.embed(&inputs, &ctx.cancel).await
+        && vectors.len() == texts.len()
+    {
+        out.extend(texts.into_iter().zip(vectors));
+    }
+    out
+}
+
+/// Resuelve de nuevo con embedding lo que la búsqueda léxica dejó sin símbolo.
+async fn refine_resolution(ctx: &Ctx, brief: &SceneBrief, direction: &mut SceneDirection) {
+    let Some(va) = direction.visual_action.as_mut() else {
+        return;
+    };
+    let vecs = embed_unresolved(ctx, va).await;
+    if !vecs.is_empty() {
+        finish_action_with(va, brief, &vecs);
+    }
+}
+
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
 async fn direct(
     ctx: &Ctx,
@@ -865,6 +912,7 @@ async fn direct(
                     direction.action = action_prompt(&va).chars().take(160).collect();
                     direction.visual_action = Some(va);
                 }
+                refine_resolution(ctx, &brief, &mut direction).await;
                 return Ok(Some(direction));
             }
             Err(issues) => {
@@ -1028,6 +1076,34 @@ fn compose_final(
     (spec, report, notes)
 }
 
+/// Compone de forma determinista lo dibujable que sigue faltando (tras el reintento puntual o al agotar
+/// intentos) y deja una nota por cada cambio. Si la spec compuesta no valida se conserva la anterior.
+fn impose_coverage(
+    spec: SceneSpec,
+    report: ValidationReport,
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+    style: &StyleConfig,
+    notes: &mut Vec<ValidationIssue>,
+) -> (SceneSpec, ValidationReport) {
+    let missing = missing_drawables(brief, Some(direction), &spec);
+    if missing.is_empty() {
+        return (spec, report);
+    }
+    let mut v = json!(spec);
+    let added = impose_missing_props(&mut v, &missing);
+    match check_spec(&v, style) {
+        Ok((spec2, report2)) => {
+            notes.extend(added);
+            (spec2, report2)
+        }
+        Err(_) => {
+            notes.extend(added.into_iter().filter(|n| n.code == "coverage_dropped"));
+            (spec, report)
+        }
+    }
+}
+
 fn accept_spec(
     w: &mut Work,
     spec: SceneSpec,
@@ -1110,8 +1186,9 @@ async fn author_two_stage(
             return Err(FerimentyError::Cancelled);
         }
         if w.attempts >= inner.cfg.scene_max_attempts {
-            if let Some((spec, report, notes)) = best.take() {
+            if let Some((spec, report, mut notes)) = best.take() {
                 let previous = previous_spec(p, w);
+                let (spec, report) = impose_coverage(spec, report, &base, &direction, style, &mut notes);
                 let (spec, report, extra) = compose_final(
                     spec,
                     report,
@@ -1230,9 +1307,31 @@ async fn author_two_stage(
                 let template = AssetCatalog::embedded().template(spec.template);
                 let mut found = check_spec_against_direction(&brief, &direction, &spec);
                 let visual = check_visual(&brief, &direction, &spec, previous.as_ref());
-                found.extend(visual.errors);
-                let notes: Vec<ValidationIssue> =
+                // La cobertura (contrato v13) la gobierna `missing_drawables`: un reintento puntual y,
+                // si sigue faltando, composición determinista; ya no es un error que repita la spec.
+                found.extend(visual.errors.into_iter().filter(|e| e.code != "low_coverage"));
+                let mut notes: Vec<ValidationIssue> =
                     imposed.into_iter().chain(visual.warnings).collect();
+                let (spec, report) = if found.is_empty() {
+                    let missing = missing_drawables(&brief, Some(&direction), &spec);
+                    if !missing.is_empty()
+                        && !w.coverage_retried
+                        && w.attempts < inner.cfg.scene_max_attempts
+                    {
+                        w.coverage_retried = true;
+                        found.push(issue(
+                            "coverage_missing",
+                            "/props",
+                            coverage_hint(&missing),
+                            Some("añade esos props en slots libres y copia el resto idéntico"),
+                        ));
+                        (spec, report)
+                    } else {
+                        impose_coverage(spec, report, &brief, &direction, style, &mut notes)
+                    }
+                } else {
+                    (spec, report)
+                };
                 if !allow_legacy && spec.cast.len() < template.cast_min {
                     found.insert(
                         0,
@@ -1263,7 +1362,10 @@ async fn author_two_stage(
                     best = Some((
                         spec.clone(),
                         report,
-                        notes.into_iter().chain(found.clone()).collect(),
+                        notes
+                            .into_iter()
+                            .chain(found.iter().filter(|i| i.code != "coverage_missing").cloned())
+                            .collect(),
                     ));
                 }
                 w.issues = found;
@@ -1479,6 +1581,28 @@ pub(crate) async fn run(
         .filter(|w| w.origin == SceneOrigin::Llm && !w.fallback && w.attempts <= 1)
         .count();
     let fallbacks = works.iter().filter(|w| w.fallback).count();
+    // Variedad y continuidad entre escenas consecutivas (contrato v13): solo avisa; la variedad de plano
+    // ya la impone `compose` escena a escena.
+    {
+        let mut ordered: Vec<&Work> = works.iter().filter(|w| w.spec.is_some()).collect();
+        ordered.sort_by_key(|w| (w.idx, w.after));
+        let specs: Vec<&SceneSpec> = ordered.iter().filter_map(|w| w.spec.as_ref()).collect();
+        let found = ferimenty_scene::continuity::check_sequence(&specs, &[]);
+        if !found.is_empty() {
+            let resumen = found
+                .iter()
+                .take(4)
+                .map(|f| format!("{} ({})", f.code, f.path))
+                .collect::<Vec<_>>()
+                .join("; ");
+            ctx.warn(
+                Stage::Scenes,
+                "sequence_variety",
+                &format!("{} aviso(s) de variedad entre escenas: {resumen}", found.len()),
+            )
+            .await;
+        }
+    }
     if !single || (p.estado == PipelineState::AudioListo && crate::edit_svc::scenes_ready(p)) {
         ctx.change_state(p, PipelineState::ImagenesListas).await?;
         inner.save(p).await?;
