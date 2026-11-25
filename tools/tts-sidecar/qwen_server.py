@@ -45,6 +45,7 @@ class State:
     model = None
     lock = threading.Lock()  # una síntesis a la vez: el modelo no es reentrante
     last_activity = time.time()
+    busy = 0  # peticiones en curso: mientras haya alguna no se considera inactivo
     args = None
     builtin = {}
     model_label = ""
@@ -100,10 +101,31 @@ def all_voices():
     return voices
 
 
+def use_icl():
+    """ICL (referencia + transcripción) clona algo mejor pero pesa ~2 GB más y tarda el doble:
+    solo con RAM de sobra. Sin él, el modelo usa el embedding de locutor de la muestra."""
+    mode = State.args.icl
+    if mode != "auto":
+        return mode == "on"
+    try:
+        ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError, AttributeError):
+        return False
+    return ram >= 15 * 1024**3
+
+
 def ensure_model():
     if State.model is None:
+        import mlx.core as mx
         from mlx_audio.tts.utils import load_model
 
+        # MLX guarda en caché los búferes liberados: en una Mac de 8 GB eso dispara la memoria.
+        mx.set_cache_limit(int(State.args.cache_mb) * 1024 * 1024)
+        # El decodificador de audio domina el pico de memoria: decodificar en trozos de 40
+        # fotogramas (3,2 s) con 25 de contexto lo baja ~1,5 GB sin cambiar el resultado.
+        from mlx_audio.tts.models.qwen3_tts import speech_tokenizer as st
+
+        st.Qwen3TTSSpeechTokenizerDecoder.chunked_decode.__defaults__ = (40, 25)
         t = time.time()
         State.model = load_model(State.args.model_dir)
         log(f"modelo cargado en {time.time() - t:.1f} s")
@@ -135,6 +157,7 @@ def trim_silence(np, a, thresh=0.004, keep=int(0.04 * SAMPLE_RATE)):
 
 
 def synthesize(text, language, voice):
+    import mlx.core as mx
     import numpy as np
 
     model = ensure_model()
@@ -145,7 +168,7 @@ def synthesize(text, language, voice):
         for res in model.generate(
             text=seg,
             ref_audio=voice["wav"],
-            ref_text=voice.get("ref_text"),
+            ref_text=voice.get("ref_text") if use_icl() else None,
             lang_code=lang,
             max_tokens=700,
         ):
@@ -153,6 +176,7 @@ def synthesize(text, language, voice):
             chunk = a if chunk is None else np.concatenate([chunk, a])
         if chunk is None or chunk.size == 0:
             continue
+        mx.clear_cache()
         chunk = trim_silence(np, chunk)
         pieces.append(chunk)
         pieces.append(np.zeros(int(PAUSE_SENTENCE * SAMPLE_RATE), dtype=np.float32))
@@ -217,6 +241,7 @@ class Handler(BaseHTTPRequestHandler):
                 "max_sample_s": 60,
                 "sample_rate": SAMPLE_RATE,
                 "loaded": State.model is not None,
+                "icl": use_icl(),
             })
         if self.path == "/voices":
             voices = [
@@ -267,26 +292,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "voz desconocida"})
         except (KeyError, ValueError, TypeError, json.JSONDecodeError) as e:
             return self._send(400, {"error": str(e)[:200]})
+        State.busy += 1
         try:
             with State.lock:
                 t = time.time()
                 pcm = synthesize(text, language, voice)
                 dur = len(pcm) / 2 / SAMPLE_RATE
                 log(f"{dur:.1f} s de audio en {time.time() - t:.1f} s")
-            State.last_activity = time.time()
             return self._send(200, wav_bytes(pcm), "audio/wav")
         except Exception as e:  # noqa: BLE001 - se informa y el servicio sigue vivo
             log(f"error de síntesis: {type(e).__name__}: {str(e)[:200]}")
             return self._send(500, {"error": "fallo de síntesis"})
+        finally:
+            State.busy -= 1
+            State.last_activity = time.time()
 
 
 def watchdog(parent_pid, idle_s):
     while True:
         time.sleep(2)
-        if os.getppid() != parent_pid:
+        if parent_pid > 0 and os.getppid() != parent_pid:
             log("la app terminó: salgo")
             os._exit(0)
-        if idle_s and time.time() - State.last_activity > idle_s:
+        if idle_s and State.busy == 0 and time.time() - State.last_activity > idle_s:
             log("inactivo: libero la memoria")
             os._exit(0)
 
@@ -301,6 +329,8 @@ def main():
     ap.add_argument("--voices-dir", required=True)
     ap.add_argument("--default-voice", default="qwen-es-f")
     ap.add_argument("--idle-seconds", type=int, default=120)
+    ap.add_argument("--cache-mb", type=int, default=256)
+    ap.add_argument("--icl", choices=["auto", "on", "off"], default="auto")
     ap.add_argument("--parent-pid", type=int, default=os.getppid())
     State.args = ap.parse_args()
     State.model_label = State.args.model_label

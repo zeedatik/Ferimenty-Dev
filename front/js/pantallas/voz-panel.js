@@ -155,7 +155,6 @@ function pintarClonacion() {
 function formularioClonacion(lleno) {
   const nombre = h("input", { id: "vc-nombre", type: "text", maxlength: "60", autocomplete: "off", placeholder: "Mi voz" });
   const archivo = h("input", { id: "vc-archivo", type: "file", accept: "audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" });
-  const texto = h("textarea", { id: "vc-texto", rows: "3", maxlength: "600", "aria-describedby": "vc-texto-ayuda" });
   const declaraciones = DECLARACIONES_CORTAS.map((t, i) => h("input", { type: "checkbox", id: `vc-decl-${i + 1}`, "data-n": String(i + 1) }));
   const adulto = h("input", { type: "checkbox", id: "vc-adulto" });
   const enviar = boton("Crear mi voz", { id: "vc-enviar", disabled: true });
@@ -175,7 +174,6 @@ function formularioClonacion(lleno) {
         atestacion_sha256: atestacion.sha256,
         declaraciones: marcadas(),
         mayor_de_edad: adulto.checked,
-        texto_muestra: texto.value.trim() || undefined,
       });
       // La voz queda lista, pero NO se elige: primero se escucha.
       await recargarVoces();
@@ -194,9 +192,6 @@ function formularioClonacion(lleno) {
     h("details", null, h("summary", null, "Texto sugerido para leer en voz alta"), h("p", null, TEXTO_LECTURA)),
     h("div", { class: "field" }, h("label", { for: "vc-archivo" }, "Archivo de audio"), archivo),
     h("div", { class: "field" }, h("label", { for: "vc-nombre" }, "Nombre de la voz"), nombre),
-    h("div", { class: "field" }, h("label", { for: "vc-texto" }, "Lo que dice la muestra (opcional)"), texto,
-      h("p", { id: "vc-texto-ayuda", class: "field__help" }, "Si leíste el texto sugerido, pégalo aquí: el parecido mejora bastante. ",
-        boton("Usar el texto sugerido", { clase: "button--quiet", onclick: () => { texto.value = TEXTO_LECTURA; } }))),
     h("h4", { class: "subhead" }, "2. Consentimiento"),
     h("blockquote", { id: "vc-atestacion" },
       h("p", null, h("strong", null, atestacion.titulo)),
