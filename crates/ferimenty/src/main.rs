@@ -156,6 +156,10 @@ enum Command {
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> std::process::ExitCode {
+    // ENT-1: límites de entrada; `FERIMENTY_LIMIT_*` solo puede bajarlos.
+    ferimenty_domain::logic::input::install_limits(
+        ferimenty_domain::logic::input::InputLimits::from_lookup(|k| std::env::var(k).ok()),
+    );
     let cli = Cli::parse();
     match cli.command {
         Command::Version => {

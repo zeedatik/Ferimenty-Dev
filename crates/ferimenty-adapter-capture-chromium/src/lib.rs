@@ -213,7 +213,7 @@ impl ChromiumCapturer {
     pub(crate) async fn with_browser<T>(
         &self,
         html: &str,
-        assets_dir: &Path,
+        _assets_dir: &Path,
         (w, h): (u32, u32),
         timeout: Duration,
         cancel: &CancelToken,
@@ -232,7 +232,7 @@ impl ChromiumCapturer {
             .tempdir()
             .map_err(io)?;
         let page = work.path().join("scene.html");
-        std::fs::write(&page, inject(html, assets_dir)?).map_err(io)?;
+        std::fs::write(&page, html).map_err(io)?;
         let url = file_url(&page, false)?;
         let profile = work.path().join("profile");
 
@@ -299,7 +299,6 @@ impl ChromiumCapturer {
             "--password-store=basic",
             "--disable-lcd-text",
             "--font-render-hinting=none",
-            "--allow-file-access-from-files",
             "--remote-debugging-port=0",
             "--host-resolver-rules=MAP * ~NOTFOUND",
         ]
@@ -457,20 +456,6 @@ fn file_url(path: &Path, directory: bool) -> Result<Url, FerimentyError> {
     })
 }
 
-fn inject(html: &str, assets_dir: &Path) -> Result<String, FerimentyError> {
-    let mut out = html.to_string();
-    let lower = out.to_ascii_lowercase();
-    if assets_dir.is_dir()
-        && !lower.contains("<base ")
-        && let Some(i) = lower.find("<head>")
-    {
-        let base = file_url(assets_dir, true)?;
-        let href = base.as_str().replace('&', "&amp;").replace('"', "&quot;");
-        out.insert_str(i + 6, &format!(r#"<base href="{href}">"#));
-    }
-    Ok(out)
-}
-
 fn png_size(b: &[u8]) -> Option<(u32, u32)> {
     if b.len() < 24 || &b[1..4] != b"PNG" {
         return None;
@@ -610,15 +595,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn inject_adds_base_in_head_only_when_assets_exist() {
-        let d = std::env::temp_dir();
-        let with = inject("<html><head></head><body>x</body></html>", &d).unwrap();
-        assert!(with.contains("<base href=\"file://"));
-        let without = inject("<html><head></head></html>", Path::new("/no/existe")).unwrap();
-        assert!(!without.contains("<base"));
-    }
-
-    #[test]
     fn file_urls_encode_paths_and_keep_directory_trailing_slash() {
         let dir = tempfile::tempdir().unwrap();
         let assets = dir.path().join("escenas & héroes #1");
@@ -628,8 +604,8 @@ mod tests {
         assert_eq!(url.scheme(), "file");
         assert!(url.as_str().ends_with("/escena%20%231.html"));
         assert_eq!(url.to_file_path().unwrap(), page);
-        let html = inject("<head></head>", &assets).unwrap();
-        assert!(html.contains("escenas%20&amp;%20h%C3%A9roes%20%231/"));
+        let dir = file_url(&assets, true).unwrap();
+        assert!(dir.as_str().ends_with("escenas%20&%20h%C3%A9roes%20%231/"));
     }
 
     #[test]

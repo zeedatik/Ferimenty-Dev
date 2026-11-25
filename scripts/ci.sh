@@ -33,6 +33,9 @@ fi
 step "arquitectura (aristas de dependencia)"
 cargo test -j "$JOBS" -p ferimenty-testkit --test arch
 
+step "seguridad de entradas (ENT-1 a ENT-3; FERIMENTY_IT_MEDIA=1 añade Chromium real)"
+JOBS="$JOBS" scripts/check-security.sh
+
 if [ -x scripts/e2e.sh ]; then
   step "e2e (perfil fake)"
   scripts/e2e.sh --profile fake

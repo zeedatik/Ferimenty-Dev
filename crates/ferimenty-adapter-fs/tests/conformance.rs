@@ -96,3 +96,49 @@ async fn rejects_backslash_empty_and_bad_ids() {
         Err(FerimentyError::PathDenied(_))
     ));
 }
+
+/// ENT-3: rutas y ids hostiles. Lo que escapa del directorio del proyecto se niega; lo que solo
+/// "parece" traversal (`%2e%2e%2f` no se decodifica nunca) es un nombre de archivo corriente
+/// que queda dentro de la carpeta del proyecto.
+#[tokio::test]
+async fn hostile_paths_and_ids_never_leave_the_project_dir() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = FsArtifactStore::new(tmp.path());
+    let id = ProjectId::new("p1");
+    for rel in [
+        "../../etc/passwd",
+        "a/../../b",
+        "/etc/passwd",
+        "..\\..\\x",
+        "a\0b",
+        "",
+        ".",
+        "./",
+        "C:\\Windows\\win.ini",
+    ] {
+        let e = s.resolve(&id, rel).await.unwrap_err();
+        assert!(matches!(e, FerimentyError::PathDenied(_)), "{rel:?}: {e}");
+    }
+    for rel in [
+        "%2e%2e%2f",
+        "..%2f..%2fetc",
+        "a b/$(touch x).wav",
+        "file:///etc/passwd",
+        "\u{202E}x.png",
+    ] {
+        let p = s.resolve(&id, rel).await.unwrap();
+        assert!(p.starts_with(tmp.path().join("p1")), "{rel:?} -> {p:?}");
+    }
+    for id in ["../x", "a/b", "..", "x\0", "a\\b", ""] {
+        let e = s.resolve(&ProjectId::new(id), "a.png").await.unwrap_err();
+        assert!(matches!(e, FerimentyError::PathDenied(_)), "{id:?}");
+        assert!(
+            s.remove_project(&ProjectId::new(id)).await.is_err(),
+            "{id:?}"
+        );
+    }
+    // Un id como `p1` no puede salir de la raíz aunque se borre.
+    s.put_bytes(&id, "a.png", b"x").await.unwrap();
+    s.remove_project(&id).await.unwrap();
+    assert!(tmp.path().exists());
+}

@@ -47,6 +47,7 @@ hex = "0.4.3"
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 regex = "1.13.1"
+unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }
 toml = "1.2.1"
 schemars = "1.2.3"
 

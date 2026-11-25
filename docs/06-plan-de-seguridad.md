@@ -222,6 +222,10 @@ Objetivo: que desde fuera sea imposible distinguir "esto es un admin" de "esto e
 | VAL-07 | Subidas de archivo: ver VOZ | MVP | Crítica | Ver VOZ |
 | VAL-08 | Errores genéricos al cliente; el detalle técnico solo en logs internos, con un id de correlación | MVP | Media | Provocar un error: no hay traza ni rutas internas en la respuesta |
 
+#### Estado en el flujo local (2026-11-24)
+
+Los controles VAL-01, VAL-04 y VAL-05 y, para el renderizador, REN-04, REN-05 y REN-08 ya tienen implementación y pruebas en el flujo local (HTTP, MCP, CLI, Chromium, FFmpeg, `say`, SQLite). Se registran como ENT-1 a ENT-3 en [SEGURIDAD-ENTRADAS](contratos/SEGURIDAD-ENTRADAS.md): validación central con límites por campo, CSP por hash en el HTML de escena, Chromium sin `--allow-file-access-from-files` y pruebas con cargas hostiles por destino (`scripts/check-security.sh`). En la lista de seguimiento quedan en `[~]`: falta lo que depende de la web (usuarios, contenedor `render`, Mongo, proxy). VAL-02 y VAL-03 no aplican al flujo local (sin cuentas ni Mongo).
+
 ### 4.5 Sandbox del renderizador de PNG (REN)
 
 Es la superficie más crítica: Chromium ejecuta HTML escrito por un LLM que a su vez fue influido por el guion del usuario. Se asume que el HTML **es hostil**. La defensa se hace en capas: (1) validar y sanear antes, (2) ejecutar sin capacidades, (3) verificar la salida.
@@ -231,7 +235,7 @@ Es la superficie más crítica: Chromium ejecuta HTML escrito por un LLM que a s
 | REN-01 | **Contenedor aislado dedicado** `render`: sin interfaz de red (`network_mode: none` o red interna sin ruta de salida), sin DNS, sin acceso a metadatos del VPS (169.254.169.254), sin sockets del host | MVP | Crítica | Desde dentro: `curl` a cualquier IP/host, incluido `127.0.0.1` del host y metadatos, falla. Prueba con HTML que intenta `fetch`, `<img src=http://...>` y `@import`: ninguna petición sale (verificar con captura de tráfico en el host) |
 | REN-02 | Usuario sin privilegios (UID no root), `read_only: true`, `tmpfs` para `/tmp` con tamaño limitado, sin volúmenes del host salvo un directorio de entrada de solo lectura y uno de salida efímero por job | MVP | Crítica | `id` != 0; escribir fuera de `tmpfs` falla; el volumen de entrada es `:ro` |
 | REN-03 | Capacidades Linux mínimas: `cap_drop: [ALL]`, `no-new-privileges`, perfil seccomp por defecto o más estricto, perfil AppArmor/SELinux si existe; sin `--privileged`. Si Chromium requiere sandbox propio, preferir `--no-sandbox` **solo** si el contenedor ya aporta aislamiento equivalente (usuario sin privilegios + seccomp personalizado para namespaces) y documentarlo como riesgo residual | MVP | Crítica | `docker inspect` muestra las opciones; revisión documentada de la decisión sobre el sandbox de Chromium |
-| REN-04 | **JavaScript desactivado** en el contexto de render (`javaScriptEnabled: false`; el compilador solo inyecta el ajuste de texto de forma controlada y sin datos del LLM, o se evita del todo). Sin `<script>`, sin `on*` handlers, sin `javascript:` URLs | MVP | Crítica | Test: HTML con `<script>` y `onerror` no ejecuta código (verificar con efecto observable) |
+| REN-04 | **JavaScript desactivado** (desviación aplicada en el flujo local: el motor estático lo necesita para medir el DOM y el animado para `__setTime`; en su lugar solo corren los scripts constantes del compilador, autorizados por hash en la CSP de la escena, ENT-2) en el contexto de render (`javaScriptEnabled: false`; el compilador solo inyecta el ajuste de texto de forma controlada y sin datos del LLM, o se evita del todo). Sin `<script>`, sin `on*` handlers, sin `javascript:` URLs | MVP | Crítica | Test: HTML con `<script>` y `onerror` no ejecuta código (verificar con efecto observable) |
 | REN-05 | **CSP estricta** inyectada por el compilador como meta/cabecera: `default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. Si se usan fuentes locales, `font-src` solo hacia el origen local del render | MVP | Crítica | Test con `url(http://...)`, `@import`, `<link>`, `<iframe>`, `<object>`, `<embed>`, `<form action>`: bloqueados y sin tráfico |
 | REN-06 | **Validador de allowlist antes de renderizar**: parsear el HTML con un parser HTML robusto (no regex), reconstruir un DOM saneado con allowlist de **etiquetas** (`div`, `span`, `p`, `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `text`, `tspan`, `defs`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `use` solo con `#id` local...) y de **atributos** (`id`, `class`, `style` saneado, `viewBox`, `d`, `x`, `y`, `width`, `height`, `fill`, `stroke`, `transform`, `opacity`...). Prohibir: `script`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `form`, `input`, `foreignObject`, `animate*`, `set`, `style` con `@import`, `image`/`img` con URL no `data:`, atributos `href`/`xlink:href` que no sean `#fragmento`, atributos `on*`. Rechazo, no "arreglo silencioso", si hay violación; contar el rechazo para el reintento del LLM (doc 02 §6.5) | MVP | Crítica | Corpus de pruebas hostiles (XSS clásicos, SVG con `<script>`, `foreignObject`, `use` externo, entidades, mutación XSS, `<!ENTITY>`) -> todos rechazados o neutralizados; pruebas de propiedad con fuzzing del parser |
 | REN-07 | **CSS saneado**: allowlist de propiedades; prohibir `url()` (salvo `url(#id)` local y `data:` de imágenes aprobadas), `@import`, `@font-face` con origen externo, `expression`, `behavior`, `-moz-binding`, `content: url()` | MVP | Alta | Corpus de CSS hostil rechazado |
@@ -501,6 +505,8 @@ Fuente funcional: doc 09 §14 y `docs/legal/` (sección de cambios a los documen
 | Confidencialidad de datos médicos/financieros | No aplica | No se manejan |
 | Cifrado de extremo a extremo de contenido de usuario | No aplica | El servidor debe procesar el guion |
 | Verificación real de edad (documento, estimación por IA) | Diferido (DAT-10) | Disparadores de 09 §6.6. La declaración 18+ con casilla es MVP (EDAD-01) |
+| Prompt injection en la idea y la indicación libre del flujo local (modo LLM anfitrión) | Diferido (PI-01, PI-02, PI-08) | Disparador: cliente MCP no confiable o web pública. La salida del LLM ya se valida por esquema y catálogo; ver [SEGURIDAD-ENTRADAS](contratos/SEGURIDAD-ENTRADAS.md#diferidos-no-se-implementan-aquí) |
+| Validación de la subida de muestras de voz | Diferido (VOZ, VAL-07) | Disparador: activar la clonación (`voice_cloning_available()`); hoy solo se valida la ruta relativa de `VoiceRef::Sample` |
 | Protección DDoS volumétrica | Diferido | Disparador: primer ataque o crecimiento. Considerar proveedor/CDN |
 
 ---
@@ -685,11 +691,11 @@ Actualizar el estado con evidencia. Un control solo pasa a `[x]` cuando se cumpl
 - [ ] REN-01 Contenedor sin red ni metadatos (MVP, Crítica)
 - [ ] REN-02 Usuario sin privilegios, read-only, tmpfs (MVP, Crítica)
 - [ ] REN-03 Caps mínimas, seccomp, no-new-privileges, decisión sobre sandbox de Chromium (MVP, Crítica)
-- [ ] REN-04 JavaScript desactivado (MVP, Crítica)
-- [ ] REN-05 CSP estricta en el HTML renderizado (MVP, Crítica)
+- [~] REN-04 JavaScript desactivado (MVP, Crítica). Flujo local: JS solo por hash en la CSP; ver ENT-2 en [SEGURIDAD-ENTRADAS](contratos/SEGURIDAD-ENTRADAS.md)
+- [~] REN-05 CSP estricta en el HTML renderizado (MVP, Crítica). Hecha en el compilador de escenas (`csp.rs`); falta `frame-ancestors` (no aplica a `<meta>`) y el contenedor
 - [ ] REN-06 Validador de allowlist de etiquetas/atributos con corpus hostil (MVP, Crítica)
 - [ ] REN-07 Saneado de CSS (MVP, Alta)
-- [ ] REN-08 Sin lectura de archivos locales; interceptación de peticiones (MVP, Crítica)
+- [~] REN-08 Sin lectura de archivos locales; interceptación de peticiones (MVP, Crítica). Bandera quitada y comprobado con Chromium real; falta registrar peticiones bloqueadas
 - [ ] REN-09 Límites de tiempo, memoria, DOM; destrucción del contenedor (MVP, Alta)
 - [ ] REN-10 Verificación del PNG de salida (MVP, Alta)
 - [ ] REN-11 Aislamiento de red del render (MVP, Alta)
@@ -762,11 +768,11 @@ Actualizar el estado con evidencia. Un control solo pasa a `[x]` cuando se cumpl
 - [ ] SIN-03 Marca de agua robusta / C2PA (Post, Media)
 
 **Entradas, correo y cuotas**
-- [ ] VAL-01 Validación por esquema y límites de cuerpo (MVP, Crítica)
+- [~] VAL-01 Validación por esquema y límites de cuerpo (MVP, Crítica). Flujo local: ENT-1; faltan los DTO de cuentas
 - [ ] VAL-02 Normalización de usuario y correo (MVP, Media)
 - [ ] VAL-03 Defensa contra inyección NoSQL (MVP, Crítica)
-- [ ] VAL-04 Escape por contexto en el front (MVP, Alta)
-- [ ] VAL-05 Saneado del guion como dato no confiable (MVP, Alta)
+- [~] VAL-04 Escape por contexto en el front (MVP, Alta). Flujo local: `front/tests/security.mjs`; faltan las pantallas de cuenta
+- [~] VAL-05 Saneado del guion como dato no confiable (MVP, Alta). Flujo local: ENT-1 (control, bidi, NFC, límites)
 - [ ] VAL-06 Cabeceras y CSP del front (MVP, Alta)
 - [ ] VAL-08 Errores genéricos al cliente (MVP, Media)
 - [ ] COR-01 SPF, DKIM, DMARC y API de correo solo por HTTPS verificado (MVP, Alta)

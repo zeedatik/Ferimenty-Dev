@@ -4,11 +4,23 @@ import "./entorno.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+// Atributos que cargan o navegan a una URL: solo rutas del propio origen, anclas o http(s).
+const ATRIBUTOS_URL = new Set(["href", "src", "action", "formaction", "poster", "data", "xlink:href"]);
+
+/** `true` si la URL no ejecuta código ni sale a un esquema peligroso (javascript:, data:, file:...). */
+export function urlSegura(valor) {
+  const s = String(valor).replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
+  return /^(\/(?!\/)|#|\?|\.{1,2}\/|https?:|blob:)/i.test(s) || /^[\w.~%-]+(\?|#|$)/.test(s);
+}
+
 /** h("button", {class:"button", onclick: fn, "aria-label":"x"}, "texto", otroNodo) */
 export function h(tag, props, ...hijos) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
     if (v === null || v === undefined || v === false) continue;
+    // ENT-3: un `on*` solo se acepta como función; jamás como texto que el navegador interprete.
+    if (k.startsWith("on") && typeof v !== "function") continue;
+    if (ATRIBUTOS_URL.has(k.toLowerCase()) && !urlSegura(v)) continue;
     if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
     else if (k === "class") el.className = v;
     else if (k === "text") el.textContent = v;

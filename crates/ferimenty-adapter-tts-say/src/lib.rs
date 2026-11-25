@@ -100,6 +100,19 @@ impl SayTts {
     }
 }
 
+/// Texto que se entrega a `say` por stdin. `say` interpreta `[[ ... ]]` como comandos de voz
+/// embebidos (`rate`, `volm`, `inpt`...): el texto del usuario nunca debe poder usarlos. También se
+/// quitan caracteres de control y marcas bidireccionales, que no se pronuncian.
+pub fn spoken_text(text: &str) -> String {
+    // Los saltos de línea se conservan (pausas entre párrafos); el resto de controles pasa a espacio.
+    text.split('\n')
+        .map(ferimenty_domain::logic::input::sanitize_display)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .replace("[[", "[ [")
+        .replace("]]", "] ]")
+}
+
 /// Interpreta `say -v '?'`: `Nombre (con espacios)   es_ES    # ejemplo`.
 pub fn parse_voices(text: &str) -> Vec<VoiceInfo> {
     let mut out = Vec::new();
@@ -257,7 +270,9 @@ impl SpeechSynthesizer for SayTts {
             .spawn()
             .map_err(|e| FerimentyError::ToolMissing(format!("say: {e}")))?;
         if let Some(mut si) = say.stdin.take() {
-            si.write_all(req.text.as_bytes()).await.map_err(io)?;
+            si.write_all(spoken_text(&req.text).as_bytes())
+                .await
+                .map_err(io)?;
         }
         match wait_child(&mut say, cancel, timeout).await? {
             Outcome::Done(st) if st.success() => {}
