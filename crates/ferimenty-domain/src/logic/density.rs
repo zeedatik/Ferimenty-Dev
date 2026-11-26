@@ -185,14 +185,24 @@ fn describe(t: &SegmentTarget) -> String {
 pub fn count_feedback(count: u32, t: &SegmentTarget) -> String {
     if count < t.min {
         let falta = if t.range { t.min } else { t.ideal } - count;
+        let (verbo, beats) = if falta == 1 {
+            ("falta", "beat")
+        } else {
+            ("faltan", "beats")
+        };
         format!(
-            "te faltan {falta} beats: devolviste {count} y se piden {}. Divide los beats con la narración más larga en el límite de una oración, sin cambiar el texto.",
+            "te {verbo} {falta} {beats}: devolviste {count} y se piden {}. Divide los beats con la narración más larga en el límite de una oración, sin cambiar el texto.",
             describe(t)
         )
     } else {
         let sobra = count - if t.range { t.max } else { t.ideal };
+        let (verbo, beats) = if sobra == 1 {
+            ("sobra", "beat")
+        } else {
+            ("sobran", "beats")
+        };
         format!(
-            "te sobran {sobra} beats: devolviste {count} y se piden {}. Une los beats adyacentes más cortos, sin cambiar el texto.",
+            "te {verbo} {sobra} {beats}: devolviste {count} y se piden {}. Une los beats adyacentes más cortos, sin cambiar el texto.",
             describe(t)
         )
     }

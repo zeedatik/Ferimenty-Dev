@@ -221,6 +221,19 @@ pub fn create_req(nodos: u32) -> CreateProject {
     r
 }
 
+/// Proyecto sin modo de densidad (como uno v4 a v14): `nodos_objetivo` es un máximo con tolerancia de 2.
+pub async fn new_legacy_project(app: &App, nodos: u32) -> ProjectId {
+    let id = new_project(app, nodos).await;
+    let mut ajustes = app.get(&id).await.unwrap().ajustes;
+    ajustes.densidad = None;
+    let patch = ProjectPatch {
+        ajustes: Some(ajustes),
+        ..Default::default()
+    };
+    app.update(&id, patch, None).await.unwrap();
+    id
+}
+
 pub async fn new_project(app: &App, nodos: u32) -> ProjectId {
     app.create(create_req(nodos)).await.unwrap().id
 }
