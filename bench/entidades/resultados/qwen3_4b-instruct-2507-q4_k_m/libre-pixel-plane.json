@@ -1,0 +1,34 @@
+{
+ "entidad": "plane",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 656,
+   "seg": 81.8,
+   "info": {
+    "bytes": 1337,
+    "nodes": 24,
+    "drawables": 18,
+    "colors": 4,
+    "off_palette": 0,
+    "bbox": [
+     16,
+     64,
+     112,
+     68
+    ],
+    "formas": 18
+   }
+  }
+ ],
+ "tok_in": 442,
+ "tok_out": 656,
+ "seg": 81.8,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"fuselage\"><rect x=\"32\" y=\"104\" width=\"64\" height=\"24\" fill=\"#3a506b\"/><rect x=\"32\" y=\"128\" width=\"64\" height=\"4\" fill=\"#5bc0be\"/></g><g id=\"wing\"><rect x=\"16\" y=\"80\" width=\"96\" height=\"24\" fill=\"#3a506b\"/><rect x=\"16\" y=\"80\" width=\"16\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"104\" y=\"80\" width=\"16\" height=\"4\" fill=\"#f4d35e\"/></g><g id=\"tail\"><rect x=\"80\" y=\"104\" width=\"48\" height=\"24\" fill=\"#3a506b\"/><rect x=\"80\" y=\"128\" width=\"48\" height=\"4\" fill=\"#5bc0be\"/></g><g id=\"windows\"><rect x=\"48\" y=\"112\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"64\" y=\"112\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"80\" y=\"112\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"96\" y=\"112\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"48\" y=\"124\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"64\" y=\"124\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"80\" y=\"124\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/><rect x=\"96\" y=\"124\" width=\"4\" height=\"4\" fill=\"#f4d35e\"/></g><g id=\"cockpit\"><rect x=\"32\" y=\"64\" width=\"64\" height=\"32\" fill=\"#1c2541\"/><rect x=\"48\" y=\"72\" width=\"32\" height=\"8\" fill=\"#f4d35e\"/><rect x=\"64\" y=\"72\" width=\"16\" height=\"8\" fill=\"#f4d35e\"/></g></svg>"
+}

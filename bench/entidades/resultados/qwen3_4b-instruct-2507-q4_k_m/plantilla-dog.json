@@ -1,0 +1,68 @@
+{
+ "entidad": "dog",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"animal\", \"params\": {\"species\": \"dog\", \"coat\": \"brown\", \"pattern\": \"plain\"}}",
+   "tok_out": 28,
+   "seg": 4.4
+  }
+ ],
+ "tok_in": 544,
+ "tok_out": 28,
+ "seg": 4.4,
+ "seleccion": {
+  "template": "animal",
+  "params": {
+   "species": "dog",
+   "coat": "brown",
+   "collar": "gray",
+   "pattern": "plain"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><line x1=\"34\" y1=\"62\" x2=\"18\" y2=\"42\" stroke=\"#2b2d42\" stroke-width=\"10.5\" stroke-linecap=\"round\"/><line x1=\"34\" y1=\"62\" x2=\"18\" y2=\"42\" stroke=\"#8d5a3b\" stroke-width=\"8\" stroke-linecap=\"round\"/></g><g id=\"body\"><ellipse cx=\"62\" cy=\"68\" rx=\"30\" ry=\"16\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"leg-back\"><rect x=\"38\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"49\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"leg-front\"><rect x=\"74\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"85\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"head\"><circle cx=\"98\" cy=\"50\" r=\"13\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"snout\"><ellipse cx=\"112\" cy=\"55\" rx=\"11\" ry=\"7\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"nose\"><circle cx=\"121\" cy=\"53\" r=\"3\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"ear\"><ellipse cx=\"89\" cy=\"48\" rx=\"6\" ry=\"13\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"eye\"><circle cx=\"101\" cy=\"46\" r=\"2.2\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"collar\"><rect x=\"88\" y=\"56\" width=\"7\" height=\"14\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 1741,
+    "nodes": 24,
+    "drawables": 13,
+    "colors": 3,
+    "off_palette": 1,
+    "formas": 13
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><path d=\"M16 36h4v4h-4zM12 40h12v4h-12zM16 44h12v4h-12zM20 48h8v4h-8zM24 52h8v4h-8zM24 56h12v4h-12zM28 60h8v4h-8z\" fill=\"#8d5a3b\"/></g><g id=\"body\"><path d=\"M48 52h28v4h-28zM40 56h44v4h-44zM36 60h52v4h-52zM32 64h56v4h-56zM32 68h56v4h-56zM56 72h16v4h-16zM56 76h16v4h-16zM56 80h16v4h-16z\" fill=\"#8d5a3b\"/></g><g id=\"leg-back\"><path d=\"M36 72h20v4h-20zM36 76h20v4h-20zM36 80h20v4h-20zM36 84h20v4h-20zM36 88h20v4h-20zM36 92h20v4h-20zM36 96h20v4h-20zM36 100h20v4h-20z\" fill=\"#8d5a3b\"/></g><g id=\"leg-front\"><path d=\"M72 72h20v4h-20zM72 76h20v4h-20zM72 80h20v4h-20zM72 84h20v4h-20zM72 88h20v4h-20zM72 92h20v4h-20zM72 96h20v4h-20zM72 100h20v4h-20z\" fill=\"#8d5a3b\"/></g><g id=\"head\"><path d=\"M92 36h12v4h-12zM96 40h12v4h-12zM96 44h4v4h-4zM104 44h8v4h-8zM96 48h8v4h-8zM96 52h4v4h-4zM96 56h8v4h-8zM96 60h8v4h-8z\" fill=\"#8d5a3b\"/></g><g id=\"snout\"><path d=\"M104 48h16v4h-16zM100 52h20v4h-20zM104 56h16v4h-16z\" fill=\"#8d5a3b\"/></g><g id=\"nose\"><path d=\"M120 52h4v4h-4z\" fill=\"#2b2d42\"/></g><g id=\"ear\"><path d=\"M84 36h8v4h-8zM84 40h12v4h-12zM84 44h12v4h-12zM84 48h12v4h-12zM84 52h12v4h-12zM84 56h4v4h-4z\" fill=\"#2b2d42\"/></g><g id=\"eye\"><path d=\"M100 44h4v4h-4z\" fill=\"#2b2d42\"/></g><g id=\"collar\"><path d=\"M88 56h8v4h-8zM88 60h8v4h-8zM88 64h8v4h-8zM88 68h8v4h-8z\" fill=\"#adb5bd\"/></g></svg>",
+   "info": {
+    "bytes": 1354,
+    "nodes": 21,
+    "drawables": 10,
+    "colors": 3,
+    "off_palette": 3,
+    "formas": 10
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><line x1=\"34\" y1=\"62\" x2=\"18\" y2=\"42\" stroke=\"#1d3557\" stroke-width=\"8\" stroke-linecap=\"round\"/></g><g id=\"body\"><ellipse cx=\"62\" cy=\"68\" rx=\"30\" ry=\"16\" fill=\"#1d3557\"/></g><g id=\"leg-back\"><rect x=\"38\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/><rect x=\"49\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"leg-front\"><rect x=\"74\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/><rect x=\"85\" y=\"74\" width=\"8\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"head\"><circle cx=\"98\" cy=\"50\" r=\"13\" fill=\"#1d3557\"/></g><g id=\"snout\"><ellipse cx=\"112\" cy=\"55\" rx=\"11\" ry=\"7\" fill=\"#1d3557\"/></g><g id=\"nose\"><circle cx=\"121\" cy=\"53\" r=\"3\" fill=\"#f1faee\"/></g><g id=\"ear\"><ellipse cx=\"89\" cy=\"48\" rx=\"6\" ry=\"13\" fill=\"#1d3557\"/></g><g id=\"eye\"><circle cx=\"101\" cy=\"46\" r=\"2.2\" fill=\"#f1faee\"/></g><g id=\"collar\"><rect x=\"88\" y=\"56\" width=\"7\" height=\"14\" rx=\"2\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 982,
+    "nodes": 23,
+    "drawables": 12,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 12
+   }
+  }
+ }
+}

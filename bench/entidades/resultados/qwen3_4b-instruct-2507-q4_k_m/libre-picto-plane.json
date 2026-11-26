@@ -1,0 +1,50 @@
+{
+ "entidad": "plane",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "<polygon fill=\"#1d3-57\">: solo `none` o un color hexadecimal (#rrggbb)"
+   ],
+   "truncado": false,
+   "tok_out": 615,
+   "seg": 100.9,
+   "info": {
+    "bytes": 1222,
+    "nodes": 22,
+    "drawables": 16,
+    "colors": 2,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 615,
+   "seg": 125.8,
+   "info": {
+    "bytes": 1222,
+    "nodes": 22,
+    "drawables": 16,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     32,
+     60,
+     96,
+     54
+    ],
+    "formas": 16
+   }
+  }
+ ],
+ "tok_in": 1465,
+ "tok_out": 1230,
+ "seg": 226.7,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"fuselage\"><polygon points=\"32,104 64,104 64,112 32,112\" fill=\"#1d3557\"/><polygon points=\"64,104 96,104 96,112 64,112\" fill=\"#1d3557\"/></g><g id=\"wing\"><polygon points=\"32,104 32,70 64,60 96,70 96,104\" fill=\"#1d3557\"/></g><g id=\"tail\"><polygon points=\"96,104 128,104 128,112 96,112\" fill=\"#1d3557\"/></g><g id=\"windows\"><rect x=\"40\" y=\"106\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"56\" y=\"106\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"72\" y=\"106\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"88\" y=\"106\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"40\" y=\"110\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"56\" y=\"110\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"72\" y=\"110\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"88\" y=\"110\" width=\"8\" height=\"4\" fill=\"#f1faee\"/></g><g id=\"cockpit\"><rect x=\"32\" y=\"80\" width=\"32\" height=\"16\" fill=\"#1d3557\"/><rect x=\"48\" y=\"80\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"64\" y=\"80\" width=\"8\" height=\"4\" fill=\"#f1faee\"/><rect x=\"80\" y=\"80\" width=\"8\" height=\"4\" fill=\"#f1faee\"/></g></svg>"
+}

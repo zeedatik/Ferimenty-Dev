@@ -1,0 +1,82 @@
+{
+ "entidad": "table",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 505,
+   "seg": 33.8,
+   "info": {
+    "bytes": 913,
+    "nodes": 16,
+    "drawables": 10,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     40,
+     104,
+     56,
+     56
+    ],
+    "formas": 10
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 505,
+   "seg": 29.5,
+   "info": {
+    "bytes": 913,
+    "nodes": 16,
+    "drawables": 10,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     40,
+     104,
+     56,
+     56
+    ],
+    "formas": 10
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 505,
+   "seg": 29.6,
+   "info": {
+    "bytes": 913,
+    "nodes": 16,
+    "drawables": 10,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     40,
+     104,
+     56,
+     56
+    ],
+    "formas": 10
+   }
+  }
+ ],
+ "tok_in": 2844,
+ "tok_out": 1515,
+ "seg": 92.9,
+ "svg": null
+}

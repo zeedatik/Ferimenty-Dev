@@ -1,0 +1,55 @@
+{
+ "entidad": "person-walk",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "id=\"arm-l\" repetido",
+    "id=\"arm-r\" repetido",
+    "id=\"leg-l\" repetido",
+    "id=\"leg-r\" repetido",
+    "id=\"leg-l\" repetido",
+    "id=\"leg-r\" repetido"
+   ],
+   "truncado": false,
+   "tok_out": 737,
+   "seg": 43.9,
+   "info": {
+    "bytes": 1507,
+    "nodes": 37,
+    "drawables": 18,
+    "colors": 2,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 268,
+   "seg": 16.1,
+   "info": {
+    "bytes": 548,
+    "nodes": 13,
+    "drawables": 6,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     16,
+     24,
+     80,
+     84
+    ],
+    "formas": 6
+   }
+  }
+ ],
+ "tok_in": 1737,
+ "tok_out": 1005,
+ "seg": 60.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"head\"><rect x=\"32\" y=\"24\" width=\"32\" height=\"32\" fill=\"#5bc0be\"/></g><g id=\"torso\"><rect x=\"32\" y=\"56\" width=\"64\" height=\"32\" fill=\"#3a506b\"/></g><g id=\"arm-l\"><rect x=\"16\" y=\"56\" width=\"16\" height=\"32\" fill=\"#5bc0be\"/></g><g id=\"arm-r\"><rect x=\"80\" y=\"56\" width=\"16\" height=\"32\" fill=\"#5bc0be\"/></g><g id=\"leg-l\"><rect x=\"32\" y=\"88\" width=\"16\" height=\"20\" fill=\"#3a506b\"/></g><g id=\"leg-r\"><rect x=\"64\" y=\"88\" width=\"16\" height=\"20\" fill=\"#3a506b\"/></g></svg>"
+}

@@ -1,0 +1,34 @@
+{
+ "entidad": "train",
+ "estilo": "flat",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 832,
+   "seg": 114.1,
+   "info": {
+    "bytes": 1929,
+    "nodes": 21,
+    "drawables": 15,
+    "colors": 4,
+    "off_palette": 0,
+    "bbox": [
+     10,
+     40,
+     79,
+     94
+    ],
+    "formas": 15
+   }
+  }
+ ],
+ "tok_in": 446,
+ "tok_out": 832,
+ "seg": 114.1,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"loco-body\"><rect x=\"10\" y=\"104\" width=\"20\" height=\"24\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"10\" y=\"80\" width=\"20\" height=\"24\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"cab\"><rect x=\"30\" y=\"80\" width=\"10\" height=\"24\" fill=\"#2a9d8f\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"30\" y=\"56\" width=\"10\" height=\"24\" fill=\"#2a9d8f\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"chimney\"><rect x=\"40\" y=\"40\" width=\"6\" height=\"30\" fill=\"#e9c46a\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"wagon\"><rect x=\"50\" y=\"104\" width=\"30\" height=\"24\" fill=\"#8ecae6\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"50\" y=\"80\" width=\"30\" height=\"24\" fill=\"#8ecae6\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"wheels\"><circle cx=\"25\" cy=\"110\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"25\" cy=\"130\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"45\" cy=\"110\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"45\" cy=\"130\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"65\" cy=\"110\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"65\" cy=\"130\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"85\" cy=\"110\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"85\" cy=\"130\" r=\"4\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>"
+}

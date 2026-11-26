@@ -1,0 +1,67 @@
+{
+ "entidad": "car",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"car\", \"params\": {\"kind\": \"sedan\", \"color\": \"red\", \"accent\": \"white\"}}",
+   "tok_out": 29,
+   "seg": 1.9
+  }
+ ],
+ "tok_in": 546,
+ "tok_out": 29,
+ "seg": 1.9,
+ "seleccion": {
+  "template": "car",
+  "params": {
+   "kind": "sedan",
+   "color": "red",
+   "accent": "white"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><rect x=\"12\" y=\"64\" width=\"104\" height=\"24\" rx=\"2\" fill=\"#e63946\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"cabin\"><polygon points=\"30,64 42,42 84,42 98,64\" fill=\"#e63946\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"window\"><polygon points=\"36,62 45,47 62,47 62,62\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><polygon points=\"67,62 67,47 82,47 92,62\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"stripe\"><rect x=\"12\" y=\"76\" width=\"104\" height=\"5\" rx=\"2\" fill=\"#f8f9fa\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"headlight\"><rect x=\"108\" y=\"68\" width=\"8\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"wheel-rear\"><circle cx=\"34\" cy=\"90\" r=\"12\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"34\" cy=\"90\" r=\"5\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"wheel-front\"><circle cx=\"94\" cy=\"90\" r=\"12\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"94\" cy=\"90\" r=\"5\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 1368,
+    "nodes": 18,
+    "drawables": 10,
+    "colors": 6,
+    "off_palette": 5,
+    "formas": 10
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><path d=\"M12 64h104v4h-104zM12 68h96v4h-96zM12 72h96v4h-96zM12 80h12v4h-12zM44 80h40v4h-40zM104 80h12v4h-12zM12 84h12v4h-12zM44 84h40v4h-40zM104 84h12v4h-12z\" fill=\"#e63946\"/></g><g id=\"cabin\"><path d=\"M40 40h44v4h-44zM40 44h48v4h-48zM36 48h8v4h-8zM60 48h8v4h-8zM84 48h4v4h-4zM36 52h4v4h-4zM60 52h8v4h-8zM88 52h4v4h-4zM32 56h8v4h-8zM60 56h8v4h-8zM88 56h8v4h-8zM32 60h64v4h-64z\" fill=\"#e63946\"/></g><g id=\"window\"><path d=\"M44 48h16v4h-16zM68 48h16v4h-16zM40 52h20v4h-20zM68 52h20v4h-20zM40 56h20v4h-20zM68 56h20v4h-20z\" fill=\"#bde0fe\"/></g><g id=\"stripe\"><path d=\"M12 76h20v4h-20zM36 76h56v4h-56zM96 76h20v4h-20z\" fill=\"#f8f9fa\"/></g><g id=\"headlight\"><path d=\"M108 68h8v4h-8zM108 72h8v4h-8z\" fill=\"#ffd166\"/></g><g id=\"wheel-rear\"><path d=\"M32 76h4v4h-4zM24 80h20v4h-20zM24 84h8v4h-8zM36 84h8v4h-8zM20 88h8v4h-8zM40 88h8v4h-8zM24 92h8v4h-8zM36 92h8v4h-8zM24 96h20v4h-20zM32 100h4v4h-4z\" fill=\"#2b2d42\"/><path d=\"M32 84h4v4h-4zM28 88h12v4h-12zM32 92h4v4h-4z\" fill=\"#adb5bd\"/></g><g id=\"wheel-front\"><path d=\"M92 76h4v4h-4zM84 80h20v4h-20zM84 84h8v4h-8zM96 84h8v4h-8zM80 88h8v4h-8zM100 88h8v4h-8zM84 92h8v4h-8zM96 92h8v4h-8zM84 96h20v4h-20zM92 100h4v4h-4z\" fill=\"#2b2d42\"/><path d=\"M92 84h4v4h-4zM88 88h12v4h-12zM92 92h4v4h-4z\" fill=\"#adb5bd\"/></g></svg>",
+   "info": {
+    "bytes": 1328,
+    "nodes": 17,
+    "drawables": 9,
+    "colors": 6,
+    "off_palette": 5,
+    "formas": 9
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><rect x=\"12\" y=\"64\" width=\"104\" height=\"24\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"cabin\"><polygon points=\"30,64 42,42 84,42 98,64\" fill=\"#1d3557\"/></g><g id=\"window\"><polygon points=\"36,62 45,47 62,47 62,62\" fill=\"#f1faee\"/><polygon points=\"67,62 67,47 82,47 92,62\" fill=\"#f1faee\"/></g><g id=\"stripe\"><rect x=\"12\" y=\"76\" width=\"104\" height=\"5\" rx=\"2\" fill=\"#f1faee\"/></g><g id=\"headlight\"><rect x=\"108\" y=\"68\" width=\"8\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/></g><g id=\"wheel-rear\"><circle cx=\"34\" cy=\"90\" r=\"12\" fill=\"#1d3557\"/><circle cx=\"34\" cy=\"90\" r=\"5\" fill=\"#f1faee\"/></g><g id=\"wheel-front\"><circle cx=\"94\" cy=\"90\" r=\"12\" fill=\"#1d3557\"/><circle cx=\"94\" cy=\"90\" r=\"5\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 768,
+    "nodes": 18,
+    "drawables": 10,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 10
+   }
+  }
+ }
+}

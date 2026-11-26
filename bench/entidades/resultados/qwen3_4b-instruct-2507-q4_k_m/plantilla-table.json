@@ -1,0 +1,66 @@
+{
+ "entidad": "table",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"table_chair\", \"params\": {\"wood\": \"brown\", \"chair\": \"beige\"}}",
+   "tok_out": 25,
+   "seg": 4.2
+  }
+ ],
+ "tok_in": 531,
+ "tok_out": 25,
+ "seg": 4.2,
+ "seleccion": {
+  "template": "table_chair",
+  "params": {
+   "wood": "brown",
+   "chair": "beige"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"table-leg\"><rect x=\"18\" y=\"66\" width=\"6\" height=\"38\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"74\" y=\"66\" width=\"6\" height=\"38\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"tabletop\"><rect x=\"12\" y=\"58\" width=\"74\" height=\"8\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"chair-leg\"><rect x=\"90\" y=\"80\" width=\"5\" height=\"24\" rx=\"2\" fill=\"#e9d8a6\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"108\" y=\"80\" width=\"5\" height=\"24\" rx=\"2\" fill=\"#e9d8a6\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"backrest\"><rect x=\"108\" y=\"46\" width=\"6\" height=\"36\" rx=\"2\" fill=\"#e9d8a6\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"seat\"><rect x=\"88\" y=\"74\" width=\"26\" height=\"7\" rx=\"2\" fill=\"#e9d8a6\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"mug\"><rect x=\"30\" y=\"46\" width=\"10\" height=\"12\" rx=\"2\" fill=\"#f8f9fa\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"41\" cy=\"52\" r=\"3\" fill=\"none\" stroke=\"#f8f9fa\" stroke-width=\"1.5\"/></g></svg>",
+   "info": {
+    "bytes": 1269,
+    "nodes": 16,
+    "drawables": 9,
+    "colors": 4,
+    "off_palette": 3,
+    "formas": 9
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"table-leg\"><path d=\"M16 68h8v4h-8zM72 68h8v4h-8zM16 72h8v4h-8zM72 72h8v4h-8zM16 76h8v4h-8zM72 76h8v4h-8zM16 80h8v4h-8zM72 80h8v4h-8zM16 84h8v4h-8zM72 84h8v4h-8zM16 88h8v4h-8zM72 88h8v4h-8zM16 92h8v4h-8zM72 92h8v4h-8zM16 96h8v4h-8zM72 96h8v4h-8zM16 100h8v4h-8zM72 100h8v4h-8z\" fill=\"#8d5a3b\"/></g><g id=\"tabletop\"><path d=\"M12 56h16v4h-16zM40 56h48v4h-48zM12 60h76v4h-76zM12 64h76v4h-76z\" fill=\"#8d5a3b\"/></g><g id=\"chair-leg\"><path d=\"M88 80h8v4h-8zM88 84h8v4h-8zM108 84h4v4h-4zM88 88h8v4h-8zM108 88h4v4h-4zM88 92h8v4h-8zM108 92h4v4h-4zM88 96h8v4h-8zM108 96h4v4h-4zM88 100h8v4h-8zM108 100h4v4h-4z\" fill=\"#e9d8a6\"/></g><g id=\"backrest\"><path d=\"M108 44h8v4h-8zM108 48h8v4h-8zM108 52h8v4h-8zM108 56h8v4h-8zM108 60h8v4h-8zM108 64h8v4h-8zM108 68h8v4h-8zM108 80h8v4h-8z\" fill=\"#e9d8a6\"/></g><g id=\"seat\"><path d=\"M88 72h28v4h-28zM88 76h28v4h-28z\" fill=\"#e9d8a6\"/></g><g id=\"mug\"><path d=\"M28 44h12v4h-12zM28 48h16v4h-16zM28 52h16v4h-16zM28 56h12v4h-12z\" fill=\"#f8f9fa\"/></g></svg>",
+   "info": {
+    "bytes": 1044,
+    "nodes": 13,
+    "drawables": 6,
+    "colors": 3,
+    "off_palette": 2,
+    "formas": 6
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"table-leg\"><rect x=\"18\" y=\"66\" width=\"6\" height=\"38\" rx=\"2\" fill=\"#1d3557\"/><rect x=\"74\" y=\"66\" width=\"6\" height=\"38\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"tabletop\"><rect x=\"12\" y=\"58\" width=\"74\" height=\"8\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"chair-leg\"><rect x=\"90\" y=\"80\" width=\"5\" height=\"24\" rx=\"2\" fill=\"#1d3557\"/><rect x=\"108\" y=\"80\" width=\"5\" height=\"24\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"backrest\"><rect x=\"108\" y=\"46\" width=\"6\" height=\"36\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"seat\"><rect x=\"88\" y=\"74\" width=\"26\" height=\"7\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"mug\"><rect x=\"30\" y=\"46\" width=\"10\" height=\"12\" rx=\"2\" fill=\"#f1faee\"/><circle cx=\"41\" cy=\"52\" r=\"3\" fill=\"none\" stroke=\"#f1faee\" stroke-width=\"1.5\"/></g></svg>",
+   "info": {
+    "bytes": 789,
+    "nodes": 16,
+    "drawables": 9,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 9
+   }
+  }
+ }
+}

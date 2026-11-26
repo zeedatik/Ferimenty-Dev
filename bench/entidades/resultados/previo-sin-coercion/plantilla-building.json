@@ -1,0 +1,40 @@
+{
+ "entidad": "building",
+ "estrategia": "plantilla",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "building.floors=`5` no es valido; permitidos: 3, 4, 5, 6, 7"
+   ],
+   "respuesta": "{\"template\": \"building\", \"params\": {\"floors\": \"5\", \"color\": \"gray\", \"accent\": \"blue\", \"windows\": \"all\", \"roof\": \"antenna\"}}",
+   "tok_out": 42,
+   "seg": 5.1
+  },
+  {
+   "ok": false,
+   "errores": [
+    "building.floors=`6` no es valido; permitidos: 3, 4, 5, 6, 7"
+   ],
+   "respuesta": "{\"template\": \"building\", \"params\": {\"floors\": \"6\", \"color\": \"gray\", \"accent\": \"blue\", \"windows\": \"all\", \"roof\": \"antenna\"}}",
+   "tok_out": 42,
+   "seg": 2.7
+  },
+  {
+   "ok": false,
+   "errores": [
+    "building.floors=`7` no es valido; permitidos: 3, 4, 5, 6, 7"
+   ],
+   "respuesta": "{\"template\": \"building\", \"params\": {\"floors\": \"7\", \"color\": \"gray\", \"accent\": \"blue\", \"windows\": \"all\", \"roof\": \"antenna\"}}",
+   "tok_out": 42,
+   "seg": 2.9
+  }
+ ],
+ "tok_in": 1902,
+ "tok_out": 126,
+ "seg": 10.7,
+ "seleccion": null,
+ "render": {}
+}

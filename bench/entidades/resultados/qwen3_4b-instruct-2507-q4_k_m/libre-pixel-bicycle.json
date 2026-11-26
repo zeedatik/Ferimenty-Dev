@@ -1,0 +1,61 @@
+{
+ "entidad": "bicycle",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "XML mal formado: unclosed token: line 95, column 4"
+   ],
+   "truncado": true,
+   "tok_out": 2600,
+   "seg": 220.8,
+   "info": {
+    "bytes": 5675,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "XML mal formado: unclosed token: line 95, column 4"
+   ],
+   "truncado": true,
+   "tok_out": 2600,
+   "seg": 255.0,
+   "info": {
+    "bytes": 5675,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "XML mal formado: unclosed token: line 95, column 4"
+   ],
+   "truncado": true,
+   "tok_out": 2600,
+   "seg": 233.0,
+   "info": {
+    "bytes": 5674,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  }
+ ],
+ "tok_in": 6277,
+ "tok_out": 7800,
+ "seg": 708.8,
+ "svg": null
+}

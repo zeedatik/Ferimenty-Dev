@@ -1,0 +1,69 @@
+{
+ "entidad": "building",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"building\", \"params\": {\"floors\": \"5\", \"color\": \"gray\", \"accent\": \"blue\", \"windows\": \"all\", \"roof\": \"antenna\"}}",
+   "tok_out": 42,
+   "seg": 7.6
+  }
+ ],
+ "tok_in": 538,
+ "tok_out": 42,
+ "seg": 7.6,
+ "seleccion": {
+  "template": "building",
+  "params": {
+   "floors": 5,
+   "color": "gray",
+   "accent": "blue",
+   "windows": "all",
+   "roof": "antenna"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><rect x=\"34\" y=\"44\" width=\"60\" height=\"60\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"antenna\"><rect x=\"63\" y=\"30\" width=\"3\" height=\"14\" rx=\"2\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"64\" cy=\"29\" r=\"3\" fill=\"#3a86ff\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"windows\"><rect x=\"41\" y=\"48\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"48\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"75\" y=\"48\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"41\" y=\"60\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"75\" y=\"60\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"41\" y=\"72\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"72\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"75\" y=\"72\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"41\" y=\"84\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"84\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"75\" y=\"84\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#ffd166\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"door\"><rect x=\"56\" y=\"90\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 2125,
+    "nodes": 21,
+    "drawables": 16,
+    "colors": 4,
+    "off_palette": 3,
+    "formas": 16
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><path d=\"M32 44h64v4h-64zM32 48h8v4h-8zM52 48h4v4h-4zM68 48h8v4h-8zM88 48h8v4h-8zM32 52h8v4h-8zM52 52h4v4h-4zM68 52h8v4h-8zM88 52h8v4h-8zM32 56h64v4h-64zM32 60h8v4h-8zM52 60h4v4h-4zM68 60h8v4h-8zM88 60h8v4h-8zM32 64h8v4h-8zM52 64h4v4h-4zM68 64h8v4h-8zM88 64h8v4h-8zM32 68h64v4h-64zM32 72h8v4h-8zM52 72h4v4h-4zM68 72h8v4h-8zM88 72h8v4h-8zM32 76h8v4h-8zM52 76h4v4h-4zM68 76h8v4h-8zM88 76h8v4h-8zM32 80h64v4h-64zM32 84h8v4h-8zM52 84h4v4h-4zM68 84h8v4h-8zM88 84h8v4h-8zM32 88h8v4h-8zM52 88h4v4h-4zM72 88h4v4h-4zM88 88h8v4h-8zM32 92h24v4h-24zM72 92h24v4h-24zM32 96h24v4h-24zM72 96h24v4h-24zM32 100h24v4h-24zM72 100h24v4h-24z\" fill=\"#adb5bd\"/></g><g id=\"antenna\"><path d=\"M60 28h8v4h-8z\" fill=\"#3a86ff\"/><path d=\"M64 32h4v4h-4zM64 36h4v4h-4zM64 40h4v4h-4z\" fill=\"#2b2d42\"/></g><g id=\"windows\"><path d=\"M40 48h12v4h-12zM56 48h12v4h-12zM76 48h12v4h-12zM40 52h12v4h-12zM56 52h12v4h-12zM76 52h12v4h-12zM40 60h12v4h-12zM56 60h12v4h-12zM76 60h12v4h-12zM40 64h12v4h-12zM56 64h12v4h-12zM76 64h12v4h-12zM40 72h12v4h-12zM56 72h12v4h-12zM76 72h12v4h-12zM40 76h12v4h-12zM56 76h12v4h-12zM76 76h12v4h-12zM40 84h12v4h-12zM56 84h12v4h-12zM76 84h12v4h-12zM40 88h12v4h-12zM76 88h12v4h-12z\" fill=\"#ffd166\"/></g><g id=\"door\"><path d=\"M56 88h16v4h-16zM56 92h16v4h-16zM56 96h16v4h-16zM56 100h16v4h-16z\" fill=\"#2b2d42\"/></g></svg>",
+   "info": {
+    "bytes": 1376,
+    "nodes": 10,
+    "drawables": 5,
+    "colors": 4,
+    "off_palette": 4,
+    "formas": 5
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><rect x=\"34\" y=\"44\" width=\"60\" height=\"60\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"antenna\"><rect x=\"63\" y=\"30\" width=\"3\" height=\"14\" rx=\"2\" fill=\"#1d3557\"/><circle cx=\"64\" cy=\"29\" r=\"3\" fill=\"#1d3557\"/></g><g id=\"windows\"><rect x=\"41\" y=\"48\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"58\" y=\"48\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"75\" y=\"48\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"41\" y=\"60\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"58\" y=\"60\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"75\" y=\"60\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"41\" y=\"72\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"58\" y=\"72\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"75\" y=\"72\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"41\" y=\"84\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"58\" y=\"84\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"75\" y=\"84\" width=\"11\" height=\"7\" rx=\"2\" fill=\"#f1faee\"/></g><g id=\"door\"><rect x=\"56\" y=\"90\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 1165,
+    "nodes": 21,
+    "drawables": 16,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 16
+   }
+  }
+ }
+}

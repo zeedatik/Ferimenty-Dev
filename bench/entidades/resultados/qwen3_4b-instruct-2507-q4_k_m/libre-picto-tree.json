@@ -1,0 +1,34 @@
+{
+ "entidad": "tree",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 391,
+   "seg": 26.5,
+   "info": {
+    "bytes": 632,
+    "nodes": 10,
+    "drawables": 7,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     32,
+     64,
+     64,
+     52
+    ],
+    "formas": 7
+   }
+  }
+ ],
+ "tok_in": 392,
+ "tok_out": 391,
+ "seg": 26.5,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"trunk\"><polygon points=\"64,104 64,116 56,116 56,104 64,104\" fill=\"#1d3557\"/><polygon points=\"64,104 64,116 72,116 72,104 64,104\" fill=\"#1d3557\"/></g><g id=\"crown\"><polygon points=\"64,104 48,80 32,80 32,64 48,64 64,64 80,64 80,80 96,80 96,104 80,104 64,104\" fill=\"#1d3557\"/><polygon points=\"48,80 32,80 32,64 48,64\" fill=\"#f1faee\"/><polygon points=\"80,80 96,80 96,64 80,64\" fill=\"#f1faee\"/><polygon points=\"64,64 48,64 48,80 64,80\" fill=\"#f1faee\"/><polygon points=\"64,64 80,64 80,80 64,80\" fill=\"#f1faee\"/></g></svg>"
+}

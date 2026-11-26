@@ -1,0 +1,50 @@
+{
+ "entidad": "car",
+ "estilo": "flat",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "<rect stroke=\"#264 53\">: solo `none` o un color hexadecimal (#rrggbb)"
+   ],
+   "truncado": false,
+   "tok_out": 547,
+   "seg": 31.7,
+   "info": {
+    "bytes": 1257,
+    "nodes": 16,
+    "drawables": 9,
+    "colors": 5,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 547,
+   "seg": 32.9,
+   "info": {
+    "bytes": 1257,
+    "nodes": 16,
+    "drawables": 9,
+    "colors": 5,
+    "off_palette": 0,
+    "bbox": [
+     30,
+     104,
+     68,
+     32
+    ],
+    "formas": 9
+   }
+  }
+ ],
+ "tok_in": 1519,
+ "tok_out": 1094,
+ "seg": 64.6,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><rect x=\"30\" y=\"104\" width=\"68\" height=\"24\" fill=\"#e76f51\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"cabin\"><rect x=\"45\" y=\"104\" width=\"38\" height=\"24\" fill=\"#f4a261\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"window\"><rect x=\"50\" y=\"108\" width=\"28\" height=\"12\" fill=\"#e9c46a\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"headlight\"><circle cx=\"40\" cy=\"108\" r=\"4\" fill=\"#e76f51\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"58\" cy=\"108\" r=\"4\" fill=\"#e76f51\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"wheel-front\"><circle cx=\"40\" cy=\"128\" r=\"8\" fill=\"#2a9d8f\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"40\" cy=\"128\" r=\"3\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"wheel-rear\"><circle cx=\"80\" cy=\"128\" r=\"8\" fill=\"#2a9d8f\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"80\" cy=\"128\" r=\"3\" fill=\"#264653\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>"
+}

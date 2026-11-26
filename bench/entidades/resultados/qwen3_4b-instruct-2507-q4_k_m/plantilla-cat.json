@@ -1,0 +1,68 @@
+{
+ "entidad": "cat",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"animal\", \"params\": {\"species\": \"cat\", \"coat\": \"gray\", \"pattern\": \"plain\"}}",
+   "tok_out": 28,
+   "seg": 4.3
+  }
+ ],
+ "tok_in": 544,
+ "tok_out": 28,
+ "seg": 4.3,
+ "seleccion": {
+  "template": "animal",
+  "params": {
+   "species": "cat",
+   "coat": "gray",
+   "collar": "gray",
+   "pattern": "plain"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><line x1=\"34\" y1=\"66\" x2=\"20\" y2=\"52\" stroke=\"#2b2d42\" stroke-width=\"9.5\" stroke-linecap=\"round\"/><line x1=\"34\" y1=\"66\" x2=\"20\" y2=\"52\" stroke=\"#adb5bd\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"52\" x2=\"26\" y2=\"34\" stroke=\"#2b2d42\" stroke-width=\"9.5\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"52\" x2=\"26\" y2=\"34\" stroke=\"#adb5bd\" stroke-width=\"7\" stroke-linecap=\"round\"/></g><g id=\"body\"><ellipse cx=\"62\" cy=\"68\" rx=\"30\" ry=\"13\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"leg-back\"><rect x=\"38\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"49\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"leg-front\"><rect x=\"74\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"85\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"head\"><circle cx=\"98\" cy=\"50\" r=\"12\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"ear\"><polygon points=\"88,44 90,24 102,38\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><polygon points=\"98,38 106,24 110,42\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"nose\"><circle cx=\"108\" cy=\"54\" r=\"2.5\" fill=\"#f28fad\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"whiskers\"><line x1=\"108\" y1=\"56\" x2=\"124\" y2=\"52\" stroke=\"#2b2d42\" stroke-width=\"4.1\" stroke-linecap=\"round\"/><line x1=\"108\" y1=\"56\" x2=\"124\" y2=\"52\" stroke=\"#2b2d42\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><line x1=\"108\" y1=\"58\" x2=\"124\" y2=\"60\" stroke=\"#2b2d42\" stroke-width=\"4.1\" stroke-linecap=\"round\"/><line x1=\"108\" y1=\"58\" x2=\"124\" y2=\"60\" stroke=\"#2b2d42\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></g><g id=\"eye\"><circle cx=\"101\" cy=\"46\" r=\"2.2\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"collar\"><rect x=\"88\" y=\"56\" width=\"7\" height=\"14\" rx=\"2\" fill=\"#adb5bd\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 2333,
+    "nodes": 30,
+    "drawables": 19,
+    "colors": 3,
+    "off_palette": 2,
+    "formas": 19
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><path d=\"M24 32h4v4h-4zM20 36h8v4h-8zM20 40h8v4h-8zM20 44h4v4h-4zM16 48h8v4h-8zM16 52h12v4h-12zM20 56h12v4h-12zM24 60h12v4h-12zM28 64h4v4h-4z\" fill=\"#adb5bd\"/></g><g id=\"body\"><path d=\"M44 56h36v4h-36zM36 60h52v4h-52zM32 64h56v4h-56zM32 68h56v4h-56zM44 72h4v4h-4zM56 72h16v4h-16zM80 72h4v4h-4zM44 76h4v4h-4zM56 76h16v4h-16z\" fill=\"#adb5bd\"/></g><g id=\"leg-back\"><path d=\"M36 72h8v4h-8zM48 72h8v4h-8zM36 76h8v4h-8zM48 76h8v4h-8zM36 80h8v4h-8zM48 80h8v4h-8zM36 84h8v4h-8zM48 84h8v4h-8zM36 88h8v4h-8zM48 88h8v4h-8zM36 92h8v4h-8zM48 92h8v4h-8zM36 96h8v4h-8zM48 96h8v4h-8zM36 100h8v4h-8zM48 100h8v4h-8z\" fill=\"#adb5bd\"/></g><g id=\"leg-front\"><path d=\"M72 72h8v4h-8zM84 72h8v4h-8zM72 76h8v4h-8zM84 76h8v4h-8zM72 80h8v4h-8zM84 80h8v4h-8zM72 84h8v4h-8zM84 84h8v4h-8zM72 88h8v4h-8zM84 88h8v4h-8zM72 92h8v4h-8zM84 92h8v4h-8zM72 96h8v4h-8zM84 96h8v4h-8zM72 100h8v4h-8zM84 100h8v4h-8z\" fill=\"#adb5bd\"/></g><g id=\"head\"><path d=\"M92 40h16v4h-16zM88 44h12v4h-12zM104 44h4v4h-4zM84 48h28v4h-28zM88 52h16v4h-16zM96 56h8v4h-8zM96 60h4v4h-4z\" fill=\"#adb5bd\"/></g><g id=\"ear\"><path d=\"M88 24h4v4h-4zM104 24h4v4h-4zM88 28h8v4h-8zM104 28h4v4h-4zM88 32h20v4h-20zM88 36h20v4h-20zM88 40h4v4h-4z\" fill=\"#adb5bd\"/></g><g id=\"nose\"><path d=\"M104 52h4v4h-4z\" fill=\"#f28fad\"/></g><g id=\"whiskers\"><path d=\"M108 52h16v4h-16zM104 56h20v4h-20zM120 60h4v4h-4z\" fill=\"#2b2d42\"/></g><g id=\"eye\"><path d=\"M100 44h4v4h-4z\" fill=\"#2b2d42\"/></g><g id=\"collar\"><path d=\"M88 56h8v4h-8zM88 60h8v4h-8zM88 64h8v4h-8zM88 68h8v4h-8z\" fill=\"#adb5bd\"/></g></svg>",
+   "info": {
+    "bytes": 1589,
+    "nodes": 21,
+    "drawables": 10,
+    "colors": 3,
+    "off_palette": 3,
+    "formas": 10
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><line x1=\"34\" y1=\"66\" x2=\"20\" y2=\"52\" stroke=\"#1d3557\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"52\" x2=\"26\" y2=\"34\" stroke=\"#1d3557\" stroke-width=\"7\" stroke-linecap=\"round\"/></g><g id=\"body\"><ellipse cx=\"62\" cy=\"68\" rx=\"30\" ry=\"13\" fill=\"#1d3557\"/></g><g id=\"leg-back\"><rect x=\"38\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/><rect x=\"49\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"leg-front\"><rect x=\"74\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/><rect x=\"85\" y=\"74\" width=\"6\" height=\"28\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"head\"><circle cx=\"98\" cy=\"50\" r=\"12\" fill=\"#1d3557\"/></g><g id=\"ear\"><polygon points=\"88,44 90,24 102,38\" fill=\"#1d3557\"/><polygon points=\"98,38 106,24 110,42\" fill=\"#1d3557\"/></g><g id=\"nose\"><circle cx=\"108\" cy=\"54\" r=\"2.5\" fill=\"#f1faee\"/></g><g id=\"whiskers\"><line x1=\"108\" y1=\"56\" x2=\"124\" y2=\"52\" stroke=\"#f1faee\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><line x1=\"108\" y1=\"58\" x2=\"124\" y2=\"60\" stroke=\"#f1faee\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></g><g id=\"eye\"><circle cx=\"101\" cy=\"46\" r=\"2.2\" fill=\"#f1faee\"/></g><g id=\"collar\"><rect x=\"88\" y=\"56\" width=\"7\" height=\"14\" rx=\"2\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 1277,
+    "nodes": 26,
+    "drawables": 15,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 15
+   }
+  }
+ }
+}

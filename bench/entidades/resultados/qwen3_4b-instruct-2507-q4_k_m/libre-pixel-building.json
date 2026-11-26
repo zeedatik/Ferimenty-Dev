@@ -1,0 +1,50 @@
+{
+ "entidad": "building",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "<rect fill=\"#5bc-0be\">: solo `none` o un color hexadecimal (#rrggbb)"
+   ],
+   "truncado": false,
+   "tok_out": 1022,
+   "seg": 70.6,
+   "info": {
+    "bytes": 2188,
+    "nodes": 37,
+    "drawables": 32,
+    "colors": 5,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 1021,
+   "seg": 62.3,
+   "info": {
+    "bytes": 2187,
+    "nodes": 37,
+    "drawables": 32,
+    "colors": 5,
+    "off_palette": 0,
+    "bbox": [
+     20,
+     80,
+     88,
+     52
+    ],
+    "formas": 32
+   }
+  }
+ ],
+ "tok_in": 1959,
+ "tok_out": 2043,
+ "seg": 132.9,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"body\"><rect x=\"20\" y=\"104\" width=\"88\" height=\"24\" fill=\"#1c2541\"/><rect x=\"20\" y=\"128\" width=\"88\" height=\"4\" fill=\"#3a506b\"/></g><g id=\"windows\"><rect x=\"24\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"32\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"40\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"48\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"56\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"64\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"72\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"80\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"88\" y=\"112\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"24\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"32\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"40\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"48\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"56\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"64\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"72\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"80\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"88\" y=\"120\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"24\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"32\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"40\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"48\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"56\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"64\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"72\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"80\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/><rect x=\"88\" y=\"128\" width=\"4\" height=\"4\" fill=\"#5bc0be\"/></g><g id=\"door\"><rect x=\"56\" y=\"104\" width=\"16\" height=\"16\" fill=\"#f4d35e\"/><rect x=\"56\" y=\"120\" width=\"16\" height=\"4\" fill=\"#ee6c4d\"/></g><g id=\"roof\"><rect x=\"20\" y=\"80\" width=\"88\" height=\"24\" fill=\"#5bc0be\"/></g></svg>"
+}

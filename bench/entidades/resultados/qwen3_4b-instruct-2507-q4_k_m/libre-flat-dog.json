@@ -1,0 +1,68 @@
+{
+ "entidad": "dog",
+ "estilo": "flat",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la raiz debe ser <svg xmlns=\"http://www.w3.org/2000/svg\">"
+   ],
+   "truncado": false,
+   "tok_out": 655,
+   "seg": 42.2,
+   "info": {
+    "bytes": 1451,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "id=\"ear\" repetido",
+    "id=\"leg-front\" repetido",
+    "id=\"leg-back\" repetido"
+   ],
+   "truncado": false,
+   "tok_out": 655,
+   "seg": 51.9,
+   "info": {
+    "bytes": 1451,
+    "nodes": 21,
+    "drawables": 10,
+    "colors": 2,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 661,
+   "seg": 53.9,
+   "info": {
+    "bytes": 1484,
+    "nodes": 21,
+    "drawables": 10,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     30,
+     20,
+     80,
+     108
+    ],
+    "formas": 10
+   }
+  }
+ ],
+ "tok_in": 3498,
+ "tok_out": 1971,
+ "seg": 148.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"head\"><ellipse cx=\"64\" cy=\"40\" rx=\"20\" ry=\"15\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"ear-left\"><polygon points=\"50,30 60,20 70,30\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"ear-right\"><polygon points=\"75,30 85,20 95,30\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"snout\"><polygon points=\"64,45 70,55 60,55 55,45\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"body\"><rect x=\"30\" y=\"60\" width=\"68\" height=\"30\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"leg-front-left\"><rect x=\"30\" y=\"104\" width=\"12\" height=\"24\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"leg-back-left\"><rect x=\"40\" y=\"104\" width=\"12\" height=\"24\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"leg-back-right\"><rect x=\"80\" y=\"104\" width=\"12\" height=\"24\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"leg-front-right\"><rect x=\"90\" y=\"104\" width=\"12\" height=\"24\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g id=\"tail\"><polygon points=\"90,60 95,70 100,60 105,70 110,60\" fill=\"#8d5a3b\" stroke=\"#264653\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>"
+}

@@ -1,0 +1,34 @@
+{
+ "entidad": "person-walk",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 504,
+   "seg": 28.6,
+   "info": {
+    "bytes": 934,
+    "nodes": 19,
+    "drawables": 12,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     40,
+     24,
+     64,
+     66
+    ],
+    "formas": 12
+   }
+  }
+ ],
+ "tok_in": 413,
+ "tok_out": 504,
+ "seg": 28.6,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"head\"><ellipse cx=\"64\" cy=\"40\" rx=\"12\" ry=\"16\" fill=\"#1d3557\"/><circle cx=\"64\" cy=\"40\" r=\"2\" fill=\"#f1faee\"/></g><g id=\"torso\"><rect x=\"40\" y=\"50\" width=\"48\" height=\"30\" fill=\"#1d3557\"/><polygon points=\"40,50 64,40 88,50\" fill=\"#f1faee\"/></g><g id=\"arm-l\"><polygon points=\"40,50 48,40 56,50 56,60\" fill=\"#1d3557\"/><polygon points=\"48,40 56,45 56,50\" fill=\"#f1faee\"/></g><g id=\"arm-r\"><polygon points=\"88,50 96,40 104,50 104,60\" fill=\"#1d3557\"/><polygon points=\"96,40 104,45 104,50\" fill=\"#f1faee\"/></g><g id=\"leg-l\"><polygon points=\"40,80 48,70 56,80 56,90\" fill=\"#1d3557\"/><polygon points=\"48,70 56,65 56,80\" fill=\"#f1faee\"/></g><g id=\"leg-r\"><polygon points=\"88,80 96,70 104,80 104,90\" fill=\"#1d3557\"/><polygon points=\"96,70 104,65 104,80\" fill=\"#f1faee\"/></g></svg>"
+}

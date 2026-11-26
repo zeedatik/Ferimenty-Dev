@@ -1,0 +1,66 @@
+{
+ "entidad": "bicycle",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"bicycle\", \"params\": {\"frame\": \"blue\", \"basket\": false}}",
+   "tok_out": 22,
+   "seg": 4.1
+  }
+ ],
+ "tok_in": 543,
+ "tok_out": 22,
+ "seg": 4.1,
+ "seleccion": {
+  "template": "bicycle",
+  "params": {
+   "frame": "blue",
+   "basket": false
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"wheel-rear\"><circle cx=\"34\" cy=\"82\" r=\"19\" fill=\"none\" stroke=\"#2b2d42\" stroke-width=\"4\"/></g><g id=\"wheel-front\"><circle cx=\"94\" cy=\"82\" r=\"19\" fill=\"none\" stroke=\"#2b2d42\" stroke-width=\"4\"/></g><g id=\"frame\"><line x1=\"34\" y1=\"82\" x2=\"52\" y2=\"54\" stroke=\"#2b2d42\" stroke-width=\"6.9\" stroke-linecap=\"round\"/><line x1=\"34\" y1=\"82\" x2=\"52\" y2=\"54\" stroke=\"#3a86ff\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"52\" y1=\"54\" x2=\"84\" y2=\"54\" stroke=\"#2b2d42\" stroke-width=\"6.9\" stroke-linecap=\"round\"/><line x1=\"52\" y1=\"54\" x2=\"84\" y2=\"54\" stroke=\"#3a86ff\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"34\" y1=\"82\" x2=\"60\" y2=\"82\" stroke=\"#2b2d42\" stroke-width=\"6.9\" stroke-linecap=\"round\"/><line x1=\"34\" y1=\"82\" x2=\"60\" y2=\"82\" stroke=\"#3a86ff\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"82\" x2=\"52\" y2=\"54\" stroke=\"#2b2d42\" stroke-width=\"6.9\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"82\" x2=\"52\" y2=\"54\" stroke=\"#3a86ff\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"82\" x2=\"84\" y2=\"54\" stroke=\"#2b2d42\" stroke-width=\"6.9\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"82\" x2=\"84\" y2=\"54\" stroke=\"#3a86ff\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"84\" y1=\"54\" x2=\"94\" y2=\"82\" stroke=\"#2b2d42\" stroke-width=\"6.9\" stroke-linecap=\"round\"/><line x1=\"84\" y1=\"54\" x2=\"94\" y2=\"82\" stroke=\"#3a86ff\" stroke-width=\"4.4\" stroke-linecap=\"round\"/></g><g id=\"handlebar\"><line x1=\"84\" y1=\"54\" x2=\"86\" y2=\"42\" stroke=\"#2b2d42\" stroke-width=\"6.5\" stroke-linecap=\"round\"/><line x1=\"84\" y1=\"54\" x2=\"86\" y2=\"42\" stroke=\"#2b2d42\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"86\" y1=\"42\" x2=\"96\" y2=\"42\" stroke=\"#2b2d42\" stroke-width=\"6.5\" stroke-linecap=\"round\"/><line x1=\"86\" y1=\"42\" x2=\"96\" y2=\"42\" stroke=\"#2b2d42\" stroke-width=\"4\" stroke-linecap=\"round\"/></g><g id=\"seat\"><rect x=\"44\" y=\"48\" width=\"16\" height=\"5\" rx=\"2\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"crank\"><circle cx=\"60\" cy=\"82\" r=\"4\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 2141,
+    "nodes": 27,
+    "drawables": 20,
+    "colors": 2,
+    "off_palette": 2,
+    "formas": 20
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"wheel-rear\"><path d=\"M28 60h12v4h-12zM20 64h8v4h-8zM16 68h4v4h-4zM48 68h4v4h-4zM16 72h4v4h-4zM48 72h4v4h-4zM12 76h4v4h-4zM52 76h4v4h-4zM12 80h4v4h-4zM12 84h4v4h-4zM52 84h4v4h-4zM16 88h4v4h-4zM48 88h4v4h-4zM16 92h4v4h-4zM48 92h4v4h-4zM20 96h8v4h-8zM40 96h8v4h-8zM28 100h12v4h-12z\" fill=\"#2b2d42\"/></g><g id=\"wheel-front\"><path d=\"M88 60h12v4h-12zM80 64h4v4h-4zM100 64h8v4h-8zM76 68h4v4h-4zM108 68h4v4h-4zM76 72h4v4h-4zM108 72h4v4h-4zM72 76h4v4h-4zM112 76h4v4h-4zM72 80h4v4h-4zM112 80h4v4h-4zM72 84h4v4h-4zM112 84h4v4h-4zM76 88h4v4h-4zM108 88h4v4h-4zM76 92h4v4h-4zM108 92h4v4h-4zM80 96h8v4h-8zM100 96h8v4h-8zM88 100h12v4h-12z\" fill=\"#2b2d42\"/></g><g id=\"frame\"><path d=\"M48 52h32v4h-32zM48 56h8v4h-8zM76 56h12v4h-12zM44 60h4v4h-4zM52 60h4v4h-4zM72 60h8v4h-8zM84 60h4v4h-4zM40 64h8v4h-8zM52 64h4v4h-4zM72 64h4v4h-4zM84 64h8v4h-8zM40 68h4v4h-4zM56 68h4v4h-4zM68 68h8v4h-8zM88 68h4v4h-4zM36 72h4v4h-4zM56 72h4v4h-4zM64 72h8v4h-8zM88 72h4v4h-4zM32 76h8v4h-8zM56 76h12v4h-12zM92 76h4v4h-4zM32 80h24v4h-24zM92 80h4v4h-4z\" fill=\"#3a86ff\"/></g><g id=\"handlebar\"><path d=\"M84 40h16v4h-16zM84 44h4v4h-4zM84 48h4v4h-4zM80 52h8v4h-8z\" fill=\"#2b2d42\"/></g><g id=\"seat\"><path d=\"M44 48h16v4h-16z\" fill=\"#2b2d42\"/></g><g id=\"crank\"><path d=\"M56 80h8v4h-8z\" fill=\"#2b2d42\"/></g></svg>",
+   "info": {
+    "bytes": 1335,
+    "nodes": 13,
+    "drawables": 6,
+    "colors": 2,
+    "off_palette": 2,
+    "formas": 6
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"wheel-rear\"><circle cx=\"34\" cy=\"82\" r=\"19\" fill=\"none\" stroke=\"#1d3557\" stroke-width=\"4\"/></g><g id=\"wheel-front\"><circle cx=\"94\" cy=\"82\" r=\"19\" fill=\"none\" stroke=\"#1d3557\" stroke-width=\"4\"/></g><g id=\"frame\"><line x1=\"34\" y1=\"82\" x2=\"52\" y2=\"54\" stroke=\"#1d3557\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"52\" y1=\"54\" x2=\"84\" y2=\"54\" stroke=\"#1d3557\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"34\" y1=\"82\" x2=\"60\" y2=\"82\" stroke=\"#1d3557\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"82\" x2=\"52\" y2=\"54\" stroke=\"#1d3557\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"82\" x2=\"84\" y2=\"54\" stroke=\"#1d3557\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"84\" y1=\"54\" x2=\"94\" y2=\"82\" stroke=\"#1d3557\" stroke-width=\"4.4\" stroke-linecap=\"round\"/></g><g id=\"handlebar\"><line x1=\"84\" y1=\"54\" x2=\"86\" y2=\"42\" stroke=\"#1d3557\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"86\" y1=\"42\" x2=\"96\" y2=\"42\" stroke=\"#1d3557\" stroke-width=\"4\" stroke-linecap=\"round\"/></g><g id=\"seat\"><rect x=\"44\" y=\"48\" width=\"16\" height=\"5\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"crank\"><circle cx=\"60\" cy=\"82\" r=\"4\" fill=\"#1d3557\"/></g></svg>",
+   "info": {
+    "bytes": 1237,
+    "nodes": 19,
+    "drawables": 12,
+    "colors": 1,
+    "off_palette": 0,
+    "formas": 12
+   }
+  }
+ }
+}
