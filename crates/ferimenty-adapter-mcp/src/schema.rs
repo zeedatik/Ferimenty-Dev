@@ -650,7 +650,10 @@ fn build() -> Catalog {
         false,
         &["voice_id", "confirm"],
         &[
-            ("voice_id", json!({"type":"string","pattern":"^clon-[0-9a-f]{12}$"})),
+            (
+                "voice_id",
+                json!({"type":"string","pattern":"^clon-[0-9a-f]{12}$"}),
+            ),
             ("confirm", json!({"type":"boolean","const":true})),
         ],
     );

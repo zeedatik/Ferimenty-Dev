@@ -427,7 +427,10 @@ mod voice_sample {
             .iter()
             .filter(|s| s["codec_type"] == "audio")
             .count();
-        let others = streams.iter().filter(|s| s["codec_type"] != "audio").count();
+        let others = streams
+            .iter()
+            .filter(|s| s["codec_type"] != "audio")
+            .count();
         if audio == 0 {
             return Err(bad(
                 "sample_no_audio",

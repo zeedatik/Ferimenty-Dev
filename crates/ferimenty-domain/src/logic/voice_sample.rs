@@ -61,8 +61,7 @@ pub fn sniff(head: &[u8]) -> Option<SampleKind> {
     if head[0..4] == [0x1A, 0x45, 0xDF, 0xA3] {
         return Some(SampleKind::Webm);
     }
-    if &head[0..3] == b"ID3" || (head[0] == 0xFF && head[1] & 0xE0 == 0xE0 && head[1] & 0x06 != 0)
-    {
+    if &head[0..3] == b"ID3" || (head[0] == 0xFF && head[1] & 0xE0 == 0xE0 && head[1] & 0x06 != 0) {
         return Some(SampleKind::Mp3);
     }
     None
@@ -79,7 +78,11 @@ fn issue(code: &str, path: &str, message: impl Into<String>, hint: &str) -> Vali
 }
 
 /// Comprueba el tamaño y la firma de la subida. Devuelve el contenedor detectado.
-pub fn check_upload(bytes_len: u64, head: &[u8], max_bytes: u64) -> Result<SampleKind, ValidationIssue> {
+pub fn check_upload(
+    bytes_len: u64,
+    head: &[u8],
+    max_bytes: u64,
+) -> Result<SampleKind, ValidationIssue> {
     if bytes_len == 0 {
         return Err(issue(
             "sample_empty",
@@ -216,10 +219,22 @@ mod tests {
     #[test]
     fn sniff_by_content_not_extension() {
         assert_eq!(sniff(&wav_head()), Some(SampleKind::Wav));
-        assert_eq!(sniff(b"ID3\x04\x00\x00\x00\x00\x00\x00\x00\x00"), Some(SampleKind::Mp3));
-        assert_eq!(sniff(b"OggS\x00\x02\x00\x00\x00\x00\x00\x00"), Some(SampleKind::Ogg));
-        assert_eq!(sniff(b"fLaC\x00\x00\x00\x22\x10\x00\x10\x00"), Some(SampleKind::Flac));
-        assert_eq!(sniff(b"\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00"), Some(SampleKind::Mp4));
+        assert_eq!(
+            sniff(b"ID3\x04\x00\x00\x00\x00\x00\x00\x00\x00"),
+            Some(SampleKind::Mp3)
+        );
+        assert_eq!(
+            sniff(b"OggS\x00\x02\x00\x00\x00\x00\x00\x00"),
+            Some(SampleKind::Ogg)
+        );
+        assert_eq!(
+            sniff(b"fLaC\x00\x00\x00\x22\x10\x00\x10\x00"),
+            Some(SampleKind::Flac)
+        );
+        assert_eq!(
+            sniff(b"\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00"),
+            Some(SampleKind::Mp4)
+        );
         // Hostiles renombrados a .wav: Mach-O, ELF, script, PE, HTML, lista HLS, imagen.
         let hostile: [&[u8]; 8] = [
             b"\xCF\xFA\xED\xFE\x0C\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00",
@@ -242,47 +257,107 @@ mod tests {
     fn upload_limits() {
         let max = SAMPLE_MAX_UPLOAD_BYTES;
         assert_eq!(check_upload(100, &wav_head(), max), Ok(SampleKind::Wav));
-        assert_eq!(check_upload(0, &wav_head(), max).unwrap_err().code, "sample_empty");
+        assert_eq!(
+            check_upload(0, &wav_head(), max).unwrap_err().code,
+            "sample_empty"
+        );
         // 10 GB
         assert_eq!(
-            check_upload(10 * 1024 * 1024 * 1024, &wav_head(), max).unwrap_err().code,
+            check_upload(10 * 1024 * 1024 * 1024, &wav_head(), max)
+                .unwrap_err()
+                .code,
             "sample_too_large"
         );
-        assert_eq!(check_upload(100, b"MZ", max).unwrap_err().code, "sample_format");
+        assert_eq!(
+            check_upload(100, b"MZ", max).unwrap_err().code,
+            "sample_format"
+        );
         // Un límite menor del entorno manda.
-        assert_eq!(check_upload(2000, &wav_head(), 1000).unwrap_err().code, "sample_too_large");
+        assert_eq!(
+            check_upload(2000, &wav_head(), 1000).unwrap_err().code,
+            "sample_too_large"
+        );
     }
 
-    fn meta(decl: &[u8], adult: bool, ver: &str, sha: &str) -> Result<CleanCloneMeta, Vec<ValidationIssue>> {
+    fn meta(
+        decl: &[u8],
+        adult: bool,
+        ver: &str,
+        sha: &str,
+    ) -> Result<CleanCloneMeta, Vec<ValidationIssue>> {
         check_meta("Mi voz", Some("hola mundo"), ver, sha, decl, adult)
     }
 
     #[test]
     fn consent_is_enforced() {
-        let ok = meta(&[1, 2, 3, 4], true, ATTESTATION_VERSION, &attestation_sha256());
+        let ok = meta(
+            &[1, 2, 3, 4],
+            true,
+            ATTESTATION_VERSION,
+            &attestation_sha256(),
+        );
         assert_eq!(ok.unwrap().declarations, vec![1, 2, 3, 4]);
         let codes = |r: Result<CleanCloneMeta, Vec<ValidationIssue>>| {
-            r.unwrap_err().into_iter().map(|i| i.code).collect::<Vec<_>>()
+            r.unwrap_err()
+                .into_iter()
+                .map(|i| i.code)
+                .collect::<Vec<_>>()
         };
         assert_eq!(
-            codes(meta(&[1, 2, 3], true, ATTESTATION_VERSION, &attestation_sha256())),
+            codes(meta(
+                &[1, 2, 3],
+                true,
+                ATTESTATION_VERSION,
+                &attestation_sha256()
+            )),
             ["consent_missing"]
         );
         assert_eq!(
-            codes(meta(&[1, 2, 3, 4], false, ATTESTATION_VERSION, &attestation_sha256())),
+            codes(meta(
+                &[1, 2, 3, 4],
+                false,
+                ATTESTATION_VERSION,
+                &attestation_sha256()
+            )),
             ["adult_required"]
         );
         assert_eq!(
-            codes(meta(&[1, 2, 3, 4], true, "voz-atestacion-2025-01-r0", &attestation_sha256())),
+            codes(meta(
+                &[1, 2, 3, 4],
+                true,
+                "voz-atestacion-2025-01-r0",
+                &attestation_sha256()
+            )),
             ["attestation_outdated"]
         );
         assert_eq!(
-            codes(meta(&[1, 2, 3, 4], true, ATTESTATION_VERSION, &"0".repeat(64))),
+            codes(meta(
+                &[1, 2, 3, 4],
+                true,
+                ATTESTATION_VERSION,
+                &"0".repeat(64)
+            )),
             ["attestation_outdated"]
         );
         // Declaraciones fuera de rango o repetidas no valen por las cuatro.
-        assert!(meta(&[1, 1, 1, 1], true, ATTESTATION_VERSION, &attestation_sha256()).is_err());
-        assert!(meta(&[1, 2, 3, 9], true, ATTESTATION_VERSION, &attestation_sha256()).is_err());
+        assert!(
+            meta(
+                &[1, 1, 1, 1],
+                true,
+                ATTESTATION_VERSION,
+                &attestation_sha256()
+            )
+            .is_err()
+        );
+        assert!(
+            meta(
+                &[1, 2, 3, 9],
+                true,
+                ATTESTATION_VERSION,
+                &attestation_sha256()
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -309,7 +384,13 @@ mod tests {
         let id = clone_voice_id(&"ab12".repeat(16));
         assert_eq!(id, "clon-ab12ab12ab12");
         assert!(is_clone_id(&id));
-        for bad in ["clon-", "clon-xyz", "clon-../../etc/p", "Monica", "clon-ab12ab12ab12/x"] {
+        for bad in [
+            "clon-",
+            "clon-xyz",
+            "clon-../../etc/p",
+            "Monica",
+            "clon-ab12ab12ab12/x",
+        ] {
             assert!(!is_clone_id(bad), "{bad}");
         }
     }

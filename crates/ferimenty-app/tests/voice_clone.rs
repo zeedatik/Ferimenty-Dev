@@ -13,10 +13,7 @@ use ferimenty_testkit::{FakeTts, write_wav};
 use std::sync::Arc;
 
 fn wav_bytes(seconds: f32, tone: f32) -> Vec<u8> {
-    let p = std::env::temp_dir().join(format!(
-        "vc-{}-{seconds}-{tone}.wav",
-        std::process::id()
-    ));
+    let p = std::env::temp_dir().join(format!("vc-{}-{seconds}-{tone}.wav", std::process::id()));
     let n = (seconds * 24_000.0) as usize;
     let s: Vec<i16> = (0..n)
         .map(|i| ((i as f32 * tone).sin() * 9000.0) as i16)
@@ -37,6 +34,8 @@ fn upload(data: Vec<u8>) -> VoiceCloneUpload {
         adult: true,
     }
 }
+
+type Mutation = Box<dyn Fn(&mut VoiceCloneUpload)>;
 
 fn code(e: FerimentyError) -> String {
     match e {
@@ -62,7 +61,13 @@ fn attestation_text_matches_the_legal_policy_word_for_word() {
             .join("../../docs/legal/politica-de-voz-clonada-y-consentimiento.md"),
     )
     .unwrap();
-    let es = doc.split("**ES**").nth(1).unwrap().split("**EN**").next().unwrap();
+    let es = doc
+        .split("**ES**")
+        .nth(1)
+        .unwrap()
+        .split("**EN**")
+        .next()
+        .unwrap();
     let lines: Vec<String> = es
         .lines()
         .filter_map(|l| l.strip_prefix("> "))
@@ -75,7 +80,11 @@ fn attestation_text_matches_the_legal_policy_word_for_word() {
 #[tokio::test]
 async fn without_a_cloning_engine_the_route_does_not_exist() {
     let h = harness(Opts::default());
-    let e = h.app.clone_voice(upload(wav_bytes(5.0, 0.05))).await.unwrap_err();
+    let e = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.05)))
+        .await
+        .unwrap_err();
     assert!(matches!(e, FerimentyError::NotFound(_)), "{e:?}");
     assert!(!h.app.voice_cloning_available());
 }
@@ -83,7 +92,11 @@ async fn without_a_cloning_engine_the_route_does_not_exist() {
 #[tokio::test]
 async fn consent_is_recorded_without_ip_and_the_voice_is_listed() {
     let (h, tts) = cloning_harness();
-    let v = h.app.clone_voice(upload(wav_bytes(5.0, 0.05))).await.unwrap();
+    let v = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.05)))
+        .await
+        .unwrap();
     assert!(v.id.starts_with("clon-") && v.tipo == "sample" && v.nombre == "Mi voz");
     let consent = &tts.consents()[0];
     assert_eq!(consent.atestacion_version, ATTESTATION_VERSION);
@@ -119,10 +132,16 @@ async fn consent_is_recorded_without_ip_and_the_voice_is_listed() {
 #[tokio::test]
 async fn the_server_refuses_without_every_declaration_even_if_the_front_is_tampered() {
     let (h, tts) = cloning_harness();
-    let cases: Vec<(Box<dyn Fn(&mut VoiceCloneUpload)>, &str)> = vec![
-        (Box::new(|u| u.declarations = vec![1, 2, 3]), "consent_missing"),
+    let cases: Vec<(Mutation, &str)> = vec![
+        (
+            Box::new(|u| u.declarations = vec![1, 2, 3]),
+            "consent_missing",
+        ),
         (Box::new(|u| u.declarations = vec![]), "consent_missing"),
-        (Box::new(|u| u.declarations = vec![1, 1, 1, 1]), "consent_missing"),
+        (
+            Box::new(|u| u.declarations = vec![1, 1, 1, 1]),
+            "consent_missing",
+        ),
         (Box::new(|u| u.adult = false), "adult_required"),
         (
             Box::new(|u| u.attestation_version = "voz-atestacion-2025-01-r0".into()),
@@ -155,13 +174,13 @@ async fn hostile_uploads_are_rejected_before_and_after_decoding() {
     let mut truncated = wav_bytes(0.5, 0.05);
     truncated[40..44].copy_from_slice(&(24_000u32 * 2 * 30).to_le_bytes());
     let cases: Vec<(Vec<u8>, &str)> = vec![
-        (elf, "sample_format"),                      // ejecutable renombrado a .wav
+        (elf, "sample_format"), // ejecutable renombrado a .wav
         (b"#!/bin/sh\nrm -rf /\n\n\n\n".to_vec(), "sample_format"), // script
         (b"<html><script>1</script></html>".to_vec(), "sample_format"),
-        (vec![], "sample_empty"),                    // duración 0
+        (vec![], "sample_empty"),                          // duración 0
         (vec![0u8; 26 * 1024 * 1024], "sample_too_large"), // tope de tamaño (nunca 10 GB en memoria)
-        (control, "sample_malformed"),               // firma WAV con cuerpo basura
-        (truncated, "sample_too_short"),             // truncado
+        (control, "sample_malformed"),                     // firma WAV con cuerpo basura
+        (truncated, "sample_too_short"),                   // truncado
         (wav_bytes(1.0, 0.05), "sample_too_short"),
         (wav_bytes(70.0, 0.05), "sample_too_long"),
     ];
@@ -175,13 +194,31 @@ async fn hostile_uploads_are_rejected_before_and_after_decoding() {
 #[tokio::test]
 async fn same_sample_is_not_duplicated_and_the_fourth_voice_is_refused() {
     let (h, tts) = cloning_harness();
-    let a = h.app.clone_voice(upload(wav_bytes(5.0, 0.05))).await.unwrap();
-    let again = h.app.clone_voice(upload(wav_bytes(5.0, 0.05))).await.unwrap();
+    let a = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.05)))
+        .await
+        .unwrap();
+    let again = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.05)))
+        .await
+        .unwrap();
     assert_eq!(a.id, again.id);
     assert_eq!(tts.consents().len(), 1);
-    h.app.clone_voice(upload(wav_bytes(5.0, 0.07))).await.unwrap();
-    h.app.clone_voice(upload(wav_bytes(5.0, 0.09))).await.unwrap();
-    let e = h.app.clone_voice(upload(wav_bytes(5.0, 0.11))).await.unwrap_err();
+    h.app
+        .clone_voice(upload(wav_bytes(5.0, 0.07)))
+        .await
+        .unwrap();
+    h.app
+        .clone_voice(upload(wav_bytes(5.0, 0.09)))
+        .await
+        .unwrap();
+    let e = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.11)))
+        .await
+        .unwrap_err();
     assert_eq!(code(e), "voice_limit");
     assert_eq!(tts.consents().len(), 3);
 }
@@ -189,12 +226,19 @@ async fn same_sample_is_not_duplicated_and_the_fourth_voice_is_refused() {
 #[tokio::test]
 async fn forgetting_a_voice_removes_it_and_builtin_voices_cannot_be_forgotten() {
     let (h, _tts) = cloning_harness();
-    let v = h.app.clone_voice(upload(wav_bytes(5.0, 0.05))).await.unwrap();
+    let v = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.05)))
+        .await
+        .unwrap();
     h.app.forget_voice(&v.id).await.unwrap();
     assert!(!h.app.voices().await.unwrap().iter().any(|x| x.id == v.id));
     for id in [v.id.as_str(), "default", "../x", "clon-../../etc"] {
         assert!(
-            matches!(h.app.forget_voice(id).await, Err(FerimentyError::NotFound(_))),
+            matches!(
+                h.app.forget_voice(id).await,
+                Err(FerimentyError::NotFound(_))
+            ),
             "{id}"
         );
     }
@@ -203,11 +247,19 @@ async fn forgetting_a_voice_removes_it_and_builtin_voices_cannot_be_forgotten() 
 #[tokio::test]
 async fn cloned_voice_preview_is_never_cached_and_unloads_the_model() {
     let (h, tts) = cloning_harness();
-    let v = h.app.clone_voice(upload(wav_bytes(5.0, 0.05))).await.unwrap();
+    let v = h
+        .app
+        .clone_voice(upload(wav_bytes(5.0, 0.05)))
+        .await
+        .unwrap();
     let before = tts.unloads();
     let wav = h.app.voice_preview(&v.id).await.unwrap();
     assert_eq!(&wav[..4], b"RIFF");
-    assert_eq!(tts.unloads(), before + 1, "la vista previa descarga el modelo");
+    assert_eq!(
+        tts.unloads(),
+        before + 1,
+        "la vista previa descarga el modelo"
+    );
     let cache = h.artifacts.root().join("_voces/preview");
     let n = cache.read_dir().map_or(0, std::iter::Iterator::count);
     assert_eq!(n, 0, "la muestra de una voz propia no se guarda en caché");

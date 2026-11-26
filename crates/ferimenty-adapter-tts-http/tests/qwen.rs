@@ -85,10 +85,9 @@ async fn synthesizes_through_the_sidecar_with_normalized_text() {
         .unwrap();
     assert!(r.duration_s > 1.0);
     assert_eq!(r.sample_rate, 24_000);
-    let sent: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(d.path().join("last_request.json")).unwrap(),
-    )
-    .unwrap();
+    let sent: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.path().join("last_request.json")).unwrap())
+            .unwrap();
     let text = sent["text"].as_str().unwrap();
     assert!(text.contains("efe be i"), "{text}");
     assert!(text.contains("mil quinientos"), "{text}");
@@ -121,12 +120,21 @@ async fn catalog_marks_quality_and_falls_back_when_not_installed() {
     let tts = QwenTts::new(cfg);
     assert!(!tts.supports_cloning());
     let voices = tts.list_voices().await.unwrap();
-    let qwen: Vec<_> = voices.iter().filter(|v| v.id.starts_with("qwen-")).collect();
+    let qwen: Vec<_> = voices
+        .iter()
+        .filter(|v| v.id.starts_with("qwen-"))
+        .collect();
     assert_eq!(qwen.len(), 2, "{voices:?}");
-    assert!(qwen.iter().all(|v| v.requiere_modelo && v.calidad.as_deref() == Some("alta")));
+    assert!(
+        qwen.iter()
+            .all(|v| v.requiere_modelo && v.calidad.as_deref() == Some("alta"))
+    );
     assert!(qwen.iter().any(|v| v.genero.as_deref() == Some("f")));
     assert!(qwen.iter().any(|v| v.genero.as_deref() == Some("m")));
-    let basic: Vec<_> = voices.iter().filter(|v| !v.id.starts_with("qwen-")).collect();
+    let basic: Vec<_> = voices
+        .iter()
+        .filter(|v| !v.id.starts_with("qwen-"))
+        .collect();
     assert!(!basic.is_empty());
     assert!(basic.iter().all(|v| v.calidad.as_deref() == Some("baja")));
     // `default` y las voces de respaldo siguen sonando con el motor básico.
@@ -151,7 +159,11 @@ async fn version_is_stable_whether_or_not_the_model_is_installed() {
     let not_ready = QwenTts::new(QwenConfig::new(a.path()));
     let ready = QwenTts::new(ready_cfg(b.path()));
     assert!(ready.supports_cloning() && !not_ready.supports_cloning());
-    assert!(not_ready.version().starts_with("tts-qwen/1 (Qwen3-TTS-12Hz-0.6B-Base-8bit@"));
+    assert!(
+        not_ready
+            .version()
+            .starts_with("tts-qwen/1 (Qwen3-TTS-12Hz-0.6B-Base-8bit@")
+    );
     // El respaldo entra en la versión, el estado de la descarga no.
     assert_eq!(
         not_ready.version(),
@@ -255,7 +267,9 @@ async fn serve(files: Vec<(String, Vec<u8>)>, corrupt: Option<String>) -> String
     let url = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move {
         loop {
-            let Ok((mut s, _)) = l.accept().await else { return };
+            let Ok((mut s, _)) = l.accept().await else {
+                return;
+            };
             let files = files.clone();
             let corrupt = corrupt.clone();
             tokio::spawn(async move {
@@ -265,10 +279,17 @@ async fn serve(files: Vec<(String, Vec<u8>)>, corrupt: Option<String>) -> String
                 let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
                 let range = head
                     .lines()
-                    .find_map(|l| l.to_ascii_lowercase().strip_prefix("range: bytes=").map(str::to_owned))
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("range: bytes=")
+                            .map(str::to_owned)
+                    })
                     .and_then(|r| r.trim_end_matches('-').parse::<usize>().ok());
-                let Some((name, bytes)) = files.iter().find(|(p, _)| path.ends_with(p.as_str())) else {
-                    let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n").await;
+                let Some((name, bytes)) = files.iter().find(|(p, _)| path.ends_with(p.as_str()))
+                else {
+                    let _ = s
+                        .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+                        .await;
                     return;
                 };
                 let mut body = bytes.clone();
@@ -276,10 +297,15 @@ async fn serve(files: Vec<(String, Vec<u8>)>, corrupt: Option<String>) -> String
                     body[0] ^= 0xFF;
                 }
                 let (status, slice) = match range {
-                    Some(from) if from <= body.len() => ("206 Partial Content", body[from..].to_vec()),
+                    Some(from) if from <= body.len() => {
+                        ("206 Partial Content", body[from..].to_vec())
+                    }
                     _ => ("200 OK", body),
                 };
-                let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", slice.len());
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    slice.len()
+                );
                 let _ = s.write_all(head.as_bytes()).await;
                 let _ = s.write_all(&slice).await;
             });
@@ -302,7 +328,10 @@ async fn wait_install(tts: &QwenTts) -> ferimenty_domain::VoiceEngineStatus {
 fn files() -> Vec<(&'static str, Vec<u8>)> {
     vec![
         ("config.json", b"{\"a\":1}".to_vec()),
-        ("model.safetensors", (0..200_000u32).flat_map(|i| i.to_le_bytes()).collect()),
+        (
+            "model.safetensors",
+            (0..200_000u32).flat_map(|i| i.to_le_bytes()).collect(),
+        ),
     ]
 }
 
@@ -312,8 +341,15 @@ async fn download_verifies_hash_reports_progress_and_marks_ready() {
     let f = files();
     let mut cfg = QwenConfig::new(d.path());
     cfg.manifest = manifest_for(&f);
-    cfg.launch_override = Some(LaunchOverride { python: PY.into(), script: fixture(d.path()) });
-    let url = serve(f.iter().map(|(p, b)| ((*p).into(), b.clone())).collect(), None).await;
+    cfg.launch_override = Some(LaunchOverride {
+        python: PY.into(),
+        script: fixture(d.path()),
+    });
+    let url = serve(
+        f.iter().map(|(p, b)| ((*p).into(), b.clone())).collect(),
+        None,
+    )
+    .await;
     cfg.download_base_url = Some(url);
     let total: u64 = f.iter().map(|(_, b)| b.len() as u64).sum();
     let tts = QwenTts::new(cfg.clone());
@@ -334,7 +370,10 @@ async fn corrupt_download_is_discarded_and_reported() {
     let f = files();
     let mut cfg = QwenConfig::new(d.path());
     cfg.manifest = manifest_for(&f);
-    cfg.launch_override = Some(LaunchOverride { python: PY.into(), script: fixture(d.path()) });
+    cfg.launch_override = Some(LaunchOverride {
+        python: PY.into(),
+        script: fixture(d.path()),
+    });
     cfg.download_base_url = Some(
         serve(
             f.iter().map(|(p, b)| ((*p).into(), b.clone())).collect(),
@@ -359,9 +398,16 @@ async fn interrupted_download_resumes_from_the_part_file() {
     let f = files();
     let mut cfg = QwenConfig::new(d.path());
     cfg.manifest = manifest_for(&f);
-    cfg.launch_override = Some(LaunchOverride { python: PY.into(), script: fixture(d.path()) });
+    cfg.launch_override = Some(LaunchOverride {
+        python: PY.into(),
+        script: fixture(d.path()),
+    });
     cfg.download_base_url = Some(
-        serve(f.iter().map(|(p, b)| ((*p).into(), b.clone())).collect(), None).await,
+        serve(
+            f.iter().map(|(p, b)| ((*p).into(), b.clone())).collect(),
+            None,
+        )
+        .await,
     );
     // Una descarga anterior dejó la mitad.
     let dir = d.path().join("models").join(&cfg.manifest.model_id);

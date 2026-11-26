@@ -42,7 +42,16 @@ const UNITS: [&str; 30] = [
     "veintinueve",
 ];
 const TENS: [&str; 10] = [
-    "", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa",
+    "",
+    "",
+    "",
+    "treinta",
+    "cuarenta",
+    "cincuenta",
+    "sesenta",
+    "setenta",
+    "ochenta",
+    "noventa",
 ];
 const HUNDREDS: [&str; 10] = [
     "",
@@ -171,7 +180,10 @@ fn number_token(tok: &str) -> String {
     let thousands = tok.contains('.')
         && !tok.contains(',')
         && tok.split('.').skip(1).all(|g| g.len() == 3)
-        && tok.split('.').next().is_some_and(|g| (1..=3).contains(&g.len()));
+        && tok
+            .split('.')
+            .next()
+            .is_some_and(|g| (1..=3).contains(&g.len()));
     let (int_part, frac) = if thousands {
         (tok.replace('.', ""), None)
     } else if let Some((a, b)) = tok.split_once([',', '.']) {
@@ -514,7 +526,10 @@ mod tests {
             normalize_for_speech("Mide 3,5 metros"),
             "Mide tres coma cinco metros."
         );
-        assert_eq!(normalize_for_speech("Cuesta $20."), "Cuesta veinte dólares.");
+        assert_eq!(
+            normalize_for_speech("Cuesta $20."),
+            "Cuesta veinte dólares."
+        );
         assert_eq!(
             normalize_for_speech("A las 10:30 llega"),
             "A las diez treinta llega."
@@ -553,7 +568,10 @@ mod tests {
     #[test]
     fn deterministic() {
         let a = normalize_for_speech("En 1990, el 12% de 3.000.000 de personas");
-        assert_eq!(a, normalize_for_speech("En 1990, el 12% de 3.000.000 de personas"));
+        assert_eq!(
+            a,
+            normalize_for_speech("En 1990, el 12% de 3.000.000 de personas")
+        );
         assert!(a.contains("mil novecientos noventa"));
         assert!(a.contains("tres millones"));
     }

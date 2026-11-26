@@ -1,9 +1,7 @@
 //! `FakeTts` (tonos), `FakeAligner` y utilidades WAV.
 
 use async_trait::async_trait;
-use ferimenty_domain::{
-    AlignedWord, CancelToken, FerimentyError, VoiceEngineStatus, VoiceInfo,
-};
+use ferimenty_domain::{AlignedWord, CancelToken, FerimentyError, VoiceEngineStatus, VoiceInfo};
 use ferimenty_ports::{
     CloneVoiceRequest, SpeechRequest, SpeechResult, SpeechSynthesizer, SubtitleAligner,
 };
@@ -110,7 +108,12 @@ impl FakeTts {
     }
     /// Registros de consentimiento guardados (para comprobar qué se registra).
     pub fn consents(&self) -> Vec<ferimenty_domain::ConsentRecord> {
-        self.cloned.lock().unwrap().iter().map(|(_, c)| c.clone()).collect()
+        self.cloned
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, c)| c.clone())
+            .collect()
     }
     pub fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
@@ -191,7 +194,10 @@ impl SpeechSynthesizer for FakeTts {
             return Err(FerimentyError::NotFound("réplica de voz".into()));
         }
         let info = VoiceInfo::new(req.id, req.name, req.language, "sample");
-        self.cloned.lock().unwrap().push((info.clone(), req.consent));
+        self.cloned
+            .lock()
+            .unwrap()
+            .push((info.clone(), req.consent));
         Ok(info)
     }
 

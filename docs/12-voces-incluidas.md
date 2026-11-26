@@ -4,6 +4,8 @@ Estado: borrador de fase 2. Fecha de las búsquedas: 2026-11-17. Alcance: solo d
 
 Decisión del dueño: ofrecer 2 voces incluidas y gratis (una masculina y una femenina), naturales y de uso libre (uso comercial y redistribución de las salidas), para quien no quiera subir su propia voz. La voz propia se sigue clonando desde ~30 s con un TTS ligero (candidato Pocket TTS de Kyutai; el modelo aún no está confirmado, ver 03 §2.4).
 
+> **Actualización 2026-11-25 (contrato v14).** El dueño decidió sustituir `say`/eSpeak por Qwen3-TTS (Apache-2.0). Las dos voces incluidas son «Lucía» (femenina) y «Mateo» (masculina), español de México, **diseñadas** con Qwen3-TTS VoiceDesign (no copian a nadie ni usan corpus GPL); la voz propia se replica con el modelo Base. Pocket TTS y Kokoro quedan como alternativas no usadas. Decisión, medidas y atribución: [VOZ-QWEN-TTS](contratos/VOZ-QWEN-TTS.md). Atribución para «Créditos y licencias»: Qwen3-TTS © Alibaba Qwen (Apache-2.0); conversión MLX de `mlx-community` (Apache-2.0); `mlx` y `mlx-audio` (MIT). Pendiente: la prueba auditiva A/B de §6 con estas voces.
+
 Marcas: **[V]** verificado en fuente primaria (ficha o README oficial leído en esta sesión); **[S]** secundario (blog, espejo, agregador o inferencia); **[P]** pendiente de comprobar antes de producción.
 
 ## Resumen ejecutivo

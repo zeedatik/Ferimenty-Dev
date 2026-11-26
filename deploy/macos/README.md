@@ -15,6 +15,10 @@ El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front está
 - **Sin ventana.** `--no-browser` (o `--no-window`) arranca solo el servidor, como usa el smoke.
 - **Límite conocido.** Cada arranque usa un puerto distinto, así que `localStorage` del front no persiste entre sesiones (el front no depende de él).
 
+## Voz de calidad y réplica de voz
+
+`dev-mac` usa `[tts] adapter = "qwen"` con respaldo `say`. La primera vez, el selector de voz del front ofrece «Descargar el modelo de voz» (1,99 GB, con progreso y cancelación) y prepara un Python aislado en `~/Library/Application Support/Ferimenty/voice-runtime`. Hasta entonces suena `say`, rotulada «calidad básica». El servicio de voz es un proceso hijo de `ferimenty serve`: se detiene al descargar el turno, tras 120 s sin uso y cuando el lanzador cierra la app (vigila a su proceso padre). El diagnóstico `--check` no exige el modelo. Si cambias `--data-dir`, fija `FERIMENTY_VOICE_HOME` para reutilizar los pesos. Detalles: [VOZ-QWEN-TTS](../../docs/contratos/VOZ-QWEN-TTS.md). El selector de archivos del lanzador (`NSOpenPanel`) ya cubre la subida de la muestra; la ventana nativa con la subida **no se probó a mano** (sí el front contra el mock y la API real).
+
 ## Windows y Linux (plan, sin implementar)
 
 La ventana propia es solo de macOS. Para los otros destinos el plan es un lanzador Rust pequeño con [`wry`](https://github.com/tauri-apps/wry) y [`tao`](https://github.com/tauri-apps/tao), que usa WebView2 en Windows y WebKitGTK en Linux. Arrancaría `ferimenty serve --bind 127.0.0.1:0`, esperaría la línea «Ferimenty disponible en», abriría la ventana y detendría el servidor al cerrarla. Cada plataforma replicaría los mismos contratos: user-agent con `FerimentyApp/<versión>`, enlaces externos al navegador del sistema, diálogo de guardado para las descargas (`with_download_started_handler`) y recuerdo de tamaño y posición en la carpeta de datos. Requisitos y riesgos: WebView2 Runtime en Windows 10 (viene en Windows 11) y `webkit2gtk-4.1` en Linux. Pendiente verificar que SSE y la descarga con `Content-Disposition` se comportan igual en cada motor.

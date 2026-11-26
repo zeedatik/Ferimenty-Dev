@@ -7,11 +7,14 @@ use ferimenty_domain::FerimentyError;
 use serde_json::Value;
 
 pub const MANIFEST_JSON: &str = include_str!("../../../tools/tts-sidecar/qwen-manifest.json");
-pub const REQUIREMENTS_LOCK: &str = include_str!("../../../tools/tts-sidecar/requirements-mlx.lock");
+pub const REQUIREMENTS_LOCK: &str =
+    include_str!("../../../tools/tts-sidecar/requirements-mlx.lock");
 pub const SIDECAR_PY: &str = include_str!("../../../tools/tts-sidecar/qwen_server.py");
 pub const VOICES_CATALOG: &str = include_str!("../../../tools/tts-sidecar/voices/catalog.json");
-pub const VOICE_QWEN_ES_F: &[u8] = include_bytes!("../../../tools/tts-sidecar/voices/qwen-es-f.wav");
-pub const VOICE_QWEN_ES_M: &[u8] = include_bytes!("../../../tools/tts-sidecar/voices/qwen-es-m.wav");
+pub const VOICE_QWEN_ES_F: &[u8] =
+    include_bytes!("../../../tools/tts-sidecar/voices/qwen-es-f.wav");
+pub const VOICE_QWEN_ES_M: &[u8] =
+    include_bytes!("../../../tools/tts-sidecar/voices/qwen-es-m.wav");
 
 /// Servidores desde los que se acepta descargar (y redirecciones). Todo `https`.
 pub const ALLOWED_HOST_SUFFIXES: [&str; 4] = [
@@ -150,7 +153,9 @@ mod tests {
     fn only_https_known_hosts() {
         assert!(host_allowed("https://huggingface.co/x"));
         assert!(host_allowed("https://cas-bridge.xethub.hf.co/x?y=1"));
-        assert!(host_allowed("https://release-assets.githubusercontent.com/a"));
+        assert!(host_allowed(
+            "https://release-assets.githubusercontent.com/a"
+        ));
         for bad in [
             "http://huggingface.co/x",
             "https://evil.example/huggingface.co",

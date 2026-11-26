@@ -95,13 +95,20 @@ async fn accepted_formats_become_mono_24k_wav_trimmed_to_30_s() {
         ("d.flac", vec!["-c:a", "flac"], 5.0, "flac"),
         ("e.m4a", vec!["-c:a", "aac"], 5.0, "m4a"),
         // Formato raro: mu-law de 8 kHz en WAV.
-        ("f.wav", vec!["-c:a", "pcm_mulaw", "-ar", "8000"], 5.0, "mulaw"),
+        (
+            "f.wav",
+            vec!["-c:a", "pcm_mulaw", "-ar", "8000"],
+            5.0,
+            "mulaw",
+        ),
         // Más de 30 s: se recorta a 30.
         ("g.wav", vec!["-ar", "48000"], 45.0, "larga"),
     ];
     for (name, args, secs, tag) in cases {
         let f = make(d.path(), name, secs, &[], &args);
-        let info = normalize(&f).await.unwrap_or_else(|e| panic!("{tag}: {e:?}"));
+        let info = normalize(&f)
+            .await
+            .unwrap_or_else(|e| panic!("{tag}: {e:?}"));
         let (dur, fmt, codec) = probe(&f.with_extension("norm.wav"));
         assert_eq!(fmt, "24000Hz/1ch", "{tag}");
         assert_eq!(codec, "pcm_s16le", "{tag}");
@@ -120,14 +127,41 @@ async fn out_of_range_silent_video_and_malformed_files_are_rejected() {
     }
     let d = tempfile::tempdir().unwrap();
     // Corta, larga y justo en el borde.
-    assert_eq!(code(normalize(&make(d.path(), "c.wav", 1.5, &[], &[])).await.unwrap_err()), "sample_too_short");
-    assert_eq!(code(normalize(&make(d.path(), "l.wav", 75.0, &[], &[])).await.unwrap_err()), "sample_too_long");
-    normalize(&make(d.path(), "ok3.wav", 3.2, &[], &[])).await.unwrap();
+    assert_eq!(
+        code(
+            normalize(&make(d.path(), "c.wav", 1.5, &[], &[]))
+                .await
+                .unwrap_err()
+        ),
+        "sample_too_short"
+    );
+    assert_eq!(
+        code(
+            normalize(&make(d.path(), "l.wav", 75.0, &[], &[]))
+                .await
+                .unwrap_err()
+        ),
+        "sample_too_long"
+    );
+    normalize(&make(d.path(), "ok3.wav", 3.2, &[], &[]))
+        .await
+        .unwrap();
     // Silencio.
     let silent = d.path().join("s.wav");
     assert!(
         Command::new(ffmpeg())
-            .args(["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "5"])
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=r=24000:cl=mono",
+                "-t",
+                "5"
+            ])
             .arg(&silent)
             .status()
             .unwrap()
@@ -138,13 +172,30 @@ async fn out_of_range_silent_video_and_malformed_files_are_rejected() {
     let video = d.path().join("v.mp4");
     assert!(
         Command::new(ffmpeg())
-            .args(["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=4", "-f", "lavfi", "-i", "sine=duration=4", "-shortest"])
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=64x64:d=4",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=duration=4",
+                "-shortest"
+            ])
             .arg(&video)
             .status()
             .unwrap()
             .success()
     );
-    assert_eq!(code(normalize(&video).await.unwrap_err()), "sample_not_audio_only");
+    assert_eq!(
+        code(normalize(&video).await.unwrap_err()),
+        "sample_not_audio_only"
+    );
     // WAV truncado: la cabecera dice 30 s y el archivo trae menos de 1 s.
     let wav = make(d.path(), "t.wav", 30.0, &[], &["-ar", "24000"]);
     let mut bytes = std::fs::read(&wav).unwrap();
@@ -152,17 +203,29 @@ async fn out_of_range_silent_video_and_malformed_files_are_rejected() {
     let cut = d.path().join("cut.wav");
     std::fs::write(&cut, &bytes).unwrap();
     let e = code(normalize(&cut).await.unwrap_err());
-    assert!(matches!(e.as_str(), "sample_too_short" | "sample_malformed"), "{e}");
+    assert!(
+        matches!(e.as_str(), "sample_too_short" | "sample_malformed"),
+        "{e}"
+    );
     // Solo la cabecera (duración 0) y firma WAV con cuerpo basura.
     let hdr = d.path().join("h.wav");
     std::fs::write(&hdr, &std::fs::read(&wav).unwrap()[..44]).unwrap();
     let e = code(normalize(&hdr).await.unwrap_err());
-    assert!(matches!(e.as_str(), "sample_empty" | "sample_too_short" | "sample_malformed"), "{e}");
+    assert!(
+        matches!(
+            e.as_str(),
+            "sample_empty" | "sample_too_short" | "sample_malformed"
+        ),
+        "{e}"
+    );
     let junk = d.path().join("j.wav");
     let mut b = b"RIFF\xFF\xFF\xFF\x7FWAVEfmt ".to_vec();
     b.extend((0..4000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8));
     std::fs::write(&junk, b).unwrap();
-    assert_eq!(code(normalize(&junk).await.unwrap_err()), "sample_malformed");
+    assert_eq!(
+        code(normalize(&junk).await.unwrap_err()),
+        "sample_malformed"
+    );
 }
 
 #[tokio::test]
@@ -174,10 +237,22 @@ async fn disguised_files_never_reach_ffmpeg_and_odd_names_are_just_names() {
     let d = tempfile::tempdir().unwrap();
     // Detección por contenido: ejecutable, script y listas de reproducción renombrados a .wav.
     for (name, body) in [
-        ("elf.wav", b"\x7FELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00".to_vec()),
-        ("sh.wav", b"#!/bin/sh\ntouch /tmp/pwned-voice\n\n\n\n".to_vec()),
-        ("m3u.wav", b"#EXTM3U\n#EXT-X-VERSION:3\nfile:///etc/passwd\n".to_vec()),
-        ("concat.wav", b"ffconcat version 1.0\nfile '/etc/passwd'\n".to_vec()),
+        (
+            "elf.wav",
+            b"\x7FELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00".to_vec(),
+        ),
+        (
+            "sh.wav",
+            b"#!/bin/sh\ntouch /tmp/pwned-voice\n\n\n\n".to_vec(),
+        ),
+        (
+            "m3u.wav",
+            b"#EXTM3U\n#EXT-X-VERSION:3\nfile:///etc/passwd\n".to_vec(),
+        ),
+        (
+            "concat.wav",
+            b"ffconcat version 1.0\nfile '/etc/passwd'\n".to_vec(),
+        ),
     ] {
         let p = d.path().join(name);
         std::fs::write(&p, &body).unwrap();

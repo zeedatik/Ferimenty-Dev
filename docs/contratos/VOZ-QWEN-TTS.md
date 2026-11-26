@@ -74,4 +74,43 @@ front ── HTTP ──> ferimenty-adapter-http ──> CatalogService (app) �
 
 ## Resultados medidos
 
-Ver la sección siguiente, completada con la ejecución real (entorno y comandos incluidos).
+
+Entorno: MacBook Air M1, 8 GB, macOS 26.1 (Darwin 25.6.0), arm64; Python 3.12.16; `mlx` 0.32.4; `mlx-audio` 0.6.5; modelo `Qwen3-TTS-12Hz-0.6B-Base-8bit@50f45ef`; sin Ollama ni Chromium cargados durante la voz. Perfil `media-voz` (LLM falso, voz Qwen real, Chromium y FFmpeg reales).
+
+### Locución de unos 30 s (texto con cifras, siglas y abreviaturas)
+
+`bench/voz/medir.py` (sidecar arrancado como lo hace la app, `time -l` para la memoria) y `crates/ferimenty/tests/voice_real.rs` (la app completa). ffprobe: `pcm_s16le`, 24 000 Hz, 1 canal, en todos los casos.
+
+| Caso | Audio | Cálculo | s de cálculo por s de audio | RMS | Mayor silencio interno | f0 mediana |
+| --- | --- | --- | --- | --- | --- | --- |
+| `qwen-es-f` (medir.py, 2 ejecuciones) | 29,7 y 31,1 s | 32,8 y 32,5 s | 1,10 y 1,04 | −21,5 dBFS | 0,55 y 0,73 s | 207 y 211 Hz |
+| `qwen-es-f` (app, 1.ª llamada con arranque en frío) | 29,0 s | 68,8 s | 2,37 | −21,3 dBFS | 0,49 s | 200 Hz |
+| `qwen-es-m` (app) | 29,6 s | 30,4 s | 1,03 | −21,6 dBFS | 0,69 s | 138 Hz |
+| Voz replicada (app) | 32,0 s | 28,8 s | 0,90 | −21,6 dBFS | 0,78 s | 169 Hz |
+
+Memoria del sidecar (modo x-vector con decodificador en trozos de 40 fotogramas): **pico de huella 5,1 GB, RSS máximo 1,56 GB** (`/usr/bin/time -l`). Sin esa limitación el pico era 6,3 GB (y 6,8 GB con ICL). La mayor parte es el decodificador de audio, que crece con la duración de lo que decodifica. En una Mac de 8 GB solo cabe si el resto está cerrado: por eso hay un turno único de recursos pesados y el sidecar muere al terminar. La primera llamada tras arrancar tarda más (carga del modelo, compilación de kernels de Metal y lectura de 2 GB desde disco).
+
+Los silencios (borde inicial 0,04 s, final 0,33 s, internos menores de 0,8 s) no superan 1 s: no hay huecos largos. La f0 femenina (~200 Hz) y la masculina (~138 Hz) son coherentes con el género pedido.
+
+### Réplica con una muestra generada con `say`
+
+Muestra de entrada de prueba (voz `Paulina` del sistema, sin voces de terceros), subida como MP3 de 20,3 s y normalizada por FFmpeg a WAV mono 24 kHz. f0 de la muestra 169 Hz y de la salida 169 Hz.
+
+#### Similitud de locutor
+
+Coseno entre embeddings del codificador de locutor **del propio Qwen3-TTS** (`bench/voz/similitud_wavs.py`): salida replicada 0,988; voz incluida femenina 0,948; masculina 0,938. En una medición previa con dos muestras de `say` (`bench/voz/similitud.py`) el modo x-vector dio 0,988 y 0,981 con su muestra frente a 0,91 a 0,97 con otras voces; el modo ICL 0,991 y 0,981, con el doble de tiempo y 2 GB más de memoria. **Límites**: el espacio de embeddings está muy comprimido (voces distintas dan 0,9 o más), el x-vector está condicionado por ese mismo embedding (métrica optimista) y no hay un modelo independiente de verificación de locutor en el entorno. No sustituye escuchar.
+
+### Descarga e instalación
+
+- Con los pesos ya en disco, la verificación SHA-256 de 12 archivos (1,99 GB) tardó 26 s. Instalación del entorno (uv, Python 3.12 y 42 paquetes con hash): la hizo el instalador de la app en una carpeta vacía y dejó `runtime.json`. Descarga completa desde Hugging Face en una carpeta vacía: se observaron 637 MB en unos 3 min (~3,5 MB/s en la red de la prueba) sin llegar a cronometrar los 1,99 GB completos; la corrida de ese intento se interrumpió por un fallo del arnés y no se repitió desde cero. La reanudación y el rechazo de hashes erróneos sí están probados con un servidor local (`crates/ferimenty-adapter-tts-http/tests/qwen.rs`).
+
+### E2E completo
+
+`FERIMENTY_VOICE_HOME="$HOME/Library/Application Support/Ferimenty" scripts/e2e.sh --profile voz --seconds 45 --nodes 10` (binario `debug`): 10 escenas, MP4 H.264/AAC 1080×1920 de **59,1 s** con audio de 59,1 s y WAV fuente de 59,084 s; `python3 scripts/verify-render.py DATA --min-scenes 8`: códec y resolución, duración dentro de un fotograma, 10 escenas con PNG, cero intervalos negros y subtítulos quemados, todo verdadero (con el mínimo por omisión de 15 escenas `scene_count` da falso solo porque esta corrida pidió 10). La voz real alimentó los tiempos: la duración de cada beat es la medida en su WAV.
+
+### Qué no está verificado
+
+- La calidad perceptiva (naturalidad, acento mexicano, parecido de la voz replicada): nadie la escuchó. Hay que hacer la prueba auditiva A/B del doc 12 §6.
+- 1,7B: no se midió. El 0,6B cumple las métricas objetivas (sin huecos, nivel estable, cálculo ~1 s por s de audio) y el 1,7B añadiría memoria sobre un pico que ya es de 5 GB.
+- España y Argentina; Windows y Linux (CUDA o CPU); Intel Mac; una Mac con menos de 8 GB.
+- Descarga completa desde cero cronometrada.

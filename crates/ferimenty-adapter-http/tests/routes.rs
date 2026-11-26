@@ -408,7 +408,9 @@ impl CatalogService for Mock {
         vec![]
     }
     async fn voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
-        Ok(vec![VoiceInfo::new("Paulina", "Paulina", "es-MX", "builtin")])
+        Ok(vec![VoiceInfo::new(
+            "Paulina", "Paulina", "es-MX", "builtin",
+        )])
     }
     async fn voice_preview(&self, id: &str) -> Result<Vec<u8>, FerimentyError> {
         if id == "Paulina" {

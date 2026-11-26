@@ -12,9 +12,7 @@
 //! un proceso aparte que `unload()` termina (la memoria vuelve entera al sistema).
 
 use crate::installer::{self, Paths, Progress};
-use crate::manifest::{
-    Manifest, SIDECAR_PY, VOICES_CATALOG, VOICE_QWEN_ES_F, VOICE_QWEN_ES_M,
-};
+use crate::manifest::{Manifest, SIDECAR_PY, VOICE_QWEN_ES_F, VOICE_QWEN_ES_M, VOICES_CATALOG};
 use crate::{HttpTts, HttpTtsConfig};
 use async_trait::async_trait;
 use ferimenty_domain::logic::tts_text::normalize_for_speech;
@@ -171,7 +169,8 @@ impl QwenTts {
                     return None;
                 }
                 let meta: Value =
-                    serde_json::from_slice(&std::fs::read(e.path().join("meta.json")).ok()?).ok()?;
+                    serde_json::from_slice(&std::fs::read(e.path().join("meta.json")).ok()?)
+                        .ok()?;
                 let mut v = VoiceInfo::new(
                     id,
                     meta["nombre"].as_str().unwrap_or("Mi voz"),
@@ -234,7 +233,9 @@ impl QwenTts {
             Some(o) => (o.python.clone(), o.script.clone()),
             None => (c.paths.venv_python(), script),
         };
-        tokio::fs::create_dir_all(&c.paths.runtime_dir).await.map_err(io)?;
+        tokio::fs::create_dir_all(&c.paths.runtime_dir)
+            .await
+            .map_err(io)?;
         let log = std::fs::File::create(c.paths.runtime_dir.join("sidecar.log"))
             .map(Stdio::from)
             .unwrap_or_else(|_| Stdio::null());
@@ -267,7 +268,10 @@ impl QwenTts {
         let mut child = cmd
             .spawn()
             .map_err(|e| ext(format!("no se pudo iniciar el servicio de voz: {e}")))?;
-        let stdout = child.stdout.take().ok_or_else(|| ext("sin salida del servicio"))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| ext("sin salida del servicio"))?;
         let mut lines = BufReader::new(stdout).lines();
         let port = tokio::time::timeout(Duration::from_secs(60), async {
             while let Ok(Some(line)) = lines.next_line().await {
@@ -339,7 +343,9 @@ impl SpeechSynthesizer for QwenTts {
         let tts = self.ensure_running().await?;
         match tts.synthesize(req.clone(), cancel).await {
             // Si el servicio se cayó entre medias, se reintenta una vez con uno nuevo.
-            Err(FerimentyError::External { retryable: true, .. }) => {
+            Err(FerimentyError::External {
+                retryable: true, ..
+            }) => {
                 self.stop().await;
                 self.ensure_running().await?.synthesize(req, cancel).await
             }
@@ -401,14 +407,19 @@ impl SpeechSynthesizer for QwenTts {
         tokio::fs::create_dir_all(&dir).await.map_err(io)?;
         let tmp = dir.join("sample.wav.tmp");
         tokio::fs::copy(&req.sample_wav, &tmp).await.map_err(io)?;
-        tokio::fs::rename(&tmp, dir.join("sample.wav")).await.map_err(io)?;
+        tokio::fs::rename(&tmp, dir.join("sample.wav"))
+            .await
+            .map_err(io)?;
         let meta = json!({
             "nombre": req.name, "idioma": req.language, "ref_text": req.ref_text,
             "duracion_seg": req.duration_s, "consentimiento": req.consent,
         });
-        tokio::fs::write(dir.join("meta.json"), serde_json::to_vec_pretty(&meta).unwrap())
-            .await
-            .map_err(io)?;
+        tokio::fs::write(
+            dir.join("meta.json"),
+            serde_json::to_vec_pretty(&meta).unwrap(),
+        )
+        .await
+        .map_err(io)?;
         restrict(&dir).await;
         let mut v = VoiceInfo::new(req.id, req.name, req.language, "sample");
         v.calidad = Some("alta".into());
@@ -438,7 +449,10 @@ impl SpeechSynthesizer for QwenTts {
         let total = c.manifest.total_bytes();
         let installing = self.inner.installing.load(Ordering::SeqCst);
         let (estado, hechos) = if installing {
-            ("instalando", self.inner.done.load(Ordering::Relaxed).min(total))
+            (
+                "instalando",
+                self.inner.done.load(Ordering::Relaxed).min(total),
+            )
         } else if self.is_ready() {
             ("listo", total)
         } else if self.inner.shared.lock().unwrap().estado == "error" {
@@ -451,11 +465,23 @@ impl SpeechSynthesizer for QwenTts {
             estado: estado.into(),
             motor: "Qwen3-TTS (local, MLX)".into(),
             modelo: c.manifest.label.clone(),
-            fase: if installing { sh.fase.clone() } else { String::new() },
+            fase: if installing {
+                sh.fase.clone()
+            } else {
+                String::new()
+            },
             bytes_hechos: hechos,
             bytes_total: total,
-            archivo: if installing { sh.archivo.clone() } else { String::new() },
-            mensaje: if estado == "error" { sh.mensaje.clone() } else { String::new() },
+            archivo: if installing {
+                sh.archivo.clone()
+            } else {
+                String::new()
+            },
+            mensaje: if estado == "error" {
+                sh.mensaje.clone()
+            } else {
+                String::new()
+            },
             clonacion: true,
         }
     }

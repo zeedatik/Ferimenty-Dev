@@ -74,6 +74,13 @@ class H(BaseHTTPRequestHandler):
 HTTPServer(("127.0.0.1", 8765), H).serve_forever()
 ```
 
+## Ampliación aditiva (contrato v14)
+
+- `GET /capabilities` → `{"engine","model","model_version","cloning":true,"min_sample_s":3,"max_sample_s":60,"sample_rate":24000}`. Si falta, el cliente no asume réplica.
+- `GET /voices` puede traer `calidad` (`alta`|`baja`), `genero` (`f`|`m`) y `tipo: "sample"` para voces replicadas.
+- `POST /synthesize` acepta `voice.kind = "sample"` con `path` **dentro** del almacén de voces (otra ruta: `400`) o `builtin` con el id de una voz replicada.
+- Implementación de referencia: [`qwen_server.py`](qwen_server.py) (Qwen3-TTS sobre MLX), con `qwen-manifest.json` (pesos con hash), `requirements-mlx.lock` (dependencias con hash), `voices/` (voces incluidas), `design_voices.py` y `make_manifest.py`. Decisión y mediciones: [VOZ-QWEN-TTS](../../docs/contratos/VOZ-QWEN-TTS.md).
+
 ## Pendiente (fuera de este slice)
 
 - Modelo real con clonación a partir de `sample` y validación de consentimiento (docs/12, docs/09).

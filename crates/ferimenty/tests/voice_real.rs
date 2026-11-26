@@ -8,9 +8,7 @@
 
 use ferimenty::{build, load_profile};
 use ferimenty_adapter_tts_http::{QwenConfig, QwenTts};
-use ferimenty_domain::{
-    ATTESTATION_VERSION, CancelToken, VoiceRef, attestation_sha256,
-};
+use ferimenty_domain::{ATTESTATION_VERSION, CancelToken, VoiceRef, attestation_sha256};
 use ferimenty_ports::{CatalogService, SpeechRequest, SpeechSynthesizer, VoiceCloneUpload};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -29,8 +27,12 @@ fn env(k: &str) -> Option<PathBuf> {
 fn probe(wav: &Path) -> serde_json::Value {
     let o = Command::new("/opt/homebrew/opt/ffmpeg-full/bin/ffprobe")
         .args([
-            "-v", "error", "-show_entries",
-            "stream=codec_name,sample_rate,channels:format=duration", "-of", "json",
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_name,sample_rate,channels:format=duration",
+            "-of",
+            "json",
         ])
         .arg(wav)
         .output()
@@ -43,12 +45,15 @@ fn sample_rss(stop: std::sync::Arc<std::sync::atomic::AtomicBool>) -> std::threa
     std::thread::spawn(move || {
         let mut peak = 0u64;
         while !stop.load(std::sync::atomic::Ordering::SeqCst) {
-            if let Ok(o) = Command::new("/bin/ps").args(["-axo", "rss=,command="]).output() {
+            if let Ok(o) = Command::new("/bin/ps")
+                .args(["-axo", "rss=,command="])
+                .output()
+            {
                 for l in String::from_utf8_lossy(&o.stdout).lines() {
-                    if l.contains("qwen_server.py") {
-                        if let Some(r) = l.split_whitespace().next().and_then(|v| v.parse().ok()) {
-                            peak = peak.max(r);
-                        }
+                    if l.contains("qwen_server.py")
+                        && let Some(r) = l.split_whitespace().next().and_then(|v| v.parse().ok())
+                    {
+                        peak = peak.max(r);
                     }
                 }
             }
@@ -74,13 +79,19 @@ async fn real_qwen_download_included_voices_clone_and_forget() {
     // 1. Descarga con hash (reanudable) y entorno aislado.
     let t = Instant::now();
     let before = app.voice_engine_status().await;
-    println!("estado inicial: {} ({} bytes)", before.estado, before.bytes_total);
+    println!(
+        "estado inicial: {} ({} bytes)",
+        before.estado, before.bytes_total
+    );
     app.voice_engine_install().await.unwrap();
     let mut last = String::new();
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
         let s = app.voice_engine_status().await;
-        let line = format!("{} {} {}/{} {}", s.estado, s.fase, s.bytes_hechos, s.bytes_total, s.archivo);
+        let line = format!(
+            "{} {} {}/{} {}",
+            s.estado, s.fase, s.bytes_hechos, s.bytes_total, s.archivo
+        );
         if line != last && (s.bytes_hechos % 50_000_000 < 3_000_000 || s.estado != "instalando") {
             println!("{line}");
         }
@@ -90,7 +101,10 @@ async fn real_qwen_download_included_voices_clone_and_forget() {
             "error" => panic!("descarga fallida: {}", s.mensaje),
             _ => {}
         }
-        assert!(t.elapsed() < Duration::from_secs(3600), "descarga demasiado larga");
+        assert!(
+            t.elapsed() < Duration::from_secs(3600),
+            "descarga demasiado larga"
+        );
     }
     report.insert("descarga_s".into(), t.elapsed().as_secs_f64().into());
     assert!(app.voice_cloning_available());
@@ -128,11 +142,17 @@ async fn real_qwen_download_included_voices_clone_and_forget() {
     for id in ["qwen-es-f", "qwen-es-m"] {
         let (wav, dur, secs) = synth(id.into(), id.into()).await;
         let p = probe(&wav);
-        println!("{id}: {dur:.1} s de audio en {secs:.1} s (x{:.2}) {p}", secs / dur as f64);
+        println!(
+            "{id}: {dur:.1} s de audio en {secs:.1} s (x{:.2}) {p}",
+            secs / dur as f64
+        );
         assert_eq!(p["streams"][0]["codec_name"], "pcm_s16le");
         assert_eq!(p["streams"][0]["channels"], 1);
         assert!(dur > 20.0 && dur < 45.0);
-        report.insert(id.into(), serde_json::json!({"audio_s": dur, "tiempo_s": secs, "ffprobe": p}));
+        report.insert(
+            id.into(),
+            serde_json::json!({"audio_s": dur, "tiempo_s": secs, "ffprobe": p}),
+        );
     }
 
     // 3. Réplica: muestra de ~25 s sintetizada con `say` (solo entrada de prueba, sin voces reales).
@@ -154,14 +174,16 @@ async fn real_qwen_download_included_voices_clone_and_forget() {
     }
     assert!(say.wait().unwrap().success());
     let sample = out.join("muestra-entrada.mp3"); // se sube como MP3 para ejercitar la decodificación
-    assert!(Command::new("/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg")
-        .args(["-nostdin", "-v", "error", "-y", "-i"])
-        .arg(&aiff)
-        .args(["-c:a", "libmp3lame"])
-        .arg(&sample)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg")
+            .args(["-nostdin", "-v", "error", "-y", "-i"])
+            .arg(&aiff)
+            .args(["-c:a", "libmp3lame"])
+            .arg(&sample)
+            .status()
+            .unwrap()
+            .success()
+    );
     let voice = app
         .clone_voice(VoiceCloneUpload {
             data: std::fs::read(&sample).unwrap(),
@@ -178,12 +200,22 @@ async fn real_qwen_download_included_voices_clone_and_forget() {
     println!("voz replicada: {}", voice.id);
     let voz_dir = data.join("voces").join(&voice.id);
     assert!(voz_dir.join("sample.wav").is_file() && voz_dir.join("meta.json").is_file());
-    std::fs::copy(voz_dir.join("sample.wav"), out.join("muestra-normalizada.wav")).unwrap();
+    std::fs::copy(
+        voz_dir.join("sample.wav"),
+        out.join("muestra-normalizada.wav"),
+    )
+    .unwrap();
     let (wav, dur, secs) = synth(voice.id.clone(), "clon".into()).await;
     let p = probe(&wav);
-    println!("clon: {dur:.1} s de audio en {secs:.1} s (x{:.2}) {p}", secs / dur as f64);
+    println!(
+        "clon: {dur:.1} s de audio en {secs:.1} s (x{:.2}) {p}",
+        secs / dur as f64
+    );
     assert!(dur > 20.0 && dur < 45.0);
-    report.insert("clon".into(), serde_json::json!({"audio_s": dur, "tiempo_s": secs, "ffprobe": p, "id": voice.id}));
+    report.insert(
+        "clon".into(),
+        serde_json::json!({"audio_s": dur, "tiempo_s": secs, "ffprobe": p, "id": voice.id}),
+    );
     // Vista previa antes de usar la voz (no se guarda en caché).
     let prev = app.voice_preview(&voice.id).await.unwrap();
     assert_eq!(&prev[..4], b"RIFF");
@@ -196,5 +228,9 @@ async fn real_qwen_download_included_voices_clone_and_forget() {
     tts.unload().await.unwrap();
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
     report.insert("rss_max_sidecar_kib".into(), rss.join().unwrap().into());
-    std::fs::write(out.join("informe.json"), serde_json::to_vec_pretty(&report).unwrap()).unwrap();
+    std::fs::write(
+        out.join("informe.json"),
+        serde_json::to_vec_pretty(&report).unwrap(),
+    )
+    .unwrap();
 }

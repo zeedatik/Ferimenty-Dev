@@ -100,8 +100,7 @@ pub fn weights_ready(p: &Paths, m: &Manifest) -> bool {
 
 /// Entorno de Python instalado con las dependencias de este manifiesto.
 pub fn runtime_ready(p: &Paths, m: &Manifest) -> bool {
-    std::fs::read_to_string(p.runtime_marker())
-        .is_ok_and(|s| s.trim() == lock_fingerprint(m))
+    std::fs::read_to_string(p.runtime_marker()).is_ok_and(|s| s.trim() == lock_fingerprint(m))
         && p.venv_python().is_file()
 }
 
@@ -215,7 +214,9 @@ pub async fn download_verified(
             written += chunk.len() as u64;
             if written > size {
                 let _ = tokio::fs::remove_file(&part).await;
-                return Err(ext(format!("{url}: el servidor envía más bytes de los esperados")));
+                return Err(ext(format!(
+                    "{url}: el servidor envía más bytes de los esperados"
+                )));
             }
             hasher.update(&chunk);
             out.write_all(&chunk).await.map_err(io)?;
@@ -228,7 +229,9 @@ pub async fn download_verified(
         let _ = tokio::fs::remove_file(&part).await;
         return Err(ext(format!(
             "{}: tamaño o SHA-256 distinto del fijado; se descartó la descarga",
-            dest.file_name().and_then(|n| n.to_str()).unwrap_or("archivo")
+            dest.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("archivo")
         )));
     }
     tokio::fs::rename(&part, dest).await.map_err(io)
@@ -268,7 +271,10 @@ pub async fn install_weights(
         };
         let dest = dir.join(&f.path);
         let local = base_url.is_some();
-        download_verified(&client, &url, &dest, f.size, &f.sha256, progress, cancel, local).await?;
+        download_verified(
+            &client, &url, &dest, f.size, &f.sha256, progress, cancel, local,
+        )
+        .await?;
     }
     tokio::fs::write(p.weights_marker(m), &m.revision)
         .await
@@ -293,7 +299,9 @@ async fn run_tool(
     for (k, v) in env {
         cmd.env(k, v);
     }
-    let child = cmd.spawn().map_err(|e| ext(format!("{}: {e}", bin.display())))?;
+    let child = cmd
+        .spawn()
+        .map_err(|e| ext(format!("{}: {e}", bin.display())))?;
     let mut wait = Box::pin(child.wait_with_output());
     let out = loop {
         tokio::select! {
@@ -307,8 +315,19 @@ async fn run_tool(
     };
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        let tail: String = err.chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect();
-        return Err(ext(format!("{} falló ({}): {tail}", bin.display(), out.status)));
+        let tail: String = err
+            .chars()
+            .rev()
+            .take(600)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        return Err(ext(format!(
+            "{} falló ({}): {tail}",
+            bin.display(),
+            out.status
+        )));
     }
     Ok(())
 }
@@ -320,7 +339,9 @@ pub async fn install_runtime(
     progress: &dyn Progress,
     cancel: &AtomicBool,
 ) -> Result<(), FerimentyError> {
-    tokio::fs::create_dir_all(&p.runtime_dir).await.map_err(io)?;
+    tokio::fs::create_dir_all(&p.runtime_dir)
+        .await
+        .map_err(io)?;
     let _ = tokio::fs::remove_file(p.runtime_marker()).await;
     // 1. uv, con hash.
     let uv = p.uv_bin(m);
@@ -345,7 +366,12 @@ pub async fn install_runtime(
         tokio::fs::create_dir_all(&dir).await.map_err(io)?;
         run_tool(
             Path::new("/usr/bin/tar"),
-            &["-xzf", &tgz.display().to_string(), "-C", &dir.display().to_string()],
+            &[
+                "-xzf",
+                &tgz.display().to_string(),
+                "-C",
+                &dir.display().to_string(),
+            ],
             &[],
             cancel,
         )
@@ -355,8 +381,14 @@ pub async fn install_runtime(
     // 2. Entorno aislado de Python (gestionado por uv, dentro de la carpeta de la app).
     progress.set_phase("Preparando el entorno de voz (Python aislado)");
     let env = [
-        ("UV_PYTHON_INSTALL_DIR", p.runtime_dir.join("python").display().to_string()),
-        ("UV_CACHE_DIR", p.runtime_dir.join("cache").display().to_string()),
+        (
+            "UV_PYTHON_INSTALL_DIR",
+            p.runtime_dir.join("python").display().to_string(),
+        ),
+        (
+            "UV_CACHE_DIR",
+            p.runtime_dir.join("cache").display().to_string(),
+        ),
         ("UV_NO_CONFIG", "1".into()),
         ("UV_PYTHON_PREFERENCE", "only-managed".into()),
         ("UV_NO_PROGRESS", "1".into()),
@@ -372,7 +404,9 @@ pub async fn install_runtime(
     .await?;
     progress.set_phase("Instalando dependencias verificadas por hash");
     let lock = p.runtime_dir.join("requirements.lock");
-    tokio::fs::write(&lock, REQUIREMENTS_LOCK).await.map_err(io)?;
+    tokio::fs::write(&lock, REQUIREMENTS_LOCK)
+        .await
+        .map_err(io)?;
     run_tool(
         &uv,
         &[

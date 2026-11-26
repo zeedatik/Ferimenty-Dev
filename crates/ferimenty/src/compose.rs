@@ -161,7 +161,10 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             cfg.tts.base_url.clone().unwrap_or_default(),
         ))?),
         "qwen" => {
-            let mut q = QwenConfig::new(&data_dir);
+            // `FERIMENTY_VOICE_HOME` comparte modelos, entorno y voces entre carpetas de datos.
+            let home = std::env::var_os("FERIMENTY_VOICE_HOME")
+                .map_or_else(|| data_dir.clone(), PathBuf::from);
+            let mut q = QwenConfig::new(&home);
             q.fallback = match cfg.tts.fallback.as_deref() {
                 Some("say") => Some(Arc::new(SayTts::new(SayConfig::default()))),
                 _ => None,

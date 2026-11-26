@@ -4,10 +4,12 @@
 
 use crate::core::App;
 use ferimenty_domain::logic::hash::sha256_hex;
-use ferimenty_domain::logic::voice_sample::{check_meta, check_upload, clone_voice_id, is_clone_id};
+use ferimenty_domain::logic::voice_sample::{
+    check_meta, check_upload, clone_voice_id, is_clone_id,
+};
 use ferimenty_domain::{
     ConsentRecord, FerimentyError, ProjectId, SAMPLE_KEEP_SECONDS, SAMPLE_MAX_OWN_VOICES,
-    SAMPLE_MAX_UPLOAD_BYTES, SAMPLE_MIN_SECONDS, SAMPLE_MAX_SECONDS, VoiceInfo,
+    SAMPLE_MAX_SECONDS, SAMPLE_MAX_UPLOAD_BYTES, SAMPLE_MIN_SECONDS, VoiceInfo,
 };
 use ferimenty_ports::{CloneVoiceRequest, VoiceCloneUpload};
 
@@ -65,7 +67,10 @@ pub(crate) async fn clone_voice(
         return Err(FerimentyError::invalid(
             "voice_limit",
             "/nombre",
-            format!("ya tienes {} voces propias (el máximo es {SAMPLE_MAX_OWN_VOICES})", existing.len()),
+            format!(
+                "ya tienes {} voces propias (el máximo es {SAMPLE_MAX_OWN_VOICES})",
+                existing.len()
+            ),
             "olvida una voz propia antes de añadir otra",
         ));
     }

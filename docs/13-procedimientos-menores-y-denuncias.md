@@ -620,3 +620,7 @@ Estado: aplicados en 04 §6.2/§6.4/§10, 05 §3.1/§3.9/§3.10/§3.15/§3.17/§
 **10 (almacenamiento)**: cifrado por archivo para borrado criptográfico de voces; congelar `expira_en` de videos retenidos; rotación de backups con reaplicación de lápidas.
 
 **README**: añadir la fila 13 y las decisiones D1 y D2.
+
+## Nota del modo local (contrato v14)
+
+La réplica de voz del modo local aplica la atestación y la mayoría de edad de este procedimiento, pero no hay servidor que reciba denuncias ni bloquee voces: el registro (versión y huella del texto, fecha UTC, declaraciones y huella de la muestra, sin IP) vive en el equipo y la persona borra su voz con «Olvidar esta voz». Los pasos de §8 (bloqueo, retención, contranotificación) siguen siendo del servicio web. Ver [voz-clonacion-diseno](voz-clonacion-diseno.md).
