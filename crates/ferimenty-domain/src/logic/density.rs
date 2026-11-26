@@ -412,8 +412,10 @@ mod tests {
 
     #[test]
     fn targets_per_mode() {
-        let mut s = ProjectSettings::default();
-        s.nodos_objetivo = 12;
+        let mut s = ProjectSettings {
+            nodos_objetivo: 12,
+            ..Default::default()
+        };
         assert_eq!(segment_target(&s, 60.0), SegmentTarget::legacy(12));
         s.densidad = Some(SceneDensity::Cantidad);
         assert_eq!(segment_target(&s, 60.0), SegmentTarget::exact(12));

@@ -53,7 +53,16 @@ scripts/e2e.sh --profile fake                                  # HTTP: ritmo res
 
 ### Qwen3-4B instruct real
 
-RESULTADO_REAL
+Entorno: macOS arm64 (M1, 8 GB), Ollama nativo con `qwen3:4b-instruct-2507-q4_K_M`, `segmentador.md` real, `num_ctx` 8192, `num_predict` 6144, temperatura 0,3, una sola muestra por caso, historia fija de 30 s y 81 palabras (guardiana de faro). **No pasó por la aplicación**: otro proceso mantenía el modelo residente en Ollama durante toda la sesión y `ensure_idle` del adaptador (con razón) rechaza el turno si hay modelos que no son suyos, así que el intento con `ferimenty serve --profile dev-mac` falló con `RESOURCE_BUSY` y no se forzó la descarga de un modelo ajeno. En su lugar [`bench/densidad/segmentador-real.mjs`](../../bench/densidad/segmentador-real.mjs) llamó a `/api/chat` con el mismo prompt, el mismo mensaje de usuario que arma `segmenter_user` y la misma lógica de `Ctx::ask` (hasta 3 intentos si el JSON no es válido, con el error como retroalimentación) y del reintento de cantidad. El ajuste determinista no se ejecutó con el texto real del modelo (lo cubren las pruebas con el segmentador simulado).
+
+| Caso (30 s) | Beats pedidos | Qué devolvió el modelo antes del ajuste | ¿Hizo falta el ajuste? |
+| --- | --- | --- | --- |
+| N = 5 | 5 | JSON inválido en el 1.er intento y válido en el 2.º con **5 beats** (10, 22, 22, 15 y 22 palabras) | No |
+| N = 10 | 10 | **Sin JSON válido en 3 intentos seguidos** (comillas rotas, por ejemplo `"concept",` en lugar de `"concepto": "..."`); no llegó a entregar un número de beats | Sí: respaldo `RuleSegmenter` y ajuste a 10 (aviso `segmenter_fallback` y `segment_count_adjusted`) |
+| Ritmo 3 s (30 / 3 = 10) | 10 | Igual que N = 10 (el mensaje al modelo es idéntico): 3 intentos sin JSON válido | Sí, igual |
+
+Lectura honesta: a 10 beats en 30 s (unas 8 palabras por beat) el 4B no mantiene el JSON bien formado, así que el valor del ajuste y del respaldo es real: sin ellos el usuario habría recibido un error o, en el mejor caso, otra cantidad. El resultado a N = 5 sí confirma que, cuando el JSON sale bien, el modelo respeta la cantidad pedida en la primera respuesta. Con una muestra por caso no se puede afirmar una tasa. Salida cruda en [resultado-2026-11-25.jsonl](../../bench/densidad/resultado-2026-11-25.jsonl); para repetirla con Ollama libre: `node bench/densidad/segmentador-real.mjs crates/ferimenty-playbook/assets/prompts/segmentador.md`. Hay que repetirlo por la aplicación, con el modelo libre, y valorar si conviene un `format` con JSON Schema para el segmentador cuando N es alto.
+
 
 ## Pendientes
 
