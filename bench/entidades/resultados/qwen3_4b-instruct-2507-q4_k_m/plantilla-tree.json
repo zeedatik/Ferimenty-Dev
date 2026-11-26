@@ -1,0 +1,66 @@
+{
+ "entidad": "tree",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"tree\", \"params\": {\"kind\": \"pine\", \"leaf\": \"green\"}}",
+   "tok_out": 22,
+   "seg": 3.9
+  }
+ ],
+ "tok_in": 538,
+ "tok_out": 22,
+ "seg": 3.9,
+ "seleccion": {
+  "template": "tree",
+  "params": {
+   "kind": "pine",
+   "leaf": "green"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"trunk\"><rect x=\"58\" y=\"82\" width=\"12\" height=\"22\" rx=\"2\" fill=\"#b5835a\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"crown\"><polygon points=\"64,8 40,44 88,44\" fill=\"#52b788\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><polygon points=\"64,26 34,62 94,62\" fill=\"#52b788\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><polygon points=\"64,44 28,84 100,84\" fill=\"#52b788\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 566,
+    "nodes": 7,
+    "drawables": 4,
+    "colors": 3,
+    "off_palette": 2,
+    "formas": 4
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"trunk\"><path d=\"M56 84h16v4h-16zM56 88h16v4h-16zM56 92h16v4h-16zM56 96h16v4h-16zM56 100h16v4h-16z\" fill=\"#b5835a\"/></g><g id=\"crown\"><path d=\"M60 12h8v4h-8zM56 16h16v4h-16zM56 20h16v4h-16zM52 24h24v4h-24zM48 28h32v4h-32zM48 32h32v4h-32zM44 36h40v4h-40zM40 40h48v4h-48zM48 44h32v4h-32zM44 48h40v4h-40zM40 52h48v4h-48zM36 56h56v4h-56zM48 60h32v4h-32zM44 64h40v4h-40zM40 68h48v4h-48zM36 72h56v4h-56zM32 76h64v4h-64zM28 80h72v4h-72z\" fill=\"#52b788\"/></g></svg>",
+   "info": {
+    "bytes": 525,
+    "nodes": 5,
+    "drawables": 2,
+    "colors": 2,
+    "off_palette": 2,
+    "formas": 2
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"trunk\"><rect x=\"58\" y=\"82\" width=\"12\" height=\"22\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"crown\"><polygon points=\"64,8 40,44 88,44\" fill=\"#1d3557\"/><polygon points=\"64,26 34,62 94,62\" fill=\"#1d3557\"/><polygon points=\"64,44 28,84 100,84\" fill=\"#1d3557\"/></g></svg>",
+   "info": {
+    "bytes": 326,
+    "nodes": 7,
+    "drawables": 4,
+    "colors": 1,
+    "off_palette": 0,
+    "formas": 4
+   }
+  }
+ }
+}

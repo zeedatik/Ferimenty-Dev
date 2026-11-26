@@ -1,0 +1,50 @@
+{
+ "entidad": "house",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la raiz debe ser <svg xmlns=\"http://www.w3.org/2000/svg\">"
+   ],
+   "truncado": false,
+   "tok_out": 362,
+   "seg": 83.6,
+   "info": {
+    "bytes": 713,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 346,
+   "seg": 116.2,
+   "info": {
+    "bytes": 691,
+    "nodes": 14,
+    "drawables": 8,
+    "colors": 5,
+    "off_palette": 1,
+    "bbox": [
+     32,
+     80,
+     64,
+     52
+    ],
+    "formas": 8
+   }
+  }
+ ],
+ "tok_in": 1305,
+ "tok_out": 708,
+ "seg": 199.8,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"wall\"><rect x=\"32\" y=\"104\" width=\"64\" height=\"24\" fill=\"#3a506b\"/><rect x=\"32\" y=\"128\" width=\"64\" height=\"4\" fill=\"#3a506b\"/></g><g id=\"roof\"><polygon points=\"32,104 64,80 96,104\" fill=\"#5bc0be\"/><polygon points=\"64,80 96,104 64,80\" fill=\"#5bc0be\"/></g><g id=\"door\"><rect x=\"56\" y=\"108\" width=\"16\" height=\"16\" fill=\"#f4d35e\"/></g><g id=\"window\"><rect x=\"48\" y=\"108\" width=\"16\" height=\"16\" fill=\"#f4d350\"/></g><g id=\"chimney\"><rect x=\"80\" y=\"80\" width=\"8\" height=\"24\" fill=\"#ee6c4d\"/><rect x=\"80\" y=\"104\" width=\"8\" height=\"8\" fill=\"#ee6c4d\"/></g></svg>"
+}

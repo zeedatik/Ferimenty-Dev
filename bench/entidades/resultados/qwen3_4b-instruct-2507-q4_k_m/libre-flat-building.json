@@ -1,0 +1,75 @@
+{
+ "entidad": "building",
+ "estilo": "flat",
+ "estrategia": "libre",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "<rect stroke=\"#264 53\">: solo `none` o un color hexadecimal (#rrggbb)"
+   ],
+   "truncado": false,
+   "tok_out": 1137,
+   "seg": 72.2,
+   "info": {
+    "bytes": 2617,
+    "nodes": 25,
+    "drawables": 20,
+    "colors": 5,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 1137,
+   "seg": 83.5,
+   "info": {
+    "bytes": 2617,
+    "nodes": 25,
+    "drawables": 20,
+    "colors": 5,
+    "off_palette": 0,
+    "bbox": [
+     20,
+     20,
+     88,
+     145
+    ],
+    "formas": 20
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 1084,
+   "seg": 79.3,
+   "info": {
+    "bytes": 2494,
+    "nodes": 24,
+    "drawables": 19,
+    "colors": 4,
+    "off_palette": 0,
+    "bbox": [
+     20,
+     20,
+     88,
+     145
+    ],
+    "formas": 19
+   }
+  }
+ ],
+ "tok_in": 4898,
+ "tok_out": 3358,
+ "seg": 235.0,
+ "svg": null
+}

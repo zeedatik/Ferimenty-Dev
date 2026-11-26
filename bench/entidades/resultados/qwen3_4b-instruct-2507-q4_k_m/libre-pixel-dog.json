@@ -1,0 +1,51 @@
+{
+ "entidad": "dog",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "<rect fill=\"#3a5-6b\">: solo `none` o un color hexadecimal (#rrggbb)",
+    "id=\"leg-back\" repetido"
+   ],
+   "truncado": false,
+   "tok_out": 576,
+   "seg": 46.3,
+   "info": {
+    "bytes": 1187,
+    "nodes": 25,
+    "drawables": 16,
+    "colors": 2,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 507,
+   "seg": 42.8,
+   "info": {
+    "bytes": 1044,
+    "nodes": 22,
+    "drawables": 14,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     24,
+     24,
+     88,
+     104
+    ],
+    "formas": 14
+   }
+  }
+ ],
+ "tok_in": 1553,
+ "tok_out": 1083,
+ "seg": 89.1,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"head\"><rect x=\"32\" y=\"32\" width=\"32\" height=\"32\" fill=\"#5bc0be\"/><rect x=\"40\" y=\"40\" width=\"16\" height=\"16\" fill=\"#3a506b\"/></g><g id=\"ear\"><rect x=\"24\" y=\"24\" width=\"16\" height=\"16\" fill=\"#5bc0be\"/><rect x=\"32\" y=\"24\" width=\"16\" height=\"16\" fill=\"#3a506b\"/></g><g id=\"snout\"><rect x=\"56\" y=\"48\" width=\"24\" height=\"12\" fill=\"#5bc0be\"/><rect x=\"64\" y=\"56\" width=\"16\" height=\"8\" fill=\"#3a506b\"/></g><g id=\"body\"><rect x=\"24\" y=\"64\" width=\"80\" height=\"32\" fill=\"#5bc0be\"/><rect x=\"40\" y=\"72\" width=\"48\" height=\"16\" fill=\"#3a506b\"/></g><g id=\"leg-front\"><rect x=\"24\" y=\"104\" width=\"16\" height=\"24\" fill=\"#5bc0be\"/><rect x=\"24\" y=\"104\" width=\"16\" height=\"8\" fill=\"#3a506b\"/></g><g id=\"leg-back\"><rect x=\"80\" y=\"104\" width=\"16\" height=\"24\" fill=\"#5bc0be\"/><rect x=\"80\" y=\"104\" width=\"16\" height=\"8\" fill=\"#3a506b\"/></g><g id=\"tail\"><rect x=\"96\" y=\"56\" width=\"16\" height=\"16\" fill=\"#5bc0be\"/><rect x=\"96\" y=\"72\" width=\"16\" height=\"8\" fill=\"#3a506b\"/></g></svg>"
+}

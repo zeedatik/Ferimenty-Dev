@@ -1,0 +1,34 @@
+{
+ "entidad": "boat",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 513,
+   "seg": 99.8,
+   "info": {
+    "bytes": 1009,
+    "nodes": 18,
+    "drawables": 13,
+    "colors": 4,
+    "off_palette": 0,
+    "bbox": [
+     0,
+     24,
+     128,
+     108
+    ],
+    "formas": 13
+   }
+  }
+ ],
+ "tok_in": 443,
+ "tok_out": 513,
+ "seg": 99.8,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"hull\"><rect x=\"32\" y=\"104\" width=\"64\" height=\"4\" fill=\"#3a506b\"/><rect x=\"32\" y=\"108\" width=\"64\" height=\"4\" fill=\"#3a506b\"/><rect x=\"32\" y=\"112\" width=\"64\" height=\"4\" fill=\"#3a506b\"/><rect x=\"32\" y=\"116\" width=\"64\" height=\"4\" fill=\"#3a506b\"/><rect x=\"32\" y=\"120\" width=\"64\" height=\"4\" fill=\"#3a506b\"/></g><g id=\"mast\"><rect x=\"64\" y=\"80\" width=\"4\" height=\"48\" fill=\"#5bc0be\"/><rect x=\"64\" y=\"48\" width=\"4\" height=\"32\" fill=\"#5bc0be\"/><rect x=\"64\" y=\"24\" width=\"4\" height=\"24\" fill=\"#5bc0be\"/></g><g id=\"sail\"><polygon points=\"64,48 72,24 88,24 96,48 88,72 72,72 64,48\" fill=\"#f4d35e\"/><rect x=\"64\" y=\"48\" width=\"32\" height=\"24\" fill=\"#f4d35e\"/><rect x=\"64\" y=\"24\" width=\"32\" height=\"24\" fill=\"#f4d35e\"/></g><g id=\"water\"><rect x=\"0\" y=\"104\" width=\"128\" height=\"24\" fill=\"#0b132b\"/><rect x=\"0\" y=\"128\" width=\"128\" height=\"4\" fill=\"#0b132b\"/></g></svg>"
+}

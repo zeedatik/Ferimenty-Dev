@@ -1,0 +1,67 @@
+{
+ "entidad": "plane",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"airplane\", \"params\": {\"kind\": \"jet\", \"color\": \"blue\", \"accent\": \"red\"}}",
+   "tok_out": 29,
+   "seg": 4.6
+  }
+ ],
+ "tok_in": 536,
+ "tok_out": 29,
+ "seg": 4.6,
+ "seleccion": {
+  "template": "airplane",
+  "params": {
+   "kind": "jet",
+   "color": "blue",
+   "accent": "red"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><polygon points=\"18,58 10,28 30,28 44,56\" fill=\"#e63946\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"wing\"><polygon points=\"54,64 80,64 56,96 42,96\" fill=\"#e63946\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"fuselage\"><ellipse cx=\"64\" cy=\"62\" rx=\"52\" ry=\"11\" fill=\"#3a86ff\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"engine\"><ellipse cx=\"64\" cy=\"78\" rx=\"10\" ry=\"5\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"cockpit\"><polygon points=\"94,56 108,56 112,61 94,61\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"windows\"><circle cx=\"30\" cy=\"60\" r=\"2.4\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"39\" cy=\"60\" r=\"2.4\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"2.4\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"57\" cy=\"60\" r=\"2.4\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"66\" cy=\"60\" r=\"2.4\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"75\" cy=\"60\" r=\"2.4\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 1419,
+    "nodes": 18,
+    "drawables": 11,
+    "colors": 4,
+    "off_palette": 4,
+    "formas": 11
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><path d=\"M12 28h20v4h-20zM12 32h20v4h-20zM12 36h24v4h-24zM12 40h24v4h-24zM16 44h24v4h-24zM16 48h24v4h-24zM16 52h12v4h-12z\" fill=\"#e63946\"/></g><g id=\"wing\"><path d=\"M52 72h4v4h-4zM48 76h4v4h-4zM48 80h8v4h-8zM44 84h20v4h-20zM44 88h16v4h-16zM44 92h12v4h-12z\" fill=\"#e63946\"/></g><g id=\"fuselage\"><path d=\"M28 52h72v4h-72zM16 56h12v4h-12zM32 56h4v4h-4zM40 56h16v4h-16zM60 56h4v4h-4zM68 56h4v4h-4zM76 56h16v4h-16zM108 56h4v4h-4zM12 60h16v4h-16zM32 60h4v4h-4zM40 60h8v4h-8zM52 60h4v4h-4zM60 60h4v4h-4zM68 60h4v4h-4zM76 60h40v4h-40zM16 64h96v4h-96zM28 68h72v4h-72z\" fill=\"#3a86ff\"/></g><g id=\"engine\"><path d=\"M56 72h16v4h-16zM52 76h24v4h-24zM56 80h16v4h-16z\" fill=\"#2b2d42\"/></g><g id=\"cockpit\"><path d=\"M92 56h16v4h-16z\" fill=\"#bde0fe\"/></g><g id=\"windows\"><path d=\"M28 56h4v4h-4zM36 56h4v4h-4zM56 56h4v4h-4zM64 56h4v4h-4zM72 56h4v4h-4zM28 60h4v4h-4zM36 60h4v4h-4zM48 60h4v4h-4zM56 60h4v4h-4zM64 60h4v4h-4zM72 60h4v4h-4z\" fill=\"#bde0fe\"/></g></svg>",
+   "info": {
+    "bytes": 1019,
+    "nodes": 13,
+    "drawables": 6,
+    "colors": 4,
+    "off_palette": 4,
+    "formas": 6
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"tail\"><polygon points=\"18,58 10,28 30,28 44,56\" fill=\"#1d3557\"/></g><g id=\"wing\"><polygon points=\"54,64 80,64 56,96 42,96\" fill=\"#1d3557\"/></g><g id=\"fuselage\"><ellipse cx=\"64\" cy=\"62\" rx=\"52\" ry=\"11\" fill=\"#1d3557\"/></g><g id=\"engine\"><ellipse cx=\"64\" cy=\"78\" rx=\"10\" ry=\"5\" fill=\"#1d3557\"/></g><g id=\"cockpit\"><polygon points=\"94,56 108,56 112,61 94,61\" fill=\"#f1faee\"/></g><g id=\"windows\"><circle cx=\"30\" cy=\"60\" r=\"2.4\" fill=\"#f1faee\"/><circle cx=\"39\" cy=\"60\" r=\"2.4\" fill=\"#f1faee\"/><circle cx=\"48\" cy=\"60\" r=\"2.4\" fill=\"#f1faee\"/><circle cx=\"57\" cy=\"60\" r=\"2.4\" fill=\"#f1faee\"/><circle cx=\"66\" cy=\"60\" r=\"2.4\" fill=\"#f1faee\"/><circle cx=\"75\" cy=\"60\" r=\"2.4\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 759,
+    "nodes": 18,
+    "drawables": 11,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 11
+   }
+  }
+ }
+}

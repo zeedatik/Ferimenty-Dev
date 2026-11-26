@@ -1,0 +1,66 @@
+{
+ "entidad": "cat",
+ "estilo": "pixel",
+ "estrategia": "libre",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la raiz debe ser <svg xmlns=\"http://www.w3.org/2000/svg\">"
+   ],
+   "truncado": false,
+   "tok_out": 460,
+   "seg": 28.0,
+   "info": {
+    "bytes": 956,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "id=\"ear\" repetido",
+    "id=\"whiskers\" repetido",
+    "id=\"whiskers\" repetido",
+    "id=\"whiskers\" repetido"
+   ],
+   "truncado": false,
+   "tok_out": 460,
+   "seg": 28.4,
+   "info": {
+    "bytes": 955,
+    "nodes": 23,
+    "drawables": 11,
+    "colors": 2,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "id=\"whiskers\" repetido",
+    "id=\"whiskers\" repetido",
+    "id=\"whiskers\" repetido"
+   ],
+   "truncado": false,
+   "tok_out": 462,
+   "seg": 29.8,
+   "info": {
+    "bytes": 966,
+    "nodes": 23,
+    "drawables": 11,
+    "colors": 2,
+    "off_palette": 0
+   }
+  }
+ ],
+ "tok_in": 2922,
+ "tok_out": 1382,
+ "seg": 86.2,
+ "svg": null
+}

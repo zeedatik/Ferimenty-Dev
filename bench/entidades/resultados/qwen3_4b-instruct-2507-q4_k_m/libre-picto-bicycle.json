@@ -1,0 +1,50 @@
+{
+ "entidad": "bicycle",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la raiz debe ser <svg xmlns=\"http://www.w3.org/2000/svg\">"
+   ],
+   "truncado": false,
+   "tok_out": 442,
+   "seg": 99.3,
+   "info": {
+    "bytes": 872,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 439,
+   "seg": 81.5,
+   "info": {
+    "bytes": 863,
+    "nodes": 17,
+    "drawables": 11,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     28,
+     24,
+     68,
+     76
+    ],
+    "formas": 11
+   }
+  }
+ ],
+ "tok_in": 1309,
+ "tok_out": 881,
+ "seg": 180.8,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"wheel-front\"><circle cx=\"36\" cy=\"56\" r=\"8\" fill=\"#1d3557\"/><circle cx=\"36\" cy=\"56\" r=\"4\" fill=\"#f1faee\"/></g><g id=\"wheel-rear\"><circle cx=\"72\" cy=\"68\" r=\"12\" fill=\"#1d3557\"/><circle cx=\"72\" cy=\"68\" r=\"6\" fill=\"#f1faee\"/></g><g id=\"frame\"><polygon points=\"36,56 48,32 72,32 72,68 36,56\" fill=\"#1d3557\"/><polygon points=\"36,56 48,32 48,56 36,56\" fill=\"#f1faee\"/><polygon points=\"72,32 72,68 96,68 96,32 72,32\" fill=\"#f1faee\"/></g><g id=\"handlebar\"><rect x=\"48\" y=\"24\" width=\"12\" height=\"12\" fill=\"#1d3557\"/><rect x=\"48\" y=\"24\" width=\"12\" height=\"6\" fill=\"#f1faee\"/></g><g id=\"seat\"><rect x=\"56\" y=\"88\" width=\"20\" height=\"12\" fill=\"#1d3557\"/><rect x=\"56\" y=\"88\" width=\"10\" height=\"6\" fill=\"#f1faee\"/></g></svg>"
+}

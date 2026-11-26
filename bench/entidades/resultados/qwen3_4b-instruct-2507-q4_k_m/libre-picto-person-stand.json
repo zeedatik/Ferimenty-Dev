@@ -1,0 +1,34 @@
+{
+ "entidad": "person-stand",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "truncado": false,
+   "tok_out": 480,
+   "seg": 27.8,
+   "info": {
+    "bytes": 938,
+    "nodes": 19,
+    "drawables": 12,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     20,
+     24,
+     88,
+     104
+    ],
+    "formas": 12
+   }
+  }
+ ],
+ "tok_in": 410,
+ "tok_out": 480,
+ "seg": 27.8,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"head\"><ellipse cx=\"64\" cy=\"40\" rx=\"24\" ry=\"16\" fill=\"#1d3557\"/><circle cx=\"64\" cy=\"40\" r=\"4\" fill=\"#f1faee\"/></g><g id=\"torso\"><rect x=\"32\" y=\"56\" width=\"64\" height=\"30\" fill=\"#1d3557\"/><polygon points=\"32,56 64,40 96,56\" fill=\"#f1faee\"/></g><g id=\"arm-l\"><rect x=\"20\" y=\"70\" width=\"16\" height=\"20\" fill=\"#1d3557\"/><polygon points=\"20,70 24,78 20,86\" fill=\"#f1faee\"/></g><g id=\"arm-r\"><rect x=\"92\" y=\"70\" width=\"16\" height=\"20\" fill=\"#1d3557\"/><polygon points=\"92,70 96,78 92,86\" fill=\"#f1faee\"/></g><g id=\"leg-l\"><rect x=\"20\" y=\"104\" width=\"16\" height=\"24\" fill=\"#1d3557\"/><polygon points=\"20,104 24,112 20,120\" fill=\"#f1faee\"/></g><g id=\"leg-r\"><rect x=\"92\" y=\"104\" width=\"16\" height=\"24\" fill=\"#1d3557\"/><polygon points=\"92,104 96,112 92,120\" fill=\"#f1faee\"/></g></svg>"
+}

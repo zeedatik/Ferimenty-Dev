@@ -1,0 +1,67 @@
+{
+ "entidad": "boat",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"boat\", \"params\": {\"kind\": \"sailboat\", \"hull\": \"blue\", \"sail\": \"white\"}}",
+   "tok_out": 32,
+   "seg": 4.6
+  }
+ ],
+ "tok_in": 540,
+ "tok_out": 32,
+ "seg": 4.6,
+ "seleccion": {
+  "template": "boat",
+  "params": {
+   "kind": "sailboat",
+   "hull": "blue",
+   "sail": "white"
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"mast\"><rect x=\"62\" y=\"14\" width=\"4\" height=\"66\" rx=\"2\" fill=\"#2b2d42\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"sail\"><polygon points=\"68,16 68,76 104,76\" fill=\"#f8f9fa\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"jib\"><polygon points=\"60,26 60,76 30,76\" fill=\"#f8f9fa\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"hull\"><polygon points=\"16,80 112,80 96,100 32,100\" fill=\"#3a86ff\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"water\"><rect x=\"0\" y=\"92\" width=\"128\" height=\"16\" rx=\"2\" fill=\"#8ecae6\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 750,
+    "nodes": 11,
+    "drawables": 5,
+    "colors": 4,
+    "off_palette": 3,
+    "formas": 5
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"mast\"><path d=\"M60 12h8v4h-8zM60 16h8v4h-8zM60 20h8v4h-8zM60 24h8v4h-8zM60 28h8v4h-8zM60 32h8v4h-8zM60 36h8v4h-8zM60 40h8v4h-8zM60 44h8v4h-8zM60 48h8v4h-8zM60 52h8v4h-8zM60 56h8v4h-8zM60 60h8v4h-8zM60 64h8v4h-8zM60 68h8v4h-8zM60 72h8v4h-8zM60 76h8v4h-8z\" fill=\"#2b2d42\"/></g><g id=\"sail\"><path d=\"M68 20h4v4h-4zM68 24h4v4h-4zM68 28h8v4h-8zM68 32h12v4h-12zM68 36h12v4h-12zM68 40h16v4h-16zM68 44h16v4h-16zM68 48h20v4h-20zM68 52h24v4h-24zM68 56h24v4h-24zM68 60h28v4h-28zM68 64h28v4h-28zM68 68h32v4h-32zM68 72h36v4h-36z\" fill=\"#f8f9fa\"/></g><g id=\"jib\"><path d=\"M56 28h4v4h-4zM56 32h4v4h-4zM52 36h8v4h-8zM52 40h8v4h-8zM48 44h12v4h-12zM44 48h16v4h-16zM44 52h16v4h-16zM40 56h20v4h-20zM40 60h20v4h-20zM36 64h24v4h-24zM32 68h28v4h-28zM32 72h28v4h-28z\" fill=\"#f8f9fa\"/></g><g id=\"hull\"><path d=\"M16 80h96v4h-96zM20 84h88v4h-88zM24 88h80v4h-80z\" fill=\"#3a86ff\"/></g><g id=\"water\"><path d=\"M0 92h128v4h-128zM0 96h128v4h-128zM0 100h128v4h-128zM0 104h128v4h-128z\" fill=\"#8ecae6\"/></g></svg>",
+   "info": {
+    "bytes": 1046,
+    "nodes": 11,
+    "drawables": 5,
+    "colors": 4,
+    "off_palette": 3,
+    "formas": 5
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"mast\"><rect x=\"62\" y=\"14\" width=\"4\" height=\"66\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"sail\"><polygon points=\"68,16 68,76 104,76\" fill=\"#1d3557\"/></g><g id=\"jib\"><polygon points=\"60,26 60,76 30,76\" fill=\"#1d3557\"/></g><g id=\"hull\"><polygon points=\"16,80 112,80 96,100 32,100\" fill=\"#1d3557\"/></g><g id=\"water\"><rect x=\"0\" y=\"92\" width=\"128\" height=\"16\" rx=\"2\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 450,
+    "nodes": 11,
+    "drawables": 5,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 5
+   }
+  }
+ }
+}

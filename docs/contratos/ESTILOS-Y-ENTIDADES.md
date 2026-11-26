@@ -16,11 +16,87 @@ Tres referencias del dueño (hojas de fotogramas en `/Users/luis/Documents/Ferim
 
 ## 1. Resumen ejecutivo
 
-@@RESUMEN@@
+**La respuesta corta a la pregunta clave: un Qwen3-4B local NO dibuja entidades arbitrarias como SVG libre de forma fiable, pero SÍ las representa bien si el código dibuja y el LLM solo elige.** Medido con el modelo real (Qwen3-4B instruct, Ollama nativo, 14 entidades en 3 estilos):
+
+| | SVG libre (estrategia 1) | Plantilla paramétrica (estrategia 2) |
+| --- | --- | --- |
+| Válido a la primera | 20 de 42 (48 %) | 42 de 42 (100 %) |
+| Válido tras hasta 2 reintentos | 32 de 42 (76 %) | 42 de 42 (100 %) |
+| Reconocible / dudoso / no (mi juicio mirando los PNG) | **2 / 16 / 24** | **41 / 1 / 0** |
+| Tiempo por entidad | ≈ 107 s (media de 3 estilos; 93 a 126 s) | ≈ 4,6 s (un solo llamado sirve a los 3 estilos) |
+| Tokens por entidad (entrada / salida) | ≈ 1 520 / 1 140 (con reintentos) | 541 / 35 |
+
+**Recomendación basada en datos:** la **plantilla paramétrica es la ruta principal** (cascada: catálogo del paquete, biblioteca de símbolos, plantilla, y el SVG libre solo como último recurso con aviso de calidad). El cuello de botella pasa de «el modelo no sabe dibujar» a «alguien tiene que dibujar la plantilla de cada clase»: 12 plantillas cubren los 14 pedidos de la prueba; una clase nueva (un camión de bomberos, un dragón) cuesta una plantilla nueva, o un SVG de un LLM anfitrión, o un hueco explícito. Se necesitan además la memoria estructurada ([4.0](#40-la-memoria-de-historia-es-la-fuente-única-de-las-entidades)) y la pantalla de entidades para que la elección se vea y se corrija antes de renderizar.
+
+Hay un dato adverso que conviene decir: una entidad inusual **sin plantilla** vuelve a depender del SVG libre y, con esta prueba, ahí el 4B falla (con 3 intentos, 10 de 42 quedaron sin un SVG válido y casi ninguno de los válidos se reconoce).
+
 
 ## 2. Prueba de viabilidad con Qwen3-4B real
 
-@@PRUEBA@@
+### 2.1 Qué se probó y cómo
+
+- **Modelo y entorno**: Qwen3-4B instruct (`qwen3:4b-instruct-2507-q4_K_M`), Ollama nativo (el `ollama serve` de Ollama.app, no se arrancó otro), macOS arm64 (M1, 8 GB), perfil `dev-mac`, contexto 4096, temperatura 0,2, semilla 7, **una corrida por configuración** (sin repeticiones: la tasa tiene incertidumbre que no se midió). Render con Brave 158 headless (Chromium real). `ollama ps` quedó limpio al terminar.
+- **14 entidades**: carro, edificio, perro, gato, árbol, casa, avión, bicicleta, barco, tren, persona de pie, persona caminando, mesa con silla, ventana de navegador. (El pedido nombraba «ventana/teléfono»; se probó la ventana de navegador, necesaria para la ref 2; la plantilla `device` también dibuja teléfono y monitor, sin medir.)
+- **3 estilos**: `flat` (plano vectorial, contorno de 3), `pixel` (8 bits, rejilla de 32 x 32) y `picto` (pictograma de silueta).
+- **Contrato cerrado** (estrategia 1): viewBox `0 0 128 128`, solo `g path circle ellipse rect line polyline polygon`, máximo 60 elementos, paleta y trazo del estilo, sin texto ni imágenes, y **ids semánticos por entidad** (`body`, `wheel-front`, `head`, `arm-l`...).
+- **Saneador estricto** (`bench/entidades/sanear.py`): lista blanca, valores validados, 16 KiB, 96 nodos, 3 niveles de `<g>`, sin script, href, style ni foreignObject. **35 cargas hostiles rechazadas, 3 SVG válidos aceptados** (`python3 bench/entidades/test_sanear.py`).
+- **Comprobación de render** en Chromium real: `getBBox` del contenido; se rechaza si hay menos de 2 formas, si ocupa menos del 6 % del lienzo o si se sale de 0..128. El rechazo vuelve al LLM como retroalimentación.
+- **Reintentos**: hasta 2 (3 intentos) con el error del saneador o el motivo del render vacío.
+- **Estrategia 2**: las 12 plantillas viven en `bench/entidades/plantillas.py` (esqueletos de código; la persona es un esqueleto con articulaciones y cinemática directa: pie, caminando y saludando son ángulos distintos; los tres estilos son tres renderizadores de las mismas partes, y el pixel rasteriza a la rejilla). El LLM recibe el catálogo de plantillas y devuelve un JSON `{template, params}`; el código valida contra enumeraciones. Se llama **una vez por entidad** y se renderiza en los 3 estilos.
+- **Modelo mayor**: en Ollama solo hay `qwen3:4b-instruct`, `qwen3:4b-thinking` y `nomic-embed-text`. **No hay 8B**, así que no se hizo la pasada comparativa y no se descargó nada.
+
+Comando de reproducción (macOS, con Ollama sirviendo y Brave instalado; ≈ 80 min por el SVG libre):
+
+```sh
+python3 bench/entidades/test_sanear.py
+python3 bench/entidades/run_entidades.py --estrategias plantilla,libre   # reanuda: salta lo ya hecho
+python3 bench/entidades/resumen.py                                       # tablas de abajo
+```
+
+### 2.2 Resultados
+
+| Estrategia | Estilo | Válido a la primera | Válido tras reintentos | Intentos medios | Tiempo medio por entidad | Tokens entrada / salida medios | Reconocible / dudoso / no |
+|---|---|---|---|---|---|---|---|
+| libre | flat | 6/14 | 10/14 | 2.0 | 102.0 s | 1879.6 / 1236.4 | 0 / 4 / 10 |
+| libre | pixel | 7/14 | 11/14 | 1.7 | 126.1 s | 1553.8 / 1366.6 | 2 / 6 / 6 |
+| libre | picto | 7/14 | 11/14 | 1.7 | 93.5 s | 1131.1 / 816.6 | 0 / 6 / 8 |
+| plantilla | flat | 14/14 (JSON) · 14/14 (render) | 14/14 | 1.0 | 4.6 s | 540.9 / 35.0 | 14 / 0 / 0 |
+| plantilla | pixel | 14/14 (JSON) · 14/14 (render) | 14/14 | 1.0 | 4.6 s | 540.9 / 35.0 | 13 / 1 / 0 |
+| plantilla | picto | 14/14 (JSON) · 14/14 (render) | 14/14 | 1.0 | 4.6 s | 540.9 / 35.0 | 14 / 0 / 0 |
+
+Rúbrica: **reconocible** (alguien que no sabe lo pedido lo nombraría), **dudoso** (se intuye con la leyenda), **no reconocible** (incluye «sin SVG válido tras 3 intentos»). Un solo juez (yo, mirando cada PNG con Read), sin ciego: sesgo posible. Los juicios están en `bench/entidades/juicio-qwen3_4b-instruct-2507-q4_k_m.json`.
+
+Detalle del SVG libre por entidad (intentos, juicio y primer rechazo):
+
+| Entidad | flat | pixel | picto |
+|---|---|---|---|
+| bicycle | FALLO en 3, N (la raiz debe ser <svg xmlns="http://ww) | FALLO en 3, N (XML mal formado: unclosed token: line ) | ok en 2, D (la raiz debe ser <svg xmlns="http://ww) |
+| boat | ok en 1, D | ok en 1, D | ok en 1, D |
+| building | FALLO en 3, N (<rect stroke="#264 53">: solo `none` o) | ok en 2, R (<rect fill="#5bc-0be">: solo `none` o ) | ok en 1, D |
+| car | ok en 2, D (<rect stroke="#264 53">: solo `none` o) | ok en 1, D | ok en 2, D (<circle fill="#f-thanee">: solo `none`) |
+| cat | ok en 3, N (la raiz debe ser <svg xmlns="http://ww) | FALLO en 3, N (la raiz debe ser <svg xmlns="http://ww) | ok en 2, N (la raiz debe ser <svg xmlns="http://ww) |
+| dog | ok en 3, N (la raiz debe ser <svg xmlns="http://ww) | ok en 2, D (<rect fill="#3a5-6b">: solo `none` o u) | ok en 1, D |
+| house | ok en 2, D (la raiz debe ser <svg xmlns="http://ww) | ok en 2, R (la raiz debe ser <svg xmlns="http://ww) | FALLO en 3, N (la raiz debe ser <svg xmlns="http://ww) |
+| person-stand | ok en 1, D | ok en 1, D | ok en 1, D |
+| person-walk | ok en 1, N | ok en 2, D (id="arm-l" repetido) | ok en 1, N |
+| plane | ok en 1, N | ok en 1, N | ok en 2, N (<polygon fill="#1d3-57">: solo `none` ) |
+| table | FALLO en 3, N (la figura se sale del lienzo 0..128; m) | FALLO en 3, N (la figura se sale del lienzo 0..128; m) | FALLO en 3, N (la figura se sale del lienzo 0..128; m) |
+| train | ok en 1, N | ok en 1, N | ok en 1, N |
+| tree | ok en 1, N | ok en 1, D | ok en 1, N |
+| window | FALLO en 3, N (la figura se sale del lienzo 0..128; m) | ok en 1, N | FALLO en 3, N (la figura se sale del lienzo 0..128; m) |
+
+### 2.3 Lo que se aprendió
+
+1. **El SVG libre falla en la geometría y en la sintaxis menuda.** Los errores del primer intento fueron, sobre todo, colores hexadecimales corruptos a mitad de cadena (`#264 53`, `#5bc-0be`, `#f-thanee`), el elemento raíz sin `xmlns` (el saneador exige el espacio de nombres), ids repetidos, y figuras que se salen del lienzo (la mesa en los 3 estilos y la ventana en plano y pictograma agotaron los 3 intentos por eso). La instrucción «la base apoya en y=104» se leyó como «el borde superior en 104» (el carro quedó pegado al fondo del lienzo).
+2. **Lo válido no es lo reconocible.** De 32 SVG libres válidos, solo 2 se reconocen sin duda (un edificio y una casa en pixel art, el estilo más fácil porque son rectángulos). Los demás son manchas con partes sueltas: un perro sin patas unidas, un tren que parece un edificio, una persona de pie sin cuello ni brazos. **Sin una comprobación visual el saneador deja pasar basura válida**; por eso el juicio de reconocibilidad no se puede automatizar con el 4B (no se midió un crítico por imagen) y la plantilla evita el problema.
+3. **Los reintentos ayudan poco** (de 20 a 32 válidos) y cuestan mucho: la mediana de un reintento es otra llamada de 30 a 100 s. El caso extremo fue la bicicleta en pixel: 3 intentos, 709 s y 7 800 tokens, sin SVG válido.
+4. **La plantilla es rápida y estable**: 4,6 s por entidad, 35 tokens de salida, 41 de 42 reconocibles. Las dos veces que no fue perfecta fueron fallos de la **capa de la prueba**, no del modelo: (a) el 4B escribe `"5"` y `"true"` como texto y la primera versión del validador los rechazó (3 intentos fallidos del edificio hasta añadir coerción de tipos; la corrida previa se conserva en `resultados/previo-sin-coercion/`); (b) el umbral «menos de 3 formas» de la comprobación de render rechazó el pino en pixel (2 paths porque el pixel agrupa celdas del mismo color), arreglado a «menos de 2» y repetido solo ese caso. Lo dudoso restante es la ventana en pixel (el blanco sobre fondo claro se pierde).
+5. **El LLM elige bien el contenido**: pasó «caminando» a `pose: walk`, «gato» y «perro» a `animal` con la especie correcta, «velero» a `sailboat`. Se equivocó en cosas menores: eligió `pine` para «árbol frondoso» (la plantilla `round` era mejor) y puso el collar `gray` sin que nadie lo pidiera; no se midió la fidelidad de cada parámetro más allá de la validez. Para personas, el 4B repite los mismos valores (tono `tan`, pelo corto negro) en las dos pruebas: **la diversidad hay que pedirla desde la memoria estructurada**, no esperarla del modelo.
+6. **Los tres estilos salen casi gratis de la plantilla** (mismo juicio en plano y pictograma; el pixel pierde contraste con colores claros). Con el SVG libre, cada estilo es un problema distinto: el pixel libre no cuadra la rejilla y el pictograma libre mezcla formas.
+7. **Tiempo**: ≈ 107 s por entidad libre equivalen a ≈ 12 tokens/s (el modelo estaba solo, con Brave renderizando entre llamadas). Un proyecto con 8 entidades por SVG libre costaría unos 15 minutos y no sería fiable; con plantilla, unos 40 segundos.
+
+Hojas de contacto, con los PNG por entidad, en `/Users/luis/Documents/Ferimenty-pruebas/entidades/qwen3_4b-instruct-2507-q4_k_m/` (`hoja-libre-flat.png`, `hoja-libre-pixel.png`, `hoja-libre-picto.png`, `hoja-plantilla-flat.png`, `hoja-plantilla-pixel.png`, `hoja-plantilla-picto.png`). El JSON de cada entidad (intentos, errores, tokens, SVG) está en `bench/entidades/resultados/qwen3_4b-instruct-2507-q4_k_m/`.
+
 
 ## 3. Paquetes de estilo
 
@@ -292,7 +368,21 @@ El SVG que escribe un LLM es **entrada no confiable**: puede traer `script`, `hr
 
 ## 8. Qué NO resuelve un 4B y cómo se mitiga
 
-@@LIMITES@@
+| Lo que un 4B no hace bien | Qué se vio en la prueba o se sabe | Mitigación |
+| --- | --- | --- |
+| **Geometría**: proporciones, simetría, que las ruedas toquen el suelo, que el techo cubra la casa | Ver sección 2: el SVG libre colocó piezas fuera de lugar y mezcló lo que es base y lo que es parte | **Plantilla segura**: el código dibuja, el LLM solo elige partes y colores (estrategia 2) |
+| **Escribir coordenadas consistentes en varias llamadas** | Cada llamada al SVG libre da otro dibujo | Una sola resolución por entidad, guardada con hash y reutilizada; nunca se redibuja por escena |
+| **Tipos de valor**: escribe `"5"` en lugar de `5`, colores fuera de la lista | Con la validación estricta fallaron 3 de 3 intentos del edificio hasta coercionar números y booleanos escritos como texto | Capa JSON tolerante (coerción al tipo del esquema) más reintento con el error exacto |
+| **Juzgar su propio dibujo** | No se midió que se autocorrija mirando una imagen | **Autocrítica determinista**: saneador, render no vacío, caja dentro del lienzo, formas mínimas, paleta, ids requeridos presentes; nada que dependa de que el modelo «vea» |
+| **Entidades raras** (un sustantivo que ninguna plantilla cubre) | Las 12 plantillas cubren 14 pedidos; fuera de ellas solo queda el SVG libre | Cascada de resolución, SVG libre solo si el paquete lo permite, hueco explícito (`entity_gap`) con pictograma genérico y aviso |
+| **Consistencia entre escenas** | No es problema de memoria del modelo si el dibujo se guarda | Registro con id y hash de la memoria (4.0) |
+| **Estilo** (pixel art bien hecho, trama de la ref 3) | El pixel por LLM libre no cuadra la rejilla | El estilo lo aplica el renderizador de código sobre las mismas partes (rasterizador de 32 x 32 celdas, pictograma, plano) |
+| **Estado a lo largo de la historia** (barra 100 % a 69 %) | Un 4B no recuerda cifras entre llamadas | El estado lo guarda Rust (5.1) |
+
+**LLM anfitrión por MCP** (para quien tenga suscripción a un modelo mayor): el cliente puede enviar el SVG de una entidad por una herramienta (`entity.submit_svg`, rebanada E11) y también los `VisualSpec`; pasa por el mismo saneador y los mismos límites, y queda como `source: host`. Es la vía de **calidad alta** para el estilo `libre`, sin que Ferimenty dependa de ella. Sigue el diseño de [MCP-LLM-ANFITRION](MCP-LLM-ANFITRION.md), que hoy no está implementado.
+
+Lo que **no se puede garantizar** con un 4B ni con estas mitigaciones: que un SVG libre de una entidad inusual se reconozca. Por eso la interfaz muestra el aviso de calidad y la pantalla de entidades deja corregir antes de gastar el render.
+
 
 ## 9. Plan por rebanadas
 
@@ -322,8 +412,27 @@ Orden recomendado: E1, E2 (tras v15), E3, E4, E4b, E4c, E5, E5b, E7, E6, E8, E9b
 
 ## 10. Decisiones que debe tomar el dueño
 
-@@DECISIONES@@
+1. **Estilo predeterminado.** ¿`personas` cuando no hay señales (propuesto) o dejar `mascotas`?
+2. **Qué paquetes entran en la primera entrega.** Propuesta: `personas` y `mascotas` (E3), con plantillas de entidades. `pixel`, `tipografico` y `arquetipo` son arte propio (13 días entre los tres) y se ordenan por el que el dueño quiera ver primero.
+3. **Aceptar el SVG libre con calidad dudosa** en el estilo `libre`, con aviso visible, o permitirlo solo con LLM anfitrión.
+4. **Alcance de la plantilla de persona**: tonos de piel, peinados, edades y complexiones listados en 4.0 son una propuesta; el dueño decide la lista final (sensibilidad cultural y estereotipos, por ejemplo cómo se representa un arquetipo como el cavernícola).
+5. **Arte propio o encargado** para `pixel` y `arquetipo`, y fuentes (OFL) de cada paquete.
+6. **Pantalla de entidades obligatoria u opcional**: propuesta, siempre visible con «usar tal cual» a un clic.
+7. **Presupuesto de tiempo por entidad** con SVG libre: la prueba midió minutos por entidad en la Mac de 8 GB; ¿se aceptan o se limita a plantilla en el modo rápido?
+8. **Titularidad de los SVG generados** y paquetes de terceros: revisión con abogado junto con los textos legales (Q26).
+9. **Orden de v15 (densidad), v16 (este diseño) y modo anfitrión.**
+
 
 ## 11. Dónde está la evidencia
 
-@@EVIDENCIA@@
+| Qué | Dónde |
+| --- | --- |
+| Saneador, plantillas, runner y resumen | `bench/entidades/` (`sanear.py`, `plantillas.py`, `render.py`, `run_entidades.py`, `resumen.py`) |
+| Cargas hostiles | `python3 bench/entidades/test_sanear.py` (35 rechazadas, 3 válidas aceptadas) |
+| Resultados por entidad | `bench/entidades/resultados/qwen3_4b-instruct-2507-q4_k_m/` y la corrida previa a la coerción en `resultados/previo-sin-coercion/` |
+| Juicio de reconocibilidad | `bench/entidades/juicio-qwen3_4b-instruct-2507-q4_k_m.json` |
+| Hojas de contacto | `/Users/luis/Documents/Ferimenty-pruebas/entidades/qwen3_4b-instruct-2507-q4_k_m/` (fuera del repositorio) |
+| Referencias del dueño | `/Users/luis/Documents/Ferimenty-pruebas/referencias/` |
+| Entorno | macOS arm64 (M1, 8 GB), Ollama nativo, Qwen3-4B instruct, Brave 158 headless, Python 3.9.6 |
+| Continuidad | [registro](../continuidad.md) |
+

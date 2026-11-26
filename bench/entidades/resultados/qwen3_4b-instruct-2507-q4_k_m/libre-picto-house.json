@@ -1,0 +1,75 @@
+{
+ "entidad": "house",
+ "estilo": "picto",
+ "estrategia": "libre",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la raiz debe ser <svg xmlns=\"http://www.w3.org/2000/svg\">"
+   ],
+   "truncado": false,
+   "tok_out": 317,
+   "seg": 90.0,
+   "info": {
+    "bytes": 605,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 315,
+   "seg": 68.5,
+   "info": {
+    "bytes": 603,
+    "nodes": 12,
+    "drawables": 6,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     40,
+     80,
+     88,
+     60
+    ],
+    "formas": 6
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 313,
+   "seg": 85.2,
+   "info": {
+    "bytes": 601,
+    "nodes": 12,
+    "drawables": 6,
+    "colors": 2,
+    "off_palette": 0,
+    "bbox": [
+     40,
+     80,
+     64,
+     60
+    ],
+    "formas": 6
+   }
+  }
+ ],
+ "tok_in": 2304,
+ "tok_out": 945,
+ "seg": 243.7,
+ "svg": null
+}

@@ -39,7 +39,7 @@ def measure(svg):
 
 def empty_reason(m):
     """None si el lienzo parece dibujado; si no, el motivo (se devuelve al LLM como retroalimentacion)."""
-    if m["n"] < 3:
+    if m["n"] < 2:  # el pixel agrupa celdas del mismo color en un solo path (un pino pixel = 2 paths)
         return f"el render tiene solo {m['n']} formas visibles; dibuja la entidad completa"
     if m["w"] * m["h"] < 0.06 * 128 * 128:
         return "la figura ocupa menos del 6 % del lienzo; hazla mas grande (al menos la mitad del lienzo)"

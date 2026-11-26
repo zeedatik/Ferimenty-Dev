@@ -1,0 +1,75 @@
+{
+ "entidad": "bicycle",
+ "estilo": "flat",
+ "estrategia": "libre",
+ "ok": false,
+ "primera": false,
+ "intentos": [
+  {
+   "ok": false,
+   "errores": [
+    "la raiz debe ser <svg xmlns=\"http://www.w3.org/2000/svg\">"
+   ],
+   "truncado": false,
+   "tok_out": 517,
+   "seg": 40.4,
+   "info": {
+    "bytes": 1151,
+    "nodes": 0,
+    "drawables": 0,
+    "colors": 0,
+    "off_palette": 0
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 515,
+   "seg": 35.4,
+   "info": {
+    "bytes": 1145,
+    "nodes": 15,
+    "drawables": 9,
+    "colors": 6,
+    "off_palette": 0,
+    "bbox": [
+     32,
+     44,
+     72,
+     100
+    ],
+    "formas": 9
+   }
+  },
+  {
+   "ok": false,
+   "errores": [
+    "la figura se sale del lienzo 0..128; mantenla dentro"
+   ],
+   "truncado": false,
+   "tok_out": 515,
+   "seg": 84.5,
+   "info": {
+    "bytes": 1145,
+    "nodes": 15,
+    "drawables": 9,
+    "colors": 6,
+    "off_palette": 0,
+    "bbox": [
+     32,
+     44,
+     72,
+     100
+    ],
+    "formas": 9
+   }
+  }
+ ],
+ "tok_in": 3063,
+ "tok_out": 1547,
+ "seg": 160.3,
+ "svg": null
+}

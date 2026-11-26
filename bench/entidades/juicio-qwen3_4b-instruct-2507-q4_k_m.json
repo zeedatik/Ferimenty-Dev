@@ -1,0 +1,13 @@
+{
+ "_nota": "Rubrica humana (la del agente que escribio la prueba, mirando las hojas de contacto con Read): R reconocible, D dudoso, N no reconocible o sin SVG valido. Un solo juez, sin ciego.",
+ "libre": {
+  "flat":  {"car":"D","building":"N","dog":"N","cat":"N","tree":"N","house":"D","plane":"N","bicycle":"N","boat":"D","train":"N","person-stand":"D","person-walk":"N","table":"N","window":"N"},
+  "pixel": {"car":"D","building":"R","dog":"D","cat":"N","tree":"D","house":"R","plane":"N","bicycle":"N","boat":"D","train":"N","person-stand":"D","person-walk":"D","table":"N","window":"N"},
+  "picto": {"car":"D","building":"D","dog":"D","cat":"N","tree":"N","house":"N","plane":"N","bicycle":"D","boat":"D","train":"N","person-stand":"D","person-walk":"N","table":"N","window":"N"}
+ },
+ "plantilla": {
+  "flat":  {"car":"R","building":"R","dog":"R","cat":"R","tree":"R","house":"R","plane":"R","bicycle":"R","boat":"R","train":"R","person-stand":"R","person-walk":"R","table":"R","window":"R"},
+  "pixel": {"car":"R","building":"R","dog":"R","cat":"R","tree":"R","house":"R","plane":"R","bicycle":"R","boat":"R","train":"R","person-stand":"R","person-walk":"R","table":"R","window":"D"},
+  "picto": {"car":"R","building":"R","dog":"R","cat":"R","tree":"R","house":"R","plane":"R","bicycle":"R","boat":"R","train":"R","person-stand":"R","person-walk":"R","table":"R","window":"R"}
+ }
+}

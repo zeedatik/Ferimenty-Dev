@@ -1,0 +1,68 @@
+{
+ "entidad": "house",
+ "estrategia": "plantilla",
+ "ok": true,
+ "primera": true,
+ "intentos": [
+  {
+   "ok": true,
+   "errores": [],
+   "respuesta": "{\"template\": \"house\", \"params\": {\"wall\": \"white\", \"roof\": \"red\", \"chimney\": true, \"floors\": 1}}",
+   "tok_out": 36,
+   "seg": 5.0
+  }
+ ],
+ "tok_in": 540,
+ "tok_out": 36,
+ "seg": 5.0,
+ "seleccion": {
+  "template": "house",
+  "params": {
+   "wall": "white",
+   "roof": "red",
+   "chimney": true,
+   "floors": 1
+  }
+ },
+ "render": {
+  "flat": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"chimney\"><rect x=\"84\" y=\"34\" width=\"10\" height=\"30\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"wall\"><rect x=\"28\" y=\"62\" width=\"72\" height=\"42\" rx=\"2\" fill=\"#f8f9fa\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"roof\"><polygon points=\"18,64 64,28 110,64\" fill=\"#e63946\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"door\"><rect x=\"56\" y=\"80\" width=\"16\" height=\"24\" rx=\"2\" fill=\"#8d5a3b\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g><g id=\"window\"><rect x=\"35\" y=\"74\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"79\" y=\"74\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#bde0fe\" stroke=\"#2b2d42\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g></svg>",
+   "info": {
+    "bytes": 901,
+    "nodes": 12,
+    "drawables": 6,
+    "colors": 5,
+    "off_palette": 4,
+    "formas": 6
+   }
+  },
+  "pixel": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"chimney\"><path d=\"M84 32h12v4h-12zM84 36h12v4h-12zM84 40h12v4h-12zM88 44h8v4h-8zM92 48h4v4h-4z\" fill=\"#8d5a3b\"/></g><g id=\"wall\"><path d=\"M28 64h72v4h-72zM28 68h72v4h-72zM28 72h8v4h-8zM48 72h32v4h-32zM92 72h8v4h-8zM28 76h8v4h-8zM48 76h32v4h-32zM92 76h8v4h-8zM28 80h8v4h-8zM48 80h8v4h-8zM72 80h8v4h-8zM92 80h8v4h-8zM28 84h8v4h-8zM48 84h8v4h-8zM72 84h8v4h-8zM92 84h8v4h-8zM28 88h28v4h-28zM72 88h28v4h-28zM28 92h28v4h-28zM72 92h28v4h-28zM28 96h28v4h-28zM72 96h28v4h-28zM28 100h28v4h-28zM72 100h28v4h-28z\" fill=\"#f8f9fa\"/></g><g id=\"roof\"><path d=\"M60 28h8v4h-8zM56 32h16v4h-16zM52 36h24v4h-24zM48 40h32v4h-32zM40 44h48v4h-48zM36 48h56v4h-56zM32 52h64v4h-64zM24 56h80v4h-80zM20 60h88v4h-88z\" fill=\"#e63946\"/></g><g id=\"door\"><path d=\"M56 80h16v4h-16zM56 84h16v4h-16zM56 88h16v4h-16zM56 92h16v4h-16zM56 96h16v4h-16zM56 100h16v4h-16z\" fill=\"#8d5a3b\"/></g><g id=\"window\"><path d=\"M36 72h12v4h-12zM80 72h12v4h-12zM36 76h12v4h-12zM80 76h12v4h-12zM36 80h12v4h-12zM80 80h12v4h-12zM36 84h12v4h-12zM80 84h12v4h-12z\" fill=\"#bde0fe\"/></g></svg>",
+   "info": {
+    "bytes": 1098,
+    "nodes": 11,
+    "drawables": 5,
+    "colors": 4,
+    "off_palette": 3,
+    "formas": 5
+   }
+  },
+  "picto": {
+   "ok": true,
+   "errores": [],
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><g id=\"chimney\"><rect x=\"84\" y=\"34\" width=\"10\" height=\"30\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"wall\"><rect x=\"28\" y=\"62\" width=\"72\" height=\"42\" rx=\"2\" fill=\"#1d3557\"/></g><g id=\"roof\"><polygon points=\"18,64 64,28 110,64\" fill=\"#1d3557\"/></g><g id=\"door\"><rect x=\"56\" y=\"80\" width=\"16\" height=\"24\" rx=\"2\" fill=\"#f1faee\"/></g><g id=\"window\"><rect x=\"35\" y=\"74\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f1faee\"/><rect x=\"79\" y=\"74\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f1faee\"/></g></svg>",
+   "info": {
+    "bytes": 541,
+    "nodes": 12,
+    "drawables": 6,
+    "colors": 2,
+    "off_palette": 0,
+    "formas": 6
+   }
+  }
+ }
+}
