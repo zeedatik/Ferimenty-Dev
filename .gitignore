@@ -23,3 +23,7 @@ docs/specs-archive/
 CLAUDE.md
 # Credenciales locales de pruebas con Stripe (modo test); nunca se versionan
 .env.stripe.local
+
+# Worktrees y destinos de compilación de agentes
+.claude/
+.target-*/
