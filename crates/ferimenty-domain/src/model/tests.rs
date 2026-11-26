@@ -182,7 +182,7 @@ fn project_settings_without_render_engine_stay_static_png() {
 
 #[test]
 fn contract_version_is_one() {
-    assert_eq!(CONTRACT_VERSION, 13);
+    assert_eq!(CONTRACT_VERSION, 14);
 }
 
 #[test]
@@ -555,12 +555,7 @@ fn job_and_media_roundtrip() {
         model: "qwen3".into(),
         license: "Apache-2.0".into(),
     });
-    rt(&VoiceInfo {
-        id: "Monica".into(),
-        nombre: "Mónica".into(),
-        idioma: "es".into(),
-        tipo: "builtin".into(),
-    });
+    rt(&VoiceInfo::new("Monica", "Mónica", "es", "builtin"));
     rt(&MediaInfo {
         duration_s: 1.5,
         has_audio: true,

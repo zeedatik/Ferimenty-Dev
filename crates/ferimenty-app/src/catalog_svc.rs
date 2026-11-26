@@ -5,10 +5,13 @@ use async_trait::async_trait;
 use ferimenty_domain::logic::catalog::{CORE_STYLE_PRESETS, SCRIPT_CONSTRAINTS, SCRIPT_TONES};
 use ferimenty_domain::logic::hash::sha256_hex;
 use ferimenty_domain::{
-    Aspect, BeatType, CancelToken, FerimentyError, ProjectId, VoiceInfo, VoiceRef,
+    Aspect, BeatType, CancelToken, FerimentyError, ProjectId, VoiceEngineStatus, VoiceInfo,
+    VoiceRef,
 };
 use ferimenty_playbook::{AssetCatalog, StyleTokens};
-use ferimenty_ports::{CatalogService, HealthReport, SpeechRequest, StylePresetInfo, TemplateInfo};
+use ferimenty_ports::{
+    CatalogService, HealthReport, SpeechRequest, StylePresetInfo, TemplateInfo, VoiceCloneUpload,
+};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -136,7 +139,10 @@ impl CatalogService for App {
         );
         let store = ProjectId::new(PREVIEW_STORE);
         let rel = format!("preview/{key}.wav");
-        if d.artifacts.exists(&store, &rel).await
+        // La muestra de una voz propia no se guarda en caché: «olvidar» debe borrar todo.
+        let cacheable = voice.tipo != "sample";
+        if cacheable
+            && d.artifacts.exists(&store, &rel).await
             && let Ok(bytes) = tokio::fs::read(d.artifacts.resolve(&store, &rel).await?).await
         {
             return Ok(bytes);
@@ -147,6 +153,8 @@ impl CatalogService for App {
             .artifacts
             .resolve(&store, &format!("preview/{key}.{}.tmp.wav", d.ids.new_id()))
             .await?;
+        // La síntesis carga el modelo de voz: un solo recurso pesado a la vez (turno local).
+        let guard = self.inner.gate(crate::tags::TTS).await?;
         let result = d
             .tts
             .synthesize(
@@ -159,16 +167,41 @@ impl CatalogService for App {
                 &CancelToken::default(),
             )
             .await;
+        let _ = d.tts.unload().await;
+        drop(guard);
         let bytes = tokio::fs::read(&tmp).await;
         let _ = tokio::fs::remove_file(&tmp).await;
         result?;
         let bytes = bytes.map_err(|e| FerimentyError::Internal(format!("muestra de voz: {e}")))?;
-        d.artifacts.put_bytes(&store, &rel, &bytes).await?;
+        if cacheable {
+            d.artifacts.put_bytes(&store, &rel, &bytes).await?;
+        }
         Ok(bytes)
     }
 
     fn voice_cloning_available(&self) -> bool {
         self.inner.d.tts.supports_cloning()
+    }
+
+    async fn voice_engine_status(&self) -> VoiceEngineStatus {
+        self.inner.d.tts.engine_status().await
+    }
+
+    async fn voice_engine_install(&self) -> Result<VoiceEngineStatus, FerimentyError> {
+        self.inner.d.tts.install_engine().await?;
+        Ok(self.inner.d.tts.engine_status().await)
+    }
+
+    async fn voice_engine_cancel(&self) {
+        self.inner.d.tts.cancel_install().await;
+    }
+
+    async fn clone_voice(&self, upload: VoiceCloneUpload) -> Result<VoiceInfo, FerimentyError> {
+        crate::voice_svc::clone_voice(self, upload).await
+    }
+
+    async fn forget_voice(&self, id: &str) -> Result<(), FerimentyError> {
+        crate::voice_svc::forget_voice(self, id).await
     }
 
     async fn health(&self) -> HealthReport {

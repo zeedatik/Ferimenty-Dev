@@ -2,9 +2,9 @@
 
 use async_trait::async_trait;
 use ferimenty_domain::{
-    AlignedWord, BackendInfo, CancelToken, FerimentyError, Job, JobId, MediaInfo, NewEvent,
-    ProgressEvent, Project, ProjectId, ProjectSummary, RenderFile, RenderPlan, ValidationIssue,
-    VoiceInfo, VoiceRef,
+    AlignedWord, BackendInfo, CancelToken, ConsentRecord, FerimentyError, Job, JobId, MediaInfo,
+    NewEvent, ProgressEvent, Project, ProjectId, ProjectSummary, RenderFile, RenderPlan,
+    ValidationIssue, VoiceEngineStatus, VoiceInfo, VoiceRef, VoiceSampleInfo,
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -108,6 +108,21 @@ pub struct SpeechResult {
     pub sample_rate: u32,
 }
 
+/// Alta de una voz replicada desde una muestra (contrato v14). La muestra ya viene validada y
+/// normalizada (WAV mono) por `app`; el motor la guarda junto con el registro del consentimiento.
+#[derive(Clone, PartialEq, Debug)]
+pub struct CloneVoiceRequest {
+    /// `clon-<12 hex>` derivado de la huella de la muestra normalizada.
+    pub id: String,
+    pub name: String,
+    pub language: String,
+    pub sample_wav: PathBuf,
+    pub duration_s: f32,
+    /// Transcripción opcional de la muestra (mejora la réplica).
+    pub ref_text: Option<String>,
+    pub consent: ConsentRecord,
+}
+
 #[async_trait]
 pub trait SpeechSynthesizer: Send + Sync {
     /// Texto vacío -> silencio de 1.5 s.
@@ -119,10 +134,40 @@ pub trait SpeechSynthesizer: Send + Sync {
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError>;
     /// Entra en `audio_input_hash`.
     fn version(&self) -> String;
-    /// `true` si el motor sabe replicar una voz desde una muestra (`VoiceRef::Sample`). Ningún
-    /// adaptador actual lo ofrece: docs/12 §3.4 y docs/voz-clonacion-diseno.md.
+    /// `true` si el motor sabe replicar una voz desde una muestra y está listo para hacerlo.
     fn supports_cloning(&self) -> bool {
         false
+    }
+    /// Guarda una voz replicada (muestra + registro) y la devuelve con `tipo = "sample"`.
+    async fn clone_voice(&self, _req: CloneVoiceRequest) -> Result<VoiceInfo, FerimentyError> {
+        Err(FerimentyError::External {
+            service: "tts".into(),
+            message: "este motor de voz no replica voces".into(),
+            retryable: false,
+        })
+    }
+    /// Borra la muestra y todo lo derivado de una voz replicada («olvidar esta voz»).
+    async fn delete_voice(&self, id: &str) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound(format!("voz {id}")))
+    }
+    /// Descarga el modelo de la memoria (turno pesado): el siguiente recurso no coincide con él.
+    async fn unload(&self) -> Result<(), FerimentyError> {
+        Ok(())
+    }
+    /// Estado de la descarga y del servicio del motor.
+    async fn engine_status(&self) -> VoiceEngineStatus {
+        VoiceEngineStatus::not_applicable("local")
+    }
+    /// Inicia en segundo plano la descarga del modelo (idempotente). El progreso sale por
+    /// [`engine_status`](Self::engine_status).
+    async fn install_engine(&self) -> Result<(), FerimentyError> {
+        Ok(())
+    }
+    /// Cancela una descarga en curso (lo descargado se conserva para reanudar).
+    async fn cancel_install(&self) {}
+    /// Borra los pesos descargados.
+    async fn remove_engine(&self) -> Result<(), FerimentyError> {
+        Ok(())
     }
 }
 
@@ -248,6 +293,21 @@ pub trait VideoAssembler: Send + Sync {
     }
     /// ffprobe.
     async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError>;
+    /// Decodifica una muestra de voz subida por el usuario y la normaliza a WAV mono de 24 kHz
+    /// (contrato v14). `kind_format` es el demuxer detectado por contenido: se fuerza para que
+    /// FFmpeg no auto-detecte otro. Rechaza (`Validation`) lo malformado, sin audio, con vídeo,
+    /// silencioso o fuera de `min_s..=max_s`; recorta a `keep_s`. Sin shell.
+    async fn normalize_voice_sample(
+        &self,
+        _input: &Path,
+        _kind_format: &str,
+        _out_wav: &Path,
+        _min_s: f32,
+        _max_s: f32,
+        _keep_s: f32,
+    ) -> Result<VoiceSampleInfo, FerimentyError> {
+        Err(FerimentyError::ToolMissing("ffmpeg".into()))
+    }
 }
 
 // ---------- Persistencia ----------

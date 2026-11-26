@@ -9,6 +9,7 @@ import { seccionPrompt } from "./escena-prompt.js";
 import { seccionVersiones } from "./escena-versiones.js";
 
 import { FORMATOS } from "../nucleo/formatos.js";
+import { etiquetaVoz, ordenarVoces } from "../nucleo/voces.js";
 
 const id = parametro("id");
 let proyecto = null;
@@ -206,7 +207,7 @@ function pintarNodo() {
   const modo = h("select", { id: "modo-regen", "aria-label": "Cómo regenerar la escena", disabled: bloq }, h("option", { value: "llm" }, "Con el modelo de lenguaje"), h("option", { value: "plantilla" }, "Con la plantilla de respaldo"));
   const selVoz = h("select", { id: "voz-escena", "aria-label": "Voz de esta escena", disabled: bloq },
     h("option", { value: "", selected: !vozActual }, "Voz del proyecto"),
-    voces.map((v) => h("option", { value: v.id, selected: v.id === vozActual }, `${v.nombre} (${v.idioma})`)));
+    ordenarVoces(voces).map((v) => h("option", { value: v.id, selected: v.id === vozActual, disabled: v.requiere_modelo || null }, etiquetaVoz(v))));
   const quiere = { narracion: h("input", { type: "checkbox", id: "rh-narracion", disabled: bloq }), imagen: h("input", { type: "checkbox", id: "rh-imagen", checked: true, disabled: bloq }), voz: h("input", { type: "checkbox", id: "rh-voz", checked: true, disabled: bloq }) };
   const progreso = trabajando[b.id] ? h("p", { class: "text-small", role: "status" }, `Trabajando en esta escena: ${trabajando[b.id]}. El resto sigue editable.`) : null;
   const versiones = h("div", { id: "versiones" });

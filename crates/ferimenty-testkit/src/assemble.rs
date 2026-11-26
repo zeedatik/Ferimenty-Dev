@@ -2,7 +2,7 @@
 
 use crate::audio::{wav_info, write_silence_wav};
 use async_trait::async_trait;
-use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo};
+use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo, VoiceSampleInfo};
 use ferimenty_ports::{AssembleRequest, AssembleResult, ProgressSink, VideoAssembler};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -93,6 +93,33 @@ impl VideoAssembler for FakeAssembler {
 
     async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError> {
         write_silence_wav(out_wav, seconds)
+    }
+
+    /// Solo entiende WAV (lo demás es «malformado»): cubre el flujo, no la decodificación real.
+    async fn normalize_voice_sample(
+        &self,
+        input: &Path,
+        _kind_format: &str,
+        out_wav: &Path,
+        min_s: f32,
+        max_s: f32,
+        _keep_s: f32,
+    ) -> Result<VoiceSampleInfo, FerimentyError> {
+        let bad = |code: &str, msg: &str| FerimentyError::invalid(code, "/muestra", msg, "prueba");
+        let (d, rate) = wav_info(input).map_err(|_| bad("sample_malformed", "no es un WAV"))?;
+        if d < min_s {
+            return Err(bad("sample_too_short", "muy corta"));
+        }
+        if d > max_s {
+            return Err(bad("sample_too_long", "muy larga"));
+        }
+        std::fs::copy(input, out_wav).map_err(io_err)?;
+        Ok(VoiceSampleInfo {
+            original_duration_s: d,
+            duration_s: d,
+            mean_dbfs: -20.0,
+            sample_rate: rate,
+        })
     }
 
     async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError> {

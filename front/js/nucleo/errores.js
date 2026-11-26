@@ -17,8 +17,28 @@ const MENSAJES = {
   INTERNAL: "Error interno del servidor.",
 };
 
+// Rechazos de la réplica de voz (contrato v14): vienen en details.errors[].code con SCHEMA_INVALID.
+const MENSAJES_VOZ = {
+  sample_empty: "La muestra está vacía. Elige un audio con tu voz.",
+  sample_too_large: "La muestra pesa demasiado (máximo 25 MB). Usa un audio de unos 30 segundos.",
+  sample_format: "El archivo no es un audio admitido. Usa WAV, MP3, OGG, FLAC, M4A o WebM.",
+  sample_malformed: "No se pudo leer el audio. Exporta la grabación de nuevo como WAV o MP3.",
+  sample_no_audio: "El archivo no contiene una pista de audio.",
+  sample_not_audio_only: "El archivo trae video u otras pistas. Sube solo el audio.",
+  sample_too_short: "La muestra es demasiado corta. Graba entre 20 y 30 segundos (mínimo 3).",
+  sample_too_long: "La muestra es demasiado larga (máximo 60 segundos). Recórtala a unos 30.",
+  sample_silent: "La muestra casi no tiene sonido. Graba más cerca del micrófono.",
+  consent_missing: "Marca las cuatro declaraciones para continuar.",
+  adult_required: "Hay que confirmar que eres mayor de edad.",
+  attestation_outdated: "El texto de la atestación cambió. Recarga la página y léelo de nuevo.",
+  voice_limit: "Ya tienes el máximo de voces propias (3). Olvida una antes de añadir otra.",
+  voice_engine_not_ready: "Descarga primero el modelo de voz.",
+};
+
 export function mensajeError(e) {
   if (!e) return "Ocurrió un error inesperado.";
+  const detalle = e.details?.errors?.[0]?.code;
+  if (detalle && MENSAJES_VOZ[detalle]) return MENSAJES_VOZ[detalle];
   const codigo = e.code || "";
   if (MENSAJES[codigo]) return MENSAJES[codigo];
   if (e.status === 404) return MENSAJES.NOT_FOUND;

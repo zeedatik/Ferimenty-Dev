@@ -110,13 +110,19 @@ pub struct LlmRequestLimits {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct TtsConfig {
-    /// "fake" | "say" | "http"
+    /// "fake" | "say" | "http" | "qwen" (Qwen3-TTS local, contrato v14)
     pub adapter: String,
     #[serde(default)]
     pub voice: Option<String>,
     /// Solo `http`: URL del sidecar, p. ej. `http://127.0.0.1:8765`.
     #[serde(default)]
     pub base_url: Option<String>,
+    /// Solo `qwen`: motor de respaldo mientras el modelo no esté descargado ("say").
+    #[serde(default)]
+    pub fallback: Option<String>,
+    /// Solo `qwen`: segundos de inactividad tras los que el servicio libera la memoria.
+    #[serde(default)]
+    pub idle_seconds: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -205,7 +211,7 @@ impl Config {
             }
         }
         one_of("llm", &self.llm.adapter, &["fake", "ollama"])?;
-        one_of("tts", &self.tts.adapter, &["fake", "say", "http"])?;
+        one_of("tts", &self.tts.adapter, &["fake", "say", "http", "qwen"])?;
         one_of("align", &self.align.adapter, &["proportional"])?;
         one_of("capture", &self.capture.adapter, &["fake", "chromium"])?;
         one_of("assembler", &self.assembler.adapter, &["fake", "ffmpeg"])?;
@@ -249,7 +255,9 @@ mod tests {
         );
         assert_eq!(c.llm.num_ctx, Some(8192));
         assert_eq!(c.llm.keep_alive.as_deref(), Some("5m"));
-        assert_eq!(c.tts.voice.as_deref(), Some("Monica"));
+        assert_eq!(c.tts.adapter, "qwen");
+        assert_eq!(c.tts.fallback.as_deref(), Some("say"));
+        assert_eq!(c.tts.voice.as_deref(), Some("default"));
         assert!(c.mcp.stdio && !c.mcp.http);
     }
 

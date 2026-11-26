@@ -1,56 +1,43 @@
-# Réplica de voz desde una muestra: diseño pendiente
+# Réplica de voz desde una muestra: diseño e implementación
 
-Estado: diseño corto, sin implementar. Hoy **no existe un motor de clonación** en Ferimenty. El selector de voz del front muestra «Subir un fragmento para replicar la voz» como «Próximamente», con el texto de atestación visible y el botón desactivado. `GET /api/voces` responde `clonacion: {disponible: false, estado: "proximamente"}` y no hay ninguna ruta de subida de muestras.
+Estado: **implementado** en el modo local (contrato [v14](contratos/CAMBIO-14.md)). Motor, decisión y mediciones: [VOZ-QWEN-TTS](contratos/VOZ-QWEN-TTS.md). La atestación legal sigue **pendiente de revisión del abogado** (`voz-atestacion-2026-11-r1`). La réplica solo está disponible cuando el modelo de voz está descargado; antes, el front lo dice y ofrece la descarga.
 
-## Qué existe y qué falta
+## Qué hace
 
-| Pieza | Estado |
-| --- | --- |
-| Muestras de las voces incluidas | Hecho: `GET /api/voces/{id}/preview` con caché en disco (adaptadores `say` y `tts-http`). |
-| Texto de atestación y su versión | Definido en la [política de voz](legal/politica-de-voz-clonada-y-consentimiento.md) §3 (`voz-atestacion-2026-11-r1`, pendiente de abogado). El front lo muestra. |
-| Reglas de consentimiento (VOZ-01, VOZ-08, VOZ-11) | Diseñadas en el [plan de seguridad](06-plan-de-seguridad.md) y el [doc 13](13-procedimientos-menores-y-denuncias.md) §8.7. Sin código. |
-| Motor que clona | **No existe.** `say` no clona (`VoiceRef::Sample` devuelve error). El contrato del sidecar HTTP admite `voice.kind = "sample"`, pero ningún sidecar lo implementa. |
-| Endpoint de subida con consentimiento | No existe, a propósito. |
+La persona sube una muestra de su voz (3 a 60 s, ideal unos 30 s) y los audios de sus videos pueden generarse con esa voz. Se elige por proyecto (selector al crear) y por escena (editor v9, «Voz de esta escena»). Antes de usarla se puede escuchar una vista previa. «Olvidar esta voz» borra todo.
 
-## Qué motor haría falta
+## Flujo en la interfaz
 
-El [doc 12](12-voces-incluidas.md) §2 y §3.4 propone Pocket TTS (Kyutai: código MIT, pesos CC BY 4.0, CPU, clonación con unos 30 s) detrás de un sidecar. Requisitos mínimos del motor, sea ese u otro:
+1. En «Nuevo proyecto» el selector muestra cada voz con su calidad («calidad alta», «calidad básica», «tu voz») y avisa si hay que descargar el modelo (tamaño, progreso en bytes, cancelar y reanudar).
+2. «Replicar mi voz desde una muestra» se activa con el modelo descargado. Pide archivo y nombre, muestra el **texto completo** de la atestación (el que sirve `GET /api/voces/atestacion`, idéntico al de la [política de voz](legal/politica-de-voz-clonada-y-consentimiento.md) §3), cuatro casillas sin premarcar, la confirmación de mayoría de edad y deja el botón desactivado hasta marcar todo.
+3. La voz creada **no se elige sola**: aparece en «Mis voces» con «Escuchar», «Usar en este proyecto» y «Olvidar esta voz».
 
-1. Licencia de los pesos que permita uso comercial y redistribución de las salidas. Quedan excluidos XTTS-v2 (CPML) y F5-TTS (CC BY-NC).
-2. Clonación a partir de una muestra de 10 a 30 s, en español, ejecutable en la Mac de 8 GB sin competir con Ollama y Chromium (turno de recursos del perfil `dev-mac`).
-3. Cuota de tiempo real medida en CPU o Metal, y tamaño de modelo acordes con el [plan de distribución](distribucion.md).
-4. Embedding derivado borrable, con la versión del modelo en la clave de caché.
+## Validación y consentimiento (el servidor repite todo)
 
-## Contrato propuesto (sidecar)
+| Control | Dónde | Qué hace |
+| --- | --- | --- |
+| Consentimiento (VOZ-01, VOZ-11) | `logic::voice_sample::check_meta` | Exige las cuatro declaraciones, mayoría de edad y la versión y huella del texto vigente; rechaza un texto antiguo (`attestation_outdated`). |
+| Tamaño y tipo por contenido | `check_upload` | Máximo 25 MiB (el entorno solo puede bajarlo con `FERIMENTY_LIMIT_SAMPLE_BYTES`); firma de WAV, MP3, OGG, FLAC, M4A o WebM. La extensión y el `Content-Type` no se miran. |
+| Decodificación segura | `FfmpegAssembler::normalize_voice_sample` | `ffprobe` y `ffmpeg` sin shell, con el demuxer forzado al detectado, `-protocol_whitelist file`, tiempo máximo de 90 s; solo una pista de audio; duración 3 a 60 s; salida WAV mono 24 kHz recortada a 30 s sin metadatos; rechaza silencio (volumen medio menor de −55 dBFS), truncados y basura. |
+| Límite de voces | `voice_svc` | Máximo 3 voces propias; la misma muestra no se duplica (el id depende de su huella). |
+| Registro | `ConsentRecord` | Versión y huella del texto, idioma, fecha y hora UTC, declaraciones, mayoría de edad y SHA-256 de la muestra. **Sin IP.** |
+| Almacenamiento | `QwenTts` | `…/Ferimenty/voces/clon-<huella>/{sample.wav, meta.json}`, permisos solo del dueño, nada sale del equipo, sin caché de vista previa. |
+| Borrado | `DELETE /api/voces/{id}` y herramienta MCP `forget_voice` | Detiene el servicio, borra la carpeta y las vistas previas no existen. Los videos ya generados no se tocan (como indica la política §5). |
 
-Se ampliaría el contrato de `tools/tts-sidecar` sin romper el actual:
+Pruebas: [`voice_clone.rs`](../crates/ferimenty-app/tests/voice_clone.rs) (servicio, consentimiento sin IP, hostiles), [`voice_media.rs`](../crates/ferimenty/tests/voice_media.rs) (FFmpeg real: ejecutable, script y listas renombrados a `.wav`, WAV truncado, 0 s, silencio, vídeo, formato raro, 45 s y 75 s, nombre con `$()`), dominio (`voice_sample`) y el script `scripts/check-security.sh`.
 
-- `GET /capabilities` → `{"cloning": true, "model": "...", "model_version": "...", "min_sample_s": 10, "max_sample_s": 30}`. Si falta o `cloning` es falso, `SpeechSynthesizer::supports_cloning()` devuelve `false`.
-- `POST /voices/clone` con el WAV de la muestra (cuerpo binario, `Content-Type: audio/wav`) → `{"voice_id": "...", "model_version": "..."}`. El sidecar guarda solo el embedding.
-- `DELETE /voices/{voice_id}` borra el embedding (VOZ-05 y derecho al olvido).
-- `POST /synthesize` con `voice: {"kind": "sample", "id": "<voice_id>"}` (hoy `path`) → WAV.
+## Por qué el agente MCP no replica voces
 
-En Rust:
+La atestación es una declaración personal. Un agente no puede hacerla por la persona, así que MCP no ofrece subir muestras: solo listar voces, elegirlas por escena, consultar el motor y olvidar una voz con confirmación.
 
-- Puerto saliente `SpeechSynthesizer`: `supports_cloning()` ya existe (por defecto `false`). Se añadiría `clone_voice(sample_wav, attestation) -> VoiceRef` y `delete_voice`. Solo `tts-http` lo implementaría, y solo si `/capabilities` lo declara.
-- Puerto entrante nuevo `VoiceCloneService` en `ferimenty-ports`, implementado en `ferimenty-app`. Es la única puerta: valida la atestación, calcula el hash y llama al puerto saliente.
-- Adaptador HTTP: `POST /api/voces/propias` (multipart o binario con límite de tamaño propio, distinto del límite de 128 KiB del resto de la API). Responde 404 mientras `voice_cloning_available()` sea falso.
+## Texto legal
 
-## Flujo con consentimiento
+Se reutiliza sin cambiar su sentido el de la [política de voz](legal/politica-de-voz-clonada-y-consentimiento.md) §3: la persona declara que la voz es suya o que tiene autorización, y **asume la responsabilidad** (declaración 4: «soy responsable ante el titular de la voz y ante terceros por el uso que haga de ella»). La mayoría de edad sigue la política §2 y el [doc 13](13-procedimientos-menores-y-denuncias.md). Una prueba (`attestation_text_matches_the_legal_policy_word_for_word`) falla si el texto del código y el del documento difieren. En el modo local no hay cuenta ni servidor propio: el registro vive en el equipo de la persona y **no sustituye** a la atestación del servicio web.
 
-1. El usuario abre «Subir un fragmento para replicar la voz». El front muestra el **texto completo** de la atestación (no un enlace), sin casilla premarcada, y pide confirmar la mayoría de edad.
-2. Sin las casillas marcadas, el botón de subida sigue desactivado y el servidor rechaza la petición (400/409), aunque el front se manipule.
-3. Con la subida, el cuerpo incluye `atestacion_version` y `atestacion_sha256` (huella del texto exacto mostrado), `idioma`, `mayor_de_edad: true` y las declaraciones marcadas. El servidor compara la huella con la versión vigente y rechaza una antigua (VOZ-11).
-4. Registro, por muestra: versión y huella del texto, idioma, fecha y hora UTC, declaraciones marcadas, huella SHA-256 del archivo y el identificador local de la voz. **No se guarda la IP** (decisión unificada con VOZ-01 y el modelo de datos §3.10).
-5. La muestra cruda no se conserva tras calcular el embedding, salvo que la política legal lo exija. La huella sí, para detectar la misma muestra repetida (limitación conocida: recodificar la evade).
-6. Antes de ofrecer la voz resultante: tope de 3 voces propias, bloqueo inmediato ante denuncia, aviso de contenido generado por IA en el video (SIN-01/SIN-02) y borrado a petición.
+## Pendiente
 
-En el modo local el registro vive en SQLite; en la web, en el catálogo de Mongo del doc 05. La atestación del modo local no sustituye a la del servicio web.
-
-## Condiciones para activarlo
-
-- Elegir el motor y completar la prueba auditiva del doc 12 §6.
-- Implementar el sidecar con `/capabilities`, `/voices/clone` y `DELETE`.
-- Implementar `VoiceCloneService` con pruebas: sin atestación no hay subida, huella antigua rechazada, cuarta voz rechazada, sin IP en el registro.
-- Revisión del abogado del texto de atestación.
-- Solo entonces cambiar el front de «Próximamente» a flujo activo.
+- Revisión del abogado del texto, de la conservación del registro tras borrar la voz y de la verificación reforzada (frase aleatoria, política §3).
+- Bloqueo por denuncia (doc 13 §8): pertenece al servicio web; el modo local no recibe denuncias.
+- Aviso de contenido generado por IA en el video (SIN-01/SIN-02): no se añadió en este cambio.
+- Réplica con ICL (referencia más transcripción) en equipos con 16 GB o más: implementada en el sidecar (`--icl auto`), sin medir.
+- Calidad perceptiva y parecido de la voz replicada: **sin escuchar**. Solo hay [similitud de embedding](contratos/VOZ-QWEN-TTS.md#similitud-de-locutor), que mide con el codificador del propio modelo.

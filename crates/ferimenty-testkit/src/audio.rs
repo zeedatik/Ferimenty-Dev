@@ -1,9 +1,12 @@
 //! `FakeTts` (tonos), `FakeAligner` y utilidades WAV.
 
 use async_trait::async_trait;
-use ferimenty_domain::{AlignedWord, CancelToken, FerimentyError, VoiceInfo};
-use ferimenty_ports::{SpeechRequest, SpeechResult, SpeechSynthesizer, SubtitleAligner};
+use ferimenty_domain::{AlignedWord, CancelToken, FerimentyError, VoiceEngineStatus, VoiceInfo};
+use ferimenty_ports::{
+    CloneVoiceRequest, SpeechRequest, SpeechResult, SpeechSynthesizer, SubtitleAligner,
+};
 use std::path::Path;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const FAKE_SAMPLE_RATE: u32 = 16_000;
@@ -83,11 +86,34 @@ fn word_count(text: &str) -> usize {
 #[derive(Default)]
 pub struct FakeTts {
     calls: AtomicUsize,
+    unloads: AtomicUsize,
+    cloning: bool,
+    cloned: Mutex<Vec<(VoiceInfo, ferimenty_domain::ConsentRecord)>>,
 }
 
 impl FakeTts {
     pub fn new() -> Self {
         Self::default()
+    }
+    /// Voz de tonos que además «replica» voces (para probar el flujo con consentimiento).
+    pub fn with_cloning() -> Self {
+        Self {
+            cloning: true,
+            ..Self::default()
+        }
+    }
+    /// Veces que se pidió descargar el modelo de la memoria.
+    pub fn unloads(&self) -> usize {
+        self.unloads.load(Ordering::SeqCst)
+    }
+    /// Registros de consentimiento guardados (para comprobar qué se registra).
+    pub fn consents(&self) -> Vec<ferimenty_domain::ConsentRecord> {
+        self.cloned
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, c)| c.clone())
+            .collect()
     }
     pub fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
@@ -136,24 +162,67 @@ impl SpeechSynthesizer for FakeTts {
     }
 
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
-        Ok(["default", "alterna"]
+        let mut v: Vec<VoiceInfo> = ["default", "alterna"]
             .into_iter()
-            .map(|id| VoiceInfo {
-                id: id.into(),
-                nombre: if id == "default" {
-                    "Tono"
-                } else {
-                    "Tono agudo"
-                }
-                .into(),
-                idioma: "es".into(),
-                tipo: "builtin".into(),
+            .map(|id| {
+                VoiceInfo::new(
+                    id,
+                    if id == "default" {
+                        "Tono"
+                    } else {
+                        "Tono agudo"
+                    },
+                    "es",
+                    "builtin",
+                )
             })
-            .collect())
+            .collect();
+        v.extend(self.cloned.lock().unwrap().iter().map(|(i, _)| i.clone()));
+        Ok(v)
     }
 
     fn version(&self) -> String {
         "fake-tts-1".into()
+    }
+
+    fn supports_cloning(&self) -> bool {
+        self.cloning
+    }
+
+    async fn clone_voice(&self, req: CloneVoiceRequest) -> Result<VoiceInfo, FerimentyError> {
+        if !self.cloning {
+            return Err(FerimentyError::NotFound("réplica de voz".into()));
+        }
+        let info = VoiceInfo::new(req.id, req.name, req.language, "sample");
+        self.cloned
+            .lock()
+            .unwrap()
+            .push((info.clone(), req.consent));
+        Ok(info)
+    }
+
+    async fn delete_voice(&self, id: &str) -> Result<(), FerimentyError> {
+        let mut c = self.cloned.lock().unwrap();
+        let before = c.len();
+        c.retain(|(i, _)| i.id != id);
+        if c.len() == before {
+            return Err(FerimentyError::NotFound(format!("voz {id}")));
+        }
+        Ok(())
+    }
+
+    async fn unload(&self) -> Result<(), FerimentyError> {
+        self.unloads.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn engine_status(&self) -> VoiceEngineStatus {
+        let mut s = VoiceEngineStatus::not_applicable("fake");
+        if self.cloning {
+            s.estado = "listo".into();
+            s.clonacion = true;
+        }
+        s
     }
 }
 

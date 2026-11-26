@@ -131,12 +131,9 @@ pub fn parse_voices(text: &str) -> Vec<VoiceInfo> {
         if name.is_empty() || !ok {
             continue;
         }
-        out.push(VoiceInfo {
-            id: name.to_string(),
-            nombre: name.to_string(),
-            idioma: locale.replace('_', "-"),
-            tipo: "builtin".into(),
-        });
+        let mut v = VoiceInfo::new(name, name, locale.replace('_', "-"), "builtin");
+        v.calidad = Some("baja".into());
+        out.push(v);
     }
     out
 }

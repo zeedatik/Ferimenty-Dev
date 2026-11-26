@@ -264,7 +264,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-adapter-tts-http",
-        &["reqwest", "tokio", "serde_json", "async-trait"],
+        &["reqwest", "tokio", "serde_json", "async-trait", "sha2"],
     ),
     ("ferimenty-adapter-align-proportional", &["async-trait"]),
     (

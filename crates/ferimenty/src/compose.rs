@@ -7,7 +7,7 @@ use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
 use ferimenty_adapter_fs::FsArtifactStore;
 use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig, RequestLimits};
 use ferimenty_adapter_sqlite::SqliteRepository;
-use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig};
+use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig, QwenConfig, QwenTts};
 use ferimenty_adapter_tts_say::{SayConfig, SayTts};
 use ferimenty_app::{App, AppConfig, AppDeps, RandomIdGen, SemaphoreGate};
 use ferimenty_config::Config;
@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 const PROFILE_FAKE: &str = include_str!("../../../deploy/profiles/fake.toml");
 const PROFILE_MEDIA: &str = include_str!("../../../deploy/profiles/media.toml");
+const PROFILE_MEDIA_VOZ: &str = include_str!("../../../deploy/profiles/media-voz.toml");
 const PROFILE_DEV_MAC: &str = include_str!("../../../deploy/profiles/dev-mac.toml");
 
 /// Reloj real. `chrono` aquí no trae la feature `clock`, así que se parte de `SystemTime`.
@@ -53,6 +54,7 @@ pub fn load_profile(name_or_path: &str) -> Result<Config, FerimentyError> {
     match name_or_path {
         "fake" => Config::from_toml_str(PROFILE_FAKE),
         "media" => Config::from_toml_str(PROFILE_MEDIA),
+        "media-voz" => Config::from_toml_str(PROFILE_MEDIA_VOZ),
         "dev-mac" => Config::from_toml_str(PROFILE_DEV_MAC),
         p => Config::from_file(Path::new(p)),
     }
@@ -158,6 +160,20 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         "http" => Arc::new(HttpTts::new(HttpTtsConfig::new(
             cfg.tts.base_url.clone().unwrap_or_default(),
         ))?),
+        "qwen" => {
+            // `FERIMENTY_VOICE_HOME` comparte modelos, entorno y voces entre carpetas de datos.
+            let home = std::env::var_os("FERIMENTY_VOICE_HOME")
+                .map_or_else(|| data_dir.clone(), PathBuf::from);
+            let mut q = QwenConfig::new(&home);
+            q.fallback = match cfg.tts.fallback.as_deref() {
+                Some("say") => Some(Arc::new(SayTts::new(SayConfig::default()))),
+                _ => None,
+            };
+            if let Some(s) = cfg.tts.idle_seconds {
+                q.idle_seconds = s;
+            }
+            Arc::new(QwenTts::new(q))
+        }
         _ => Arc::new(FakeTts::new()),
     };
     let real_capture = cfg.capture.adapter == "chromium";

@@ -18,8 +18,48 @@ pub struct VoiceInfo {
     pub id: String,
     pub nombre: String,
     pub idioma: String,
-    /// "builtin"
+    /// "builtin" (incluida) o "sample" (réplica de una muestra del usuario, contrato v13).
     pub tipo: String,
+    /// "alta" (Qwen3-TTS) o "baja" (respaldo `say`/eSpeak). Ausente si el motor no la declara.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calidad: Option<String>,
+    /// "f" o "m" cuando se conoce (solo para ordenar y rotular el selector).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub genero: Option<String>,
+    /// `true` si hace falta descargar el modelo de voz antes de poder usarla.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub requiere_modelo: bool,
+}
+
+impl VoiceInfo {
+    pub fn new(
+        id: impl Into<String>,
+        nombre: impl Into<String>,
+        idioma: impl Into<String>,
+        tipo: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            nombre: nombre.into(),
+            idioma: idioma.into(),
+            tipo: tipo.into(),
+            calidad: None,
+            genero: None,
+            requiere_modelo: false,
+        }
+    }
+}
+
+/// Resultado de normalizar una muestra de voz subida (contrato v14).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct VoiceSampleInfo {
+    /// Duración de la muestra ORIGINAL (la guardada se recorta).
+    pub original_duration_s: f32,
+    /// Duración del WAV normalizado.
+    pub duration_s: f32,
+    /// Volumen medio en dBFS del WAV normalizado.
+    pub mean_dbfs: f32,
+    pub sample_rate: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

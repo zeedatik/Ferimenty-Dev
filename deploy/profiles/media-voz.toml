@@ -1,0 +1,30 @@
+# Medios reales y voz Qwen3-TTS real, sin LLM real (docs/14 §3.10): LLM y TTS fake + captura Chromium y ffmpeg reales.
+# Produce un MP4 1080x1920 real con guion y audio sintéticos; no necesita Ollama.
+[server]
+bind = "127.0.0.1:8787"
+
+[data]
+dir = "./data"
+
+[llm]
+adapter = "fake"
+
+[tts]
+adapter = "qwen"
+fallback = "say"
+voice = "default"
+idle_seconds = 120
+
+[align]
+adapter = "proportional"
+
+[capture]
+adapter = "chromium"
+binary = "auto"
+
+[assembler]
+adapter = "ffmpeg"
+binary = "ffmpeg"
+
+[resources]
+heavy_slots = 1

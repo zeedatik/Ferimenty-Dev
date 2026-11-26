@@ -8,6 +8,12 @@
 //! La duración se **mide** en el WAV recibido. Texto vacío: silencio de 1.5 s sin llamar al
 //! sidecar. El JSON se construye y lee con `serde_json`.
 
+pub mod installer;
+pub mod manifest;
+pub mod qwen;
+
+pub use qwen::{LaunchOverride, QwenConfig, QwenTts};
+
 use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError, VoiceInfo, VoiceRef};
 use ferimenty_ports::{SpeechRequest, SpeechResult, SpeechSynthesizer};
@@ -85,12 +91,15 @@ pub fn parse_voices(json: &str) -> Vec<VoiceInfo> {
     list.iter()
         .filter_map(|o| {
             let id = field(o, "id")?;
-            Some(VoiceInfo {
-                nombre: field(o, "nombre").unwrap_or_else(|| id.clone()),
-                idioma: field(o, "idioma").unwrap_or_default(),
-                tipo: field(o, "tipo").unwrap_or_else(|| "builtin".into()),
-                id,
-            })
+            let mut v = VoiceInfo::new(
+                id.clone(),
+                field(o, "nombre").unwrap_or_else(|| id.clone()),
+                field(o, "idioma").unwrap_or_default(),
+                field(o, "tipo").unwrap_or_else(|| "builtin".into()),
+            );
+            v.calidad = field(o, "calidad");
+            v.genero = field(o, "genero");
+            Some(v)
         })
         .collect()
 }

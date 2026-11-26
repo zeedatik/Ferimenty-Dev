@@ -1,0 +1,20 @@
+[
+  {
+    "id": "qwen-es-f",
+    "nombre": "Lucía",
+    "idioma": "es-MX",
+    "genero": "f",
+    "calidad": "alta",
+    "ref_wav": "qwen-es-f.wav",
+    "ref_text": "Hola, soy tu narrador. Con esta voz voy a contar tu historia, de principio a fin, con calma y con claridad. Los pequeños hábitos de cada día construyen grandes cambios, y entenderlos paso a paso nos ayuda a avanzar con confianza."
+  },
+  {
+    "id": "qwen-es-m",
+    "nombre": "Mateo",
+    "idioma": "es-MX",
+    "genero": "m",
+    "calidad": "alta",
+    "ref_wav": "qwen-es-m.wav",
+    "ref_text": "Hola, soy tu narrador. Con esta voz voy a contar tu historia, de principio a fin, con calma y con claridad. Los pequeños hábitos de cada día construyen grandes cambios, y entenderlos paso a paso nos ayuda a avanzar con confianza."
+  }
+]

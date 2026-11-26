@@ -106,6 +106,16 @@ pub(crate) async fn run(
         inner.save(p).await?;
         made += 1;
     }
+    // El modelo de voz sale de la memoria ANTES de soltar el turno: el siguiente recurso pesado
+    // (Chromium o el LLM) nunca coincide con él (contrato v14). Un fallo avisa, no tumba la etapa.
+    if let Err(e) = inner.d.tts.unload().await {
+        ctx.warn(
+            Stage::Voice,
+            "tts_unload_failed",
+            format!("no se pudo descargar el modelo de voz: {e}"),
+        )
+        .await;
+    }
     drop(guard);
     if canceled {
         return Ok(Outcome::canceled());

@@ -291,3 +291,35 @@ pub struct SceneEditOutcome {
     /// El MP4 vigente ya no refleja las escenas: hay que reensamblar.
     pub reensamblar: bool,
 }
+
+/// Subida de una muestra de voz con su consentimiento (contrato v14). Se construye en HTTP o MCP
+/// y `app` la valida entera: nada de lo que dice el cliente se da por bueno.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct VoiceCloneUpload {
+    /// Bytes del archivo tal cual llegaron (límite de tamaño ya aplicado por el adaptador).
+    pub data: Vec<u8>,
+    pub name: String,
+    pub language: String,
+    /// Transcripción opcional de lo que dice la muestra.
+    pub ref_text: Option<String>,
+    pub attestation_version: String,
+    pub attestation_sha256: String,
+    /// Números (1 a 4) de las declaraciones marcadas.
+    pub declarations: Vec<u8>,
+    pub adult: bool,
+}
+
+/// Texto vigente de la atestación que el front debe mostrar tal cual.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct VoiceAttestation {
+    pub version: String,
+    pub sha256: String,
+    pub titulo: String,
+    pub declaraciones: Vec<String>,
+    pub texto: String,
+    pub minimo_seg: f32,
+    pub maximo_seg: f32,
+    pub recomendado_seg: f32,
+    pub tamano_maximo_bytes: u64,
+    pub maximo_voces_propias: usize,
+}
