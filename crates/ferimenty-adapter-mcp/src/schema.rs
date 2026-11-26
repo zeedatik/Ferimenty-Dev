@@ -716,6 +716,23 @@ mod tests {
     }
 
     #[test]
+    fn scene_density_arguments_of_create_project_have_closed_ranges() {
+        let base = json!({"title":"t","target_seconds":60,"aspect":"9:16"});
+        let with = |extra: Value| {
+            let mut args = base.clone();
+            args.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            check("create_project", &args).unwrap().is_ok()
+        };
+        assert!(with(json!({"target_beats": 3})) && with(json!({"target_beats": 60})));
+        assert!(!with(json!({"target_beats": 2})) && !with(json!({"target_beats": 61})));
+        assert!(with(json!({"rhythm_seconds": 1.5})) && with(json!({"rhythm_seconds": 30})));
+        assert!(!with(json!({"rhythm_seconds": 1.4})) && !with(json!({"rhythm_seconds": 31})));
+        assert!(with(json!({"auto_scenes": true})) && !with(json!({"auto_scenes": "si"})));
+    }
+
+    #[test]
     fn every_tool_is_strict_and_annotated() {
         for tool in tools() {
             let schema = Value::Object((*tool.input_schema).clone());

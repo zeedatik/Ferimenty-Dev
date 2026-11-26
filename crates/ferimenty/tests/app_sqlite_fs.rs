@@ -49,3 +49,30 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
     assert_eq!(r.state, ferimenty_domain::PipelineState::Ensamblado);
     assert!(r.mp4.unwrap().is_file());
 }
+
+/// CLI (contrato v15): `--rhythm 6` en 30 s son exactamente 5 imágenes y `--nodes 4`, exactamente 4.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn run_subcommand_density_modes_give_exact_beat_counts() {
+    for (nodes, rhythm, expected) in [(None, Some(6.0), 5), (Some(4), None, 4)] {
+        let dir = tempfile::tempdir().unwrap();
+        let b = build(&load_profile("fake").unwrap(), Some(dir.path())).unwrap();
+        let r = ferimenty::run::run(
+            &b,
+            ferimenty::run::RunOptions {
+                prompt: "El sistema inmune".into(),
+                seconds: 30.0,
+                force_approve: true,
+                script_mode: None,
+                effort: None,
+                scene_authoring: None,
+                render_engine: None,
+                nodes,
+                rhythm,
+                auto_scenes: false,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(b.app.get(&r.project).await.unwrap().beats.len(), expected);
+    }
+}
