@@ -9,7 +9,7 @@ use ferimenty_domain::{
     SceneDirection, SceneSpec, ShotScale, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::brief::fold;
-use ferimenty_playbook::fidelity::{catalog_gap, narration_gaps, resolve_element};
+use ferimenty_playbook::fidelity::{catalog_gap, narration_gaps, resolve_element, split_pin};
 use ferimenty_ports::{ChatRequest, LlmRole, Thinking};
 use ferimenty_scene::{AssetCatalog, DRAWN_PROP_ID, StyleTokens, validate_spec};
 use serde_json::{Value, json};
@@ -17,7 +17,7 @@ use std::fmt::Write;
 
 fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fragment> {
     let layers = layers.as_array()?;
-    if !(4..=14).contains(&layers.len()) {
+    if !(1..=24).contains(&layers.len()) {
         return None;
     }
     let mut svg = String::new();
@@ -30,7 +30,7 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
             color
         };
         let coords = layer.get("xy")?.as_array()?;
-        if coords.len() > 24 {
+        if coords.len() > 42 {
             return None;
         }
         let coords: Vec<_> = coords
@@ -49,6 +49,8 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
                     r#"<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{fill}"/>"#
                 );
             }
+            // El fondo pertenece a la escena, no al objeto generado.
+            ("rect", [0, 0, 100, 100]) => continue,
             ("rect", [x, y, w, h]) if *x < 100 && *y < 100 && *w > 0 && *h > 0 => {
                 let w = (*w).min(100 - x);
                 let h = (*h).min(100 - y);
@@ -67,18 +69,66 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
                     .join(" ");
                 let _ = write!(svg, r#"<polygon points="{points}" fill="{fill}"/>"#);
             }
+            ("line", points) if points.len() >= 4 && points.len() % 2 == 0 => {
+                let width = line_width(layer)?;
+                let points = points
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|[x, y]| format!("{x},{y}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let _ = write!(
+                    svg,
+                    r#"<polyline points="{points}" fill="none" stroke="{fill}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>"#
+                );
+            }
+            (shape @ ("curve" | "curve-line"), [x, y, segments @ ..]) if segments.len() >= 4 => {
+                let mut path = format!("M {x} {y}");
+                let (curves, end) = segments.as_chunks::<4>();
+                for [cx, cy, x, y] in curves {
+                    let _ = write!(path, " Q {cx} {cy} {x} {y}");
+                }
+                if let [x, y, ..] = end {
+                    let _ = write!(path, " L {x} {y}");
+                }
+                if shape == "curve" {
+                    let _ = write!(svg, r#"<path d="{path} Z" fill="{fill}"/>"#);
+                } else {
+                    let width = line_width(layer)?;
+                    let _ = write!(
+                        svg,
+                        r#"<path d="{path}" fill="none" stroke="{fill}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>"#
+                    );
+                }
+            }
             _ => return None,
         }
     }
-    Some(Fragment {
+    (!svg.is_empty()).then_some(Fragment {
         slot: "center".into(),
         viewbox: "0 0 100 100".into(),
         svg,
     })
 }
 
+fn line_width(layer: &Value) -> Option<u64> {
+    match layer.get("width") {
+        Some(value) => value.as_u64().filter(|width| (1..=12).contains(width)),
+        None => Some(3),
+    }
+}
+
 fn illustration(drawing: &Value, tokens: &StyleTokens, background: &str) -> Option<Fragment> {
-    if drawing["recipe"].as_str() == Some("free") {
+    if drawing["recipe"].as_str() == Some("none") {
+        return None;
+    }
+    // Las capas descritas para el sujeto tienen prioridad sobre cualquier receta.
+    if drawing["recipe"].as_str() == Some("free")
+        || drawing["layers"]
+            .as_array()
+            .is_some_and(|layers| !layers.is_empty())
+    {
         return fragment(&drawing["layers"], tokens, background);
     }
     let body = drawing["body"].as_str()?;
@@ -128,7 +178,19 @@ pub(super) async fn fill_gap(
             candidates.push(gap);
         }
     }
+    let requested = candidates
+        .iter()
+        .find(|label| split_pin(label).1 == Some("dibujo"))
+        .cloned();
+    if let Some(label) = &requested {
+        candidates = vec![label.clone()];
+    }
     candidates.truncate(6);
+    let recipes = if requested.is_some() {
+        json!(["free", "none"])
+    } else {
+        json!(["quadruped", "horn-base", "appliance", "free", "none"])
+    };
     let tpl = AssetCatalog::embedded().template(spec.template);
     if candidates.is_empty() || tpl.props_max == 0 {
         return Ok(());
@@ -184,7 +246,8 @@ pub(super) async fn fill_gap(
                 "accion_visual": action,
                 "indicacion_usuario": direction.and_then(|d| d.user_note.as_deref()),
                 "direccion": direction.map(|d| &d.action),
-                "candidatos": candidates,
+                "dibujo_libre_solicitado": requested.is_some(),
+                "candidatos": candidates.iter().map(|label| split_pin(label).0).collect::<Vec<_>>(),
                 "paleta": tokens.colors,
                 "fondo": spec.bg.token,
             })
@@ -192,7 +255,7 @@ pub(super) async fn fill_gap(
         json_schema: Some(json!({
             "type":"object","additionalProperties":false,"required":["candidate","recipe","features","body","detail","layers"],
             "properties":{
-                "recipe":{"enum":["quadruped","horn-base","appliance","free","none"]},
+                "recipe":{"enum":recipes},
                 "features":{"type":"object","additionalProperties":false,"required":["muzzle","tail","ears","disc"],"properties":{
                     "muzzle":{"enum":["round","long","bill"]},
                     "tail":{"enum":["short","long","paddle"]},
@@ -202,19 +265,20 @@ pub(super) async fn fill_gap(
                 "body":{"enum":palette},
                 "detail":{"enum":palette},
                 "candidate":{"type":"integer","minimum":0,"maximum":candidates.len()-1},
-                "layers":{"type":"array","maxItems":14,"items":{
+                "layers":{"type":"array","maxItems":24,"items":{
                     "type":"object","additionalProperties":false,"required":["part","shape","xy","color"],
                     "properties":{
                         "part":{"type":"string","maxLength":32},
-                        "shape":{"enum":["ellipse","rect","polygon"]},
-                        "xy":{"type":"array","minItems":4,"maxItems":24,"items":{"type":"integer","minimum":0,"maximum":100}},
-                        "color":{"enum":palette}
+                        "shape":{"enum":["ellipse","rect","polygon","line","curve","curve-line"]},
+                        "xy":{"type":"array","minItems":4,"maxItems":42,"items":{"type":"integer","minimum":0,"maximum":100}},
+                        "color":{"enum":palette},
+                        "width":{"type":"integer","minimum":1,"maximum":12}
                     }
                 }}
             }
         })),
         temperature: 0.25,
-        max_tokens: 1400,
+        max_tokens: 2400,
         thinking: Thinking::Off,
         stream_to: None,
     };
@@ -231,14 +295,17 @@ pub(super) async fn fill_gap(
             .as_u64()
             .and_then(|n| usize::try_from(n).ok())
         && let Some(label) = candidates.get(index)
+        && (requested.is_none() || drawing["recipe"].as_str() == Some("free"))
         && let Some(fragment) = illustration(&drawing, tokens, &spec.bg.token)
     {
-        let is_subject = missing_subject.is_some_and(|subject| fold(subject) == fold(label));
+        let is_subject = missing_subject
+            .or_else(|| action.map(|a| a.subject.as_str()))
+            .is_some_and(|subject| fold(subject) == fold(split_pin(label).0));
         let isolated = is_subject
             && brief.cast.is_empty()
             && direction.is_none_or(|d| d.cast.is_empty() && d.props.is_empty())
             && action.is_none_or(|a| {
-                a.source != ActionSource::User
+                (a.source != ActionSource::User || (requested.is_some() && a.must_show.len() == 1))
                     && !a.resolved.iter().any(|r| r.via.as_deref() == Some("user"))
             });
         for (slot, index, only_subject) in slots {
@@ -302,7 +369,10 @@ pub(super) async fn fill_gap(
                 report.warnings.push(issue(
                     "local_drawing",
                     "/fragment",
-                    format!("Dibujo local de «{label}». Revisa su parecido con lo que pediste."),
+                    format!(
+                        "Dibujo local de «{}». Revisa su parecido con lo que pediste.",
+                        split_pin(label).0
+                    ),
                     None,
                 ));
                 return Ok(());
@@ -351,6 +421,41 @@ mod tests {
             }
             assert!(illustration(&json!({"recipe":"unknown"}), &tokens, bg).is_none());
         }
+    }
+
+    #[test]
+    fn free_drawing_accepts_open_and_closed_curves_with_bounded_strokes() {
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let mut layers = json!([
+            {"shape":"curve","color":"naranja","xy":[20,40,45,5,80,40,55,90,20,40]},
+            {"shape":"curve-line","color":"blanco","xy":[30,40,50,15,70,40],"width":2},
+            {"shape":"line","color":"azul","xy":[35,45,45,55,55,45]}
+        ]);
+        let svg = fragment(&layers, &tokens, "teal").unwrap().svg;
+        assert!(svg.contains(r#"d="M 20 40 Q 45 5 80 40 Q 55 90 20 40 Z""#));
+        assert!(svg.contains(r#"stroke-width="2""#));
+        assert!(svg.contains(r#"stroke-width="3""#));
+        assert!(ferimenty_scene::sanitize_svg(&svg).is_ok());
+        let artwork = json!({"recipe":"appliance","layers":[
+            {"shape":"rect","color":"teal","xy":[0,0,100,100]},
+            layers[0]
+        ]});
+        let free = illustration(&artwork, &tokens, "teal").unwrap();
+        assert!(free.svg.starts_with("<path "));
+        let mixed = json!([{"shape":"curve","color":"azul","xy":[20,40,45,5,80,40,72,50,75]}]);
+        assert!(
+            fragment(&mixed, &tokens, "teal")
+                .unwrap()
+                .svg
+                .contains("Q 45 5 80 40 L 72 50 Z")
+        );
+        assert!(!free.svg.contains("<rect"));
+        assert!(illustration(&json!({"recipe":"none","layers":layers}), &tokens, "teal").is_none());
+        layers[1]["width"] = json!(13);
+        assert!(fragment(&layers, &tokens, "teal").is_none());
+        layers[1]["width"] = json!(2);
+        layers[1]["xy"] = json!([30, 40, 50, 15, 70]);
+        assert!(fragment(&layers, &tokens, "teal").is_none());
     }
 
     #[test]

@@ -78,9 +78,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--ids", default=None)
     ap.add_argument("--narraciones", default=NARR)
+    ap.add_argument("--prompt-imagen", help="Edita el prompt por HTTP en un único caso")
     a = ap.parse_args()
     if a.ids is None:
         a.ids = ",".join(f"H{i:02d}" for i in range(1, 13)) if SET == "heldout" else "N01,N04,N07"
+    if a.prompt_imagen and "," in a.ids:
+        ap.error("--prompt-imagen requiere un solo id")
     assert r4.ollama_ps().strip().count("\n") == 0, "Ollama debe estar sin modelos cargados"
     os.makedirs(os.path.join(a.out, "png"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "specs"), exist_ok=True)
@@ -88,7 +91,7 @@ def main():
                          "beats": beats(a.ids.split(","), a.narraciones)}}
     r4.start_proxy()
     work = tempfile.mkdtemp(prefix="fid-")
-    rows, total = r4.run_one(a.bin, "F", "two_stage", work, a.out)
+    rows, total = r4.run_one(a.bin, "F", "two_stage", work, a.out, image_prompt=a.prompt_imagen)
     with open(os.path.join(a.out, "resultados.jsonl"), "w") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")

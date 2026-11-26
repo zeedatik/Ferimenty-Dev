@@ -320,9 +320,10 @@ pub fn query_key(text: &str) -> String {
     split_pin(text).0.trim().to_lowercase()
 }
 
-/// Separa «balón @ic-ball-football» en la etiqueta y el símbolo que fijó el usuario.
+/// Separa la etiqueta de una petición explícita de símbolo o dibujo.
 pub fn split_pin(text: &str) -> (&str, Option<&str>) {
     match text.rsplit_once('@') {
+        Some((label, "dibujo")) if !label.trim().is_empty() => (label.trim_end(), Some("dibujo")),
         Some((label, id))
             if id.starts_with("ic-")
                 && id.len() <= 51
@@ -353,6 +354,13 @@ pub fn resolve_element_with(
     use crate::icons::Library;
     let lib = Library::embedded();
     let (label, pin) = split_pin(text);
+    if pin == Some("dibujo") {
+        return ResolvedElement {
+            text: text.to_string(),
+            via: Some("drawing".into()),
+            ..ResolvedElement::default()
+        };
+    }
     if let Some(id) = pin
         && lib.contains(id)
     {
@@ -1210,7 +1218,7 @@ pub fn check_visual(
         gaps.extend(
             va.resolved
                 .iter()
-                .filter(|r| r.kind.is_none())
+                .filter(|r| r.kind.is_none() && r.via.as_deref() != Some("drawing"))
                 .map(|r| r.text.clone()),
         );
     }

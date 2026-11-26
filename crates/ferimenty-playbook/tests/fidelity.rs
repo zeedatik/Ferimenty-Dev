@@ -460,6 +460,10 @@ fn the_library_resolves_what_the_own_catalog_lacks_and_the_catalog_wins_first() 
     let r = resolve_element("balón @ic-ball-basketball", &brief);
     assert_eq!(r.id.as_deref(), Some("ic-ball-basketball"));
     assert_eq!(r.via.as_deref(), Some("user"));
+    let forced = resolve_element("reloj @dibujo", &brief);
+    assert!(forced.id.is_none() && forced.kind.is_none());
+    assert_eq!(forced.via.as_deref(), Some("drawing"));
+    assert_eq!(forced.text, "reloj @dibujo");
     // un símbolo fijado que no existe no se obedece
     let r = resolve_element("balón @ic-no-existe", &brief);
     assert_eq!(r.id.as_deref(), Some("ic-ball-football"));

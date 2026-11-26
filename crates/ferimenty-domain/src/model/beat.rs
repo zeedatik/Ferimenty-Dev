@@ -264,7 +264,7 @@ pub struct ResolvedElement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// De dónde salió (contrato v13): `catalog` (catálogo propio), `library` (biblioteca de símbolos,
-    /// `id` = `ic-<nombre>`) o `user` (el usuario fijó el símbolo con `@ic-<nombre>`).
+    /// `id` = `ic-<nombre>`), `user` (símbolo fijado) o `drawing` (pidió `@dibujo`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
     /// Cómo se halló en la biblioteca: `lexico` o `embedding`.

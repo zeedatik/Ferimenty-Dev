@@ -21,13 +21,13 @@ function borrador(vista) {
 }
 
 const ES_SIMBOLO = /^ic-[a-z0-9-]+$/;
-const etiquetaDe = (texto) => texto.replace(/\s*@ic-[a-z0-9-]+\s*$/, "").trim();
+const etiquetaDe = (texto) => texto.replace(/\s*@(?:ic-[a-z0-9-]+|dibujo)\s*$/, "").trim();
 const COMO = { lexico: "palabras clave", embedding: "significado" };
 
 /** Fija el símbolo `id` para el elemento `etiqueta` dentro de la línea del prompt de la imagen. */
 export function fijarSimbolo(linea, etiqueta, id) {
   const esc = etiqueta.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`(${esc})(\\s*@ic-[a-z0-9-]+)?(?=\\s*[,.]|\\s*$)`);
+  const re = new RegExp(`(${esc})(\\s*@(?:ic-[a-z0-9-]+|dibujo))?(?=\\s*[,.]|\\s*$)`);
   return re.test(linea) ? linea.replace(re, `$1 @${id}`) : linea;
 }
 
@@ -66,7 +66,7 @@ function pintarResuelto(cont, va, { bloqueado, alElegir } = {}) {
       : null;
     if (!e.kind) {
       return h("li", { class: "issue issue--warn" }, icono("aviso"), h("div", null,
-        h("p", null, `${etiquetaDe(e.text)}: fuera de la biblioteca. El modelo local puede intentar dibujarlo.`), cambiar, abierto));
+        h("p", null, `${etiquetaDe(e.text)}: ${e.via === "drawing" ? "dibujo libre pedido" : "fuera de la biblioteca. El modelo local puede intentar dibujarlo."}`), cambiar, abierto));
     }
     const origen = e.via === "user" ? "elegido por ti" : lib ? `biblioteca, por ${COMO[e.how] || "palabras clave"}${e.score != null ? " " + e.score + " %" : ""}` : KIND[e.kind] || e.kind;
     return h("li", { class: "issue" }, lib ? h("img", { src: api.bibliotecaSvgUrl(e.id), alt: "", width: 40, height: 40, class: "simbolo__img" }) : icono("hecha"),
@@ -185,7 +185,7 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
         ? "Este proyecto usa autoría en una etapa: no hay director de escena, así que no existe un prompt guardado de esta imagen (la spec de abajo es lo que se dibujó). Puedes escribir tú una dirección y regenerar solo esta imagen con el autor de dos etapas; para que las próximas escenas también tengan prompt editable, cambia el proyecto a dos etapas."
         : "Esta escena no tiene dirección guardada (se creó con una spec propia). Escribe una y se usará para regenerar la imagen.") : null,
       h("p", { class: "field__help" }, "Es la dirección que recibe el autor de la escena. Al regenerar solo se rehace esta imagen; la anterior queda en «Versiones» y puedes volver a ella."),
-      campo("pr-imagen", "Prompt de la imagen (qué debe verse)", f.imagen, "Ejemplo: «Gramófono: girar. Mostrar: gramófono, bocina dorada, disco negro.» Nombra el elemento aunque no esté en la biblioteca."),
+      campo("pr-imagen", "Prompt de la imagen (qué debe verse)", f.imagen, "Ejemplo: «Cítara: vibrar. Mostrar: cítara @dibujo.» Usa @dibujo para pedir dibujo libre aunque haya un símbolo en la biblioteca."),
       resuelto,
       campo("pr-titulo", "Título en pantalla", f.title, "Hasta 7 palabras. Se imprime tal cual, en mayúsculas."),
       campo("pr-accion", "Qué se ve (acción)", f.action),

@@ -154,7 +154,7 @@ def inject(db, pid, prj):
     con.execute("UPDATE projects SET doc=?, estado=? WHERE id=?", (json.dumps(d, ensure_ascii=False), "AUDIO_LISTO", pid))
     con.commit(); con.close()
 
-def run_one(bin_, key, mode, work, out):
+def run_one(bin_, key, mode, work, out, image_prompt=None):
     prj = PROJECTS[key]
     data = os.path.join(work, f"{key}_{mode}", "data"); os.makedirs(data)
     profile = os.path.join(work, f"{key}_{mode}", "profile.toml")
@@ -170,7 +170,20 @@ def run_one(bin_, key, mode, work, out):
     p, base = serve(bin_, profile, data, front)
     start_idx = len(CALLS)
     t0 = time.time()
-    job = call("POST", f"{base}/api/proyectos/{pid}/etapas/imagenes", {})["job_id"]
+    if image_prompt is None:
+        job = call("POST", f"{base}/api/proyectos/{pid}/etapas/imagenes", {})["job_id"]
+    else:
+        _, _, beat = prj["beats"][0]
+        beat_id = beat["id"]
+        direction = {
+            "action": beat["concepto"],
+            "focal_point": beat["concepto"],
+            "composition": "Objeto de perfil al centro",
+            "title": beat["concepto"].upper(),
+            "visual_action": {"prompt": image_prompt},
+        }
+        job = call("PUT", f"{base}/api/proyectos/{pid}/escenas/{beat_id}/prompt",
+                   {"direction": direction})["job_id"]
     while True:
         j = call("GET", f"{base}/api/trabajos/{job}")
         if j["status"] in ("succeeded", "failed", "canceled", "interrupted"): break
@@ -200,7 +213,8 @@ def run_one(bin_, key, mode, work, out):
                "prompt_tokens": pe, "respuestas": [c.get("content") for c in mine], "hallazgos": [c.get("hallazgos") for c in mine], "spec": esc and esc["spec"], "direction": esc and esc.get("direction"),
                "informe": esc and esc.get("informe"), "brief_hash": briefs[b["id"]].get("brief", {}).get("hash") if isinstance(briefs[b["id"]], dict) else None,
                "direction_stale": briefs[b["id"]].get("direction_stale") if isinstance(briefs[b["id"]], dict) else None}
-        png = os.path.join(data, "proyectos", pid, "png", f"s{b['id'][1:]}.png")
+        png_ref = (esc or {}).get("png") or {}
+        png = os.path.join(data, "proyectos", pid, png_ref.get("ruta", f"png/s{b['id'][1:]}.png"))
         if os.path.exists(png): shutil.copy(png, os.path.join(out, "png", f"{test}_{mode}.png")); row["png"] = f"png/{test}_{mode}.png"
         rows.append(row)
     loads = [round((c.get("load_duration") or 0) / 1e9, 1) for c in calls if c["path"] == "/api/chat" and (c.get("load_duration") or 0) > 1e8]

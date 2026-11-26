@@ -1,0 +1,22 @@
+{
+  "memoria": {
+    "setting": {"place": "Sala de exhibición", "era": "Actual", "backdrop": "Fondo sencillo"}
+  },
+  "narraciones": [
+    {
+      "id": "L01-nautilo", "tipo": "prop", "fase": "ejemplo", "emocion": "revelation", "reparto": [],
+      "concepto": "nautilo con concha en espiral",
+      "texto": "Un nautilo flota de perfil. Su concha redonda tiene franjas curvas y una espiral oscura. Los tentáculos finos salen de la abertura."
+    },
+    {
+      "id": "L02-citara", "tipo": "prop", "fase": "ejemplo", "emocion": "calm", "reparto": [],
+      "concepto": "cítara de mesa",
+      "texto": "La cítara de mesa tiene una caja de madera trapezoidal, una abertura redonda y seis cuerdas claras tensadas sobre la caja."
+    },
+    {
+      "id": "L03-reloj-solar", "tipo": "prop", "fase": "ejemplo", "emocion": "calm", "reparto": [],
+      "concepto": "reloj solar",
+      "texto": "Un reloj solar de piedra tiene una placa circular vista en perspectiva. Un triángulo amarillo se levanta en el centro y proyecta una sombra oscura sobre las marcas."
+    }
+  ]
+}
