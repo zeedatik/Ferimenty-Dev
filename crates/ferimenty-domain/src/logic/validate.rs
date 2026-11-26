@@ -2,13 +2,16 @@
 //! con los mismos `code`/`path`/`hint` que el resto del sistema.
 
 use super::catalog;
+use super::density::{
+    MAX_NODES, MIN_NODES, SOFT_MAX_BEAT_WORDS, SOFT_MIN_BEAT_WORDS, SegmentTarget,
+};
 use super::llm_text::strip_sound_annotations;
 use super::timeline::count_words;
 use crate::model::{Beat, ProjectSettings, ValidationIssue, ValidationReport};
 use serde_json::json;
 use std::collections::HashSet;
 
-/// Tolerancia de dos beats por debajo de `nodos_objetivo` al segmentar (docs/14 §2).
+/// Tolerancia heredada (proyectos v4 a v14): dos beats por debajo de `nodos_objetivo` (docs/14 §2).
 pub const SEGMENT_TOLERANCE: u32 = 2;
 /// `Beat.concepto` <= 8 palabras (docs/14 §3.1).
 pub const CONCEPT_MAX_WORDS: usize = 8;
@@ -62,14 +65,15 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
             Some("duracion_objetivo_seg entre 30 y 600"),
         ));
     }
-    if !(8..=60).contains(&s.nodos_objetivo) {
+    if !(MIN_NODES..=MAX_NODES).contains(&s.nodos_objetivo) {
         e.push(issue(
             "out_of_range",
             "/ajustes/nodos_objetivo",
-            format!("{} fuera de 8..=60", s.nodos_objetivo),
-            Some("nodos_objetivo entre 8 y 60"),
+            format!("{} fuera de {MIN_NODES}..={MAX_NODES}", s.nodos_objetivo),
+            Some("nodos_objetivo entre 3 y 60"),
         ));
     }
+    e.extend(super::density::validate_density(s));
     if !(0.0..=10.0).contains(&s.umbral_aprobacion_guion) {
         e.push(issue(
             "out_of_range",
@@ -150,16 +154,32 @@ pub fn validate_segmentation(
     script_text: &str,
     known_characters: &[String],
 ) -> ValidationReport {
+    validate_segmentation_target(
+        beats,
+        &SegmentTarget::legacy(nodos_objetivo),
+        script_text,
+        known_characters,
+    )
+}
+
+/// Como `validate_segmentation`, con la cantidad exigida por el modo de densidad (contrato v15).
+pub fn validate_segmentation_target(
+    beats: &[Beat],
+    target: &SegmentTarget,
+    script_text: &str,
+    known_characters: &[String],
+) -> ValidationReport {
     let (mut e, mut w) = (Vec::new(), Vec::new());
     let n = beats.len() as u32;
-    if n > nodos_objetivo || n < nodos_objetivo.saturating_sub(SEGMENT_TOLERANCE) {
+    if !target.contains(n) {
         e.push(issue(
             "beat_count",
             "/beats",
-            format!(
-                "{n} beats; se piden de {} a {nodos_objetivo}",
-                nodos_objetivo.saturating_sub(SEGMENT_TOLERANCE)
-            ),
+            if target.min == target.max {
+                format!("{n} beats; se piden exactamente {}", target.max)
+            } else {
+                format!("{n} beats; se piden de {} a {}", target.min, target.max)
+            },
             Some("ajusta el número de momentos clave al objetivo"),
         ));
     }
@@ -201,6 +221,25 @@ pub fn validate_segmentation(
                 format!("{p}/texto_narracion"),
                 "la narración contiene una anotación [..]",
                 Some("las anotaciones de sonido no van en la narración"),
+            ));
+        }
+        let words = count_words(&b.texto_narracion);
+        if !b.texto_narracion.trim().is_empty() && words < SOFT_MIN_BEAT_WORDS {
+            w.push(issue(
+                "beat_too_short",
+                format!("{p}/texto_narracion"),
+                format!("la narración tiene {words} palabras"),
+                Some("une este beat con el vecino"),
+            ));
+        } else if words > SOFT_MAX_BEAT_WORDS {
+            w.push(issue(
+                "beat_too_long",
+                format!("{p}/texto_narracion"),
+                format!(
+                    "la narración tiene {words} palabras (unos {:.0} s de voz)",
+                    words as f32 / super::timeline::WORDS_PER_SECOND
+                ),
+                Some("divide este beat"),
             ));
         }
         if count_words(&b.concepto) > CONCEPT_MAX_WORDS {
@@ -254,6 +293,6 @@ pub fn validate_segmentation(
     finish(
         e,
         w,
-        json!({ "beats": n, "target": nodos_objetivo, "coverage": coverage }),
+        json!({ "beats": n, "target": target.max, "min": target.min, "coverage": coverage }),
     )
 }

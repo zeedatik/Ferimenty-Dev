@@ -2,6 +2,7 @@
 
 pub mod catalog;
 pub mod csp;
+pub mod density;
 pub mod effort;
 pub mod hash;
 pub mod input;
