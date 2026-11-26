@@ -1,6 +1,6 @@
 # Estilos de video y entidades dibujadas por el LLM (diseño y prueba de viabilidad; contrato v16 reservado)
 
-Estado: **diseño y medición**, sin cambios en código de producción (el contrato sigue en v14; el v15 es de otro agente y trata la densidad de escenas; **este diseño reserva el v16** y no lo implementa). Continúa [ESCENAS-FIDELIDAD](ESCENAS-FIDELIDAD.md), [CAMBIO-10](CAMBIO-10.md), [CAMBIO-12](CAMBIO-12.md), [CAMBIO-13](CAMBIO-13.md) y [SEGURIDAD-ENTRADAS](SEGURIDAD-ENTRADAS.md). La prueba vive en `bench/entidades/` y se reproduce con el comando de la sección 2.
+Estado: **diseño y medición**, sin cambios en código de producción (el contrato sigue en v14; el v15, la densidad de escenas, ya está en `main`; **este diseño reserva el v16** y no lo implementa). Continúa [ESCENAS-FIDELIDAD](ESCENAS-FIDELIDAD.md), [CAMBIO-10](CAMBIO-10.md), [CAMBIO-12](CAMBIO-12.md), [CAMBIO-13](CAMBIO-13.md) y [SEGURIDAD-ENTRADAS](SEGURIDAD-ENTRADAS.md). Contexto y requisitos del dueño en la [guía de retoma de fidelidad visual](FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md); la densidad de escenas (1 imagen cada N segundos) es el [contrato v15](CAMBIO-15.md), ya en `main`. La prueba vive en `bench/entidades/` y se reproduce con el comando de la sección 2.
 
 ## 0. Decisión de producto que origina el diseño
 
