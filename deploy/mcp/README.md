@@ -15,9 +15,36 @@ Compila el binario desde el repositorio con `cargo build --release -p ferimenty`
 }
 ```
 
-Reinicia el cliente y selecciona `make_story_video` o `small_model_mode`. `ferimenty mcp` es equivalente a `ferimenty mcp-stdio`. Stdio reserva la salida estándar para MCP. Los errores de arranque aparecen por stderr.
+Reinicia el cliente y selecciona `make_story_video` o `small_model_mode`. `ferimenty mcp` es equivalente a `ferimenty mcp-stdio` (alias). Los perfiles embebidos son `fake`, `media`, `media-voz` y `dev-mac`; `--profile` también acepta la ruta de un TOML (por ejemplo `deploy/profiles/fake.toml`). Stdio reserva la salida estándar para MCP. Los errores de arranque aparecen por stderr.
 
-El perfil `fake` completa el flujo con adaptadores deterministas y genera archivos de prueba. Para trabajar con voz y video reales, usa un perfil con TTS, Chromium y ffmpeg configurados. `dev-mac` usa `say` como TTS y deja Ollama disponible para las herramientas de generación de Ferimenty. El flujo que envía sus propios guiones, beats y escenas usa `write_script`, `define_beats` y `submit_scene_spec`.
+El perfil `fake` completa el flujo con adaptadores deterministas y genera archivos de prueba. Para trabajar con voz y video reales, usa un perfil con TTS, Chromium y ffmpeg configurados. `dev-mac` usa Qwen3-TTS cuando el modelo de voz está descargado (si no, `say`) y deja Ollama disponible para las herramientas de generación de Ferimenty. El flujo que envía sus propios guiones, beats y escenas usa `write_script`, `define_beats` y `submit_scene_spec`.
+
+## Herramientas (32)
+
+Contrato vigente: v14 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 32 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_32_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)) y 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)). Todas llevan anotaciones MCP; las 11 de solo lectura son `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.
+
+| Grupo | Herramientas |
+| --- | --- |
+| Proyecto | `create_project`, `list_projects`, `get_project_status`, `reopen_from`, `delete_project` (exige confirmación explícita del usuario) |
+| Trabajos | `run_stage`, `run_all`, `get_job`, `cancel_job` |
+| Guion | `write_script`, `read_script`, `approve_script`, `define_beats` |
+| Escenas | `list_scenes`, `list_scene_templates`, `submit_scene_spec`, `validate_scene`, `capture_scene_png`, `get_scene_preview`, `regenerate_scene` |
+| Editor por escena (v9) | `get_scene_prompt`, `edit_scene_prompt`, `edit_scene_narration`, `set_scene_voice`, `redo_scene`, `revert_scene_image` |
+| Voz | `list_voices`, `generate_voice`, `get_voice_engine` (v14), `forget_voice` (v14, exige `confirm: true`) |
+| Video | `assemble_video`, `export_project` |
+
+Además hay 7 prompts (`make_story_video`, `small_model_mode`, `write_script_for`, `plan_beats_for`, `design_scene`, `fix_scene`, `review_video`), 14 plantillas de recurso `ferimenty://projects/{project_id}/...` (proyecto, `script`, `beats`, `video`, `words` y, por escena, `spec`, `png`, `brief`, `report` y sus variantes `after-*` y `png/2`) y 38 recursos estáticos del playbook con un directorio de datos vacío. Para comprobar la cifra con el binario construido:
+
+```sh
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+  | target/debug/ferimenty mcp --profile fake --data-dir "$(mktemp -d)" | tail -1 \
+  | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["tools"]))'
+cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools
+```
+
+### La réplica de voz no se ofrece por MCP
+
+Subir una muestra y crear una voz propia (`POST /api/voces/propias`) solo ocurre desde la interfaz, porque la atestación de consentimiento la debe hacer una persona y no un agente. Por MCP un cliente puede ver el estado del motor (`get_voice_engine`), listar voces (`list_voices` añade `kind`, `quality`, `gender` y `requires_model`), usar una voz propia ya creada (`generate_voice`, `set_scene_voice`) y borrarla con confirmación (`forget_voice`). La descarga del modelo de 1,99 GB tampoco se lanza por MCP: se hace desde el selector de voz.
 
 ## Flujo de trabajo
 
@@ -51,6 +78,6 @@ Con el servidor HTTP activo en loopback:
 node scripts/mcp-smoke.mjs --url http://127.0.0.1:8787/mcp --token-file data/mcp-token
 ```
 
-La prueba moderna usa `server/discover` y metadatos por petición de MCP 2026-07-28. La prueba `--legacy` usa `initialize` de MCP 2025-11-25. El flujo manual verifica una spec rechazada, una corrección, la vista previa y el ensamble. El segundo proyecto comprueba el pipeline automático con el mismo caso que el smoke HTTP de Ferimenty.
+La prueba imprime un resumen JSON con `tool_count` (32 en el contrato v14; comprobado el 2026-11-25 en macOS arm64 con el perfil `fake`). Con `--bin RUTA` se elige otro binario. La prueba moderna usa `server/discover` y metadatos por petición de MCP 2026-07-28. La prueba `--legacy` usa `initialize` de MCP 2025-11-25. El flujo manual verifica una spec rechazada, una corrección, la vista previa y el ensamble. El segundo proyecto comprueba el pipeline automático con el mismo caso que el smoke HTTP de Ferimenty.
 
 El smoke opcional `scripts/e2e.sh --profile real --mcp` usa Ollama como cliente y los adaptadores reales de Mac. Arranca un proyecto nuevo y verifica el MP4 y los recursos. Consulta el [procedimiento y su alcance](../../docs/15-verificacion-medios.md#proyecto-nuevo-conducido-por-ollama-vía-mcp).

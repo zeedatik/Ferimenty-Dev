@@ -36,6 +36,9 @@ cargo test -j "$JOBS" -p ferimenty-testkit --test arch
 step "seguridad de entradas (ENT-1 a ENT-3; FERIMENTY_IT_MEDIA=1 añade Chromium real)"
 JOBS="$JOBS" scripts/check-security.sh
 
+step "documentación (enlaces y anclas de todos los .md, e índice de docs/ y docs/contratos/)"
+python3 -I scripts/check-doc-links.py
+
 if [ -x scripts/e2e.sh ]; then
   step "e2e (perfil fake)"
   scripts/e2e.sh --profile fake

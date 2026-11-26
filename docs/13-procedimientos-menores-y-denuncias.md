@@ -1,5 +1,7 @@
 # 13 - Procedimientos operativos: menores y denuncias (voz, derechos de autor, contenido)
 
+> **Estado a 2026-11-25.** Runbook de diseño para la web y la voz clonada; nada de esto se ejecuta en el núcleo local. Los Mermaid se renderizaron sin errores el 2026-11-25. El modo local de réplica de voz (contrato v14) guarda el registro de consentimiento en el equipo de la persona y no incluye aún los procesos de denuncia, bloqueo y retirada de este documento ([política de voz](legal/politica-de-voz-clonada-y-consentimiento.md)).
+
 > **Aviso: runbook operativo y de diseño. NO es asesoría legal.** Lo escribe el equipo técnico a partir de las decisiones del dueño y de los docs 04, 05, 06, 09 y `legal/`. Todo lo marcado **[J]** debe validarlo un abogado antes del lanzamiento (plazos, retenciones, textos de correo, obligaciones de reporte a autoridades). Los plazos son **objetivos**, no promesas contractuales, hasta validarlos con capacidad real.
 >
 > Los cambios que este documento exigía a 04, 05, 06, 09, 10 y `legal/` **ya se aplicaron** (2026-11-17); la sección 16 queda como lista de verificación (qué se aplicó y dónde).

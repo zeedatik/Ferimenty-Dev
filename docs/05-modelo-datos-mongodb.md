@@ -1,5 +1,7 @@
 # 05 - Modelo de datos MongoDB de Ferimenty
 
+> **Estado a 2026-11-25.** Es el diseño de datos de la web y de Cloud, no del núcleo local: el modo local guarda cada proyecto como JSON en SQLite sin migraciones de esquema. Del lado de Cloud existen el adaptador `ferimenty-cloud-adapter-mongo` (trait `DocStore` con transacciones; su conformidad pasó contra un Mongo local de un miembro, [X3](../deploy/cloud/README.md)) y los esquemas de [C1](contratos/cloud-mongo-schemas/) (`python3 -I docs/contratos/cloud-mongo-schemas/check_schemas.py`: 29 colecciones, 36 ejemplos válidos y 137 inválidos, 0 fallos el 2026-11-25). Los diagramas Mermaid se renderizaron sin errores el 2026-11-25; las colecciones del servicio de IA y de la cola `jobs` siguen sin implementar.
+
 > Alcance: solo documentación. Define colecciones, campos, índices, validación, atomicidad, retención/borrado, backups, migraciones y el crate Rust que los implementa. Parte de `01-analisis-storyforge.md` (entidades, estados, §6.4 persistencia Mongo), `02-playbook-escenas-png.md` (spec JSON de escena, §6.2) y `03-vps-modelos-y-capacidad.md` (cola, leases, workers "pull", cuotas blandas, créditos).
 > Marcas: **[D]** decisión propuesta en este documento; **[E]** estimación a validar con los benchmarks (doc 08). Lo que toca autenticación (hash, JWT, CSRF, rate limit) se detalla en el doc 06; aquí solo se fija el modelo de datos que lo soporta.
 

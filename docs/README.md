@@ -2,101 +2,187 @@
 
 Ferimenty genera videos de historias con IA local. El núcleo implementado usa Rust hexagonal, SQLite y un front HTML/CSS/JS. El contrato del futuro servicio de cuentas y pagos describe MongoDB y un proxy con TLS.
 
-Para retomar el trabajo, consulta el [registro de continuidad](continuidad.md), los [destinos de distribución](distribucion.md) y la [guía MCP](../deploy/mcp/README.md). El [manual de video](video-exportaciones.md) describe los cuatro formatos, el lienzo nativo y las variantes con subtítulos.
+Para retomar el trabajo, consulta el bloque «Estado actual» del [registro de continuidad](continuidad.md#estado-actual-2026-11-25), los [destinos de distribución](distribucion.md) y la [guía MCP](../deploy/mcp/README.md). El [manual de video](video-exportaciones.md) describe los cuatro formatos, el lienzo nativo, el motor de render y las variantes con subtítulos. Este índice enlaza todos los documentos de `docs/` y `docs/contratos/` (lo comprueba `python3 -I scripts/check-doc-links.py`).
 
 ## Estado de la documentación
+
+Estado de `main` en `668c1c2` (2026-11-25): contrato Rust **v14** (`ferimenty version` imprime `ferimenty 0.1.0 (contract v14)`; constante `CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). Todas las ramas de funcionalidad citadas abajo ya están integradas en `main`; la única rama remota sin integrar es `origin/slice/docker`, cuyo contenido llegó por cherry-pick (`integrate/docker`, `be43de6`). Comprobación: `git branch --merged main` y `git log --merges main`. El detalle por fecha está en el [registro de continuidad](continuidad.md); su bloque «Estado actual» resume lo verificado y lo pendiente.
+
+### Diseño y planes (fases 1 y 2)
 
 | # | Documento | Estado |
 |---|---|---|
 | 01 | [Análisis de StoryForge](01-analisis-storyforge.md) | Hecho (fase 1) |
 | 02 | [Playbook de escenas PNG por código](02-playbook-escenas-png.md) | Hecho (fase 1, alcance actualizado) |
 | 03 | [VPS, modelos y capacidad](03-vps-modelos-y-capacidad.md) | Hecho (fase 1) |
-| 04 | [Arquitectura hexagonal y despliegue Docker](04-arquitectura.md) | Hecho (fase 2) |
-| 05 | [Modelo de datos MongoDB](05-modelo-datos-mongodb.md) | Hecho (fase 2) |
-| 06 | [Plan de seguridad](06-plan-de-seguridad.md) | Hecho (fase 2) |
+| 04 | [Arquitectura hexagonal y despliegue Docker](04-arquitectura.md) | Diseño del servicio web (fase 2). Incluye un bloque «Estado vigente» con los puertos y adaptadores que existen hoy en el código local |
+| 05 | [Modelo de datos MongoDB](05-modelo-datos-mongodb.md) | Hecho (fase 2) como diseño. El adaptador `DocStore` de Mongo existe para Cloud ([X3](../deploy/cloud/README.md)); el núcleo local usa SQLite |
+| 06 | [Plan de seguridad](06-plan-de-seguridad.md) | Hecho (fase 2) como plan. ENT-1 a ENT-3 implementados en el flujo local ([contrato](contratos/SEGURIDAD-ENTRADAS.md)); el resto depende de la web |
 | 07 | [Plan del front y marca](07-plan-front-y-marca.md) | Hecho (fase 2) |
-| 08 | [Plan de benchmarks](08-plan-de-benchmarks.md) | Hecho (fase 1) |
+| 08 | [Plan de benchmarks](08-plan-de-benchmarks.md) | Hecho (fase 1). Sin medir un VPS |
 | 09 | [Legal: menores y términos](09-legal-menores-y-terminos.md) + [borradores](legal/) | Borrador; revisar con abogado |
 | 10 | [Almacenamiento, costos y proveedores](10-almacenamiento-costos-y-proveedores.md) | Hecho; confirmar precios |
-| 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Diseño (fase 3); el modo local y el MCP de 24 herramientas ya están implementados en el núcleo (14) |
-| 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Hecho; actualizado con Qwen3-TTS (v14); pendiente prueba auditiva |
-| - | [Voz de calidad con Qwen3-TTS](contratos/VOZ-QWEN-TTS.md) · [CAMBIO-14](contratos/CAMBIO-14.md) · [Réplica de voz](voz-clonacion-diseno.md) | Implementado y medido en macOS arm64 (contrato v14); sin probar en Windows/Linux; calidad auditiva sin verificar |
+| 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Diseño (fase 3) con el modo local y el MCP **de 32 herramientas** implementados (contrato v14; la cifra sale de `tools/list`, ver la guía). El modo «LLM anfitrión» sigue solo diseñado |
+| 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Actualizado con Qwen3-TTS (v14): «Lucía» y «Mateo» incluidas; prueba auditiva pendiente |
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
-| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N10 verificados con el alcance indicado en el propio documento (autoría real por MCP y Claude Desktop sin verificar). Contrato Rust v8. |
-| 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9, corrida CLI N10 y ensamblado por MCP verificados. |
-| 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (muestras pequeñas; solo uso personal, licencia no comercial). Descartado por ahora. |
-| 21 | [Pagos para LATAM y EE. UU., base fiscal y firma de código](21-pagos-latam-usa-y-fiscal.md) | Comparativa y preguntas para el contador. Stripe México es el carril principal y PayPal Subscriptions el segundo según DD-16. Los micropagos son un ahorro sujeto a aprobación de la cuenta. Costos y netos son estimaciones. Los escenarios con firma son referencia histórica tras DD-14. |
-| 19 | [Antiingeniería inversa y blindaje del MCP](19-antiingenieria-inversa-y-mcp.md) | Diseño de licencias, MCP y protección del cliente. DD-10 fija una máscara RE-17 de retención corta. DD-14 fija distribución sin firma oficial, con canal oficial, SHA-256 y minisign del proyecto. El crate de formatos y la integración de Cloud tienen avances distintos. |
-| - | [Escenas en dos etapas (contrato v7)](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y predeterminado de proyectos nuevos. Medido con Qwen3-4B (n = 6, ronda 4) con salvedades: ajustado sobre la misma muestra y sin mejora visual clara (ver [continuidad](continuidad.md#salvedades-verificadas-de-la-ronda-4-resumen-benchtwilronda4resumenmd-y-revisión-visual-del-orquestador)). |
-| - | [Diseño: esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md) · [prompts](contratos/prompts-guion/README.md) | Implementado (contrato v8, [CAMBIO-8](contratos/CAMBIO-8.md)) y medido con Qwen3-4B ([ronda 5](../bench/twil/ronda5/resumen.md), n = 4 por esfuerzo, alto n = 1). El crítico 4B puntúa casi siempre 10: no se demuestra que medio o alto mejoren la historia. |
-| - | [Edición y rehecho parcial por escena (contrato v9)](contratos/CAMBIO-9.md) | Implementado (rama `feat/editor-escenas`): prompt, narración, voz, rehacer y volver a una versión por escena, con reensamblado parcial. Probado con fakes; sin medición con el modelo real. |
-| 18 | [Plan de suscripción, referidos y protección](18-plan-suscripcion-referidos-y-proteccion.md) | Diseño y decisiones DD-1 a DD-16. Cuenta y cobro por la web, Premium local sin cuota, créditos de cómputo en la Fase W y distribución sin firma oficial. DD-16 fija `ferimenty.com` y añade PayPal Subscriptions como segundo método. La sección inicial conserva las preguntas del dueño. |
-| 20 | [Revisión Codex del plan de suscripción](20-revision-codex-plan-suscripcion.md) | Revisión X5 del 20 de noviembre y seguimiento del 21. Hallazgos, decisiones posteriores y evidencia de C1 y de las tareas X1–X6. |
-| 22 | [Política de reembolsos y baja por piratería: análisis](22-politica-reembolsos-y-piratería-análisis.md) | Análisis y recomendación (2026-11-20): garantía de 7 días sin penalización, sin reembolso por insatisfacción después, tabla por jurisdicción con lo verificado, textos de casillas ES/EN. Cambios aplicados a 18, 19, 05 y los borradores legales; aprobada por el dueño como propuesta (DD-11, Q25 cerrada), pendiente de revisión legal. No es asesoría legal; revisar con abogado. |
-| 23 | [Hosting barato y gratis](23-hosting-barato-y-gratis.md) | Comparativa del 20 de noviembre con arquitectura y costos estimados. Sirve para evaluar la Fase A. El DNS, el servicio Cloud y su restauración tienen verificaciones propias pendientes. |
-| — | [Guía de instalación sin firma (macOS y Windows)](guia-instalacion-sin-firma.md) | Guía para el usuario final (2026-11-20, DD-14): canal oficial, SHA-256 y minisign, Gatekeeper y SmartScreen, problemas, desinstalación. macOS verificado con fuentes de Apple; Windows **pendiente de probar**; clave pública y dominio por publicar |
-| - | [Borrador: política de reembolsos, cancelación y bajas](legal/politica-de-reembolsos-y-bajas.md) | Propuesta aprobada por DD-11. Revisión con abogado y datos del titular pendientes. Los borradores requieren alinear el tratamiento de PayPal con DD-16 antes de publicarlos. |
-| - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md) y [pendientes](contratos/CLOUD-C1-PENDIENTES.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). [IOP-1](../services/cloud/README.md) pasó localmente con un verificador Node independiente del servicio Rust. |
-| - | [X3 Mongo local](../deploy/cloud/README.md) | Réplica de un miembro con commit, abort y copia/restauración sintética verificados localmente. El adaptador Mongo pasa la conformidad de `DocStore` contra ella y el servidor `ferimenty-cloud` (solo desarrollo) responde `/readyz`. Pendiente la aceptación del servicio Cloud según C1. |
-| - | [Cobro con Stripe (modo test)](continuidad.md#x2--cobro-de-suscripciones-con-stripe-en-modo-test-2026-11-23) | Adaptadores Stripe y Mongo, casos de uso de Checkout, portal, cancelación y aplicación convergente de webhooks, con pruebas sin red y un E2E opcional (`FERIMENTY_IT_STRIPE=1`). Faltan el trabajador completo, reembolsos y disputas, PayPal, la raíz de producción y los textos legales. |
-| - | [Fidelidad de las escenas a la narración](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23) y estado de implementación (2026-11-24): F0 a F3 hechas, F4 a F7 parciales, medición con Qwen real (cobertura 42 % a 63 % sin subir el tiempo). Contrato [v10](contratos/CAMBIO-10.md): `visual_action`, atuendos, poses de acción, fondos, props, cámara por plano. |
-| - | [Contrato v10: fidelidad de las escenas](contratos/CAMBIO-10.md) | Implementado (rama `feat/fidelidad-escenas`, sin integrar en `main`). |
-| - | [Contrato v12: composición de las escenas](contratos/CAMBIO-12.md) | Implementado (rama `feat/fidelidad-composicion`, sin integrar en `main`): planos general, medio y primer plano con el héroe ≥ 40 % del alto, cuerpo entero, expresiones con ojos abiertos, plantillas `flow-steps`, `data-figures`, `compare-split` y `trio-group`, hasta 3 personajes, fondo solo si el lugar es del reparto, respaldo ilustrado, parámetros de micro-movimiento en la spec. Medición en [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md#estado-v12-composición). |
-| - | [Contrato v13: biblioteca de símbolos y cobertura](contratos/CAMBIO-13.md) | Implementado (rama `feat/fidelidad-iconos-cobertura`): 821 iconos Tabler (MIT) saneados y estilizados, recuperación léxica con embeddings guardados (apagados por falta de mejora), reintento puntual por cobertura con composición determinista, variedad de plano, held-out de 12 narraciones. Cobertura held-out 29 % a 61 %; ver [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md#estado-v13-biblioteca-de-símbolos-y-cobertura). Avisos de terceros: [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES.md). |
-| - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23): un LLM externo (Claude Code, Codex…) ejecuta cada rol por una cola de tareas (`next_task`, `submit_task_result`, `release_task`) sobre el puerto `LlmBackend`; sampling como complemento opcional; seguridad, pruebas con cliente simulado y plan de 9 rebanadas. Sin implementar ni probado con clientes reales. |
-| - | [Réplica de voz: diseño pendiente](voz-clonacion-diseno.md) | Diseño corto: motor requerido, contrato del sidecar y flujo con consentimiento. Sin motor ni endpoint de subida; el selector muestra «Próximamente». |
-| - | [Motor de render animado (contrato v11)](contratos/CAMBIO-11.md) · [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md) | Implementado como alternativa seleccionable al crear el proyecto (`static_png` predeterminado, `animated_html`). Veredicto B: motor propio sobre el adaptador Chromium; HyperFrames solo como referencia. Medido en la Mac de 8 GB: cerca del doble de tiempo de render y la misma memoria pico. Windows nativo sin probar. |
-| - | [Seguridad de entradas del flujo local (ENT-1 a ENT-3)](contratos/SEGURIDAD-ENTRADAS.md) | Implementado y probado en la rama `feat/seguridad-entradas`: validación central con límites por campo, CSP por hash en el HTML de escena, Chromium sin lectura de archivos y pruebas con cargas hostiles por destino (`scripts/check-security.sh`). Diferidos con disparador: prompt injection en el modo LLM anfitrión y subida de muestras de voz. |
-| - | [Registro de continuidad](continuidad.md) | Vivo: cambios con hashes, estado verificado, backlog de mejoras. |
-| - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac. |
 
-## Pipeline y máquinas de estado tal como están hoy en el código
+### Núcleo local: construcción, verificación y operación
 
-Leído de `crates/ferimenty-domain/src/logic/state.rs` (`allowed_transitions`, `required_state_for`, `reopen_target`), `crates/ferimenty-domain/src/model/job.rs`, `crates/ferimenty-app/src/stages/` y `crates/ferimenty-app/src/core.rs` (2026-11-23). Los diagramas se renderizaron con `@mermaid-js/mermaid-cli` (ver el registro de continuidad). Las etapas `voice` y `assemble` no usan LLM; el guion, la memoria, la segmentación y las escenas usan el rol indicado de `LlmRole`.
+| # | Documento | Estado |
+|---|---|---|
+| 14 | [Plan de construcción del núcleo](14-plan-construccion-nucleo.md) | N0–N10 verificados con el alcance indicado en el propio documento (autoría real por MCP y Claude Desktop sin verificar). Tabla de crates y dependencias alineada con el test de arquitectura. Contrato Rust **v14** |
+| 15 | [Verificación de medios reales](15-verificacion-medios.md) | N9, corrida CLI N10 y ensamblado por MCP verificados (medidas del 2026-11-18 sobre contratos v3 a v5) |
+| 16 | [Evaluación local de TwIL-8B](16-evaluacion-twil-local.md) | Medido en la Mac de 8 GiB frente a Qwen3-4B (muestras pequeñas; solo uso personal, licencia no comercial). Descartado por ahora |
+| 16 | [Ferimenty en Docker para Linux](16-docker-vps.md) | Compose con Ollama CPU, voz eSpeak NG, Chromium y FFmpeg. Integrado en `main` (`be43de6`). Validación de Compose repetida el 2026-11-25; la imagen se construyó el 2026-11-23 y no se reconstruyó con v14. Sin VPS real, sin amd64, con medición parcial de Ollama CPU |
+| 17 | [Latencia y presupuesto de Ollama](17-ollama-latencia.md) | Revisión, límites por rol, descarga confirmada y turno local entre procesos (verificado con mocks y en `dev-mac`) |
+| - | [Registro de continuidad](continuidad.md) | Vivo: bloque «Estado actual» al inicio, historial con hashes, backlog |
+| - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac (ventana nativa, voz Qwen bajo demanda) |
+| - | [Lienzo, subtítulos y exportaciones](video-exportaciones.md) | Vivo: cuatro formatos, motor `static_png` o `animated_html` |
+| - | [Guía de instalación sin firma (macOS y Windows)](guia-instalacion-sin-firma.md) | Guía para el usuario final (2026-11-20, DD-14): canal oficial, SHA-256 y minisign, Gatekeeper y SmartScreen, problemas, desinstalación. macOS verificado con fuentes de Apple; Windows **pendiente de probar**; clave pública y dominio por publicar |
+| - | [Voz de calidad con Qwen3-TTS](contratos/VOZ-QWEN-TTS.md) · [CAMBIO-14](contratos/CAMBIO-14.md) · [Réplica de voz](voz-clonacion-diseno.md) | Implementado e integrado (`668c1c2`, contrato v14), medido en macOS arm64 (M1, 8 GB). Sin probar en Windows/Linux; calidad auditiva sin verificar |
+
+### Contratos y cambios del núcleo local (todos integrados en `main`)
+
+| Contrato | Documento | Qué hace y estado |
+|---|---|---|
+| v2 | [CAMBIO-1](contratos/CAMBIO-1.md) · [CAMBIO-2](contratos/CAMBIO-2.md) · [notas N0](contratos/NOTAS-N0.md) · [notas N2a](contratos/NOTAS-N2a.md) | Ajustes de contrato tras N1-N2d y notas de las primeras rebanadas. Históricos, resueltos |
+| v3 | [CAMBIO-3](contratos/CAMBIO-3.md) · [notas N7](contratos/NOTAS-N7.md) | Casos de uso para MCP (N7): versión de protocolo, SDK `rmcp` y verificación con Inspector. Históricos |
+| v4 | [CAMBIO-4](contratos/CAMBIO-4.md) | Modo de guion `fast`/`thinking` por proyecto (hoy alias de `effort`) |
+| v5 | [CAMBIO-5](contratos/CAMBIO-5.md) · [exportaciones](video-exportaciones.md) | Formatos nativos y exportaciones derivadas |
+| v6 | [CAMBIO-6](contratos/CAMBIO-6.md) · [memoria de guion y dirección](contratos/MEMORIA-HISTORIA.md) | Presupuesto de PNG, dos planos por beat y memoria de la historia (`story_memory`) |
+| v7 | [Escenas en dos etapas](contratos/ESCENAS-DOS-ETAPAS.md) · [CAMBIO-7](contratos/CAMBIO-7.md) | Implementado y predeterminado de proyectos nuevos. Medido con Qwen3-4B (n = 6, ronda 4) con salvedades: ajustado sobre la misma muestra y sin mejora visual clara (ver [continuidad](continuidad.md#salvedades-verificadas-de-la-ronda-4-resumen-benchtwilronda4resumenmd-y-revisión-visual-del-orquestador)) |
+| v8 | [Esfuerzo del guion y memoria enriquecida](contratos/GUION-ESFUERZO.md) · [CAMBIO-8](contratos/CAMBIO-8.md) · [prompts](contratos/prompts-guion/README.md) | Implementado (`c185b10`) y medido con Qwen3-4B ([ronda 5](../bench/twil/ronda5/resumen.md), n = 4 por esfuerzo, alto n = 1). El crítico 4B puntúa casi siempre 10: no se demuestra que medio o alto mejoren la historia |
+| v9 | [Edición y rehecho parcial por escena](contratos/CAMBIO-9.md) | Implementado (`1fc85e3`, modo `single` en `632e0e6`): prompt, narración, voz, rehacer y volver a una versión por escena, con reensamblado parcial. Probado con fakes; sin medición con el modelo real |
+| v10 | [Fidelidad de las escenas](contratos/ESCENAS-FIDELIDAD.md) · [CAMBIO-10](contratos/CAMBIO-10.md) | Implementado (`79d897d`): `visual_action` editable, atuendos, poses de acción, fondos, props, cámara por plano. Cobertura 16/38 a 24/38 en 10 narraciones (una corrida por configuración) |
+| v11 | [Motor de render animado](contratos/CAMBIO-11.md) · [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md) | Implementado (`90821bf`): `render_engine = static_png` (predeterminado) o `animated_html`. Veredicto B: motor propio sobre el adaptador Chromium; HyperFrames solo como referencia. Cerca del doble de tiempo de render en la Mac de 8 GB. Windows nativo sin probar |
+| v12 | [Composición de las escenas](contratos/CAMBIO-12.md) | Implementado (`c987e6c`): planos general, medio y primer plano con el héroe ≥ 40 % del alto, plantillas `flow-steps`, `data-figures`, `compare-split` y `trio-group`, hasta 3 personajes, respaldo ilustrado, `SceneSpec.motion`. Medición en [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md#estado-v12-composición) |
+| v13 | [Biblioteca de símbolos y cobertura](contratos/CAMBIO-13.md) | Implementado (`f78042e`): 821 iconos Tabler (MIT) saneados, recuperación léxica, reintento puntual por cobertura y composición determinista. Cobertura held-out 12/41 a 25/41 (una corrida por configuración); ver [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md#estado-v13-biblioteca-de-símbolos-y-cobertura). Avisos de terceros: [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES.md) |
+| v14 | [Voz Qwen3-TTS y réplica](contratos/CAMBIO-14.md) | Implementado (`668c1c2`); ver la fila de voz arriba. MCP pasa a 32 herramientas |
+| - | [Seguridad de entradas del flujo local (ENT-1 a ENT-3)](contratos/SEGURIDAD-ENTRADAS.md) | Implementado (`a19e71e`): validación central con límites por campo, CSP por hash, Chromium sin lectura de archivos, cargas hostiles por destino (`scripts/check-security.sh`). Diferido con disparador: prompt injection en el modo LLM anfitrión |
+| - | [Fidelidad: diseño y plan por rebanadas](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23) y estados v10, v12 y v13. Quedan abiertas rebanadas F4 a F7 (ver pendientes) |
+| - | [Modo «LLM anfitrión» por MCP](contratos/MCP-LLM-ANFITRION.md) | Diseño (2026-11-23) sin implementar: ninguna de las 32 herramientas es `next_task` ni `submit_task_result`. Sin probar con clientes reales |
+| - | [Ventana nativa y selector de voz](../deploy/macos/README.md) | Implementado en macOS (`47fb53c`); botón rojo, Cmd+W y descarga por el panel sin verificar a mano; Windows y Linux solo con plan |
+
+### Cloud, pagos, suscripción y legal
+
+| # | Documento | Estado |
+|---|---|---|
+| 18 | [Plan de suscripción, referidos y protección](18-plan-suscripcion-referidos-y-proteccion.md) | Diseño y decisiones DD-1 a DD-16. Cuenta y cobro por la web, Premium local sin cuota, créditos de cómputo en la Fase W y distribución sin firma oficial. DD-16 fija `ferimenty.com` y añade PayPal Subscriptions como segundo método. La sección inicial conserva las preguntas del dueño |
+| 19 | [Antiingeniería inversa y blindaje del MCP](19-antiingenieria-inversa-y-mcp.md) | Diseño de licencias, MCP y protección del cliente. DD-10 fija una máscara RE-17 de retención corta. DD-14 fija distribución sin firma oficial, con canal oficial, SHA-256 y minisign del proyecto. Su clasificación cubre 24 herramientas; el MCP actual tiene 32 y las 8 nuevas no están clasificadas (nota en el propio documento) |
+| 20 | [Revisión Codex del plan de suscripción](20-revision-codex-plan-suscripcion.md) | Revisión X5 del 20 de noviembre y seguimiento del 21. Hallazgos, decisiones posteriores y evidencia de C1 y de las tareas X1–X6 |
+| 21 | [Pagos para LATAM y EE. UU., base fiscal y firma de código](21-pagos-latam-usa-y-fiscal.md) | Comparativa y preguntas para el contador. Stripe México es el carril principal y PayPal Subscriptions el segundo según DD-16. Los micropagos son un ahorro sujeto a aprobación de la cuenta. Costos y netos son estimaciones. Los escenarios con firma son referencia histórica tras DD-14 |
+| 22 | [Política de reembolsos y baja por piratería: análisis](22-politica-reembolsos-y-piratería-análisis.md) | Análisis y recomendación (2026-11-20): garantía de 7 días sin penalización, sin reembolso por insatisfacción después, tabla por jurisdicción con lo verificado, textos de casillas ES/EN. Aprobada por el dueño como propuesta (DD-11, Q25 cerrada), pendiente de revisión legal. No es asesoría legal; revisar con abogado |
+| 23 | [Hosting barato y gratis](23-hosting-barato-y-gratis.md) | Comparativa del 20 de noviembre con arquitectura y costos estimados. Sirve para evaluar la Fase A. El DNS, el servicio Cloud y su restauración tienen verificaciones propias pendientes |
+| - | [Borrador: política de reembolsos, cancelación y bajas](legal/politica-de-reembolsos-y-bajas.md) | Propuesta aprobada por DD-11. Revisión con abogado y datos del titular pendientes. Los borradores requieren alinear el tratamiento de PayPal con DD-16 antes de publicarlos |
+| - | [Contrato Cloud C1](contratos/CLOUD-C1.md) | Cloud Contract v1 congelado como base provisional de desarrollo. [OpenAPI](contratos/cloud-api.openapi.yaml), [esquemas Mongo](contratos/cloud-mongo-schemas/), [máquinas de estado](contratos/cloud-state-machines.md), [formatos Rust](contratos/LICENCIAS-FORMATOS.md), [pruebas de aceptación](contratos/CLOUD-PRUEBAS-ACEPTACION.md), [pendientes](contratos/CLOUD-C1-PENDIENTES.md) y la [lista de cambios que C1 exige en otros documentos](contratos/CLOUD-C1-CAMBIOS-REQUERIDOS.md). Las decisiones PD siguen en el [traspaso](contratos/HANDOFF-CODEX-CLOUD.md). [IOP-1](../services/cloud/README.md) pasó localmente con un verificador Node independiente del servicio Rust |
+| - | [Cloud en Rust](contratos/CLOUD-RUST.md) · [cambios del sitio para PayPal](contratos/CAMBIOS-REQUERIDOS-SITIO-PAYPAL.md) | Router Axum con dobles locales, integrado en `main`. PayPal sin adaptador |
+| - | [X3 Mongo local](../deploy/cloud/README.md) | Réplica de un miembro con commit, abort y copia/restauración sintética verificados localmente. El adaptador Mongo pasa la conformidad de `DocStore` contra ella y el servidor `ferimenty-cloud` (solo desarrollo) responde `/readyz`. Pendiente la aceptación del servicio Cloud según C1 |
+| - | [Cobro con Stripe (modo test)](continuidad.md#x2--cobro-de-suscripciones-con-stripe-en-modo-test-2026-11-23) | Integrado en `main` (`470c441`): adaptadores Stripe y Mongo, Checkout, portal, cancelación y webhooks convergentes, con pruebas sin red y un E2E opcional (`FERIMENTY_IT_STRIPE=1`) que corrió 15/15 el 2026-11-23 en otra máquina con credenciales de sandbox. Faltan el trabajador completo, reembolsos y disputas, PayPal, la raíz de producción y los textos legales |
+
+## Pipeline, arquitectura y máquinas de estado tal como están hoy en el código
+
+Leído del código en `main` (contrato v14, 2026-11-25): `crates/ferimenty-domain/src/logic/state.rs` (`allowed_transitions`, `required_state_for`, `reopen_target`), `crates/ferimenty-domain/src/model/job.rs`, `crates/ferimenty-domain/src/model/voice.rs`, `crates/ferimenty-app/src/stages/`, `crates/ferimenty-app/src/gate.rs`, `crates/ferimenty-app/src/core.rs`, `crates/ferimenty-ports/src/` y `crates/ferimenty-testkit/tests/arch.rs`. Los seis diagramas de esta sección se renderizaron con `@mermaid-js/mermaid-cli` sin errores el 2026-11-25 (comando en la [entrada de conciliación](continuidad.md#conciliación-de-la-documentación-2026-11-25)). Las etapas `voice` y `assemble` no usan LLM; el guion, la memoria, la segmentación y las escenas usan el rol indicado de `LlmRole`.
+
+### Arquitectura hexagonal (puertos y adaptadores)
+
+Los puertos son los traits de `ferimenty-ports`; solo el binario `ferimenty` conoce los adaptadores. El test `crates/ferimenty-testkit/tests/arch.rs` lee `cargo metadata` y falla ante cualquier arista fuera de su tabla (comando en [14 §1.2](14-plan-construccion-nucleo.md#12-reglas-de-dependencia-comprobables)). El árbol completo de crates (incluidos los de Cloud) está en [14 §1.1](14-plan-construccion-nucleo.md#11-crates-propósito-y-dependencias-permitidas).
+
+```mermaid
+flowchart LR
+    subgraph IN["Adaptadores de entrada"]
+        direction TB
+        CLI["ferimenty (bin): CLI serve, mcp, run, version"]
+        HTTP["adapter-http: REST, SSE con cursor, /media con rangos, front estático"]
+        MCP["adapter-mcp: 32 herramientas, 7 prompts, recursos y plantillas; stdio y HTTP streamable"]
+    end
+
+    subgraph CORE["Núcleo"]
+        direction TB
+        PIN["Puertos de entrada: ProjectService, PipelineService, SceneEditService, CatalogService, EventQuery"]
+        APP["app: casos de uso, etapas, roles LLM, bus de eventos, SemaphoreGate"]
+        PURE["Crates puros: domain, playbook con biblioteca de símbolos, scene con composición, render-plan con movimiento"]
+        POUT["Puertos de salida: LlmBackend, SpeechSynthesizer, SubtitleAligner, SceneCapturer, MotionCapturer, VideoAssembler, ProjectRepository, JobRepository, EventStore, ArtifactStore, ResourceGate"]
+        PIN --> APP
+        APP --> PURE
+        APP --> POUT
+    end
+
+    subgraph OUT["Adaptadores de salida"]
+        direction TB
+        SQL["adapter-sqlite: proyectos, trabajos, eventos"]
+        FS["adapter-fs: artefactos"]
+        OLL["adapter-llm-ollama: LlmBackend con unload verificado"]
+        CHR["adapter-capture-chromium: SceneCapturer y MotionCapturer, CSP por hash"]
+        FFM["adapter-ffmpeg: VideoAssembler, clips desde PNG o fotogramas, ffprobe"]
+        SAY["adapter-tts-say: say de macOS"]
+        TTH["adapter-tts-http: sidecar eSpeak y Qwen3-TTS con instalador, voces propias"]
+        ALI["adapter-align-proportional: subtítulos por caracteres"]
+        FAK["testkit: fakes deterministas del perfil fake"]
+    end
+
+    CLI --> PIN
+    HTTP --> PIN
+    MCP --> PIN
+    POUT --> SQL & FS & OLL & CHR & FFM & SAY & TTH & ALI & FAK
+```
 
 ### Pipeline completo
 
 ```mermaid
 flowchart TD
-    IN["Proyecto: prompt inicial, duración, tonos, estilo, nodos_objetivo"] --> SC
-    subgraph SC["Etapa script (gate llm)"]
-        W["ScriptWriter escribe"] --> CK{"check_script: longitud, protagonista, gancho"}
+    IN["Proyecto: prompt, duración, tonos, estilo, nodos_objetivo, effort, scene_authoring, render_engine, voz"] --> SC
+    subgraph SC["Etapa script (turno llm)"]
+        W["ScriptWriter escribe según el esfuerzo low, medium o high"] --> CK{"check_script: longitud, protagonista, gancho, cierre"}
         CK -->|"errores y quedan rondas"| W
-        CK -->|"ok"| CR["Critic puntúa con rúbrica"]
+        CK -->|"ok"| CR["Critic puntúa con rúbrica y vetos"]
         CR -->|"score bajo, rondas y tiempo disponibles"| W
-        CR --> ME["MemoryExtractor sobre la mejor versión"]
+        CR --> ME["MemoryExtractor en dos pasos sobre la mejor versión"]
     end
     SC --> GG(["GUION_GENERADO"])
     GG -->|"approve_script del usuario, o run_all si el crítico aprueba o force_approve"| GA(["GUION_APROBADO"])
     GA --> SG["Etapa segment: Segmenter (respaldo RuleSegmenter)"]
     SG --> SE(["SEGMENTADO"])
-    SE --> VO["Etapa voice: TTS y alineado por beat"]
-    VO --> AL(["AUDIO_LISTO"])
-    AL --> ES
+    SE --> VO
+    subgraph VO["Etapa voice (turno tts)"]
+        NT["normalize_for_speech: cifras, siglas, abreviaturas"] --> TS["SpeechSynthesizer: Qwen3-TTS o say, un WAV por beat"]
+        TS --> AL["SubtitleAligner: palabras con tiempos"]
+        AL --> UT["tts.unload antes de soltar el turno"]
+    end
+    VO --> AUL(["AUDIO_LISTO"])
+    AUL --> ES
     subgraph ES["Etapa scenes"]
-        BR["compose: SceneBrief por beat"] --> MD{"scene_authoring"}
-        MD -->|"two_stage"| DI["SceneDirector, validate_direction"]
-        DI --> AU["SceneAuthor, validate_spec y autofix, coherencia"]
+        BR["compose: SceneBrief por beat con memoria aprobada y símbolos recuperados de la biblioteca"] --> MD{"scene_authoring"}
+        MD -->|"two_stage"| DI["SceneDirector: visual_action, validate_direction"]
+        DI --> AU["SceneAuthor: validate_spec, autofix, check_visual"]
         MD -->|"single"| AS["SceneAuthor devuelve direction y spec"]
         AU --> FX{"válida?"}
         AS --> FX
         FX -->|"no, quedan intentos"| CF["SceneFixer"]
         CF --> FX
-        FX -->|"agotados"| FB["fallback_spec"]
-        FX -->|"sí"| CP["Captura PNG con Chromium (gate chromium)"]
-        FB --> CP
+        FX -->|"agotados"| FB["fallback_spec ilustrado"]
+        FX -->|"sí"| CV{"falta algo dibujable?"}
+        CV -->|"sí, un reintento por cobertura"| AU
+        CV -->|"persiste"| IC["impose_coverage: composición determinista"]
+        CV -->|"no"| CO
+        IC --> CO["compose_final: plano, escala del héroe, plantillas de información"]
+        FB --> CO
+        CO --> CP["Captura PNG con Chromium (turno chromium)"]
         CP -->|"captura rechaza la spec"| BR
     end
     ES --> IL(["IMAGENES_LISTAS"])
-    IL --> AS2["Etapa assemble: ffmpeg, zoompan, transiciones, subtítulos, concat"]
-    AS2 --> EN(["ENSAMBLADO"])
-    EN -->|"edición de escenas o narración"| ED(["EDITADO"])
+    IL --> RE{"render_engine"}
+    RE -->|"static_png"| AS2["assemble: clips con zoompan desde el PNG"]
+    RE -->|"animated_html"| MO["MotionCapturer: seek determinista y fotogramas JPEG, respaldo al clip estático"]
+    MO --> AS2
+    AS2 --> AS3["Transiciones, subtítulos ASS, caché de clips y concat"]
+    AS3 --> EN(["ENSAMBLADO"])
+    EN -->|"editor por escena v9: narración, voz, prompt, imagen, rehacer o volver a una versión"| ED(["EDITADO"])
     ED --> AS2
 ```
 
 ### Estado del proyecto (`PipelineState`)
 
-Las flechas son la tabla `allowed_transitions`. `reopen_from(etapa)` también retrocede varios pasos (por ejemplo de ENSAMBLADO a SEGMENTADO) y marca como obsoleto, sin borrar, lo que dependía de esa etapa.
+Las flechas son la tabla `allowed_transitions`. `reopen_from(etapa)` también retrocede varios pasos (por ejemplo de ENSAMBLADO a SEGMENTADO) y marca como obsoleto, sin borrar, lo que dependía de esa etapa; reabrir no avanza jamás. Las ediciones por escena (v9) llevan a EDITADO y se reensambla con la caché de clips.
 
 ```mermaid
 stateDiagram-v2
@@ -137,6 +223,40 @@ stateDiagram-v2
     interrupted --> [*]
 ```
 
+### Turno pesado de recursos (`SemaphoreGate`)
+
+Solo un recurso pesado vive a la vez (`resources.heavy_slots = 1`). Las etiquetas son `llm`, `chromium` y `tts`; con `host_lock = "auto"` el turno también se toma por un archivo (`heavy-turn.lock`) compartido entre los procesos HTTP, CLI y MCP stdio, y el LLM se comprueba libre en Ollama antes de arrancar. Cada fase descarga su modelo **antes** de soltar el turno. Si no hay hueco, `try_acquire` devuelve `ResourceBusy`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Libre
+    Libre --> TurnoLLM: gate(llm) y ensure_idle en Ollama
+    Libre --> TurnoChromium: gate(chromium)
+    Libre --> TurnoVoz: gate(tts)
+    TurnoLLM --> DescargaLLM: fase del LLM terminada
+    DescargaLLM --> Libre: unload con keep_alive 0 y confirmación en /api/ps
+    TurnoChromium --> Libre: capturas hechas
+    TurnoVoz --> DescargaVoz: síntesis terminada
+    DescargaVoz --> Libre: tts.unload apaga el servicio de voz
+    Libre --> Libre: segundo gate mientras hay turno devuelve ResourceBusy
+```
+
+### Motor de voz local (`VoiceEngineStatus.estado`)
+
+El estado sale de `GET /api/voces/modelo` y de la herramienta MCP `get_voice_engine`. Sin modelo, suena `say` con aviso de calidad básica; con el modelo, la réplica de voz queda disponible solo desde la interfaz.
+
+```mermaid
+stateDiagram-v2
+    [*] --> no_aplica: motor sin descarga (say, eSpeak, fake)
+    [*] --> no_instalado: Qwen3-TTS sin pesos
+    no_instalado --> instalando: descargar (pesos 1,99 GB con SHA-256 y Python aislado)
+    instalando --> listo: todos los archivos verificados
+    instalando --> error: hash distinto o red
+    instalando --> no_instalado: cancelar
+    error --> instalando: reintentar y reanudar
+    listo --> no_instalado: quitar el motor
+```
+
 ## Decisiones tomadas
 
 - Producto: Ferimenty. Identidad visual: kit Zeedatik (`_referencia/marca`).
@@ -159,7 +279,7 @@ stateDiagram-v2
 
 - Menor detectado: suspensión inmediata + verificación humana corta (tope 72 h) + borrado; correo bloqueado con HMAC. Denuncia de voz: se baja automáticamente y queda bajada hasta que un humano decida (con contranotificación).
 - Aceptaciones legales: registro inmutable por documento (fecha UTC, versión, hash); avisos de cambios con plazo y reaceptación para cambios sustanciales (aplicado en 04-10).
-- Voces incluidas: 1 masculina + 1 femenina gratis, generadas con Kokoro y embedding de Pocket TTS (pendiente prueba auditiva).
+- Voces incluidas: 1 masculina + 1 femenina gratis, generadas con Kokoro y embedding de Pocket TTS (pendiente prueba auditiva). **Sustituido el 2026-11-25 (v14):** las voces incluidas son «Lucía» y «Mateo», diseñadas con Qwen3-TTS ([12](12-voces-incluidas.md), [VOZ-QWEN-TTS](contratos/VOZ-QWEN-TTS.md)); la prueba auditiva sigue pendiente.
 
 ## Decisiones tomadas (2026-11-18)
 
@@ -188,51 +308,62 @@ stateDiagram-v2
 
 | Tarea | Estado |
 |---|---|
-| X1 / X8 | [Router Cloud Rust](contratos/CLOUD-RUST.md) en `slice/cloud-core`. Registro, login, alta y PKCE verificados por HTTP con dobles; faltan persistencia, correo, CAPTCHA de autenticación y pruebas de recuperación y código de dispositivo. |
-| X2a / X2b | Diseño para Stripe y PayPal con un puerto común y webhooks durables. El webhook PayPal permanece deshabilitado en el contrato. Faltan adaptadores comprobados, pruebas con Stripe en modo prueba y CT-PP en PayPal sandbox antes de habilitar cobros reales. |
-| X3 / X7 | El despliegue Cloud requiere probar Mongo con transacciones, recuperación de backups, TLS y correo. [Opciones de hosting](23-hosting-barato-y-gratis.md). |
+| X1 / X8 | [Router Cloud Rust](contratos/CLOUD-RUST.md) (`ferimenty-cloud-adapter-http`), integrado en `main`. Registro, login, alta y PKCE verificados por HTTP con dobles y por loopback con el cliente web; faltan correo y CAPTCHA reales y pruebas de recuperación y código de dispositivo. |
+| X2a / X2b | X2a: adaptador Stripe en modo test y casos de uso de cobro integrados en `main` (`470c441`); el E2E con credenciales de sandbox corrió 15/15 el 2026-11-23 en otra máquina y no se repitió aquí. X2b: PayPal solo tiene diseño y el webhook sigue deshabilitado en el contrato; faltan el adaptador y los CT-PP en sandbox antes de habilitar cobros reales. |
+| X3 / X7 | Mongo local con transacciones, abort y restauración sintética verificado (X3, [runbook](../deploy/cloud/README.md)); el adaptador Mongo pasa la conformidad. Faltan recuperación con el journal, TLS y correo en un entorno real. [Opciones de hosting](23-hosting-barato-y-gratis.md). |
 | X4 | Borradores disponibles. Quedan integración de PayPal en textos, datos del titular y revisión jurídica. Las pantallas corresponden a W3. |
 | X5 | Revisión documental con seguimiento del avance de C1 y pagos. [Informe](20-revision-codex-plan-suscripcion.md). |
-| X6 | Chromium y FFmpeg pasaron el chequeo cruzado Windows x64 y las pruebas de medios en macOS arm64. Faltan recorridos nativos Windows/Linux, instalación, voz y MCP. [Inventario X6](20-revision-codex-plan-suscripcion.md#x6-inventario-y-verificación-por-plataforma). |
-| W1 / W3 | Build, enlaces y CSP comprobados. El checkout PayPal se verificó en navegador con Cloud simulado. Faltan conectar Cloud real, probar las pasarelas en sandbox y verificar la publicación. [Sitio y comandos](../web/README.md). |
+| X6 | Chromium y FFmpeg pasaron el chequeo cruzado Windows x64 y las pruebas de medios en macOS arm64 (`node scripts/smoke-x6.mjs`). Faltan recorridos nativos Windows/Linux, instalación, voz y MCP. [Inventario X6](20-revision-codex-plan-suscripcion.md#x6-inventario-y-verificación-por-plataforma). |
+| W1 / W3 | El sitio (`web/`) está en `main`. Build, enlaces y CSP comprobados. El checkout PayPal se verificó en navegador con Cloud simulado. Faltan conectar Cloud real, probar las pasarelas en sandbox y verificar la publicación. [Sitio y comandos](../web/README.md). |
 
 La evidencia por entorno y los pendientes de publicación están en el [registro del 21 de noviembre](continuidad.md#cloud-contract-v1-sitio-y-pagos-2026-11-21).
 
 ## Los dos modos de uso y qué está verificado
 
+Verificado a 2026-11-25 sobre `main` (contrato v14), macOS arm64, salvo lo indicado. «Ollama real» significa Qwen3-4B instruct por Ollama nativo en la Mac M1 de 8 GB.
+
 | Modo | Verificado | No verificado |
 |---|---|---|
-| MCP (stdio y HTTP loopback, 24 herramientas, [guía](../deploy/mcp/README.md)) | Smoke con fakes, creación del proyecto y `run_all` conducidos por Ollama como cliente (reportado en la sesión del 2026-11-18; el resultado no está registrado en 15 ni hay artefactos en el repo), reensamblado de un proyecto real por Ollama ([15](15-verificacion-medios.md)). | Autoría completa del guion y de las escenas por un cliente MCP real (`write_script`, `define_beats`, `submit_scene_spec`); Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada. |
-| App manual (HTTP + front, [bundle Mac](../deploy/macos/README.md)) | Perfil fake con 12 capturas del front a 390, 1100 y 1280 px; bundle con MP4 de 8 escenas (guion y voz simulados). | Flujo completo con Ollama real por la UI en un navegador. |
+| MCP (stdio y HTTP loopback, **32 herramientas**, 7 prompts, [guía](../deploy/mcp/README.md)) | `tools/list` devuelve 32 herramientas en el binario v14 (comando en la guía). Smoke con fakes, creación del proyecto y `run_all` conducidos por Ollama como cliente (reportado el 2026-11-18; el resultado no está registrado en 15 ni hay artefactos en el repo), reensamblado de un proyecto real por Ollama ([15](15-verificacion-medios.md)). El editor por escena (v9) y el motor de voz (v14) tienen pruebas de herramientas con fakes. | Autoría completa del guion y de las escenas por un cliente MCP real (`write_script`, `define_beats`, `submit_scene_spec`); Claude Desktop real. La **clonación de voz no se ofrece por MCP** (la atestación la hace una persona en la interfaz). El modo «LLM anfitrión» ([diseño](contratos/MCP-LLM-ANFITRION.md)) no está implementado. En este modo la calidad de las escenas depende de la IA conectada |
+| App manual (HTTP + front, [bundle Mac](../deploy/macos/README.md)) | Perfil `fake` con capturas del front a 390, 1100 y 1280 px (`scripts/e2e.sh --profile fake --ui`); bundle con ventana nativa y MP4 de 8 escenas (guion y voz simulados); editor por escena en `fake`; motor animado y estático con Chromium y FFmpeg reales; voz Qwen3-TTS real (E2E `media-voz`: MP4 de 59,1 s, 10 escenas); generación real de escenas con Ollama por CLI (`scripts/e2e.sh --profile real`, `bench/fidelidad`). | Flujo completo con Ollama real **por la UI en un navegador o en la ventana nativa**; botón rojo, Cmd+W y descarga por el panel de guardado a mano; Windows y Linux nativos; la prueba auditiva de las voces |
 
-## Entorno de desarrollo (2026-11-18, comprobado en esta sesión salvo lo indicado)
+## Entorno de desarrollo
 
-- Mac M1 de 8 GB. Ollama 0.40.16 con `qwen3:4b-instruct-2507-q4_K_M`, `qwen3:4b-thinking-2507-q4_K_M` y `nomic-embed-text`. ffmpeg-full con libass en `/opt/homebrew/opt/ffmpeg-full/bin` (el filtro `subtitles` está presente). Brave 157.1.99.57; se captura por CDP porque el CLI `--screenshot` se cuelga (dato del dueño; no reproducido aquí).
-- Rust: `rustup` instalado y `rust-toolchain.toml` fija 1.99.1; `cargo` no está en el PATH de la shell usada y no se compiló. No verificado que el árbol compile hoy.
-- Disco: se liberaron ~24 GB borrando cachés de build (dato del dueño); `df` marca ahora ~25 GiB libres. El directorio de compilación compartido ya no existe, así que la próxima compilación es completa (`target/` del repo: 1,5 GB).
-- Docker Desktop lo cerró el dueño durante las pruebas y no se reabrió; `docker ps` no puede conectar. El dueño revisará con `docker ps -a` si quedó algún contenedor detenido.
+### Vigente (comprobado el 2026-11-25 en esta Mac)
+
+- MacBook Air M1 de 8 GB (`sysctl hw.model`: `MacBookAir10,1`), macOS 26.6.2, unos 5,8 GiB libres en disco (`df -h /`): una compilación completa del workspace necesita `CARGO_TARGET_DIR` fuera del árbol y `-j2`.
+- Rust 1.99.1 (`rust-toolchain.toml`; `rustc --version`), con `rustup` en `/opt/homebrew/opt/rustup/bin`. `cargo-deny` 0.22.0. Node v26.13.1. Python del sistema 3.9.6 (los scripts de documentación y verificación son compatibles).
+- Ollama 0.40.18 con `qwen3:4b-instruct-2507-q4_K_M`, `qwen3:4b-thinking-2507-q4_K_M` y `nomic-embed-text` (`ollama list`). FFmpeg 9.1 `ffmpeg-full` con el filtro `subtitles` en `/opt/homebrew/opt/ffmpeg-full/bin`. Brave 158.1.100.58 como Chromium de las capturas. Docker 29.9.3.
+- El motor de voz Qwen3-TTS vive en `~/Library/Application Support/Ferimenty/` (`models`, `voice-runtime`, `voces`).
+
+### Histórico (2026-11-18, ya no describe el entorno)
+
+- Ollama 0.40.16, Brave 157.1.99.57, 24 GB de disco liberados borrando cachés y sin `cargo` en el `PATH` de la sesión de entonces («no verificado que el árbol compile hoy»; sí compila, ver el [registro de continuidad](continuidad.md#estado-actual-2026-11-25)). Docker Desktop cerrado por el dueño durante las pruebas de aquel día.
 
 ## Pendientes abiertos (lista única)
+
+La lista priorizada y verificable está en el bloque «Estado actual» del [registro de continuidad](continuidad.md#estado-actual-2026-11-25); aquí se conservan las decisiones del dueño y lo legal.
 
 Decisiones del dueño:
 - Plan de suscripción: CA-1, CA-3, CA-4 y Q24 son provisionales en C1. Confirmar Q1 y sus decisiones de precio, divisa y mercados, Q12 para la custodia de la raíz, Q26 para los textos legales, el estado operativo de A0 y las acciones de cuenta PayPal Business de Q30. CA-6 corresponde a la Fase W. [Preguntas del dueño](18-plan-suscripcion-referidos-y-proteccion.md#preguntas-abiertas-del-dueño-lista-única), [decisiones de C1](contratos/CLOUD-C1.md#8-decisiones-pendientes-del-dueño).
 - Confirmar: MVP solo 18+; retención (video 21 d, voz 180 d, archivado 90 d, proyectos 18 m); TOTP del admin tecleado junto al código (ADM-05); sesiones (usuarios 14 d / 24 h inactividad; admin 8 h / 60 min), que suben el correo a ~20 por usuario/mes (SES como respaldo desde ~180 usuarios).
 - Menor detectado: ¿verificación humana de hasta 72 h antes del borrado, o borrado automático? (recomendado: mantenerla).
-- Prueba auditiva de las 2 voces incluidas (Kokoro `ef_dora` y `em_alex`/`em_santa`); preguntar a Kyutai la licencia de `lola`.
+- Prueba auditiva de «Lucía» y «Mateo» (v14) y de la réplica; el comentario sobre `lola` de Kyutai queda sin efecto mientras las voces incluidas sean las diseñadas con Qwen3-TTS.
 - Compartir el sistema propio de memoria para LLM; logo, favicons y OG de Ferimenty (no existen); paleta del preset `simple-eficaz` (02) a Zeedatik.
 
-Técnicas (detalle y prioridades en el [backlog de continuidad](continuidad.md#mejoras-propuestas-backlog)):
-- Autoría real del guion y las escenas por un cliente MCP; flujo completo por la UI con Ollama real; prueba con Claude Desktop.
-- Guion por esfuerzo (contrato v8): implementado; pendientes la calibración de umbrales y banda con un crítico que discrimine, evaluación humana ciega y alto con n > 1. Mejoras de escenas de dos etapas tras la ronda 4 (plantillas con personajes grandes, límite de 160 caracteres, «N de cada M», fondos, rotulación) en el backlog de continuidad.
-- Revisor de ortografía de títulos y validación de proporciones en escenas (propuesta, no implementada).
-- Docker/VPS: imagen y Compose, perfil Linux con Qwen habilitado (también el modelo thinking), navegador y ffmpeg fijados para Linux, benchmarks de 08 en el VPS real antes de contratar.
-- TTS con clonación aún no implementado: el perfil local usa `say`; el sidecar HTTP de Linux está definido pero no implementado. Fuentes y logo de Ferimenty faltantes.
-- Atestación de voz: 4 párrafos en el texto legal vs 5 códigos en 05/09 y 5 conceptos en 06 VOZ-01; unificar.
-- Diagramas Mermaid sin renderizar (04, 05, 08, 11, 13). Los de este índice sí se renderizaron el 2026-11-23.
-- Fidelidad de escenas: F0 a F3 hechas y F4 a F7 parciales en `feat/fidelidad-escenas` ([estado](contratos/ESCENAS-FIDELIDAD.md#estado-de-implementación-2026-11-24-rama-featfidelidad-escenas-contrato-v10)); quedan plantillas, metáforas, `json_schema` por rol y segundo plano ([plan](contratos/ESCENAS-FIDELIDAD.md#7-plan-por-rebanadas)); depende del contrato v9 del editor por escena.
-- Seguridad de entradas: ENT-1 a ENT-3 hechas ([contrato](contratos/SEGURIDAD-ENTRADAS.md)); quedan prompt injection en el modo LLM anfitrión y la validación de muestras de voz, ambas con disparador en el documento.
-- Modo LLM anfitrión: implementar la cola de tareas y probarla con un cliente simulado, luego con Claude Code, Codex y Claude Desktop ([plan](contratos/MCP-LLM-ANFITRION.md#11-plan-por-rebanadas)).
+Técnicas (prioridades y comandos en el bloque «Estado actual» del registro de continuidad):
+- Fidelidad de escenas: objetos integrados, fondos, ortografía de títulos, N10 (`cta-end`) y falsos positivos por alias ([ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md)).
+- Voz: prueba auditiva, 1,7B sin medir, Windows, Linux y Docker sin probar, descarga completa de 2 GB cronometrada.
+- App: Windows y Linux, botón rojo, Cmd+W y descarga a mano, `localStorage` que no persiste por el puerto cambiante.
+- Guion v8: longitud 69-93 palabras frente a 114-123 en Ollama CPU y protagonista sin nombre propio; calibración del crítico.
+- Rendimiento: perfil por etapas con Ollama nativo.
+- Modo LLM anfitrión por MCP: diseñado, sin implementar.
+- Cloud y pagos: E2E de Stripe con credenciales reales, PayPal, dominio y textos legales con abogado.
+- Seguridad: prompt injection en el modo anfitrión; aislamiento del procesado de muestras de voz en contenedor sin red; registro de peticiones bloqueadas del navegador.
+- Docker/VPS: imagen con contrato v14, Ollama CPU con Qwen, benchmarks de 08 en un VPS real antes de contratar.
+- Atestación de voz: el modo local ya muestra las 4 declaraciones del texto legal (`ATTESTATION_ITEMS_ES` en `crates/ferimenty-domain/src/model/voice.rs`, comparadas por una prueba con la [política de voz](legal/politica-de-voz-clonada-y-consentimiento.md)); los docs 05, 06 (VOZ-01) y 09 conservan 5 códigos o conceptos: unificarlos. Revisión del abogado pendiente.
+- Fuentes y logo de Ferimenty faltantes.
 
 Legales y proveedores:
-- Revisión de abogado ([J] en 09, 13 y `legal/`; los borradores tienen campos `[POR COMPLETAR]`): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act; contenido sexual con menores; DMCA.
-- Proveedores: precios de 10 de fuentes secundarias (confirmar); Resend + respaldo de correo; licencia de `lola`; licencia de TwIL si algún día se reconsiderara.
+- Revisión de abogado ([J] en 09, 13 y `legal/`; los borradores tienen campos `[POR COMPLETAR]`): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act (aviso de contenido generado por IA en el video); contenido sexual con menores; DMCA; atestación de la réplica de voz.
+- Proveedores: precios de 10 de fuentes secundarias (confirmar); Resend + respaldo de correo; licencia de TwIL si algún día se reconsiderara.

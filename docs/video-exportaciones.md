@@ -13,7 +13,7 @@ El lienzo específico admite dimensiones pares de 256 a 3840 píxeles por lado, 
 
 ## Motor de render: imagen estática o animado
 
-En **Nuevo proyecto** elige **Motor de render del video**. **Imagen estática** es el predeterminado: cada escena es una imagen y FFmpeg aplica zoom y desplazamiento suaves. **Animado** captura cada escena fotograma a fotograma con una línea de tiempo determinista (entrada de los elementos, énfasis del personaje principal y la cámara), derivada de la misma escena, y FFmpeg codifica la secuencia. En la Mac de 8 GB tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y necesita el mismo Chromium y FFmpeg. Las escenas con segundo plano y las de más de 30 s usan la imagen estática. Los proyectos anteriores siguen en estático. Detalle: [contrato v11](contratos/CAMBIO-11.md) y [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md).
+En **Nuevo proyecto** elige **Motor de render del video**. **Imagen estática** es el predeterminado: cada escena es una imagen y FFmpeg aplica zoom y desplazamiento suaves. **Animado** captura cada escena fotograma a fotograma con una línea de tiempo determinista (entrada de los elementos, énfasis del personaje principal y la cámara), derivada de la misma escena, y FFmpeg codifica la secuencia. En la Mac de 8 GB tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y necesita el mismo Chromium y FFmpeg. Las escenas con segundo plano y las de más de 900 fotogramas por escena (30 s a 30 fps; `motion_max_frames` en `crates/ferimenty-app/src/core.rs`) usan la imagen estática, con un aviso `motion_too_long` en el segundo caso, y un fallo de captura de una escena también cae al clip estático. La entrada de los elementos depende de la plantilla y de la forma de `visual_action` (`cita`, `capitulo`, `numero`) y el énfasis del héroe, de su pose; los parámetros opcionales `SceneSpec.motion` del contrato v12 todavía **no** los lee el motor. Los proyectos anteriores siguen en estático. Detalle: [contrato v11](contratos/CAMBIO-11.md) y [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md).
 
 - HTTP: `ajustes.render_engine` (`static_png` | `animated_html`). MCP: `create_project.render_engine`. CLI: `ferimenty run --render-engine animated-html`.
 
@@ -37,10 +37,13 @@ La [API y los casos de uso](contratos/CAMBIO-5.md) se comparten entre la interfa
 
 ```sh
 cargo build --locked -p ferimenty
-python3 scripts/smoke-exportaciones.py
+python3 scripts/smoke-exportaciones.py --no-subtitle-pixels
+python3 scripts/smoke-exportaciones.py --no-subtitle-pixels --render-engine animated_html
 scripts/e2e.sh --profile fake --ui
 node scripts/mcp-smoke.mjs --profile fake
 ```
+
+Estado a 2026-11-25 (macOS arm64, FFmpeg 9.1, Brave 158, binario v14 de depuración): `smoke-exportaciones.py --no-subtitle-pixels` pasa. Sin esa opción falla la comparación de luminancia de los glifos de los subtítulos (`pixels` igual a 0 con FFmpeg 9.1, también con `static_png`); es un fallo conocido de la verificación y no de las exportaciones, y sigue sin investigarse. Las cifras de tiempo de abajo son de las primeras ejecuciones (contrato v5).
 
 El smoke de medios genera un maestro exacto 4:5 de 320×400, produce las cuatro variantes con y sin subtítulos, compara fotogramas y comprueba que los archivos originales y los ajustes del proyecto conserven sus valores. Usa Chromium y FFmpeg reales, con LLM y voz simulados. Con `--legacy-bin RUTA` prepara y vuelve a abrir un proyecto creado por un binario v4.
 

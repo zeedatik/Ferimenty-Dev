@@ -205,14 +205,14 @@ sequenceDiagram
     S->>S: descuenta 1 unidad en el ledger (tid, estado emitido)
     S-->>G: ticket FTK1 {tid, sub, did, tipo, esfuerzo, modo, proyecto_ref, emitido, exp, nonce, idx_ledger} + hora_servidor
   end
-  G->>G: verifica firma, nonce, exp y did; ancla el reloj
+  G->>G: verifica firma, nonce, exp y did, ancla el reloj
   G->>S: POST /v1/tickets/{tid}/activar (firmado con la clave del dispositivo)
   S-->>G: llave de contenido sellada a clave_cifrado del dispositivo (estado activado)
   G->>P: descifra el paquete P1 con la llave de contenido (solo en memoria)
   G->>C: compila escenas, captura, ensambla
   C-->>G: MP4 (hash, duración, n.º de escenas)
   G->>S: POST /v1/tickets/{tid}/completar {huella_ensamblado, hash_salida} firmado
-  S->>S: estado completado; el tid no se reutiliza
+  S->>S: estado completado, el tid no se reutiliza
   Note over S: Ticket sin activar al vencer su TTL: se devuelve la unidad. Fallo del sistema verificable: anulado (máx. 2 al día, 18 §7.4)
 ```
 
@@ -299,6 +299,8 @@ Prioridad: **MVP** = antes del primer cobro; **P2** = hasta ~3 meses después; *
 
 ### 5.1 Clasificación de las 24 herramientas (decidida)
 
+> **Nota de conciliación 2026-11-25.** El MCP implementado tiene hoy **32** herramientas (contrato v14; [guía](../deploy/mcp/README.md#herramientas-32)). Las 8 posteriores a esta clasificación no están decididas. Propuesta para que el dueño la confirme: `get_scene_prompt` y `get_voice_engine` **R**; `revert_scene_image` y `set_scene_voice` **W**; `edit_scene_prompt`, `edit_scene_narration` y `redo_scene` **C** (regeneran con el LLM o la voz del usuario y, con `[CA-1]`, acuñarían ticket); `forget_voice` **D** con confirmación fuera de banda. `register_voice` sigue sin implementarse: la réplica de voz solo se hace desde la interfaz, con atestación de una persona.
+
 Clases: **R** lectura; **W** escritura local acotada; **C** costosa (consume cómputo del usuario o acuña ticket); **D** destructiva o sobrescritura; **E** exporta datos fuera del almacén de trabajo.
 
 | Herramienta | Clase | Ticket del servidor | Confirmación fuera de banda | Ráfaga por minuto (anti-bucle, por token) | Notas |
@@ -330,7 +332,7 @@ Clases: **R** lectura; **W** escritura local acotada; **C** costosa (consume có
 
 **[DD-12] La columna de ráfaga por minuto es un freno anti-bucle** (protege el equipo y a Ferimenty de un LLM en bucle) y se fija **por encima del uso legítimo**; **no es una cuota**: para el premium no existe tope por día, mes, proyecto ni sesión. Valores iniciales calibrables [D].
 
-(Nota: `archive_project` y `register_voice` de docs/11 no están entre las 24 herramientas implementadas; si se añaden, heredan la fila D y la confirmación obligatoria. [VERIFICADO repo: lista de `run_tool`, 2026-11-19].)
+(Nota: `archive_project` y `register_voice` de docs/11 no están entre las 24 herramientas implementadas, ni entre las 32 de hoy; si se añaden, heredan la fila D y la confirmación obligatoria. [VERIFICADO repo: lista de `run_tool`, 2026-11-19].)
 
 ### 5.2 Tabla de controles
 
@@ -380,7 +382,7 @@ sequenceDiagram
   L->>M: delete_project(project_id)   [reintento]
   M->>M: encuentra aprobación válida y la consume
   M-->>L: ok
-  Note over L,M: Un LLM inyectado no puede ver ni adivinar el código; sin aprobación, el reintento devuelve human_approval_required
+  Note over L,M: Un LLM inyectado no puede ver ni adivinar el código, sin aprobación, el reintento devuelve human_approval_required
 ```
 
 Decisión: **el código nunca se devuelve al LLM**. Si el usuario no puede aprobar por el canal, la acción no se ejecuta.

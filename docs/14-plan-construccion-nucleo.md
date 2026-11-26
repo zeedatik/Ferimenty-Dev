@@ -1,6 +1,7 @@
 # 14 - Plan de construcción del NÚCLEO de Ferimenty (modo local, un usuario, sin capas extra)
 
 > Estado: plan accionable para varios agentes programadores en paralelo. **Prioridad absoluta del dueño** sobre el orden de 04 §10.1.
+> **Conciliación 2026-11-25 (contrato v14).** Las tablas de §1.1 y §1.2 coinciden con `crates/ferimenty-testkit/tests/arch.rs` (comprobado con `cargo test -j2 --locked -p ferimenty-testkit --test arch`, 5 pruebas) y con `cargo metadata`; incluyen los crates de Cloud. Los subcomandos reales del binario son `serve`, `mcp` (alias `mcp-stdio`), `run` y `version`. Los textos de §3 y de los hitos conservan el diseño y el estado de su fecha: la historia de contratos v2 a v14 está en el [índice](README.md#contratos-y-cambios-del-núcleo-local-todos-integrados-en-main) y el estado actual en el [registro de continuidad](continuidad.md#estado-actual-2026-11-25).
 > Alcance: el pipeline completo de StoryForge reescrito en Rust hexagonal + front con identidad Zeedatik + imágenes por código (spec JSON/SVG/HTML -> PNG con Chromium headless) + servidor MCP. Un usuario implícito, SQLite + archivos, sin login.
 > Fuera del núcleo (sección 9): cuentas, correo, cuotas, legal, cola distribuida, mTLS, workers remotos, Mongo, voz clonada con consentimiento.
 > Fuentes: README, 01, 02, 04 (§1-§5, §10.1), 05 (solo nombres de campos), 07, 11, 12 y el código de `_referencia/storyforge`. Este documento **no cambia** los anteriores; donde los reduce lo dice. Lo marcado **[DECIDIDO]** es decisión de este plan (revisable por el dueño); **[VERIFICAR]** debe comprobarse en el hito indicado.
@@ -11,7 +12,7 @@
 
 | # | Decisión | Por qué |
 |---|---|---|
-| 1 | **Un solo workspace Cargo** en la raíz (`crates/*`), un único binario `ferimenty` con subcomandos (`serve`, `mcp-stdio`, `run`, `doctor`, `probe`, `watch`). | Sin backend/worker separados (no hay cola distribuida). Los puertos siguen permitiendo separarlos luego. |
+| 1 | **Un solo workspace Cargo** en la raíz (`crates/*`), un único binario `ferimenty` con subcomandos (hoy `serve`, `mcp` con alias `mcp-stdio`, `run` y `version`; `doctor`, `probe` y `watch` no se implementaron: el diagnóstico de dependencias lo hace el lanzador del bundle con `--check`). | Sin backend/worker separados (no hay cola distribuida). Los puertos siguen permitiendo separarlos luego. |
 | 2 | **Un beat = un "nodo" original = una escena = un audio.** Se conserva el audio **por momento clave** (como el original) y el ensamblado concatena. | Conserva el editor (regenerar audio/escena de un nodo) y la sincronía exacta (duración = largo del WAV). |
 | 3 | **Estados del original conservados** (8) + transiciones de retroceso `reopen_from` + `ENSAMBLADO -> ENSAMBLADO`. Etapas secuenciales (guion, segmentar, voz, escenas, ensamblar). | Fidelidad al original; las dos pistas paralelas de 04 §3.2 se difieren (sección 9). |
 | 4 | **El LLM de Ferimenty (Ollama) controla las imágenes**: por beat escribe `SceneSpec` JSON (nivel 1) y, opcionalmente, un fragmento SVG acotado (nivel 2); HTML libre (nivel 3) queda detrás de un flag experimental. Código valida, sanea, compila a HTML y captura. | Doc 02 §6. |
@@ -19,7 +20,7 @@
 | 6 | **Captura PNG: Chromium headless por línea de comandos** (`--screenshot`, `--dump-dom`), no CDP/crate, con `chrome-headless-shell` fijado para pruebas doradas y Brave como alternativa de desarrollo (sección 6.2). | Cero dependencias Rust, determinista, trivial de aislar; CDP (`chromiumoxide`) queda como plan B detrás del mismo puerto. |
 | 7 | **TTS real inicial: `say` de macOS** (voz en español preinstalada) + `ffmpeg` para WAV; Pocket TTS y sidecars después (sección 6.4). Alineación inicial: **proporcional** por caracteres. | Hay que poder producir un MP4 real hoy, sin descargar modelos de voz ni caber en 8 GB junto al LLM. |
 | 8 | Todo se prueba primero con **adaptadores FAKE deterministas**; los reales se activan por perfil de configuración. | Mac de 8 GB: un solo modelo pesado a la vez (`ResourceGate`). |
-| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0, 2 en N2, 3 en N7, 4 con el modo de guion, 5 con formatos nativos y exportaciones); cambios según la sección 4.4. | Permite trabajo paralelo sin pisarse. |
+| 9 | **Contratos congelados en N0** (sección 3) con versión `CONTRACT_VERSION` (1 en N0, 2 en N2, 3 en N7, 4 con el modo de guion, 5 con formatos nativos y exportaciones, 6 a 14 según el [índice de contratos](README.md#contratos-y-cambios-del-núcleo-local-todos-integrados-en-main); hoy 14); cambios según la sección 4.4. | Permite trabajo paralelo sin pisarse. |
 
 ---
 
@@ -51,9 +52,11 @@ ferimenty/
 │  ├─ ferimenty-adapter-align-proportional/# SALIDA: SubtitleAligner sin ML
 │  ├─ ferimenty-adapter-http/              # ENTRADA: axum, API REST, SSE, estáticos del front, /media
 │  ├─ ferimenty-adapter-mcp/               # ENTRADA: servidor MCP (rmcp), stdio + HTTP streamable
-│  └─ ferimenty/                           # BINARIO: raíz de composición + CLI (clap)
+│  ├─ ferimenty/                           # BINARIO: raíz de composición + CLI (clap)
+│  ├─ ferimenty-licensing/                 # formatos y criptografía de licencias (puro; sin red, disco ni reloj)
+│  └─ ferimenty-cloud-{core,testkit,adapter-http,adapter-stripe,adapter-mongo}, ferimenty-cloud   # servicio Cloud (docs/contratos/CLOUD-RUST.md)
 ├─ front/                        # HTML/CSS/JS estáticos (sección 7)
-├─ scripts/                      # ci.sh, e2e.sh, install-tools.sh, sync-brand.sh, mcp-smoke.mjs
+├─ scripts/                      # ci.sh, e2e.sh, check-security.sh, check-doc-links.py, mcp-smoke.mjs, verify-render.py, smoke-*.{py,mjs} (sync-brand.sh vive en front/scripts)
 ├─ tools/                        # NO versionado salvo tts-sidecar/: browsers/ (chrome-headless-shell), models/
 │  └─ tts-sidecar/               # (versionado) servidor HTTP Python mínimo para TTS externo (después de N10)
 ├─ deploy/                       # Dockerfile, compose.yml, perfiles TOML (solo definidos; sección 5.3)
@@ -67,8 +70,8 @@ ferimenty/
 
 | Crate | Capa | Propósito | Dependencias internas permitidas | Externas permitidas |
 |---|---|---|---|---|
-| `ferimenty-domain` | Dominio | Tipos (`Project`, `Beat`, `SceneSpec`...), `PipelineState` y transiciones, hashes de entrada/obsolescencia, catálogos de tonos/restricciones, limpieza de texto de LLM (`llm_text`), errores, eventos, `Clock`/`IdGen` como traits, `CancelToken` | ninguna | `serde`, `serde_json`, `thiserror`, `chrono`, `sha2`, `hex`, `regex` |
-| `ferimenty-ports` | Puertos | Traits salientes y entrantes (sección 3.4-3.5) | `domain` | `async-trait`, `serde`, `serde_json`, `futures-core` |
+| `ferimenty-domain` | Dominio | Tipos (`Project`, `Beat`, `SceneSpec`...), `PipelineState` y transiciones, hashes de entrada/obsolescencia, catálogos de tonos/restricciones, limpieza de texto de LLM (`llm_text`), errores, eventos, `Clock`/`IdGen` como traits, `CancelToken` | ninguna | `serde`, `serde_json`, `thiserror`, `chrono`, `sha2`, `hex`, `regex`, `unicode-normalization` (NFC en `logic::input`, ENT-1) |
+| `ferimenty-ports` | Puertos | Traits salientes y entrantes (sección 3.4-3.5) | `domain` | `async-trait`, `chrono`, `serde`, `serde_json`, `futures-core` |
 | `ferimenty-playbook` | Contenido | Archivos embebidos (`include_dir`): `scene.schema.json`, plantillas HTML, `styles/*.json`, símbolos SVG, prompts, ejemplos; API de lectura tipada | `domain` | `include_dir`, `quick-xml`, `serde`, `serde_json` |
 | `ferimenty-scene` | Lógica pura | `validate_spec`, `sanitize_svg`, `autofix`, `compile_to_html`, límites, métricas de contraste calculadas a partir de tokens, plantilla de respaldo | `domain`, `playbook` | `jsonschema`, `quick-xml`, `minijinja`, `regex`, `sha2`, `serde_json` |
 | `ferimenty-render-plan` | Lógica pura | Resolución de tiempos por beat, agrupación de palabras, generador `.ass`, planificador de comandos ffmpeg (argv), partes de video, presets y runtime del motor animado (`motion`, contrato v11) | `domain` | `serde_json` |
@@ -82,11 +85,17 @@ ferimenty/
 | `ferimenty-adapter-capture-chromium` | Salida | `SceneCapturer` y `MotionCapturer` (contrato v11): lanza Chromium headless (proceso), lee métricas del DOM, captura PNG, métricas de píxeles y secuencias de fotogramas JPEG por seek determinista | `domain`, `ports` | `tokio` (process, net), `image`, `serde_json`, `tempfile`, `sha2`, `async-trait`, `url` (conversión de rutas locales a URL `file:` para X6) |
 | `ferimenty-adapter-ffmpeg` | Salida | `VideoAssembler`: ejecuta el plan de `render-plan` (clips desde PNG o desde secuencias de fotogramas); `ffprobe`; silencio | `domain`, `ports`, `render-plan` | `tokio` (process), `serde_json`, `async-trait` |
 | `ferimenty-adapter-tts-say` | Salida | `SpeechSynthesizer` con `say` + `ffmpeg` -> WAV 24 kHz mono | `domain`, `ports` | `tokio` (process), `tempfile`, `async-trait` |
-| `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait` |
+| `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` (eSpeak NG) y motor Qwen3-TTS (contrato v14): instalador con hash de pesos y entorno de Python aislado, servicio hijo, voces propias | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait`, `sha2` |
 | `ferimenty-adapter-align-proportional` | Salida | `SubtitleAligner` por reparto proporcional a caracteres | `domain`, `ports` | `async-trait` |
 | `ferimenty-adapter-http` | Entrada | API REST, SSE, `/media`, servir `front/` | `domain`, `ports` | `axum`, `tower-http`, `tokio`, `tokio-stream`, `serde`, `serde_json` |
 | `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `axum`, `tokio`, `serde`, `serde_json`, `jsonschema`, `image`, `base64`, `getrandom`, `hex`, `subtle`, `tempfile` |
-| `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTP/MCP, CLI | todos (incl. `testkit` como dependencia normal, para el perfil `fake`) | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
+| `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTP/MCP, CLI | todos los de núcleo local (incl. `testkit` como dependencia normal, para el perfil `fake`); ninguno de Cloud | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
+| `ferimenty-cloud-core` | Cloud, dominio | Casos de uso y puertos de Cloud: cuentas, sesiones, lista de espera W0, tickets, suscripciones y `billing` | `licensing` | `serde`, `serde_json`, `thiserror`, `async-trait`, `sha2`, `hex`, `base64`, `ed25519-dalek`, `hmac`, `argon2`, `subtle`, `tokio`, `tracing` |
+| `ferimenty-cloud-testkit` | Cloud, soporte | Almacén en memoria, reloj, correo y CAPTCHA de prueba; suites de conformidad | `cloud-core`, `licensing` | `async-trait`, `serde_json`, `tokio`, `ed25519-dalek`, `sha2`, `hex` |
+| `ferimenty-cloud-adapter-http` | Cloud, entrada | Router Axum de Cloud | `cloud-core`, `cloud-testkit`, `licensing` | `axum`, `serde`, `serde_json`, `tokio`, `ed25519-dalek`, `sha2` |
+| `ferimenty-cloud-adapter-stripe` | Cloud, salida | Pagos con Stripe en modo test (REST con `reqwest`, sin SDK) | `cloud-core`, `cloud-testkit` | `reqwest`, `serde`, `serde_json`, `async-trait`, `tokio`, `thiserror` |
+| `ferimenty-cloud-adapter-mongo` | Cloud, salida | `DocStore` sobre MongoDB con transacciones | `cloud-core`, `cloud-testkit` | `mongodb`, `serde_json`, `async-trait`, `futures`, `tokio` |
+| `ferimenty-cloud` (bin) | Cloud, composición | Servidor de Cloud, solo de desarrollo (`FERIMENTY_CLOUD_DEV=1`, loopback) | `cloud-core`, `cloud-adapter-http`, `cloud-adapter-mongo`, `cloud-adapter-stripe`, `licensing` | `axum`, `tokio`, `tracing`, `tracing-subscriber`, `ed25519-dalek`, `hex`, `getrandom`, `async-trait`, `serde_json` |
 
 ### 1.2 Reglas de dependencia (comprobables)
 
@@ -96,7 +105,7 @@ Las de 04 §2.3, más:
 2. Un adaptador depende de `domain`+`ports` (y de un crate puro solo si se indica en la tabla); **nunca** de `app` ni de otro adaptador.
 3. `app` no depende de ningún adaptador. Solo `ferimenty` (bin) y los `tests/` de integración del bin los conocen.
 4. `ferimenty-adapter-mcp` y `ferimenty-adapter-http` solo ven los **traits entrantes** (`Arc<dyn PipelineService>`...), no `app`.
-5. Test de arquitectura `crates/ferimenty-testkit/tests/arch.rs` (propietario A) lee `cargo metadata` y falla ante cualquier arista fuera de la tabla 1.1. Excepción (v2): `ferimenty-testkit` puede ser **dev-dependency** de adaptadores, `scene`, `render-plan`, `playbook` y `app` (suites de conformidad); nunca dependencia normal.
+5. Test de arquitectura `crates/ferimenty-testkit/tests/arch.rs` (propietario A) lee `cargo metadata` y falla ante cualquier arista fuera de la tabla 1.1 (`cargo test -j2 --locked -p ferimenty-testkit --test arch`; sus 5 pruebas comprueban el conjunto exacto de crates, las aristas internas, las dependencias externas, que ningún adaptador dependa de `app` ni de otro adaptador y que los crates puros no arrastren tokio, reqwest ni rusqlite). Aristas añadidas desde el diseño original: `ferimenty-app` depende de `render-plan`, `ferimenty-adapter-ffmpeg` depende de `render-plan` (plan de clips y movimiento animado), `ferimenty-adapter-capture-chromium` implementa también `MotionCapturer`, y los crates `cloud-*` y `licensing` forman un árbol aparte que el binario local no conoce. Excepción (v2): `ferimenty-testkit` puede ser **dev-dependency** de adaptadores, `scene`, `render-plan`, `playbook` y `app` (suites de conformidad); nunca dependencia normal.
 
 ---
 

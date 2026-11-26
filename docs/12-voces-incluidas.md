@@ -1,6 +1,6 @@
 # 12. Voces incluidas gratis (1 masculina + 1 femenina)
 
-Estado: borrador de fase 2. Fecha de las búsquedas: 2026-11-17. Alcance: solo documentación; no modifica los docs 01-11.
+Estado: borrador de fase 2 (investigación del 2026-11-17 sobre Pocket TTS y Kokoro). **Decisión vigente desde el contrato v14 (2026-11-25): Qwen3-TTS**, ver la actualización de abajo; las secciones 2 a 8 describen la investigación original, no el producto actual. Alcance: solo documentación; no modifica los docs 01-11.
 
 Decisión del dueño: ofrecer 2 voces incluidas y gratis (una masculina y una femenina), naturales y de uso libre (uso comercial y redistribución de las salidas), para quien no quiera subir su propia voz. La voz propia se sigue clonando desde ~30 s con un TTS ligero (candidato Pocket TTS de Kyutai; el modelo aún no está confirmado, ver 03 §2.4).
 

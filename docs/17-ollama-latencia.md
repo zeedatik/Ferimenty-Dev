@@ -1,5 +1,7 @@
 # Latencia y presupuesto de Ollama
 
+> **Estado a 2026-11-25 (contrato v14).** El turno pesado ya cubre tres recursos: `llm`, `chromium` y `tts` (`crates/ferimenty-app/src/gate.rs`, `uses_host_turn`); la etapa de voz y la vista previa descargan el modelo de voz antes de soltar el turno ([diagrama](README.md#turno-pesado-de-recursos-semaphoregate)). `dev-mac` usa `keep_alive = "5m"`. **El verificador `node scripts/tests/host-turn.mjs RUTA_BINARIO` ya no pasa:** el 2026-11-25, con el binario v14 de depuración en macOS arm64, el trabajo de guion del MCP falla con «el guion es demasiado corto o está vacío (mínimo 20 palabras)» (el borrador simulado tiene 23 palabras, así que la causa no se diagnosticó; la hipótesis es que el Ollama simulado del script no refleja el flujo de v8 con escritor, crítico y extractor de memoria). El script no se actualizó (pendiente); las pruebas Rust de `ferimenty-app` no dependen de él.
+
 La referencia local `NH-Dev-main.zip` se revisó estáticamente. Su SHA-256 es `05a50fc457bd3a72d6913c56d1862d856d3d2af7c897570aa271cd0ce05c1e93`. NextHelp es una aplicación Swift para macOS que responde sobre transcripciones. Las duraciones de sus temporizadores son valores de código. El ZIP no aportó una corrida con el mismo hardware, modelo y carga de Ferimenty.
 
 | Técnica de NextHelp | Evidencia en el ZIP | Aplicación a Ferimenty |

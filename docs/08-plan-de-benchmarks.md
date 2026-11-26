@@ -1,5 +1,7 @@
 # 08 - Plan de benchmarks (Mac y Linux/VPS)
 
+> **Estado a 2026-11-25.** Plan sin ejecutar en un VPS. En la Mac M1 de 8 GB existen mediciones parciales, no las de este plan: [15](15-verificacion-medios.md), [16](16-evaluacion-twil-local.md), las rondas de `bench/twil/`, `bench/fidelidad/` (escenas) y `bench/voz/` (voz Qwen3-TTS, [VOZ-QWEN-TTS](contratos/VOZ-QWEN-TTS.md#resultados-medidos)). Los Mermaid se renderizaron sin errores el 2026-11-25.
+
 Objetivo: reemplazar las estimaciones [E] de `03-vps-modelos-y-capacidad.md` por mediciones propias y decidir **qué nivel de un solo VPS** (y, si hace falta, qué proveedor) sostiene el producto. Toda la producción corre en un solo VPS; la Mac del dueño solo sirve para desarrollar y ejecutar estos bancos. Todo es reproducible y portable: mismo código y mismos prompts en macOS (Apple Silicon), Linux x86_64 y Linux ARM64. Este documento solo define el plan; **las carpetas y scripts de la sección 9 aún no se crean**.
 
 ## 1. Principios de reproducibilidad

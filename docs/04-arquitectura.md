@@ -2,6 +2,22 @@
 
 Estado: propuesta de diseño (fase 2). No contiene código del producto: los fragmentos de Rust son firmas ilustrativas para fijar el contrato, no implementación.
 
+> **Estado vigente del código (2026-11-25, contrato v14).** Este documento es el diseño del servicio web en un VPS (workspaces `backend/` y `ai/`, cola Mongo con leases, workers pull, mTLS). Lo implementado es el núcleo **local**, que reduce y cambia ese diseño; los diagramas y tablas de abajo siguen siendo el diseño, y el código se describe aquí:
+>
+> | Diseño (este documento) | Código vigente en `main` |
+> |---|---|
+> | Un workspace por servicio (`backend/`, `ai/`) | Un solo workspace en `crates/*` ([14 §1](14-plan-construccion-nucleo.md#1-árbol-del-workspace-a)); el servicio Cloud es un árbol aparte (`ferimenty-cloud*`, [CLOUD-RUST](contratos/CLOUD-RUST.md)) |
+> | `ScriptWriter`, `ScriptCritic`, `BeatPlanner`, `CodeGenerator` como traits | Roles de `ferimenty-app` sobre el único trait `LlmBackend` (`ScriptWriter`, `Critic`, `Segmenter`, `MemoryExtractor`, `SceneDirector`, `SceneAuthor`, `SceneFixer`) |
+> | `SubtitleAligner` con cascada CTC, Whisper y proporcional | Solo `adapter-align-proportional` |
+> | `SpeechSynthesizer`: Pocket TTS y sidecar HTTPS | `adapter-tts-say` (macOS), `adapter-tts-http` con el sidecar eSpeak NG y el motor Qwen3-TTS con MLX (descarga con hash, Python aislado, voces propias; contrato v14) |
+> | `SceneCapturer` | `SceneCapturer` y `MotionCapturer` (motor animado, contrato v11) en `adapter-capture-chromium`, con CSP por hash (ENT-2) |
+> | `VideoAssembler` | `adapter-ffmpeg`: clips desde PNG o desde fotogramas, caché de clips compartida con las variantes, `normalize_voice_sample` |
+> | Biblioteca de símbolos y composición (no existían en el diseño) | Puros: `ferimenty-playbook` (821 iconos Tabler, glosario y recuperación léxica) y `ferimenty-scene` (composición, planos, plantillas de información) |
+> | `JobQueue`, `JobSource`, `Mailer`, `ObjectStore` S3, `UserRepository` | No existen en el núcleo local: `JobRepository` sobre SQLite y trabajos en proceso; correo, usuarios y cuotas viven en Cloud (`ferimenty-cloud-core`) |
+> | `ResourceGate` `semaphore`/`nvml` | `SemaphoreGate` con turno compartido entre procesos por archivo (`heavy-turn.lock`) para `llm`, `chromium` y `tts` |
+>
+> Puertos reales: entrada `ProjectService`, `PipelineService`, `SceneEditService`, `CatalogService`, `EventQuery`; salida `LlmBackend`, `SpeechSynthesizer`, `SubtitleAligner`, `SceneCapturer`, `MotionCapturer`, `VideoAssembler`, `ProjectRepository`, `JobRepository`, `EventStore`, `ArtifactStore`, `ResourceGate`, `ProgressSink` y `TokenSink` (`crates/ferimenty-ports/src/`). Diagrama de puertos y adaptadores, pipeline y máquinas de estado: [README de docs](README.md#pipeline-arquitectura-y-máquinas-de-estado-tal-como-están-hoy-en-el-código). Los Mermaid de este documento se renderizaron sin errores el 2026-11-25.
+
 Documentos relacionados: 01 (análisis del código original, de donde heredamos dominio y orquestación), 02 (playbook de escenas PNG: etapas E0-E7, spec JSON de escena), 03 (modelos, VPS, cuotas, modelo pull con leases), 05 (modelo de datos Mongo), 06 (seguridad), 07 (front y marca), 08 (benchmarks), 09 (menores y marco legal), 10 (almacenamiento, costos y correo), 11 (modo local y MCP: hitos L0-L11, integrados en §10).
 
 ## 0. Decisiones de partida

@@ -1,6 +1,6 @@
 # 11 - Modo local y servidor MCP (Ferimenty en dos formas de uso)
 
-Estado: propuesta de diseño (fase 3). Los fragmentos son firmas y esquemas ilustrativos. Actualización 2026-11-18: el núcleo local ya implementa el modo local y un servidor MCP de 24 herramientas (stdio y HTTP en loopback); lo implementado y verificado se describe en [14](14-plan-construccion-nucleo.md), la [guía MCP](../deploy/mcp/README.md) y [continuidad](continuidad.md). Sin verificar: autoría completa de guion y escenas por un cliente MCP real y Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada. El TLS local descrito aquí sigue pendiente (el listener actual es HTTP en loopback).
+Estado: propuesta de diseño (fase 3). Los fragmentos son firmas y esquemas ilustrativos. Actualización 2026-11-25 (contrato v14): el núcleo local ya implementa el modo local y un servidor MCP de **32 herramientas** (stdio y HTTP en loopback; eran 24 el 2026-11-18, 30 con el editor por escena y 32 con el motor de voz; lista y comprobación en la [guía MCP](../deploy/mcp/README.md#herramientas-32)); lo implementado y verificado se describe en [14](14-plan-construccion-nucleo.md), la [guía MCP](../deploy/mcp/README.md) y [continuidad](continuidad.md). Sin verificar: autoría completa de guion y escenas por un cliente MCP real y Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada. El TLS local descrito aquí sigue pendiente (el listener actual es HTTP en loopback). El modo «LLM anfitrión» (el LLM externo ejecuta los roles internos por una cola de tareas) solo está diseñado: [MCP-LLM-ANFITRION](contratos/MCP-LLM-ANFITRION.md). Las secciones 2 a 16 describen el **diseño original**; donde difieren del código vigente, los avisos «Estado vigente» de 2.2 y 5.1 dicen cuál es la realidad.
 
 Documentos relacionados: 01 (dominio heredado), 02 (playbook y spec de escena), 03 (modelos y VPS), 04 (arquitectura hexagonal, puertos, hitos M0-M10), 05 (modelo Mongo), 06 (seguridad), 07 (front), 08 (benchmarks). Este documento **no modifica** a los anteriores; indica qué cambia y propone hitos adicionales (sección 14).
 
@@ -48,6 +48,8 @@ MCP es un **protocolo de entrada** (un cliente invoca acciones sobre Ferimenty).
 
 ### 2.2 Crates nuevos o cambiados
 
+> **Estado vigente (2026-11-25).** El workspace real no tiene `ferimenty-adapter-storage`, `ferimenty-app-local`, `ferimenty-local` ni `contract`: el almacén de archivos es `ferimenty-adapter-fs`, los casos de uso están en `ferimenty-app` y el binario único es `ferimenty` (`serve`, `mcp`, `run`, `version`). Tabla real de crates y aristas permitidas: [14 §1.1](14-plan-construccion-nucleo.md#11-crates-propósito-y-dependencias-permitidas); diagrama con los puertos y adaptadores de hoy: [README de docs](README.md#arquitectura-hexagonal-puertos-y-adaptadores).
+
 | Crate | Capa | Papel | Nota |
 |---|---|---|---|
 | `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) con `rmcp`. Traduce llamadas a casos de uso y errores de dominio a errores/resultados MCP | Transportes stdio y HTTP streamable detrás de *features* |
@@ -79,6 +81,8 @@ El adaptador MCP no inventa lógica: cada herramienta es una llamada a un caso d
 Idea clave: en web, `app` orquesta *"pedir al LLM, validar, reintentar"*. En local, `app` solo expone *"recibir, validar, devolver diagnóstico"*; el reintento lo decide el LLM externo. Para no duplicar, el bucle de autocorrección determinista de doc 02 §6.5 (correcciones que no necesitan LLM: recortar texto, ajustar tamaño, cambiar a plantilla de respaldo) vive en `ai-domain` y **ambos modos lo usan**.
 
 ### 2.4 Diagrama de arquitectura
+
+> **Desactualizado en nombres (2026-11-25).** El diagrama de abajo es el diseño original (`ferimenty-local`, `app-local`, `adapter-storage`, `ai-domain`). El diagrama de los puertos y adaptadores que existen hoy está en el [README de docs](README.md#arquitectura-hexagonal-puertos-y-adaptadores). La sintaxis Mermaid de este documento se comprobó con `@mermaid-js/mermaid-cli` el 2026-11-25.
 
 ```mermaid
 flowchart LR
@@ -212,6 +216,8 @@ Convenciones comunes (todas las herramientas):
 - *Annotations* de herramienta (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint:false`) rellenadas siempre; el cliente puede basar la confirmación humana en ellas, pero **Ferimenty no depende de eso** (sección 7).
 
 ### 5.1 Herramientas
+
+> **Estado vigente (2026-11-25, contrato v14).** El catálogo implementado tiene 32 herramientas ([guía MCP](../deploy/mcp/README.md#herramientas-32)) y difiere de las tablas siguientes, que son el diseño original. **Diseñadas y no implementadas:** `archive_project`, `propose_beats_skeleton` (la segmentación la hace `run_stage` con `stage: "segment"`), `submit_scene_svg_fragment`, `delete_scene_override`, `register_voice` y `get_voice_info`. **Implementadas y ausentes de las tablas:** `run_stage`, `run_all`, el editor por escena de v9 (`get_scene_prompt`, `edit_scene_prompt`, `edit_scene_narration`, `set_scene_voice`, `redo_scene`, `revert_scene_image`) y `get_voice_engine` y `forget_voice` de v14. `register_voice` no existe por decisión: subir una muestra exige que una persona haga la atestación de consentimiento, y eso solo ocurre desde la interfaz ([voz-clonacion-diseno](voz-clonacion-diseno.md), [CAMBIO-14](contratos/CAMBIO-14.md)). `create_project` acepta además `effort`, `scene_authoring`, `render_engine`, `aspect`, `resolution` y `subtitles`. `list_voices` devuelve `kind` (por ejemplo `builtin` o `sample`), `quality`, `gender` y `requires_model`.
 
 #### Proyecto y estado
 
@@ -431,6 +437,8 @@ Mantenimiento: el contenido del playbook sale de `ferimenty-playbook` (una sola 
 Para el LLM del dueño ("sistema propio de memoria", pendiente del README): se puede ofrecer un recurso `ferimenty://memory/lessons` donde se acumulan lecciones del proyecto (qué errores se repiten); queda como idea, sin diseñarlo hasta recibir ese sistema.
 
 ## 9. Diagrama de secuencia: generación guiada por un LLM externo
+
+> **Desactualizado en parte (2026-11-25).** El flujo usa `propose_beats_skeleton`, que no se implementó (la segmentación la hace `run_stage` con `stage: "segment"`); en el código el cliente usa `write_script`, `approve_script`, `define_beats`, `submit_scene_spec` y `assemble_video`, más las herramientas que añadieron los contratos v9 y v14 (ver el aviso de 5.1). Los 7 prompts reales son `make_story_video`, `small_model_mode`, `write_script_for`, `plan_beats_for`, `design_scene`, `fix_scene` y `review_video`; `capable_model_mode` no existe.
 
 ```mermaid
 sequenceDiagram
