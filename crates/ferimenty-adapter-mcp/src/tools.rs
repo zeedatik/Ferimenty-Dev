@@ -656,8 +656,24 @@ where
         if let Some(engine) = arg::<Option<RenderEngine>>(args, "render_engine")? {
             settings.render_engine = engine;
         }
-        if let Some(target) = arg(args, "target_beats")? {
+        let beats: Option<u32> = arg(args, "target_beats")?;
+        let rhythm: Option<f32> = arg(args, "rhythm_seconds")?;
+        let auto = arg::<Option<bool>>(args, "auto_scenes")?.unwrap_or(false);
+        if usize::from(beats.is_some()) + usize::from(rhythm.is_some()) + usize::from(auto) > 1 {
+            return Err(invalid(
+                "density_conflict",
+                "/target_beats",
+                "elige solo uno de target_beats, rhythm_seconds y auto_scenes",
+                "envía un solo modo de densidad de escenas",
+            ));
+        }
+        if let Some(target) = beats {
             settings.nodos_objetivo = target;
+        }
+        if auto {
+            settings.densidad = Some(SceneDensity::Automatico);
+        } else if let Some(segundos) = rhythm {
+            settings.densidad = Some(SceneDensity::Ritmo { segundos });
         }
         if let Some(style) = args["style_preset"].as_str() {
             settings.estilo.preset = style.into();

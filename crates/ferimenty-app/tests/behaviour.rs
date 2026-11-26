@@ -151,7 +151,7 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
             llm,
             ..Opts::default()
         });
-        let id = new_project(&h.app, 8).await;
+        let id = new_legacy_project(&h.app, 8).await;
         advance_to(&h.app, &id, PipelineState::AudioListo).await;
         let voiced = h.app.get(&id).await.unwrap();
         assert_eq!(voiced.beats.len(), count.min(8));
@@ -162,7 +162,11 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
                 .filter(|call| call.role == LlmRole::Segmenter)
                 .collect();
             assert_eq!(segments.len(), 2);
-            assert!(segments[1].user.contains("9 beats; se piden de 6 a 8"));
+            assert!(
+                segments[1]
+                    .user
+                    .contains("te sobra 1 beat: devolviste 9 y se piden entre 6 y 8")
+            );
         }
         assert_eq!(voiced.beats[0].visual_cut_sec().is_some(), count == 7);
         let audio = voiced.beats[0].audio.clone().unwrap();

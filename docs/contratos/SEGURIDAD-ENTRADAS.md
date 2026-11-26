@@ -36,7 +36,7 @@ Constantes en `InputLimits::DEFAULT`; unidad: caracteres tras NFC. Se pueden **b
 | nombre de voz | una línea | 80; muestra de voz: ruta relativa sin `..`, `:`, `\`, `%` |
 | tonos y restricciones de catálogo | cantidad | 16 |
 | spec de escena (JSON) | bytes | 65 536 |
-| duración objetivo, nodos, umbral, iteraciones | rango | ya validados (30..=600, 8..=60, ...) |
+| duración objetivo, nodos, umbral, iteraciones | rango | ya validados (30..=600, `nodos_objetivo` 3..=60 desde v15, `densidad.segundos` 1,5..=30, ...) |
 
 Reglas de texto: se rechazan `\0` y los demás caracteres de control (`Cc`), salvo `\n` y `\t` en bloques; `\r\n` pasa a `\n`; se eliminan marcas bidireccionales (`U+202A-202E`, `U+2066-2069`, `U+200E/F`, `U+061C`), espacios de ancho cero, `U+FEFF` y caracteres «tag» (`U+E0000..`); NFC; las líneas colapsan espacios. El texto con marcado (`<script>`, `'; DROP`, `$(...)`) **no** se altera: se guarda tal cual y cada destino lo emite inerte (escape, parámetros, argv, `textContent`).
 

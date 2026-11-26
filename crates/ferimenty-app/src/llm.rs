@@ -4,9 +4,10 @@
 
 use crate::core::{Ctx, Inner};
 use crate::segmenter::SegmentProposal;
+use ferimenty_domain::logic::density::{SegmentTarget, script_words_of, trim_splits};
 use ferimenty_domain::logic::llm_text::{clean_script_text, extract_json, strip_sound_annotations};
 use ferimenty_domain::logic::timeline::{count_words, estimate_duration_seg};
-use ferimenty_domain::logic::validate::validate_segmentation;
+use ferimenty_domain::logic::validate::validate_segmentation_target;
 use ferimenty_domain::{
     Beat, BeatId, BeatType, CancelToken, CastAnchor, Character, Emotion, FerimentyError,
     MIN_SHOT_SECONDS, Phase, Project, Stage, VisualSplit,
@@ -22,7 +23,7 @@ pub(crate) fn system_prompt(name: &str) -> String {
         .to_string()
 }
 
-pub(crate) fn segmenter_user(p: &Project, script: &str) -> String {
+pub(crate) fn segmenter_user(p: &Project, script: &str, target: &SegmentTarget) -> String {
     let chars: Vec<&String> = AssetCatalog::embedded().cast.keys().collect();
     let approved_cast = p
         .guion
@@ -40,15 +41,28 @@ pub(crate) fn segmenter_user(p: &Project, script: &str) -> String {
             )
         })
         .unwrap_or_default();
+    let words = script_words_of(script);
+    let density = if target.range {
+        format!(
+            "modo_densidad: rango\nnodos_minimo: {}\nnodos_maximo: {}\nnodos_objetivo: {}\n",
+            target.min, target.max, target.ideal
+        )
+    } else {
+        format!(
+            "modo_densidad: exacto\nnodos_objetivo: {} (EXACTAMENTE {} nodos; ni más ni menos)\npalabras_por_nodo: {}\n",
+            target.ideal,
+            target.ideal,
+            (words as f32 / target.ideal.max(1) as f32).round() as u32
+        )
+    };
     format!(
-        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\nnodos_objetivo: {}\n{approved_cast}\nGUION:\n{script}",
+        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\n{density}{approved_cast}\nGUION:\n{script}",
         chars
             .iter()
             .map(|s| s.as_str())
             .collect::<Vec<_>>()
             .join(", "),
-        p.duracion_objetivo_seg.round() as u32,
-        p.ajustes.nodos_objetivo
+        p.duracion_objetivo_seg.round() as u32
     )
 }
 
@@ -110,7 +124,7 @@ fn parse_visual_split(raw: Option<&serde_json::Value>, narration: &str) -> Optio
 
 pub(crate) fn parse_segmentation(
     content: &str,
-    nodos_objetivo: u32,
+    target: &SegmentTarget,
     script: &str,
     approved_cast: &[CastAnchor],
 ) -> Result<SegmentProposal, String> {
@@ -180,21 +194,14 @@ pub(crate) fn parse_segmentation(
             voz: None,
         });
     }
-    let mut spare = (nodos_objetivo as usize).saturating_sub(beats.len());
-    for beat in &mut beats {
-        if beat.visual_split.is_some() {
-            if spare == 0 {
-                beat.visual_split = None;
-            } else {
-                spare -= 1;
-            }
-        }
-    }
-    let report = validate_segmentation(&beats, nodos_objetivo, script, &names);
-    if !report.ok {
+    trim_splits(&mut beats, target.max);
+    // La cantidad la resuelve la etapa (reintento con feedback y ajuste determinista).
+    let report = validate_segmentation_target(&beats, target, script, &names);
+    if report.errors.iter().any(|e| e.code != "beat_count") {
         let msg: Vec<String> = report
             .errors
             .iter()
+            .filter(|e| e.code != "beat_count")
             .map(|e| {
                 format!(
                     "[{}] {} {}{}",

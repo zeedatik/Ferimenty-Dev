@@ -294,7 +294,16 @@ fn build() -> Catalog {
             ("subtitles", choice(&["karaoke", "none"])),
             ("style_preset", text(100)),
             ("language", text(35)),
-            ("target_beats", integer(8, 60)),
+            ("target_beats", integer(3, 60)),
+            (
+                "rhythm_seconds",
+                json!({"type":"number","minimum":1.5,"maximum":30,
+                "description":"Una imagen cada tantos segundos (ritmo): N = round(target_seconds / rhythm_seconds), de 3 a 60. No se combina con target_beats ni auto_scenes."}),
+            ),
+            (
+                "auto_scenes",
+                json!({"type":"boolean","description":"El segmentador decide cuántas escenas hay entre un mínimo y un máximo según la riqueza visual. No se combina con target_beats ni rhythm_seconds."}),
+            ),
             (
                 "effort",
                 json!({"type":"string","enum":["low","medium","high"],"default":"low",
@@ -704,6 +713,23 @@ mod tests {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());
+    }
+
+    #[test]
+    fn scene_density_arguments_of_create_project_have_closed_ranges() {
+        let base = json!({"title":"t","target_seconds":60,"aspect":"9:16"});
+        let with = |extra: Value| {
+            let mut args = base.clone();
+            args.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            check("create_project", &args).unwrap().is_ok()
+        };
+        assert!(with(json!({"target_beats": 3})) && with(json!({"target_beats": 60})));
+        assert!(!with(json!({"target_beats": 2})) && !with(json!({"target_beats": 61})));
+        assert!(with(json!({"rhythm_seconds": 1.5})) && with(json!({"rhythm_seconds": 30})));
+        assert!(!with(json!({"rhythm_seconds": 1.4})) && !with(json!({"rhythm_seconds": 31})));
+        assert!(with(json!({"auto_scenes": true})) && !with(json!({"auto_scenes": "si"})));
     }
 
     #[test]

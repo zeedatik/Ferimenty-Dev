@@ -128,9 +128,15 @@ enum Command {
         /// Duración objetivo en segundos.
         #[arg(long, default_value_t = 60)]
         seconds: u32,
-        /// Nodos (escenas) objetivo; por defecto ~1 por cada 3 s.
-        #[arg(long)]
+        /// Cantidad EXACTA de imágenes (3 a 60); por defecto ~1 por cada 3 s.
+        #[arg(long, conflicts_with_all = ["rhythm", "auto_scenes"])]
         nodes: Option<u32>,
+        /// Una imagen cada tantos segundos (1,5 a 30); N = duración / segundos.
+        #[arg(long, conflicts_with = "auto_scenes")]
+        rhythm: Option<f32>,
+        /// El segmentador decide la cantidad entre un mínimo y un máximo según la historia.
+        #[arg(long)]
+        auto_scenes: bool,
         /// Esfuerzo del guion: `low` (rápido, predeterminado), `medium` (razona antes de escribir) o
         /// `high` (más razonamiento y revisiones). Solo cambia el guion; las imágenes se generan igual.
         #[arg(long, value_enum)]
@@ -208,6 +214,8 @@ async fn main() -> std::process::ExitCode {
             prompt,
             seconds,
             nodes,
+            rhythm,
+            auto_scenes,
             effort,
             script_mode,
             scene_authoring,
@@ -230,6 +238,8 @@ async fn main() -> std::process::ExitCode {
                 seconds: seconds as f32,
                 force_approve,
                 nodes,
+                rhythm,
+                auto_scenes,
                 script_mode: script_mode.map(Into::into),
                 effort: effort.map(Into::into),
                 scene_authoring: scene_authoring.map(Into::into),

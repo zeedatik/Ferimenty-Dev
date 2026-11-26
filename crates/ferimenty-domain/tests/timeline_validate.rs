@@ -1,9 +1,10 @@
 #![allow(clippy::field_reassign_with_default, clippy::single_range_in_vec_init)]
 mod common;
 use common::*;
+use ferimenty_domain::logic::density::{SegmentTarget, segment_target};
 use ferimenty_domain::logic::timeline::*;
 use ferimenty_domain::logic::validate::*;
-use ferimenty_domain::{FerimentyError, PipelineState, ProjectSettings};
+use ferimenty_domain::{FerimentyError, PipelineState, ProjectSettings, SceneDensity};
 
 fn dur(id: &str, secs: f32) -> ferimenty_domain::Beat {
     with_audio(beat(id, "x"), secs, "h")
@@ -138,7 +139,7 @@ fn settings_ranges() {
         assert_eq!(validate_settings(&s, dur_obj).ok, ok, "{dur_obj}");
     }
     let mut bad = ProjectSettings::default();
-    bad.nodos_objetivo = 7;
+    bad.nodos_objetivo = 2;
     bad.umbral_aprobacion_guion = 10.5;
     bad.max_iteraciones_guion = 0;
     bad.partes_video = 0;
@@ -156,10 +157,16 @@ fn settings_ranges() {
     assert!(codes.contains(&("unknown_tone", "/ajustes/tonos_guion")));
     assert!(r.warnings.iter().any(|w| w.code == "unknown_style_preset"));
     assert!(!r.ok);
-    for v in [8, 60] {
+    for (v, ok) in [(2, false), (3, true), (8, true), (60, true), (61, false)] {
         let mut s = ProjectSettings::default();
         s.nodos_objetivo = v;
-        assert!(validate_settings(&s, 60.0).ok);
+        assert_eq!(validate_settings(&s, 60.0).ok, ok, "{v}");
+    }
+    // Ritmo personalizado: de 1,5 a 30 s por imagen.
+    for (seg, ok) in [(1.4, false), (1.5, true), (30.0, true), (31.0, false)] {
+        let mut s = ProjectSettings::default();
+        s.densidad = Some(SceneDensity::Ritmo { segundos: seg });
+        assert_eq!(validate_settings(&s, 60.0).ok, ok, "{seg}");
     }
 }
 
@@ -190,6 +197,38 @@ fn segmentation_count_tolerance() {
         // la cobertura puede fallar por redondeo: aislamos el código de cantidad
         let count_err = r.errors.iter().any(|e| e.code == "beat_count");
         assert_eq!(!count_err, ok, "n={n}");
+    }
+}
+
+/// Cantidad exigida por modo (contrato v15): exacta en cantidad y ritmo, rango en automático.
+#[test]
+fn segmentation_count_by_density_mode() {
+    let script = narr(300, 0);
+    let count_err = |n: usize, t: &SegmentTarget| {
+        validate_segmentation_target(&beats_of(n, 300 / n), t, &script, &[])
+            .errors
+            .iter()
+            .any(|e| e.code == "beat_count")
+    };
+    for (n, bad) in [(3, true), (4, false), (5, true)] {
+        assert_eq!(
+            count_err(n, &SegmentTarget::exact(4)),
+            bad,
+            "exacta 4, n={n}"
+        );
+    }
+    for (n, bad) in [(59, true), (60, false)] {
+        assert_eq!(
+            count_err(n, &SegmentTarget::exact(60)),
+            bad,
+            "exacta 60, n={n}"
+        );
+    }
+    let mut s = ProjectSettings::default();
+    s.densidad = Some(SceneDensity::Automatico);
+    let t = segment_target(&s, 60.0); // 8..=24
+    for (n, bad) in [(7, true), (8, false), (24, false), (25, true)] {
+        assert_eq!(count_err(n, &t), bad, "automático, n={n}");
     }
 }
 

@@ -123,7 +123,7 @@ Rutas relativas a `_referencia/storyforge/`. "Mejora" = cambio ya decidido en 01
 | `puertos/*.py` (9 puertos) | `ports` (3.4) | `Protocol` -> traits `async`; ciclo de vida (`descargar_modelo`, `liberar_vram`) pasa a ser método explícito `unload()` |
 | `orquestador.py::generar_guion` | `app::pipeline::script` + `app::roles::{ScriptWriterRole,CriticRole}` | Mantiene: score determinista `score >= umbral` (se descarta el `aprobado` del LLM), mejor versión por score al agotar, evalúa lo ya escrito al cancelar, siempre termina en `GUION_GENERADO`. Mejora: reintento con el error como feedback (máx. 3) |
 | `orquestador.py::aprobar_guion` | `app::pipeline::approve_script` | Checkpoint humano: solo lo dispara la entrada (HTTP/MCP/CLI), nunca el ejecutor de etapas |
-| `orquestador.py::segmentar` | `app::pipeline::segment` + `SegmenterRole` | LLM propone beats + personajes; código valida (hasta `nodos_objetivo` beats con tolerancia de dos por debajo, cobertura del texto (v6)) y usa `RuleSegmenter` (por oraciones) como respaldo |
+| `orquestador.py::segmentar` | `app::pipeline::segment` + `SegmenterRole` | LLM propone beats + personajes; código valida (cantidad EXACTA según el modo de densidad de v15: `cantidad` y `ritmo` con tolerancia 0, `automatico` dentro de un rango; proyectos v4 a v14 conservan «hasta `nodos_objetivo` con dos de tolerancia»; cobertura del texto (v6)). Cantidad incorrecta: un reintento con retroalimentación puntual y después ajuste determinista (aviso `segment_count_adjusted`, ver [CAMBIO-15](contratos/CAMBIO-15.md)) y usa `RuleSegmenter` (por oraciones) como respaldo |
 | `orquestador.py::generar_audio` (+ `_generar_silencio_wav`) | `app::pipeline::voice` + `SpeechSynthesizer` + `SubtitleAligner` + `VideoAssembler::silence` | Por beat; silencio de 1.5 s si no hay texto; aviso si `|real-objetivo|/objetivo > 15 %` como evento `warning`; cancelación **entre beats** guardando lo hecho |
 | `orquestador.py::generar_imagenes` | `app::pipeline::scenes` + `SceneAuthorRole` + `scene::*` + `SceneCapturer` | **Reescrito**: spec -> valida -> sanea -> compila -> captura -> métricas; bucle de autocorrección (doc 02 §6.5); respaldo por plantilla semilla |
 | `orquestador.py::ensamblar` / `_agrupar_nodos_en_partes` | `app::pipeline::assemble` + `render-plan::parts` + `adapter-ffmpeg` | Versionado `video_vN.mp4` autoincremental; partes por duración acumulada |
@@ -188,7 +188,8 @@ pub struct Project {
 }
 pub struct ProjectSettings {
     pub estilo: StyleConfig,                  // preset + acento + aspecto
-    pub nodos_objetivo: u32,                  // def. 20 (8..=60)
+    pub nodos_objetivo: u32,                  // def. 20 (3..=60); exacto con densidad `cantidad` (v15)
+    pub densidad: Option<SceneDensity>,       // v15: cantidad | ritmo{segundos} | automatico; None = proyecto v4-v14 (máximo con tolerancia 2)
     pub umbral_aprobacion_guion: f32,         // def. 8.0 (0..=10)
     pub max_iteraciones_guion: u32,           // def. 5 (1..=15)
     pub tonos_guion: Vec<String>,             // slugs del catálogo

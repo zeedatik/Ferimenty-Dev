@@ -59,8 +59,14 @@ impl Project {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct ProjectSettings {
     pub estilo: StyleConfig,
-    /// Tope de PNG para trabajos nuevos. Predeterminado: 20 (8..=60).
+    /// Cantidad de PNG. Con `densidad` en `cantidad` es EXACTA; en `ritmo` y `automatico` es el valor
+    /// resuelto o el tope (contrato v15). Sin `densidad` (proyectos v4 a v14) es el máximo heredado.
+    /// Predeterminado: 20 (3..=60).
     pub nodos_objetivo: u32,
+    /// Modo de densidad de escenas (contrato v15). Falta en proyectos v4 a v14: conservan su
+    /// `nodos_objetivo` como máximo con la tolerancia de dos beats de antes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub densidad: Option<SceneDensity>,
     /// def. 8.0 (0..=10)
     pub umbral_aprobacion_guion: f32,
     /// def. 5 (1..=15)
@@ -94,6 +100,18 @@ pub struct ProjectSettings {
     pub modo_imagen: ImageMode,
 }
 
+/// Cómo se decide cuántas imágenes tiene el video (contrato v15).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(tag = "modo", rename_all = "snake_case")]
+pub enum SceneDensity {
+    /// Exactamente `nodos_objetivo` escenas.
+    Cantidad,
+    /// Una imagen cada `segundos` s: N = round(duración / segundos), con mínimo y tope.
+    Ritmo { segundos: f32 },
+    /// El segmentador elige dentro de un rango según la riqueza visual de la historia.
+    Automatico,
+}
+
 const fn legacy_scene_authoring() -> SceneAuthoring {
     SceneAuthoring::Single
 }
@@ -107,6 +125,7 @@ impl Default for ProjectSettings {
         Self {
             estilo: StyleConfig::default(),
             nodos_objetivo: 20,
+            densidad: None,
             umbral_aprobacion_guion: 8.0,
             max_iteraciones_guion: 5,
             modo_guion: ScriptMode::Fast,
