@@ -343,6 +343,11 @@ pub fn adjust_to_target(beats: &mut Vec<Beat>, t: &SegmentTarget) -> Adjustment 
     }
 }
 
+/// Palabras narradas del guion (sin anotaciones de sonido).
+pub fn script_words_of(script: &str) -> usize {
+    count_words(&super::llm_text::strip_sound_annotations(script))
+}
+
 /// Elimina los segundos planos que excedan el tope de imágenes (`cap` menos los beats).
 pub fn trim_splits(beats: &mut [Beat], cap: u32) {
     let mut spare = (cap as usize).saturating_sub(beats.len());

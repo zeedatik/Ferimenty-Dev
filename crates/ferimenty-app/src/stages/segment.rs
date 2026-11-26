@@ -1,4 +1,4 @@
-//! Etapa `segment`: el LLM propone beats + personajes, el código valida (de `nodos_objetivo - 2` al tope,
+//! Etapa `segment`: el LLM propone beats + personajes, el código valida (cantidad según el modo de densidad,
 //! cobertura) y `RuleSegmenter` es el respaldo (docs/14 §2).
 
 use crate::core::{Ctx, Outcome};
@@ -6,6 +6,9 @@ use crate::llm::{Generation, parse_segmentation, segmenter_user, system_prompt};
 use crate::segmenter::RuleSegmenter;
 use crate::stages::{issue, validation};
 use crate::tags;
+use ferimenty_domain::logic::density::{
+    adjust_to_target, count_feedback, segment_target, trim_splits,
+};
 use ferimenty_domain::logic::timeline::allocate_beat_id;
 use ferimenty_domain::{FerimentyError, PipelineState, Project, Stage};
 use ferimenty_ports::LlmRole;
@@ -26,31 +29,61 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
                 Some("aprueba una versión del guion antes de segmentar"),
             )])
         })?;
-    let nodos = p.ajustes.nodos_objetivo;
+    let target = segment_target(&p.ajustes, p.duracion_objetivo_seg);
+    let nodos = target.max;
     ctx.progress(Stage::Segment, 1, 1, "Generando nodos de acción...", None)
         .await;
 
     let guard = inner.gate(tags::LLM).await?;
     let sys = system_prompt("segmentador");
-    let user = segmenter_user(p, &script);
+    let user = segmenter_user(p, &script, &target);
     let approved_cast = p
         .guion
         .approved_version()
         .and_then(|version| version.story_memory.as_ref())
         .map_or(&[][..], |memory| memory.cast.as_slice());
-    let r = ctx
-        .ask(
-            &ctx.cancel,
-            Generation::fast(LlmRole::Segmenter, 6144, 0.3),
-            &sys,
-            &user,
-            |c| parse_segmentation(c, nodos, &script, approved_cast),
-        )
+    let generation = Generation::fast(LlmRole::Segmenter, 6144, 0.3);
+    let mut r = ctx
+        .ask(&ctx.cancel, generation, &sys, &user, |c| {
+            parse_segmentation(c, &target, &script, approved_cast)
+        })
         .await;
+    // Cantidad equivocada: UN reintento con retroalimentación puntual (contrato v15).
+    let mut llm_beats = None;
+    if let Ok(first) = &r {
+        let count = first.beats.len() as u32;
+        llm_beats = Some(count);
+        if !target.contains(count) {
+            let retry = format!(
+                "{user}\n\nTU RESPUESTA ANTERIOR NO CUMPLIÓ LA CANTIDAD: {}\nResponde de nuevo con el JSON completo.",
+                count_feedback(count, &target)
+            );
+            let second = ctx
+                .ask(&ctx.cancel, generation, &sys, &retry, |c| {
+                    parse_segmentation(c, &target, &script, approved_cast)
+                })
+                .await;
+            match second {
+                Ok(next) => {
+                    let (a, b) = (first.beats.len(), next.beats.len());
+                    let dist = |n: usize| {
+                        (target.min as usize)
+                            .saturating_sub(n)
+                            .max(n.saturating_sub(target.max as usize))
+                    };
+                    if dist(b) <= dist(a) {
+                        r = Ok(next);
+                    }
+                }
+                Err(FerimentyError::Cancelled) => r = Err(FerimentyError::Cancelled),
+                Err(_) => {}
+            }
+        }
+    }
     inner.unload_llm().await?;
     drop(guard);
 
-    let (proposal, used_rules) = match r {
+    let (mut proposal, used_rules) = match r {
         Ok(x) => (x, false),
         Err(FerimentyError::Cancelled) => return Ok(Outcome::canceled()),
         Err(FerimentyError::LlmOutput(msg)) => {
@@ -60,10 +93,44 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
                 format!("el LLM no produjo una segmentación válida ({msg}); se usa RuleSegmenter"),
             )
             .await;
-            (RuleSegmenter::segment(&script, nodos as usize), true)
+            (RuleSegmenter::segment(&script, target.ideal as usize), true)
         }
         Err(e) => return Err(e),
     };
+    let mut adjusted = None;
+    if !target.contains(proposal.beats.len() as u32) {
+        let adj = adjust_to_target(&mut proposal.beats, &target);
+        trim_splits(&mut proposal.beats, target.max);
+        ctx.warn(
+            Stage::Segment,
+            "segment_count_adjusted",
+            format!(
+                "el segmentador devolvió {} beats y se piden {}; se ajustó a {} ({} divisiones, {} uniones)",
+                llm_beats.map_or(adj.before, |n| n as usize),
+                if target.min == target.max {
+                    target.max.to_string()
+                } else {
+                    format!("{} a {}", target.min, target.max)
+                },
+                adj.after,
+                adj.splits,
+                adj.merges
+            ),
+        )
+        .await;
+        if !target.contains(adj.after as u32) {
+            ctx.warn(
+                Stage::Segment,
+                "segment_count_unreachable",
+                format!(
+                    "el guion no tiene palabras para {} beats; quedan {}",
+                    target.ideal, adj.after
+                ),
+            )
+            .await;
+        }
+        adjusted = Some(adj);
+    }
 
     p.personajes = proposal.personajes;
     p.beats.clear();
@@ -73,7 +140,13 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     }
     ctx.change_state(p, PipelineState::Segmentado).await?;
     inner.save(p).await?;
-    Ok(Outcome::done(
-        json!({ "beats": p.beats.len(), "planned_images": p.planned_image_count(), "image_cap": nodos, "rule_segmenter": used_rules }),
-    ))
+    Ok(Outcome::done(json!({
+        "beats": p.beats.len(),
+        "planned_images": p.planned_image_count(),
+        "image_cap": nodos,
+        "target": { "min": target.min, "max": target.max },
+        "llm_beats": llm_beats,
+        "adjusted": adjusted.is_some(),
+        "rule_segmenter": used_rules,
+    })))
 }

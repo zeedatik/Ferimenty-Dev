@@ -294,7 +294,16 @@ fn build() -> Catalog {
             ("subtitles", choice(&["karaoke", "none"])),
             ("style_preset", text(100)),
             ("language", text(35)),
-            ("target_beats", integer(8, 60)),
+            ("target_beats", integer(3, 60)),
+            (
+                "rhythm_seconds",
+                json!({"type":"number","minimum":1.5,"maximum":30,
+                "description":"Una imagen cada tantos segundos (ritmo): N = round(target_seconds / rhythm_seconds), de 3 a 60. No se combina con target_beats ni auto_scenes."}),
+            ),
+            (
+                "auto_scenes",
+                json!({"type":"boolean","description":"El segmentador decide cuántas escenas hay entre un mínimo y un máximo según la riqueza visual. No se combina con target_beats ni rhythm_seconds."}),
+            ),
             (
                 "effort",
                 json!({"type":"string","enum":["low","medium","high"],"default":"low",

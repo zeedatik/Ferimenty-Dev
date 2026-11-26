@@ -4,7 +4,7 @@
 use crate::compose::Built;
 use ferimenty_domain::{
     EventKind, FerimentyError, PipelineState, ProjectId, RenderEngine, SceneAuthoring,
-    ScriptEffort, ScriptMode, VoiceRef,
+    SceneDensity, ScriptEffort, ScriptMode, VoiceRef,
 };
 use ferimenty_ports::{ArtifactStore, CreateProject, EventQuery, PipelineService, ProjectService};
 use std::path::PathBuf;
@@ -22,8 +22,12 @@ pub struct RunOptions {
     pub scene_authoring: Option<SceneAuthoring>,
     /// `None` = el predeterminado de los proyectos nuevos (`static_png`).
     pub render_engine: Option<RenderEngine>,
-    /// Máximo de imágenes; `None` = según la duración (~1 por cada 3 s, mínimo 8).
+    /// Cantidad EXACTA de imágenes; `None` = según la duración (~1 por cada 3 s, de 3 a 60).
     pub nodes: Option<u32>,
+    /// Una imagen cada tantos segundos (contrato v15); excluye `nodes`.
+    pub rhythm: Option<f32>,
+    /// El segmentador decide entre un mínimo y un máximo (contrato v15).
+    pub auto_scenes: bool,
 }
 
 pub struct RunReport {
@@ -65,7 +69,14 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
     }
     req.ajustes.nodos_objetivo = opts
         .nodes
-        .unwrap_or(((opts.seconds / 3.0).round() as u32).clamp(8, 60));
+        .unwrap_or(((opts.seconds / 3.0).round() as u32).clamp(3, 60));
+    req.ajustes.densidad = Some(if opts.auto_scenes {
+        SceneDensity::Automatico
+    } else if let Some(segundos) = opts.rhythm {
+        SceneDensity::Ritmo { segundos }
+    } else {
+        SceneDensity::Cantidad
+    });
     if let Some(v) = &b.config.tts.voice {
         req.ajustes.voz = VoiceRef::Builtin(v.clone());
     }

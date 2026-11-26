@@ -331,7 +331,7 @@ async function ollamaPipeline(tools) {
   const seconds = Number(options.seconds);
   const nodes = Number(options.nodes);
   assert(Number.isInteger(seconds) && seconds >= 30 && seconds <= 600, 'Duración fuera de 30–600 s');
-  assert(Number.isInteger(nodes) && nodes >= 8 && nodes <= 60, 'Nodos fuera de 8–60');
+  assert(Number.isInteger(nodes) && nodes >= 3 && nodes <= 60, 'Nodos fuera de 3–60');
 
   async function ollamaJson(path, payload) {
     const response = await fetch(new URL(path, ollama), {

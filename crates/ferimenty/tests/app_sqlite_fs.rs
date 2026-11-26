@@ -40,6 +40,8 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
             scene_authoring: None,
             render_engine: None,
             nodes: None,
+            rhythm: None,
+            auto_scenes: false,
         },
     )
     .await

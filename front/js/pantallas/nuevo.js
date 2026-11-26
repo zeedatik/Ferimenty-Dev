@@ -3,6 +3,7 @@ import * as api from "../nucleo/api.js";
 import { $, h, reemplazar, aviso, boton, anunciar } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
 import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
+import { resumenDensidad, densidadApi } from "../nucleo/densidad.js";
 import { iniciarPanelVoz, detenerAudioPanel } from "./voz-panel.js";
 
 const dlg = $("#dlg-nuevo");
@@ -103,7 +104,9 @@ function validar() {
   if (!idea) errs.push({ campo: "#f-prompt", mensaje: "Cuenta de qué trata el video." });
   const dur = num("#f-min") * 60 + num("#f-seg");
   if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: "La duración debe estar entre 30 s y 10 min." });
-  const n = num("#f-nodos"); if (!(n >= 8 && n <= 60)) errs.push({ campo: "#f-nodos", mensaje: "El máximo de imágenes debe estar entre 8 y 60." });
+  const modo = modoDensidad();
+  const n = num("#f-nodos"); if (modo === "cantidad" && !(Number.isInteger(n) && n >= 3 && n <= 60)) errs.push({ campo: "#f-nodos", mensaje: "Las imágenes exactas van de 3 a 60." });
+  const r = segundosRitmo(); if (modo === "ritmo" && !(r >= 1.5 && r <= 30)) errs.push({ campo: "#f-ritmo-otro", mensaje: "El ritmo va de 1,5 a 30 segundos por imagen." });
   const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: "El umbral va de 5 a 10." });
   const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: "Las reescrituras van de 1 a 15." });
   const pt = num("#f-partes"); if (!(pt >= 1 && pt <= 10)) errs.push({ campo: "#f-partes", mensaje: "Las partes van de 1 a 10." });
@@ -133,6 +136,21 @@ function aplicarMotor() {
   $("#f-motor-ayuda").textContent = AYUDA_MOTOR[$("#f-motor").value] ?? "";
 }
 
+const modoDensidad = () => form.querySelector("input[name=densidad]:checked").value;
+const segundosRitmo = () => ($("#f-ritmo").value === "otro" ? num("#f-ritmo-otro") : num("#f-ritmo"));
+const duracionForm = () => num("#f-min") * 60 + num("#f-seg");
+
+/** Muestra el campo del modo elegido y el resultado esperado («≈ 12 imágenes, 1 cada 5 s») con sus avisos. */
+function aplicarDensidad() {
+  const modo = modoDensidad();
+  $("#f-dens-cantidad").hidden = modo !== "cantidad";
+  $("#f-dens-ritmo").hidden = modo !== "ritmo";
+  $("#f-dens-auto").hidden = modo !== "automatico";
+  $("#f-ritmo-otro").hidden = $("#f-ritmo").value !== "otro";
+  const r = resumenDensidad({ modo, nodos: num("#f-nodos"), segundos: segundosRitmo() }, duracionForm());
+  reemplazar($("#f-dens-resultado"), r.texto, ...r.avisos.map((a) => h("span", { class: "field__warn", role: "status" }, " Aviso: " + a)));
+}
+
 function cuerpo() {
   return {
     nombre: $("#f-nombre").value.trim(),
@@ -145,7 +163,7 @@ function cuerpo() {
         acento: null,
         ...(formatoExacto() ? { resolucion: { ancho: num("#f-ancho"), alto: num("#f-alto") } } : {}),
       },
-      nodos_objetivo: num("#f-nodos"),
+      ...densidadApi({ modo: modoDensidad(), nodos: num("#f-nodos"), segundos: segundosRitmo() }, duracionForm()),
       umbral_aprobacion_guion: num("#f-umbral"),
       max_iteraciones_guion: num("#f-iter"),
       esfuerzo: $("#f-esfuerzo").value,
@@ -170,6 +188,9 @@ export function iniciarNuevo() {
   $("#f-aspecto").addEventListener("change", predeterminarResolucion);
   $("#f-esfuerzo").addEventListener("change", aplicarEsfuerzo);
   aplicarEsfuerzo();
+  form.querySelectorAll("input[name=densidad]").forEach((i) => i.addEventListener("change", aplicarDensidad));
+  ["#f-nodos", "#f-ritmo", "#f-ritmo-otro", "#f-min", "#f-seg"].forEach((sel) => $(sel).addEventListener("input", aplicarDensidad));
+  aplicarDensidad();
   $("#f-motor").addEventListener("change", aplicarMotor);
   aplicarMotor();
   form.querySelectorAll('input[name=modo-formato]').forEach((input) => input.addEventListener("change", () => {
