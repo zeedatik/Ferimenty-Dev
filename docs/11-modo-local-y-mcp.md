@@ -82,6 +82,8 @@ Idea clave: en web, `app` orquesta *"pedir al LLM, validar, reintentar"*. En loc
 
 ### 2.4 Diagrama de arquitectura
 
+> **Desactualizado en nombres (2026-11-25).** El diagrama de abajo es el diseño original (`ferimenty-local`, `app-local`, `adapter-storage`, `ai-domain`). El diagrama de los puertos y adaptadores que existen hoy está en el [README de docs](README.md#arquitectura-hexagonal-puertos-y-adaptadores). La sintaxis Mermaid de este documento se comprobó con `@mermaid-js/mermaid-cli` el 2026-11-25.
+
 ```mermaid
 flowchart LR
     subgraph EXT["Fuera de Ferimenty"]
@@ -435,6 +437,8 @@ Mantenimiento: el contenido del playbook sale de `ferimenty-playbook` (una sola 
 Para el LLM del dueño ("sistema propio de memoria", pendiente del README): se puede ofrecer un recurso `ferimenty://memory/lessons` donde se acumulan lecciones del proyecto (qué errores se repiten); queda como idea, sin diseñarlo hasta recibir ese sistema.
 
 ## 9. Diagrama de secuencia: generación guiada por un LLM externo
+
+> **Desactualizado en parte (2026-11-25).** El flujo usa `propose_beats_skeleton`, que no se implementó (la segmentación la hace `run_stage` con `stage: "segment"`); en el código el cliente usa `write_script`, `approve_script`, `define_beats`, `submit_scene_spec` y `assemble_video`, más las herramientas que añadieron los contratos v9 y v14 (ver el aviso de 5.1). Los 7 prompts reales son `make_story_video`, `small_model_mode`, `write_script_for`, `plan_beats_for`, `design_scene`, `fix_scene` y `review_video`; `capable_model_mode` no existe.
 
 ```mermaid
 sequenceDiagram
