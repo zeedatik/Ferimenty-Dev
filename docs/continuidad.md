@@ -2,6 +2,63 @@
 
 Este documento resume qué quedó implementado, cómo verificarlo y qué depende de la próxima entrega. Actualízalo junto con los Markdown afectados cuando cambie el comportamiento o expire una decisión.
 
+## Estado actual (2026-11-25)
+
+Este bloque se reescribe en cada conciliación; todo lo demás de este documento es histórico y conserva lo que se sabía en su fecha (incluidas frases como «sin integrar en `main`» o «24 herramientas», hoy superadas). Verificado sobre `main` en `668c1c2`: contrato Rust **v14** (`ferimenty version` imprime `ferimenty 0.1.0 (contract v14)`). La entrada [Conciliación de la documentación](#conciliación-de-la-documentación-2026-11-25) lista qué se corrigió y qué no pudo comprobarse.
+
+### Implementado e integrado en `main`
+
+| Contrato o pieza | Integración | Qué hay |
+| --- | --- | --- |
+| Núcleo N0–N10, v3 a v7 | historial de abajo | Pipeline Rust hexagonal con SQLite y archivos, HTTP con SSE, front, MCP, formatos de video, dos planos por beat y escenas en dos etapas |
+| v8 esfuerzo del guion | `c185b10` | `low`, `medium` y `high`, validadores, memoria enriquecida |
+| v9 editor por escena | `1fc85e3`, `632e0e6` | Narración, voz, prompt de la imagen, rehacer y volver a una versión por escena |
+| v10 fidelidad | `79d897d` | `visual_action`, 7 atuendos, 7 poses de acción, 6 fondos, 10 props, cámara por plano |
+| v11 render animado | `90821bf` | `render_engine = static_png \| animated_html` (puerto `MotionCapturer`) |
+| v12 composición | `c987e6c` | Planos, héroe grande, plantillas `flow-steps`, `data-figures`, `compare-split`, `trio-group`, hasta 3 personajes |
+| ENT-1 a ENT-3 | `a19e71e` | Validación central de entradas, CSP por hash, Chromium sin lectura de archivos |
+| v13 biblioteca de símbolos | `f78042e` | 821 iconos Tabler (MIT), recuperación léxica, reintento por cobertura |
+| v14 voz Qwen3-TTS | `668c1c2` | Voz local con descarga bajo demanda (1,99 GB), «Lucía» y «Mateo», réplica con consentimiento solo desde la interfaz, turno pesado con `tts`; MCP con **32 herramientas** |
+| App macOS con ventana propia | `47fb53c` | `Ferimenty.app` con NSWindow y WKWebView, preview de voces |
+| Docker Linux | `be43de6` | Compose con Ollama CPU, voz eSpeak NG, Chromium y FFmpeg |
+| Cloud (X1, X3, X8) y Stripe en modo test | `895ec73`, `470c441` | Núcleo, router Axum, adaptadores Mongo y Stripe, servidor `ferimenty-cloud` solo de desarrollo; sitio `web/` y verificador IOP-1 |
+
+El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-anfitrion`, `fix/editor-modo-single`, `integrate/*`) figura como fusionada en `git branch --merged main`; solo `origin/slice/docker` no lo está, porque su contenido entró por cherry-pick (`integrate/docker`).
+
+### Probado y dónde
+
+| Qué | Entorno | Evidencia en este registro |
+| --- | --- | --- |
+| Pruebas Rust, clippy, fmt, arquitectura y `cargo deny` | macOS arm64 (M1, 8 GB), Rust 1.99.1 | Entradas de v9 a v14 y ENT (579 pruebas del workspace pasadas el 2026-11-24, antes de v13 y v14; cada contrato posterior registra su corrida) |
+| Escenas con Qwen3-4B instruct real, 10 y 12 narraciones | macOS arm64, `dev-mac`, Ollama nativo, una corrida por configuración | Entradas v10, v12 y v13; datos en `bench/fidelidad/resultados/` |
+| Motor animado y estático con Chromium y FFmpeg reales | macOS arm64, Brave | Entrada v11 (20 escenas, controles de `verify-render.py`) |
+| Voz Qwen3-TTS real y réplica | macOS arm64 (M1, 8 GB), Python 3.12.16, mlx 0.32.4 | Entrada v14 y [VOZ-QWEN-TTS](contratos/VOZ-QWEN-TTS.md#resultados-medidos): MP4 de 59,1 s con audio de 59,1 s |
+| Ventana nativa y smoke del bundle | macOS arm64 | Entrada de la ventana propia (`quit` por Apple Events y captura de pantalla) |
+| Docker: build, voz eSpeak y medios, web | macOS arm64, Docker Desktop | Entradas Docker (2026-11-23); Ollama CPU medido a medias |
+| Stripe modo test, Mongo local y E2E (15/15) | Linux x86_64 (CachyOS) y macOS arm64 con Docker | Entradas X2 y X3 (el E2E no se repitió en macOS por falta de credenciales) |
+| MCP: 32 herramientas, 7 prompts | macOS arm64, perfil `fake` | `cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools` y [guía MCP](../deploy/mcp/README.md#herramientas-32) |
+| Documentación: enlaces, anclas, índice y Mermaid | macOS arm64, Python 3.9.6, Node 26.13.1 | Entrada de conciliación |
+
+### No verificado
+
+- Ninguna persona escuchó la voz de Qwen3-TTS ni la réplica; solo hay métricas objetivas.
+- Flujo completo con Ollama real por la UI (navegador o ventana nativa): solo por CLI y con el script de escenas.
+- Autoría completa del guion y de las escenas por un cliente MCP real, y Claude Desktop real. El modo «LLM anfitrión» ([diseño](contratos/MCP-LLM-ANFITRION.md)) no existe en el código.
+- Windows y Linux nativos (app, captura, FFmpeg, voz, MCP); Docker con el contrato v14; un VPS real.
+- Botón rojo, Cmd+W y descarga por el panel de guardado de la ventana nativa (sin permiso de accesibilidad para automatizarlos).
+- E2E de Stripe en macOS, PayPal, dominio, DNS, correo y CAPTCHA reales.
+
+### Pendientes, en orden de prioridad
+
+1. **Fidelidad de escenas** ([ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md)): objetos integrados en la escena (hoy símbolos que tapan la cara del héroe), fondos (faltan 2 y el fondo de la memoria se impone), ortografía de títulos (la etapa 1 solo revisa vocabulario y tildes), N10 (`cta-end` sin composición), falsos positivos por alias («cuenta» da una calculadora), H02 y H04, título repetido con subtítulo.
+2. **Voz**: prueba auditiva A/B de [12](12-voces-incluidas.md) §6, modelo de 1,7B sin medir, Windows, Linux y Docker sin probar (`qwen_tts` en Rust con Candle o PyTorch con CUDA), España y Argentina sin diseñar, descarga completa de 2 GB sin cronometrar, aviso de contenido generado por IA en el video.
+3. **App**: Windows y Linux (`wry`, solo plan), botón rojo, Cmd+W y descarga a mano, preferencias del front (`localStorage`) que no persisten porque el puerto cambia en cada arranque.
+4. **Guion v8**: longitud de 114-123 palabras frente a 69-93 y protagonista sin nombre propio (corrida Docker con Ollama CPU), calibración del crítico y evaluación humana ciega.
+5. **Rendimiento**: perfil por etapas con Ollama nativo; «rehacer escena completa» recarga el modelo dos veces.
+6. **Modo LLM anfitrión por MCP**: diseñado, sin implementar ([plan de 9 rebanadas](contratos/MCP-LLM-ANFITRION.md#11-plan-por-rebanadas)).
+7. **Cloud y pagos**: E2E de Stripe con credenciales, PayPal (adaptador y CT-PP), dominio `ferimenty.com`, correo y CAPTCHA reales, custodia de la raíz (P-8), textos legales con abogado (Q26), precios (Q1).
+8. **Seguridad**: prompt injection en el modo anfitrión (diferido con disparador); aislamiento en contenedor sin red del procesado de muestras de voz (VOZ-03) y revisión del abogado de la atestación. La validación de la subida de muestras (firma por contenido, tamaño, duración, consentimiento y decodificación segura con FFmpeg) **sí está implementada desde v14** y figuraba como diferida en [SEGURIDAD-ENTRADAS](contratos/SEGURIDAD-ENTRADAS.md).
+
 ## Alcance acordado
 
 - Mantener el pipeline de historias en Rust con la identidad Zeedatik, el progreso en vivo y el editor de escenas. El LLM entrega specs por momento clave. Ferimenty las valida, genera PNG y ensambla un MP4 con voz y subtítulos.
@@ -60,24 +117,32 @@ Este documento resume qué quedó implementado, cómo verificarlo y qué depende
 
 ## Modos de uso y qué está verificado
 
-- MCP: 24 herramientas. Verificado: smoke con fakes, ensamblado y creación más `run_all` conducidos por Ollama (este último, reportado sin registro en 15). No verificado: autoría completa del guion y las escenas por un cliente MCP real, y Claude Desktop real. En este modo la calidad de las escenas depende de la IA conectada.
-- App manual (HTTP y front): verificada con el perfil fake y capturas en Brave, y con el bundle Mac. No consta el flujo completo con Ollama real por la UI en un navegador.
-- Entorno y pendientes consolidados: [README de docs](README.md#entorno-de-desarrollo-2026-11-18-comprobado-en-esta-sesión-salvo-lo-indicado) y [pendientes](README.md#pendientes-abiertos-lista-única).
+Estado a 2026-11-25 (contrato v14); la tabla completa, con las salvedades, está en el [README de docs](README.md#los-dos-modos-de-uso-y-qué-está-verificado).
+
+| Modo | Verificado | No verificado |
+| --- | --- | --- |
+| MCP (stdio y HTTP loopback, 32 herramientas) | Smoke con fakes (`node scripts/mcp-smoke.mjs --profile fake`), ensamblado y creación más `run_all` conducidos por Ollama (este último, reportado el 2026-11-18 sin registro en 15), editor por escena y motor de voz con fakes | Autoría completa del guion y las escenas por un cliente MCP real; Claude Desktop real; modo «LLM anfitrión» (sin implementar). La clonación de voz no se ofrece por MCP. En este modo la calidad de las escenas depende de la IA conectada |
+| App manual (HTTP y front) | Perfil `fake` con capturas en Brave, bundle Mac con ventana nativa, medios y voz Qwen reales en macOS arm64 | Flujo completo con Ollama real por la UI (navegador o ventana nativa); Windows y Linux |
+
+- Entorno y pendientes consolidados: [README de docs](README.md#entorno-de-desarrollo) y [pendientes](README.md#pendientes-abiertos-lista-única); la lista priorizada vive en el bloque «Estado actual» de arriba.
 
 ## Mejoras propuestas (backlog)
 
-Todas con estado «propuesta, no implementada». Origen: las pruebas de escenas de [16](16-evaluacion-twil-local.md). La mayoría de los fallos visibles son errores ortográficos en títulos que el validador no detecta (por ejemplo «POLLEN», «GRTA», «DRÓTOR») y, a veces, tamaños que contradicen la narración o títulos truncados.
+Origen: las pruebas de escenas de [16](16-evaluacion-twil-local.md). La mayoría de los fallos visibles eran errores ortográficos en títulos que el validador no detecta (por ejemplo «POLLEN», «GRTA», «DRÓTOR») y, a veces, tamaños que contradicen la narración o títulos truncados. Estado revisado el 2026-11-25 contra el código de `main`; las filas «Hecho» conservan el contrato que las implementó.
 
 | Prioridad | Propuesta | Estado |
 |---|---|---|
-| Alta | Derivar los títulos de la narración, o añadir un revisor de vocabulario y ortografía en `ferimenty-scene` | Parcial: la etapa 1 revisa vocabulario, tildes y concordancia básica de «N de cada M» (no detecta abreviaturas ni redundancias) |
-| Media | Validar proporciones (el tamaño relativo de los elementos debe respetar lo que dice la narración) | Parcial: la dirección de dos etapas exige `large` y `small` y comprueba `scale` en la spec |
-| Media | Autofix de campos mal ubicados, como `pose` dentro de `props` | Propuesta, no implementada |
-| Alta | El director debería preferir plantillas con personajes grandes en vez de infografías de iconos pequeños | Propuesta, no implementada |
-| Media | Ajustar o relajar el límite de 160 caracteres de `direction.composition` | Propuesta, no implementada |
-| Media | Plantilla de datos «N de cada M» con figuras resaltadas (la cifra hoy queda solo en el título) | Propuesta, no implementada |
-| Media | Fondos y ambientes en el catálogo (lugar y época hoy no se muestran) | Propuesta, no implementada |
-| Baja | Rotulación sin abreviaturas («DR.») | Propuesta, no implementada |
+| Alta | Derivar los títulos de la narración, o añadir un revisor de vocabulario y ortografía en `ferimenty-scene` | Parcial: la etapa 1 revisa vocabulario, tildes y concordancia básica de «N de cada M» (`crates/ferimenty-playbook/src/brief.rs`); no detecta abreviaturas ni redundancias |
+| Media | Validar proporciones (el tamaño relativo de los elementos debe respetar lo que dice la narración) | Parcial: la dirección de dos etapas exige `large` y `small`; desde v12 hay avisos `hero_too_small` y `empty_quadrant` en Rust. Las cifras duras de composición no se validan contra la narración |
+| Media | Autofix de campos mal ubicados, como `pose` dentro de `props` | Parcial: `autofix` corrige una `pose` desconocida a `front`; no reubica campos entre secciones |
+| Alta | El director debería preferir plantillas con personajes grandes en vez de infografías de iconos pequeños | Hecho en v12 (`c987e6c`): héroe de al menos el 40 % del alto y planos general, medio y primer plano, composición determinista en Rust |
+| Media | Ajustar o relajar el límite de 160 caracteres de `direction.composition` | Propuesta, no implementada (`crates/ferimenty-playbook/src/brief.rs`) |
+| Media | Plantilla de datos «N de cada M» con figuras resaltadas | Hecho en v12: plantilla `data-figures` con datos derivados de la narración |
+| Media | Fondos y ambientes en el catálogo | Hecho en parte: 6 fondos desde v10 y, desde v12, el fondo solo se usa si el lugar es del reparto. Faltan 2 fondos y que el fondo de la memoria no se imponga a toda la historia |
+| Alta | Atuendos, poses de acción y props que reflejen la acción narrada (caso de las células) | Hecho en v10 (`79d897d`): 7 atuendos, 7 poses de acción, 10 props, `visual_action` editable. Quedan metáforas, objetos integrados y alias |
+| Media | Validación semántica barata (cobertura de lo que la narración pide mostrar, no repetición, variedad) | Hecho en parte: léxico de cobertura y comprobaciones baratas desde v10; reintento puntual por cobertura y plano nunca repetido en v13. La tabla de equivalencia con `bench/fidelidad/cobertura.py` figuraba pendiente en v10 (no se revisó hoy) |
+| Media | Símbolos de una biblioteca en vez de dibujar cada objeto | Hecho en v13 (`f78042e`): 821 iconos Tabler con recuperación léxica; los embeddings quedan apagados |
+| Baja | Rotulación sin abreviaturas («DR.») | Propuesta, no implementada para los rótulos de pantalla; el texto hablado ya expande abreviaturas desde v14 (`normalize_for_speech`) |
 | Media | Calibrar umbrales y banda del guion por esfuerzo; crítico que discrimine; evaluación humana ciega ([GUION-ESFUERZO](contratos/GUION-ESFUERZO.md)) | Implementado el esfuerzo (v8); calibración pendiente |
 | Media | Autoría real de guion y escenas por un cliente MCP; flujo por la UI con Ollama real; prueba con Claude Desktop | Pendiente de verificar |
 
@@ -193,7 +258,7 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 
 ### X2 · Cobro de suscripciones con Stripe en modo test (2026-11-23)
 
-- **Decisión.** El cobro se implementa en Rust sobre los puertos existentes: `ferimenty-cloud-adapter-stripe` (REST con `reqwest`, sin SDK; rechaza llaves que no sean `sk_test_`/`rk_test_`; verifica `Stripe-Signature` con HMAC-SHA256, tolerancia de 300 s y comparación en tiempo constante), `ferimenty-cloud-adapter-mongo` (puerto `DocStore` con transacciones `majority` + `j`, TTL desde `purgar_en` y la misma suite de conformidad que `MemoryStore`) y los casos de uso de `cloud-core::billing` (Checkout con un único intento pagable por cuenta, portal, cancelación, «mi suscripción» y `apply_event`). El ingreso del webhook persiste `pendiente` antes del 2xx y no concede derechos; `apply_event` relee la suscripción al proveedor y escribe suscripción, derechos (versión +1 solo si cambia la entrada) e intento en una transacción. Precios de prueba en el sandbox: mensual 1,99 USD y anual 14,99 USD (docs/21; Q1 sigue abierta). El servidor `ferimenty-cloud` es **solo de desarrollo**: exige `FERIMENTY_CLOUD_DEV=1`, deriva sus llaves de un secreto local y solo atiende en loopback, porque la custodia de la raíz (P-8) no está resuelta. Spec, plan, revisión y resumen: [docs/specs-archive/202611230346-cobro-de-suscripciones-premium-con-stripe-modo-test](specs-archive/202611230346-cobro-de-suscripciones-premium-con-stripe-modo-test/README.md).
+- **Decisión.** El cobro se implementa en Rust sobre los puertos existentes: `ferimenty-cloud-adapter-stripe` (REST con `reqwest`, sin SDK; rechaza llaves que no sean `sk_test_`/`rk_test_`; verifica `Stripe-Signature` con HMAC-SHA256, tolerancia de 300 s y comparación en tiempo constante), `ferimenty-cloud-adapter-mongo` (puerto `DocStore` con transacciones `majority` + `j`, TTL desde `purgar_en` y la misma suite de conformidad que `MemoryStore`) y los casos de uso de `cloud-core::billing` (Checkout con un único intento pagable por cuenta, portal, cancelación, «mi suscripción» y `apply_event`). El ingreso del webhook persiste `pendiente` antes del 2xx y no concede derechos; `apply_event` relee la suscripción al proveedor y escribe suscripción, derechos (versión +1 solo si cambia la entrada) e intento en una transacción. Precios de prueba en el sandbox: mensual 1,99 USD y anual 14,99 USD (docs/21; Q1 sigue abierta). El servidor `ferimenty-cloud` es **solo de desarrollo**: exige `FERIMENTY_CLOUD_DEV=1`, deriva sus llaves de un secreto local y solo atiende en loopback, porque la custodia de la raíz (P-8) no está resuelta. Spec, plan, revisión y resumen: `docs/specs-archive/202611230346-cobro-de-suscripciones-premium-con-stripe-modo-test` (el archivo de especificación no está en el repositorio; no se pudo enlazar).
 - **Comprobación.** Linux x86_64 (CachyOS), Rust 1.99.1, Node v24.21.0, Docker 29.4.2 y Mongo 8.0.38 en réplica de un miembro (X3). Sin red: `cargo test --offline -p ferimenty-cloud-core -p ferimenty-cloud-testkit -p ferimenty-cloud-adapter-http -p ferimenty-cloud-adapter-stripe -p ferimenty-cloud` (Stripe simulado con `wiremock`, almacén en memoria; incluye `billing.rs` con 18 casos y `suscripciones.rs` con 8) y `cargo test -p ferimenty-testkit --test arch`. Con Mongo local: `cargo test -p ferimenty-cloud-adapter-mongo -- --ignored` pasó la conformidad y las pruebas de concurrencia (un solo ganador al reservar la misma clave; un solo `Put` con `Version(1)`). El binario arrancó contra ese Mongo y `/readyz` respondió 200.
 - **Cubre.** CT-WH-3 (reentrega aplicada sin efecto), CT-WH-8 (dos Checkout concurrentes: uno gana, `intento_en_curso`), CT-WH-9 (almacén caído: 503 y nada persistido) y CT-WH-10 (firma inválida: 400 sin documento).
 - **E2E con Stripe (sandbox).** `FERIMENTY_IT_STRIPE=1 node scripts/e2e-cloud-stripe.mjs` (requiere Mongo local, `stripe login` y `.env.stripe.local` con la llave de prueba y los dos `price_...`). La página alojada de Checkout exige navegador: el script verifica la sesión creada por Cloud en Stripe y simula el pago creando la misma suscripción por API con `pm_card_visa`; webhooks, firma y aplicación son reales. Resultado de la última corrida: 2026-11-23, Linux x86_64, Rust 1.99.1, Node v24.21.0, Stripe CLI 1.55.14, sandbox `zeedatik` (modo test) y Mongo 8.0.38 local: 15/15 comprobaciones. Verificó el servidor listo con Mongo real, registro y login con código, Checkout creado con URL alojada de Stripe (sesión de suscripción abierta, precio mensual, metadata con `intento_id` y `cuenta_id`), segundo Checkout rechazado con 409, sin derechos antes de pagar, Premium con versión 1 tras los webhooks reales, intento `confirmado`, firma inválida con 400, cancelación (202) que converge a `cancel_at_period_end` con versión 2 y confirmación en Stripe. La limpieza canceló la suscripción y borró el cliente de prueba. Al ejecutarla se corrigió la CLI: esta versión exige `--events` en `stripe listen`.
