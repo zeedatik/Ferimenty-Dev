@@ -39,7 +39,9 @@ El script compila el binario Rust en modo release. Para elegir ubicación usa `-
 - macOS 14 o posterior en Apple Silicon.
 - Ollama accesible en el puerto local 11434 y el modelo `qwen3:4b-instruct-2507-q4_K_M`. Abre Ollama y descarga el modelo si aún falta. El modo razonado requiere también `qwen3:4b-thinking-2507-q4_K_M`.
 - Brave, Chrome o Chromium para las escenas. Puedes indicar otro binario con `FERIMENTY_CHROMIUM` al lanzar desde Terminal.
-- ffmpeg con libass y ffprobe. En Homebrew, el paquete es `ffmpeg-full`. La voz usa `say` y `afconvert` de macOS.
+- ffmpeg con libass y ffprobe. En Homebrew, el paquete es `ffmpeg-full`.
+- Voz de calidad (opcional, bajo demanda). Medido en una Mac de 8 GB: hay que cerrar otras apps durante la síntesis (pico de 5,1 GB); no se midió con menos memoria. Requiere internet solo para la descarga de los pesos de Qwen3-TTS (**1,99 GB**, con SHA-256 por archivo) y del entorno de Python aislado (`uv`, Python 3.12 y 42 paquetes con hash; 1,1 GB en disco en la Mac de pruebas, de ellos 558 MB de caché de `uv`). El Python del sistema no se usa ni se modifica. Sin el modelo, la voz es `say` (con `afconvert` de macOS) rotulada «calidad básica». Detalle de qué se descarga y dónde: [distribución](../../docs/distribucion.md#voz-de-calidad-descarga-de-modelos-y-requisitos).
+- Espacio en disco: el bundle ocupa 35 MB; datos y modelos viven en `~/Library/Application Support/Ferimenty/` (los pesos de voz, 1,99 GB, en `models/`).
 
 El lanzador usa el perfil `dev-mac`, guarda SQLite, PNG, WAV y MP4 en `~/Library/Application Support/Ferimenty/` y mantiene el último registro en `launcher.log`. El diagnóstico previo informa de herramientas o modelos que requiere el perfil activo.
 
@@ -54,6 +56,19 @@ El smoke crea datos temporales. Prueba arranque, front, cierre y que un proyecto
 El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para conectarlo desde otro cliente, usa la ruta absoluta a `Ferimenty.app/Contents/Resources/ferimenty` siguiendo [la guía MCP](../mcp/README.md). Ejecuta el cliente MCP y el panel en carpetas de datos distintas si van a funcionar simultáneamente como procesos separados. En `dev-mac` ambos respetan el mismo turno para Ollama y Chromium, incluso con carpetas de proyectos distintas. [Turno local](../../docs/17-ollama-latencia.md#turno-local-entre-procesos)
 
 ## Verificación local del bundle
+
+### Bundle de contrato v14 (vigente, 2026-11-25)
+
+Construido desde el código de `main` en `668c1c2` (los commits posteriores de la rama de conciliación solo tocan documentación) en la MacBook Air M1 de 8 GB (macOS 26.6.2, Rust 1.99.1, Brave 158.1.100.58, FFmpeg 9.1). Bundle arm64 en modo release de 35 MB, con la ventana nativa descrita arriba y el Python de la voz **fuera del bundle** (se instala bajo demanda en Application Support).
+
+```sh
+deploy/macos/build-app.sh --bin RUTA/release/ferimenty --out RUTA/Ferimenty-v14.app
+RUTA/Ferimenty-v14.app/Contents/MacOS/Ferimenty --check
+deploy/macos/smoke-app.sh RUTA/Ferimenty-v14.app
+deploy/macos/smoke-app.sh RUTA/Ferimenty-v14.app --render
+```
+
+Resultado: `--check` con el perfil `dev-mac` informó «Requisitos disponibles». `smoke-app.sh` verificó la arquitectura arm64 del lanzador y del backend, `ferimenty 0.1.0 (contract v14)`, el front empaquetado, el cierre del servidor y que el SQLite persiste al reiniciar. Con `--render` (Brave y FFmpeg reales, guion y voz simulados) `verify-render.py` dio verdaderos los cinco controles (códec y resolución, duración dentro de un fotograma, número de escenas, sin negro y subtítulos quemados). **No se verificó a mano** abrir la ventana ni cerrarla con el botón rojo o Cmd+W, ni la descarga por el panel de guardado, ni la descarga del modelo de voz desde la ventana (el smoke usa `--no-browser`). Los apartados siguientes son históricos y conservan lo medido en su fecha.
 
 ### Bundle de contrato v6
 
