@@ -1,5 +1,7 @@
 # Ferimenty en Docker para Linux
 
+> **Estado a 2026-11-25.** `docker compose -f deploy/docker/compose.yaml config --quiet` pasa (Docker 29.9.3, macOS arm64). La imagen y los resultados de este documento son del 2026-11-23, con el contrato vigente entonces; **no se reconstruyó con el contrato v14**, así que la voz Qwen3-TTS (solo macOS arm64), el motor animado y la biblioteca de símbolos no están verificados en Linux ni en Docker. El perfil Docker sigue con eSpeak NG (`adapter = "http"`). No hay VPS real ni amd64 probados. Pendientes completos en la última sección y en el [registro de continuidad](continuidad.md#estado-actual-2026-11-25).
+
 El paquete ofrece el front y los casos de uso Rust, Ollama con Qwen3-4B instruct por CPU, síntesis de voz Linux con eSpeak NG, Chromium y FFmpeg con libass. Usa los adaptadores y la persistencia SQLite/FS del núcleo. Las imágenes se construyen desde el repositorio y el modelo se descarga al volumen de Ollama la primera vez.
 
 ## Arranque privado

@@ -223,7 +223,7 @@ Las comisiones de Stripe y PayPal **no dependen de la firma**: cambia el costo f
 | D10 | Licencia `FRL1` Ed25519 vinculada a dispositivo: gratis 48 h con gracia de 72 h; premium *lease* de hasta 35 días con generación sin conexión (DD-2) | 9 |
 | D11 | Los activos **internos (P1)** del pipeline viajan cifrados y su llave se entrega al activar el ticket; los que el LLM debe leer (P0) se sirven solo con licencia válida y se asumen copiables | 9.5 |
 | D12 | **Cuenta solo para premium**; el gratis local usa derecho anónimo por instalación (DD-1; cambia doc 11 §3) | 4.3, 7.5 |
-| D13 | Un único `EntitlementGate` en `ferimenty-app`; MCP con 24 herramientas clasificadas, ámbitos (también en stdio) y confirmación fuera de banda para acciones destructivas | 9.8 |
+| D13 | Un único `EntitlementGate` en `ferimenty-app`; MCP con 24 herramientas clasificadas (cifra al redactar; hoy son 32, ver la nota de [19 §5.1](19-antiingenieria-inversa-y-mcp.md#51-clasificación-de-las-24-herramientas-decidida)), ámbitos (también en stdio) y confirmación fuera de banda para acciones destructivas | 9.8 |
 | D14 | Respuestas de Cloud firmadas, tiempo del servidor, revocación con `rev_epoch` y `min_version` | 9.3, 9.11 |
 | D15 | Telemetría mínima de manipulación (banderas RE-17) dentro de las peticiones de ticket y licencia (requiere Q9) | 9.11 |
 | D16 | Build y release endurecidos; **sin firma oficial, permanente por ahora (DD-14, deroga DD-9)**, con medidas compensatorias permanentes RE-40..RE-45 | 9.12 |
@@ -958,7 +958,7 @@ El LLM conectado por MCP es un cliente **no confiable** (11 §7.1) que ahora ade
 4. Mensajes de error al LLM breves y sin datos de licencia, llaves ni rutas (evita inyección y fuga).
 5. Límite de ráfaga de llamadas por minuto (LOC-06), solo anti-bucle (no es una cuota: un LLM legítimo no lo alcanza); **sin límite de tickets por hora para premium (DD-12)**; el gratis queda acotado por su cuota diaria.
 6. Un contenido hostil leído por el LLM no puede aumentar los topes del gratis: viven en el servidor.
-7. Las 24 herramientas se clasifican en R/W/C/D/E (doc 19 §5.1). El token HTTP lleva ámbitos `read`, `write`, `cost` y caduca (MCP-02, MCP-05); en **stdio** el ámbito se fija al lanzar con `--scope` (MCP-25).
+7. Las 24 herramientas (hoy 32, ver la nota de 19 §5.1) se clasifican en R/W/C/D/E (doc 19 §5.1). El token HTTP lleva ámbitos `read`, `write`, `cost` y caduca (MCP-02, MCP-05); en **stdio** el ámbito se fija al lanzar con `--scope` (MCP-25).
 8. HTTP solo con TLS, `Host`/`Origin` estrictos y límite de conexiones (MCP-03, MCP-04, MCP-24); stdio por defecto (Q16).
 9. El playbook P0 se sirve solo con licencia válida y con tope de volumen; el P1 nunca sale por MCP (MCP-14, MCP-15).
 10. Todo texto del proyecto es dato no confiable en campos de datos, con resúmenes fijos (MCP-12, MCP-18); catálogo de herramientas fijado con `catalog_hash` (MCP-21); auditoría encadenada por hash (MCP-20); sin ruta absoluta ni secretos en respuestas (MCP-13, MCP-16).
@@ -1472,7 +1472,7 @@ Orden recomendado: **ola 1** (ya): **A0 (el dueño)**, C1, C2, C3, C4a, X1, X4-l
 - [ ] Una baja de nivel 3 sin al menos dos señales independientes (o evidencia directa) y revisión humana es rechazada por el dominio; `integridad_ok = false` solo nunca da de baja; el usuario conserva acceso a sus proyectos.
 - [ ] `delete_project` por MCP no borra sin aprobación fuera de banda; el código no sirve para otra acción, vencido ni reusado (MCP-09, P-13).
 - [ ] Con `--scope read` en stdio, `assemble_video` devuelve 403; token HTTP `read` tampoco puede llamar herramientas `cost` (MCP-05, MCP-25).
-- [ ] `tools/list` coincide con el catálogo aprobado de 24 herramientas y con su `catalog_hash` (MCP-01, MCP-21).
+- [ ] `tools/list` coincide con el catálogo aprobado de 24 herramientas (hoy 32: el catálogo aprobado debe ampliarse antes de este control) y con su `catalog_hash` (MCP-01, MCP-21).
 - [ ] Binario sin ticket activado: el compilador no carga P1 y `strings` no encuentra plantillas ni rutas del usuario (RE-09, RE-02, P-01).
 - [ ] Parchear la comprobación local no produce video (RE-14, P-05, P-11).
 - [ ] Respuesta de Cloud alterada por un proxy con CA instalada: rechazada (LIC-06, P-06).
