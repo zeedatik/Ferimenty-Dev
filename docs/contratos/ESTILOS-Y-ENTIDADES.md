@@ -1,0 +1,254 @@
+# Estilos de video y entidades dibujadas por el LLM (diseño y prueba de viabilidad; contrato v16 reservado)
+
+Estado: **diseño y medición**, sin cambios en código de producción (el contrato sigue en v14; el v15 es de otro agente y trata la densidad de escenas; **este diseño reserva el v16** y no lo implementa). Continúa [ESCENAS-FIDELIDAD](ESCENAS-FIDELIDAD.md), [CAMBIO-10](CAMBIO-10.md), [CAMBIO-12](CAMBIO-12.md), [CAMBIO-13](CAMBIO-13.md) y [SEGURIDAD-ENTRADAS](SEGURIDAD-ENTRADAS.md). La prueba vive en `bench/entidades/` y se reproduce con el comando de la sección 2.
+
+## 0. Decisión de producto que origina el diseño
+
+El dueño decidió que **las células ya no son el protagonista por defecto**: el propósito es narrar historias como de película con personas y producir videos de otros tipos. Al crear el proyecto debe poder elegirse un estilo y unos protagonistas (células con accesorios, personas, ilustraciones sin personas, otras opciones). Cuando la historia menciona mascotas, animales, carros o edificios, la escena debe poder **representarlos** (si dice «se acerca un carro» sale un carro), con **consistencia** entre escenas, como imágenes estáticas que acompañan lo narrado (una cada N segundos, N configurable; esa parte es la densidad del contrato v15, no de este documento). La apuesta es que un LLM local **sabe cómo es** un carro y puede describirlo en un formato estructurado, algo que un modelo de imágenes hace mal.
+
+Tres referencias del dueño (hojas de fotogramas en `/Users/luis/Documents/Ferimenty-pruebas/referencias/`) fijan los tipos de video que quiere poder producir:
+
+| Ref | Tipo | Lo que hay que poder expresar |
+| --- | --- | --- |
+| 1 | Explicador **tipográfico** con pictogramas por rol | Titular grande con palabras que se iluminan una a una; fila de figuras-pictograma (CEO, CTO, COO, CFO), una por rol, cada una con su color y revelada en orden; etiquetas pequeñas; fondo oscuro casi vacío; carteles «01 · ROLES EN UNA STARTUP» |
+| 2 | **Pixel art 8-bit** con ciudad persistente | Fondo de ciudad nocturna que **no cambia** entre escenas; edificio con rótulo («EMPRESA S.A.»); personajes (pentester, atacante) que persisten; barra de estado «DEFENSAS 100 %» que pasa a **69 %** entre escenas; objetos que aparecen (cartel «IA» tachado, bloque «?»); ventana de navegador («TIENDA ONLINE») con tres productos; cambio de ambiente (morado a verde) |
+| 3 | **Ilustración plana con personaje arquetipo** de cuerpo entero | Cavernícola con brazos que **cambian de pose** (apoya la mano, señala), ciudad detrás, objeto que **entra** (cohete que sube), **llamada** con línea y etiqueta («EL MISMO CEREBRO») sobre un círculo, **barra de progreso** segmentada («300.000 AÑOS») que se llena |
+
+## 1. Resumen ejecutivo
+
+@@RESUMEN@@
+
+## 2. Prueba de viabilidad con Qwen3-4B real
+
+@@PRUEBA@@
+
+## 3. Paquetes de estilo
+
+Un **paquete de estilo** (`StylePack`) es una carpeta de **datos** que convierte «una historia» en «un tipo de video». Hoy el playbook ya tiene `styles/*.json` (paleta, tipografía, tokens `--tok-*`); el paquete lo amplía sin cambiar de principio: el compilador lee datos, no código.
+
+### 3.1 Qué contiene
+
+```text
+styles/<id>/            (empaquetado en la app y, para los del usuario, en ~/.ferimenty/styles/<id>/)
+  pack.json             manifiesto: id, version, nombre, descripcion, licencia, contract_min, kind
+  palette.json          tokens de color (--tok-*), contraste verificado, variantes de ambiente (dia, noche)
+  stroke.json           grosor, contorno, sombra, rejilla (pixel: celda de 4), render (crispEdges o no)
+  type.json             familias (OFL, empaquetadas), pesos, tamaños en px, tracking, reglas de titular y de subtitulo
+  backdrops/*.svg       fondos saneados (ciudad, cuarto, calle, cielo estrellado) con zona segura y linea de suelo
+  entities/*.svg        catalogo de entidades listas (saneadas) con rig opcional y puntos de anclaje
+  rigs/*.json           esqueletos: articulaciones, longitudes, topes de angulo, partes intercambiables
+  shots/*.json          plantillas de plano (general, medio, primer plano, panel, fila de pictogramas, ventana)
+  banned.json           reglas BANNED: palabras, formas y combinaciones prohibidas del estilo
+  motion.json           presets de animacion (entrada, aproximacion, llamada, barra, revelado) por nombre
+  preview/*.png         vista previa para el selector (3 fotogramas generados por la propia app)
+```
+
+| Pieza | Para qué sirve | Ejemplo en las referencias |
+| --- | --- | --- |
+| Paleta | Tokens, no hexadecimales sueltos; el saneador solo deja pasar colores de la paleta del paquete | Ref 1 negro con celeste, lila, verde, durazno por rol; ref 2 morado nocturno con amarillo de ventanas |
+| Trazo | Contorno y forma de render | Ref 3 sin contorno y con trama de puntos; ref 2 sin contorno y a rejilla |
+| Tipografía | Fuente de titular y subtítulo; todas con licencia libre y empaquetadas | Ref 1 condensada en mayúsculas; ref 2 fuente de píxeles |
+| Fondos | Mundo persistente: se elige una vez por proyecto y cada escena lo hereda | Ciudad de las refs 2 y 3 |
+| Esqueletos | Poses y expresiones sin redibujar | Cavernícola de la ref 3, pentester de la ref 2 |
+| Plantillas de plano | Composición determinista de Rust (ya existe desde v12) | Fila de 4 pictogramas, ventana con tres productos, círculo con llamada |
+| BANNED | Prohibiciones del estilo (p. ej. sin degradados en pixel; sin contorno grueso en tipográfico) | Se aplican en el compilador y en la autocrítica |
+| Presets de animación | Nombres que el motor animado (v11) entiende | `reveal-sequence`, `approach`, `callout-draw`, `meter-fill` |
+
+### 3.2 Paquetes iniciales
+
+| Id | Qué es | Protagonista | Base visual | Referencia |
+| --- | --- | --- | --- | --- |
+| `mascotas` | **Mascotas y células con accesorios** (el actual: 5 personajes, 7 atuendos, 7 poses de acción, 6 fondos, 10 props) | Células, defensas, sabio, doctor, enemigo | Vector plano con contorno | Hoy en `main` (v10 a v13); se migra a paquete sin cambiar su dibujo ni sus hashes |
+| `personas` | **Personas**: ilustración plana diversa | Persona de cuerpo entero con rig: tonos de piel, peinados, ropa, edades (niño, adulto, mayor), complexión (delgada, media, ancha), accesorios | Vector plano sin contorno o con contorno fino; fondos de interior y exterior | La plantilla `person` de la prueba (sección 2) es el punto de partida |
+| `pixel` | **Pixel art 8-bit** | Sprites de 16 a 32 celdas de alto con rig reducido | Rejilla de 4 unidades, paleta de 8 a 16 colores, `crispEdges`, fuente de píxeles | Ref 2 |
+| `tipografico` | **Tipográfico con pictogramas por rol** | Pictogramas de silueta, uno por rol, sin cara | Fondo oscuro, titular grande con palabras que se iluminan, etiquetas pequeñas, rejilla de figuras | Ref 1 |
+| `arquetipo` | **Ilustración plana con personaje arquetipo** | Un arquetipo de cuerpo entero (cavernícola, médico, soldado, científico) con atuendo y rig, sobre una ciudad o paisaje | Vector plano sin contorno con trama, color saturado, suelo claro | Ref 3 |
+| `libre` | **Libre**: el LLM dibuja cada elemento (con las plantillas como primera opción y el SVG libre como último recurso) | Lo que pida la historia | Paleta del proyecto, trazo plano | La estrategia 1 de la prueba |
+| `sin-personas` | **Ilustración sin personas** (objetos, lugares, diagramas) | Ninguno; el sujeto es un objeto o un lugar | Plano, con fondos y pictogramas | Pedido del dueño («a veces ilustraciones sin personas») |
+
+El selector de creación muestra una tarjeta por paquete con tres fotogramas de vista previa (la propia app los renderiza con la misma historia de ejemplo), el nombre, una línea de «sirve para» y, si lo hay, un aviso de calidad medida (por ejemplo «Libre: el dibujo puede salir dudoso»).
+
+### 3.3 Cómo se extiende por datos, sin recompilar
+
+1. **Todo es dato validado**: JSON con esquema, SVG por el saneador de la sección 6, fuentes con licencia declarada. No hay código ni scripts en un paquete; por eso instalar uno no ejecuta nada.
+2. **Dos orígenes**: incluidos en la app (los de arriba) y del usuario en `~/.ferimenty/styles/`. Al arrancar, el cargador valida cada paquete (esquema, límites, saneador, contraste mínimo, `contract_min <= CONTRACT_VERSION`); uno inválido no se carga y se informa con el motivo (no rompe el arranque).
+3. **Herencia por dato**: `pack.json` admite `extends: "<id>"` y sobrescribe piezas (paleta, fondos, rigs); un paquete nuevo puede ser una paleta y dos fondos sobre el esqueleto de `personas`.
+4. **Versión y hash**: el proyecto guarda `style_pack: {id, version, sha256, origin}`. Si el paquete cambia, el proyecto avisa («este proyecto usa `pixel` 1.0 y hay 1.1») y no cambia solo; el usuario decide actualizar (las escenas se re-renderizan y se invalidan sus hashes de render).
+5. **Extensión de entidades**: soltar un SVG en `entities/` de un paquete lo añade al catálogo; se sanea al cargar y se indexa por alias en español para la recuperación léxica (la misma de v13) y por incrustación (`nomic-embed-text`, ya instalado) como segundo paso.
+
+### 3.4 Lo que NO es un paquete
+
+No es un tema de la interfaz ni un preset de voz. No decide el guion (eso es v8), solo cómo se **ve** y cómo se **mueve**. La música y la voz siguen siendo ajustes del proyecto.
+
+## 4. Registro de entidades por proyecto
+
+### 4.1 Idea
+
+Cada personaje, animal, vehículo, edificio, objeto o lugar se **resuelve una sola vez**, se guarda con un **id estable** y se **reutiliza** en todas las escenas. Así «el carro» de la escena 3 es el mismo dibujo que el de la escena 7 (misma silueta, mismos colores, mismo hash). El LLM nunca redibuja una entidad por escena.
+
+### 4.2 Registro (dominio, aditivo en v16)
+
+```text
+Project.entities: [ Entity ]                       (serde(default), omitido si vacio)
+Entity {
+  id:       "ent-<slug>-<n>"     estable; lo referencian las escenas
+  class:    character | animal | vehicle | building | object | place | symbol
+  name:     <= 60                («carro rojo», «Lucía»)
+  aliases:  <= 8 x 30            palabras de la narracion que lo invocan
+  source:   pack | symbol | template | llm-free | user | host
+  resolved: { template?, params?, pack_entity?, symbol_id?, prompt_hash?, model?, attempts }
+  svg:      ruta a entities/<id>.svg dentro del proyecto (ya saneado)
+  sha256:   hash del SVG saneado
+  thumb:    miniatura PNG (256 x 256)
+  rig:      { skeleton, pose?, expression? } | null
+  anchor:   { ground: [x, y], bbox: [x, y, w, h] }
+  locked:   bool                 el usuario la fijo; no se regenera sola
+  style_pack: { id, version }    con el que se resolvio
+}
+```
+
+El SVG se guarda **ya saneado y con ids prefijados** (`ent-carro-1--wheel-front`) para que dos entidades en una escena no choquen y ningún id de una entidad pueda sobrescribir los del compilador.
+
+### 4.3 Cascada de resolución
+
+Cuando la dirección de escena (v10) nombra algo que no está en el registro, el resolutor prueba en este orden y se detiene en el primero que sirve:
+
+1. **Catálogo del paquete** (`entities/`): coincidencia léxica con alias y, si no, por incrustación. Es lo más barato y lo más consistente con el estilo.
+2. **Biblioteca de símbolos** (v13, 821 iconos Tabler): para iconos y pictogramas (ref 1) y para objetos pequeños.
+3. **Plantilla paramétrica** (estrategia 2 de la prueba): el LLM solo elige plantilla y parámetros; el dibujo lo hace el código. Cubre carro, edificio, casa, perro, gato, árbol, avión, bicicleta, barco, tren, persona (pie, caminando, saludando), mesa con silla y ventana o teléfono. Se procesa en los tres estilos (plano, pixel, pictograma).
+4. **SVG libre del LLM** (estrategia 1): solo para lo que ninguna plantilla cubre y solo si el paquete lo permite (`libre`, o el usuario lo acepta). Pasa por el saneador, el render de comprobación, la autocrítica determinista y hasta 2 reintentos.
+5. **Hueco explícito**: si todo falla, la entidad queda como `catalog_gap` (ya existe desde v10) con un pictograma genérico de la clase y un aviso en el informe de la escena. Nunca se inventa un dibujo malo sin avisar.
+
+La resolución ocurre **en la etapa de dirección del proyecto** (una vez, cuando el guion se fija), no escena por escena, y se muestra al usuario antes de renderizar.
+
+### 4.4 Uso en las escenas (aditivo a `SceneSpec`)
+
+```text
+SceneSpec.entities: [ { ref: "ent-carro-1", pos: [x, y], scale, z, flip?, pose?, expression?, enter? } ]
+```
+
+El compilador estático emite `<use href="#ent-carro-1">` sobre un único `<defs>` por escena (el `href` es siempre un id interno, ya permitido por ENT-2). Poses y expresiones se logran con el **rig** (ángulos de articulaciones, partes intercambiables) y con **transformaciones** (`translate`, `rotate`, `scale`, `flip`), nunca redibujando: la persona caminando y la persona de pie de la prueba son la **misma plantilla con otros ángulos**, y un carro que se acerca es la **misma entidad** con otra escala y posición en planos consecutivos.
+
+### 4.5 Editor v9: ver, regenerar, reemplazar
+
+Un panel «Entidades del proyecto» lista cada una con miniatura, nombre, clase, origen, en qué escenas aparece y el aviso de calidad. Acciones:
+
+| Acción | Efecto | Qué se invalida |
+| --- | --- | --- |
+| Ver | Muestra el SVG, sus ids y la plantilla y parámetros usados | Nada |
+| Regenerar | Nueva elección de parámetros (o nuevo SVG libre) conservando el **id**; muestra antes y después y pide confirmar | Los renders de las escenas que la usan |
+| Reemplazar | Elegir del catálogo o la biblioteca, o subir un SVG (pasa por el saneador) | Igual |
+| Editar parámetros | Cambiar color, peinado, edad, etc. de una plantilla sin llamar al LLM | Igual |
+| Fijar (`locked`) | La entidad no cambia aunque se regenere el proyecto | Nada |
+| Renombrar y alias | Cambia lo que la narración invoca | Resolución de escenas pendientes |
+
+Es el mismo principio que el rehacer escena de v9: la acción se ve, se confirma y se puede deshacer volviendo a la versión anterior del registro.
+
+## 5. Mundo persistente, estado entre escenas y animación
+
+### 5.1 Qué se mantiene
+
+- **Mundo** (`Project.world`): fondo elegido del paquete, ambiente (día, noche, color), props fijos y entidades presentes con su posición base. Una escena que no dice nada **hereda** el mundo de la anterior; solo guarda lo que **cambia** (`world_delta`). Rust calcula el mundo resuelto de cada escena plegando los deltas en orden (determinista, sin LLM).
+- **Estado** (`world.state`): pares clave y valor tipados (`meter.defensas = 69`, `flag.ia_prohibida = true`). Una barra o un cartel leen su valor del estado, no de la narración; así «100 % a 69 %» es un cambio de estado en la escena 3 que todas las siguientes heredan.
+- **Personajes persistentes**: son entidades del registro presentes en el mundo; entran y salen con `enter` y `exit`.
+
+### 5.2 Qué es spec y qué es animación
+
+Regla: **la spec dice QUÉ hay y en qué estado está en cada imagen; la animación dice CÓMO se llega de un estado a otro dentro o entre imágenes.** La spec es estática y suficiente para el motor estático (una imagen por PNG); la animación es opcional y vive en el motor animado (v11).
+
+| Elemento de las referencias | Spec (aditiva a `SceneSpec`, v16) | Animación (motor animado v11 y preset del paquete) |
+| --- | --- | --- |
+| Fondo de ciudad que persiste | `world.backdrop` y `world_delta` | Paralaje leve y parpadeo de ventanas (preset) |
+| Personaje que persiste | Entidad en `world` con `pos`, `pose` | Respiro, parpadeo, cambio de pose con anticipación (character.md) |
+| Barra «DEFENSAS 100 % a 69 %» | `meters: [{id, label, value 0..100, style: bar\|segments}]`; `value` en `world.state` | `meter-fill`: el relleno recorre de `value_prev` a `value` (el **valor previo** sale del estado heredado) |
+| Barra «300.000 AÑOS» segmentada | `meters` con `style: segments` | Relleno por segmentos |
+| Objeto que entra (cohete, carro que se acerca) | `entities[].enter: {from: left\|right\|top\|bottom\|far, to: pos, scale_to}` | `approach` o `enter`: interpola `pos` y `scale` con curva de aterrizaje lento |
+| «Se acerca un carro» en **planos consecutivos** | La **misma `ref`** con `scale 0.4` y `pos` lejana en el plano k y `scale 1.0` y `pos` cercana en el k+1 | Con motor estático: dos imágenes que cuentan el acercamiento; con motor animado: transición continua |
+| Llamada con línea y etiqueta | `callouts: [{target: ref\|[x,y], label <= 28, side}]` | `callout-draw`: la línea se traza y aparece la etiqueta |
+| Pictogramas que se revelan en orden | `reveal: [{ref\|panel, order}]` con `reveal_at: word-index` opcional | `reveal-sequence`: se iluminan al ritmo de la palabra (usa la alineación de la voz v14) |
+| Cartel, bloque «?», ventana de navegador | Entidades de clase `object` o plantilla `device` con `content` | Entrada `pop` |
+| Cambio de ambiente (morado a verde) | `world_delta.ambient` | Fundido de paleta |
+
+Sin motor animado, todo lo que dice «animación» se degrada a **dos estados estáticos** (antes y después), que es lo que el dueño pidió («imágenes estáticas que acompañan lo narrado»). La spec nunca depende de la animación.
+
+### 5.3 Qué decide Rust y qué el LLM
+
+El LLM sigue eligiendo qué se muestra (sujeto, acción visual, elementos) con campos cortos (v10). Rust resuelve entidades, hereda el mundo, aplica verbos de movimiento por léxico (`se acerca`, `entra`, `sube`, `se aleja`) y coloca todo con las plantillas de plano. Un 4B no coloca bien un plano; con el mundo persistente tampoco recordaría el 69 %: el estado lo guarda el código.
+
+## 6. Selección del paquete por defecto
+
+Al crear el proyecto se **sugiere** un paquete leyendo la idea (`prompt_inicial`) y se muestra **por qué**.
+
+| Señal en la idea | Paquete sugerido |
+| --- | --- |
+| Roles, siglas, cifras, «qué hace cada uno», listas, definiciones | `tipografico` |
+| Hackeo, empresa, ciudad, videojuego, retro, ciberseguridad, servidores | `pixel` |
+| Historia de la humanidad, época, arquetipo (cavernícola, médico, soldado), civilización, evolución | `arquetipo` |
+| Personas con nombre y situaciones cotidianas, relatos, familia, trabajo | `personas` |
+| Cuerpo humano, células, microbios, defensas, vacunas | `mascotas` |
+| Producto, objeto, lugar, proceso, sin personajes | `sin-personas` |
+| Ninguna señal fuerte | `personas` (el nuevo predeterminado, decisión del dueño pendiente en la sección 8) |
+
+Cómo funciona: lista de reglas con peso en un archivo de datos del paquete (`signals.json`: lemas sin tilde y peso), suma por paquete y empate al orden fijo de la tabla. La interfaz muestra «Sugerido: **Pixel art 8-bit** porque la idea dice *hackea*, *empresa*, *ciudad* (3 señales)» y deja elegir otro con un clic.
+
+**Por qué no hacerlo opaco**: (1) el estilo cambia todo el video y la elección equivocada cuesta una corrida completa; el usuario debe ver y corregir antes. (2) Una elección explicable se prueba (mismo texto, misma sugerencia) y se calibra con datos; una caja negra no. (3) El dueño lo ve como decisión creativa, no como detalle técnico. (4) La elección vive en el proyecto (`style_pack.origin: user | suggested | default`), así se sabe después quién decidió. Un LLM puede desempatar **solo** cuando las reglas empatan, y debe devolver sus motivos, que se muestran igual.
+
+## 7. Seguridad y licencias
+
+El SVG que escribe un LLM es **entrada no confiable**: puede traer `script`, `href`, `foreignObject`, entidades XML, estilos, referencias externas o simplemente ser enorme (por inyección de instrucciones en el texto de la idea o por una alucinación del modelo).
+
+| Control | Qué hace | Dónde |
+| --- | --- | --- |
+| Saneador estricto (`sanitize_entity`) | Lista blanca de 9 elementos y atributos con valores validados; sin script, `href`, `style`, `foreignObject`, DOCTYPE, entidades, CDATA, comentarios; `viewBox` fijo `0 0 128 128`; ids `[a-z][a-z0-9-]` únicos; colores solo hexadecimales; `transform` limitado; 16 KiB, 96 nodos, 3 niveles de `<g>`; se vuelve a serializar | Prototipo en `bench/entidades/sanear.py`; producción: ampliar `ferimenty-playbook/src/icons.rs` (mismo estilo que `sanitize_icon`) |
+| Paleta | Los colores se miden contra la paleta del paquete; fuera de paleta es aviso, y en el paquete `pixel` y `tipografico` se corrige al color más cercano | Compilador |
+| CSP de la escena | Sin cambios: meta CSP cerrada con scripts por hash (ENT-2); `<use href>` solo a ids internos | `ferimenty-domain/src/logic/csp.rs` |
+| Entidad como dato, no como HTML | El front muestra la miniatura como `<img>` (el navegador no ejecuta scripts de un SVG dentro de `<img>`) y nunca inserta el SVG en el DOM | Front |
+| Aislamiento de ids | Prefijo `ent-<id>--` al incrustar; un SVG no puede capturar ids del compilador | Compilador |
+| Límites por campo (ENT-1) | Nombre de entidad 60, alias 8 por 30, hasta 24 entidades por proyecto, hasta 12 por escena | `InputLimits` |
+| Hash y registro | El hash del SVG saneado va en el proyecto; un cambio manual del archivo se detecta | Registro |
+| Pruebas hostiles **ENT-4** | Las 35 cargas de `bench/entidades/test_sanear.py` (script, `onload`, `xlink:href`, DOCTYPE con entidades, CDATA, comentario, instrucción de proceso, `foreignObject`, `style`, `url(javascript:)`, `data:`, NUL, 97 nodos, 16 KiB, anidación, números enormes...) portadas a `cargo test` más el corpus de SVG del LLM de esta prueba (deben pasar o ser rechazados con motivo), integradas en `scripts/check-security.sh` | Por hacer en E1 |
+| Modo LLM anfitrión (MCP) | El SVG que envía un cliente pasa por **el mismo** saneador y los mismos límites; el cliente no tiene un camino rápido | [MCP-LLM-ANFITRION](MCP-LLM-ANFITRION.md) |
+
+### Licencias
+
+- Biblioteca de símbolos: Tabler (MIT), ya en [THIRD-PARTY-NOTICES](../../THIRD-PARTY-NOTICES.md).
+- Las plantillas y los rigs de la prueba son código propio del proyecto.
+- **Los SVG que genera el LLM**: la titularidad de una obra generada por IA no está resuelta de forma uniforme; se tratan como contenido del proyecto del usuario y se declara en la interfaz que son generados. Pendiente de revisión con abogado junto con los textos legales.
+- Fuentes de los paquetes: solo con licencia libre (OFL u equivalente), empaquetadas y listadas en THIRD-PARTY-NOTICES por paquete.
+- **Las referencias del dueño son videos de terceros** (marcas de agua, personajes, textos propios): se usan **solo** como referencia de formato y de recursos de movimiento. No se copian sus personajes, rótulos ni marcas; los paquetes `pixel` y `arquetipo` llevan arte propio.
+- Paquetes de terceros del usuario: `pack.json` declara licencia y autor; la app los muestra y no los redistribuye.
+
+## 8. Qué NO resuelve un 4B y cómo se mitiga
+
+@@LIMITES@@
+
+## 9. Plan por rebanadas
+
+Estimación en días-persona de un desarrollador (sin medir; el arte de los paquetes incluye diseño). Cada rebanada termina con la medición indicada y una nota en `docs/continuidad.md`. Dependencias: **v15** (densidad de escenas, otro agente; toca `SceneSpec`), **editor v9** (integrado), **motor animado v11** (integrado), **voz v14** (integrada; da la alineación de palabras que usa `reveal`).
+
+| Rebanada | Qué entrega | Criterio de salida verificable | Estimación | Depende de |
+| --- | --- | --- | --- | --- |
+| E1 | `sanitize_entity` en Rust (porte de `sanear.py`), límites y pruebas **ENT-4** | `cargo test -p ferimenty-playbook --test entity_sanitize` rechaza las 35 cargas y acepta el corpus válido; `scripts/check-security.sh` lo incluye y termina en `OK` | 1,5 | v14 |
+| E2 | Contrato **v16**: `Project.style_pack`, `Project.entities`, `Project.world`, `SceneSpec.entities/meters/callouts/reveal/world_delta`, todo con `serde(default)` | `CONTRACT_VERSION == 16`; un proyecto v14 abre sin cambios; esquema JSON de la spec ampliado | 3 | **v15 integrado** (evita colisión en `SceneSpec`) |
+| E3 | Cargador de paquetes por datos, `GET /style-packs`, selector con vista previa en la creación del proyecto, paquetes `mascotas` (migrado, mismos hashes) y `personas` | Las 12 escenas del banco de fidelidad con `mascotas` dan el mismo hash que antes; el paquete inválido de prueba no se carga y se informa | 4 | E2 |
+| E4 | Plantillas paramétricas en Rust (las 12 de `plantillas.py`, con los tres estilos) y resolutor por catálogo y léxico | Las 14 entidades del banco se resuelven con 100 % de SVG válido y render no vacío; instantáneas visuales por estilo | 6 | E1, E3 |
+| E5 | Registro de entidades: resolución en cascada, SVG libre como último recurso con autocrítica, hash, miniatura y reutilización | La misma entidad en 5 escenas produce el mismo `sha256`; una entidad no resuelta queda como `catalog_gap` con aviso | 5 | E1, E2, E4 |
+| E6 | Panel de entidades en el editor v9 (ver, regenerar, reemplazar, editar parámetros, fijar) | Regenerar conserva el id, invalida solo las escenas que la usan y se puede deshacer | 4 | E5 |
+| E7 | Mundo persistente y estado: herencia, `meters`, `callouts`, `reveal` en el motor estático | Tres escenas consecutivas con la barra 100 % a 69 % (la barra de la escena 3 muestra 69 y la 4 la hereda); el fondo es idéntico byte a byte | 5 | E2, E5 |
+| E8 | Animación: `enter` y `approach`, `callout-draw`, `meter-fill`, `reveal-sequence` | Con `animated_html`, el carro cruza de escala 0,4 a 1,0 en 1,5 s sin saltos (`verify-render.py`) y el revelado sigue el tiempo de la palabra de la voz | 5 | E7, v11, v14 |
+| E9a | Paquete `tipografico` (ref 1) | Una idea con 4 roles produce 4 pictogramas revelados en orden y el titular con palabra resaltada | 3 | E3, E8 |
+| E9b | Paquete `pixel` (ref 2): ciudad, edificio con rótulo, 2 sprites, ventana de navegador, barra de estado | Tres escenas con la misma ciudad y la barra bajando; sin degradados (regla BANNED comprobada) | 5 | E7 |
+| E9c | Paquete `arquetipo` (ref 3): cavernícola con rig y atuendos, ciudad, cohete, llamada y barra segmentada | Cuatro poses del arquetipo sin redibujar; cohete que entra; llamada sobre círculo | 5 | E7, E8 |
+| E10 | Selección sugerida y explicada del paquete | Mismo texto, misma sugerencia (prueba unitaria con 20 ideas); la interfaz muestra las señales | 2 | E3 |
+| E11 | Modo anfitrión: `entity.submit_svg` por MCP con el mismo saneador | El cliente MCP de prueba sube un SVG y uno hostil: el primero entra, el segundo se rechaza con motivo | 2 | E1, plan MCP |
+| Total | | | **≈ 50,5** | |
+
+Orden recomendado: E1, E2 (tras v15), E3, E4, E5, E7, E6, E8, E9b o E9c según el dueño, E10, E9a, E11. La **primera entrega útil** son E1 a E5 y E7: personas, animales y vehículos consistentes en el estilo `personas`, sin animación (unos 24 días).
+
+## 10. Decisiones que debe tomar el dueño
+
+@@DECISIONES@@
+
+## 11. Dónde está la evidencia
+
+@@EVIDENCIA@@

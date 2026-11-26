@@ -349,7 +349,12 @@ def validate(name, params):
             out[k] = allowed[0] if not (allowed is COLOR_NAMES) else "gray"
             continue
         if isinstance(v, str):
-            v = v.lower()
+            v = v.strip().lower()
+            # el 4B escribe "5" y "true" como texto: se coercionan al tipo del esquema (tolerancia de la capa JSON)
+            if isinstance(allowed[0], bool) and v in ("true", "false"):
+                v = v == "true"
+            elif isinstance(allowed[0], int) and not isinstance(allowed[0], bool) and v.lstrip("-").isdigit():
+                v = int(v)
         if v not in allowed:
             errs.append(f"{name}.{k}=`{v}` no es valido; permitidos: {', '.join(map(str, allowed))}")
         else:
