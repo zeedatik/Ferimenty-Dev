@@ -211,7 +211,7 @@ impl Config {
             }
         }
         one_of("llm", &self.llm.adapter, &["fake", "ollama"])?;
-        one_of("tts", &self.tts.adapter, &["fake", "say", "http"])?;
+        one_of("tts", &self.tts.adapter, &["fake", "say", "http", "qwen"])?;
         one_of("align", &self.align.adapter, &["proportional"])?;
         one_of("capture", &self.capture.adapter, &["fake", "chromium"])?;
         one_of("assembler", &self.assembler.adapter, &["fake", "ffmpeg"])?;

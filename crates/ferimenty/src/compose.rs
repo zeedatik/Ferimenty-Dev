@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 const PROFILE_FAKE: &str = include_str!("../../../deploy/profiles/fake.toml");
 const PROFILE_MEDIA: &str = include_str!("../../../deploy/profiles/media.toml");
+const PROFILE_MEDIA_VOZ: &str = include_str!("../../../deploy/profiles/media-voz.toml");
 const PROFILE_DEV_MAC: &str = include_str!("../../../deploy/profiles/dev-mac.toml");
 
 /// Reloj real. `chrono` aquí no trae la feature `clock`, así que se parte de `SystemTime`.
@@ -53,6 +54,7 @@ pub fn load_profile(name_or_path: &str) -> Result<Config, FerimentyError> {
     match name_or_path {
         "fake" => Config::from_toml_str(PROFILE_FAKE),
         "media" => Config::from_toml_str(PROFILE_MEDIA),
+        "media-voz" => Config::from_toml_str(PROFILE_MEDIA_VOZ),
         "dev-mac" => Config::from_toml_str(PROFILE_DEV_MAC),
         p => Config::from_file(Path::new(p)),
     }

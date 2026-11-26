@@ -15,7 +15,7 @@ force_approve=false
 scene_authoring=two_stage
 render_engine=static_png
 usage() {
-  echo "Uso: $0 [--profile fake|media|real] [--http | --ui | --mcp] [--bin RUTA] [--out DIRECTORIO]"
+  echo "Uso: $0 [--profile fake|media|voz|real] [--http | --ui | --mcp] [--bin RUTA] [--out DIRECTORIO]"
   echo "Perfil fake: [--scene-authoring single|two_stage] (autoría de escenas del proyecto de prueba)"
   echo "Todos los perfiles: [--render-engine static_png|animated_html] (motor de render; predeterminado static_png)"
   echo "--mcp usa Ollama como cliente del perfil real"
@@ -39,7 +39,7 @@ while [ "$#" -gt 0 ]; do
     *) usage >&2; exit 2 ;;
   esac
 done
-case "$profile" in fake | media | real) ;; *) usage >&2; exit 2 ;; esac
+case "$profile" in fake | media | voz | real) ;; *) usage >&2; exit 2 ;; esac
 case "$scene_authoring" in single | two_stage) ;; *) usage >&2; exit 2 ;; esac
 case "$render_engine" in static_png | animated_html) ;; *) usage >&2; exit 2 ;; esac
 if [ "$profile" != fake ] && { [ "$mode" = http ] || [ "$mode" = ui ]; }; then
@@ -72,6 +72,7 @@ if [ "$profile" != fake ]; then
   printf 'Artefactos de Ferimenty: %s\n' "$out"
   data_dir="$out/data"
   runtime_profile=media
+  if [ "$profile" = voz ]; then runtime_profile=media-voz; fi
   check_args=()
   measure=()
   if [ "$profile" = real ]; then
