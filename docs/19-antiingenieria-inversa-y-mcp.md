@@ -205,14 +205,14 @@ sequenceDiagram
     S->>S: descuenta 1 unidad en el ledger (tid, estado emitido)
     S-->>G: ticket FTK1 {tid, sub, did, tipo, esfuerzo, modo, proyecto_ref, emitido, exp, nonce, idx_ledger} + hora_servidor
   end
-  G->>G: verifica firma, nonce, exp y did; ancla el reloj
+  G->>G: verifica firma, nonce, exp y did, ancla el reloj
   G->>S: POST /v1/tickets/{tid}/activar (firmado con la clave del dispositivo)
   S-->>G: llave de contenido sellada a clave_cifrado del dispositivo (estado activado)
   G->>P: descifra el paquete P1 con la llave de contenido (solo en memoria)
   G->>C: compila escenas, captura, ensambla
   C-->>G: MP4 (hash, duración, n.º de escenas)
   G->>S: POST /v1/tickets/{tid}/completar {huella_ensamblado, hash_salida} firmado
-  S->>S: estado completado; el tid no se reutiliza
+  S->>S: estado completado, el tid no se reutiliza
   Note over S: Ticket sin activar al vencer su TTL: se devuelve la unidad. Fallo del sistema verificable: anulado (máx. 2 al día, 18 §7.4)
 ```
 
@@ -382,7 +382,7 @@ sequenceDiagram
   L->>M: delete_project(project_id)   [reintento]
   M->>M: encuentra aprobación válida y la consume
   M-->>L: ok
-  Note over L,M: Un LLM inyectado no puede ver ni adivinar el código; sin aprobación, el reintento devuelve human_approval_required
+  Note over L,M: Un LLM inyectado no puede ver ni adivinar el código, sin aprobación, el reintento devuelve human_approval_required
 ```
 
 Decisión: **el código nunca se devuelve al LLM**. Si el usuario no puede aprobar por el canal, la acción no se ejecuta.

@@ -654,12 +654,12 @@ sequenceDiagram
   participant A as App local
   participant C as Ferimenty Cloud
   U->>A: Primer arranque: ve y acepta terminos (version y hash) y declara 18+
-  A->>A: genera install_id (128 bits al azar) y pares de claves; los guarda en el almacen seguro
+  A->>A: genera install_id (128 bits al azar) y pares de claves, los guarda en el almacen seguro
   A->>C: POST /v1/instalaciones (install_id, claves publicas, aceptacion, build_id, prueba de trabajo), firmado
   C->>C: valida prueba de trabajo, tope por hash de IP, version minima y build
   C->>C: crea instalaciones y aceptaciones (sujeto instalacion)
   C-->>A: FRL1 gratis firmada (sub = install_id, 48 h)
-  A->>C: tickets por install_id; cuota por dia UTC en el servidor
+  A->>C: tickets por install_id, cuota por dia UTC en el servidor
 ```
 
 **Reglas** [D salvo indicación]:
