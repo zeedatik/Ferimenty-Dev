@@ -71,6 +71,23 @@
         <p class="field__help">Entre 30 s y 10 min.</p>
       </fieldset>
 
+      <fieldset class="field" aria-describedby="f-dens-resultado">
+        <legend>Cuántas imágenes</legend>
+        <div class="choices choices--stack">
+          <label class="choice"><input type="radio" name="densidad" value="cantidad" checked><span>Por cantidad: un número exacto de imágenes</span></label>
+          <label class="choice"><input type="radio" name="densidad" value="ritmo"><span>Por ritmo: una imagen cada cierto tiempo</span></label>
+          <label class="choice"><input type="radio" name="densidad" value="automatico"><span>Automático: lo decide el guion</span></label>
+        </div>
+        <div id="f-dens-cantidad" class="field"><label for="f-nodos">Imágenes exactas (3 a 60)</label><input id="f-nodos" type="number" min="3" max="60" value="12" inputmode="numeric"></div>
+        <div id="f-dens-ritmo" class="field" hidden>
+          <label for="f-ritmo">Una imagen cada</label>
+          <select id="f-ritmo"><option value="2">2 segundos</option><option value="3" selected>3 segundos</option><option value="4">4 segundos</option><option value="6">6 segundos</option><option value="8">8 segundos</option><option value="otro">Personalizado</option></select>
+          <input id="f-ritmo-otro" type="number" min="1.5" max="30" step="0.5" value="5" inputmode="decimal" aria-label="Segundos por imagen" hidden>
+        </div>
+        <p id="f-dens-auto" class="field__help" hidden>El modelo elige entre un mínimo y un máximo según la riqueza visual: pocas imágenes para una idea sencilla, más si hay muchas acciones, lugares u objetos. Va de una imagen cada 8 s a una cada 2,5 s.</p>
+        <p id="f-dens-resultado" class="field__help" aria-live="polite"></p>
+      </fieldset>
+
       <div class="field">
         <label for="f-estilo">Estilo visual</label>
         <select id="f-estilo" name="estilo"></select>
@@ -145,7 +162,6 @@
               <option value="two_stage">Dos etapas: dirección y spec</option>
             </select>
           </div>
-          <div class="field"><label for="f-nodos">Máximo de imágenes (8 a 60)</label><input id="f-nodos" type="number" min="8" max="60" value="20" inputmode="numeric"></div>
           <div class="field"><label for="f-umbral">Umbral de aprobación del crítico (5 a 10)</label><input id="f-umbral" type="number" min="5" max="10" step="0.1" value="7" inputmode="decimal"></div>
           <div class="field"><label for="f-iter">Rondas máximas del crítico (1 a 15)</label><input id="f-iter" type="number" min="1" max="15" value="2" inputmode="numeric"></div>
           <div class="field"><label for="f-partes">Partes del video (1 a 10)</label><input id="f-partes" type="number" min="1" max="10" value="1" inputmode="numeric"></div>

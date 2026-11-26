@@ -58,6 +58,26 @@ assert.match(health.adapters.llm, /^fake:/);
 assert.deepEqual(health.tools, { chromium: false, ffmpeg: false, ollama: false });
 
 assert.ok((await json("/api/proyectos")).some((p) => p.id === id));
+
+// Densidad de escenas (contrato v15): el ritmo resuelve N, el rango se valida y los proyectos v14 no cambian.
+{
+  const base0 = await json(`/api/proyectos/${id}`);
+  const crear = (ajustes, duracion = 60) => ({
+    nombre: "Densidad", prompt_inicial: "Una idea", duracion_objetivo_seg: duracion, ajustes: { ...base0.ajustes, ...ajustes },
+  });
+  const creado = await json("/api/proyectos", 201, { method: "POST", body: crear({ densidad: { modo: "ritmo", segundos: 6 }, nodos_objetivo: 5 }) });
+  const leido = await json(`/api/proyectos/${creado.id}`);
+  assert.equal(leido.ajustes.nodos_objetivo, 10, "ritmo 6 s en 60 s = 10 imágenes");
+  assert.deepEqual(leido.ajustes.densidad, { modo: "ritmo", segundos: 6 });
+  await json("/api/proyectos", 422, { method: "POST", body: crear({ densidad: { modo: "ritmo", segundos: 1 } }) });
+  await json("/api/proyectos", 422, { method: "POST", body: crear({ densidad: { modo: "cantidad" }, nodos_objetivo: 2 }) });
+  await json("/api/proyectos", 422, { method: "POST", body: crear({ densidad: { modo: "cantidad" }, nodos_objetivo: 61 }) });
+  const minimo = await json("/api/proyectos", 201, { method: "POST", body: crear({ densidad: { modo: "cantidad" }, nodos_objetivo: 3 }) });
+  assert.equal((await json(`/api/proyectos/${minimo.id}`)).ajustes.nodos_objetivo, 3);
+  const sinModo = await json("/api/proyectos", 201, { method: "POST", body: crear({ densidad: undefined, nodos_objetivo: 9 }) });
+  assert.deepEqual((await json(`/api/proyectos/${sinModo.id}`)).ajustes.densidad, { modo: "cantidad" }, "un proyecto nuevo sin modo pide la cantidad exacta");
+  for (const extra of [creado.id, minimo.id, sinModo.id]) await request(`/api/proyectos/${extra}`, 200, { method: "DELETE" });
+}
 const project = await json(projectPath);
 assert.equal((await json(projectPath + "/estado")).estado, "ENSAMBLADO");
 const events = (await json(projectPath + "/progreso?despues=0")).eventos;

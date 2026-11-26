@@ -91,10 +91,12 @@ impl App {
                 Stage::Script if done => Some(format!("{} versiones", p.guion.versiones.len())),
                 Stage::Segment if done => Some(format!("{} nodos", p.beats.len())),
                 Stage::Voice if n_audio > 0 => Some(format!("{n_audio}/{} audios", p.beats.len())),
-                Stage::Scenes if n_scene > 0 => Some(format!(
-                    "{n_scene} PNG · máximo {}",
-                    p.ajustes.nodos_objetivo
-                )),
+                Stage::Scenes if n_scene > 0 => Some(match p.ajustes.densidad {
+                    Some(ferimenty_domain::SceneDensity::Automatico) | None => {
+                        format!("{n_scene} PNG · máximo {}", p.ajustes.nodos_objetivo)
+                    }
+                    Some(_) => format!("{n_scene} de {} PNG", p.ajustes.nodos_objetivo),
+                }),
                 _ => None,
             };
             let progreso = if running {

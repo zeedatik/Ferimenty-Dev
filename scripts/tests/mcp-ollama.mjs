@@ -39,7 +39,7 @@ test('despacha las tool_calls de Ollama y espera la descarga antes de lanzar Fer
       const prefix = 'argumentos JSON: ';
       const argumentsJson = JSON.parse(args.messages[0].content.split(prefix)[1]);
       if (fn.name === 'create_project') {
-        assert.equal(fn.parameters.properties.target_beats.minimum, 8);
+        assert.equal(fn.parameters.properties.target_beats.minimum, 3);
         assert.equal(argumentsJson.target_beats, 8);
         assert.equal(argumentsJson.target_seconds, 30);
       } else {

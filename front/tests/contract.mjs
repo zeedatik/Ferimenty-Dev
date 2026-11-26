@@ -117,5 +117,18 @@ const mock = readFileSync(join(FRONT, "mocks/server.mjs"), "utf8");
 const claves = ["salud", "presets-estilo", "tonos-guion", "restricciones-guion", "voces", "trabajos", "estado", "eventos", "progreso", "renders", "exportaciones", "etapas", "correr-automatico", "cancelar", "aprobar", "reabrir", "reordenar", "regenerar-imagen", "regenerar-audio", "escenas", "validar", "spec", "memoria", "prompt", "rehacer", "narracion", "voz", "revertir"];
 ok(claves.every((c) => mock.includes(`"${c}"`)), "mocks/server.mjs implementa todas las rutas que usa el front");
 
+// ---------- 7. densidad de escenas (contrato v15): el espejo JS coincide con ferimenty_domain::logic::density ----------
+const dens = await import(join(FRONT, "js/nucleo/densidad.js"));
+ok(dens.nodosPorRitmo(60, 3) === 20 && dens.nodosPorRitmo(30, 4) === 8 && dens.nodosPorRitmo(30, 30) === 3 && dens.nodosPorRitmo(600, 1.5) === 60, "densidad: ritmo = round(duración / segundos) entre 3 y 60");
+ok(JSON.stringify(dens.rangoAutomatico(60)) === "[8,24]" && JSON.stringify(dens.rangoAutomatico(30)) === "[4,12]", "densidad: rango automático coincide con el dominio");
+ok(dens.resumenDensidad({ modo: "cantidad", nodos: 12 }, 60).texto === "≈ 12 imágenes, 1 cada 5 s.", "densidad: resultado esperado «≈ 12 imágenes, 1 cada 5 s»");
+ok(dens.resumenDensidad({ modo: "cantidad", nodos: 60 }, 30).avisos.length === 1, "densidad: avisa si el ritmo no cabe en la voz");
+ok(dens.resumenDensidad({ modo: "ritmo", segundos: 30 }, 40).avisos.length >= 1, "densidad: avisa si el ritmo da menos de 3 imágenes");
+const api1 = dens.densidadApi({ modo: "ritmo", segundos: 6 }, 60);
+ok(api1.nodos_objetivo === 10 && api1.densidad.modo === "ritmo" && api1.densidad.segundos === 6, "densidad: el cuerpo de la API lleva modo y nodos resueltos");
+ok(dens.etiquetaDensidad({ nodos_objetivo: 20 }, 60) === "20 PNG como máximo", "densidad: un proyecto v14 sin modo conserva su etiqueta");
+const html = readFileSync(join(FRONT, "index.html"), "utf8");
+ok(/id="f-nodos"[^>]*min="3"[^>]*max="60"/.test(html) && /name="densidad" value="ritmo"/.test(html) && /name="densidad" value="automatico"/.test(html), "index.html ofrece los tres modos y el rango 3 a 60");
+
 console.log(fallos ? `\n${fallos} fallo(s)` : "\nContrato correcto");
 process.exit(fallos ? 1 : 0);

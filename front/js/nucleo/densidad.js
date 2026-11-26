@@ -1,0 +1,55 @@
+// Densidad de escenas (contrato v15): espejo de `ferimenty_domain::logic::density`. El servidor manda;
+// esto solo calcula el resultado esperado que se muestra al elegir el modo.
+export const MIN_NODOS = 3;
+export const MAX_NODOS = 60;
+export const MIN_RITMO = 1.5;
+export const MIN_PLANO_SEG = 1.5;
+const PALABRAS_POR_SEG = 2.7;
+const limita = (n, a, b) => Math.min(b, Math.max(a, n));
+const coma = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
+
+export const nodosPorRitmo = (duracion, segundos) => (segundos > 0 ? limita(Math.round(duracion / segundos), MIN_NODOS, MAX_NODOS) : MIN_NODOS);
+
+export function rangoAutomatico(duracion) {
+  const max = limita(Math.round(duracion / 2.5), MIN_NODOS, MAX_NODOS);
+  return [limita(Math.round(duracion / 8), MIN_NODOS, max), max];
+}
+
+/** Fragmento `ajustes` para la API: `nodos_objetivo` y `densidad`. */
+export function densidadApi({ modo, nodos, segundos }, duracion) {
+  if (modo === "ritmo") return { nodos_objetivo: nodosPorRitmo(duracion, segundos), densidad: { modo: "ritmo", segundos } };
+  if (modo === "automatico") return { nodos_objetivo: rangoAutomatico(duracion)[1], densidad: { modo: "automatico" } };
+  return { nodos_objetivo: nodos, densidad: { modo: "cantidad" } };
+}
+
+/** Texto del resultado esperado y avisos de compatibilidad con la voz. */
+export function resumenDensidad({ modo, nodos, segundos }, duracion) {
+  const avisos = [];
+  let texto;
+  let ideal;
+  if (modo === "automatico") {
+    const [min, max] = rangoAutomatico(duracion);
+    ideal = (min + max) / 2;
+    texto = `Entre ${min} y ${max} imágenes, según la historia (de 1 cada ${coma(duracion / max)} s a 1 cada ${coma(duracion / min)} s).`;
+  } else {
+    ideal = modo === "ritmo" ? nodosPorRitmo(duracion, segundos) : nodos;
+    texto = Number.isFinite(ideal) && ideal > 0 ? `≈ ${ideal} imágenes, 1 cada ${coma(duracion / ideal)} s.` : "";
+    if (modo === "ritmo" && duracion / segundos < MIN_NODOS) avisos.push(`con ese ritmo salen menos de ${MIN_NODOS} imágenes; se usarán ${MIN_NODOS}.`);
+  }
+  const cada = duracion / ideal;
+  if (cada < MIN_PLANO_SEG) avisos.push(`una imagen cada ${coma(cada)} s es más rápido que el mínimo legible de ${MIN_PLANO_SEG} s.`);
+  else if (cada * PALABRAS_POR_SEG < 4) avisos.push(`la voz diría unas ${Math.round(cada * PALABRAS_POR_SEG)} palabras por imagen: muy poco para narrar.`);
+  if (cada > 15) avisos.push(`una imagen cada ${Math.round(cada)} s se queda mucho tiempo en pantalla; sube la cantidad.`);
+  return { texto, avisos, ideal };
+}
+
+/** Etiqueta de la cabecera del proyecto según el modo guardado (los proyectos v4 a v14 no lo tienen). */
+export function etiquetaDensidad(ajustes, duracion) {
+  const d = ajustes.densidad;
+  if (!d) return `${ajustes.nodos_objetivo} PNG como máximo`;
+  if (d.modo === "automatico") return `automático, hasta ${ajustes.nodos_objetivo} imágenes`;
+  const cada = coma(duracion / ajustes.nodos_objetivo);
+  return d.modo === "ritmo"
+    ? `${ajustes.nodos_objetivo} imágenes (1 cada ${coma(d.segundos)} s)`
+    : `${ajustes.nodos_objetivo} imágenes exactas (1 cada ${cada} s)`;
+}

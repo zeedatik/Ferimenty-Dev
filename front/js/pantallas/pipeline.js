@@ -7,6 +7,7 @@ import {
   infoEstado, ESTADO_ETAPA, ETAPA_NOMBRE, ETAPA_RUTA, ETAPA_AYUDA, ETAPA_VERBO, ESTADOS_PARA_ETAPA,
   TIPO_BEAT, EMOCION, FASE, segundos, duracionLarga, bytes, hora, nombreVoz,
 } from "../nucleo/formato.js";
+import { etiquetaDensidad } from "../nucleo/densidad.js";
 import { renderGuion } from "./guion.js";
 
 import { FORMATOS } from "../nucleo/formatos.js";
@@ -71,7 +72,7 @@ function pintarCabecera() {
   const meta = [
     duracionLarga(proyecto.duracion_objetivo_seg),
     a.estilo.preset + " · " + a.estilo.aspecto,
-    `${a.nodos_objetivo} PNG como máximo`,
+    etiquetaDensidad(a, proyecto.duracion_objetivo_seg),
     "voz " + nombreVoz(a.voz),
     "guion " + ETIQUETA_ESFUERZO[esfuerzoDe(a)],
     "umbral " + String(a.umbral_aprobacion_guion).replace(".", ","),

@@ -4,11 +4,13 @@ use crate::core::App;
 use crate::stages::scenes::tokens_for;
 use crate::stages::{image_budget_issue, issue, validation};
 use async_trait::async_trait;
+use ferimenty_domain::logic::density;
 use ferimenty_domain::logic::effort::apply_policy_on_create;
 use ferimenty_domain::logic::input::{self, TextKind};
 use ferimenty_domain::logic::validate::validate_settings;
 use ferimenty_domain::{
-    FerimentyError, PipelineState, PipelineStatus, Project, ProjectId, ProjectSummary, Script,
+    FerimentyError, PipelineState, PipelineStatus, Project, ProjectId, ProjectSummary,
+    SceneDensity, Script,
 };
 use ferimenty_ports::{CreateProject, ProjectPatch, ProjectService};
 
@@ -68,6 +70,9 @@ impl ProjectService for App {
             return Err(validation(issues));
         }
         apply_policy_on_create(&mut req.ajustes);
+        // Contrato v15: un proyecto nuevo sin modo pide la cantidad EXACTA que indica `nodos_objetivo`.
+        req.ajustes.densidad.get_or_insert(SceneDensity::Cantidad);
+        density::sync_nodes(&mut req.ajustes, req.duracion_objetivo_seg);
         let p = Project {
             id: ProjectId::new(inner.d.ids.new_id()),
             nombre: req.nombre.trim().to_string(),
@@ -164,10 +169,12 @@ impl ProjectService for App {
         if let Some(x) = patch.prompt_inicial {
             p.prompt_inicial = x;
         }
+        let patch_duration = patch.duracion_objetivo_seg.is_some();
         if let Some(d) = patch.duracion_objetivo_seg {
             p.duracion_objetivo_seg = d;
         }
-        if let Some(a) = patch.ajustes {
+        if let Some(mut a) = patch.ajustes {
+            density::sync_nodes(&mut a, p.duracion_objetivo_seg);
             if a.nodos_objetivo < p.ajustes.nodos_objetivo
                 && (a.nodos_objetivo as usize) < p.planned_image_count()
             {
@@ -175,6 +182,8 @@ impl ProjectService for App {
             }
             p.ajustes = a;
             p.ajustes.sync_legacy_mode();
+        } else if patch_duration {
+            density::sync_nodes(&mut p.ajustes, p.duracion_objetivo_seg);
         }
         check(&p)?;
         inner.save(&mut p).await?;
