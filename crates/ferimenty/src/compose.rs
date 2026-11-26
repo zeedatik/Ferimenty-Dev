@@ -117,6 +117,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             if let Some(v) = &l.scene_model {
                 c.scene_model = v.clone();
             }
+            c.illustration_model.clone_from(&l.illustration_model);
             c.thinking_model = l.thinking_model.clone();
             if let Some(v) = l.num_ctx {
                 c.num_ctx = v;

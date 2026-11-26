@@ -37,6 +37,7 @@ pub struct OllamaConfig {
     pub writer_model: String,
     pub planner_model: String,
     pub scene_model: String,
+    pub illustration_model: Option<String>,
     /// Modelo de razonamiento; `None` desactiva `Thinking::Budget` (se ignora la petición).
     pub thinking_model: Option<String>,
     pub num_ctx: u32,
@@ -75,6 +76,7 @@ impl OllamaConfig {
             writer_model: p.model.into(),
             planner_model: p.model.into(),
             scene_model: p.model.into(),
+            illustration_model: None,
             thinking_model: None,
             num_ctx: 8192,
             role_limits: Vec::new(),

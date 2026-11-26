@@ -833,3 +833,35 @@ async fn real_ollama_thinking_budget_forcing() {
     assert!(v["score"].is_number());
     b.unload().await.unwrap();
 }
+
+#[tokio::test]
+async fn illustrator_uses_its_configured_model_and_releases_it() {
+    let server = MockServer::start().await;
+    no_resident_models(&server).await;
+    for model in ["scene", "illustration"] {
+        Mock::given(method("POST"))
+            .and(path("/api/chat"))
+            .and(body_partial_json(json!({"model": model})))
+            .respond_with(ndjson(&[chunk("ok"), done("stop", 1, 1)]))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/generate"))
+            .and(body_partial_json(json!({"model": model, "keep_alive": 0})))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(if model == "scene" { 2 } else { 1 })
+            .mount(&server)
+            .await;
+    }
+    let mut cfg = OllamaConfig::fast();
+    cfg.base_url = server.uri();
+    cfg.scene_model = "scene".into();
+    cfg.illustration_model = Some("illustration".into());
+    let backend = OllamaBackend::new(cfg).unwrap();
+    let cancel = CancelToken::new();
+    for role in [LlmRole::SceneAuthor, LlmRole::SceneIllustrator] {
+        backend.chat(req(role), &cancel).await.unwrap();
+    }
+    backend.unload().await.unwrap();
+}

@@ -78,6 +78,9 @@ pub struct LlmConfig {
     pub planner_model: Option<String>,
     #[serde(default)]
     pub scene_model: Option<String>,
+    /// Modelo opcional del dibujante. Por defecto usa scene_model.
+    #[serde(default)]
+    pub illustration_model: Option<String>,
     #[serde(default)]
     pub thinking_model: Option<String>,
     #[serde(default)]

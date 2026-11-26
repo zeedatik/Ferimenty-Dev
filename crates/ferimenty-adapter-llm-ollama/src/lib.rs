@@ -111,6 +111,11 @@ impl OllamaBackend {
             LlmRole::Critic | LlmRole::Segmenter | LlmRole::MemoryExtractor => {
                 &self.cfg.planner_model
             }
+            LlmRole::SceneIllustrator => self
+                .cfg
+                .illustration_model
+                .as_deref()
+                .unwrap_or(&self.cfg.scene_model),
             LlmRole::SceneAuthor | LlmRole::SceneFixer | LlmRole::SceneDirector => {
                 &self.cfg.scene_model
             }
@@ -520,6 +525,9 @@ impl LlmBackend for OllamaBackend {
                 &self.cfg.planner_model,
                 &self.cfg.scene_model,
             ];
+            if let Some(model) = &self.cfg.illustration_model {
+                models.push(model);
+            }
             if let Some(t) = &self.cfg.thinking_model {
                 models.push(t);
             }

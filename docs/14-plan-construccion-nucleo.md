@@ -623,6 +623,7 @@ Recursos (`ttlMs` largo, orden determinista): `ferimenty://playbook/index`, `pla
            writer_model = "qwen3:4b-instruct-2507-q4_K_M"
            planner_model = "qwen3:4b-instruct-2507-q4_K_M"
            scene_model = "qwen3:4b-instruct-2507-q4_K_M"
+           # illustration_model = "modelo-local:etiqueta" # opcional; hereda scene_model
            thinking_model = "qwen3:4b-thinking-2507-q4_K_M"   # opcional, solo ScriptWriter/Critic
            num_ctx = 8192
            thinking_budget_tokens = 2048

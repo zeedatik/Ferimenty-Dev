@@ -4,6 +4,7 @@
 pub(crate) mod assemble;
 pub(crate) mod narration;
 mod scene_drawing;
+mod scene_drawing_shapes;
 pub(crate) mod scenes;
 pub(crate) mod script;
 pub(crate) mod segment;

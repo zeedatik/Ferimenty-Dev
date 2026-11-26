@@ -1,0 +1,86 @@
+//! Siluetas construidas a partir de rasgos, con uniones definidas por la geometría.
+
+use serde_json::{Value, json};
+
+pub(super) fn recipe_layers(
+    drawing: &Value,
+    body: &str,
+    detail: &str,
+    line: &str,
+) -> Option<Value> {
+    let features = &drawing["features"];
+    match drawing["recipe"].as_str()? {
+        "quadruped" => {
+            let muzzle = match features["muzzle"].as_str() {
+                Some("bill") => {
+                    json!({"shape":"polygon","xy":[22,46,8,48,5,55,13,60,26,56],"color":detail})
+                }
+                Some("long") => {
+                    json!({"shape":"polygon","xy":[22,44,7,48,8,58,26,56],"color":body})
+                }
+                _ => json!({"shape":"ellipse","xy":[19,53,10,7],"color":detail}),
+            };
+            let tail = match features["tail"].as_str() {
+                Some("paddle") => {
+                    json!({"shape":"polygon","xy":[69,53,86,44,94,48,97,58,87,65,71,64],"color":detail})
+                }
+                Some("long") => {
+                    json!({"shape":"polygon","xy":[70,52,83,46,94,32,97,35,88,55,73,59],"color":body})
+                }
+                _ => json!({"shape":"ellipse","xy":[78,54,9,6],"color":body}),
+            };
+            let mut layers = json!([
+                tail,
+                {"shape":"ellipse","xy":[49,57,29,15],"color":body},
+                {"shape":"ellipse","xy":[27,48,13,12],"color":body},
+                {"shape":"ellipse","xy":[35,68,9,5],"color":detail},
+                {"shape":"ellipse","xy":[44,66,7,4],"color":detail},
+                {"shape":"ellipse","xy":[61,68,8,5],"color":detail},
+                {"shape":"ellipse","xy":[70,65,7,4],"color":detail},
+                muzzle,
+                {"shape":"ellipse","xy":[24,44,3,3],"color":line}
+            ]);
+            if features["ears"].as_bool() == Some(true) {
+                layers.as_array_mut()?.insert(
+                    2,
+                    json!({"shape":"ellipse","xy":[31,36,5,8],"color":detail}),
+                );
+            }
+            Some(layers)
+        }
+        "horn-base" => {
+            let mut layers = json!([
+                {"shape":"rect","xy":[12,69,70,19],"color":body},
+                {"shape":"polygon","xy":[12,69,25,60,81,60,82,69],"color":detail},
+                {"shape":"rect","xy":[15,80,64,4],"color":line},
+                {"shape":"polygon","xy":[62,65,69,64,74,48,68,42,62,49],"color":detail},
+                {"shape":"polygon","xy":[70,50,58,48,46,39,25,32,38,13,64,31,74,41],"color":detail},
+                {"shape":"ellipse","xy":[31,23,15,12],"color":detail},
+                {"shape":"ellipse","xy":[30,23,10,8],"color":line},
+                {"shape":"ellipse","xy":[29,23,4,4],"color":body}
+            ]);
+            if features["disc"].as_bool() == Some(true) {
+                layers
+                    .as_array_mut()?
+                    .insert(2, json!({"shape":"ellipse","xy":[42,65,21,4],"color":line}));
+                layers.as_array_mut()?.insert(
+                    3,
+                    json!({"shape":"ellipse","xy":[42,65,5,2],"color":detail}),
+                );
+            }
+            Some(layers)
+        }
+        "appliance" => Some(json!([
+            {"shape":"rect","xy":[13,22,74,55],"color":body},
+            {"shape":"rect","xy":[19,39,62,32],"color":line},
+            {"shape":"rect","xy":[23,45,54,22],"color":detail},
+            {"shape":"rect","xy":[28,41,44,3],"color":body},
+            {"shape":"ellipse","xy":[28,30,4,4],"color":detail},
+            {"shape":"ellipse","xy":[40,30,4,4],"color":detail},
+            {"shape":"rect","xy":[62,28,14,5],"color":line},
+            {"shape":"rect","xy":[18,76,9,5],"color":line},
+            {"shape":"rect","xy":[73,76,9,5],"color":line}
+        ])),
+        _ => None,
+    }
+}

@@ -89,6 +89,7 @@ impl FakeLlm {
             }
             LlmRole::Segmenter => segmenter_json(&req.user),
             LlmRole::SceneAuthor | LlmRole::SceneFixer => scene_json(&req.user),
+            LlmRole::SceneIllustrator => r#"{"candidate":0,"recipe":"none","layers":[]}"#.into(),
             LlmRole::SceneDirector => direction_json(&req.user),
             LlmRole::MemoryExtractor => extractor_json(&req.user),
         }

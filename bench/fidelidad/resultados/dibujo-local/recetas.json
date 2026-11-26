@@ -1,0 +1,75 @@
+{
+  "entorno": "macOS arm64, dev-mac, Ollama con Qwen3-4B instruct, Brave 158, static_png",
+  "alcance": "Una corrida por configuración de cada caso. D01 y D02 ya se habían usado para orientar el diseño.",
+  "casos": [
+    {
+      "corrida": "ilustracion-recetas",
+      "caso": "D01",
+      "trabajo": "succeeded",
+      "estado": "con_advertencias",
+      "receta": "quadruped",
+      "rasgos": {
+        "tail": "paddle"
+      },
+      "segundos_dibujante": 8.7,
+      "observacion_png": "La cola y el cuerpo estaban unidos. El pico elegido era redondo y el sujeto se superponía al personaje de apoyo.",
+      "png_local": "../Ferimenty-pruebas/ilustracion-recetas/png/D01.png"
+    },
+    {
+      "corrida": "ilustracion-recetas",
+      "caso": "D02",
+      "trabajo": "succeeded",
+      "estado": "respaldo",
+      "receta": "horn-base",
+      "rasgos": {
+        "disc": true
+      },
+      "segundos_dibujante": 17.8,
+      "observacion_png": "El disco y la bocina dibujados se reconocían. El personaje de apoyo quedaba parcialmente cubierto.",
+      "png_local": "../Ferimenty-pruebas/ilustracion-recetas/png/D02.png"
+    },
+    {
+      "corrida": "ilustracion-recetas-final",
+      "caso": "D01",
+      "trabajo": "succeeded",
+      "estado": "con_advertencias",
+      "receta": "quadruped",
+      "rasgos": {
+        "disc": false,
+        "ears": true,
+        "muzzle": "bill",
+        "tail": "paddle"
+      },
+      "segundos_dibujante": 22.7,
+      "observacion_png": "Perfil centrado con pico ancho, cola plana y cuatro patas, sin los iconos de apoyo. Los tonos oscuros reducen el contraste de los detalles.",
+      "png_local": "../Ferimenty-pruebas/ilustracion-recetas-final/png/D01.png"
+    },
+    {
+      "corrida": "ilustracion-recetas-final",
+      "caso": "D02",
+      "trabajo": "succeeded",
+      "estado": "respaldo",
+      "receta": "horn-base",
+      "rasgos": {
+        "disc": true,
+        "ears": false,
+        "muzzle": "round",
+        "tail": "short"
+      },
+      "segundos_dibujante": 16.5,
+      "observacion_png": "Disco, bocina y base centrados, sin personaje ni lupa. La base es amarilla y la bocina quedó oscura pese al texto.",
+      "png_local": "../Ferimenty-pruebas/ilustracion-recetas-final/png/D02.png"
+    },
+    {
+      "corrida": "ilustracion-recetas-horno",
+      "caso": "H02",
+      "trabajo": "succeeded",
+      "estado": "con_advertencias",
+      "receta": null,
+      "rasgos": null,
+      "segundos_dibujante": null,
+      "observacion_png": "El director omitió el horno de su acción visual, así que el dibujante no recibió el objeto. La escena conservó los iconos de la autoría normal.",
+      "png_local": "../Ferimenty-pruebas/ilustracion-recetas-horno/png/H02.png"
+    }
+  ]
+}

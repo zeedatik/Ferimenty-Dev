@@ -1,11 +1,12 @@
 //! Dibuja un elemento que quedó fuera del catálogo con capas de formas y colores del preset.
 
+use super::scene_drawing_shapes::recipe_layers;
 use crate::core::Ctx;
 use crate::llm::system_prompt;
 use crate::stages::issue;
 use ferimenty_domain::{
-    Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, SceneBrief, SceneDirection,
-    SceneSpec, ShotScale, StyleConfig, ValidationReport,
+    ActionSource, Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, SceneBrief,
+    SceneDirection, SceneSpec, ShotScale, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::brief::fold;
 use ferimenty_playbook::fidelity::{catalog_gap, narration_gaps, resolve_element};
@@ -74,6 +75,21 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
         viewbox: "0 0 100 100".into(),
         svg,
     })
+}
+
+fn illustration(drawing: &Value, tokens: &StyleTokens, background: &str) -> Option<Fragment> {
+    if drawing["recipe"].as_str() == Some("free") {
+        return fragment(&drawing["layers"], tokens, background);
+    }
+    let body = drawing["body"].as_str()?;
+    let detail = drawing["detail"].as_str()?;
+    let line = if tokens.colors.contains_key("ink") {
+        "ink"
+    } else {
+        tokens.bgs.get(background)?.text.as_str()
+    };
+    let layers = recipe_layers(drawing, body, detail, line)?;
+    fragment(&layers, tokens, background)
 }
 
 pub(super) async fn fill_gap(
@@ -158,7 +174,7 @@ pub(super) async fn fill_gap(
 
     let palette: Vec<_> = tokens.colors.keys().collect();
     let request = ChatRequest {
-        role: LlmRole::SceneAuthor,
+        role: LlmRole::SceneIllustrator,
         system: system_prompt("dibujante_escena"),
         user: format!(
             "beat_id: {}\n{}",
@@ -174,9 +190,17 @@ pub(super) async fn fill_gap(
             })
         ),
         json_schema: Some(json!({
-            "type":"object","additionalProperties":false,"required":["blueprint","candidate","layers"],
+            "type":"object","additionalProperties":false,"required":["candidate","recipe","features","body","detail","layers"],
             "properties":{
-                "blueprint":{"type":"string","maxLength":380},
+                "recipe":{"enum":["quadruped","horn-base","appliance","free","none"]},
+                "features":{"type":"object","additionalProperties":false,"required":["muzzle","tail","ears","disc"],"properties":{
+                    "muzzle":{"enum":["round","long","bill"]},
+                    "tail":{"enum":["short","long","paddle"]},
+                    "ears":{"type":"boolean"},
+                    "disc":{"type":"boolean"}
+                }},
+                "body":{"enum":palette},
+                "detail":{"enum":palette},
                 "candidate":{"type":"integer","minimum":0,"maximum":candidates.len()-1},
                 "layers":{"type":"array","maxItems":14,"items":{
                     "type":"object","additionalProperties":false,"required":["part","shape","xy","color"],
@@ -207,9 +231,16 @@ pub(super) async fn fill_gap(
             .as_u64()
             .and_then(|n| usize::try_from(n).ok())
         && let Some(label) = candidates.get(index)
-        && let Some(fragment) = fragment(&drawing["layers"], tokens, &spec.bg.token)
+        && let Some(fragment) = illustration(&drawing, tokens, &spec.bg.token)
     {
         let is_subject = missing_subject.is_some_and(|subject| fold(subject) == fold(label));
+        let isolated = is_subject
+            && brief.cast.is_empty()
+            && direction.is_none_or(|d| d.cast.is_empty() && d.props.is_empty())
+            && action.is_none_or(|a| {
+                a.source != ActionSource::User
+                    && !a.resolved.iter().any(|r| r.via.as_deref() == Some("user"))
+            });
         for (slot, index, only_subject) in slots {
             if only_subject && !is_subject {
                 continue;
@@ -233,8 +264,20 @@ pub(super) async fn fill_gap(
             } else {
                 composed.props[index] = prop;
             }
+            if isolated {
+                composed.cast.clear();
+                composed.marks.clear();
+                composed.motion = None;
+                composed.props.retain(|prop| prop.id == DRAWN_PROP_ID);
+                composed.hero = "props.0".into();
+                composed.composition = Some(Composition {
+                    shot: ShotScale::PrimerPlano,
+                    anchor: Anchor::Center,
+                    floor: false,
+                });
+            }
             let mut checked = validate_spec(&json!(composed), style);
-            if !checked.ok && is_subject {
+            if !checked.ok && is_subject && !isolated {
                 composed.hero.clone_from(&spec.hero);
                 composed.composition.clone_from(&spec.composition);
                 checked = validate_spec(&json!(composed), style);
@@ -244,6 +287,7 @@ pub(super) async fn fill_gap(
                 let gap = catalog_gap(label);
                 report.warnings.retain(|w| {
                     (w.code != gap.code || w.message != gap.message)
+                        && !(isolated && w.code == "coverage_imposed")
                         && !replaced.is_some_and(|prop| {
                             w.code == "coverage_imposed"
                                 && w.message.contains(&format!("(prop {})", prop.id))
@@ -277,6 +321,37 @@ pub(super) async fn fill_gap(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recipes_render_as_valid_svg_in_each_preset() {
+        for (preset, background) in [
+            ("simple-eficaz", "teal"),
+            ("comic-warm", "sepia"),
+            ("flat-night", "carbon"),
+            ("hud-dark", "carbon"),
+        ] {
+            let tokens = StyleTokens::load(preset, None).unwrap();
+            let bg = if tokens.bgs.contains_key(background) {
+                background
+            } else {
+                tokens.bgs.keys().next().unwrap()
+            };
+            let colors: Vec<_> = tokens.colors.keys().take(2).collect();
+            for recipe in ["quadruped", "horn-base", "appliance"] {
+                let drawing = json!({
+                    "recipe":recipe,
+                    "features":{"muzzle":"bill","tail":"paddle","ears":true,"disc":true},
+                    "body":colors[0], "detail":colors[1]
+                });
+                let svg = illustration(&drawing, &tokens, bg).unwrap().svg;
+                assert!(
+                    ferimenty_scene::sanitize_svg(&svg).is_ok(),
+                    "{preset}: {recipe}"
+                );
+            }
+            assert!(illustration(&json!({"recipe":"unknown"}), &tokens, bg).is_none());
+        }
+    }
 
     #[test]
     fn drawing_accepts_palette_and_geometry_and_rejects_invalid_coords() {
