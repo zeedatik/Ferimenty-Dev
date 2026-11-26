@@ -1,0 +1,284 @@
+{
+  "perfil": "dev-mac",
+  "entorno": "macOS arm64, Ollama nativo, qwen3:4b-instruct-2507-q4_K_M, Brave 158.1.100.59, static_png",
+  "alcance": "Una corrida por conjunto, antes del ajuste final de límites y colores que coinciden con el fondo.",
+  "raiz_png_local": "../Ferimenty-pruebas (fuera del repositorio)",
+  "escenas": [
+    {
+      "caso": "D01",
+      "trabajo": "succeeded",
+      "estado": "con_advertencias",
+      "dibujo_aceptado": true,
+      "llamada_dibujo_seg": 29.6,
+      "respuesta_dibujante": {
+        "blueprint": "Vista de perfil medio. Cuerpo principal ovalado y ancho, centrado en (50,60), representando al ornitorrinco en acción de nadar. Pico ancho de pato sale hacia adelante desde la cabeza, extendido en forma de elipse ampliada, con centro en (45,40), radio 10x15. Cuatro patas cortas, cada una como un pequeño rectángulo, nacen desde el borde inferior del cuerpo, en coordenadas (40,70",
+        "candidate": 0,
+        "layers": [
+          {
+            "color": "teal",
+            "part": "cuerpo principal",
+            "shape": "ellipse",
+            "xy": [
+              50,
+              60,
+              25,
+              18
+            ]
+          },
+          {
+            "color": "marino",
+            "part": "pico ancho de pato",
+            "shape": "ellipse",
+            "xy": [
+              45,
+              40,
+              15,
+              20
+            ]
+          },
+          {
+            "color": "beige-d",
+            "part": "pata delantera izquierda",
+            "shape": "rect",
+            "xy": [
+              35,
+              70,
+              8,
+              6
+            ]
+          },
+          {
+            "color": "beige-d",
+            "part": "pata delantera derecha",
+            "shape": "rect",
+            "xy": [
+              65,
+              70,
+              8,
+              6
+            ]
+          },
+          {
+            "color": "beige-d",
+            "part": "pata trasera izquierda",
+            "shape": "rect",
+            "xy": [
+              35,
+              80,
+              8,
+              6
+            ]
+          },
+          {
+            "color": "beige-d",
+            "part": "pata trasera derecha",
+            "shape": "rect",
+            "xy": [
+              65,
+              80,
+              8,
+              6
+            ]
+          },
+          {
+            "color": "turquesa",
+            "part": "cola plana como pala",
+            "shape": "polygon",
+            "xy": [
+              50,
+              90,
+              40,
+              95,
+              45,
+              100,
+              55,
+              100,
+              60,
+              95,
+              65,
+              90,
+              55,
+              85,
+              50,
+              85
+            ]
+          }
+        ]
+      },
+      "avisos_dibujo": [
+        {
+          "code": "local_drawing",
+          "path": "/fragment",
+          "message": "Dibujo local de «ornitorrinco». Revisa su parecido con lo que pediste.",
+          "hint": null,
+          "fix": null
+        }
+      ],
+      "observacion_png": "Aparecieron formas nuevas y ocuparon el foco. La silueta no se reconocía como ornitorrinco sin el título.",
+      "png_local": "dibujo-local-plan/png/D01.png"
+    },
+    {
+      "caso": "D02",
+      "trabajo": "succeeded",
+      "estado": "respaldo",
+      "dibujo_aceptado": false,
+      "llamada_dibujo_seg": 22.2,
+      "respuesta_dibujante": {
+        "blueprint": "Perfil lateral. Gramófono de bocina dorada, cuerpo principal en forma de caja de madera en (50,60). Disco negro gira sobre el cuerpo, centrado en (50,60), con borde que se extiende hacia (40,55) a (60,65). Bocina dorada se abre hacia arriba como una flor, con forma de elipse abierta, centro en (50,75), radio superior 10, radio inferior 20. El cuerpo de la caja madera tiene un c",
+        "candidate": 0,
+        "layers": [
+          {
+            "color": "beige",
+            "part": "cuerpo de la caja de madera",
+            "shape": "ellipse",
+            "xy": [
+              50,
+              60,
+              30,
+              20
+            ]
+          },
+          {
+            "color": "carbon",
+            "part": "borde inferior del cuerpo",
+            "shape": "polygon",
+            "xy": [
+              40,
+              55,
+              60,
+              55,
+              60,
+              65,
+              40,
+              65
+            ]
+          },
+          {
+            "color": "blanco",
+            "part": "disco negro girando",
+            "shape": "ellipse",
+            "xy": [
+              50,
+              60,
+              15,
+              15
+            ]
+          },
+          {
+            "color": "teal",
+            "part": "bocina dorada abierta",
+            "shape": "ellipse",
+            "xy": [
+              50,
+              75,
+              20,
+              30
+            ]
+          },
+          {
+            "color": "naranja",
+            "part": "borde interno de la bocina",
+            "shape": "polygon",
+            "xy": [
+              48,
+              75,
+              52,
+              75,
+              52,
+              85,
+              48,
+              85
+            ]
+          }
+        ]
+      },
+      "avisos_dibujo": [
+        {
+          "code": "local_drawing_unavailable",
+          "path": "/fragment",
+          "message": "El modelo local no entregó un dibujo que se pudiera colocar en esta escena.",
+          "hint": "puedes precisar los rasgos en el prompt de imagen y regenerar",
+          "fix": null
+        }
+      ],
+      "observacion_png": "Una elipse sobresalía cinco unidades y el validador de esa corrida descartó el dibujo. Se capturó la escena de respaldo.",
+      "png_local": "dibujo-local-plan/png/D02.png"
+    },
+    {
+      "caso": "H02",
+      "trabajo": "succeeded",
+      "estado": "con_advertencias",
+      "dibujo_aceptado": true,
+      "llamada_dibujo_seg": 25.5,
+      "respuesta_dibujante": {
+        "blueprint": "Vista frontal. Cuerpo principal en forma de elipse, centrado en (50,60), representando el interior de una cocina. Huevos en forma de dos elipses superpuestas, una al lado de la otra, en (45,50) y (55,50), con el centro de cada una alineado con el eje del cuerpo. Harina como una capa de polígono irregular que nace del borde inferior del cuerpo, en (40,70), extendiéndose hacia (6",
+        "candidate": 0,
+        "layers": [
+          {
+            "color": "amarillo",
+            "part": "huevos superiores",
+            "shape": "ellipse",
+            "xy": [
+              45,
+              50,
+              10,
+              8
+            ]
+          },
+          {
+            "color": "amarillo",
+            "part": "huevos inferiores",
+            "shape": "ellipse",
+            "xy": [
+              55,
+              50,
+              10,
+              8
+            ]
+          },
+          {
+            "color": "beige-d",
+            "part": "harina",
+            "shape": "polygon",
+            "xy": [
+              40,
+              70,
+              50,
+              75,
+              60,
+              80,
+              55,
+              85,
+              45,
+              80,
+              40,
+              75
+            ]
+          },
+          {
+            "color": "granate",
+            "part": "interior-cuerpo",
+            "shape": "ellipse",
+            "xy": [
+              50,
+              60,
+              30,
+              20
+            ]
+          }
+        ]
+      },
+      "avisos_dibujo": [
+        {
+          "code": "local_drawing",
+          "path": "/fragment",
+          "message": "Dibujo local de «harina». Revisa su parecido con lo que pediste.",
+          "hint": null,
+          "fix": null
+        }
+      ],
+      "observacion_png": "Se creó un dibujo para harina. El horno siguió ausente y una capa del color del fondo ocultó parte del dibujo.",
+      "png_local": "dibujo-local-horno/png/H02.png"
+    }
+  ]
+}

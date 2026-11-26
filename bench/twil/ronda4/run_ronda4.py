@@ -73,6 +73,7 @@ class Proxy(BaseHTTPRequestHandler):
             rec.update(beat=m.group(1) if m else None, system=sys_txt, options=j.get("options"), user_chars=len(usr),
                        system_chars=len(j["messages"][0]["content"]))
             rec["role"] = ("director" if "director de escena" in sys_txt else
+                           "dibujante" if "ilustrador vectorial" in sys_txt else
                            "autor2" if "autor de escenas" in sys_txt else
                            "autor1" if sys_txt.startswith("Diriges") else
                            "corrector" if sys_txt.startswith("Corriges") else "otro")

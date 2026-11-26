@@ -66,7 +66,7 @@ function pintarResuelto(cont, va, { bloqueado, alElegir } = {}) {
       : null;
     if (!e.kind) {
       return h("li", { class: "issue issue--warn" }, icono("aviso"), h("div", null,
-        h("p", null, `${etiquetaDe(e.text)}: no hay símbolo que supere el umbral (se mostrará sin ese elemento).`), cambiar, abierto));
+        h("p", null, `${etiquetaDe(e.text)}: fuera de la biblioteca. El modelo local puede intentar dibujarlo.`), cambiar, abierto));
     }
     const origen = e.via === "user" ? "elegido por ti" : lib ? `biblioteca, por ${COMO[e.how] || "palabras clave"}${e.score != null ? " " + e.score + " %" : ""}` : KIND[e.kind] || e.kind;
     return h("li", { class: "issue" }, lib ? h("img", { src: api.bibliotecaSvgUrl(e.id), alt: "", width: 40, height: 40, class: "simbolo__img" }) : icono("hecha"),
@@ -185,7 +185,7 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
         ? "Este proyecto usa autoría en una etapa: no hay director de escena, así que no existe un prompt guardado de esta imagen (la spec de abajo es lo que se dibujó). Puedes escribir tú una dirección y regenerar solo esta imagen con el autor de dos etapas; para que las próximas escenas también tengan prompt editable, cambia el proyecto a dos etapas."
         : "Esta escena no tiene dirección guardada (se creó con una spec propia). Escribe una y se usará para regenerar la imagen.") : null,
       h("p", { class: "field__help" }, "Es la dirección que recibe el autor de la escena. Al regenerar solo se rehace esta imagen; la anterior queda en «Versiones» y puedes volver a ella."),
-      campo("pr-imagen", "Prompt de la imagen (qué debe verse)", f.imagen, "Una línea: «Sujeto: verbo. Como: metáfora. Mostrar: casco militar, formación.» Si lo cambias, la regeneración lo respeta. Déjalo vacío para que lo decida el director."),
+      campo("pr-imagen", "Prompt de la imagen (qué debe verse)", f.imagen, "Ejemplo: «Gramófono: girar. Mostrar: gramófono, bocina dorada, disco negro.» Nombra el elemento aunque no esté en la biblioteca."),
       resuelto,
       campo("pr-titulo", "Título en pantalla", f.title, "Hasta 7 palabras. Se imprime tal cual, en mayúsculas."),
       campo("pr-accion", "Qué se ve (acción)", f.action),
@@ -197,12 +197,12 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
       campo("pr-jerarquia", "Jerarquía (qué se lee primero)", f.emphasis),
       campo("pr-dato", "Dato o cifra destacada", f.data),
       campo("pr-tono", "Tono y estilo", f.mood),
-      campo("pr-nota", "Tu indicación para el autor (opcional)", f.note, `Texto libre, hasta ${NOTA_MAX} caracteres. Prevalece sobre lo demás mientras quepa en el catálogo.`),
+      campo("pr-nota", "Tu indicación para el autor (opcional)", f.note, `Texto libre, hasta ${NOTA_MAX} caracteres. Describe la silueta y los rasgos visibles de cualquier elemento nuevo.`),
       errores,
       h("div", { class: "row" }, bValidar, bRegenerar),
       avisos,
       h("details", { class: "prompt__crudo" }, h("summary", null, "Prompt completo que recibe el autor (solo lectura)"), previo),
-      vista.warnings?.length ? h("p", { class: "text-small text-soft" }, `La última captura dejó ${vista.warnings.length} aviso(s) de la escena; no impiden editar.`) : null);
+      vista.warnings?.length ? h("ul", null, vista.warnings.map((w) => h("li", { class: "text-small text-soft" }, w.message))) : null);
   }
   cargar();
   return det;

@@ -1,0 +1,25 @@
+{
+  "memoria": {
+    "setting": {"place": "Escenarios de cuento", "era": "Indeterminada", "backdrop": "Paisaje sencillo"}
+  },
+  "narraciones": [
+    {
+      "id": "D01-ornitorrinco",
+      "tipo": "prop", "fase": "ejemplo", "emocion": "revelation", "reparto": [],
+      "texto": "El ornitorrinco nada de perfil con su pico ancho de pato, cuatro patas cortas y una cola plana como una pala.",
+      "concepto": "ornitorrinco nadando de perfil"
+    },
+    {
+      "id": "D02-gramofono",
+      "tipo": "prop", "fase": "ejemplo", "emocion": "calm", "reparto": [],
+      "texto": "El gramófono hace girar un disco negro sobre la caja de madera. Su bocina dorada se abre hacia arriba como una flor.",
+      "concepto": "gramófono de bocina dorada"
+    },
+    {
+      "id": "D03-dragon",
+      "tipo": "prop", "fase": "ejemplo", "emocion": "tension", "reparto": [],
+      "texto": "El dragón verde levanta vuelo con las alas de murciélago abiertas, dos cuernos amarillos y la cola larga curvada hacia abajo.",
+      "concepto": "dragón verde que levanta vuelo"
+    }
+  ]
+}

@@ -40,7 +40,7 @@
     },
     "chip": {"type": ["string", "null"], "maxLength": 28},
     "cast": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/cast_member"}},
-    "props": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/prop"}},
+    "props": {"description": "El id reservado dibujo-local usa el arte de fragment y solo puede aparecer una vez.", "type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/prop"}},
     "marks": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
     "hero": {"type": "string", "pattern": "^(cast\\.[0-9]+|props\\.[0-9]+|title)$"},
     "framing": {

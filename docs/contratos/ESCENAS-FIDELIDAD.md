@@ -384,3 +384,12 @@ No leí el contrato v9 (lo implementa otro agente); estas son las condiciones qu
 3. **`brief_hash` y obsolescencia.** El brief cambia al ampliarse el catálogo; la dirección de un proyecto antiguo queda marcada `direction_stale`, como ya ocurre.
 4. **El usuario ve `resolved` y los `catalog_gap`.** Es la forma de no repetir «el libro desaparece sin aviso».
 5. **Orden.** F1 puede empezar con el campo en solo lectura (el front ya muestra la dirección en solo lectura) y activar la edición cuando v9 la publique.
+
+
+## Dibujo local de elementos fuera del catálogo
+
+El director nombra los elementos concretos en `visual_action.must_show`, aunque no existan en el catálogo. Tras la resolución normal, si el sujeto o un elemento solicitado queda sin resolver y hay una posición disponible, el mismo modelo local recibe la narración, la acción visual, la indicación del editor y los colores del preset. Elige un candidato, describe la silueta principal y la relación entre sus piezas en `blueprint`, y entrega capas de elipses, rectángulos y polígonos con salida JSON restringida. Rust construye el SVG en un lienzo de 100 × 100, aplica la validación de fragmentos y prueba los slots libres. Si el plano está lleno, un dibujo puede ocupar el lugar de un apoyo secundario. Cuando el sujeto necesita dibujo, también puede sustituir un símbolo que solo represente una parte del sujeto. Se respetan el héroe original como elemento de la escena, los props explícitos y las elecciones de símbolo fijadas por el usuario.
+
+El [prompt del dibujante](../../crates/ferimenty-playbook/assets/prompts/dibujante_escena.md) sigue el orden silueta, rasgos distintivos, capas y revisión a escala pequeña. Para una carabela, define el casco y la popa, levanta los mástiles y separa las velas. Las formas elegidas por el modelo pasan por la misma captura que el resto de la escena.
+
+Se persiste un `fragment` y un prop con el id reservado `dibujo-local`. El prop usa los slots y la geometría de los demás objetos. El editor muestra un aviso con el elemento generado y permite precisar rasgos en el prompt y regenerar la imagen. Si el modelo se abstiene o falla, se conserva la escena anterior al dibujo y se registra el aviso. Hay un intento y hasta un dibujo por plano. El registro compartido entre escenas y los paquetes de estilo siguen en [Estilos y entidades](ESTILOS-Y-ENTIDADES.md).

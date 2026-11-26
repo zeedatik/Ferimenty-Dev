@@ -1,5 +1,8 @@
 # Instrucciones para la siguiente IA (traspaso del 2026-11-26)
 
+Actualización del traspaso: se incorporó el [dibujo local por plano](contratos/ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo). El modelo genera capas de formas geométricas cuando falta arte, y Rust valida y coloca el resultado. El detalle de la prueba y las limitaciones están en el [registro de continuidad](continuidad.md).
+
+
 Este documento es el punto de entrada para quien retome Ferimenty después de esta sesión. La IA que lo escribe agotó su cuota semanal: **no hay nadie más en la sesión actual para aclarar dudas**, así que aquí está lo decidido, lo pendiente, el orden recomendado y las reglas de trabajo aprendidas por las malas.
 
 Léelo en este orden: `AGENTS.md` → este documento → `docs/continuidad.md` (bloque «Estado actual» al inicio) → `docs/contratos/FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md` → `docs/contratos/ESTILOS-Y-ENTIDADES.md`.

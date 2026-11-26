@@ -289,7 +289,15 @@ fn asset_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<Validatio
         );
     }
     for (i, p) in spec.props.iter().enumerate() {
-        if !cat.has_prop(&p.id) {
+        let drawn = p.id == crate::DRAWN_PROP_ID
+            && spec.fragment.is_some()
+            && spec
+                .props
+                .iter()
+                .filter(|p| p.id == crate::DRAWN_PROP_ID)
+                .count()
+                == 1;
+        if !drawn && !cat.has_prop(&p.id) {
             bad(
                 errors,
                 format!("/props/{i}/id"),

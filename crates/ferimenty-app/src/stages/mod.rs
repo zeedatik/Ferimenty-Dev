@@ -3,6 +3,7 @@
 
 pub(crate) mod assemble;
 pub(crate) mod narration;
+mod scene_drawing;
 pub(crate) mod scenes;
 pub(crate) mod script;
 pub(crate) mod segment;

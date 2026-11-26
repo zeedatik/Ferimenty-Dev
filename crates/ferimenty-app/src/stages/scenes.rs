@@ -190,6 +190,8 @@ pub(crate) fn shot_beat(original: &Beat, after: bool) -> Beat {
 /// «hallazgos que evitar» al regenerar (no entran al brief ni a su hash).
 const INFO_CODES: &[&str] = &[
     "catalog_gap",
+    "local_drawing",
+    "local_drawing_unavailable",
     "visual_imposed",
     "coverage_partial",
     "action_not_shown",
@@ -1684,7 +1686,20 @@ async fn llm_loop(
             .await;
         author(ctx, p, tokens, w).await?;
         // Se guarda la spec ya aceptada: si se cancela, no se pierde.
-        let spec = w.spec.clone().expect("author deja una spec");
+        let mut spec = w.spec.take().expect("author deja una spec");
+        let beat = w.shot_beat(&p.beats[w.idx]);
+        let brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+        super::scene_drawing::fill_gap(
+            ctx,
+            &brief,
+            &p.ajustes.estilo,
+            tokens,
+            w.direction.as_ref(),
+            &mut spec,
+            &mut w.report,
+        )
+        .await?;
+        w.spec = Some(spec.clone());
         let slot = w.scene_slot(&mut p.beats[w.idx]);
         let prev_png = slot.as_ref().and_then(|s| s.png.clone());
         let estado = if w.fallback {

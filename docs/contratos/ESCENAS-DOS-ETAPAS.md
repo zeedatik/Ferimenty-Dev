@@ -21,6 +21,8 @@ beat + memoria aprobada + estilo + tono + lienzo + catálogo (+ hallazgos previo
 
 Todo ocurre dentro de la misma fase LLM: una sola carga pesada (puerta `llm`), descarga confirmada antes de Chromium. El director usa el mismo modelo y el mismo `num_ctx` que el autor (otro `num_ctx` recargaría el modelo). Cancelar entre etapas termina el trabajo sin guardar escenas parciales. `intentos` cuenta llamadas por encima del primer par: una escena sin reintentos tiene `intentos = 1`.
 
+Antes de descargar el modelo, Ferimenty puede pedirle un [dibujo vectorial de un elemento fuera del catálogo](ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo). Se cuenta por separado de los intentos de autoría de la spec y se guarda con ella.
+
 ## Etapa 0: SceneBrief
 
 `ferimenty_playbook::brief::compose(&BriefInput) -> SceneBrief` (puro; `hash` = SHA-256 del JSON canónico sin el propio `hash`). Contenido: beat (narración, concepto, tipo, fase, emoción, duración, plantilla sugerida), `memory_source` (`approved`, `derived`, `none`), lugar/época/fondo, solo el reparto del beat (nombre, símbolo, ancla, accesorios), estilo (preset, acento, paleta, fondo de la fase), tonos (id y primera oración de la descripción del catálogo, hasta 3), lienzo (aspecto, resolución real, layout), catálogo con límites y hallazgos previos (hasta 4). Degradación: sin memoria aprobada el reparto se deriva de `personajes` del proyecto y el lugar queda vacío; sin personajes, `none`. Sirve a clientes MCP por `ferimenty://projects/{id}/scenes/{beat_id}/brief` y a HTTP por `GET .../escenas/{beat}/brief` (el `SceneBriefView` añade la dirección vigente y `direction_stale` si su `brief_hash` ya no coincide con el contexto).

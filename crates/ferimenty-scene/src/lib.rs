@@ -24,6 +24,9 @@ use sha2::{Digest, Sha256};
 /// Versión del compilador; entra en el hash de entrada de la escena (docs/14 §3.1).
 pub const COMPILER_VERSION: &str = "scene-compiler/1";
 
+/// Prop que ocupa un slot normal y toma su arte del fragmento de la escena.
+pub const DRAWN_PROP_ID: &str = "dibujo-local";
+
 /// SHA-256 (hex) de la spec canónica (claves ordenadas).
 pub fn spec_hash(spec: &SceneSpec) -> String {
     let v = serde_json::to_value(spec).unwrap_or_default();

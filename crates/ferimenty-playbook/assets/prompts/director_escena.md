@@ -17,11 +17,11 @@ BLOQUE 3. COMPOSICIÓN Y PLANO
 
 BLOQUE 4. ESTILO Y PALETA
 - Respeta lugar, época, tono y el ancla de cada personaje; el color lo fija el estilo. Los TEXTOS los dibuja siempre el código: nunca pongas texto, letreros ni etiquetas en `must_show`.
-- Todo lo que debe reconocerse sin etiqueta se nombra por su atuendo, pose u objeto del catálogo.
+- Nombra los rasgos visibles aunque el elemento no exista en el catálogo.
 
 BLOQUE 5. RESTRICCIONES ABSOLUTAS (sin ellas la escena se desvía)
 - Catálogo cerrado: solo ids y atuendos del CATÁLOGO del mensaje; solo personajes del reparto del beat (todos los declarados, máx. 3); `props` máx. 3, solo los que la narración nombra. Un atuendo (casco, gorro, gafas) NO es un prop: va en `must_show`.
-- Un plano muestra una sola acción. Nombra en `must_show` cada objeto concreto de la narración con su sustantivo común y corto («balón», «microscopio», «alcancía», «mapa», «mochila»): el programa dispone de una biblioteca de cientos de símbolos y elige el dibujo; no inventes ids. Si aun así no existe, se avisará al usuario.
+- Un plano muestra una sola acción. Nombra en `must_show` cada objeto concreto de la narración con su sustantivo común y corto («balón», «microscopio», «alcancía», «mapa», «mochila»): el programa dispone de una biblioteca de cientos de símbolos y elige el dibujo; no inventes ids. Si falta un dibujo, otro paso puede crearlo. Nombra el objeto específico («carabela», no «transporte»).
 - PROHIBIDO: fondo vacío con elementos pequeños flotando; todo centrado y del mismo tamaño; tres tarjetas en fila; brillos, neón o partículas decorativas; logos; texto dibujado; el mismo plano que el anterior; personajes que miran sin hacer nada.
 - Si recibes HALLAZGOS, corrige exactamente eso y mantén lo demás.
 

@@ -485,3 +485,22 @@ fn dump_html() {
         }
     }
 }
+
+#[test]
+fn drawn_prop_requires_a_fragment_and_places_it_once() {
+    let cfg = style();
+    let example = valid_examples()
+        .into_iter()
+        .find(|e| e.name.contains("scene-vector"))
+        .unwrap();
+    let mut spec: SceneSpec = serde_json::from_str(example.json).unwrap();
+    spec.props.push(ferimenty_domain::PropRef {
+        id: ferimenty_scene::DRAWN_PROP_ID.into(),
+        slot: "above-left".into(),
+    });
+    assert!(validate_spec(&json!(spec), &cfg).ok);
+    let html = compile_to_html(&spec, &tokens(&cfg), AssetCatalog::embedded()).html;
+    assert_eq!(html.matches("data-fragment=").count(), 1);
+    spec.fragment = None;
+    assert!(codes(&validate_spec(&json!(spec), &cfg)).contains("unknown_asset"));
+}

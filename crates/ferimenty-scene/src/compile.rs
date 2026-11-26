@@ -168,15 +168,7 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     out.push_str("</g>\n");
 }
 
-fn fragment_svg(
-    cx: &mut Ctx,
-    spec: &SceneSpec,
-    g: [f32; 3],
-    w: f32,
-    h: f32,
-    base: f32,
-    out: &mut String,
-) {
+fn fragment_svg(cx: &mut Ctx, spec: &SceneSpec, [x, y, s]: [f32; 3], out: &mut String) {
     let Some(f) = &spec.fragment else { return };
     let Ok(clean) = sanitize_svg(&f.svg) else {
         return;
@@ -217,12 +209,11 @@ fn fragment_svg(
         })
         .into_owned();
     cx.need.extend(need);
-    let s = g[2] * base;
     let _ = writeln!(
         out,
         "<svg x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" viewBox=\"{}\" overflow=\"hidden\" data-fragment=\"{}\">{body}</svg>",
-        n(g[0] * w - s / 2.0),
-        n(g[1] * h - s / 2.0),
+        n(x - s / 2.0),
+        n(y - s / 2.0),
         n(s),
         n(s),
         esc(&f.viewbox),
@@ -599,23 +590,29 @@ pub fn compile_to_html_at(
         let u = cx.use_("p-burbuja", g[0] * w - s / 2.0, g[1] * h - s / 2.0, s, s);
         let _ = writeln!(art, "{u}");
     }
-    if spec.template == ferimenty_domain::Template::SceneVector {
-        fragment_svg(&mut cx, spec, lay.fragment, w, h, base, &mut art);
+    let floating_fragment = !spec.props.iter().any(|p| p.id == crate::DRAWN_PROP_ID);
+    let [fx, fy, fs] = lay.fragment;
+    let fragment_position = [fx * w, fy * h, fs * base];
+    if floating_fragment && spec.template == ferimenty_domain::Template::SceneVector {
+        fragment_svg(&mut cx, spec, fragment_position, &mut art);
     }
     for it in &items {
         if it.is_cast {
             cast_svg(&mut cx, spec, it, &mut art);
-        } else if let Some(p) = spec.props.get(it.idx)
-            && assets.symbol(&format!("p-{}", p.id)).is_some()
-        {
-            let u = cx.use_(
-                &format!("p-{}", p.id),
-                it.cx - it.size / 2.0,
-                it.cy - it.size / 2.0,
-                it.size,
-                it.size,
-            );
-            let _ = writeln!(art, "{u}");
+        } else if let Some(p) = spec.props.get(it.idx) {
+            let symbol = format!("p-{}", p.id);
+            if p.id == crate::DRAWN_PROP_ID {
+                fragment_svg(&mut cx, spec, [it.cx, it.cy, it.size], &mut art);
+            } else if assets.symbol(&symbol).is_some() {
+                let u = cx.use_(
+                    &symbol,
+                    it.cx - it.size / 2.0,
+                    it.cy - it.size / 2.0,
+                    it.size,
+                    it.size,
+                );
+                let _ = writeln!(art, "{u}");
+            }
         }
         if tpl.has_deco("labels") {
             let name = if it.is_cast {
@@ -664,8 +661,8 @@ pub fn compile_to_html_at(
             }
         }
     }
-    if spec.template != ferimenty_domain::Template::SceneVector {
-        fragment_svg(&mut cx, spec, lay.fragment, w, h, base, &mut art);
+    if floating_fragment && spec.template != ferimenty_domain::Template::SceneVector {
+        fragment_svg(&mut cx, spec, fragment_position, &mut art);
     }
 
     // --- texto

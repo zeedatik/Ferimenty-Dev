@@ -52,8 +52,8 @@ SET = os.environ.get("FIDELIDAD_SET", "ajuste")  # ajuste | heldout (contrato v1
 NARR = os.path.join(HERE, "narraciones-heldout.json" if SET == "heldout" else "narraciones.json")
 
 
-def beats(ids):
-    data = json.load(open(NARR, encoding="utf-8"))
+def beats(ids, narraciones):
+    data = json.load(open(narraciones, encoding="utf-8"))
     if SET == "heldout":
         r4.MEMORY_SETTING = data["memoria"]["setting"]
         neutros = {"cuerpo": "Persona sencilla de piel turquesa, expresiva", "defensa": "Persona de blanco, amable y atenta",
@@ -77,6 +77,7 @@ def main():
     ap.add_argument("--bin", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--ids", default=None)
+    ap.add_argument("--narraciones", default=NARR)
     a = ap.parse_args()
     if a.ids is None:
         a.ids = ",".join(f"H{i:02d}" for i in range(1, 13)) if SET == "heldout" else "N01,N04,N07"
@@ -84,7 +85,7 @@ def main():
     os.makedirs(os.path.join(a.out, "png"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "specs"), exist_ok=True)
     r4.PROJECTS = {"F": {"preset": "simple-eficaz", "aspecto": "9:16", "palette": ["blanco", "teal", "granate"],
-                         "beats": beats(a.ids.split(","))}}
+                         "beats": beats(a.ids.split(","), a.narraciones)}}
     r4.start_proxy()
     work = tempfile.mkdtemp(prefix="fid-")
     rows, total = r4.run_one(a.bin, "F", "two_stage", work, a.out)
