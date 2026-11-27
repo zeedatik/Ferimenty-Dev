@@ -92,6 +92,12 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - **Resultado con modelo real.** En la corrida final ambos trabajos eligieron `elipsis` y generaron PNG. El secreto se representó con caja cerrada e interrogación en una habitación, sin fortuna visible ni reparto. En la calle se vieron un stickman, un símbolo lateral de coche y la acera. Ninguna de las dos escenas invocó el dibujante. Se inspeccionaron ambos PNG. La muestra de dos escenas sirve para comprobar los ejemplos, con evaluación más amplia y render animado real pendientes. [Resultados](../bench/fidelidad/resultados/elipsis/resumen.json).
 - **Verificación automatizada.** En macOS arm64, `CARGO_TARGET_DIR="$PWD/../.target-dibujo" JOBS=2 scripts/ci.sh` pasó con el perfil `fake`. Tras ajustar la selección de apoyos de contexto pasaron las pruebas de los crates afectados, `cargo test -j2 --locked -p ferimenty-playbook -p ferimenty-scene --test fidelity`, clippy de aplicación, playbook y escena con `--all-targets -- -D warnings`, y `node front/tests/contract.mjs`. Se comprobó que `dev-mac` lista el estilo desde `GET /api/presets-estilo`.
 
+## Suelo legible en calle y habitación (2026-11-26)
+
+- **Decisión.** Los fondos de calle y habitación usan una separación horizontal continua y un color distinto para la superficie. La calle conserva acera y marcas viales. El corte queda a la misma altura relativa en los distintos aspectos.
+- **Resultado probado.** `dev-mac`, macOS arm64, Brave y `static_png`. Se recapturaron los dos ejemplos a 1080 × 1920 conservando las specs originales y se revisaron los PNG. En la habitación la caja apoya sobre la línea y en la calle se distingue el asfalto detrás de la figura. [Evidencia](../bench/fidelidad/resultados/elipsis/resumen.json).
+- **Reproducción.** Compilar con `CARGO_TARGET_DIR="$PWD/../.target-dibujo" cargo build -j2 --locked -p ferimenty`. Sobre una copia del proyecto del arnés de elipsis, enviar cada spec guardada como cuerpo de `PUT /api/proyectos/{id}/escenas/{beat}/spec?nivel=completo`. Pasó `CARGO_TARGET_DIR="$PWD/../.target-dibujo" cargo test -j2 --locked -p ferimenty-scene --test fidelity` en el mismo entorno. Pendiente de inspección visual en formatos horizontales.
+
 ## Alcance acordado
 
 - Mantener el pipeline de historias en Rust con la identidad Zeedatik, el progreso en vivo y el editor de escenas. El LLM entrega specs por momento clave. Ferimenty las valida, genera PNG y ensambla un MP4 con voz y subtítulos.

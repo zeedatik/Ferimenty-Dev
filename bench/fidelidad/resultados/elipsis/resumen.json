@@ -97,6 +97,37 @@
       ],
       "pantalla": "El stickman sorprendido está al lado del símbolo lateral del coche. Se ven la acera y las marcas de la calle. El coche conserva el tratamiento de icono con fondo circular.",
       "png_local": "../Ferimenty-pruebas/elipsis-contexto/png/E02.png"
+    },
+    {
+      "corrida": "elipsis-suelo-claro",
+      "caso": "E01",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "caja-fuerte",
+        "interrogacion"
+      ],
+      "fondo": "habitacion",
+      "reparto": [],
+      "llamadas": [],
+      "pantalla": "Línea horizontal y piso de otro color. Los pies de la caja coinciden con la junta.",
+      "png_local": "../Ferimenty-pruebas/elipsis-suelo-claro/E01.png"
+    },
+    {
+      "corrida": "elipsis-suelo-claro",
+      "caso": "E02",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "ic-car"
+      ],
+      "fondo": "calle",
+      "reparto": [
+        "cuerpo"
+      ],
+      "llamadas": [],
+      "pantalla": "Sin siluetas de edificios. Se distinguen acera, borde y asfalto. La figura queda sobre la superficie.",
+      "png_local": "../Ferimenty-pruebas/elipsis-suelo-claro/E02.png"
     }
   ]
 }

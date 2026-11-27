@@ -32,17 +32,14 @@
 <circle cx="40" cy="300" r="20" fill="var(--tok-celeste)" opacity=".45"/>
 </symbol>
 
-<symbol id="bg-calle" viewBox="0 0 200 355" preserveAspectRatio="xMidYMax slice">
-<path d="M0 237h25v-55h29v31h34v-46h36v38h38v-24h25v40h13v134H0Z" fill="var(--tok-gris)" opacity=".24"/>
-<path d="M0 253h200v102H0Z" fill="var(--tok-carbon)"/>
-<path d="M0 251h200" stroke="var(--tok-gris)" stroke-width="6"/>
-<path d="M-10 292h220" stroke="var(--tok-blanco)" stroke-width="1.8" stroke-dasharray="16 12" opacity=".48"/>
+<symbol id="bg-calle" viewBox="0 0 200 355" preserveAspectRatio="none">
+<rect x="0" y="218" width="200" height="137" fill="var(--tok-gris)" opacity=".26"/>
+<rect x="0" y="218" width="200" height="17" fill="var(--tok-gris)" opacity=".48"/>
+<path d="M0 218H200 M0 235H200" fill="none" stroke="var(--tok-blanco)" stroke-width="2" opacity=".55"/>
+<path d="M-10 295H210" fill="none" stroke="var(--tok-blanco)" stroke-width="1.8" stroke-dasharray="16 12" opacity=".53"/>
 </symbol>
-<symbol id="bg-habitacion" viewBox="0 0 200 355" preserveAspectRatio="xMidYMax slice">
-<path d="M0 0h137v247H0Z" fill="var(--tok-beige)" opacity=".18"/>
-<path d="M137 0h63v247h-63Z" fill="var(--ink)" opacity=".25"/>
-<path d="M0 247h200v108H0Z" fill="var(--tok-carbon)" opacity=".58"/>
-<path d="M0 247h200" stroke="var(--tok-beige)" stroke-width="3" opacity=".45"/>
-<rect x="26" y="135" width="45" height="63" rx="2" fill="var(--tok-celeste)" stroke="var(--ink)" stroke-width="4" opacity=".38"/>
-<path d="M48 136v61m-21-31h43" stroke="var(--ink)" stroke-width="2" opacity=".55"/>
+<symbol id="bg-habitacion" viewBox="0 0 200 355" preserveAspectRatio="none">
+<rect x="0" y="0" width="200" height="207" fill="var(--tok-carbon)" opacity=".24"/>
+<rect x="0" y="207" width="200" height="148" fill="var(--tok-beige)" opacity=".34"/>
+<path d="M0 207H200" stroke="var(--tok-beige)" stroke-width="3" opacity=".68"/>
 </symbol>
