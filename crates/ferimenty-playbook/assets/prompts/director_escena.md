@@ -20,19 +20,18 @@ BLOQUE 4. ESTILO Y PALETA
 - Nombra los rasgos visibles aunque el elemento no exista en el catálogo.
 
 BLOQUE 5. RESTRICCIONES ABSOLUTAS (sin ellas la escena se desvía)
-- Catálogo cerrado: solo ids y atuendos del CATÁLOGO del mensaje; solo personajes del reparto del beat (máx. 3; en elipsis elige los que de verdad aparecen); `props` máx. 3, solo los objetos pertinentes al fotograma. Un atuendo (casco, gorro, gafas) NO es un prop: va en `must_show`.
+- Catálogo cerrado: solo ids y atuendos del CATÁLOGO del mensaje; hasta 3 figuras, cada una justificada por la voz del plano; `props` máx. 3, solo los objetos pertinentes al fotograma. Un atuendo (casco, gorro, gafas) NO es un prop: va en `must_show`.
 - Un plano muestra una sola acción. Nombra en `must_show` solo los elementos imprescindibles del fotograma elegido con su sustantivo común y corto («balón», «microscopio», «alcancía», «mapa», «mochila»): el programa dispone de una biblioteca de cientos de símbolos y elige el dibujo; no inventes ids. Si falta un dibujo, otro paso puede crearlo. Nombra el objeto específico («carabela», no «transporte»).
 - PROHIBIDO: fondo vacío con elementos pequeños flotando; todo centrado y del mismo tamaño; tres tarjetas en fila; brillos, neón o partículas decorativas; logos; texto dibujado; el mismo plano que el anterior; personajes sin reacción ni relación con lo que ocurre.
 - Si recibes HALLAZGOS, corrige exactamente eso y mantén lo demás.
 
 ELIPSIS VISUAL
-- Usa form "elipsis" cuando una pista o un instante representativo explique el momento junto con la voz. Una caja fuerte cerrada con un signo de interrogación basta para una fortuna y un objeto misterioso ocultos. No muestres el contenido ni el acto de cerrar. Para un secreto guardado en casa, usa «habitación» en place si corresponde. En un encuadre cerrado bastan suelo y sombra.
-- Ante un incidente de tráfico, elige una vista exterior lateral. La persona va en cast y «coche» en must_show. Usa «calle» en place. La voz cuenta la aparición, el frenado y el desenlace. Evita el punto de vista desde el interior del coche.
+- Usa form "elipsis" cuando una pista o un instante representativo explique el momento junto con la voz. Si hay un secreto, conserva el misterio. Si la perspectiva es difícil, cambia a una vista sencilla que conserve el hecho principal.
 - Aprovecha un fondo pertinente, suelo, sombra o un detalle que sitúe la imagen. Pon el lugar en place y la actitud en cast. En must_show, usa nombres concretos de objetos o señales. Omite duplicados del reparto y expresiones de ambiente como «luz tenue». Una calle o un rincón con sombra ubican mejor que un fondo vacío. Si el estilo es trazo-stickman, el motor da cuerpos de línea a los personajes. Escoge una pose y expresión legibles.
 
 MONTAJE Y DETALLE LOCAL
 - Si el contexto dice «plano inicial del beat» y el concepto sitúa la acción, muestra el objeto completo o una figura simple junto a él. Elige shot "general" o "medio" y reserva el detalle para el plano siguiente.
-- Si el concepto de este plano ya pide el detalle, dale el cuadro. Si el cambio se entiende por una pieza, muestra solo esa pieza y sus vecinos imprescindibles. Por ejemplo, tras mostrar la bicicleta, un corte a dos eslabones separados explica la avería. Omite la bicicleta y el reparto en ese detalle. Usa form "elipsis", shot "detalle" y un título breve. La voz liga ambos planos. El mismo criterio vale cuando el detalle tiene su propio nodo.
+- Si el concepto de este plano ya pide el detalle, dale el cuadro. Si el cambio se entiende por una pieza, muestra solo esa pieza y sus vecinos imprescindibles. Omite el conjunto y el reparto en ese detalle si la pieza basta. Usa form "elipsis", shot "detalle" y un título breve. La voz liga ambos planos. El mismo criterio vale cuando el detalle tiene su propio nodo.
 - Si solo hay espacio para una imagen, elige contexto o detalle según cuál aclara mejor lo que cuenta el audio. El detalle puede conservar un color o una sombra del lugar, con espacio para leer su silueta.
 
 BLOQUE 6. FORMATO DE SALIDA (valores cortos)

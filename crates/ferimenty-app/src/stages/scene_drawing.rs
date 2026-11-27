@@ -9,9 +9,7 @@ use ferimenty_domain::{
     SceneDirection, SceneSpec, ShotScale, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::brief::fold;
-use ferimenty_playbook::fidelity::{
-    catalog_gap, narration_gaps, resolve_element, split_pin, uses_visual_ellipsis,
-};
+use ferimenty_playbook::fidelity::{catalog_gap, narration_gaps, resolve_element, split_pin};
 use ferimenty_ports::{ChatRequest, LlmRole, Thinking};
 use ferimenty_scene::{AssetCatalog, DRAWN_PROP_ID, StyleTokens, validate_spec};
 use serde_json::{Value, json};
@@ -159,11 +157,23 @@ pub(super) async fn fill_gap(
     let action = direction.and_then(|d| d.visual_action.as_ref());
     let fallback_subject = (action.is_none() && brief.beat.kind == BeatType::Prop)
         .then_some(brief.beat.concept.as_str());
+    let refers_to_cast = |label: &str| {
+        direction.is_some_and(|d| {
+            d.cast.iter().any(|figure| {
+                figure
+                    .role
+                    .as_deref()
+                    .is_some_and(|role| fold(role) == fold(label))
+                    || fold(&figure.who) == fold(label)
+            })
+        })
+    };
     let missing_subject = action
         .map(|a| a.subject.as_str())
         .or(fallback_subject)
         .filter(|subject| {
             !subject.trim().is_empty()
+                && !refers_to_cast(subject)
                 && resolve_element(subject, brief).kind.is_none()
                 && !action.is_some_and(|a| {
                     let subject = fold(subject);
@@ -179,14 +189,16 @@ pub(super) async fn fill_gap(
             action
                 .resolved
                 .iter()
-                .filter(|r| r.kind.is_none() && Some(r.text.as_str()) != missing_subject)
+                .filter(|r| {
+                    r.kind.is_none()
+                        && Some(r.text.as_str()) != missing_subject
+                        && !refers_to_cast(&r.text)
+                })
                 .map(|r| r.text.clone()),
         );
     }
-    for gap in narration_gaps(&brief.beat.narration) {
-        if !uses_visual_ellipsis(direction) && !candidates.contains(&gap) {
-            candidates.push(gap);
-        }
+    if action.is_none() {
+        candidates.extend(narration_gaps(&brief.beat.narration));
     }
     if spec.bg.scene.is_some() || spec.composition.as_ref().is_some_and(|c| c.floor) {
         candidates.retain(|label| fold(label) != "suelo");

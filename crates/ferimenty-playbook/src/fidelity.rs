@@ -1003,13 +1003,18 @@ pub fn missing_drawables(
             }
         }
     }
-    for (word, element) in narration_nouns(brief) {
-        if !uses_visual_ellipsis(direction) && !wanted.iter().any(|w| w.element == element) {
-            wanted.push(MissingDrawable {
-                label: word,
-                element,
-                origin: "narracion",
-            });
+    if direction
+        .and_then(|d| d.visual_action.as_ref())
+        .is_none_or(|a| a.form.is_none())
+    {
+        for (word, element) in narration_nouns(brief) {
+            if !wanted.iter().any(|w| w.element == element) {
+                wanted.push(MissingDrawable {
+                    label: word,
+                    element,
+                    origin: "narracion",
+                });
+            }
         }
     }
     wanted.retain(|w| !ev.contains(&w.element));

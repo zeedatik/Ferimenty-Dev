@@ -270,6 +270,11 @@ fn catalog_block(tokens: &StyleTokens, style: &StyleConfig) -> String {
         list(cat.expressions.iter().map(String::as_str).collect())
     ));
     s.push_str(&format!(
+        "atuendos: {}\nfondos ambientales: {}\n",
+        list(cat.outfits.keys().map(String::as_str).collect()),
+        list(cat.backdrops.keys().map(String::as_str).collect())
+    ));
+    s.push_str(&format!(
         "props: {}\n",
         list(cat.props.keys().map(String::as_str).collect())
     ));
@@ -310,25 +315,13 @@ fn enum_str(v: Value) -> String {
     v.as_str().map(str::to_string).unwrap_or_default()
 }
 
-fn approved_context(project: &Project, beat: &Beat) -> String {
-    if let Some(memory) = project
-        .guion
-        .approved_version()
-        .and_then(|version| version.story_memory.as_ref())
-    {
-        let palette =
-            (memory.style.preset == project.ajustes.estilo.preset).then_some(&memory.style.palette);
-        let context = json!({
-            "setting": memory.setting,
-            "cast": memory.anchors_for(beat, &project.personajes),
-            "palette": palette,
-        });
-        format!(
-            "MEMORIA APROBADA PARA ESTE BEAT (datos de continuidad, respeta el estilo vigente): {context}\n"
-        )
-    } else {
-        String::new()
-    }
+fn author_context(brief: &SceneBrief) -> String {
+    format!(
+        "plano: {}\npaleta: {}\n{}",
+        enum_str(json!(brief.beat.shot)),
+        brief.style.palette.join(", "),
+        ferimenty_playbook::brief::render_local_identities(brief)
+    )
 }
 
 fn parse_author_reply(
@@ -344,7 +337,9 @@ fn parse_author_reply(
     if object.len() != 2 || !raw["spec"].is_object() {
         return Err("devuelve únicamente direction y spec en el objeto JSON".into());
     }
-    let direction: SceneDirection = serde_json::from_value(raw["direction"].clone())
+    let mut direction = raw["direction"].clone();
+    ferimenty_playbook::fidelity::fill_derived_fields(&mut direction);
+    let direction: SceneDirection = serde_json::from_value(direction)
         .map_err(|_| "direction requiere action, focal_point y composition")?;
     if [
         &direction.action,
@@ -362,6 +357,7 @@ fn parse_author_reply(
 fn author_user(
     p: &Project,
     b: &Beat,
+    brief: &SceneBrief,
     tokens: &StyleTokens,
     feedback: &[ValidationIssue],
 ) -> String {
@@ -369,7 +365,7 @@ fn author_user(
     let mut s = format!(
         "{}\n{}{}",
         beat_block(b, style),
-        approved_context(p, b),
+        author_context(brief),
         catalog_block(tokens, style)
     );
     if !feedback.is_empty() {
@@ -384,6 +380,7 @@ fn author_user(
 fn fixer_user(
     p: &Project,
     b: &Beat,
+    brief: &SceneBrief,
     candidate: &Value,
     work: &Work,
     tokens: &StyleTokens,
@@ -392,7 +389,7 @@ fn fixer_user(
     format!(
         "{}\n{}\nCANDIDATO ACTUAL:\n{}\n\nHALLAZGOS:\n{}\n\n{}",
         beat_block(b, style),
-        approved_context(p, b),
+        author_context(brief),
         json!({"direction": work.direction, "spec": candidate}),
         issues_json(&work.issues),
         catalog_block(tokens, style)
@@ -629,6 +626,38 @@ async fn author(
     author_single(ctx, p, tokens, w).await
 }
 
+fn single_scene_schema() -> Value {
+    let mut scene: Value = serde_json::from_str(
+        ferimenty_playbook::asset_str("schemas/scene.schema.json")
+            .expect("schema de escena embebido"),
+    )
+    .expect("schema de escena válido");
+    let definitions = scene.as_object_mut().and_then(|s| s.remove("$defs"));
+    let mut schema = json!({
+        "type":"object", "additionalProperties":false, "required":["direction","spec"],
+        "properties":{
+            "direction":{
+                "type":"object", "additionalProperties":true, "required":["visual_action","title","cast"],
+                "properties":{
+                    "visual_action":{
+                        "type":"object", "additionalProperties":true, "required":["subject","verb","must_show"],
+                        "properties":{
+                            "subject":{"type":"string"}, "verb":{"type":"string"},
+                            "must_show":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"string"}}
+                        }
+                    },
+                    "title":{"type":"string"},"cast":{"type":"array","maxItems":3,"items":{"type":"object","additionalProperties":true}}
+                }
+            },
+            "spec":scene
+        }
+    });
+    if let Some(definitions) = definitions {
+        schema["$defs"] = definitions;
+    }
+    schema
+}
+
 /// Bucle de autocorrección de una escena en una sola llamada por intento (dirección + spec).
 async fn author_single(
     ctx: &Ctx,
@@ -639,8 +668,11 @@ async fn author_single(
     let inner = &ctx.inner;
     let beat = w.shot_beat(&p.beats[w.idx]);
     let style = &p.ajustes.estilo;
-    let (sys_a, sys_f) = (system_prompt("autor_escena"), system_prompt("corrector"));
+    let sys_a = local_visual_prompt("autor_escena");
+    let sys_f = system_prompt("corrector");
     let allow_legacy = inner.d.llm.describe().adapter == "fake";
+    let brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+    let schema = (!allow_legacy).then(single_scene_schema);
     loop {
         if w.attempts >= inner.cfg.scene_max_attempts {
             let reason = w
@@ -668,16 +700,22 @@ async fn author_single(
             Some(js) => (
                 LlmRole::SceneFixer,
                 &sys_f,
-                fixer_user(p, &beat, js, w, tokens),
+                fixer_user(p, &beat, &brief, js, w, tokens),
             ),
             None => (
                 LlmRole::SceneAuthor,
                 &sys_a,
-                author_user(p, &beat, tokens, &w.issues),
+                author_user(p, &beat, &brief, tokens, &w.issues),
             ),
         };
         let resp = inner
-            .chat(&ctx.cancel, Generation::fast(role, 2048, 0.3), sys, user)
+            .chat_with_schema(
+                &ctx.cancel,
+                Generation::fast(role, 2048, 0.3),
+                sys,
+                user,
+                schema.clone(),
+            )
             .await?;
         w.attempts += 1;
         let parsed = if resp.truncated {
@@ -687,9 +725,17 @@ async fn author_single(
                 .map_err(|e| e.to_string())
                 .and_then(|v| parse_author_reply(v, allow_legacy))
         };
-        let (mut v, direction) = match parsed {
+        let (mut v, mut direction) = match parsed {
             Ok(v) => v,
             Err(msg) => {
+                if w.attempts == 1
+                    && !allow_legacy
+                    && p.ajustes.scene_authoring == SceneAuthoring::Single
+                    && !w.fixed_direction
+                    && author_two_stage(ctx, p, tokens, w).await? == TwoStage::Done
+                {
+                    return Ok(());
+                }
                 w.issues = vec![issue(
                     "schema",
                     "",
@@ -699,9 +745,38 @@ async fn author_single(
                 continue;
             }
         };
+        if !allow_legacy {
+            let Some(proposed) = direction.as_mut().filter(|d| d.visual_action.is_some()) else {
+                w.issues = vec![issue(
+                    "visual_action_missing",
+                    "/direction/visual_action",
+                    "falta el plan visual de este plano",
+                    Some(
+                        "elige un sujeto y describe en must_show lo imprescindible que debe verse",
+                    ),
+                )];
+                w.last_json = None;
+                continue;
+            };
+            let raw = json!(proposed);
+            match parse_direction_pruning_props(&raw, &brief) {
+                Ok((accepted, _)) => *proposed = accepted,
+                Err(issues) => {
+                    w.direction = direction;
+                    w.issues = issues;
+                    w.last_json = Some(v);
+                    continue;
+                }
+            }
+            complete_local_ellipsis(proposed, &brief);
+            refine_resolution(ctx, &brief, proposed).await;
+        }
         w.direction = direction.or(w.direction.take());
         normalize_identity(&mut v, &beat, style);
         v["scene_id"] = json!(w.shot_id(&beat));
+        let directed = w.direction.as_ref().filter(|d| d.visual_action.is_some());
+        let mut notes =
+            directed.map_or_else(Vec::new, |d| prepare_directed_spec(&mut v, &brief, d));
         match check_spec(&v, style) {
             Ok((spec, report)) => {
                 let template = AssetCatalog::embedded().template(spec.template);
@@ -720,12 +795,19 @@ async fn author_single(
                     w.last_json = Some(json!(spec));
                     continue;
                 }
-                w.spec = Some(spec);
-                w.report = report;
-                w.issues.clear();
-                w.last_json = None;
-                w.need_llm = false;
-                w.need_capture = true;
+                let (spec, report) = if let Some(d) = directed {
+                    notes.extend(check_spec_against_direction(&brief, d, &spec));
+                    let (spec, report) =
+                        impose_coverage(spec, report, &brief, d, style, &mut notes);
+                    let previous = previous_spec(p, w);
+                    let (spec, report, composition) =
+                        compose_final(spec, report, style, tokens, (&brief, d), previous.as_ref());
+                    notes.extend(composition);
+                    (spec, report)
+                } else {
+                    (spec, report)
+                };
+                accept_spec(w, spec, report, notes);
                 return Ok(());
             }
             Err((issues, cur)) => {
@@ -889,25 +971,6 @@ fn complete_local_ellipsis(direction: &mut SceneDirection, brief: &SceneBrief) {
         !duplicate_cast
             && (term == subject || !matches!(term.as_str(), "suelo" | "sombra" | "luz tenue"))
     });
-    let narration = fold(&brief.beat.narration);
-    let driving = narration.contains("conduc") || narration.contains("manejab");
-    if !direction.cast.is_empty()
-        && driving
-        && narration.contains("fren")
-        && !action.must_show.iter().any(|label| {
-            matches!(
-                ferimenty_playbook::fidelity::resolve_element(label, brief)
-                    .id
-                    .as_deref(),
-                Some("ic-car" | "ic-car-suv" | "ic-truck" | "ic-bus")
-            )
-        })
-    {
-        if action.must_show.len() == 4 {
-            action.must_show.pop();
-        }
-        action.must_show.insert(0, "coche".into());
-    }
     if action.must_show.is_empty() {
         let visible = direction
             .cast
@@ -988,6 +1051,107 @@ fn frame_local_detail(spec: &mut Value, direction: &SceneDirection) {
     spec["framing"] = Value::Null;
 }
 
+fn prepare_directed_spec(
+    spec: &mut Value,
+    brief: &SceneBrief,
+    direction: &SceneDirection,
+) -> Vec<ValidationIssue> {
+    impose_direction_title(spec, direction);
+    prune_props_not_in_direction(spec, brief, direction);
+    frame_local_detail(spec, direction);
+    if direction
+        .visual_action
+        .as_ref()
+        .is_some_and(|a| a.source == ActionSource::Model)
+    {
+        reconcile_directed_cast(spec, brief, direction);
+    }
+    resolve_slot_collisions(spec, brief);
+    let notes = impose_visual_action(spec, brief, direction);
+    if let Some(cast) = spec["cast"].as_array_mut() {
+        for figure in &direction.cast {
+            if let (Some(symbol), Some(outfit)) = (
+                ferimenty_playbook::brief::directed_symbol(brief, figure),
+                figure
+                    .outfit
+                    .as_ref()
+                    .filter(|id| AssetCatalog::embedded().outfits.contains_key(*id)),
+            ) && let Some(member) = cast.iter_mut().find(|member| member["id"] == symbol)
+            {
+                member["outfit"] = json!(outfit);
+            }
+        }
+    }
+    prefill_info(spec, &brief.beat.narration, direction.data_point.as_deref());
+    notes
+}
+
+fn reconcile_directed_cast(spec: &mut Value, brief: &SceneBrief, direction: &SceneDirection) {
+    let wanted: Vec<_> = direction
+        .cast
+        .iter()
+        .filter_map(|figure| {
+            Some((
+                ferimenty_playbook::brief::directed_symbol(brief, figure)?,
+                figure.size,
+            ))
+        })
+        .collect();
+    let Some(current) = spec["cast"].as_array() else {
+        return;
+    };
+    if current.len() == wanted.len()
+        && wanted
+            .iter()
+            .all(|(id, _)| current.iter().any(|member| member["id"] == *id))
+    {
+        return;
+    }
+    let (template, slots): (&str, &[&str]) = match wanted.len() {
+        0 => ("prop-focus", &[]),
+        1 => ("solo-reaction", &["center"]),
+        2 => ("duo-dialogue", &["left", "right"]),
+        _ => ("trio-group", &["center", "left", "right"]),
+    };
+    let cast: Vec<_> = wanted
+        .iter()
+        .zip(slots)
+        .map(|((id, size), slot)| {
+            let scale = match size {
+                ferimenty_domain::FigureSize::Large => 1.0,
+                ferimenty_domain::FigureSize::Medium => 0.8,
+                ferimenty_domain::FigureSize::Small => 0.6,
+            };
+            let mut member = current
+                .iter()
+                .find(|member| member["id"] == *id)
+                .cloned()
+                .unwrap_or_else(
+                    || json!({"id":id,"pose":"front","expression":"neutral","scale":scale}),
+                );
+            member["slot"] = json!(slot);
+            member
+        })
+        .collect();
+    spec["template"] = json!(template);
+    spec["cast"] = json!(cast);
+    spec["hero"] = json!(if !wanted.is_empty() {
+        "cast.0"
+    } else if spec["props"].as_array().is_some_and(|p| !p.is_empty()) {
+        "props.0"
+    } else {
+        "title"
+    });
+}
+
+fn local_visual_prompt(name: &str) -> String {
+    format!(
+        "{}\n\n{}",
+        system_prompt(name),
+        system_prompt("criterio_visual")
+    )
+}
+
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
 async fn direct(
     ctx: &Ctx,
@@ -999,7 +1163,7 @@ async fn direct(
     base_hash: &str,
 ) -> Result<Option<SceneDirection>, FerimentyError> {
     let inner = &ctx.inner;
-    let system = system_prompt("director_escena");
+    let system = local_visual_prompt("director_escena");
     let mut findings: Vec<ValidationIssue> = w
         .prior
         .iter()
@@ -1418,16 +1582,7 @@ async fn author_two_stage(
         };
         normalize_identity(&mut v, &beat, style);
         v["scene_id"] = json!(w.shot_id(&beat));
-        impose_direction_title(&mut v, &direction);
-        prune_props_not_in_direction(&mut v, &brief, &direction);
-        frame_local_detail(&mut v, &direction);
-        resolve_slot_collisions(&mut v, &brief);
-        let imposed = impose_visual_action(&mut v, &brief, &direction);
-        prefill_info(
-            &mut v,
-            &brief.beat.narration,
-            direction.data_point.as_deref(),
-        );
+        let imposed = prepare_directed_spec(&mut v, &brief, &direction);
         // Campos que el beat ya decide: fase y duración se imponen, no se piden al modelo.
         v["phase"] = json!(brief.beat.phase);
         v["est_duration"] = json!(brief.beat.est_duration);

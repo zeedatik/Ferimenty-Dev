@@ -2,6 +2,8 @@
 
 Contrato [v7](CAMBIO-7.md). Decisión del dueño (2026-11-19): la generación de escenas usa siempre Qwen3-4B instruct con dos etapas (director, autor) como comportamiento predeterminado de los proyectos nuevos y de los perfiles reales, sin depender del esfuerzo del guion. `single` (una llamada que devuelve `{direction, spec}`) queda como compatibilidad técnica: proyectos v6, fakes y diagnóstico.
 
+Desde el 27 de noviembre, el formulario de proyectos nuevos coincide con el valor predeterminado de la API y preselecciona dos etapas. Los proyectos en una llamada conservan su modo. En los perfiles reales, `single` pide el plan visual y la spec en una respuesta con JSON Schema a través del puerto LLM. Usa la preparación de spec y la resolución de objetos compartidas con las dos etapas. Si el primer intento devuelve un objeto que no se puede leer como dirección y spec, puede recuperarse con la autoría de dos etapas.
+
 ## Flujo
 
 ```

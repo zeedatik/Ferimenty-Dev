@@ -14,7 +14,7 @@ use ferimenty_domain::{
 };
 use ferimenty_playbook::{AssetCatalog, asset_str};
 use ferimenty_ports::{ChatRequest, ChatResponse, LlmRole, Thinking};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Texto del prompt de sistema embebido (`assets/prompts/<name>.md`).
 pub(crate) fn system_prompt(name: &str) -> String {
@@ -247,6 +247,18 @@ impl Inner {
         system: &str,
         user: String,
     ) -> Result<ChatResponse, FerimentyError> {
+        self.chat_with_schema(cancel, generation, system, user, None)
+            .await
+    }
+
+    pub(crate) async fn chat_with_schema(
+        &self,
+        cancel: &CancelToken,
+        generation: Generation,
+        system: &str,
+        user: String,
+        json_schema: Option<Value>,
+    ) -> Result<ChatResponse, FerimentyError> {
         if cancel.is_cancelled() {
             return Err(FerimentyError::Cancelled);
         }
@@ -257,7 +269,7 @@ impl Inner {
                     role: generation.role,
                     system: system.to_string(),
                     user,
-                    json_schema: None,
+                    json_schema,
                     temperature: generation.temperature,
                     max_tokens: generation.max_tokens,
                     thinking: generation.thinking,

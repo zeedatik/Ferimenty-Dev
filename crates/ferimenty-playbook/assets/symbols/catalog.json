@@ -105,7 +105,10 @@
     "interrogacion": {
       "label": "DUDA",
       "aliases": [
-        "question"
+        "question",
+        "pregunta",
+        "signo de pregunta",
+        "signo de interrogación"
       ]
     },
     "nube": {
@@ -454,6 +457,11 @@
     }
   },
   "outfits": {
+    "bigote": {
+      "label": "bigote",
+      "anchor": "face",
+      "aliases": ["bigote"]
+    },
     "casco-militar": {
       "label": "casco militar",
       "anchor": "top",

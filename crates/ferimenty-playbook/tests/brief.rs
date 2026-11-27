@@ -133,7 +133,7 @@ fn brief_carries_tone_style_memory_and_only_the_cast_of_the_beat() {
     assert_eq!((brief.canvas.width, brief.canvas.height), (1080, 1920));
     assert_eq!(brief.canvas.layout, "vertical");
     let text = render_director_input(&brief);
-    assert!(text.contains("Bata naranja") && text.contains("Pasillo azul"));
+    assert!(text.contains("rasgos: bata") && !text.contains("Pasillo azul"));
     assert!(text.contains("suspenso") && text.contains("simple-eficaz"));
     assert!(
         !text.contains("Gafas y libreta"),
@@ -170,7 +170,7 @@ fn without_approved_memory_the_brief_derives_the_minimum_from_the_project_charac
     assert_eq!(brief.cast[0].anchor, "Doctor con bata");
     assert!(!brief.style.palette.is_empty());
     let text = render_author_input(&brief, &SceneDirection::basic("a", "b", "c"));
-    assert!(text.contains("sin memoria de la historia") && text.contains("sin tono elegido"));
+    assert!(text.contains("Identidades de referencia") && text.contains("sin tono elegido"));
 
     let none = project(false, &[], beat(BeatType::Title, NARRATION, &[]));
     assert_eq!(brief_for(&none, &[]).memory_source, MemorySource::None);
@@ -343,6 +343,63 @@ fn a_named_character_that_is_not_in_the_cast_is_rejected() {
     let mut v = good_direction();
     v["cast"] = json!([]);
     assert!(codes(&brief, v).contains(&"cast_missing".to_string()));
+}
+
+#[test]
+fn local_context_exposes_visual_identity_without_importing_future_events() {
+    let mut brief = brief_for(&full_project(), &[]);
+    brief.setting.as_mut().unwrap().backdrop = "una enorme caja fuerte".into();
+    brief.cast[0].anchor = "gafas, después esconde el testamento secreto".into();
+    let text = ferimenty_playbook::brief::render_local_identities(&brief);
+    assert!(text.contains("gafas"));
+    assert!(!text.contains("caja fuerte") && !text.contains("testamento"));
+}
+
+#[test]
+fn an_episode_role_uses_a_free_symbol_only_when_the_voice_mentions_it() {
+    let mut brief = brief_for(&full_project(), &[]);
+    brief.beat.narration = "La vecina llamó a la puerta y el doctor le abrió.".into();
+    let figure: ferimenty_domain::DirectedFigure = serde_json::from_value(json!({
+        "who":"sabio", "role":"vecina", "intent":"de lado, tranquila", "size":"medium",
+        "outfit":"gafas"
+    }))
+    .unwrap();
+    assert_eq!(
+        ferimenty_playbook::brief::directed_symbol(&brief, &figure),
+        Some("sabio")
+    );
+    brief.beat.narration = "El doctor abrió la puerta.".into();
+    assert_eq!(
+        ferimenty_playbook::brief::directed_symbol(&brief, &figure),
+        None
+    );
+}
+
+#[test]
+fn anonymous_segmentation_symbols_do_not_become_approved_identities() {
+    let mut p = full_project();
+    let anchors = &mut p.guion.versiones[0].story_memory.as_mut().unwrap().cast;
+    anchors[0].name = "Lucía".into();
+    anchors[1].name = "Tomás".into();
+    p.beats[0].texto_narracion = "El padre cierra la puerta.".into();
+    assert!(brief_for(&p, &[]).cast.is_empty());
+    p.beats[0].texto_narracion = "Tomás espera en la puerta.".into();
+    assert_eq!(brief_for(&p, &[]).cast[0].name, "Tomás");
+}
+
+#[test]
+fn local_author_can_name_an_episode_role_before_choosing_a_symbol() {
+    let mut brief = brief_for(&full_project(), &[]);
+    brief.beat.narration = "La vecina llamó a la puerta y el doctor le abrió.".into();
+    let raw = json!({
+        "title":"LA VECINA LLAMÓ",
+        "visual_action":{"subject":"vecina","verb":"llamar","must_show":["vecina"]},
+        "cast":[{"who":"vecina","intent":"de lado, tranquila","size":"medium","outfit":"gafas"}]
+    });
+    let (direction, _) = parse_direction_pruning_props(&raw, &brief).unwrap();
+    let figure = &direction.cast[0];
+    assert_eq!(figure.role.as_deref(), Some("vecina"));
+    assert!(directed_symbol(&brief, figure).is_some());
 }
 
 #[test]

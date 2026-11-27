@@ -182,7 +182,7 @@ export function seccionPrompt({ id, beat, bloqueado, alRegenerar, alVista }) {
     reemplazar(cont,
       vista.direction_stale ? aviso("info", "La dirección se escribió con otro contexto (narración, memoria, tono o estilo cambiaron). Puedes editarla y regenerar.") : null,
       !vista.direction ? aviso("info", vista.scene_authoring === "single"
-        ? "Este proyecto usa autoría en una etapa: no hay director de escena, así que no existe un prompt guardado de esta imagen (la spec de abajo es lo que se dibujó). Puedes escribir tú una dirección y regenerar solo esta imagen con el autor de dos etapas; para que las próximas escenas también tengan prompt editable, cambia el proyecto a dos etapas."
+        ? "Esta imagen se creó sin un plan visual guardado. Puedes escribir una dirección para regenerarla. Las nuevas imágenes del autor local guardan su plan visual."
         : "Esta escena no tiene dirección guardada (se creó con una spec propia). Escribe una y se usará para regenerar la imagen.") : null,
       h("p", { class: "field__help" }, "Es la dirección que recibe el autor de la escena. Al regenerar solo se rehace esta imagen; la anterior queda en «Versiones» y puedes volver a ella."),
       campo("pr-imagen", "Prompt de la imagen (qué debe verse)", f.imagen, "Ejemplo: «Cítara: vibrar. Mostrar: cítara @dibujo.» Usa @dibujo para pedir dibujo libre aunque haya un símbolo en la biblioteca."),

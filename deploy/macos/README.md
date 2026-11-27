@@ -57,6 +57,12 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Autoría contextual en el bundle v15 (2026-11-27)
+
+La instalación habitual `target/macos/Ferimenty.app` incluye la guía compartida de dirección, el aislamiento del contexto del plano y el modo de dos etapas preseleccionado. La copia del 26 de noviembre está en `target/macos/Ferimenty-anterior-ff51072.app`.
+
+La compilación release arm64 pasó `smoke-app.sh` con el perfil `fake` y el diagnóstico `--check --profile dev-mac`. El SHA-256 del backend instalado es `3be46fceacadeeb541bccd7948e7008d2050aee48731fc581299cabb7c47fa6f`. [Registro del cambio](../../docs/continuidad.md#dirección-contextual-a-partir-de-un-video-real-2026-11-27).
+
 ### Bundle de contrato v15 (2026-11-26)
 
 La instalación local `target/macos/Ferimenty.app` se construyó en release para arm64 desde `ff51072`. Incluye la densidad de escenas y la autoría local de planos de contexto y detalle. El bundle anterior está en `target/macos/Ferimenty-anterior-v14.app`.

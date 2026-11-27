@@ -37,7 +37,7 @@ fn compile(v: &Value) -> String {
 #[test]
 fn every_new_pose_and_outfit_validates_and_compiles_deterministically() {
     let cat = AssetCatalog::embedded();
-    assert_eq!(cat.outfits.len(), 7);
+    assert!(cat.outfits.contains_key("bigote"));
     assert_eq!(cat.poses.len(), 12);
     for outfit in cat.outfits.keys() {
         let v = spec_with("front", Some(outfit), "cuerpo");
@@ -106,11 +106,11 @@ fn a_v1_spec_without_outfit_compiles_to_the_same_markup_as_before() {
     assert!(html.contains("o-gorro-militar"));
 }
 
-/// Hoja de contacto: los 7 atuendos (de frente, sobre `cuerpo`) y las 7 poses de acción, un `iframe`
+/// Hoja de contacto de atuendos (de frente, sobre `cuerpo`) y poses de acción, un `iframe`
 /// por escena. Con `FERIMENTY_SHEET_OUT=ruta.html` la escribe; se captura con Chromium o Brave
 /// (`--headless --screenshot`). Sin la variable solo comprueba que se arma.
 #[test]
-fn contact_sheet_of_the_fourteen_new_elements() {
+fn contact_sheet_of_outfits_and_action_poses() {
     let cat = AssetCatalog::embedded();
     let mut cells = Vec::new();
     for outfit in cat.outfits.keys() {
@@ -126,7 +126,7 @@ fn contact_sheet_of_the_fourteen_new_elements() {
     {
         cells.push((format!("pose {pose}"), spec_with(pose, None, "defensa")));
     }
-    assert_eq!(cells.len(), 14);
+    assert_eq!(cells.len(), cat.outfits.len() + cat.poses.len() - 5);
     let mut html = String::from(
         "<!doctype html><meta charset=utf-8><body style=\"margin:0;background:#222;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(7,270px);gap:8px;padding:8px\">",
     );

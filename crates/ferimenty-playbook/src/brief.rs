@@ -80,11 +80,27 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
         .approved_version()
         .and_then(|version| version.story_memory.as_ref());
 
+    let narration = words_of(&beat.texto_narracion);
+    let mentioned = |label: &str| {
+        let name = words_of(label);
+        !name.is_empty() && narration.windows(name.len()).any(|part| part == name)
+    };
     let mut cast: Vec<BriefCast> = memory
         .map(|memory| {
             memory
-                .anchors_for(beat, &project.personajes)
-                .into_iter()
+                .cast
+                .iter()
+                .filter(|anchor| {
+                    mentioned(&anchor.name)
+                        || beat.personajes_presentes.iter().any(|name| {
+                            name.eq_ignore_ascii_case(&anchor.name)
+                                || project.personajes.iter().any(|c| {
+                                    c.nombre != c.symbol_id
+                                        && c.nombre.eq_ignore_ascii_case(name)
+                                        && c.symbol_id == anchor.symbol_id
+                                })
+                        })
+                })
                 .map(|anchor| BriefCast {
                     name: anchor.name.clone(),
                     symbol_id: anchor.symbol_id.clone(),
@@ -108,6 +124,12 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
             .iter()
             .find(|c| c.nombre.trim().to_lowercase() == key || c.symbol_id == key)
         {
+            if memory.is_some()
+                && character.nombre == character.symbol_id
+                && !mentioned(&character.nombre)
+            {
+                continue;
+            }
             derived = true;
             cast.push(BriefCast {
                 name: character.nombre.clone(),
@@ -283,33 +305,7 @@ fn context_text(brief: &SceneBrief) -> String {
         brief.canvas.height,
         brief.canvas.layout,
     );
-    match &brief.setting {
-        Some(g) => s.push_str(&format!(
-            "lugar: {} · época: {} · fondo estable: {}\n",
-            g.place, g.era, g.backdrop
-        )),
-        None => s.push_str(
-            "lugar: sin memoria de la historia; deduce un fondo neutro de la narración\n",
-        ),
-    }
-    if brief.cast.is_empty() {
-        s.push_str("reparto del beat: ninguno declarado\n");
-    } else {
-        s.push_str("reparto del beat (solo estos personajes; respeta su ancla):\n");
-        for c in &brief.cast {
-            s.push_str(&format!(
-                "- {} [símbolo {}]: {}{}\n",
-                c.name,
-                c.symbol_id,
-                c.anchor,
-                if c.accessories.is_empty() {
-                    String::new()
-                } else {
-                    format!("; accesorios: {}", c.accessories.join(", "))
-                }
-            ));
-        }
-    }
+    s.push_str(&render_local_identities(brief));
     if brief.tone.is_empty() {
         s.push_str("tono de la historia: sin tono elegido\n");
     } else {
@@ -328,6 +324,34 @@ fn context_text(brief: &SceneBrief) -> String {
         brief.style.phase_background.as_deref().unwrap_or("-"),
     ));
     s
+}
+
+/// Solo identidades y rasgos dibujables. La memoria global puede describir otros momentos.
+pub fn render_local_identities(brief: &SceneBrief) -> String {
+    let mut text = "Identidades de referencia. Elige las visibles y deduce el lugar de la narración del plano.\n".to_string();
+    let catalog = AssetCatalog::embedded();
+    for figure in &brief.cast {
+        let anchor = words_of(&figure.anchor);
+        let outfits = catalog
+            .outfits
+            .iter()
+            .filter_map(|(id, def)| {
+                let matches = std::iter::once(def.label.as_str())
+                    .chain(def.aliases.iter().map(String::as_str))
+                    .any(|label| {
+                        let label = words_of(label);
+                        !label.is_empty() && anchor.windows(label.len()).any(|w| w == label)
+                    });
+                (matches || figure.accessories.contains(id)).then_some(id.as_str())
+            })
+            .collect::<Vec<_>>();
+        text.push_str(&format!("- {} [símbolo {}]", figure.name, figure.symbol_id));
+        if !outfits.is_empty() {
+            text.push_str(&format!(" · rasgos: {}", outfits.join(", ")));
+        }
+        text.push('\n');
+    }
+    text
 }
 
 /// Entrada de usuario de la etapa 1 (director de escena).
@@ -614,6 +638,64 @@ pub(crate) fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a st
         })
 }
 
+/// Una figura episódica puede ocupar un símbolo libre cuando su rol está en la voz.
+pub fn directed_symbol<'a>(brief: &'a SceneBrief, figure: &DirectedFigure) -> Option<&'a str> {
+    if let Some(role) = &figure.role {
+        let role = words_of(role);
+        let narration = words_of(&brief.beat.narration);
+        let key = figure.who.trim().to_lowercase();
+        if !(1..=4).contains(&role.len())
+            || !narration.windows(role.len()).any(|p| p == role)
+            || brief.cast.iter().any(|c| c.symbol_id == key)
+        {
+            return None;
+        }
+        return brief
+            .catalog
+            .symbols
+            .iter()
+            .find(|s| **s == key)
+            .map(String::as_str);
+    }
+    resolve_who(brief, &figure.who)
+}
+
+fn bind_local_roles(brief: &SceneBrief, direction: &mut SceneDirection) {
+    if direction.visual_action.is_none() {
+        return;
+    }
+    let mut occupied: BTreeSet<&str> = brief.cast.iter().map(|c| c.symbol_id.as_str()).collect();
+    occupied.extend(
+        direction
+            .cast
+            .iter()
+            .filter_map(|f| directed_symbol(brief, f)),
+    );
+    let narration = words_of(&brief.beat.narration);
+    direction.cast.retain_mut(|figure| {
+        if directed_symbol(brief, figure).is_some() {
+            return true;
+        }
+        let label = figure.role.as_deref().unwrap_or(&figure.who).trim();
+        let words = words_of(label);
+        if !(1..=4).contains(&words.len()) || !narration.windows(words.len()).any(|p| p == words) {
+            return false;
+        }
+        let Some(symbol) = brief
+            .catalog
+            .symbols
+            .iter()
+            .find(|id| !occupied.contains(id.as_str()))
+        else {
+            return false;
+        };
+        occupied.insert(symbol);
+        figure.role = Some(label.into());
+        figure.who.clone_from(symbol);
+        true
+    });
+}
+
 pub(crate) fn resolve_prop(brief: &SceneBrief, name: &str) -> Option<String> {
     let key = name.trim().to_lowercase();
     let catalog = AssetCatalog::embedded();
@@ -686,7 +768,7 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
                 "ejemplo: «de frente, sorprendida»",
             ));
         }
-        match resolve_who(brief, &figure.who) {
+        match directed_symbol(brief, figure) {
             Some(symbol) => {
                 if !shown.insert(symbol.to_string()) {
                     r.errors.push(issue(
@@ -702,7 +784,7 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
                 &format!("/cast/{i}/who"),
                 format!("«{}» no está en el reparto de este beat", figure.who),
                 &format!(
-                    "usa solo: {}",
+                    "usa un ancla de referencia o un símbolo libre con role literal de la narración. Referencias: {}",
                     if brief.cast.is_empty() {
                         brief.catalog.symbols.join(", ")
                     } else {
@@ -718,7 +800,7 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
         }
     }
     for c in brief.cast.iter().take(l.max_cast) {
-        if crate::fidelity::uses_visual_ellipsis(Some(d)) {
+        if d.visual_action.is_some() {
             break;
         }
         let listed = d
@@ -1080,6 +1162,7 @@ pub fn parse_direction_pruning_props(
     brief: &SceneBrief,
 ) -> Result<(SceneDirection, Vec<String>), Vec<ValidationIssue>> {
     let mut direction = read_direction(raw)?;
+    bind_local_roles(brief, &mut direction);
     let mut dropped = Vec::new();
     fix_title_typos(&mut direction, brief);
     let report = validate_direction(brief, &direction);
@@ -1208,7 +1291,7 @@ pub fn check_spec_against_direction(
 ) -> Vec<ValidationIssue> {
     let mut out = Vec::new();
     for figure in &direction.cast {
-        let Some(symbol) = resolve_who(brief, &figure.who) else {
+        let Some(symbol) = directed_symbol(brief, figure) else {
             continue;
         };
         if !spec.cast.iter().any(|c| c.id == symbol) {
@@ -1256,7 +1339,7 @@ pub fn check_spec_against_direction(
         .cast
         .iter()
         .filter_map(|f| {
-            let symbol = resolve_who(brief, &f.who)?;
+            let symbol = directed_symbol(brief, f)?;
             Some((spec.cast.iter().position(|c| c.id == symbol)?, f.size))
         })
         .collect();
@@ -1426,6 +1509,8 @@ pub fn normalize_user_direction(
 pub fn figure(who: &str, intent: &str, size: FigureSize) -> DirectedFigure {
     DirectedFigure {
         who: who.into(),
+        role: None,
+        outfit: None,
         intent: intent.into(),
         size,
     }

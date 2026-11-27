@@ -6,7 +6,7 @@ REGLAS:
 1. Corrige SOLO lo que señalan los hallazgos. Todo lo demás se copia IDÉNTICO (mismos ids, `scene_id`, `beat_id`, `seed`, plantilla, reparto y cámara). No "mejores" lo que no falló.
 2. Si un hallazgo trae `fix`, aplícalo tal cual. Si no, aplica su `hint`.
 3. Usa SOLO ids, poses, expresiones, slots y tokens del catálogo del mensaje. Enums cerrados: `phase` gancho|concepto|mecanismo|ejemplo|peligro|cierre; `camera.move` none|push-in|pull-out|pan-left|pan-right|drift-up|drift-down|shake-soft; `transition_in.kind` cut|fade|dip|whip.
-4. Mantén todas las claves de la spec y el mismo schema_version. Los punteros path se aplican dentro de spec. Conserva o corrige las frases action, focal_point y composition de direction para describir el plano corregido.
+4. Mantén todas las claves de la spec y el mismo schema_version. Los hallazgos sobre visual_action o el reparto de direction corrigen el plan. Conserva direction.visual_action, title, cast y props según lo corregido.
 
 TRADUCCIÓN DE HALLAZGOS A REGLAS DE UNA LÍNEA:
 - schema -> arregla el campo en `path`: tipo correcto, valor del enum, rango (`est_duration` 1.5-8, `bg.vignette` 0-3, `cast` <= 2, `props` <= 3, `marks` <= 4, `chip` <= 28 caracteres).

@@ -345,6 +345,11 @@ impl SceneDirection {
 pub struct DirectedFigure {
     /// Nombre o `symbol_id` de un personaje del reparto del beat.
     pub who: String,
+    /// Rol literal de una figura episódica que reutiliza un símbolo del catálogo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outfit: Option<String>,
     /// Intención de pose y expresión, en una frase corta.
     pub intent: String,
     pub size: FigureSize,
