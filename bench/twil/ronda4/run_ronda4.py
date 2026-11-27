@@ -199,7 +199,8 @@ def run_one(bin_, key, mode, work, out, image_prompt=None):
     calls = CALLS[start_idx:]
     rows = []
     for test, nivel, b in prj["beats"]:
-        esc = next(x for x in proj["beats"] if x["id"] == b["id"]).get("escena")
+        final_beat = next(x for x in proj["beats"] if x["id"] == b["id"])
+        esc = final_beat.get("escena")
         mine = [c for c in calls if c.get("beat") == b["id"] and c["path"] == "/api/chat"]
         llm_s = sum(((c.get("total_duration") or 0) - (c.get("load_duration") or 0)) / 1e9 for c in mine)
         ev = sum(c.get("eval_count") or 0 for c in mine); evd = sum(c.get("eval_duration") or 0 for c in mine) / 1e9
@@ -216,6 +217,12 @@ def run_one(bin_, key, mode, work, out, image_prompt=None):
         png_ref = (esc or {}).get("png") or {}
         png = os.path.join(data, "proyectos", pid, png_ref.get("ruta", f"png/s{b['id'][1:]}.png"))
         if os.path.exists(png): shutil.copy(png, os.path.join(out, "png", f"{test}_{mode}.png")); row["png"] = f"png/{test}_{mode}.png"
+        if after := (final_beat.get("visual_split") or {}).get("scene_after"):
+            row["after"] = after
+            if after.get("png"):
+                source = os.path.join(data, "proyectos", pid, after["png"]["ruta"])
+                if os.path.exists(source):
+                    shutil.copyfile(source, os.path.join(out, "png", f"{test}_{mode}-after.png"))
         rows.append(row)
     loads = [round((c.get("load_duration") or 0) / 1e9, 1) for c in calls if c["path"] == "/api/chat" and (c.get("load_duration") or 0) > 1e8]
     total = {"modo": mode, "proyecto": key, "wall_s": round(wall, 1), "cargas": loads, "llamadas": len([c for c in calls if c["path"] == "/api/chat"]),

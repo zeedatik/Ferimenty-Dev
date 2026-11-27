@@ -37,6 +37,10 @@ REGLAS DE "nodos":
 - "fase" avanza en orden a lo largo del guion: gancho -> concepto -> mecanismo -> ejemplo -> peligro -> cierre (puedes omitir fases, no retroceder).
 - "personajes_presentes" solo con slugs definidos en "personajes"; máximo 3 por nodo (un "title", "stat", "quote", "list", "cta" o "prop" puede llevar []).
 
+MONTAJE DE CONTEXTO Y DETALLE:
+- Si un objeto pequeño explica lo que cambia en el relato, usa dos imágenes complementarias cuando el presupuesto lo permita. Primero sitúa al espectador con el sujeto completo. Después corta al detalle aislado, grande y fácil de leer. Por ejemplo, muestra una bicicleta y después solo los eslabones separados. También sirve para una mano con una carta seguida del sello roto, o una puerta seguida de la llave torcida. Evita meter el plano general y un detalle diminuto en la misma imagen.
+- En modo exacto distribuye los dos encuadres en nodos consecutivos dentro de N cuando el texto permita separarlos. Usa conceptos que indiquen lo que se ve en cada uno. En modo rango, si ambos encuadres caben en la narración de un mismo nodo y hay plaza libre, puedes proponer un segundo plano. Cuando solo cabe una imagen, elige el encuadre que comunica el cambio y deja el resto a la voz.
+
 ERROR MÁS COMÚN A EVITAR: devolver todos los nodos como "solo" con la misma emoción: el video queda monótono. Varía tipo y emoción según lo que pasa en cada momento.
 
-- Cuando hay plazas libres y un antes/después visible en un mismo nodo, usa `visual_split: {"after_word": 7, "before": "La viajera sostiene la brújula apagada", "after": "La aguja gira y señala la puerta"}`. Cuenta las palabras de su `texto_narracion` desde 1; deja al menos cinco a cada lado. Mantén el orden de la narración y limita la suma de nodos y segundos planos a `nodos_maximo` (en modo exacto no hay plazas). Sin contraste o sin espacio, usa null.
+- Cuando hay plazas libres y un contraste visible o un paso de contexto a detalle en un mismo nodo, usa `visual_split: {"after_word": 7, "before": "La viajera sostiene la brújula apagada", "after": "La aguja gira y señala la puerta"}`. Cuenta las palabras de su `texto_narracion` desde 1; deja al menos cinco a cada lado. Mantén el orden de la narración y limita la suma de nodos y segundos planos a `nodos_maximo` (en modo exacto no hay plazas). Sin contraste o sin espacio, usa null.

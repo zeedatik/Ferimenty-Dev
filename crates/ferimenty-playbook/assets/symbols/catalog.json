@@ -97,6 +97,10 @@
         "exclaim"
       ]
     },
+    "eslabones-separados": {
+      "label": "ESLABONES SEPARADOS",
+      "aliases": ["cadena suelta", "cadena rota", "cadena desprendida", "cadena separada", "eslabones sueltos", "eslabón separado", "eslabones desprendidos"]
+    },
     "caja-fuerte": {"label": "CAJA FUERTE", "aliases": ["caja fuerte cerrada", "caja de seguridad"]},
     "interrogacion": {
       "label": "DUDA",

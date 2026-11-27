@@ -1,0 +1,247 @@
+{
+  "entorno": "macOS arm64, dev-mac, Ollama qwen3:4b-instruct-2507-q4_K_M, Brave 158.1.100.59",
+  "muestra": "M01 con corte preparado y tiempos de voz simulados",
+  "estado": "succeeded",
+  "llamadas": [
+    "director",
+    "autor2",
+    "director",
+    "autor2"
+  ],
+  "segundos": 93.7,
+  "planos": [
+    {
+      "origen": "llm",
+      "direction": {
+        "action": "Bicicleta: quedarse junto. Forma: accion. Mostrar: bicicleta, pasillo, cuerpo.",
+        "focal_point": "bicicleta",
+        "composition": "cuerpo grande",
+        "title": "ME QUEDÉ JUNTO A LA BICICLETA",
+        "cast": [
+          {
+            "who": "cuerpo",
+            "intent": "de lado, suspicious",
+            "size": "large"
+          }
+        ],
+        "brief_hash": "1be1244ff498eeb06f68857c5716542eebaf88d569206ec556c1153fcb986660",
+        "visual_action": {
+          "subject": "bicicleta",
+          "verb": "quedarse junto",
+          "must_show": [
+            "bicicleta",
+            "pasillo",
+            "cuerpo"
+          ],
+          "form": "accion",
+          "place": "pasillo",
+          "source": "model",
+          "resolved": [
+            {
+              "text": "bicicleta",
+              "kind": "prop",
+              "id": "ic-bike",
+              "via": "library",
+              "how": "lexico",
+              "score": 100
+            },
+            {
+              "text": "pasillo",
+              "kind": "bg",
+              "id": "pasillo",
+              "via": "catalog"
+            },
+            {
+              "text": "cuerpo",
+              "kind": "cast",
+              "id": "cuerpo",
+              "via": "catalog"
+            },
+            {
+              "text": "pasillo",
+              "kind": "bg",
+              "id": "pasillo",
+              "via": "catalog"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "schema_version": 1,
+        "scene_id": "s01",
+        "beat_id": "b01",
+        "est_duration": 3.3,
+        "duration": null,
+        "aspect": "9:16",
+        "template": "solo-reaction",
+        "style_ref": "trazo-stickman",
+        "phase": "ejemplo",
+        "bg": {
+          "token": "teal",
+          "vignette": 1,
+          "scene": "pasillo"
+        },
+        "title": {
+          "text": "ME QUEDÉ JUNTO A LA BICICLETA",
+          "accent_word": "BICICLETA"
+        },
+        "chip": null,
+        "cast": [
+          {
+            "id": "cuerpo",
+            "pose": "side",
+            "expression": "suspicious",
+            "slot": "center",
+            "scale": 1.0,
+            "body": "parado"
+          }
+        ],
+        "props": [
+          {
+            "id": "ic-bike",
+            "slot": "below-right"
+          }
+        ],
+        "marks": [],
+        "hero": "cast.0",
+        "framing": null,
+        "camera": {
+          "move": "push-in",
+          "amount": 1,
+          "anchor": "center"
+        },
+        "transition_in": {
+          "kind": "cut"
+        },
+        "fragment": null,
+        "seed": 4,
+        "composition": {
+          "shot": "medio",
+          "anchor": "third-left"
+        },
+        "motion": {
+          "entry": "slide-up",
+          "entry_ms": 450,
+          "stagger_ms": 150,
+          "secondary_scale": 0.6,
+          "emphasis": {
+            "target": "hero",
+            "kind": "pop",
+            "at": 0.6
+          },
+          "zoom": {
+            "from": 1.0,
+            "to": 1.08,
+            "target": "hero"
+          }
+        }
+      },
+      "png": "png/M01_two_stage.png"
+    },
+    {
+      "origen": "llm",
+      "direction": {
+        "action": "Eslabones separados: mostrar la grieta. Forma: elipsis. Lugar: pasillo de una casa. Momento: grieta visible. Mostrar: eslabones separados.",
+        "focal_point": "eslabones separados",
+        "composition": "detalle en el centro, sin personajes",
+        "title": "ESLABONES SEPARADOS",
+        "brief_hash": "c88dc1a2e73ee75dde8574e007372089873f4d7f6deef81d59ab951403b2e1d0",
+        "visual_action": {
+          "subject": "eslabones separados",
+          "verb": "mostrar la grieta",
+          "must_show": [
+            "eslabones separados"
+          ],
+          "shot": "detalle",
+          "form": "elipsis",
+          "place": "pasillo de una casa",
+          "moment": "grieta visible",
+          "source": "model",
+          "resolved": [
+            {
+              "text": "eslabones separados",
+              "kind": "prop",
+              "id": "eslabones-separados",
+              "via": "catalog"
+            },
+            {
+              "text": "pasillo de una casa",
+              "kind": "bg",
+              "id": "habitacion",
+              "via": "catalog"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "schema_version": 1,
+        "scene_id": "s01-after",
+        "beat_id": "b01",
+        "est_duration": 4.1,
+        "duration": null,
+        "aspect": "9:16",
+        "template": "prop-focus",
+        "style_ref": "trazo-stickman",
+        "phase": "ejemplo",
+        "bg": {
+          "token": "teal",
+          "vignette": 1,
+          "scene": "habitacion"
+        },
+        "title": {
+          "text": "ESLABONES SEPARADOS",
+          "accent_word": "SEPARADOS"
+        },
+        "chip": null,
+        "cast": [],
+        "props": [
+          {
+            "id": "eslabones-separados",
+            "slot": "center"
+          }
+        ],
+        "marks": [],
+        "hero": "props.0",
+        "framing": null,
+        "camera": {
+          "move": "drift-down",
+          "amount": 1,
+          "anchor": "center"
+        },
+        "transition_in": {
+          "kind": "cut"
+        },
+        "fragment": null,
+        "seed": 4,
+        "composition": {
+          "shot": "primer-plano",
+          "anchor": "center"
+        },
+        "motion": {
+          "entry": "pop",
+          "entry_ms": 450,
+          "stagger_ms": 150,
+          "secondary_scale": 0.6,
+          "emphasis": {
+            "target": "hero",
+            "kind": "pop",
+            "at": 0.6
+          },
+          "zoom": {
+            "from": 1.0,
+            "to": 1.08,
+            "target": "hero"
+          }
+        }
+      },
+      "png": {
+        "ruta": "png/s01-after.png",
+        "ancho": 1080,
+        "alto": 1920,
+        "sha256": "31a6a14cb11ded3ca71db1c35ed1c5452bbb632cfc0a884f827a4c9b8c6879d5",
+        "input_hash": "a31372e922ca1cbf9c6737c1163b810ff6ea9c513c9ac2b868bb39830ee3d98f"
+      }
+    }
+  ],
+  "directorio_png": "../Ferimenty-pruebas/contexto-detalle-validado/png"
+}

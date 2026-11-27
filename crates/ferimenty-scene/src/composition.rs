@@ -1119,6 +1119,11 @@ pub fn compose(
         return notes;
     }
     // plano
+    let isolated_detail = n == 0
+        && spec.props.len() == 1
+        && spec.hero == "props.0"
+        && cx.form == Some("elipsis")
+        && cx.shot_hint == Some(ShotScale::PrimerPlano);
     let prev_c = cx.previous.and_then(|p| p.composition.as_ref());
     let shot = cx.shot_hint.map(shot_from_hint).unwrap_or_else(|| {
         let order = if n >= 3 {
@@ -1134,7 +1139,10 @@ pub fn compose(
             .find(|s| prev_c.is_none_or(|p| p.shot != *s))
             .unwrap_or(ShotScale::Medio)
     });
-    let shot = if shot == ShotScale::PrimerPlano && (n > 1 || !spec.props.is_empty()) {
+    let shot = if !isolated_detail
+        && shot == ShotScale::PrimerPlano
+        && (n > 1 || !spec.props.is_empty())
+    {
         ShotScale::Medio
     } else {
         shot
@@ -1148,7 +1156,7 @@ pub fn compose(
     };
     // Variedad validada en código (contrato v13): nunca el mismo plano que la escena anterior, aunque
     // la dirección lo pida; se elige el siguiente que respete las reglas de arriba.
-    let shot = if prev_c.is_some_and(|p| p.shot == shot) {
+    let shot = if !isolated_detail && prev_c.is_some_and(|p| p.shot == shot) {
         let allowed = |s: &ShotScale| {
             *s != shot
                 && !(*s == ShotScale::PrimerPlano && (n > 1 || !spec.props.is_empty()))

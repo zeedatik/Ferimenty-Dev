@@ -30,6 +30,11 @@ ELIPSIS VISUAL
 - Ante un incidente de tráfico, elige una vista exterior lateral. La persona va en cast y «coche» en must_show. Usa «calle» en place. La voz cuenta la aparición, el frenado y el desenlace. Evita el punto de vista desde el interior del coche.
 - Aprovecha un fondo pertinente, suelo, sombra o un detalle que sitúe la imagen. Pon el lugar en place y la actitud en cast. En must_show, usa nombres concretos de objetos o señales. Omite duplicados del reparto y expresiones de ambiente como «luz tenue». Una calle o un rincón con sombra ubican mejor que un fondo vacío. Si el estilo es trazo-stickman, el motor da cuerpos de línea a los personajes. Escoge una pose y expresión legibles.
 
+MONTAJE Y DETALLE LOCAL
+- Si el contexto dice «plano inicial del beat» y el concepto sitúa la acción, muestra el objeto completo o una figura simple junto a él. Elige shot "general" o "medio" y reserva el detalle para el plano siguiente.
+- Si el concepto de este plano ya pide el detalle, dale el cuadro. Si el cambio se entiende por una pieza, muestra solo esa pieza y sus vecinos imprescindibles. Por ejemplo, tras mostrar la bicicleta, un corte a dos eslabones separados explica la avería. Omite la bicicleta y el reparto en ese detalle. Usa form "elipsis", shot "detalle" y un título breve. La voz liga ambos planos. El mismo criterio vale cuando el detalle tiene su propio nodo.
+- Si solo hay espacio para una imagen, elige contexto o detalle según cuál aclara mejor lo que cuenta el audio. El detalle puede conservar un color o una sombra del lugar, con espacio para leer su silueta.
+
 BLOQUE 6. FORMATO DE SALIDA (valores cortos)
 {"visual_action":{"subject":"","verb":"","metaphor":null,"form":"accion","place":null,"moment":null,"must_show":[""],"shot":"medio"},"title":"","cast":[{"who":"","intent":"","size":"large"}],"props":[],"data_point":null}
 - `must_show`: 1 a 4 elementos (≤ 24 caracteres cada uno).
@@ -50,3 +55,6 @@ EJEMPLOS (narración → guion visual)
 {"visual_action":{"subject":"sabio","verb":"abrir un libro","metaphor":null,"form":"accion","place":"biblioteca","moment":"el libro recién abierto","must_show":["libro","sabio sonriendo"],"shot":"medio"},"title":"HOY TOCA APRENDER","cast":[{"who":"sabio","intent":"de frente, contento","size":"large"}],"props":["libro"],"data_point":null}
 6. «El enemigo, enorme, se ríe del doctor, que apenas le llega al tobillo.» (reparto enemigo, doctor)
 {"visual_action":{"subject":"enemigo","verb":"burlarse del doctor","metaphor":null,"form":"comparacion","place":null,"moment":"el enemigo domina la escena","must_show":["enemigo enorme","doctor pequeño"],"shot":"general"},"title":"ENEMIGO ENORME, DOCTOR PEQUEÑO","cast":[{"who":"enemigo","intent":"de frente, burlón","size":"large"},{"who":"doctor","intent":"de lado, preocupado","size":"small"}],"props":[],"data_point":null}
+
+Detalle aislado de una carta ya mostrada en el plano anterior:
+{"visual_action":{"subject":"sello de lacre","verb":"mostrar la grieta","metaphor":null,"form":"elipsis","place":null,"moment":"grieta visible","must_show":["sello agrietado"],"shot":"detalle"},"title":"EL SELLO ESTÁ ROTO","cast":[],"props":[],"data_point":null}

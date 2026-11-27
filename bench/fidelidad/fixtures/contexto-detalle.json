@@ -1,0 +1,17 @@
+{
+  "memoria": {
+    "setting": {"place": "Pasillo de una casa", "era": "Actual", "backdrop": "Interior sencillo"}
+  },
+  "narraciones": [
+    {
+      "id": "M01-bicicleta", "tipo": "solo", "fase": "ejemplo", "emocion": "revelation", "reparto": ["cuerpo"],
+      "concepto": "La bicicleta tiene una avería",
+      "texto": "Me quedé junto a la bicicleta en el pasillo. Al mirar de cerca vi dos eslabones separados de la cadena.",
+      "visual_split": {
+        "after_word": 9,
+        "before": "Bicicleta completa de perfil en el pasillo",
+        "after": "Detalle de dos eslabones separados"
+      }
+    }
+  ]
+}

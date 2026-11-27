@@ -148,3 +148,13 @@
 <path d="M16 17h16v29H16Zm0 45h16v22H16Z" fill="var(--tok-beige-d)" stroke="var(--ink)" stroke-width="2"/>
 <circle cx="34" cy="53" r="3" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="1.5"/>
 </symbol>
+
+<symbol id="p-eslabones-separados" viewBox="0 0 200 200">
+<g fill="none" stroke-linejoin="round">
+<rect x="19" y="83" width="69" height="34" rx="17" transform="rotate(-26 54 100)" stroke="var(--ink)" stroke-width="13"/>
+<rect x="19" y="83" width="69" height="34" rx="17" transform="rotate(-26 54 100)" stroke="var(--tok-celeste)" stroke-width="7"/>
+<rect x="117" y="94" width="64" height="33" rx="16" transform="rotate(25 149 111)" stroke="var(--ink)" stroke-width="13"/>
+<rect x="117" y="94" width="64" height="33" rx="16" transform="rotate(25 149 111)" stroke="var(--tok-celeste)" stroke-width="7"/>
+<path d="M102 82 111 70m-12 56-5 13" stroke="var(--tok-amarillo)" stroke-width="5" stroke-linecap="round"/>
+</g>
+</symbol>

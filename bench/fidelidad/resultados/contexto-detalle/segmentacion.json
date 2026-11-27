@@ -1,0 +1,33 @@
+{
+  "entorno": "dev-mac, macOS arm64, Ollama Qwen3-4B instruct",
+  "guion": "¿Quién había entrado en mi taller esa noche? Me quedé frente a la puerta cerrada, al fondo del pasillo. Al mirar en mi mano entendí el problema: la llave estaba torcida por la punta. Llamé a mi hermana y esperamos juntas hasta el amanecer.",
+  "pedido": 4,
+  "estado": "succeeded",
+  "nodos": [
+    {
+      "concepto": "a man stands in front of a closed door at the end of a hallway",
+      "texto_narracion": "¿Quién había entrado en mi taller esa noche? Me quedé frente a la puerta cerrada, al fondo del pasillo.",
+      "tipo": "title",
+      "visual_split": null
+    },
+    {
+      "concepto": "a hand holding a bent key at the end of a screw",
+      "texto_narracion": "Al mirar en mi mano entendí el problema: la llave estaba torcida por la punta.",
+      "tipo": "duo",
+      "visual_split": null
+    },
+    {
+      "concepto": "two figures sitting on a bench waiting at dawn",
+      "texto_narracion": "Llamé a mi hermana y esperamos juntas hasta el amanecer.",
+      "tipo": "duo",
+      "visual_split": null
+    },
+    {
+      "concepto": "a bent key lying on a wooden table with a shadow behind it",
+      "texto_narracion": "La llave torcida por la punta era el único indicio de que alguien había pasado por allí.",
+      "tipo": "stat",
+      "visual_split": null
+    }
+  ],
+  "narracion_exacta": false
+}

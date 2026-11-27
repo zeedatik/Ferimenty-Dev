@@ -15,7 +15,7 @@ use ferimenty_domain::logic::llm_text::extract_json;
 use ferimenty_domain::{
     ActionSource, Beat, BeatId, EventKind, FerimentyError, MAX_SCENE_REVISIONS, PipelineState,
     PngArtifact, Project, SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin, SceneRevision,
-    SceneSpec, SceneState, SceneStatus, ShotKind, Stage, StyleConfig, ValidationIssue,
+    SceneSpec, SceneState, SceneStatus, ShotKind, ShotSize, Stage, StyleConfig, ValidationIssue,
     ValidationReport, VisualAction,
 };
 use ferimenty_playbook::AssetCatalog;
@@ -916,7 +916,76 @@ fn complete_local_ellipsis(direction: &mut SceneDirection, brief: &SceneBrief) {
         action.must_show.push(visible.clone());
     }
     finish_action(action, brief);
+    let detail = action.shot == Some(ShotSize::Detalle)
+        || (action.shot.is_none() && brief.beat.shot == ShotKind::After);
+    if detail
+        && !subject.is_empty()
+        && !action
+            .resolved
+            .iter()
+            .any(|item| matches!(item.kind.as_deref(), Some("cast" | "pose" | "outfit")))
+        && !matches!(
+            ferimenty_playbook::fidelity::resolve_element(&action.subject, brief)
+                .kind
+                .as_deref(),
+            Some("cast")
+        )
+    {
+        action.shot = Some(ShotSize::Detalle);
+        direction.cast.clear();
+        direction.composition = "detalle en el centro, sin personajes".into();
+        // Si la pista está nombrada en la voz, el título puede usar esa frase literalmente.
+        let words = |text: &str| {
+            fold(&text.to_lowercase())
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let narration = format!(" {} ", words(&brief.beat.narration));
+        if let Some(label) = action.must_show.first().filter(|label| {
+            label.split_whitespace().count() >= 2
+                && narration.contains(&format!(" {} ", words(label)))
+        }) {
+            direction.title = Some(label.to_uppercase());
+        }
+    }
     direction.action = action_prompt(action).chars().take(160).collect();
+}
+
+/// Respeta el reparto vacío de un plano de detalle incluso si el autor copió el del beat.
+fn frame_local_detail(spec: &mut Value, direction: &SceneDirection) {
+    let Some(action) = &direction.visual_action else {
+        return;
+    };
+    if action.source != ActionSource::Model
+        || action.form.as_deref() != Some("elipsis")
+        || action.shot != Some(ShotSize::Detalle)
+        || !direction.cast.is_empty()
+    {
+        return;
+    }
+    let mut props = action
+        .resolved
+        .iter()
+        .filter(|item| item.kind.as_deref() == Some("prop"))
+        .filter_map(|item| item.id.as_deref())
+        .chain(direction.props.iter().map(String::as_str))
+        .collect::<Vec<_>>();
+    let mut seen = std::collections::HashSet::new();
+    props.retain(|id| seen.insert(*id));
+    spec["template"] = json!("prop-focus");
+    spec["cast"] = json!([]);
+    spec["props"] = json!(
+        props
+            .iter()
+            .zip(["center", "above-left", "above-right"])
+            .map(|(id, slot)| json!({"id": id, "slot": slot}))
+            .collect::<Vec<_>>()
+    );
+    spec["hero"] = json!(if props.is_empty() { "title" } else { "props.0" });
+    spec["marks"] = json!([]);
+    spec["framing"] = Value::Null;
 }
 
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
@@ -1068,6 +1137,26 @@ fn compose_final(
         ferimenty_domain::ShotSize::Detalle => ferimenty_domain::ShotScale::PrimerPlano,
     });
     let mut composed = spec.clone();
+    if brief.beat.shot == ShotKind::Before && composed.cast.len() == 1 {
+        let catalog = AssetCatalog::embedded();
+        let template = catalog.template(composed.template);
+        let layout = match composed.aspect {
+            ferimenty_domain::Aspect::Horizontal => &template.h,
+            _ => &template.v,
+        };
+        if let Some(index) = composed.props.iter().position(|prop| {
+            prop.slot.starts_with("above") && catalog.grounded_props.contains_key(&prop.id)
+        }) {
+            let free = ["below-right", "below-left"].into_iter().find(|slot| {
+                layout.props.contains_key(*slot)
+                    && !composed.props.iter().any(|prop| prop.slot == *slot)
+                    && composed.cast[0].slot != *slot
+            });
+            if let Some(slot) = free {
+                composed.props[index].slot = slot.into();
+            }
+        }
+    }
     let deliberate_backdrop = ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(direction))
         && va.is_some_and(|action| {
             action
@@ -1331,6 +1420,7 @@ async fn author_two_stage(
         v["scene_id"] = json!(w.shot_id(&beat));
         impose_direction_title(&mut v, &direction);
         prune_props_not_in_direction(&mut v, &brief, &direction);
+        frame_local_detail(&mut v, &direction);
         resolve_slot_collisions(&mut v, &brief);
         let imposed = impose_visual_action(&mut v, &brief, &direction);
         prefill_info(
@@ -1931,6 +2021,31 @@ mod tests {
             at("/cast/0/scale")
         ]));
         assert!(!direction_is_origin(&[]));
+    }
+
+    #[test]
+    fn an_isolated_detail_replaces_cast_and_centers_the_directed_object() {
+        let mut direction: SceneDirection = serde_json::from_value(json!({
+            "action":"mostrar un sello roto", "focal_point":"sello", "composition":"detalle",
+            "visual_action":{"form":"elipsis","shot":"detalle",
+                "resolved":[{"text":"sello","kind":"prop","id":"ic-seal"}]}
+        }))
+        .unwrap();
+        let draft = json!({
+            "template":"solo-reaction", "hero":"cast.0",
+            "cast":[{"id":"sabio"}], "props":[{"id":"ic-envelope","slot":"above-right"}]
+        });
+        let mut spec = draft.clone();
+        frame_local_detail(&mut spec, &direction);
+        assert_eq!(spec["template"], "prop-focus");
+        assert_eq!(spec["cast"], json!([]));
+        assert_eq!(spec["props"], json!([{"id":"ic-seal","slot":"center"}]));
+        assert_eq!(spec["hero"], "props.0");
+
+        direction.visual_action.as_mut().unwrap().source = ActionSource::User;
+        let mut spec = draft.clone();
+        frame_local_detail(&mut spec, &direction);
+        assert_eq!(spec, draft);
     }
 
     #[test]

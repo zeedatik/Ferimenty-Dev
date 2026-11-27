@@ -407,3 +407,10 @@ Estas pautas entran en los prompts de autoría interna. Las herramientas MCP que
 
 
 Las imágenes que se guardan como PNG salen del compilador Rust y de la captura local con Chromium. El LLM local propone la dirección y la spec en la autoría interna. Cuando se corrige un símbolo, un fondo o una proporción del compilador, se puede recapturar esa misma spec y conservar así una comparación de render reproducible.
+
+
+## Del plano general al detalle
+
+El segmentador local puede planear un plano de contexto seguido de un acercamiento a la pista que explica la historia. El concepto de cada plano guía a su director. El detalle puede usar una elipsis, encuadrar una pieza grande y dejar fuera el objeto entero o el reparto sin perder el vínculo narrativo. Se respetan la densidad elegida, los cortes de voz y el presupuesto de PNG. [Presupuesto y corte interno](CAMBIO-6.md).
+
+En la autoría de dos etapas, un detalle aislado se encuadra con `prop-focus`. La pista elegida por el director ocupa el centro y se conservan los apoyos visuales que haya pedido. Si la pista requiere un personaje, su pose o su atuendo, la composición conserva ese reparto. La regla usa la dirección y los elementos resueltos del cuadro. También puede pasar un objeto nuevo al dibujante vectorial. En el plano inicial de un corte interno, un objeto de suelo del catálogo puede tomar un slot inferior libre junto a la figura para conservar su escala.

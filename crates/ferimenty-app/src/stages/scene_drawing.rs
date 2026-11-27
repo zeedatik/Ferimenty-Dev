@@ -163,7 +163,15 @@ pub(super) async fn fill_gap(
         .map(|a| a.subject.as_str())
         .or(fallback_subject)
         .filter(|subject| {
-            !subject.trim().is_empty() && resolve_element(subject, brief).kind.is_none()
+            !subject.trim().is_empty()
+                && resolve_element(subject, brief).kind.is_none()
+                && !action.is_some_and(|a| {
+                    let subject = fold(subject);
+                    a.resolved.iter().any(|r| {
+                        r.kind.as_deref() == Some("prop")
+                            && fold(&r.text).starts_with(&format!("{subject} "))
+                    })
+                })
         });
     let mut candidates: Vec<String> = missing_subject.into_iter().map(str::to_owned).collect();
     if let Some(action) = action {
@@ -179,6 +187,9 @@ pub(super) async fn fill_gap(
         if !uses_visual_ellipsis(direction) && !candidates.contains(&gap) {
             candidates.push(gap);
         }
+    }
+    if spec.bg.scene.is_some() || spec.composition.as_ref().is_some_and(|c| c.floor) {
+        candidates.retain(|label| fold(label) != "suelo");
     }
     let requested = candidates
         .iter()
@@ -304,7 +315,12 @@ pub(super) async fn fill_gap(
             .or_else(|| action.map(|a| a.subject.as_str()))
             .is_some_and(|subject| fold(subject) == fold(split_pin(label).0));
         let isolated = is_subject
-            && brief.cast.is_empty()
+            && (brief.cast.is_empty()
+                || action.is_some_and(|a| {
+                    a.source == ActionSource::Model
+                        && a.form.as_deref() == Some("elipsis")
+                        && a.shot == Some(ferimenty_domain::ShotSize::Detalle)
+                }))
             && direction.is_none_or(|d| d.cast.is_empty() && d.props.is_empty())
             && action.is_none_or(|a| {
                 (a.source != ActionSource::User || (requested.is_some() && a.must_show.len() == 1))

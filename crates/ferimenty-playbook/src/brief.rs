@@ -212,8 +212,8 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
 fn shot_label(shot: ShotKind) -> &'static str {
     match shot {
         ShotKind::Single => "plano único",
-        ShotKind::Before => "primer plano del beat",
-        ShotKind::After => "segundo plano del beat",
+        ShotKind::Before => "plano inicial del beat",
+        ShotKind::After => "plano siguiente del beat",
     }
 }
 

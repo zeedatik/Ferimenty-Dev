@@ -66,9 +66,19 @@ def beats(ids, narraciones):
     out = []
     for i, key in enumerate(ids, 1):
         n = por_id[key]
-        palabras = len(n["texto"].split())
-        out.append((key, "fidelidad", r4.beat(i, n["tipo"], n["fase"], n["emocion"], n.get("concepto") or CONCEPTOS.get(key, n["id"]),
-                                               n["texto"], n["reparto"][:3], round(palabras / 2.7, 1))))
+        palabras = n["texto"].split()
+        duration = round(len(palabras) / 2.7, 1)
+        beat = r4.beat(i, n["tipo"], n["fase"], n["emocion"], n.get("concepto") or CONCEPTOS.get(key, n["id"]),
+                       n["texto"], n["reparto"][:3], duration)
+        if n.get("visual_split"):
+            # Este arnés mide autoría visual. Simula los tiempos de un WAV ya alineado.
+            step = duration / len(palabras)
+            beat["visual_split"] = n["visual_split"]
+            beat["audio"] = {"ruta": f"audio/{beat['id']}.wav", "duracion_real_seg": duration,
+                             "sha256": "fixture", "input_hash": "fixture",
+                             "palabras": [{"texto": word, "inicio_seg": i * step, "fin_seg": (i + 1) * step}
+                                          for i, word in enumerate(palabras)]}
+        out.append((key, "fidelidad", beat))
     return out
 
 
@@ -103,6 +113,12 @@ def main():
         png_src = os.path.join(a.out, "png", f"{r['prueba']}_two_stage.png")
         if os.path.exists(png_src):
             os.replace(png_src, os.path.join(a.out, "png", f"{key}.png"))
+        if after := r.get("after"):
+            json.dump(after["spec"], open(os.path.join(a.out, "specs", f"{key}-after.json"), "w"),
+                      ensure_ascii=False, indent=1)
+            after_png = os.path.join(a.out, "png", f"{r['prueba']}_two_stage-after.png")
+            if os.path.exists(after_png):
+                os.replace(after_png, os.path.join(a.out, "png", f"{key}-after.png"))
         print(key, "intentos", r["intentos"], "llm_s", r["llm_s"], "tokens", r["eval_tokens"], "/", r["prompt_tokens"],
               "origen", r["origen"], "estado", r["estado"])
     json.dump(r4.CALLS, open(os.path.join(a.out, "llamadas_proxy.json"), "w"))

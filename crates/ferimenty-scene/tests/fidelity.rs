@@ -166,6 +166,7 @@ fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected(
         "corazon",
         "compartir",
         "caja-fuerte",
+        "eslabones-separados",
     ] {
         let mut v = spec_with("front", None, "cuerpo");
         v["props"] = json!([{"id": prop, "slot": "above-right"}]);
