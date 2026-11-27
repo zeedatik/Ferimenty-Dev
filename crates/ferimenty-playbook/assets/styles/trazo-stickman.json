@@ -1,0 +1,28 @@
+{
+  "id": "trazo-stickman",
+  "name": "Stickman · historias con personas",
+  "description": "Protagonistas de línea con fondos ambientales y objetos a color.",
+  "version": 1,
+  "fonts": {"display": "\"League Gothic\", \"Oswald\", \"Impact\", \"Avenir Next Condensed\", \"Arial Narrow\", sans-serif"},
+  "colors": {
+    "ink": "#1e2026",
+    "blanco": "#f8f6ef", "blanco-d": "#d6d2c2",
+    "teal": "#2a5c5e", "granate": "#5e1f2d", "carbon": "#2c2f38", "marino": "#1f2a4d",
+    "turquesa": "#5bc6c2", "turquesa-d": "#3fa39f",
+    "beige": "#d9c3a0", "beige-d": "#bba27a",
+    "naranja": "#f2a878", "naranja-d": "#d68a58",
+    "verde": "#6faf3e", "verde-d": "#4f8a2a",
+    "rojo": "#d62f3c", "amarillo": "#ffd23f", "azul": "#4a86d8", "celeste": "#9fd6f2",
+    "rosa": "#f07c9a", "gris": "#a9aebb"
+  },
+  "bgs": {
+    "blanco":  {"text": "ink",    "accent": "rojo",     "chip_bg": "ink",      "chip_fg": "blanco"},
+    "teal":    {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "granate": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "carbon":  {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "marino":  {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"}
+  },
+  "phase_bg": {"gancho": "blanco", "concepto": "teal", "mecanismo": "granate", "ejemplo": "teal", "peligro": "carbon", "cierre": "marino"},
+  "title": {"size_max": 0.060, "size_min_v": 0.048, "size_min_h": 0.070, "max_lines": 3, "width_v": 0.86, "width_h": 0.70, "char_w": 0.46, "line_h": 0.98},
+  "safe": {"x": 0.04, "top": 0.04, "bottom_v": 0.74, "bottom_h": 0.92}
+}

@@ -1,0 +1,102 @@
+{
+  "entorno": "macOS arm64, dev-mac, Qwen3-4B instruct por Ollama, Brave 158, static_png, trazo-stickman",
+  "alcance": "Muestras de iteración a partir de los ejemplos del usuario. Revisión visual individual.",
+  "casos": [
+    {
+      "corrida": "elipsis-stickman",
+      "caso": "E01",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "caja-fuerte",
+        "interrogacion"
+      ],
+      "fondo": "ciudad",
+      "reparto": [],
+      "pantalla": "Caja cerrada e interrogación. El modelo situó el objeto sobre edificios.",
+      "png_local": "../Ferimenty-pruebas/elipsis-stickman/png/E01.png"
+    },
+    {
+      "corrida": "elipsis-stickman",
+      "caso": "E02",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "ic-user"
+      ],
+      "fondo": "ciudad",
+      "reparto": [
+        "cuerpo"
+      ],
+      "pantalla": "Stickman en la ciudad sin coche. Se duplicó la persona con un icono.",
+      "png_local": "../Ferimenty-pruebas/elipsis-stickman/png/E02.png"
+    },
+    {
+      "corrida": "elipsis-stickman-final",
+      "caso": "E01",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "caja-fuerte",
+        "interrogacion",
+        "ic-home"
+      ],
+      "fondo": null,
+      "reparto": [],
+      "pantalla": "Caja cerrada e interrogación. El lugar se resolvió como icono de casa.",
+      "png_local": "../Ferimenty-pruebas/elipsis-stickman-final/png/E01.png"
+    },
+    {
+      "corrida": "elipsis-stickman-final",
+      "caso": "E02",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "dibujo-local"
+      ],
+      "fondo": "calle",
+      "reparto": [
+        "cuerpo"
+      ],
+      "pantalla": "Stickman en el fondo de calle, con un intento de dibujo de suelo o sombra. El coche siguió ausente.",
+      "png_local": "../Ferimenty-pruebas/elipsis-stickman-final/png/E02.png"
+    },
+    {
+      "corrida": "elipsis-contexto",
+      "caso": "E01",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "caja-fuerte",
+        "interrogacion"
+      ],
+      "fondo": "habitacion",
+      "reparto": [],
+      "llamadas": [
+        "director",
+        "autor2"
+      ],
+      "pantalla": "La caja cerrada y la interrogación quedan en primer plano sobre una habitación. No hay personaje, dinero ni objeto revelado.",
+      "png_local": "../Ferimenty-pruebas/elipsis-contexto/png/E01.png"
+    },
+    {
+      "corrida": "elipsis-contexto",
+      "caso": "E02",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "ic-car"
+      ],
+      "fondo": "calle",
+      "reparto": [
+        "cuerpo"
+      ],
+      "llamadas": [
+        "director",
+        "autor2"
+      ],
+      "pantalla": "El stickman sorprendido está al lado del símbolo lateral del coche. Se ven la acera y las marcas de la calle. El coche conserva el tratamiento de icono con fondo circular.",
+      "png_local": "../Ferimenty-pruebas/elipsis-contexto/png/E02.png"
+    }
+  ]
+}

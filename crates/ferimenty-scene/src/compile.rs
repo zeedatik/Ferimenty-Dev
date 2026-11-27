@@ -79,7 +79,79 @@ impl Ctx<'_> {
     }
 }
 
+/// Figura de línea en el espacio de colocación del personaje.
+fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
+    let c = &spec.cast[it.idx];
+    let s = it.size;
+    let full = it.feet > 0.0;
+    let y = if full { it.cy } else { it.cy - 0.22 * s };
+    let radius = if full { 0.24 } else { 0.19 };
+    let shoulder = if full { 0.39 } else { 0.28 };
+    let hip = if full { 0.72 } else { 0.48 };
+    let feet = if full { it.feet / s } else { 0.68 };
+    let (left_y, right_y) = match c.pose.as_str() {
+        "corre" | "marcha" => (shoulder - 0.12, shoulder + 0.12),
+        "senala" | "point" => (shoulder + 0.18, shoulder - 0.10),
+        "guardia" | "jump" | "cover" => (shoulder - 0.15, shoulder - 0.15),
+        _ => (shoulder + 0.19, shoulder + 0.19),
+    };
+    let stride = if matches!(c.pose.as_str(), "corre" | "marcha") {
+        0.33
+    } else {
+        0.21
+    };
+    let shadow = cx.use_(
+        "sh",
+        it.cx - 0.30 * s,
+        y + (feet - 0.30) * s,
+        0.60 * s,
+        0.60 * s,
+    );
+    let _ = writeln!(out, "{shadow}");
+    let _ = write!(
+        out,
+        r#"<g class="k-{}" data-stickman="true" transform="translate({} {})"><path d="M0 {} V{} M{} {} L0 {} L{} {} M{} {} L0 {} L{} {}" fill="none" stroke="var(--fg)" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round"/><circle r="{}" fill="var(--skin)" stroke="var(--fg)" stroke-width="{}"/>"#,
+        ident(&c.id),
+        n(it.cx),
+        n(y),
+        n(radius * s),
+        n(hip * s),
+        n(-0.25 * s),
+        n(left_y * s),
+        n(shoulder * s),
+        n(0.25 * s),
+        n(right_y * s),
+        n(-stride * s),
+        n(feet * s),
+        n(hip * s),
+        n(stride * s),
+        n(feet * s),
+        n(0.033 * s),
+        n(radius * s),
+        n(0.021 * s)
+    );
+    let face = radius * 2.4 * s;
+    out.push_str(&cx.use_(
+        &format!("f-{}", c.expression),
+        -face / 2.0,
+        -face / 2.0,
+        face,
+        face,
+    ));
+    if let Some(outfit) = &c.outfit {
+        let symbol = format!("o-{outfit}");
+        if cx.cat.symbol(&symbol).is_some() {
+            out.push_str(&cx.use_(&symbol, -face / 2.0, -face / 2.0, face, face));
+        }
+    }
+    out.push_str("</g>\n");
+}
+
 fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
+    if spec.style_ref == "trazo-stickman" {
+        stick_figure(cx, spec, it, out);
+        return;
+    }
     let c = &spec.cast[it.idx];
     let s = it.size;
     let dir = if c.slot == "right" { -1.0 } else { 1.0 };

@@ -23,6 +23,7 @@ guardar("presets-estilo.json", {
     { id: "simple-eficaz", nombre: "Simple y eficaz", aspectos: ["9:16", "16:9"], plantillas: ["title-infographic", "solo-reaction", "duo-dialogue", "prop-focus", "scale-compare", "thought-memory", "alert-scene", "quote-card", "cta-end", "scene-vector"] },
     { id: "hud-dark", nombre: "Panel oscuro", aspectos: ["9:16", "16:9"], plantillas: ["title-infographic", "prop-focus"] },
     { id: "flat-night", nombre: "Plano nocturno", aspectos: ["9:16"], plantillas: ["title-infographic", "solo-reaction"] },
+    { id: "trazo-stickman", nombre: "Stickman · historias con personas", aspectos: ["9:16", "16:9"], plantillas: ["solo-reaction", "duo-dialogue", "prop-focus"] },
     { id: "comic-warm", nombre: "Cómic cálido", aspectos: ["9:16", "16:9"], plantillas: ["solo-reaction", "duo-dialogue"] },
   ],
 });

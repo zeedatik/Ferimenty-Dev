@@ -35,7 +35,7 @@
     {"id": "lugar-cuerpo", "lemas": ["interior", "torrente", "sangre", "organism", "vena"], "cualquiera": ["bg:interior-cuerpo"]},
     {"id": "lugar-biblioteca", "lemas": ["bibliotec", "estanteri", "libreri"], "cualquiera": ["bg:biblioteca"]},
     {"id": "lugar-hospital", "lemas": ["hospital", "clinica", "consultorio", "pasillo"], "cualquiera": ["bg:pasillo"]},
-    {"id": "lugar-ciudad", "lemas": ["ciudad", "calle", "pueblo", "edificio"], "cualquiera": ["bg:ciudad"]},
+    {"id": "lugar-ciudad", "lemas": ["ciudad", "calle", "pueblo", "edificio"], "cualquiera": ["bg:ciudad", "bg:calle"]},
     {"id": "lugar-montana", "lemas": ["montan", "cumbre", "monte", "colina"], "cualquiera": ["bg:montana"]},
     {"id": "lugar-espacio", "lemas": ["espacio", "galaxia", "planeta", "cosmos", "universo"], "cualquiera": ["bg:espacio"]}
   ],

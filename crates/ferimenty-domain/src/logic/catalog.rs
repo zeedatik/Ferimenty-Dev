@@ -223,7 +223,13 @@ pub fn legacy_style_preset(slug: &str) -> Option<&'static LegacyStylePreset> {
 }
 
 /// Presets de estilo del núcleo (docs/14 §2): ids que debe resolver el playbook.
-pub const CORE_STYLE_PRESETS: &[&str] = &["simple-eficaz", "hud-dark", "flat-night", "comic-warm"];
+pub const CORE_STYLE_PRESETS: &[&str] = &[
+    "simple-eficaz",
+    "hud-dark",
+    "flat-night",
+    "comic-warm",
+    "trazo-stickman",
+];
 
 /// Preset por defecto del proyecto.
 pub const DEFAULT_STYLE_PRESET: &str = "simple-eficaz";

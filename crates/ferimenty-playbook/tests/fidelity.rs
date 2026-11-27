@@ -587,3 +587,28 @@ fn what_does_not_fit_is_reported_not_silently_lost() {
     assert_eq!(spec["props"].as_array().unwrap().len(), 3);
     let _ = brief;
 }
+
+#[test]
+fn visual_ellipsis_requires_the_selected_clue_instead_of_the_narrated_inventory() {
+    let brief = brief_of(&project(
+        "Mi padre guardaba el reloj, las monedas y un objeto secreto en una caja fuerte.",
+        &["cuerpo"],
+    ));
+    let mut direction = SceneDirection::basic("Una pista", "La caja", "Caja al centro");
+    let mut action = VisualAction {
+        subject: "caja fuerte".into(),
+        verb: "guardar".into(),
+        form: Some("elipsis".into()),
+        must_show: vec!["caja fuerte cerrada".into()],
+        ..Default::default()
+    };
+    finish_action(&mut action, &brief);
+    direction.visual_action = Some(action);
+    let spec = spec_of(&spec_json("front", None));
+    let missing = missing_drawables(&brief, Some(&direction), &spec);
+    assert_eq!(missing.len(), 1);
+    assert_eq!(missing[0].element, "prop:caja-fuerte");
+    assert_eq!(expectations(&brief, Some(&direction)).len(), 1);
+    let regular = missing_drawables(&brief, None, &spec);
+    assert!(regular.iter().any(|m| m.element == "prop:reloj"));
+}

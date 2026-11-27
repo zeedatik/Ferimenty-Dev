@@ -145,7 +145,7 @@ fn contact_sheet_of_the_fourteen_new_elements() {
 #[test]
 fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected() {
     let cat = AssetCatalog::embedded();
-    assert_eq!(cat.backdrops.len(), 6);
+    assert_eq!(cat.backdrops.len(), 8);
     for scene in cat.backdrops.keys() {
         let mut v = spec_with("front", None, "cuerpo");
         v["bg"]["scene"] = json!(scene);
@@ -165,6 +165,7 @@ fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected(
         "reloj-arena",
         "corazon",
         "compartir",
+        "caja-fuerte",
     ] {
         let mut v = spec_with("front", None, "cuerpo");
         v["props"] = json!([{"id": prop, "slot": "above-right"}]);
@@ -180,7 +181,7 @@ fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected(
     assert!(fixed.bg.scene.is_none());
 }
 
-/// Hoja de contacto de los 6 fondos y los 10 props nuevos (`FERIMENTY_SHEET2_OUT=ruta.html`).
+/// Hoja de contacto de los fondos y props (`FERIMENTY_SHEET2_OUT=ruta.html`).
 #[test]
 fn contact_sheet_of_backdrops_and_new_props() {
     let cat = AssetCatalog::embedded();
@@ -218,4 +219,25 @@ fn contact_sheet_of_backdrops_and_new_props() {
     if let Ok(path) = std::env::var("FERIMENTY_SHEET2_OUT") {
         std::fs::write(path, html).unwrap();
     }
+}
+
+#[test]
+fn stickman_preset_draws_line_characters_with_environment_and_props() {
+    let cfg = StyleConfig {
+        preset: "trazo-stickman".into(),
+        ..style()
+    };
+    let tokens = StyleTokens::load(&cfg.preset, None).unwrap();
+    let mut v = spec_with("front", None, "cuerpo");
+    v["style_ref"] = json!(cfg.preset);
+    v["bg"]["scene"] = json!("ciudad");
+    v["props"] = json!([{"id":"ic-car","slot":"below-right"}]);
+    let report = validate_spec(&v, &cfg);
+    assert!(report.ok, "{:?}", report.errors);
+    let spec: SceneSpec = serde_json::from_value(v).unwrap();
+    let html = compile_to_html(&spec, &tokens, AssetCatalog::embedded()).html;
+    for marker in ["data-stickman", "-bg-ciudad", "-p-ic-car", "-f-calm"] {
+        assert!(html.contains(marker), "{marker}");
+    }
+    assert!(!compile(&spec_with("front", None, "cuerpo")).contains("data-stickman"));
 }

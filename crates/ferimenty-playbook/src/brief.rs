@@ -718,6 +718,9 @@ pub fn validate_direction(brief: &SceneBrief, d: &SceneDirection) -> DirectionRe
         }
     }
     for c in brief.cast.iter().take(l.max_cast) {
+        if crate::fidelity::uses_visual_ellipsis(Some(d)) {
+            break;
+        }
         let listed = d
             .cast
             .iter()

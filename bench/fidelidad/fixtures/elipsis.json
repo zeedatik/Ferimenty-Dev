@@ -1,0 +1,17 @@
+{
+  "memoria": {
+    "setting": {"place": "Una ciudad y una casa antigua", "era": "Actual", "backdrop": "Luz tenue"}
+  },
+  "narraciones": [
+    {
+      "id": "E01-fortuna", "tipo": "prop", "fase": "ejemplo", "emocion": "tension", "reparto": [],
+      "concepto": "El secreto bajo llave",
+      "texto": "Mi papá dejaba bajo llave toda la fortuna, junto con un misterioso objeto que nunca me dejó ver."
+    },
+    {
+      "id": "E02-calle", "tipo": "solo", "fase": "peligro", "emocion": "tension", "reparto": ["cuerpo"],
+      "concepto": "Alguien cruzó de repente",
+      "texto": "Iba conduciendo por la calle cuando de pronto salió alguien de la nada. Pisé el freno pero era demasiado tarde."
+    }
+  ]
+}

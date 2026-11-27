@@ -872,6 +872,53 @@ async fn refine_resolution(ctx: &Ctx, brief: &SceneBrief, direction: &mut SceneD
     }
 }
 
+/// Completa un apoyo visible cuando la dirección abreviada solo nombró al personaje y el ambiente.
+fn complete_local_ellipsis(direction: &mut SceneDirection, brief: &SceneBrief) {
+    use ferimenty_playbook::brief::fold;
+    let Some(action) = &mut direction.visual_action else {
+        return;
+    };
+    if action.source != ActionSource::Model || action.form.as_deref() != Some("elipsis") {
+        return;
+    }
+    let subject = fold(&action.subject);
+    action.must_show.retain(|label| {
+        let term = fold(label);
+        let duplicate_cast = !direction.cast.is_empty()
+            && matches!(term.as_str(), "persona" | "alguien" | "protagonista");
+        !duplicate_cast
+            && (term == subject || !matches!(term.as_str(), "suelo" | "sombra" | "luz tenue"))
+    });
+    let narration = fold(&brief.beat.narration);
+    let driving = narration.contains("conduc") || narration.contains("manejab");
+    if !direction.cast.is_empty()
+        && driving
+        && narration.contains("fren")
+        && !action.must_show.iter().any(|label| {
+            matches!(
+                ferimenty_playbook::fidelity::resolve_element(label, brief)
+                    .id
+                    .as_deref(),
+                Some("ic-car" | "ic-car-suv" | "ic-truck" | "ic-bus")
+            )
+        })
+    {
+        if action.must_show.len() == 4 {
+            action.must_show.pop();
+        }
+        action.must_show.insert(0, "coche".into());
+    }
+    if action.must_show.is_empty() {
+        let visible = direction
+            .cast
+            .first()
+            .map_or(&action.subject, |figure| &figure.who);
+        action.must_show.push(visible.clone());
+    }
+    finish_action(action, brief);
+    direction.action = action_prompt(action).chars().take(160).collect();
+}
+
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
 async fn direct(
     ctx: &Ctx,
@@ -916,6 +963,7 @@ async fn direct(
                     direction.action = action_prompt(&va).chars().take(160).collect();
                     direction.visual_action = Some(va);
                 }
+                complete_local_ellipsis(&mut direction, &brief);
                 refine_resolution(ctx, &brief, &mut direction).await;
                 return Ok(Some(direction));
             }
@@ -1020,7 +1068,16 @@ fn compose_final(
         ferimenty_domain::ShotSize::Detalle => ferimenty_domain::ShotScale::PrimerPlano,
     });
     let mut composed = spec.clone();
-    justify_backdrop(&mut composed, &brief.beat.narration);
+    let deliberate_backdrop = ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(direction))
+        && va.is_some_and(|action| {
+            action
+                .resolved
+                .iter()
+                .any(|item| item.kind.as_deref() == Some("bg") && item.id == composed.bg.scene)
+        });
+    if !deliberate_backdrop {
+        justify_backdrop(&mut composed, &brief.beat.narration);
+    }
     let mut notes = comp::compose(
         &mut composed,
         tokens,

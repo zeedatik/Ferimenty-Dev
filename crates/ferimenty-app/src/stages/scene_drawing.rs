@@ -9,7 +9,9 @@ use ferimenty_domain::{
     SceneDirection, SceneSpec, ShotScale, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::brief::fold;
-use ferimenty_playbook::fidelity::{catalog_gap, narration_gaps, resolve_element, split_pin};
+use ferimenty_playbook::fidelity::{
+    catalog_gap, narration_gaps, resolve_element, split_pin, uses_visual_ellipsis,
+};
 use ferimenty_ports::{ChatRequest, LlmRole, Thinking};
 use ferimenty_scene::{AssetCatalog, DRAWN_PROP_ID, StyleTokens, validate_spec};
 use serde_json::{Value, json};
@@ -174,7 +176,7 @@ pub(super) async fn fill_gap(
         );
     }
     for gap in narration_gaps(&brief.beat.narration) {
-        if !candidates.contains(&gap) {
+        if !uses_visual_ellipsis(direction) && !candidates.contains(&gap) {
             candidates.push(gap);
         }
     }

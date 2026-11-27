@@ -238,7 +238,7 @@ Etapas: **E0 Dirección de arte -> E1 Guion**; a partir del guion aprobado, dos 
 
 - **Entrada**: género, tono, duración objetivo, formato (9:16 por defecto).
 - **Salida**: `style.json` (preset, fondos por fase, acento, reparto de personajes, tipografías, estilo de subtítulo) y `SPEC.md`.
-- **Reglas**: elegir de un catálogo de presets (`simple-eficaz` por defecto, `hud-dark`, `flat-night`, `comic-warm`); el LLM solo escoge preset, reparto (de la biblioteca) y, como máximo, cambia el acento. Un fondo por fase narrativa (3-5 fases por video), 2 familias tipográficas, <= 4 acentos.
+- **Reglas**: elegir de un catálogo de presets (`simple-eficaz` por defecto, `hud-dark`, `flat-night`, `comic-warm`, `trazo-stickman`); el LLM solo escoge preset, reparto (de la biblioteca) y, como máximo, cambia el acento. Un fondo por fase narrativa (3-5 fases por video), 2 familias tipográficas, <= 4 acentos.
 - **Restricciones**: sin gradientes morado-azul genéricos ni neón por defecto; los hex salen del preset.
 - **Checklist**: contraste texto/fondo >= 4.5:1; fuentes de la lista incluida; reparto definido (3-5 personajes máx.).
 

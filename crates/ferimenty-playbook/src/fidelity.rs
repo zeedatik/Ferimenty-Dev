@@ -242,7 +242,7 @@ pub fn clamp_action(va: &mut VisualAction) {
         .form
         .take()
         .map(|f| f.trim().to_lowercase())
-        .filter(|f| FORMS.iter().any(|(k, _)| k == f));
+        .filter(|f| f == "elipsis" || FORMS.iter().any(|(k, _)| k == f));
     for field in [&mut va.place, &mut va.moment] {
         *field = field
             .take()
@@ -493,10 +493,14 @@ pub fn finish_action_with(va: &mut VisualAction, brief: &SceneBrief, vecs: &Quer
     va.resolved = va
         .must_show
         .iter()
-        .map(String::as_str)
-        .chain(va.place.as_deref())
         .map(|m| resolve_element_with(m, brief, vecs))
         .collect();
+    if let Some(place) = va.place.as_deref() {
+        let resolved = resolve_element_with(place, brief, vecs);
+        if va.form.as_deref() != Some("elipsis") || resolved.kind.as_deref() == Some("bg") {
+            va.resolved.push(resolved);
+        }
+    }
 }
 
 /// Prompt de la imagen de una dirección (la línea que ve y edita el usuario).
@@ -583,6 +587,14 @@ fn narration_words(brief: &SceneBrief) -> Vec<String> {
     folded_words(&format!("{} {}", brief.beat.narration, brief.beat.concept))
 }
 
+/// El fotograma elegido deja parte de la acción a la narración.
+pub fn uses_visual_ellipsis(direction: Option<&SceneDirection>) -> bool {
+    direction
+        .and_then(|d| d.visual_action.as_ref())
+        .and_then(|a| a.form.as_deref())
+        == Some("elipsis")
+}
+
 /// Conceptos esperados: los del léxico que la narración nombra más los `must_show` resueltos.
 pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> Vec<Expectation> {
     let words = narration_words(brief);
@@ -592,7 +604,7 @@ pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> V
         None => out.push(e),
     };
     for c in &lexicon().conceptos {
-        if has_lemma(&words, &c.lemas) {
+        if !uses_visual_ellipsis(direction) && has_lemma(&words, &c.lemas) {
             push(Expectation {
                 label: c.id.clone(),
                 // Solo lo que la dirección pidió es duro: un léxico a mano da falsos positivos.
@@ -992,7 +1004,7 @@ pub fn missing_drawables(
         }
     }
     for (word, element) in narration_nouns(brief) {
-        if !wanted.iter().any(|w| w.element == element) {
+        if !uses_visual_ellipsis(direction) && !wanted.iter().any(|w| w.element == element) {
             wanted.push(MissingDrawable {
                 label: word,
                 element,
@@ -1210,10 +1222,13 @@ pub fn check_visual(
             "usa una pose de acción del catálogo",
         ));
     }
-    let mut gaps: BTreeSet<String> =
-        narration_gaps(&format!("{} {}", brief.beat.narration, brief.beat.concept))
-            .into_iter()
-            .collect();
+    let mut gaps = BTreeSet::new();
+    if !uses_visual_ellipsis(Some(direction)) {
+        gaps.extend(narration_gaps(&format!(
+            "{} {}",
+            brief.beat.narration, brief.beat.concept
+        )));
+    }
     if let Some(va) = &direction.visual_action {
         gaps.extend(
             va.resolved

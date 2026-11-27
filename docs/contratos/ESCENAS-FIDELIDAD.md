@@ -393,3 +393,14 @@ El director nombra los elementos concretos en `visual_action.must_show`, aunque 
 El [prompt del dibujante](../../crates/ferimenty-playbook/assets/prompts/dibujante_escena.md) y la salida JSON describen formas y rasgos que cualquier backend del puerto `LlmBackend` puede producir. En un perfil Ollama, `[llm].illustration_model` permite asignar un modelo distinto. Si se omite, hereda `scene_model`. El adaptador descarga el modelo anterior antes de cambiar y libera el del dibujante antes de la captura.
 
 Se persiste un `fragment` y un prop con el id reservado `dibujo-local`. El prop usa los slots y la geometría de los demás objetos. El editor muestra un aviso con el elemento generado y permite precisar rasgos en el prompt y regenerar la imagen. En `Mostrar:`, el sufijo `@dibujo` solicita el modo libre para un elemento incluso si el catálogo lo reconoce. Si hay varias solicitudes en un plano se procesa la primera para respetar el espacio de dibujo disponible. Si el modelo se abstiene o falla, se conserva la escena anterior al dibujo y se registra el aviso. Hay un intento y hasta un dibujo por plano. El registro compartido entre escenas y los paquetes de estilo siguen en [Estilos y entidades](ESTILOS-Y-ENTIDADES.md).
+
+
+## Elipsis visual y protagonistas stickman
+
+La dirección interna del modelo local puede usar `visual_action.form = "elipsis"`. El fotograma muestra una pista, una reacción, el resultado de una acción o una relación entre dos elementos. La narración conserva los hechos y completa la parte que la imagen omite. Si la pista es una caja fuerte cerrada, se puede acompañar de una interrogación y dejar ocultos el contenido y el acto de guardar. Una vista lateral con una persona y un coche sitúa un incidente de tráfico con una calle o un tramo de suelo.
+
+La cobertura de una elipsis sigue exigiendo el reparto, los objetos y las señales que la dirección eligió mostrar. El relleno automático deja fuera el inventario de la narración y los objetos omitidos pasan fuera de la cola de dibujo. La plantilla `prop-focus` permite poner un objeto en primer plano con reparto opcional. Hay fondos sencillos de calle y habitación. Si la dirección local menciona el suelo o la sombra como ambiente, el motor los compone. En una viñeta de conducción y frenado con reparto, agrega un vehículo identificable cuando la dirección omitió ese apoyo.
+
+El selector de estilo ofrece **Stickman · historias con personas** (`trazo-stickman`). Los personajes usan cabeza circular, extremidades de línea, expresiones y poses del reparto. El preset admite fondos y objetos ambientales igual que la composición habitual. El ajuste anterior de migración del identificador histórico `stickman` conserva su equivalencia a `simple-eficaz`.
+
+Estas pautas entran en los prompts de autoría interna. Las herramientas MCP que reciben una spec de un creador externo conservan su validación y su capacidad de entregar una composición propia.

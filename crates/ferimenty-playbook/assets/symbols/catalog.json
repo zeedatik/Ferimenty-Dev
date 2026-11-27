@@ -90,6 +90,7 @@
         "exclaim"
       ]
     },
+    "caja-fuerte": {"label": "CAJA FUERTE", "aliases": ["caja fuerte cerrada", "caja de seguridad"]},
     "interrogacion": {
       "label": "DUDA",
       "aliases": [
@@ -550,10 +551,19 @@
         "doctor"
       ]
     },
+    "calle": {
+      "label": "calle",
+      "aliases": ["carretera", "avenida", "calzada"],
+      "native_cast": []
+    },
+    "habitacion": {
+      "label": "habitación",
+      "aliases": ["interior de casa", "casa", "cuarto", "dormitorio"],
+      "native_cast": []
+    },
     "ciudad": {
       "label": "ciudad",
       "aliases": [
-        "calle",
         "edificios",
         "urbano",
         "pueblo"

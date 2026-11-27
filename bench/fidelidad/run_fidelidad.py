@@ -76,6 +76,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--preset", default="simple-eficaz")
     ap.add_argument("--ids", default=None)
     ap.add_argument("--narraciones", default=NARR)
     ap.add_argument("--prompt-imagen", help="Edita el prompt por HTTP en un único caso")
@@ -87,7 +88,7 @@ def main():
     assert r4.ollama_ps().strip().count("\n") == 0, "Ollama debe estar sin modelos cargados"
     os.makedirs(os.path.join(a.out, "png"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "specs"), exist_ok=True)
-    r4.PROJECTS = {"F": {"preset": "simple-eficaz", "aspecto": "9:16", "palette": ["blanco", "teal", "granate"],
+    r4.PROJECTS = {"F": {"preset": a.preset, "aspecto": "9:16", "palette": ["blanco", "teal", "granate"],
                          "beats": beats(a.ids.split(","), a.narraciones)}}
     r4.start_proxy()
     work = tempfile.mkdtemp(prefix="fid-")
