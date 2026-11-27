@@ -119,6 +119,12 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - **Segmentación independiente.** En `dev-mac`, con el guion de la muestra de la llave aprobado y cuatro escenas exactas, ejecutar `curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' "http://127.0.0.1:8787/api/proyectos/$PROYECTO/etapas/segmentar"`. Se obtuvieron cuatro nodos y la puerta y la llave torcida quedaron en nodos consecutivos. La propuesta agregó una frase al cierre y escribió los conceptos en inglés. Queda pendiente reforzar la conservación literal del guion aprobado en la segmentación. [Respuesta guardada](../bench/fidelidad/resultados/contexto-detalle/segmentacion.json).
 - **Regresión.** En macOS arm64 pasaron `cargo test -j2 --locked -p ferimenty-app --lib`, `cargo test -j2 --locked -p ferimenty-app --test behaviour visual_split_fills_a_free_slot_without_regenerating_audio`, `cargo test -j2 --locked -p ferimenty-app --test density` y `cargo test -j2 --locked -p ferimenty-scene --test fidelity` con los adaptadores de prueba. También pasaron clippy en los tres crates afectados y el verificador de enlaces.
 
+## Actualización de Ferimenty.app (2026-11-26)
+
+- **Decisión.** Reconstruir el bundle release de `ff51072` y colocarlo en `target/macos/Ferimenty.app`. Se conservó el paquete v14 como `target/macos/Ferimenty-anterior-v14.app`.
+- **Reproducción.** En macOS arm64, ejecutar `CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR="$PWD/target" deploy/macos/build-app.sh --out "$STAGING/Ferimenty.app"` en una ruta de staging libre. Ejecutar `deploy/macos/smoke-app.sh "$STAGING/Ferimenty.app" --render` y `"$STAGING/Ferimenty.app/Contents/MacOS/Ferimenty" --check --profile dev-mac` antes de rotar los bundles.
+- **Resultado probado.** Contrato v15, macOS 26.6.2. Pasaron el diagnóstico `dev-mac`, el smoke `fake` y el render de ocho escenas con el perfil `media`. El binario empaquetado coincide byte por byte con el release compilado. Queda pendiente el recorrido completo desde la ventana con generación y voz reales. [Resultado del paquete](../deploy/macos/README.md#bundle-de-contrato-v15-2026-11-26).
+
 ## Alcance acordado
 
 - Mantener el pipeline de historias en Rust con la identidad Zeedatik, el progreso en vivo y el editor de escenas. El LLM entrega specs por momento clave. Ferimenty las valida, genera PNG y ensambla un MP4 con voz y subtítulos.

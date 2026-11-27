@@ -13,7 +13,7 @@ Léelo en este orden: `AGENTS.md` → este documento → `docs/continuidad.md` (
 - Remoto: `origin` (`https://github.com/zeedatik/Ferimenti-Dev.git`). Lo último subido fue `7f01a89`. **Hay commits locales sin subir** (guía de retoma de fidelidad, densidad de escenas v15, diseño de estilos y entidades, este documento). Subir con `git push origin main` **solo si el dueño lo pide o ya lo autorizó en la sesión**; verifica antes la CI (sección 5).
 - Integrado en `main`: Stripe en modo test y adaptador Mongo; imagen Docker; ventana nativa de macOS y preview de voces; editor por escena (v9) con prompt de imagen editable; fidelidad v10 a v13 (`visual_action`, atuendos, poses, fondos, props, composición con héroe grande, biblioteca de 821 iconos Tabler, reintento por cobertura); motor de render animado opcional (v11); seguridad de entradas (ENT-1 a ENT-3); voz Qwen3-TTS con voces incluidas y clonación con consentimiento (v14); densidad de escenas por cantidad, ritmo o automático (v15); documentación conciliada.
 - Última CI completa (`scripts/ci.sh`) con `ci.sh OK`: sobre `a19e71e`. Después se fusionó documentación, densidad (probada en su rama: `cargo test` 644 pasadas) y diseño. **Repite la CI completa sobre el `main` actual antes de subir.**
-- Bundle de la app: el último construido (`target/macos/Ferimenty.app`) es de contrato v14. **No incluye la densidad v15.** Reconstruir con `CARGO_TARGET_DIR` propio (sección 4).
+- Bundle de la app: `target/macos/Ferimenty.app` contiene la compilación release de `ff51072`, con contrato v15 y la autoría local de planos de contexto y detalle. La copia anterior quedó en `target/macos/Ferimenty-anterior-v14.app`. [Verificación del bundle](../deploy/macos/README.md#bundle-de-contrato-v15-2026-11-26).
 
 ## 2. Decisiones del dueño ya tomadas (no las reabras sin motivo)
 
@@ -68,7 +68,7 @@ Mejoras relacionadas que quedaron anotadas (no son parte de E1 a E11):
 
 **Verificación mínima antes de dar algo por hecho**: `cargo fmt --all -- --check`; `cargo clippy -j2 --workspace --all-targets -- -D warnings`; `cargo test -j2 --locked --workspace`; `cargo deny check`; `scripts/check-security.sh`; `node front/tests/contract.mjs`; `scripts/e2e.sh --profile fake` (y con `--scene-authoring single`, y con `--render-engine animated_html`); `python3 -I scripts/check-doc-links.py`; y `scripts/ci.sh` completo antes de subir. Para mediciones visuales: renderiza los PNG y **míralos** (herramienta de lectura de imágenes), con el conjunto *held-out* `bench/fidelidad/narraciones-heldout.json`.
 
-**Bundle de la app**: `deploy/macos/build-app.sh --out ruta/Ferimenty.app` (se niega a sobrescribir: borra o renombra el anterior) y `deploy/macos/smoke-app.sh ruta/Ferimenty.app`. Usa `CARGO_TARGET_DIR` aparte para no contaminar.
+**Bundle de la app.** Construye en una ruta de staging con `deploy/macos/build-app.sh --out ruta/Ferimenty.app` y comprueba el resultado con `deploy/macos/smoke-app.sh ruta/Ferimenty.app`. Para renovar la instalación habitual, archiva el bundle anterior y coloca el verificado en `target/macos/Ferimenty.app`.
 
 **Honestidad**: las cifras de rendimiento y fidelidad de este proyecto son de una corrida por configuración en una Mac de 8 GB con carga variable. No las presentes como tasas; di el ruido. No afirmes que algo «funciona» si solo pasó con el perfil `fake`.
 

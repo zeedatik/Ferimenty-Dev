@@ -57,7 +57,13 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
-### Bundle de contrato v14 (vigente, 2026-11-25)
+### Bundle de contrato v15 (2026-11-26)
+
+La instalación local `target/macos/Ferimenty.app` se construyó en release para arm64 desde `ff51072`. Incluye la densidad de escenas y la autoría local de planos de contexto y detalle. El bundle anterior está en `target/macos/Ferimenty-anterior-v14.app`.
+
+En macOS 26.6.2, `--check --profile dev-mac` informó «Requisitos disponibles». El smoke comprobó el lanzador, el front, el cierre del servidor y la persistencia de SQLite. Con `--render`, Brave y FFmpeg produjeron un MP4 de ocho escenas y 49,267 s con guion y voz simulados. El verificador de medios aprobó los cinco controles. La prueba se ejecutó en modo sin ventana. El SHA-256 del backend empaquetado es `19148332d83f91ac7f4406fbf245d50bc22ce24b3097abb022727d035760a834`.
+
+### Bundle de contrato v14 (2026-11-25)
 
 Construido desde el código de `main` en `668c1c2` (los commits posteriores de la rama de conciliación solo tocan documentación) en la MacBook Air M1 de 8 GB (macOS 26.6.2, Rust 1.99.1, Brave 158.1.100.58, FFmpeg 9.1). Bundle arm64 en modo release de 35 MB, con la ventana nativa descrita arriba y el Python de la voz **fuera del bundle** (se instala bajo demanda en Application Support).
 
