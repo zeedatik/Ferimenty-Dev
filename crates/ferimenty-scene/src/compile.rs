@@ -625,7 +625,8 @@ pub fn compile_to_html_at(
     }
     // Suelo (contrato v12): banda bajo los pies que usa el espacio inferior.
     if composed
-        && spec.composition.as_ref().is_some_and(|c| c.floor)
+        && (spec.composition.as_ref().is_some_and(|c| c.floor)
+            || composition::grounded_prop(spec, assets).is_some())
         && let Some(fy) = placed
             .iter()
             .filter(|i| i.is_cast && i.feet > 0.0)
@@ -673,9 +674,11 @@ pub fn compile_to_html_at(
             cast_svg(&mut cx, spec, it, &mut art);
         } else if let Some(p) = spec.props.get(it.idx) {
             let symbol = format!("p-{}", p.id);
-            if composition::street_car_index(spec) == Some(it.idx) {
+            if let Some((index, def)) = composition::grounded_prop(spec, assets)
+                && index == it.idx
+            {
                 let u = cx.use_(
-                    "street-car-profile",
+                    &def.symbol,
                     it.cx - it.hw,
                     it.cy - it.up,
                     it.size,

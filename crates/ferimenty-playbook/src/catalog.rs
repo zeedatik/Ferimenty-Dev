@@ -121,6 +121,14 @@ impl TemplateDef {
     }
 }
 
+/// Medidas relativas en una composición donde objeto y personaje comparten suelo.
+#[derive(Deserialize, Clone, Debug)]
+pub struct GroundedPropDef {
+    pub symbol: String,
+    pub height_in_people: f32,
+    pub width_over_height: f32,
+}
+
 #[derive(Deserialize)]
 struct RawCatalog {
     files: Vec<String>,
@@ -136,6 +144,8 @@ struct RawCatalog {
     bodies: BTreeMap<String, BodyDef>,
     expressions: Vec<String>,
     props: BTreeMap<String, PropDef>,
+    #[serde(default)]
+    grounded_props: BTreeMap<String, GroundedPropDef>,
     marks: BTreeMap<String, MarkDef>,
 }
 
@@ -150,6 +160,7 @@ pub struct AssetCatalog {
     pub bodies: BTreeMap<String, BodyDef>,
     pub expressions: Vec<String>,
     pub props: BTreeMap<String, PropDef>,
+    pub grounded_props: BTreeMap<String, GroundedPropDef>,
     pub marks: BTreeMap<String, MarkDef>,
     pub templates: BTreeMap<String, TemplateDef>,
     /// id DOM (`c-cuerpo`, `f-happy`, `p-flor`, `m-sweat`, `sh`, `a-up`...) -> `<symbol>` completo.
@@ -196,6 +207,14 @@ impl AssetCatalog {
         for icon in &crate::icons::Library::embedded().icons {
             symbols.insert(format!("p-ic-{}", icon.id), icon.symbol.clone());
         }
+        for (id, def) in &raw.grounded_props {
+            if !symbols.contains_key(&def.symbol)
+                || !(0.05..=4.0).contains(&def.height_in_people)
+                || !(0.1..=6.0).contains(&def.width_over_height)
+            {
+                return Err(format!("perfil de suelo no válido: {id}"));
+            }
+        }
         let mut templates = BTreeMap::new();
         for file in crate::ASSETS
             .get_dir("templates")
@@ -215,6 +234,7 @@ impl AssetCatalog {
             bodies: raw.bodies,
             expressions: raw.expressions,
             props: raw.props,
+            grounded_props: raw.grounded_props,
             marks: raw.marks,
             templates,
             symbols,

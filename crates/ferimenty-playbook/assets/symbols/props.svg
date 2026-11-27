@@ -129,3 +129,22 @@
 <circle cx="48" cy="66" r="15" fill="var(--ink)"/><circle cx="48" cy="66" r="6" fill="var(--tok-gris)"/>
 <circle cx="153" cy="66" r="15" fill="var(--ink)"/><circle cx="153" cy="66" r="6" fill="var(--tok-gris)"/>
 </symbol>
+
+<symbol id="ground-bike" viewBox="0 0 178 100">
+<g fill="none" stroke="var(--ink)" stroke-width="6"><circle cx="34" cy="72" r="25"/><circle cx="142" cy="72" r="25"/></g>
+<path d="M34 72 58 38h55L81 72H34m47 0L58 38l-6-15m61 15 29 34-20-57m-5-3h22M41 22h25" fill="none" stroke="var(--tok-naranja)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="81" cy="72" r="7" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="4"/>
+<path d="M81 72l9 8h10" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="ground-armchair" viewBox="0 0 124 100">
+<path d="M19 80v15h12V80m62 0v15h12V80" fill="none" stroke="var(--ink)" stroke-width="6"/>
+<rect x="21" y="8" width="82" height="57" rx="16" fill="var(--tok-turquesa)" stroke="var(--ink)" stroke-width="5"/>
+<path d="M10 46q0-12 14-12t14 12v12h48V46q0-12 14-12t14 12v37H10Z" fill="var(--tok-teal)" stroke="var(--ink)" stroke-width="5"/>
+<path d="M38 61h48" stroke="var(--tok-turquesa)" stroke-width="4"/>
+</symbol>
+<symbol id="ground-door" viewBox="0 0 48 100">
+<rect x="3" y="3" width="42" height="95" rx="2" fill="var(--tok-beige-d)" stroke="var(--ink)" stroke-width="3"/>
+<rect x="8" y="8" width="32" height="88" fill="var(--tok-naranja-d)" stroke="var(--ink)" stroke-width="2"/>
+<path d="M16 17h16v29H16Zm0 45h16v22H16Z" fill="var(--tok-beige-d)" stroke="var(--ink)" stroke-width="2"/>
+<circle cx="34" cy="53" r="3" fill="var(--tok-amarillo)" stroke="var(--ink)" stroke-width="1.5"/>
+</symbol>

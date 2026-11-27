@@ -10,6 +10,13 @@
     "backdrops.svg",
     "bodies.svg"
   ],
+  "grounded_props": {
+    "ic-car": {"symbol": "street-car-profile", "height_in_people": 0.47, "width_over_height": 2.38},
+    "ic-bike": {"symbol": "ground-bike", "height_in_people": 0.60, "width_over_height": 1.78},
+    "ic-armchair": {"symbol": "ground-armchair", "height_in_people": 0.57, "width_over_height": 1.24},
+    "puerta": {"symbol": "ground-door", "height_in_people": 1.18, "width_over_height": 0.48},
+    "ic-door": {"symbol": "ground-door", "height_in_people": 1.18, "width_over_height": 0.48}
+  },
   "cast": {
     "cuerpo": {
       "skin": "turquesa",

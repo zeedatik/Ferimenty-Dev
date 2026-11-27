@@ -11,7 +11,7 @@ use ferimenty_domain::{
     Anchor, Composition, Emotion, Emphasis, EmphasisKind, EntryKind, MotionHints, Phase, SceneSpec,
     ShotScale, Template, ValidationIssue, Zoom,
 };
-use ferimenty_playbook::{AssetCatalog, LayoutDef, StyleTokens, TemplateDef};
+use ferimenty_playbook::{AssetCatalog, GroundedPropDef, LayoutDef, StyleTokens, TemplateDef};
 
 /// Cabeza: extensión sobre y bajo el centro del símbolo y semiancho, en tamaños del personaje.
 pub const HEAD_UP: f32 = 0.44;
@@ -120,20 +120,28 @@ fn side_of(slot: &str) -> Option<f32> {
     }
 }
 
-pub(crate) const STREET_CAR_HEIGHT: f32 = 0.42;
-
-/// El coche y la persona comparten un plano lateral cuando hay una figura de línea.
-pub(crate) fn street_car_index(spec: &SceneSpec) -> Option<usize> {
-    if spec.style_ref != "trazo-stickman"
-        || spec.bg.scene.as_deref() != Some("calle")
-        || spec.cast.len() != 1
+/// Un prop con medidas de catálogo puede compartir el plano de apoyo de una figura.
+pub(crate) fn grounded_prop<'a>(
+    spec: &SceneSpec,
+    catalog: &'a AssetCatalog,
+) -> Option<(usize, &'a GroundedPropDef)> {
+    if spec.cast.len() != 1
         || spec.composition.is_none()
         || !is_composable(spec.template)
-        || spec.hero.starts_with("props.")
+        || (spec.style_ref != "trazo-stickman" && spec.cast[0].body.is_none())
     {
         return None;
     }
-    spec.props.iter().position(|prop| prop.id == "ic-car")
+    spec.props.iter().enumerate().find_map(|(i, prop)| {
+        let hero = spec
+            .hero
+            .strip_prefix("props.")
+            .and_then(|index| index.parse::<usize>().ok());
+        if !prop.slot.starts_with("below") && !(prop.slot == "center" && hero == Some(i)) {
+            return None;
+        }
+        catalog.grounded_props.get(&prop.id).map(|def| (i, def))
+    })
 }
 
 /// Colocación compuesta de personajes y props. `None` si la spec no pide composición.
@@ -159,16 +167,24 @@ pub fn place(
     let prop_hero = hero_prop.is_some() && hero_cast.is_none();
     let mut items: Vec<Item> = Vec::new();
     let mut sizes = vec![0.0_f32; n];
-    let street_car = street_car_index(spec);
+    let grounded = grounded_prop(spec, cat);
+    let head_top = if spec.style_ref == "trazo-stickman" {
+        0.24
+    } else {
+        HEAD_UP
+    };
     let mut s0 = shot_size(comp.shot, vert, w, h, fh);
-    if street_car.is_some() {
-        let figure_height = feet_dy(spec, 0, cat) + 0.24;
-        s0 = s0.min(0.59 * (f.right - f.left) / figure_height);
+    if let Some((_, def)) = grounded {
+        let figure_height = feet_dy(spec, 0, cat) + head_top;
+        let object_width = def.height_in_people * def.width_over_height;
+        s0 = s0
+            .min(0.67 * (f.right - f.left) / (figure_height * object_width))
+            .min((fh - 0.015 * h).max(1.0) / (figure_height * def.height_in_people.max(1.0)));
     }
     if n > 0 {
         let hs = spec.cast[hero].scale.max(0.1);
         for (i, c) in spec.cast.iter().enumerate() {
-            sizes[i] = if prop_hero {
+            sizes[i] = if prop_hero && grounded.is_none() {
                 0.30 * base
             } else if i == hero {
                 s0
@@ -212,10 +228,10 @@ pub fn place(
             cx[i] = 0.5 * w + side * (HEAD_HW * (sizes[hero] + sizes[i]) - 0.04 * w);
         }
     }
-    let car_on_left =
-        street_car.is_some_and(|i| side_of(&spec.props[i].slot).unwrap_or(-1.0) < 0.0);
-    if street_car.is_some() {
-        cx[0] = if car_on_left {
+    let object_on_left =
+        grounded.is_some_and(|(i, _)| side_of(&spec.props[i].slot).unwrap_or(-1.0) < 0.0);
+    if grounded.is_some() {
+        cx[0] = if object_on_left {
             f.right - HEAD_HW * sizes[0]
         } else {
             f.left + HEAD_HW * sizes[0]
@@ -265,7 +281,7 @@ pub fn place(
     };
     let mut cy = vec![0.0_f32; n];
     let head_cy = |s: f32| (f.top + (HEAD_UP + 0.01) * s + low).min(f.safe_bottom - HEAD_DOWN * s);
-    if prop_hero || street_car.is_some() {
+    if prop_hero || grounded.is_some() {
         let yf = f.safe_bottom - 0.015 * h;
         for i in 0..n {
             cy[i] = yf - feet_dy(spec, i, cat) * sizes[i];
@@ -306,17 +322,25 @@ pub fn place(
         .min(f.safe_bottom);
     let mut used: Vec<(f32, f32)> = Vec::new();
     for (i, p) in spec.props.iter().enumerate() {
-        if Some(i) == street_car {
+        if let Some((index, def)) = grounded
+            && index == i
+        {
             let actor = items[0];
-            let gap = 0.30 * actor.size + 0.02 * base;
-            let (left, right) = if car_on_left {
+            let half_actor = if spec.style_ref == "trazo-stickman" {
+                0.34
+            } else {
+                HEAD_HW
+            };
+            let gap = half_actor * actor.size + 0.02 * base;
+            let (left, right) = if object_on_left {
                 (f.left, actor.cx - gap)
             } else {
                 (actor.cx + gap, f.right)
             };
-            let width = (1.12 * (actor.feet + 0.24 * actor.size)).min(right - left);
-            let half_h = width * STREET_CAR_HEIGHT / 2.0;
-            let px = if car_on_left {
+            let proportional_height = (actor.feet + head_top * actor.size) * def.height_in_people;
+            let width = (proportional_height * def.width_over_height).min(right - left);
+            let half_h = width / def.width_over_height / 2.0;
+            let px = if object_on_left {
                 right - width / 2.0
             } else {
                 left + width / 2.0
@@ -328,6 +352,26 @@ pub fn place(
             used.push((px, py));
             items.push(item);
             continue;
+        }
+        // Los apoyos informativos van sobre la viñeta cuando dos elementos ocupan el suelo.
+        if let Some((ground_index, def)) = grounded {
+            let actor = items[0];
+            let actor_top = actor.cy - head_top * actor.size;
+            let object_top =
+                actor.cy + actor.feet - (actor.feet + head_top * actor.size) * def.height_in_people;
+            let band = (actor_top.min(object_top) - f.top).max(0.0);
+            if band >= 0.10 * base {
+                let size = (0.16 * base).min(0.80 * band);
+                let support_index = i - usize::from(i > ground_index);
+                let px = if support_index == 0 {
+                    f.left + size * 0.60
+                } else {
+                    f.right - size * 0.60
+                };
+                let py = f.top + band * 0.5;
+                items.push(Item::new(false, i, px, py, size));
+                continue;
+            }
         }
         if Some(i) == hero_prop && prop_hero {
             let k = match comp.shot {

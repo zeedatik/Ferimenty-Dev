@@ -1,0 +1,12 @@
+{
+  "memoria": {
+    "setting": {"place": "Pasillo de una casa", "era": "Actual", "backdrop": "Interior sencillo"}
+  },
+  "narraciones": [
+    {
+      "id": "P01-bicicleta", "tipo": "solo", "fase": "ejemplo", "emocion": "calm", "reparto": ["cuerpo"],
+      "concepto": "Al lado de la bicicleta",
+      "texto": "Dejé la bicicleta apoyada en el pasillo y me quedé de pie a su lado. La cadena se había soltado y hoy tendría que caminar."
+    }
+  ]
+}

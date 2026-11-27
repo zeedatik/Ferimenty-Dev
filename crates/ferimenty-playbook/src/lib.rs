@@ -7,7 +7,9 @@ pub mod fidelity;
 pub mod icons;
 mod style;
 
-pub use catalog::{AssetCatalog, CastDef, LayoutDef, MarkDef, PropDef, TemplateDef, TitleBox};
+pub use catalog::{
+    AssetCatalog, CastDef, GroundedPropDef, LayoutDef, MarkDef, PropDef, TemplateDef, TitleBox,
+};
 pub use style::{BgDef, SafeRules, StyleTokens, TitleRules, contrast, luminance};
 
 use include_dir::{Dir, include_dir};

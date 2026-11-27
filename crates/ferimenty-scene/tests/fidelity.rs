@@ -243,46 +243,63 @@ fn stickman_preset_draws_line_characters_with_environment_and_props() {
 }
 
 #[test]
-fn street_car_and_stickman_share_scale_and_ground() {
+fn objects_use_catalog_scale_and_support_across_scenes() {
     let catalog = AssetCatalog::embedded();
-    let mut cfg = StyleConfig {
-        preset: "trazo-stickman".into(),
-        ..style()
-    };
-    let tokens = StyleTokens::load(&cfg.preset, None).unwrap();
-    for aspect in [
-        ferimenty_domain::Aspect::Vertical,
-        ferimenty_domain::Aspect::Horizontal,
+    for (prop, backdrop, preset, ratio) in [
+        ("ic-car", Some("calle"), "trazo-stickman", 0.47),
+        ("ic-bike", Some("pasillo"), "simple-eficaz", 0.60),
+        ("puerta", Some("habitacion"), "trazo-stickman", 1.18),
+        ("ic-armchair", None, "trazo-stickman", 0.57),
     ] {
-        cfg.aspecto = aspect;
-        let mut v = spec_with("side", None, "cuerpo");
-        v["aspect"] = json!(aspect);
-        v["style_ref"] = json!(cfg.preset);
-        v["bg"]["scene"] = json!("calle");
-        v["props"] = json!([{"id":"ic-car","slot":"below-left"}]);
-        v["composition"] = json!({"shot":"general", "anchor":"third-right"});
-        let report = validate_spec(&v, &cfg);
-        assert!(report.ok, "{:?}", report.errors);
-        let spec: SceneSpec = serde_json::from_value(v).unwrap();
-        let (w, h) = cfg.size();
-        let tpl = catalog.template(spec.template);
-        let items = ferimenty_scene::composition::place_all(
-            &spec,
-            tpl,
-            &tokens,
-            catalog,
-            w as f32,
-            h as f32,
-            aspect == ferimenty_domain::Aspect::Vertical,
-        );
-        let [actor, car] = items.as_slice() else {
-            panic!("se esperan actor y coche")
+        let mut cfg = StyleConfig {
+            preset: preset.into(),
+            ..style()
         };
-        assert!(car.size >= actor.feet + 0.24 * actor.size);
-        assert!((car.cy + car.down - actor.cy - actor.feet).abs() < 0.01);
-        assert!(car.cx + car.hw < actor.cx - 0.24 * actor.size);
-        let html = compile_to_html(&spec, &tokens, catalog).html;
-        assert!(html.contains("-street-car-profile"));
-        assert!(!html.contains("-p-ic-car"));
+        let tokens = StyleTokens::load(&cfg.preset, None).unwrap();
+        for aspect in [
+            ferimenty_domain::Aspect::Vertical,
+            ferimenty_domain::Aspect::Horizontal,
+        ] {
+            cfg.aspecto = aspect;
+            let mut v = spec_with("side", None, "cuerpo");
+            v["aspect"] = json!(aspect);
+            v["style_ref"] = json!(cfg.preset);
+            v["cast"][0]["body"] = json!("parado");
+            v["bg"]["scene"] = json!(backdrop);
+            v["props"] = json!([{"id":prop,"slot":"below-left"},{"id":"interrogacion","slot":"below-right"}]);
+            v["composition"] = json!({"shot":"general", "anchor":"third-right"});
+            let report = validate_spec(&v, &cfg);
+            assert!(report.ok, "{prop}: {:?}", report.errors);
+            let spec: SceneSpec = serde_json::from_value(v).unwrap();
+            let (w, h) = cfg.size();
+            let tpl = catalog.template(spec.template);
+            let items = ferimenty_scene::composition::place_all(
+                &spec,
+                tpl,
+                &tokens,
+                catalog,
+                w as f32,
+                h as f32,
+                aspect == ferimenty_domain::Aspect::Vertical,
+            );
+            let [actor, object, support] = items.as_slice() else {
+                panic!("se esperan actor, objeto y apoyo")
+            };
+            let head = if preset == "trazo-stickman" {
+                0.24
+            } else {
+                ferimenty_scene::composition::HEAD_UP
+            };
+            let figure_height = actor.feet + head * actor.size;
+            let actual = (object.up + object.down) / figure_height;
+            assert!((actual - ratio).abs() < 0.05, "{prop}: {actual}");
+            assert!((object.cy + object.down - actor.cy - actor.feet).abs() < 0.01);
+            assert!(object.cx + object.hw < actor.cx - head * actor.size);
+            if prop == "ic-bike" || prop == "ic-car" {
+                assert!(support.cy + support.down < actor.cy - head * actor.size);
+            }
+            let html = compile_to_html(&spec, &tokens, catalog).html;
+            assert!(html.contains(&catalog.grounded_props[prop].symbol));
+        }
     }
 }
