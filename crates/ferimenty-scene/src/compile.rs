@@ -673,7 +673,16 @@ pub fn compile_to_html_at(
             cast_svg(&mut cx, spec, it, &mut art);
         } else if let Some(p) = spec.props.get(it.idx) {
             let symbol = format!("p-{}", p.id);
-            if p.id == crate::DRAWN_PROP_ID {
+            if composition::street_car_index(spec) == Some(it.idx) {
+                let u = cx.use_(
+                    "street-car-profile",
+                    it.cx - it.hw,
+                    it.cy - it.up,
+                    it.size,
+                    it.up + it.down,
+                );
+                let _ = writeln!(art, "{u}");
+            } else if p.id == crate::DRAWN_PROP_ID {
                 fragment_svg(&mut cx, spec, [it.cx, it.cy, it.size], &mut art);
             } else if assets.symbol(&symbol).is_some() {
                 let u = cx.use_(

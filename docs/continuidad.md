@@ -98,6 +98,12 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - **Resultado probado.** `dev-mac`, macOS arm64, Brave y `static_png`. Se recapturaron los dos ejemplos a 1080 × 1920 conservando las specs originales y se revisaron los PNG. En la habitación la caja apoya sobre la línea y en la calle se distingue el asfalto detrás de la figura. [Evidencia](../bench/fidelidad/resultados/elipsis/resumen.json).
 - **Reproducción.** Compilar con `CARGO_TARGET_DIR="$PWD/../.target-dibujo" cargo build -j2 --locked -p ferimenty`. Sobre una copia del proyecto del arnés de elipsis, enviar cada spec guardada como cuerpo de `PUT /api/proyectos/{id}/escenas/{beat}/spec?nivel=completo`. Pasó `CARGO_TARGET_DIR="$PWD/../.target-dibujo" cargo test -j2 --locked -p ferimenty-scene --test fidelity` en el mismo entorno. Pendiente de inspección visual en formatos horizontales.
 
+## Escala compartida de coche y personaje (2026-11-26)
+
+- **Decisión.** La calle recupera la silueta de edificios por detrás de la acera y conserva las líneas horizontales del suelo. En una composición lateral de calle con un solo stickman, el coche secundario se muestra de perfil sin medallón. Su ancho se calcula a partir del alto visible de la figura y ambos apoyan sobre la misma altura.
+- **Resultado probado.** En macOS arm64, perfil `dev-mac`, Brave y `static_png`, se recapturó E02 con la spec guardada a 1080 × 1920. La comprobación visual confirmó coche, personaje, edificios y acera separados. La geometría de proporciones, separación y apoyo pasó en 9:16 y 16:9. Queda pendiente inspeccionar un PNG horizontal. [Evidencia](../bench/fidelidad/resultados/elipsis/resumen.json).
+- **Reproducción.** En una copia del proyecto del arnés, compilar con `CARGO_TARGET_DIR="$PWD/../.target-dibujo" cargo build -j2 --locked -p ferimenty` y reenviar la spec E02 a `PUT /api/proyectos/{id}/escenas/b02/spec?nivel=completo`. Pasó `CARGO_TARGET_DIR="$PWD/../.target-dibujo" cargo test -j2 --locked -p ferimenty-scene --test fidelity`.
+
 ## Alcance acordado
 
 - Mantener el pipeline de historias en Rust con la identidad Zeedatik, el progreso en vivo y el editor de escenas. El LLM entrega specs por momento clave. Ferimenty las valida, genera PNG y ensambla un MP4 con voz y subtítulos.

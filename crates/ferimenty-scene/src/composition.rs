@@ -120,6 +120,22 @@ fn side_of(slot: &str) -> Option<f32> {
     }
 }
 
+pub(crate) const STREET_CAR_HEIGHT: f32 = 0.42;
+
+/// El coche y la persona comparten un plano lateral cuando hay una figura de línea.
+pub(crate) fn street_car_index(spec: &SceneSpec) -> Option<usize> {
+    if spec.style_ref != "trazo-stickman"
+        || spec.bg.scene.as_deref() != Some("calle")
+        || spec.cast.len() != 1
+        || spec.composition.is_none()
+        || !is_composable(spec.template)
+        || spec.hero.starts_with("props.")
+    {
+        return None;
+    }
+    spec.props.iter().position(|prop| prop.id == "ic-car")
+}
+
 /// Colocación compuesta de personajes y props. `None` si la spec no pide composición.
 pub fn place(
     spec: &SceneSpec,
@@ -143,7 +159,12 @@ pub fn place(
     let prop_hero = hero_prop.is_some() && hero_cast.is_none();
     let mut items: Vec<Item> = Vec::new();
     let mut sizes = vec![0.0_f32; n];
-    let s0 = shot_size(comp.shot, vert, w, h, fh);
+    let street_car = street_car_index(spec);
+    let mut s0 = shot_size(comp.shot, vert, w, h, fh);
+    if street_car.is_some() {
+        let figure_height = feet_dy(spec, 0, cat) + 0.24;
+        s0 = s0.min(0.59 * (f.right - f.left) / figure_height);
+    }
     if n > 0 {
         let hs = spec.cast[hero].scale.max(0.1);
         for (i, c) in spec.cast.iter().enumerate() {
@@ -191,6 +212,15 @@ pub fn place(
             cx[i] = 0.5 * w + side * (HEAD_HW * (sizes[hero] + sizes[i]) - 0.04 * w);
         }
     }
+    let car_on_left =
+        street_car.is_some_and(|i| side_of(&spec.props[i].slot).unwrap_or(-1.0) < 0.0);
+    if street_car.is_some() {
+        cx[0] = if car_on_left {
+            f.right - HEAD_HW * sizes[0]
+        } else {
+            f.left + HEAD_HW * sizes[0]
+        };
+    }
     // ajuste de ancho del grupo
     if n >= 2 {
         let lo = (0..n)
@@ -235,7 +265,7 @@ pub fn place(
     };
     let mut cy = vec![0.0_f32; n];
     let head_cy = |s: f32| (f.top + (HEAD_UP + 0.01) * s + low).min(f.safe_bottom - HEAD_DOWN * s);
-    if prop_hero {
+    if prop_hero || street_car.is_some() {
         let yf = f.safe_bottom - 0.015 * h;
         for i in 0..n {
             cy[i] = yf - feet_dy(spec, i, cat) * sizes[i];
@@ -276,6 +306,29 @@ pub fn place(
         .min(f.safe_bottom);
     let mut used: Vec<(f32, f32)> = Vec::new();
     for (i, p) in spec.props.iter().enumerate() {
+        if Some(i) == street_car {
+            let actor = items[0];
+            let gap = 0.30 * actor.size + 0.02 * base;
+            let (left, right) = if car_on_left {
+                (f.left, actor.cx - gap)
+            } else {
+                (actor.cx + gap, f.right)
+            };
+            let width = (1.12 * (actor.feet + 0.24 * actor.size)).min(right - left);
+            let half_h = width * STREET_CAR_HEIGHT / 2.0;
+            let px = if car_on_left {
+                right - width / 2.0
+            } else {
+                left + width / 2.0
+            };
+            let py = (actor.cy + actor.feet - half_h).max(f.top + half_h);
+            let mut item = Item::new(false, i, px, py, width);
+            item.up = half_h;
+            item.down = half_h;
+            used.push((px, py));
+            items.push(item);
+            continue;
+        }
         if Some(i) == hero_prop && prop_hero {
             let k = match comp.shot {
                 ShotScale::General => 0.50,

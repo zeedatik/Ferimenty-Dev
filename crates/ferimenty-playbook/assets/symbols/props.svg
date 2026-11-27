@@ -118,3 +118,14 @@
 <circle cx="91" cy="95" r="22" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="6"/>
 <path d="M91 81v28m-14-14h28m19-11v22" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/>
 </symbol>
+
+<symbol id="street-car-profile" viewBox="0 0 200 84">
+<ellipse cx="102" cy="78" rx="91" ry="5" fill="var(--ink)" opacity=".42"/>
+<path d="M8 62V45q0-8 11-11l24-6L64 8q6-6 17-6h53q10 0 15 7l22 23 17 5q7 3 7 11v14z" fill="var(--tok-naranja)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+<path d="M53 31 72 12h27v19zm54 0V12h26q6 0 10 5l13 14z" fill="var(--tok-celeste)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+<path d="M102 34v25m12-16h11" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+<path d="M183 42h10v8h-10z" fill="var(--tok-amarillo)"/>
+<path d="M9 42h9v7H9z" fill="var(--tok-rojo)"/>
+<circle cx="48" cy="66" r="15" fill="var(--ink)"/><circle cx="48" cy="66" r="6" fill="var(--tok-gris)"/>
+<circle cx="153" cy="66" r="15" fill="var(--ink)"/><circle cx="153" cy="66" r="6" fill="var(--tok-gris)"/>
+</symbol>

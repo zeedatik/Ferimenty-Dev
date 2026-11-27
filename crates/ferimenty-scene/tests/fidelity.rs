@@ -241,3 +241,48 @@ fn stickman_preset_draws_line_characters_with_environment_and_props() {
     }
     assert!(!compile(&spec_with("front", None, "cuerpo")).contains("data-stickman"));
 }
+
+#[test]
+fn street_car_and_stickman_share_scale_and_ground() {
+    let catalog = AssetCatalog::embedded();
+    let mut cfg = StyleConfig {
+        preset: "trazo-stickman".into(),
+        ..style()
+    };
+    let tokens = StyleTokens::load(&cfg.preset, None).unwrap();
+    for aspect in [
+        ferimenty_domain::Aspect::Vertical,
+        ferimenty_domain::Aspect::Horizontal,
+    ] {
+        cfg.aspecto = aspect;
+        let mut v = spec_with("side", None, "cuerpo");
+        v["aspect"] = json!(aspect);
+        v["style_ref"] = json!(cfg.preset);
+        v["bg"]["scene"] = json!("calle");
+        v["props"] = json!([{"id":"ic-car","slot":"below-left"}]);
+        v["composition"] = json!({"shot":"general", "anchor":"third-right"});
+        let report = validate_spec(&v, &cfg);
+        assert!(report.ok, "{:?}", report.errors);
+        let spec: SceneSpec = serde_json::from_value(v).unwrap();
+        let (w, h) = cfg.size();
+        let tpl = catalog.template(spec.template);
+        let items = ferimenty_scene::composition::place_all(
+            &spec,
+            tpl,
+            &tokens,
+            catalog,
+            w as f32,
+            h as f32,
+            aspect == ferimenty_domain::Aspect::Vertical,
+        );
+        let [actor, car] = items.as_slice() else {
+            panic!("se esperan actor y coche")
+        };
+        assert!(car.size >= actor.feet + 0.24 * actor.size);
+        assert!((car.cy + car.down - actor.cy - actor.feet).abs() < 0.01);
+        assert!(car.cx + car.hw < actor.cx - 0.24 * actor.size);
+        let html = compile_to_html(&spec, &tokens, catalog).html;
+        assert!(html.contains("-street-car-profile"));
+        assert!(!html.contains("-p-ic-car"));
+    }
+}

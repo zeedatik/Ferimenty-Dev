@@ -128,6 +128,22 @@
       "llamadas": [],
       "pantalla": "Sin siluetas de edificios. Se distinguen acera, borde y asfalto. La figura queda sobre la superficie.",
       "png_local": "../Ferimenty-pruebas/elipsis-suelo-claro/E02.png"
+    },
+    {
+      "corrida": "elipsis-coche-escala",
+      "caso": "E02",
+      "trabajo": "succeeded",
+      "form": "elipsis",
+      "props": [
+        "ic-car"
+      ],
+      "fondo": "calle",
+      "reparto": [
+        "cuerpo"
+      ],
+      "llamadas": [],
+      "pantalla": "Los edificios quedan detrás de la acera. El coche es una silueta de perfil independiente. Las ruedas y los pies comparten altura y el coche se lee más ancho que alta la figura.",
+      "png_local": "../Ferimenty-pruebas/elipsis-coche-escala/E02.png"
     }
   ]
 }
