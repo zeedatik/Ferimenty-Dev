@@ -206,6 +206,7 @@ impl AssetCatalog {
         // contrato v13: los símbolos de la biblioteca ya saneados y estilizados (`p-ic-<id>`)
         for icon in &crate::icons::Library::embedded().icons {
             symbols.insert(format!("p-ic-{}", icon.id), icon.symbol.clone());
+            symbols.insert(format!("p-scene-ic-{}", icon.id), icon.scene_symbol.clone());
         }
         for (id, def) in &raw.grounded_props {
             if !symbols.contains_key(&def.symbol)

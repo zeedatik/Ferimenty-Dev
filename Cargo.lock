@@ -1219,6 +1219,7 @@ dependencies = [
  "ferimenty-domain",
  "include_dir",
  "quick-xml",
+ "regex",
  "serde",
  "serde_json",
 ]

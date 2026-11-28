@@ -1103,6 +1103,10 @@ fn request_visible_state(action: &mut VisualAction, brief: &SceneBrief) -> bool 
     let Some((modifier, glyph_states)) =
         physical_state(label).or_else(|| physical_state(&action.verb))
     else {
+        if !requested && super::scene_drawing_shapes::handled_head(&action.subject).is_some() {
+            *primary = format!("{label} @dibujo");
+            return true;
+        }
         return requested;
     };
     let description = if label.split_whitespace().any(|word| word == modifier) {
@@ -1139,6 +1143,7 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
     let drawn_state = request_visible_state(action, brief);
     if drawn_state
         && (action.shot == Some(ShotSize::Detalle)
+            || (action.shot.is_none() && action.form.as_deref() == Some("elipsis"))
             || (action.shot == Some(ShotSize::Medio)
                 && brief.cast.is_empty()
                 && direction.cast.iter().all(|figure| figure.role.is_none())))

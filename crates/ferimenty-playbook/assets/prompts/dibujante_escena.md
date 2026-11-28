@@ -11,6 +11,8 @@ Devuelve solo JSON. Usa layers: [] con las recetas predefinidas o none. En modo 
 
 Si la etiqueta nombra un cambio físico, dibuja ese estado. Elige la vista donde el cambio altera claramente el contorno. Empieza por las piezas grandes y dedica el detalle a lo que distingue el estado actual del habitual.
 
+Pinta la superficie del objeto con formas rellenas. Separa el borde y la cara con dos tonos del mismo material. Con una franja de luz o una sombra pequeña basta para dar volumen. Reserva el trazo abierto para rasgos que son delgados de verdad, como un cordón.
+
 Cada capa tiene part (nombre de la pieza), color (token de la paleta), shape y xy (coordenadas enteras). El origen (0,0) está arriba a la izquierda. Usa hasta 24 capas:
 - ellipse: [centro_x, centro_y, radio_x, radio_y].
 - rect: [izquierda, arriba, ancho, alto].

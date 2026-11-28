@@ -237,9 +237,10 @@ fn stickman_preset_draws_line_characters_with_environment_and_props() {
     assert!(report.ok, "{:?}", report.errors);
     let spec: SceneSpec = serde_json::from_value(v).unwrap();
     let html = compile_to_html(&spec, &tokens, AssetCatalog::embedded()).html;
-    for marker in ["data-stickman", "-bg-ciudad", "-p-ic-car", "-f-calm"] {
+    for marker in ["data-stickman", "-bg-ciudad", "-p-scene-ic-car", "-f-calm"] {
         assert!(html.contains(marker), "{marker}");
     }
+    assert!(!html.contains("-p-ic-car"));
     assert!(!compile(&spec_with("front", None, "cuerpo")).contains("data-stickman"));
 }
 

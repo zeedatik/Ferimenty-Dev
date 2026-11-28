@@ -2,6 +2,69 @@
 
 use serde_json::{Value, json};
 
+/// Perfiles reconocibles de objetos compuestos por una cabeza y un mango.
+pub(super) fn handled_head(subject: &str) -> Option<&'static str> {
+    use ferimenty_playbook::brief::fold;
+    match fold(&subject.to_lowercase())
+        .split(|c: char| !c.is_alphanumeric())
+        .find(|word| !matches!(*word, "" | "el" | "la" | "un" | "una"))?
+    {
+        "cuchara" | "cucharon" => Some("bowl"),
+        "lupa" => Some("lens"),
+        "sarten" => Some("pan"),
+        "espatula" => Some("blade"),
+        _ => None,
+    }
+}
+
+pub(super) fn handled_object(head: &str, bent: bool) -> Option<String> {
+    let (socket, face) = match head {
+        "bowl" => (
+            44,
+            concat!(
+                r#"<path d="M18 16 C28 4 46 10 53 28 C61 49 54 62 42 63 C28 64 16 50 13 35 C11 26 13 21 18 16Z" fill="var(--tok-gris)"/>"#,
+                r#"<path d="M19 20 C27 12 42 17 49 32 C55 46 51 56 42 57 C31 59 21 49 17 35 C15 27 16 23 19 20Z" fill="var(--tok-celeste)" stroke="none"/>"#,
+                r#"<path d="M20 31 Q21 20 30 20 M41 53 Q48 53 49 45" fill="none" stroke="var(--tok-blanco)" stroke-width="2.8"/>"#,
+            ),
+        ),
+        "lens" => (
+            44,
+            concat!(
+                r#"<circle cx="36" cy="34" r="22" fill="var(--tok-beige)"/><circle cx="36" cy="34" r="16.5" fill="var(--tok-celeste)"/>"#,
+                r#"<path d="M25 34 Q25 26 33 24 M40 45 L44 42" fill="none" stroke="var(--tok-blanco)" stroke-width="2.5"/>"#,
+            ),
+        ),
+        "pan" => (
+            45,
+            concat!(
+                r#"<ellipse cx="34" cy="36" rx="26" ry="21" fill="var(--tok-marino)"/><ellipse cx="34" cy="32" rx="26" ry="20" fill="var(--tok-gris)"/>"#,
+                r#"<ellipse cx="34" cy="32" rx="20" ry="14.5" fill="var(--tok-carbon)"/><path d="M17 29 Q22 20 33 20" fill="none" stroke="var(--tok-blanco)" stroke-width="2"/>"#,
+            ),
+        ),
+        "blade" => (
+            44,
+            concat!(
+                r#"<path d="M14 17 Q14 13 18 13 H47 Q52 13 53 18 L56 38 Q55 49 43 55 Q31 53 22 43Z" fill="var(--tok-gris)"/>"#,
+                r#"<path d="M24 22 L30 36 M34 22 L40 36 M44 22 L49 35" stroke="var(--ink)" stroke-width="3.5"/>"#,
+            ),
+        ),
+        _ => return None,
+    };
+    let grip = if bent {
+        "C58 66 55 81 65 82 Q75 82 75 72 Q75 66 81 66 Q87 67 86 74 C85 90 74 96 63 92 C47 90 47 70 42 57"
+    } else {
+        "L79 83 Q84 89 79 94 Q74 98 69 92 L42 57"
+    };
+    let highlight = if bent {
+        "M53 67 Q55 80 60 85"
+    } else {
+        "M53 60 L75 87"
+    };
+    Some(format!(
+        r#"<g stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M{socket} 48 L51 49 {grip}Z" fill="var(--tok-gris)"/><path d="{highlight}" fill="none" stroke="var(--tok-blanco)" stroke-width="1.8"/>{face}</g>"#
+    ))
+}
+
 pub(super) fn recipe_layers(
     drawing: &Value,
     body: &str,

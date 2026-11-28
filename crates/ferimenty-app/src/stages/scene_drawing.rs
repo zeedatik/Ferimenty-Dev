@@ -1,6 +1,6 @@
 //! Dibuja un elemento que quedó fuera del catálogo con capas de formas y colores del preset.
 
-use super::scene_drawing_shapes::recipe_layers;
+use super::scene_drawing_shapes::{handled_head, handled_object, recipe_layers};
 use crate::core::Ctx;
 use crate::llm::system_prompt;
 use crate::stages::issue;
@@ -163,6 +163,19 @@ fn oriented_subject(label: &str, subject: &str, brief: &SceneBrief) -> Option<Fr
         svg: format!(
             r##"<g transform="rotate({angle} 50 50)"><use href="#{id}" x="10" y="10" width="80" height="80"/></g>"##
         ),
+    })
+}
+
+fn illustrated_subject(label: &str, subject: &str, verb: &str) -> Option<Fragment> {
+    let head = handled_head(subject)?;
+    let state = physical_state(split_pin(label).0).or_else(|| physical_state(verb));
+    if state.is_some_and(|(_, variant)| !variant.contains(&"bent")) {
+        return None;
+    }
+    Some(Fragment {
+        slot: "center".into(),
+        viewbox: "0 0 100 100".into(),
+        svg: handled_object(head, state.is_some())?,
     })
 }
 
@@ -332,10 +345,13 @@ pub(super) async fn fill_gap(
         return Ok(());
     }
 
-    let oriented = requested_subject
-        .filter(|_| action.is_some_and(|a| a.source == ActionSource::Model))
-        .and_then(|label| oriented_subject(label, subject?, brief));
-    let selected = if let Some(fragment) = oriented {
+    let illustration_from_parts = requested_subject.and_then(|label| {
+        let action = action.filter(|a| a.source == ActionSource::Model)?;
+        let subject = subject?;
+        illustrated_subject(label, subject, &action.verb)
+            .or_else(|| oriented_subject(label, subject, brief))
+    });
+    let selected = if let Some(fragment) = illustration_from_parts {
         Some((0, fragment, true))
     } else {
         let palette: Vec<_> = tokens.colors.keys().collect();
@@ -425,7 +441,7 @@ pub(super) async fn fill_gap(
             Some((index, fragment, false))
         })
     };
-    if let Some((index, fragment, oriented)) = selected
+    if let Some((index, fragment, used_parts)) = selected
         && let Some(label) = candidates.get(index)
     {
         let is_subject = describes_subject(label);
@@ -499,7 +515,7 @@ pub(super) async fn fill_gap(
                 {
                     metrics.extend(updated.clone());
                 }
-                if !oriented {
+                if !used_parts {
                     report.warnings.push(issue(
                         "local_drawing",
                         "/fragment",
@@ -526,6 +542,19 @@ pub(super) async fn fill_gap(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn object_parts_render_distinct_heads_and_preserve_the_bend() {
+        let spoon = illustrated_subject("cuchara @dibujo", "cuchara", "encontrar").unwrap();
+        let hooked = illustrated_subject("cuchara @dibujo", "cuchara", "mango doblado").unwrap();
+        let pan = illustrated_subject("sartén doblada", "sartén", "encontrar").unwrap();
+        for art in [&spoon, &hooked, &pan] {
+            assert!(ferimenty_scene::sanitize_svg(&art.svg).is_ok());
+        }
+        assert_ne!(spoon.svg, hooked.svg);
+        assert_ne!(hooked.svg, pan.svg);
+        assert!(illustrated_subject("cuchara partida", "cuchara", "encontrar").is_none());
+    }
 
     #[test]
     fn recipes_render_as_valid_svg_in_each_preset() {

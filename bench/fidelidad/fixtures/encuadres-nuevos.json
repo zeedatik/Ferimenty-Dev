@@ -92,6 +92,24 @@
       "reparto": [],
       "concepto": "Se fue la luz del escritorio",
       "texto": "La lámpara quedó tumbada sobre el suelo. El golpe había soltado el enchufe y la habitación quedó a oscuras."
+    },
+    {
+      "id": "E11-lupa",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "La lupa que quedó sobre la mesa",
+      "texto": "La lupa quedó sobre la mesa. Era la única pista que dejó la visitante."
+    },
+    {
+      "id": "E12-sarten",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "La sartén del puesto",
+      "texto": "La sartén tenía el mango doblado. Tomás la reconoció enseguida entre todos los objetos del mercado."
     }
   ]
 }

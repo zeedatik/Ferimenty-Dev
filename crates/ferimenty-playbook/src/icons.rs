@@ -207,6 +207,89 @@ pub fn style_symbol(id: &str, shapes: &[Shape]) -> String {
         s,
         "<symbol id=\"p-ic-{id}\" viewBox=\"0 0 200 200\"><circle cx=\"100\" cy=\"100\" r=\"93\" fill=\"var(--tok-{disc})\" stroke=\"var(--ink)\" stroke-width=\"4\"/><ellipse cx=\"72\" cy=\"58\" rx=\"22\" ry=\"11\" transform=\"rotate(-28 72 58)\" fill=\"var(--tok-blanco)\" opacity=\".45\"/><g transform=\"translate(36 36) scale(5.5)\" fill=\"none\" stroke=\"var(--ink)\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
     );
+    write_shapes(&mut s, shapes, None);
+    s.push_str("</g></symbol>");
+    s
+}
+
+/// Arte para objetos dentro de una escena, con color sobre la silueta.
+fn scene_symbol(id: &str, shapes: &[Shape]) -> String {
+    let mut s = String::new();
+    let color = DISCS[hash(id) % DISCS.len()];
+    let _ = write!(
+        s,
+        "<symbol id=\"p-scene-ic-{id}\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"var(--ink)\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+    );
+    write_shapes(&mut s, shapes, None);
+    let _ = write!(
+        s,
+        "</g><g fill=\"none\" stroke=\"var(--tok-{color})\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+    );
+    write_shapes(&mut s, shapes, Some(color));
+    s.push_str("</g></symbol>");
+    s
+}
+
+/// Tabler a menudo vuelve al punto inicial sin escribir el comando Z.
+fn closed_path(path: &str) -> bool {
+    static TOKENS: OnceLock<regex::Regex> = OnceLock::new();
+    let parser = TOKENS.get_or_init(|| {
+        regex::Regex::new(r"[MmLlHhVvCcSsQqTtAaZz]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+            .expect("SVG path tokens")
+    });
+    let mut tokens = parser.find_iter(path).map(|m| m.as_str());
+    let mut command = match tokens.next() {
+        Some("M") => "L",
+        Some("m") => "l",
+        _ => return false,
+    };
+    let number = |token: Option<&str>| token.and_then(|value| value.parse::<f64>().ok());
+    let (Some(x), Some(y)) = (number(tokens.next()), number(tokens.next())) else {
+        return false;
+    };
+    let start = (x, y);
+    let mut point = start;
+    while let Some(token) = tokens.next() {
+        let first = if token.as_bytes()[0].is_ascii_alphabetic() {
+            command = token;
+            if matches!(command, "Z" | "z") {
+                return tokens.next().is_none();
+            }
+            tokens.next()
+        } else {
+            Some(token)
+        };
+        let count = match command {
+            "H" | "h" | "V" | "v" => 1,
+            "L" | "l" | "T" | "t" => 2,
+            "Q" | "q" | "S" | "s" => 4,
+            "C" | "c" => 6,
+            "A" | "a" => 7,
+            _ => return false,
+        };
+        let mut args = [0.0; 7];
+        let mut numbers = std::iter::once(first).chain(tokens.by_ref().map(Some));
+        for arg in &mut args[..count] {
+            let Some(value) = number(numbers.next().flatten()) else {
+                return false;
+            };
+            *arg = value;
+        }
+        let offset = if command.as_bytes()[0].is_ascii_lowercase() {
+            point
+        } else {
+            (0.0, 0.0)
+        };
+        match command {
+            "H" | "h" => point.0 = offset.0 + args[0],
+            "V" | "v" => point.1 = offset.1 + args[0],
+            _ => point = (offset.0 + args[count - 2], offset.1 + args[count - 1]),
+        }
+    }
+    (point.0 - start.0).abs() < 0.001 && (point.1 - start.1).abs() < 0.001
+}
+
+fn write_shapes(s: &mut String, shapes: &[Shape], color: Option<&str>) {
     for sh in shapes {
         // el recuadro de Tabler (`M0 0h24v24H0z` sin trazo) no se dibuja
         if sh
@@ -224,6 +307,17 @@ pub fn style_symbol(id: &str, shapes: &[Shape]) -> String {
             continue;
         }
         let _ = write!(s, "<{}", sh.tag);
+        // Rellena formas cerradas completas. Un path compuesto puede contener trazos abiertos.
+        if let Some(color) = color
+            && !sh.attrs.iter().any(|(key, _)| *key == "fill")
+            && (matches!(sh.tag, "circle" | "ellipse" | "rect" | "polygon")
+                || (sh.tag == "path" && sh.attrs.iter().any(|(k, v)| *k == "d" && closed_path(v))))
+        {
+            let _ = write!(s, " fill=\"var(--tok-{color})\"");
+            if !sh.attrs.iter().any(|(key, _)| *key == "stroke") {
+                let _ = write!(s, " stroke=\"var(--ink)\"");
+            }
+        }
         for (k, v) in &sh.attrs {
             let v = match (*k, v.as_str()) {
                 ("fill", "currentColor") => "var(--ink)",
@@ -234,8 +328,6 @@ pub fn style_symbol(id: &str, shapes: &[Shape]) -> String {
         }
         s.push_str("/>");
     }
-    s.push_str("</g></symbol>");
-    s
 }
 
 /// Colores por omisión con los que se previsualiza un símbolo fuera de una escena (`<img>` del editor).
@@ -302,6 +394,8 @@ pub struct LibIcon {
     pub alias: Vec<String>,
     /// `<symbol id="p-ic-ID">` listo para el HTML de la escena.
     pub symbol: String,
+    /// Variante sin contenedor para planos narrativos.
+    pub scene_symbol: String,
     /// Términos normalizados: (fichas sin tilde ni plural, peso, texto original).
     terms: Vec<(Vec<String>, f32, String)>,
     /// Índice de su fila en `embeddings.bin` (el orden de `iconos.json`).
@@ -395,6 +489,7 @@ impl Library {
                     }
                     icons.push(LibIcon {
                         symbol: style_symbol(&r.id, &shapes),
+                        scene_symbol: scene_symbol(&r.id, &shapes),
                         id: r.id,
                         es: r.es,
                         alias: r.alias,

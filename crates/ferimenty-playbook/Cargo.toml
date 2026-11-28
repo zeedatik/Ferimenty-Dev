@@ -13,3 +13,4 @@ include_dir.workspace = true
 serde.workspace = true
 quick-xml.workspace = true
 serde_json.workspace = true
+regex.workspace = true

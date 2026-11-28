@@ -240,6 +240,15 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     out.push_str("</g>\n");
 }
 
+fn prop_art(symbol: String, spec: &SceneSpec) -> String {
+    if spec.style_ref == "trazo-stickman"
+        && let Some(id) = symbol.strip_prefix("p-ic-")
+    {
+        return format!("p-scene-ic-{id}");
+    }
+    symbol
+}
+
 fn fragment_svg(cx: &mut Ctx, spec: &SceneSpec, [x, y, s]: [f32; 3], out: &mut String) {
     let Some(f) = &spec.fragment else { return };
     let Ok(clean) = sanitize_svg(&f.svg) else {
@@ -273,6 +282,7 @@ fn fragment_svg(cx: &mut Ctx, spec: &SceneSpec, [x, y, s]: [f32; 3], out: &mut S
             if own.iter().any(|o| o == name) {
                 format!("href=\"#{sid}-{name}\"")
             } else if let Some(dom) = cx.cat.resolve_ref(name) {
+                let dom = prop_art(dom, spec);
                 need.push(dom.clone());
                 format!("href=\"#{sid}-{dom}\"")
             } else {
@@ -673,7 +683,7 @@ pub fn compile_to_html_at(
         if it.is_cast {
             cast_svg(&mut cx, spec, it, &mut art);
         } else if let Some(p) = spec.props.get(it.idx) {
-            let symbol = format!("p-{}", p.id);
+            let symbol = prop_art(format!("p-{}", p.id), spec);
             if let Some((index, def)) = composition::grounded_prop(spec, assets)
                 && index == it.idx
             {
