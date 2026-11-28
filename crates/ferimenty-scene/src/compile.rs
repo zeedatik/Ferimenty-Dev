@@ -4,8 +4,8 @@
 use crate::composition;
 use crate::layout::{self, Item};
 use crate::svg::sanitize_svg;
-use ferimenty_domain::SceneSpec;
 use ferimenty_domain::logic::csp;
+use ferimenty_domain::{SceneSpec, Staging, Surface};
 use ferimenty_playbook::{AssetCatalog, CharacterArt, StyleTokens};
 use regex::Regex;
 use std::collections::BTreeSet;
@@ -676,6 +676,87 @@ pub fn compile_to_html_at(
     if let Some(backdrop) = backdrop.filter(|id| assets.symbol(id).is_some()) {
         let _ = writeln!(art, "{}", cx.use_(&backdrop, 0.0, 0.0, w, h));
     }
+    let staging = spec.composition.as_ref().and_then(|c| c.staging);
+    if staging == Some(Staging::Riding)
+        && let Some(bike) = placed
+            .iter()
+            .find(|item| !item.is_cast && spec.props[item.idx].id == "ic-bike")
+    {
+        let car = placed
+            .iter()
+            .find(|item| !item.is_cast && spec.props[item.idx].id == "ic-car");
+        let far = car.map_or(bike.cy + bike.down - 0.17 * h, |car| {
+            car.cy + car.down * 0.72
+        });
+        let near = bike.cy + bike.down;
+        let edge = far - 0.014 * h;
+        let lane = (far + near) * 0.5;
+        if matches!(spec.bg.scene.as_deref(), Some("calle" | "ciudad")) {
+            let depth = 0.15 * h;
+            let _ = writeln!(
+                art,
+                "{}",
+                cx.use_("street-distant-blocks", 0.0, edge - depth, w, depth)
+            );
+        }
+        let _ = writeln!(
+            art,
+            r#"<rect x="0" y="{}" width="{}" height="{}" fill="var(--tok-gris)"/><rect x="0" y="{}" width="{}" height="{}" fill="var(--ink)" opacity=".25"/><path d="M0 {}H{}" stroke="var(--tok-blanco)" stroke-width="{}" opacity=".7" stroke-dasharray="{} {}"/><path d="M0 {}H{}" stroke="var(--tok-blanco)" stroke-width="{}" opacity=".6"/>"#,
+            n(edge),
+            n(w),
+            n(h - edge),
+            n(edge),
+            n(w),
+            n(h - edge),
+            n(lane),
+            n(w),
+            n(0.003 * h),
+            n(0.075 * w),
+            n(0.053 * w),
+            n(edge),
+            n(w),
+            n(0.005 * h)
+        );
+    }
+    if staging == Some(Staging::Parked)
+        && let Some(bike) = placed
+            .iter()
+            .find(|item| !item.is_cast && spec.props[item.idx].id == "ic-bike")
+    {
+        let ground = bike.cy + bike.down - 0.008 * h;
+        let _ = writeln!(
+            art,
+            r#"<rect x="0" y="{}" width="{}" height="{}" fill="var(--ink)" opacity=".25"/><path d="M0 {}H{}" stroke="var(--fg)" stroke-width="{}" opacity=".42"/>"#,
+            n(ground),
+            n(w),
+            n(h - ground),
+            n(ground),
+            n(w),
+            n(0.003 * h)
+        );
+    }
+    if let Some(Staging::OnSurface { surface }) = staging
+        && let Some(object) = hero_item
+    {
+        let width = (0.92 * w).min(object.size * 2.15);
+        let height = match surface {
+            Surface::Roof => (0.48 * h).min(0.83 * width),
+            Surface::Wood | Surface::Counter => object.size * 0.96,
+        };
+        let (id, top) = match surface {
+            Surface::Roof => (
+                "surface-roof",
+                object.cy + object.size * 0.38 - height * 14.0 / 120.0,
+            ),
+            Surface::Wood => ("surface-wood", object.cy - height / 2.0),
+            Surface::Counter => ("surface-counter", object.cy - height / 2.0),
+        };
+        let _ = writeln!(
+            art,
+            "{}",
+            cx.use_(id, object.cx - width / 2.0, top, width, height)
+        );
+    }
     // Suelo (contrato v12): banda bajo los pies que usa el espacio inferior.
     if composed
         && (spec.composition.as_ref().is_some_and(|c| c.floor)
@@ -710,8 +791,37 @@ pub fn compile_to_html_at(
         if it.is_cast {
             cast_svg(&mut cx, spec, it, style.character_art, &mut art);
         } else if let Some(p) = spec.props.get(it.idx) {
-            let symbol = prop_art(format!("p-{}", p.id));
-            if let Some((index, def)) = composition::grounded_prop(spec, assets)
+            let custom = format!("draw-{}", p.id);
+            let symbol = if assets.symbol(&custom).is_some() {
+                custom
+            } else {
+                prop_art(format!("p-{}", p.id))
+            };
+            let staged_art = match (staging, p.id.as_str()) {
+                (Some(Staging::Riding), "ic-bike") => Some(("rider-bike", !spec.cast.is_empty())),
+                (Some(Staging::Riding), "ic-car") => Some(("street-car-profile", false)),
+                (Some(Staging::Parked), "ic-bike") => Some(("ground-bike", false)),
+                (Some(Staging::Parked), "puerta" | "ic-door") => Some(("ground-door", false)),
+                _ => None,
+            };
+            if let Some((art_id, flip)) = staged_art {
+                let u = cx.use_(
+                    art_id,
+                    it.cx - it.hw,
+                    it.cy - it.up,
+                    it.size,
+                    it.up + it.down,
+                );
+                if flip {
+                    let _ = writeln!(
+                        art,
+                        r#"<g transform="translate({} 0) scale(-1 1)">{u}</g>"#,
+                        n(2.0 * it.cx)
+                    );
+                } else {
+                    let _ = writeln!(art, "{u}");
+                }
+            } else if let Some((index, def)) = composition::grounded_prop(spec, assets)
                 && index == it.idx
             {
                 let u = cx.use_(
@@ -732,7 +842,19 @@ pub fn compile_to_html_at(
                     it.size,
                     it.size,
                 );
-                let _ = writeln!(art, "{u}");
+                if let Some(tone) = p
+                    .tint
+                    .as_deref()
+                    .filter(|tone| style.colors.contains_key(*tone))
+                {
+                    let _ = writeln!(
+                        art,
+                        r#"<g style="--prop-fill:var(--tok-{})">{u}</g>"#,
+                        ident(tone)
+                    );
+                } else {
+                    let _ = writeln!(art, "{u}");
+                }
             }
         }
         if tpl.has_deco("labels") {

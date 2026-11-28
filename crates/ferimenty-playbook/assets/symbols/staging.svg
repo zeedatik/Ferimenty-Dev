@@ -1,0 +1,58 @@
+<symbol id="draw-ic-cat" viewBox="0 0 100 100">
+  <path d="M31 72Q9 69 13 52" fill="none" stroke="var(--ink)" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="47" cy="68" rx="26" ry="20" fill="var(--prop-fill,var(--tok-naranja))" stroke="var(--ink)" stroke-width="4"/>
+  <path d="M52 44 49 26 62 33Q69 30 76 33L89 26 87 44Q90 63 69 64Q49 63 52 44Z" fill="var(--prop-fill,var(--tok-naranja))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M59 85h14" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="draw-ic-backpack" viewBox="0 0 100 100">
+  <path d="M63 23Q87 16 87 43V75Q84 85 75 80M24 30Q11 37 12 65V80" fill="none" stroke="var(--ink)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M39 21v-4a10 10 0 0 1 20 0v4" fill="none" stroke="var(--ink)" stroke-width="6"/>
+  <path d="M21 46Q23 21 46 20H55Q77 22 78 46L82 78Q83 89 70 91H30Q17 91 18 78Z" fill="var(--prop-fill,var(--tok-naranja))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M24 46Q42 37 70 43M29 62Q51 55 71 61L73 78Q73 84 66 84H32Q25 84 26 77Z" fill="none" stroke="var(--ink)" stroke-width="3"/>
+  <path d="M30 65h39m-9 0v5" stroke="var(--tok-blanco)" stroke-opacity=".68" stroke-width="2.5" stroke-linecap="round"/>
+</symbol>
+<symbol id="draw-ic-key" viewBox="0 0 100 100">
+  <path d="M42 37A20 20 0 1 1 63 58L43 78H34V87H22L16 81v-9Z" fill="var(--prop-fill,var(--tok-rosa))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="63" cy="37" r="7" fill="var(--ink)"/>
+  <path d="M25 75 48 52" fill="none" stroke="var(--tok-blanco)" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/>
+</symbol>
+<symbol id="draw-ic-cup" viewBox="0 0 100 100">
+  <path d="M66 30H76Q92 30 91 46Q90 64 70 66L66 57Q82 56 82 46Q82 39 73 40H67Z" fill="var(--prop-fill,var(--tok-celeste))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M13 32H72L68 69Q66 81 55 83H30Q19 81 17 69Z" fill="var(--prop-fill,var(--tok-celeste))" stroke="var(--ink)" stroke-width="4"/>
+  <ellipse cx="42.5" cy="32" rx="29.5" ry="10" fill="var(--tok-blanco)" stroke="var(--ink)" stroke-width="4"/>
+  <ellipse cx="42" cy="34" rx="22" ry="5.5" fill="var(--tok-beige-d)"/>
+  <path d="M26 49l2 20" stroke="var(--tok-blanco)" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+</symbol>
+<symbol id="street-distant-blocks" viewBox="0 0 200 75" preserveAspectRatio="none">
+  <path d="M0 75V36H21V29H49V43H62V20H93V33H110V45H136V15H161V31H178V38H200V75Z" fill="var(--tok-gris)" opacity=".48"/>
+  <path d="M7 50h7m13-8h14m28 3h8m7 0h5m54-14h11m-11 13h11m32 10h7" stroke="var(--tok-blanco)" stroke-width="3" opacity=".5"/>
+</symbol>
+<symbol id="surface-roof" viewBox="0 0 200 120" preserveAspectRatio="none">
+  <path d="M22 42H178V120H22Z" fill="var(--tok-beige)" stroke="var(--ink)" stroke-width="3"/>
+  <path d="M5 47 34 14H170l25 33Z" fill="var(--tok-naranja-d)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M24 35H176M33 25H170M46 16l-13 28m49-28-8 28m52-28 7 28m24-28 11 28" fill="none" stroke="var(--ink)" stroke-opacity=".45" stroke-width="1.8"/>
+  <path d="M39 64H72V92H39Zm86 0h33v28h-33Z" fill="var(--tok-celeste)" stroke="var(--ink)" stroke-width="3"/>
+  <path d="M55 65v25m86-25v25" stroke="var(--ink)" stroke-width="2"/>
+  <path d="M90 120V86h23v34" fill="var(--tok-azul)" stroke="var(--ink)" stroke-width="3"/>
+</symbol>
+<symbol id="surface-wood" viewBox="0 0 200 120" preserveAspectRatio="none">
+  <rect x="3" y="4" width="194" height="108" rx="5" fill="var(--tok-beige-d)" stroke="var(--ink)" stroke-width="3"/>
+  <path d="M4 30H196M4 62H196M4 90H196" stroke="var(--ink)" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M20 16q29-5 52 1t46 0m34 5h25M14 49q19 0 27-3m74 0q34 7 71 0M20 80h47m90-8 22 2M22 101q29-5 55 0" fill="none" stroke="var(--ink)" stroke-opacity=".2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M8 111h184v7H8Z" fill="var(--ink)" opacity=".45"/>
+</symbol>
+<symbol id="surface-counter" viewBox="0 0 200 120" preserveAspectRatio="none">
+  <rect x="3" y="4" width="194" height="108" rx="6" fill="var(--tok-celeste)" stroke="var(--ink)" stroke-width="3"/>
+  <path d="M4 36H196M4 70H196M44 5v106m113-106v106" stroke="var(--ink)" stroke-opacity=".20" stroke-width="2"/>
+  <path d="M8 111h184v7H8Z" fill="var(--ink)" opacity=".45"/>
+</symbol>
+<symbol id="rider-bike" viewBox="0 0 178 148">
+  <g fill="none" stroke="var(--ink)" stroke-width="6"><circle cx="34" cy="121" r="23"/><circle cx="142" cy="121" r="23"/></g>
+  <path d="M34 121 58 87h55L81 121H34m47 0L58 87l-6-15m61 15 29 34-20-57m-5-3h22M41 71h25" fill="none" stroke="var(--tok-naranja)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m60 70 29 26-10 21m-23-45 7 38 13 5" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M55 68Q60 43 87 34l11 12-29 26Z" fill="var(--tok-turquesa)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m90 39 14 21 20 1" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m90 39 14 21 20 1" fill="none" stroke="var(--tok-turquesa)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="101" cy="26" r="12" fill="var(--tok-beige)" stroke="var(--ink)" stroke-width="3"/>
+  <path d="M87 22Q88 6 102 7Q115 8 117 20l-10 6Z" fill="var(--tok-azul)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+</symbol>

@@ -37,6 +37,63 @@ fn compile(v: &Value) -> String {
 }
 
 #[test]
+fn supported_objects_and_riders_validate_in_every_preset_and_aspect() {
+    use ferimenty_domain::{Aspect, logic::catalog::CORE_STYLE_PRESETS};
+    for preset in CORE_STYLE_PRESETS {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        for aspect in Aspect::ALL {
+            let cfg = StyleConfig {
+                preset: (*preset).into(),
+                aspecto: aspect,
+                ..style()
+            };
+            let mut v = spec_with("levanta-mano", None, "cuerpo");
+            v["style_ref"] = json!(preset);
+            v["aspect"] = json!(aspect);
+            v["bg"]["token"] = json!(tokens.scene_bg["calle"]);
+            v["title"]["text"] = json!("SOBRE EL BANCO");
+            v["composition"] = json!({"shot":"medio","anchor":"center","staging":{"kind":"on-surface","surface":"wood"}});
+            v["cast"] = json!([]);
+            v["template"] = json!("prop-focus");
+            v["hero"] = json!("props.0");
+            v["props"] = json!([{"id":"ic-backpack","slot":"center","tint":"azul"}]);
+            let check = |value: &Value, markers: &[&str]| {
+                let report = validate_spec(value, &cfg);
+                assert!(report.ok, "{preset} {aspect:?}: {:?}", report.errors);
+                let spec = serde_json::from_value(value.clone()).unwrap();
+                let html = compile_to_html(&spec, &tokens, AssetCatalog::embedded()).html;
+                assert!(
+                    markers.iter().all(|marker| html.contains(marker)),
+                    "{markers:?}"
+                );
+            };
+            check(
+                &v,
+                &[
+                    "-surface-wood",
+                    "-draw-ic-backpack",
+                    "--prop-fill:var(--tok-azul)",
+                ],
+            );
+            v["composition"]["staging"] = json!({"kind":"riding"});
+            v["props"] =
+                json!([{"id":"ic-bike","slot":"below-right"},{"id":"ic-car","slot":"above-left"}]);
+            v["cast"] = json!([{"id":"cuerpo","pose":"levanta-mano","expression":"worried","slot":"center","scale":1.0,"body":"parado"}]);
+            v["template"] = json!("solo-reaction");
+            v["hero"] = json!("cast.0");
+            check(&v, &["-rider-bike", "-street-car-profile"]);
+            v["composition"]["staging"] = json!({"kind":"parked"});
+            v["props"] =
+                json!([{"id":"ic-bike","slot":"center"},{"id":"puerta","slot":"below-right"}]);
+            v["cast"] = json!([]);
+            v["template"] = json!("prop-focus");
+            v["hero"] = json!("props.0");
+            check(&v, &["-ground-bike", "-ground-door"]);
+        }
+    }
+}
+
+#[test]
 fn every_new_pose_and_outfit_validates_and_compiles_deterministically() {
     let cat = AssetCatalog::embedded();
     assert!(cat.outfits.contains_key("bigote"));

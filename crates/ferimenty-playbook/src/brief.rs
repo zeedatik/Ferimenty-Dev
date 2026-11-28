@@ -1510,13 +1510,7 @@ pub fn impose_direction_title(spec: &mut Value, direction: &SceneDirection) {
         .data_point
         .as_deref()
         .and_then(|d| numbers_in(d).into_iter().next())
-        .filter(|n| words_of(title).contains(n))
-        .or_else(|| {
-            let current = spec["title"]["accent_word"].as_str()?;
-            words_of(title)
-                .contains(&current.to_lowercase())
-                .then(|| current.to_string())
-        });
+        .filter(|n| words_of(title).contains(n));
     spec["title"]["accent_word"] = accent.map_or(Value::Null, |a| json!(a.to_uppercase()));
 }
 

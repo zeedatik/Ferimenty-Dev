@@ -171,6 +171,7 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
             pick(&lay.props, prop_prefs, &t).map(|slot| PropRef {
                 id: id.into(),
                 slot,
+                tint: None,
             })
         })
         .into_iter()

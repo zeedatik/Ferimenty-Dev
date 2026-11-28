@@ -108,6 +108,25 @@ pub struct Composition {
     /// Dibuja un suelo y la sombra bajo los personajes cuando no hay fondo ambiental.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub floor: bool,
+    /// Relación física con geometría propia. Los planos guardados sin este campo usan su layout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staging: Option<Staging>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Staging {
+    OnSurface { surface: Surface },
+    Riding,
+    Parked,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Surface {
+    Roof,
+    Wood,
+    Counter,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -229,6 +248,8 @@ pub struct CastMember {
 pub struct PropRef {
     pub id: String,
     pub slot: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

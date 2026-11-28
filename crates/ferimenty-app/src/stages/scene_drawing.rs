@@ -224,7 +224,13 @@ pub(super) async fn fill_gap(
     spec: &mut SceneSpec,
     report: &mut ValidationReport,
 ) -> Result<(), FerimentyError> {
-    if spec.fragment.is_some() || ctx.inner.d.llm.describe().adapter == "fake" {
+    if spec.fragment.is_some()
+        || spec
+            .composition
+            .as_ref()
+            .is_some_and(|c| c.staging.is_some())
+        || ctx.inner.d.llm.describe().adapter == "fake"
+    {
         return Ok(());
     }
     let action = direction.and_then(|d| d.visual_action.as_ref());
@@ -248,6 +254,15 @@ pub(super) async fn fill_gap(
     let spoken: Vec<_> = narration.split(|c: char| !c.is_alphanumeric()).collect();
     let has_focal_prop = spec.hero.starts_with("props.");
     let can_draw = |label: &str| {
+        let found = resolve_element(split_pin(label).0, brief);
+        if action.is_none_or(|a| a.source == ActionSource::Model)
+            && spec
+                .props
+                .iter()
+                .any(|p| p.tint.is_some() && Some(&p.id) == found.id.as_ref())
+        {
+            return false;
+        }
         let normalized = fold(&label.to_lowercase());
         let head = normalized
             .split(|c: char| !c.is_alphanumeric())
@@ -261,23 +276,22 @@ pub(super) async fn fill_gap(
         {
             return false;
         }
-        // Estos suelos ya están dibujados dentro del escenario de píxeles.
-        if tokens.character_art == CharacterArt::Pixel
-            && action.is_some_and(|a| {
-                a.source == ActionSource::Model
-                    && a.shot != Some(ShotSize::Detalle)
-                    && a.metaphor.as_deref() != Some(label)
-            })
-            && split_pin(label).1.is_none()
+        // Evita dibujar terreno independiente cuando el fondo ya lo representa.
+        if action.is_some_and(|a| {
+            a.source == ActionSource::Model
+                && a.shot != Some(ShotSize::Detalle)
+                && a.metaphor.as_deref() != Some(label)
+        }) && split_pin(label).1.is_none()
             && !describes_subject(label)
-            && matches!(
+            && (matches!(
                 (spec.bg.scene.as_deref(), head),
                 (Some("montana"), Some("sendero" | "camino" | "colina"))
-                    | (
-                        Some("calle" | "ciudad"),
-                        Some("acera" | "carretera" | "calle")
-                    )
-            )
+                    | (Some("calle"), Some("acera" | "carretera" | "calle"))
+            ) || (tokens.character_art == CharacterArt::Pixel
+                && matches!(
+                    (spec.bg.scene.as_deref(), head),
+                    (Some("ciudad"), Some("acera" | "carretera" | "calle"))
+                )))
         {
             return false;
         }
@@ -551,11 +565,13 @@ pub(super) async fn fill_gap(
                     shot: ShotScale::Medio,
                     anchor: Anchor::Center,
                     floor: false,
+                    staging: None,
                 });
             }
             let prop = PropRef {
                 id: DRAWN_PROP_ID.into(),
                 slot: slot.clone(),
+                tint: None,
             };
             if index == composed.props.len() {
                 composed.props.push(prop);
@@ -572,6 +588,7 @@ pub(super) async fn fill_gap(
                     shot: ShotScale::PrimerPlano,
                     anchor: Anchor::Center,
                     floor: false,
+                    staging: None,
                 });
             }
             let mut checked = validate_spec(&json!(composed), style);

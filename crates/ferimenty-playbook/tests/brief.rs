@@ -498,6 +498,7 @@ fn spec_coherence_checks_cast_props_and_relative_size() {
     spec.props = vec![PropRef {
         id: "campana".into(),
         slot: "left".into(),
+        tint: None,
     }];
     spec.cast[1].scale = 0.6;
     let c: Vec<_> = check_spec_against_direction(&brief, &d, &spec)

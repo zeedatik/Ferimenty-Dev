@@ -57,6 +57,10 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Relaciones físicas y objetos en el bundle v15 (2026-11-28)
+
+La versión release arm64 está instalada en `target/macos/Ferimenty.app`. Pasaron el smoke `fake` y el diagnóstico `dev-mac`. SHA-256 del backend `f622944b956c93065d5ebbcaceea51c47cfd36d2fac46e2e5e4209a87df10d35`. La versión anterior quedó en `target/macos/Ferimenty-anterior-9dcd3e1.app`. [Pruebas y capturas](../../docs/continuidad.md#relaciones-físicas-en-el-plano-2026-11-28).
+
 ### Profundidad de la historia en el bundle v15 (2026-11-28)
 
 El bundle release arm64 está instalado en `target/macos/Ferimenty.app`. Pasaron el smoke `fake` y el diagnóstico `dev-mac`. El SHA-256 del backend instalado es `0d135af92f598b1cd97e0b4dd65821112f4b4f6fd5142bf982399cabd2f73257`. La versión anterior quedó en `target/macos/Ferimenty-anterior-785c4a1.app`. [Pruebas de guion e ilustración](../../docs/continuidad.md#profundidad-de-la-historia-y-thinking-visual-2026-11-28).

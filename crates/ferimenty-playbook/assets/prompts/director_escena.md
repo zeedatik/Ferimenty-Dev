@@ -33,6 +33,7 @@ MONTAJE Y DETALLE LOCAL
 - Si el contexto dice «plano inicial del beat» y el concepto sitúa la acción, muestra el objeto completo o una figura simple junto a él. Elige shot "general" o "medio" y reserva el detalle para el plano siguiente.
 - Si el concepto de este plano ya pide el detalle, dale el cuadro. Si el cambio se entiende por una pieza, muestra solo esa pieza y sus vecinos imprescindibles. Omite el conjunto y el reparto en ese detalle si la pieza basta. Usa form "elipsis", shot "detalle" y un título breve. La voz liga ambos planos. El mismo criterio vale cuando el detalle tiene su propio nodo.
 - Si solo hay espacio para una imagen, elige contexto o detalle según cuál aclara mejor lo que cuenta el audio. El detalle puede conservar un color o una sombra del lugar, con espacio para leer su silueta.
+- Conserva las relaciones físicas que explican la acción. Si alguien monta o usa un objeto, muestra el punto de contacto. Si una pista está sobre una superficie, elige un plano desde arriba y deja que se vea el apoyo. Para algo en un lugar alto, conserva la silueta del soporte para que se entienda dónde está. Nombra la forma y el color explícito del objeto antes que un adorno.
 
 BLOQUE 6. FORMATO DE SALIDA (valores cortos)
 {"emphasis":"«frase de la voz» → por qué el elemento explica el hecho","visual_action":{"subject":"","verb":"","metaphor":null,"form":"accion","place":null,"moment":null,"must_show":[""],"shot":"medio"},"title":"","cast":[{"who":"","intent":"","size":"large"}],"props":[],"data_point":null}

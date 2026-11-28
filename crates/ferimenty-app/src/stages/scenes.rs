@@ -645,6 +645,7 @@ fn illustrate_fallback(
         .map(|(id, slot)| PropRef {
             id: id.clone(),
             slot: slot.into(),
+            tint: None,
         })
         .collect();
     spec.hero = "cast.0".into();
@@ -2440,6 +2441,50 @@ async fn llm_loop(
         let mut spec = w.spec.take().expect("author deja una spec");
         let beat = w.shot_beat(&p.beats[w.idx]);
         let brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+        let authored = w.direction.as_ref().and_then(|d| d.visual_action.as_ref());
+        if authored.is_none_or(|a| a.source == ActionSource::Model)
+            && w.direction.as_ref().is_none_or(|d| d.data_point.is_none())
+        {
+            spec.title.accent_word = None;
+        }
+        let mut staged = spec.clone();
+        if super::scene_staging::apply(&mut staged, &brief, w.direction.as_ref()) {
+            let checked = validate_spec(&json!(staged), &p.ajustes.estilo);
+            if checked.ok {
+                if spec.title.text != staged.title.text
+                    && let Some(direction) = &mut w.direction
+                {
+                    direction.title = Some(staged.title.text.clone());
+                }
+                if staged
+                    .composition
+                    .as_ref()
+                    .is_some_and(|c| c.staging.is_some())
+                {
+                    w.report.warnings.retain(|warning| {
+                        !matches!(
+                            warning.code.as_str(),
+                            "hero_too_small"
+                                | "empty_quadrant"
+                                | "composition_imposed"
+                                | "coverage_imposed"
+                        )
+                    });
+                }
+                w.report.metrics = checked.metrics;
+                spec = staged;
+            } else if let Some(problem) = checked.errors.first() {
+                w.report.warnings.push(issue(
+                    "staging_unavailable",
+                    &problem.path,
+                    format!(
+                        "La relación física todavía no se pudo componer: {}",
+                        problem.message
+                    ),
+                    None,
+                ));
+            }
+        }
         super::scene_drawing::fill_gap(
             ctx,
             &brief,
@@ -2707,6 +2752,7 @@ mod tests {
         spec.props = vec![ferimenty_domain::PropRef {
             id: "ic-building".into(),
             slot: "center".into(),
+            tint: None,
         }];
         spec.hero = "props.0".into();
         let mut direction = SceneDirection::basic("mostrar el refugio", "refugio", "centro");

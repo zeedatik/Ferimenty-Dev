@@ -38,6 +38,7 @@
 <path d="M0 355 L0 230 L50 150 L90 215 L130 120 L200 240 L200 355 Z" fill="var(--tok-celeste)" opacity=".4"/>
 <path d="M130 120 L112 152 L124 148 L132 158 L142 146 L152 152 Z" fill="var(--tok-blanco)" opacity=".7"/><path d="M50 150 L36 174 L46 170 L54 178 L64 168 Z" fill="var(--tok-blanco)" opacity=".7"/>
 <path d="M0 355 L0 300 Q60 270 120 300 T200 290 L200 355 Z" fill="var(--tok-verde)" opacity=".45"/>
+<path d="M120 291Q91 313 51 355H103Q116 322 132 294Z" fill="var(--tok-beige)" opacity=".46"/>
 <circle cx="170" cy="100" r="18" fill="var(--tok-amarillo)" opacity=".5"/>
 </symbol>
 <symbol id="bg-espacio" viewBox="0 0 200 355" preserveAspectRatio="xMidYMax slice">

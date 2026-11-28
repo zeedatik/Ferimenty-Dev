@@ -9,7 +9,7 @@
 use crate::layout::{self, Item};
 use ferimenty_domain::{
     Anchor, Composition, Emotion, Emphasis, EmphasisKind, EntryKind, MotionHints, Phase, SceneSpec,
-    ShotScale, Template, ValidationIssue, Zoom,
+    ShotScale, Staging, Surface, Template, ValidationIssue, Zoom,
 };
 use ferimenty_playbook::{AssetCatalog, GroundedPropDef, LayoutDef, StyleTokens, TemplateDef};
 
@@ -161,6 +161,94 @@ pub fn place(
     let f = field(spec, lay, st, w, h, vert);
     let fh = (f.safe_bottom - f.top).max(1.0);
     let base = if vert { w } else { h };
+    let width = f.right - f.left;
+    match comp.staging {
+        Some(Staging::OnSurface { surface }) if spec.props.len() == 1 && spec.cast.is_empty() => {
+            let (ratio, height) = if surface == Surface::Roof {
+                (0.43, 0.37)
+            } else {
+                (0.64, 0.62)
+            };
+            let size = (ratio * base).min(0.88 * width).min(0.75 * fh);
+            return Some(vec![Item::new(
+                false,
+                0,
+                w * 0.5,
+                f.top + height * fh,
+                size,
+            )]);
+        }
+        Some(Staging::Riding)
+            if let Some(bike) = spec.props.iter().position(|p| p.id == "ic-bike") =>
+        {
+            let bike_w = (0.57 * width).min(0.66 * fh);
+            let road_y = f.top + fh * 0.90;
+            let mut bicycle = Item::new(
+                false,
+                bike,
+                f.right - bike_w / 2.0,
+                road_y - bike_w * 0.416,
+                bike_w,
+            );
+            bicycle.up = bike_w * 0.416;
+            bicycle.down = bicycle.up;
+            let mut items = vec![bicycle];
+            if !spec.cast.is_empty() {
+                let size = (base * 0.43).min(fh * 0.51).min(width * 0.39);
+                let feet = feet_dy(spec, 0, cat) * size;
+                let mut actor = Item::new(true, 0, f.left + width * 0.22, road_y - feet, size);
+                actor.feet = feet;
+                items.push(actor);
+            }
+            if let Some(car) = spec.props.iter().position(|p| p.id == "ic-car") {
+                let size = (0.42 * width).min(0.50 * fh);
+                let back_lane = (f.top + 0.43 * fh)
+                    .min(bicycle.cy - bicycle.up - size * 0.21 - 0.035 * fh)
+                    .max(f.top + size * 0.22);
+                let mut distant = Item::new(false, car, f.left + width * 0.66, back_lane, size);
+                distant.up = size * 0.21;
+                distant.down = distant.up;
+                items.push(distant);
+            }
+            return Some(items);
+        }
+        Some(Staging::Parked)
+            if let Some(bike) = spec.props.iter().position(|p| p.id == "ic-bike") =>
+        {
+            let door = spec
+                .props
+                .iter()
+                .position(|p| matches!(p.id.as_str(), "puerta" | "ic-door"));
+            let ground = f.top + 0.88 * fh;
+            let bike_w = (width * if door.is_some() { 0.56 } else { 0.72 }).min(fh * 0.88);
+            let bike_h = bike_w / 1.78;
+            let bike_x = if door.is_some() {
+                f.left + bike_w * 0.55
+            } else {
+                w * 0.5
+            };
+            let mut cycle = Item::new(false, bike, bike_x, ground - bike_h * 0.5, bike_w);
+            cycle.up = bike_h * 0.5;
+            cycle.down = cycle.up;
+            let mut items = vec![cycle];
+            if let Some(door) = door {
+                let height = (bike_h * 1.9).min(fh * 0.78);
+                let size = (height * 0.48).min(width * 0.30);
+                let mut panel = Item::new(
+                    false,
+                    door,
+                    f.right - size * 0.58,
+                    ground - height * 0.5,
+                    size,
+                );
+                panel.up = height * 0.5;
+                panel.down = panel.up;
+                items.push(panel);
+            }
+            return Some(items);
+        }
+        _ => {}
+    }
     let n = spec.cast.len();
     let (hero_cast, hero_prop) = hero_index(spec);
     let hero = hero_cast.unwrap_or(0);
@@ -1230,6 +1318,7 @@ pub fn compose(
         shot,
         anchor,
         floor: spec.bg.scene.is_none(),
+        staging: None,
     });
     // jerarquía mínima y vacío: sube el plano o añade suelo
     let cat = AssetCatalog::embedded();

@@ -2,6 +2,12 @@
 
 Estado: diseño (2026-11-23); F0 a F3 implementadas el 2026-11-24 (ver «Estado de implementación»). Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
 
+## Apoyo, contacto y color en escenas narrativas
+
+La cobertura de objetos comprueba presencia. La composición usa además señales recuperables de la narración para dibujar algunas relaciones físicas. Un objeto apoyado puede quedar como protagonista sobre un tejado, una superficie de madera o una encimera. La vista desde arriba permite mostrar el objeto sobre un banco o mesa con un plano de detalle. Una bicicleta que se está usando dibuja a una figura sobre el asiento, con manos en el manillar y pies cerca de los pedales. Un observador se ubica en primer plano y un coche mencionado conserva un carril de fondo. Los cambios se guardan como `composition.staging` y se validan junto con los elementos requeridos.
+
+Los dibujos de silueta propia pueden aceptar un tono del preset por medio de `props[].tint`. Cuando la narración nombra el objeto y el color, la composición conserva su identidad visual y aplica el tono. Si la acción deja una bicicleta estacionada, el motor dibuja solo la bicicleta y conserva el apoyo y la puerta que menciona la narración. Se reserva el énfasis tipográfico automático para datos explícitos. Los rótulos narrativos generados usan un solo color. Instruct es el modelo del perfil normal de imágenes. [Pruebas y límites](../continuidad.md#relaciones-físicas-en-el-plano-2026-11-28).
+
 ## 0. Resumen
 
 El dueño probó un video y las escenas «no tenían nada que ver con lo que se narraba». Ejemplo: la narración decía que las células del cuerpo se preparaban para combatir y apareció la misma célula del inicio, en lugar de un par de células con casco. La lectura del código y de la ronda 4 confirma que no es un descuido del modelo: **el sistema hoy no puede dibujar esa escena aunque el modelo la pida**, y además **no comprueba** que la escena refleje la acción.

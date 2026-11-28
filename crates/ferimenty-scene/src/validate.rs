@@ -344,6 +344,56 @@ fn semantic(
     let tpl = cat.template(spec.template);
     let lay = if vert { &tpl.v } else { &tpl.h };
     let errors = &mut report.errors;
+    if let Some(staging) = spec.composition.as_ref().and_then(|c| c.staging) {
+        use ferimenty_domain::Staging;
+        let valid = crate::composition::is_composable(spec.template)
+            && match staging {
+                Staging::OnSurface { .. } => {
+                    spec.cast.is_empty() && spec.props.len() == 1 && spec.hero == "props.0"
+                }
+                Staging::Riding => {
+                    spec.cast.len() <= 1
+                        && spec.props.iter().filter(|p| p.id == "ic-bike").count() == 1
+                        && spec.props.iter().filter(|p| p.id == "ic-car").count() <= 1
+                        && spec
+                            .props
+                            .iter()
+                            .all(|p| matches!(p.id.as_str(), "ic-bike" | "ic-car"))
+                }
+                Staging::Parked => {
+                    spec.cast.is_empty()
+                        && spec.props.iter().filter(|p| p.id == "ic-bike").count() == 1
+                        && spec.props.len() <= 2
+                        && spec
+                            .props
+                            .iter()
+                            .all(|p| matches!(p.id.as_str(), "ic-bike" | "puerta" | "ic-door"))
+                }
+            };
+        if !valid {
+            errors.push(issue(
+                "bad_staging",
+                "/composition/staging",
+                "los elementos de la escena no coinciden con la relación física",
+                "usa un objeto apoyado, una bicicleta en marcha con su contexto o una bici estacionada",
+                Some(json!({"path": "/composition/staging", "value": null})),
+            ));
+        }
+    }
+    for (i, prop) in spec.props.iter().enumerate() {
+        if let Some(tint) = &prop.tint
+            && (!st.colors.contains_key(tint) || cat.symbol(&format!("draw-{}", prop.id)).is_none())
+        {
+            let path = format!("/props/{i}/tint");
+            errors.push(issue(
+                "bad_prop_tint",
+                &path,
+                "el tono no existe o el dibujo no admite cambiar de color",
+                "usa un color del preset en un dibujo con color configurable",
+                Some(json!({"path": path, "value": null})),
+            ));
+        }
+    }
 
     if spec.html.is_some() {
         errors.push(issue(

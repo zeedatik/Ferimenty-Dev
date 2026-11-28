@@ -93,7 +93,13 @@
       "properties": {
         "shot": {"enum": ["general", "medio", "primer-plano"]},
         "anchor": {"enum": ["center", "center-low", "third-left", "third-right"]},
-        "floor": {"type": "boolean"}
+        "floor": {"type": "boolean"},
+        "staging": {
+          "oneOf": [
+            {"type": "object", "properties": {"kind": {"const": "on-surface"}, "surface": {"enum": ["roof", "wood", "counter"]}}, "required": ["kind", "surface"], "additionalProperties": false},
+            {"type": "object", "properties": {"kind": {"enum": ["riding", "parked"]}}, "required": ["kind"], "additionalProperties": false}
+          ]
+        }
       }
     },
     "motion": {
@@ -181,7 +187,8 @@
       "required": ["id", "slot"],
       "properties": {
         "id": {"type": "string", "minLength": 1},
-        "slot": {"type": "string", "minLength": 1}
+        "slot": {"type": "string", "minLength": 1},
+        "tint": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
       }
     }
   }

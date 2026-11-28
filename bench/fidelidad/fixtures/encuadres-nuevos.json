@@ -164,6 +164,24 @@
       "reparto": [],
       "concepto": "El saludo desde el sendero",
       "texto": "En el campo, Mateo levantó la mano desde el sendero al ver que su hermana volvía por la colina."
+    },
+    {
+      "id": "E19-taza",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "calm",
+      "reparto": [],
+      "concepto": "Una taza sobre el escritorio",
+      "texto": "La taza quedó sobre el escritorio junto a la ventana. Eva salió y no volvió a tocarla."
+    },
+    {
+      "id": "E20-bici-estacionada",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "calm",
+      "reparto": [],
+      "concepto": "Bicicleta estacionada",
+      "texto": "Dejó la bicicleta estacionada junto a la puerta. El ciclista entró al taller y cerró por dentro."
     }
   ]
 }

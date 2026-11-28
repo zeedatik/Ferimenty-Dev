@@ -497,6 +497,7 @@ fn drawn_prop_requires_a_fragment_and_places_it_once() {
     spec.props.push(ferimenty_domain::PropRef {
         id: ferimenty_scene::DRAWN_PROP_ID.into(),
         slot: "above-left".into(),
+        tint: None,
     });
     assert!(validate_spec(&json!(spec), &cfg).ok);
     let html = compile_to_html(&spec, &tokens(&cfg), AssetCatalog::embedded()).html;
