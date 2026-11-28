@@ -25,6 +25,32 @@ fn spec(v: &Value) -> SceneSpec {
     serde_json::from_value(v.clone()).expect("spec")
 }
 
+#[test]
+fn a_portrait_focal_object_keeps_the_actor_and_support_visible() {
+    let st = st();
+    let cat = AssetCatalog::embedded();
+    let mut v = base();
+    v["style_ref"] = json!("trazo-stickman");
+    v["props"] = json!([{"id":"corazon","slot":"above-left"},{"id":"ic-building-bridge","slot":"above-right"}]);
+    v["hero"] = json!("props.1");
+    let mut scene = spec(&v);
+    let (w, h) = (1080.0, 1920.0);
+    composition::compose(
+        &mut scene,
+        &st,
+        &ctx("El puente está en peligro.", Some(ShotScale::Medio)),
+        w,
+        h,
+    );
+    let items = composition::place_all(&scene, cat.template(scene.template), &st, cat, w, h, true);
+    let actor = items.iter().find(|i| i.is_cast).unwrap();
+    let focal = items.iter().find(|i| !i.is_cast && i.idx == 1).unwrap();
+    let secondary = items.iter().find(|i| !i.is_cast && i.idx == 0).unwrap();
+    assert!(focal.size > actor.size && focal.size > secondary.size);
+    assert!(focal.cy + focal.down < actor.cy - actor.up);
+    assert!(secondary.cx + secondary.hw < focal.cx - focal.hw);
+}
+
 fn ctx<'a>(text: &'a str, hint: Option<ShotScale>) -> ComposeContext<'a> {
     ComposeContext {
         shot_hint: hint,

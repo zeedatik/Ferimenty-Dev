@@ -1,0 +1,16 @@
+{
+  "memoria": {
+    "setting": {"place": "Valle fluvial", "era": "Actual", "backdrop": "Río junto al pueblo"}
+  },
+  "narraciones": [
+    {
+      "id": "V01-puente",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "tension",
+      "reparto": [],
+      "concepto": "La única manera de llegar",
+      "texto": "La única manera de llegar al pueblo era reparar el puente. A Noa se le hizo un nudo en la garganta."
+    }
+  ]
+}

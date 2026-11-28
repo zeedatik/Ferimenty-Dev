@@ -645,6 +645,9 @@ pub fn directed_symbol<'a>(brief: &'a SceneBrief, figure: &DirectedFigure) -> Op
         let narration = words_of(&brief.beat.narration);
         let key = figure.who.trim().to_lowercase();
         if !(1..=4).contains(&role.len())
+            || !role
+                .iter()
+                .any(|word| word.chars().filter(|ch| ch.is_alphabetic()).count() >= 2)
             || !narration.windows(role.len()).any(|p| p == role)
             || brief.cast.iter().any(|c| c.symbol_id == key)
         {
@@ -678,7 +681,12 @@ fn bind_local_roles(brief: &SceneBrief, direction: &mut SceneDirection) {
         }
         let label = figure.role.as_deref().unwrap_or(&figure.who).trim();
         let words = words_of(label);
-        if !(1..=4).contains(&words.len()) || !narration.windows(words.len()).any(|p| p == words) {
+        if !(1..=4).contains(&words.len())
+            || !words
+                .iter()
+                .any(|word| word.chars().filter(|ch| ch.is_alphabetic()).count() >= 2)
+            || !narration.windows(words.len()).any(|p| p == words)
+        {
             return false;
         }
         let Some(symbol) = brief
@@ -1074,12 +1082,14 @@ fn validate_title(brief: &SceneBrief, title: &str, r: &mut DirectionReport) {
         }
         if let Some(known) = folded.get(&key) {
             if has_accent(known) && !has_accent(word) {
-                r.errors.push(issue(
+                let mut err = issue(
                     "title_accent",
                     "/title",
                     format!("«{word}» lleva tilde o eñe: «{known}»"),
                     &format!("escribe «{}»", known.to_uppercase()),
-                ));
+                );
+                err.fix = Some(json!({"from": word.to_uppercase(), "to": known.to_uppercase()}));
+                r.errors.push(err);
             }
             continue;
         }
@@ -1163,6 +1173,7 @@ pub fn parse_direction_pruning_props(
 ) -> Result<(SceneDirection, Vec<String>), Vec<ValidationIssue>> {
     let mut direction = read_direction(raw)?;
     bind_local_roles(brief, &mut direction);
+    shorten_local_title(brief, &mut direction);
     let mut dropped = Vec::new();
     fix_title_typos(&mut direction, brief);
     let report = validate_direction(brief, &direction);
@@ -1190,6 +1201,9 @@ pub fn parse_direction_pruning_props(
     }
     let report = validate_direction(brief, &direction);
     if report.ok() {
+        if direction.visual_action.is_some() {
+            ground_narrative_title(&mut direction, brief);
+        }
         finish(&mut direction, brief);
         Ok((direction, dropped))
     } else {
@@ -1197,21 +1211,88 @@ pub fn parse_direction_pruning_props(
     }
 }
 
-/// Corrige en el título las erratas a una letra que el validador ya identificó (`fix`), si son lo
-/// único que falla. Devuelve las correcciones aplicadas.
+fn shorten_local_title(brief: &SceneBrief, direction: &mut SceneDirection) {
+    let Some(title) = direction.title.as_mut() else {
+        return;
+    };
+    let limits = &brief.catalog.limits;
+    if words_of(title).len() <= limits.title_max_words
+        && title.chars().count() <= limits.title_max_chars
+    {
+        return;
+    }
+    let mut words: Vec<_> = title
+        .split_whitespace()
+        .take(limits.title_max_words)
+        .collect();
+    while words.len() > 1
+        && (words.join(" ").chars().count() > limits.title_max_chars
+            || words.last().is_some_and(|word| {
+                matches!(*word, "A" | "AL" | "DE" | "DEL" | "EN" | "QUE" | "SU" | "Y")
+            }))
+    {
+        words.pop();
+    }
+    let mut shorter = words.join(" ");
+    if shorter.starts_with('¿')
+        && !shorter.ends_with('?')
+        && shorter.chars().count() < limits.title_max_chars
+    {
+        shorter.push('?');
+    }
+    if !shorter.is_empty() {
+        *title = shorter;
+    }
+}
+
+/// Un rótulo muy alejado de la voz cede a una frase corta del momento.
+fn ground_narrative_title(direction: &mut SceneDirection, brief: &SceneBrief) {
+    let Some(title) = direction.title.as_deref() else {
+        return;
+    };
+    let spoken: BTreeSet<_> = words_of(&brief.beat.narration)
+        .iter()
+        .map(|word| fold(word))
+        .collect();
+    let new_words = words_of(title)
+        .iter()
+        .map(|word| fold(word))
+        .filter(|word| word.chars().count() >= 4 && !spoken.contains(word))
+        .count();
+    if new_words < 2 || direction.data_point.is_some() {
+        return;
+    }
+    let Some(clause) = brief
+        .beat
+        .narration
+        .split(['.', ',', ';', '…', '!', '?'])
+        .next()
+        .filter(|clause| (3..=7).contains(&clause.split_whitespace().count()))
+    else {
+        return;
+    };
+    let clause = clause.trim();
+    let mut replacement = clause.to_uppercase();
+    if replacement.starts_with('¿') {
+        replacement.push('?');
+    }
+    let mut report = DirectionReport::default();
+    validate_title(brief, &replacement, &mut report);
+    if report.ok() {
+        direction.title = Some(replacement);
+    }
+}
+
+/// Aplica correcciones inequívocas del título antes de volver a validar la dirección.
 fn fix_title_typos(direction: &mut SceneDirection, brief: &SceneBrief) -> Vec<(String, String)> {
     let report = validate_direction(brief, direction);
-    if report.ok()
-        || !report
-            .errors
-            .iter()
-            .all(|e| e.code == "title_unknown_word" && e.fix.is_some())
-    {
-        return Vec::new();
-    }
     let mut applied = Vec::new();
     if let Some(title) = direction.title.as_mut() {
-        for e in &report.errors {
+        for e in report
+            .errors
+            .iter()
+            .filter(|e| matches!(e.code.as_str(), "title_accent" | "title_unknown_word"))
+        {
             let (Some(from), Some(to)) = (
                 e.fix.as_ref().and_then(|f| f["from"].as_str()),
                 e.fix.as_ref().and_then(|f| f["to"].as_str()),

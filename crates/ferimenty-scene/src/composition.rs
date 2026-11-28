@@ -204,9 +204,11 @@ pub fn place(
     };
     let mut cx = vec![0.5 * w; n];
     if prop_hero {
-        for (k, i) in (0..n).enumerate() {
-            let side = if k % 2 == 0 { -1.0 } else { 1.0 };
-            cx[i] = 0.5 * w + side * 0.30 * w;
+        if !(vert && n == 1 && grounded.is_none()) {
+            for (k, i) in (0..n).enumerate() {
+                let side = if k % 2 == 0 { -1.0 } else { 1.0 };
+                cx[i] = 0.5 * w + side * 0.30 * w;
+            }
         }
     } else if n == 1 {
         cx[0] = match comp.anchor {
@@ -312,6 +314,50 @@ pub fn place(
         it.hw = HEAD_HW * sizes[i];
         it.feet = feet_dy(spec, i, cat) * sizes[i];
         items.push(it);
+    }
+    // En vertical, el objeto protagonista y el reparto tienen franjas distintas.
+    if vert
+        && n > 0
+        && grounded.is_none()
+        && let Some(index) = hero_prop
+    {
+        let actor_top = items
+            .iter()
+            .map(|actor| actor.cy - actor.up)
+            .fold(f.safe_bottom, f32::min);
+        let band = actor_top - f.top - 0.03 * base;
+        if band >= 0.16 * base {
+            let width = f.right - f.left;
+            let supports = spec.props.len() > 1;
+            let k = match comp.shot {
+                ShotScale::General => 0.50,
+                ShotScale::Medio => 0.70,
+                ShotScale::PrimerPlano => 0.90,
+            };
+            let size = (k * base)
+                .min(band)
+                .min(width * if supports { 0.74 } else { 1.0 });
+            let center = (f.left + f.right) / 2.0;
+            let y = f.top + band / 2.0;
+            items.push(Item::new(false, index, center, y, size));
+            let lane = (width - size) / 2.0;
+            let secondary = (0.8 * lane).min(0.16 * base);
+            for (order, (i, _)) in spec
+                .props
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != index)
+                .enumerate()
+            {
+                let x = if order == 0 {
+                    f.left + lane / 2.0
+                } else {
+                    f.right - lane / 2.0
+                };
+                items.push(Item::new(false, i, x, y, secondary));
+            }
+            return Some(items);
+        }
     }
     // props
     let hero_side_x = if n > 0 { cx[hero] } else { 0.5 * w };
@@ -948,7 +994,6 @@ pub fn parse_steps(text: &str) -> Vec<ferimenty_domain::Panel> {
 /// Elige la plantilla de información según la forma de la línea y la narración, y rellena
 /// `panels` o `figures`. Solo cambia una spec si la forma lo pide de forma inequívoca.
 pub fn impose_info(spec: &mut SceneSpec, cx: &InfoContext<'_>) -> Vec<ValidationIssue> {
-    let cat = AssetCatalog::embedded();
     let mut notes = Vec::new();
     let text = format!("{} {}", cx.data_point.unwrap_or(""), cx.narration);
     let clear = |spec: &mut SceneSpec| {
@@ -1001,43 +1046,6 @@ pub fn impose_info(spec: &mut SceneSpec, cx: &InfoContext<'_>) -> Vec<Validation
         clear(spec);
         notes.push(note("/template", format!("{k} pasos en orden: flow-steps")));
         return notes;
-    }
-    if matches!(cx.form, Some("comparacion" | "antes-despues")) && spec.cast.len() == 2 {
-        let t = fold_text(cx.narration);
-        let big = ["gigante", "enorme", "grande"]
-            .iter()
-            .any(|k| t.contains(k));
-        let small = ["pequen", "diminut", "apenas"]
-            .iter()
-            .any(|k| t.contains(k));
-        let label = |i: usize| {
-            let base = cat
-                .cast
-                .get(&spec.cast[i].id)
-                .map_or_else(|| spec.cast[i].id.to_uppercase(), |c| c.label.clone());
-            let extra = match (i, big, small) {
-                (0, true, _) => " GIGANTE",
-                (1, _, true) => " PEQUEÑO",
-                _ => "",
-            };
-            format!("{base}{extra}")
-        };
-        spec.panels = vec![
-            ferimenty_domain::Panel {
-                label: label(0),
-                icon: None,
-            },
-            ferimenty_domain::Panel {
-                label: label(1),
-                icon: None,
-            },
-        ];
-        spec.template = Template::CompareSplit;
-        spec.cast[0].slot = "left".into();
-        spec.cast[1].slot = "right".into();
-        spec.props.clear();
-        spec.composition = None;
-        notes.push(note("/template", "comparación: compare-split".into()));
     }
     notes
 }

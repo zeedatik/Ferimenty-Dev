@@ -157,14 +157,31 @@ pub(super) async fn fill_gap(
     let action = direction.and_then(|d| d.visual_action.as_ref());
     let fallback_subject = (action.is_none() && brief.beat.kind == BeatType::Prop)
         .then_some(brief.beat.concept.as_str());
+    let narration = fold(&brief.beat.narration.to_lowercase());
+    let spoken: Vec<_> = narration.split(|c: char| !c.is_alphanumeric()).collect();
+    let has_focal_prop = spec.hero.starts_with("props.");
+    let can_draw = |label: &str| {
+        action.is_none_or(|a| {
+            a.source == ActionSource::User
+                || direction.is_none_or(|d| d.cast.is_empty())
+                || a.metaphor.as_deref() == Some(label)
+                || (!has_focal_prop
+                    && fold(&label.to_lowercase())
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|word| word.chars().count() >= 4 && spoken.contains(&word)))
+        })
+    };
     let refers_to_cast = |label: &str| {
+        let label = fold(&label.to_lowercase());
+        let begins_with = |name: &str| {
+            let name = fold(&name.to_lowercase());
+            label
+                .strip_prefix(&name)
+                .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+        };
         direction.is_some_and(|d| {
             d.cast.iter().any(|figure| {
-                figure
-                    .role
-                    .as_deref()
-                    .is_some_and(|role| fold(role) == fold(label))
-                    || fold(&figure.who) == fold(label)
+                figure.role.as_deref().is_some_and(begins_with) || begins_with(&figure.who)
             })
         })
     };
@@ -174,6 +191,7 @@ pub(super) async fn fill_gap(
         .filter(|subject| {
             !subject.trim().is_empty()
                 && !refers_to_cast(subject)
+                && can_draw(subject)
                 && resolve_element(subject, brief).kind.is_none()
                 && !action.is_some_and(|a| {
                     let subject = fold(subject);
@@ -193,6 +211,7 @@ pub(super) async fn fill_gap(
                     r.kind.is_none()
                         && Some(r.text.as_str()) != missing_subject
                         && !refers_to_cast(&r.text)
+                        && can_draw(&r.text)
                 })
                 .map(|r| r.text.clone()),
         );

@@ -889,28 +889,111 @@ async fn review_direction(
     ctx: &Ctx,
     brief: &SceneBrief,
     direction: SceneDirection,
+    goal: Option<&str>,
 ) -> Result<SceneDirection, FerimentyError> {
     let proposed = json!({
         "visual_action": direction.visual_action,
         "title": direction.title,
+        "emphasis": direction.emphasis,
         "cast": direction.cast,
         "props": direction.props,
         "data_point": direction.data_point,
     });
-    let user = format!(
-        "{}GUION VISUAL PROPUESTO:\n{proposed}\n",
-        render_director_input(brief)
-    );
+    let user = if let Some(goal) = goal {
+        format!(
+            "{}OBJETIVO EXPLÍCITO EN LA VOZ: {}\nDiseña el cuadro a partir de ese objetivo. Elige una silueta que represente lo que está en juego y nómbrala primero en must_show. Si lo que está en juego es un objeto o lugar, hazlo el subject. La emoción puede verse en la cara. Escribe emphasis enlazando el objetivo con la silueta.\n",
+            render_director_input(brief),
+            json!(goal)
+        )
+    } else {
+        format!(
+            "{}GUION VISUAL PROPUESTO:\n{proposed}\n",
+            render_director_input(brief)
+        )
+    };
     let resp = ctx
         .inner
         .chat(
             &ctx.cancel,
             Generation::fast(LlmRole::SceneDirector, 640, 0.2),
-            &system_prompt("critico_direccion"),
+            &if goal.is_some() {
+                local_visual_prompt("director_escena")
+            } else {
+                system_prompt("critico_direccion")
+            },
             user,
         )
         .await?;
     Ok(parse_direction_reply(&resp.content, resp.truncated, brief).unwrap_or(direction))
+}
+
+/// Marca un objetivo expreso cuando el director se quedó en la reacción del personaje.
+fn omitted_visual_goal<'a>(brief: &'a SceneBrief, direction: &SceneDirection) -> Option<&'a str> {
+    let action = direction.visual_action.as_ref()?;
+    if action.source != ActionSource::Model
+        || direction.cast.is_empty()
+        || !action
+            .resolved
+            .iter()
+            .any(|r| r.kind.as_deref() == Some("prop") && r.text.split_whitespace().count() >= 3)
+    {
+        return None;
+    }
+    let markers = [
+        "tratando de ",
+        "trataba de ",
+        "trató de ",
+        "trata de ",
+        "intentaba ",
+        "intenta ",
+        "intentó ",
+        "quería ",
+        "quiere ",
+        "buscaba ",
+        "busca ",
+        "su objetivo era ",
+        "su objetivo es ",
+    ];
+    let narration = &brief.beat.narration;
+    let (index, marker) = markers
+        .iter()
+        .filter_map(|marker| {
+            narration.match_indices(marker).find_map(|(index, _)| {
+                narration[..index]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_alphanumeric())
+                    .then_some((index, *marker))
+            })
+        })
+        .min_by_key(|(index, _)| *index)?;
+    let goal = narration[index + marker.len()..]
+        .split([',', '.', ';', '!', '?', '…'])
+        .next()?
+        .trim();
+    let first = goal.split_whitespace().next()?;
+    if goal.split_whitespace().count() < 2 || !["ar", "er", "ir"].iter().any(|s| first.ends_with(s))
+    {
+        return None;
+    }
+    let target = &goal[first.len()..];
+    let has_thing = ferimenty_playbook::fidelity::narration_nouns(brief)
+        .into_iter()
+        .any(|(word, element)| {
+            target
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|part| part.eq_ignore_ascii_case(&word))
+                && !action.resolved.iter().any(|r| {
+                    r.id.as_deref()
+                        .is_some_and(|id| element.strip_prefix("prop:") == Some(id))
+                })
+                && !direction.emphasis.as_deref().is_some_and(|reason| {
+                    reason
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|part| part.eq_ignore_ascii_case(&word))
+                })
+        });
+    has_thing.then_some(goal)
 }
 
 /// Vectores de consulta para los `must_show` que el catálogo propio y la búsqueda léxica no resolvieron
@@ -1082,7 +1165,15 @@ fn prepare_directed_spec(
             }
         }
     }
-    prefill_info(spec, &brief.beat.narration, direction.data_point.as_deref());
+    prefill_info(
+        spec,
+        &brief.beat.narration,
+        direction.data_point.as_deref(),
+        direction
+            .visual_action
+            .as_ref()
+            .is_some_and(|a| a.source == ActionSource::Model),
+    );
     notes
 }
 
@@ -1147,8 +1238,8 @@ fn reconcile_directed_cast(spec: &mut Value, brief: &SceneBrief, direction: &Sce
 fn local_visual_prompt(name: &str) -> String {
     format!(
         "{}\n\n{}",
-        system_prompt(name),
-        system_prompt("criterio_visual")
+        system_prompt("criterio_visual"),
+        system_prompt(name)
     )
 }
 
@@ -1185,8 +1276,11 @@ async fn direct(
             .await?;
         match parse_direction_reply(&resp.content, resp.truncated, &brief) {
             Ok(mut direction) => {
-                if inner.cfg.scene_direction_review && w.user_action.is_none() {
-                    direction = review_direction(ctx, &brief, direction).await?;
+                if w.user_action.is_none() && inner.d.llm.describe().adapter != "fake" {
+                    let goal = omitted_visual_goal(&brief, &direction);
+                    if inner.cfg.scene_direction_review || goal.is_some() {
+                        direction = review_direction(ctx, &brief, direction, goal).await?;
+                    }
                 }
                 direction.brief_hash = Some(base_hash.to_string());
                 if let Some(user) = &w.user_action {
@@ -1227,7 +1321,7 @@ fn author_feedback(w: &Work) -> String {
 /// Acepta una spec válida; recuerda los avisos de coherencia con la dirección si quedaron.
 /// Una plantilla de información sin sus datos (`panels`, `figures`) los recibe de la narración; si no
 /// se pueden derivar, la escena pasa a `solo-reaction` en lugar de fallar (contrato v12).
-fn prefill_info(v: &mut Value, narration: &str, data_point: Option<&str>) {
+fn prefill_info(v: &mut Value, narration: &str, data_point: Option<&str>, model: bool) {
     use ferimenty_scene::composition::{parse_n_of_m, parse_steps};
     let template = v["template"].as_str().unwrap_or("").to_string();
     let have = |k: &str| v.get(k).is_some_and(|x| !x.is_null() && x != &json!([]));
@@ -1250,7 +1344,18 @@ fn prefill_info(v: &mut Value, narration: &str, data_point: Option<&str>) {
                 None => v["template"] = json!("solo-reaction"),
             }
         }
-        "compare-split" if !have("panels") => v["template"] = json!("duo-dialogue"),
+        "compare-split" if !have("panels") || (model && !narrated_comparison(v, narration)) => {
+            let cast = v["cast"].as_array().map_or(0, Vec::len);
+            v["template"] = json!(match cast {
+                0 => "prop-focus",
+                1 => "solo-reaction",
+                _ => "duo-dialogue",
+            });
+            v["panels"] = json!([]);
+            if cast == 0 {
+                v["hero"] = json!("title");
+            }
+        }
         _ => {}
     }
     if v["template"] == json!("solo-reaction")
@@ -1259,6 +1364,36 @@ fn prefill_info(v: &mut Value, narration: &str, data_point: Option<&str>) {
     {
         c.insert("slot".into(), json!("center"));
     }
+}
+
+/// Los paneles locales requieren un contraste que pueda leerse en la voz.
+fn narrated_comparison(spec: &Value, narration: &str) -> bool {
+    let text = ferimenty_playbook::brief::fold(&narration.to_lowercase());
+    let words: Vec<_> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let contains = |word| words.contains(&word);
+    let contrast = (contains("antes") && contains("despues"))
+        || text.contains(" en cambio")
+        || text.contains(" a diferencia de ")
+        || text.contains(" frente a ")
+        || ((contains("mas") || contains("menos")) && contains("que"));
+    contrast
+        && spec["panels"].as_array().is_some_and(|panels| {
+            panels.len() == 2
+                && panels[0]["label"] != panels[1]["label"]
+                && panels.iter().all(|panel| {
+                    panel["label"].as_str().is_some_and(|label| {
+                        let label = ferimenty_playbook::brief::fold(&label.to_lowercase());
+                        let label: Vec<_> = label
+                            .split(|c: char| !c.is_alphanumeric())
+                            .filter(|w| !w.is_empty())
+                            .collect();
+                        !label.is_empty() && words.windows(label.len()).any(|span| span == label)
+                    })
+                })
+        })
 }
 
 /// Un fondo ambiental solo se queda si la escena muestra a un personaje de ese lugar o la narración
@@ -1301,6 +1436,35 @@ fn compose_final(
         ferimenty_domain::ShotSize::Detalle => ferimenty_domain::ShotScale::PrimerPlano,
     });
     let mut composed = spec.clone();
+    if let Some(action) = va.filter(|a| a.source == ActionSource::Model)
+        && comp::is_composable(composed.template)
+        && composed.hero != "title"
+    {
+        let subject = action.subject.trim().to_lowercase();
+        if let Some(index) = action
+            .resolved
+            .iter()
+            .find(|item| {
+                item.kind.as_deref() == Some("prop")
+                    && !subject.is_empty()
+                    && ferimenty_playbook::fidelity::split_pin(&item.text)
+                        .0
+                        .to_lowercase()
+                        .strip_prefix(&subject)
+                        .is_some_and(|tail| {
+                            tail.chars().next().is_none_or(|c| !c.is_alphanumeric())
+                        })
+            })
+            .and_then(|item| {
+                composed
+                    .props
+                    .iter()
+                    .position(|prop| item.id.as_ref() == Some(&prop.id))
+            })
+        {
+            composed.hero = format!("props.{index}");
+        }
+    }
     if brief.beat.shot == ShotKind::Before && composed.cast.len() == 1 {
         let catalog = AssetCatalog::embedded();
         let template = catalog.template(composed.template);
@@ -2159,6 +2323,60 @@ async fn capture_phase(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_layout_needs_narrated_contrast_with_grounded_labels() {
+        let mut draft = json!({
+            "template":"compare-split", "hero":"cast.0",
+            "cast":[{"id":"cuerpo","slot":"left"},{"id":"defensa","slot":"right"}],
+            "panels":[{"label":"CUERPO"},{"label":"DEFENSA"}]
+        });
+        prefill_info(&mut draft, "El vecino miró a su hermana.", None, true);
+        assert_eq!(draft["template"], "duo-dialogue");
+        assert_eq!(draft["panels"], json!([]));
+        assert_eq!(draft["cast"].as_array().unwrap().len(), 2);
+
+        draft["template"] = json!("compare-split");
+        draft["panels"] = json!([{"label":"ANTES"},{"label":"DESPUÉS"}]);
+        prefill_info(
+            &mut draft,
+            "Antes abría al amanecer, después al anochecer.",
+            None,
+            true,
+        );
+        assert_eq!(draft["template"], "compare-split");
+    }
+
+    #[test]
+    fn local_review_finds_an_explicit_goal_behind_a_secondary_image() {
+        let p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Valle",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let beat = crate::segmenter::RuleSegmenter::segment(
+            "Marta intentaba reparar el puente, y se aferró al reloj hasta que llegó la ayuda.",
+            1,
+        )
+        .beats
+        .remove(0);
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        let mut plan: SceneDirection = serde_json::from_value(json!({
+            "action":"mirar el reloj","focal_point":"reloj","composition":"una figura",
+            "cast":[{"who":"cuerpo","intent":"preocupada","size":"large"}],
+            "visual_action":{"subject":"Marta","verb":"mirar","must_show":["reloj en la mano"]}
+        }))
+        .unwrap();
+        let action = plan.visual_action.as_mut().unwrap();
+        finish_action(action, &brief);
+        assert_eq!(
+            omitted_visual_goal(&brief, &plan),
+            Some("reparar el puente")
+        );
+        plan.emphasis = Some("El puente ocupa el fondo porque explica qué está en juego.".into());
+        assert_eq!(omitted_visual_goal(&brief, &plan), None);
+    }
 
     fn at(path: &str) -> ValidationIssue {
         issue("text_overflow", path, "x", None)

@@ -315,7 +315,12 @@ fn titles_that_are_too_long_or_misspelled_are_detected() {
     let brief = brief_for(&full_project(), &[]);
     let mut v = good_direction();
     v["title"] = json!("EL ENEMIGO ENORME SE ACERCA AL DOCTOR PEQUEÑO CON LA ALARMA");
-    assert!(codes(&brief, v).contains(&"title_too_long".to_string()));
+    assert!(codes(&brief, v.clone()).contains(&"title_too_long".to_string()));
+    let (shorter, _) = parse_direction_pruning_props(&v, &brief).unwrap();
+    assert_eq!(
+        shorter.title.as_deref(),
+        Some("EL ENEMIGO ENORME SE ACERCA AL DOCTOR")
+    );
     let mut v = good_direction();
     v["title"] = json!("ENEMIGO ENORMEE");
     assert!(codes(&brief, v).contains(&"title_unknown_word".to_string()));
@@ -325,8 +330,27 @@ fn titles_that_are_too_long_or_misspelled_are_detected() {
     let accent = issues.iter().find(|i| i.code == "title_accent").unwrap();
     assert!(accent.hint.as_deref().unwrap().contains("PEQUEÑO"));
     let mut v = good_direction();
+    v["title"] = json!("¿DOCTOR PEQUENO?");
+    let (corrected, _) = parse_direction_pruning_props(&v, &brief).unwrap();
+    assert_eq!(corrected.title.as_deref(), Some("¿DOCTOR PEQUEÑO?"));
+    let mut v = good_direction();
     v["title"] = json!("");
     assert!(codes(&brief, v).contains(&"title_missing".to_string()));
+}
+
+#[test]
+fn local_action_title_uses_the_spoken_clause_when_it_adds_another_action() {
+    let mut brief = brief_for(&full_project(), &[]);
+    brief.beat.narration = "Y está observando a su padre, como si supiera algo.".into();
+    let v = json!({
+        "title":"EL DIJO MIRA AL PADRE",
+        "visual_action":{"subject":"padre","verb":"observar","must_show":["padre"]}
+    });
+    let (direction, _) = parse_direction_pruning_props(&v, &brief).unwrap();
+    assert_eq!(
+        direction.title.as_deref(),
+        Some("Y ESTÁ OBSERVANDO A SU PADRE")
+    );
 }
 
 #[test]
