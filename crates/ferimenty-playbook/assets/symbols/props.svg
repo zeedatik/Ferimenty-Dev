@@ -1,3 +1,8 @@
+<symbol id="p-grafica-ascendente" viewBox="0 0 200 200">
+<path d="M26 36 V169 H178" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M47 139 H74 V168 H47 Z M90 115 H117 V168 H90 Z M133 86 H160 V168 H133 Z" fill="var(--tok-verde)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+<path d="M48 108 L81 91 L106 94 L159 43 M137 44 L159 43 L159 66" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
 <symbol id="p-flor" viewBox="0 0 200 200">
 <path d="M100 100 L100 188" stroke="var(--ink)" stroke-width="11" stroke-linecap="round"/><path d="M100 100 L100 188" stroke="var(--tok-verde)" stroke-width="5" stroke-linecap="round"/><path d="M100 160 Q140 140 152 156 Q130 176 100 166 Z" fill="var(--tok-verde)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
 <ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(0 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(72 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(144 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(216 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/><ellipse cx="100" cy="52" rx="19" ry="30" transform="rotate(288 100 88)" fill="var(--tok-rosa)" stroke="var(--ink)" stroke-width="3.5"/>

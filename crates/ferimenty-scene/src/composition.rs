@@ -328,7 +328,7 @@ pub fn place(
         let band = actor_top - f.top - 0.03 * base;
         if band >= 0.16 * base {
             let width = f.right - f.left;
-            let supports = spec.props.len() > 1;
+            let supports = spec.props.len() - 1;
             let k = match comp.shot {
                 ShotScale::General => 0.50,
                 ShotScale::Medio => 0.70,
@@ -336,12 +336,12 @@ pub fn place(
             };
             let size = (k * base)
                 .min(band)
-                .min(width * if supports { 0.74 } else { 1.0 });
-            let center = (f.left + f.right) / 2.0;
+                .min(width * if supports > 0 { 0.74 } else { 1.0 });
+            let lane = (width - size) / if supports == 1 { 1.0 } else { 2.0 };
+            let center = f.left + lane + size / 2.0;
             let y = f.top + band / 2.0;
             items.push(Item::new(false, index, center, y, size));
-            let lane = (width - size) / 2.0;
-            let secondary = (0.8 * lane).min(0.16 * base);
+            let secondary = (0.8 * lane).min(if supports == 1 { 0.22 } else { 0.16 } * base);
             for (order, (i, _)) in spec
                 .props
                 .iter()
@@ -784,7 +784,9 @@ pub fn body_for_pose(pose: &str) -> &'static str {
 pub fn expression_for(emotion: Option<Emotion>, narration: &str) -> Option<&'static str> {
     let t = fold_text(narration);
     let has = |ks: &[&str]| ks.iter().any(|k| t.contains(k));
-    if has(&[
+    if has(&["respiro aliviad", "se sintio aliviad", "suspiro de alivio"]) {
+        Some("relieved")
+    } else if has(&[
         "miedo", "panico", "terror", "asust", "susto", "huye", "se tapa",
     ]) {
         Some("scared")

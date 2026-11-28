@@ -237,6 +237,13 @@ fn information_templates_validate_and_compile() {
 
 #[test]
 fn expression_follows_emotion_and_narration() {
+    assert_eq!(
+        expression_for(
+            Some(Emotion::Tension),
+            "Vio que la puerta ya abría y respiró aliviada."
+        ),
+        Some("relieved")
+    );
     assert_eq!(expression_for(None, "Sienten miedo"), Some("scared"));
     assert_eq!(
         expression_for(None, "se preparan para combatir"),

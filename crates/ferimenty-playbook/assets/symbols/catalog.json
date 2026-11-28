@@ -67,6 +67,7 @@
     "sad",
     "suspicious",
     "calm",
+    "relieved",
     "determined",
     "scared",
     "joy",
@@ -217,6 +218,10 @@
         "microbio",
         "germ"
       ]
+    },
+    "grafica-ascendente": {
+      "label": "GRÁFICA ASCENDENTE",
+      "aliases": ["gráfica de barras ascendentes", "gráfica al alza", "barras en ascenso", "gráfica de recuperación"]
     },
     "flecha-sube": {
       "label": "CRECE",

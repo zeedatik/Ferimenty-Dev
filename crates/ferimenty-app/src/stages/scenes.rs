@@ -324,6 +324,41 @@ fn author_context(brief: &SceneBrief) -> String {
     )
 }
 
+/// Una referencia previa solo entra si su sujeto vuelve a aparecer en la voz del plano.
+fn prop_reference(project: &Project, beat: &Beat) -> String {
+    let normalized = |text: &str| {
+        ferimenty_playbook::brief::fold(&text.to_lowercase())
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let narration = format!(" {} ", normalized(&beat.texto_narracion));
+    let Some(index) = project.beats.iter().position(|b| b.id == beat.id) else {
+        return String::new();
+    };
+    let reference = project.beats[..index].iter().rev().find_map(|b| {
+        let scene = b.escena.as_ref()?;
+        let action = scene.direction.as_ref()?.visual_action.as_ref()?;
+        let subject = normalized(&action.subject);
+        let slot = scene
+            .spec
+            .hero
+            .strip_prefix("props.")?
+            .parse::<usize>()
+            .ok()?;
+        let prop = scene.spec.props.get(slot)?;
+        (subject.chars().count() >= 3
+            && narration.contains(&format!(" {subject} "))
+            && (AssetCatalog::embedded().props.contains_key(&prop.id)
+                || Library::embedded().contains(&prop.id)))
+        .then(|| json!({"sujeto": action.subject, "simbolo": prop.id}))
+    });
+    reference.map_or_else(String::new, |reference| {
+        format!("\nREFERENCIA VISUAL ANTERIOR: {reference}\nSi es la misma entidad, reutiliza su símbolo. La voz decide qué cambia en este plano.\n")
+    })
+}
+
 fn parse_author_reply(
     raw: Value,
     allow_legacy: bool,
@@ -363,10 +398,11 @@ fn author_user(
 ) -> String {
     let style = &p.ajustes.estilo;
     let mut s = format!(
-        "{}\n{}{}",
+        "{}\n{}{}{}",
         beat_block(b, style),
         author_context(brief),
-        catalog_block(tokens, style)
+        catalog_block(tokens, style),
+        prop_reference(p, b)
     );
     if !feedback.is_empty() {
         s.push_str(&format!(
@@ -1153,15 +1189,28 @@ fn prepare_directed_spec(
     let notes = impose_visual_action(spec, brief, direction);
     if let Some(cast) = spec["cast"].as_array_mut() {
         for figure in &direction.cast {
-            if let (Some(symbol), Some(outfit)) = (
-                ferimenty_playbook::brief::directed_symbol(brief, figure),
-                figure
+            if let Some(symbol) = ferimenty_playbook::brief::directed_symbol(brief, figure)
+                && let Some(member) = cast.iter_mut().find(|member| member["id"] == symbol)
+            {
+                if let Some(outfit) = figure
                     .outfit
                     .as_ref()
-                    .filter(|id| AssetCatalog::embedded().outfits.contains_key(*id)),
-            ) && let Some(member) = cast.iter_mut().find(|member| member["id"] == symbol)
-            {
-                member["outfit"] = json!(outfit);
+                    .filter(|id| AssetCatalog::embedded().outfits.contains_key(*id))
+                {
+                    member["outfit"] = json!(outfit);
+                }
+                if direction
+                    .visual_action
+                    .as_ref()
+                    .is_some_and(|a| a.source == ActionSource::Model)
+                    && figure
+                        .intent
+                        .to_lowercase()
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|word| matches!(word, "aliviado" | "aliviada" | "relieved"))
+                {
+                    member["expression"] = json!("relieved");
+                }
             }
         }
     }
@@ -1255,6 +1304,7 @@ async fn direct(
 ) -> Result<Option<SceneDirection>, FerimentyError> {
     let inner = &ctx.inner;
     let system = local_visual_prompt("director_escena");
+    let reference = prop_reference(p, beat);
     let mut findings: Vec<ValidationIssue> = w
         .prior
         .iter()
@@ -1271,7 +1321,7 @@ async fn direct(
                 &ctx.cancel,
                 Generation::fast(LlmRole::SceneDirector, 640, 0.3),
                 &system,
-                render_director_input(&brief),
+                format!("{}{reference}", render_director_input(&brief)),
             )
             .await?;
         match parse_direction_reply(&resp.content, resp.truncated, &brief) {
@@ -2323,6 +2373,38 @@ async fn capture_phase(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn visual_reference_follows_a_recurring_subject_in_the_voice() {
+        let mut p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Valle",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        p.beats = crate::segmenter::RuleSegmenter::segment(
+            "Vio el refugio en la ladera. El refugio volvió a abrir al día siguiente.",
+            2,
+        )
+        .beats;
+        let mut spec = fallback_spec(&p.beats[0], &p.ajustes.estilo);
+        spec.props = vec![ferimenty_domain::PropRef {
+            id: "ic-building".into(),
+            slot: "center".into(),
+        }];
+        spec.hero = "props.0".into();
+        let mut direction = SceneDirection::basic("mostrar el refugio", "refugio", "centro");
+        direction.visual_action = Some(VisualAction {
+            subject: "refugio".into(),
+            ..VisualAction::default()
+        });
+        let mut work = Work::new(0, false);
+        work.direction = Some(direction);
+        p.beats[0].escena = Some(scene_state(&work, &spec, None, SceneStatus::Valida, None));
+        assert!(prop_reference(&p, &p.beats[1]).contains("ic-building"));
+        let mut unrelated = p.beats[1].clone();
+        unrelated.texto_narracion = "El río volvió a crecer.".into();
+        assert!(prop_reference(&p, &unrelated).is_empty());
+    }
 
     #[test]
     fn panel_layout_needs_narrated_contrast_with_grounded_labels() {

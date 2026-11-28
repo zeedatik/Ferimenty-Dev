@@ -57,6 +57,10 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Continuidad visual en el bundle v15 (2026-11-27)
+
+La instalación habitual `target/macos/Ferimenty.app` incluye las referencias visuales a sujetos recurrentes, la gráfica ascendente y la expresión de alivio. Pasaron el smoke arm64 y el diagnóstico `dev-mac`. El SHA-256 del backend instalado es `d5cec55363ee14f94db7b409f58b373dce6a38c103a1cd921abadd50e0918ad1`. La copia de `9517275` está en `target/macos/Ferimenty-anterior-9517275.app`. [Pruebas de continuidad](../../docs/continuidad.md#continuidad-visual-y-reacción-al-desenlace-2026-11-27).
+
 ### Prioridad visual en el bundle v15 (2026-11-27)
 
 La instalación habitual `target/macos/Ferimenty.app` incluye la revisión de objetivos narrados y la composición vertical que separa el prop protagonista del reparto. Pasaron el smoke del bundle arm64 y el diagnóstico `dev-mac`. El SHA-256 del backend instalado es `2efb4124111b4e48764151c99f6b5d9da24bafeb0c15ecba7e2fed4f39504943`. La copia anterior quedó en `target/macos/Ferimenty-anterior-criterio.app`. [Pruebas de fidelidad](../../docs/continuidad.md#prioridad-del-elemento-que-cuenta-el-plano-2026-11-27).
