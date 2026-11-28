@@ -245,28 +245,79 @@ fn stickman_preset_draws_line_characters_with_environment_and_props() {
 }
 
 #[test]
-fn stickman_leaves_out_template_ornaments() {
+fn narrative_art_compiles_in_every_preset_and_aspect() {
+    use ferimenty_domain::{Aspect, logic::catalog::CORE_STYLE_PRESETS};
     let assets = AssetCatalog::embedded();
-    let plain = StyleTokens::load("simple-eficaz", None).unwrap();
-    let stick = StyleTokens::load("trazo-stickman", None).unwrap();
-    for (template, ornament) in [
-        ("thought-memory", "-p-burbuja"),
-        ("alert-scene", r#"fill="var(--ac)" opacity=".14""#),
-    ] {
-        let mut v = spec_with("front", None, "cuerpo");
-        v["template"] = json!(template);
-        let mut spec: SceneSpec = serde_json::from_value(v).unwrap();
-        assert!(
-            compile_to_html(&spec, &plain, assets)
-                .html
-                .contains(ornament)
-        );
-        spec.style_ref = "trazo-stickman".into();
-        assert!(
-            !compile_to_html(&spec, &stick, assets)
-                .html
-                .contains(ornament)
-        );
+    let mut sheet = String::from(
+        r#"<!doctype html><meta charset="utf-8"><style>
+body{background:#151a24;color:#fff;margin:12px;font:16px system-ui}
+main{display:grid;grid-template-columns:repeat(4,270px);gap:12px}
+figure{margin:0}figcaption{padding:8px 0}
+div{position:relative;height:300px;overflow:hidden}
+iframe{border:0;position:absolute;top:0;left:0;transform-origin:0 0}
+</style><main>"#,
+    );
+    for preset in CORE_STYLE_PRESETS {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        for aspect in Aspect::ALL {
+            let cfg = StyleConfig {
+                preset: (*preset).into(),
+                aspecto: aspect,
+                ..style()
+            };
+            for template in ["thought-memory", "alert-scene"] {
+                let mut v = spec_with("levanta-mano", None, "cuerpo");
+                v["template"] = json!(template);
+                v["style_ref"] = json!(preset);
+                v["aspect"] = json!(aspect);
+                v["title"]["text"] = json!("EL CANDADO ABIERTO");
+                v["bg"] = json!({"token":tokens.scene_bg["taller"],"scene":"taller","vignette":0});
+                v["props"] = json!([{"id":"ic-lock-open","slot":"below-right"}]);
+                let (w, h) = aspect.size();
+                let mut spec: SceneSpec = serde_json::from_value(v).unwrap();
+                ferimenty_scene::composition::compose(
+                    &mut spec,
+                    &tokens,
+                    &ferimenty_scene::composition::ComposeContext {
+                        shot_hint: None,
+                        previous: None,
+                        emotion: None,
+                        narration: "Encontró el candado abierto en el taller.",
+                        form: None,
+                        data_point: None,
+                    },
+                    w as f32,
+                    h as f32,
+                );
+                let report = validate_spec(&json!(spec), &cfg);
+                assert!(
+                    report.ok,
+                    "{preset} {aspect:?} {template}: {:?}",
+                    report.errors
+                );
+                let page = compile_to_html(&spec, &tokens, assets);
+                assert_eq!(page.expected_size, (w, h));
+                assert!(page.html.contains("-p-scene-ic-lock-open"));
+                assert!(!page.html.contains("-p-burbuja"));
+                assert!(!page.html.contains(r#"fill="var(--ac)" opacity=".14""#));
+                let scaled = (w / 2, h / 2);
+                let smaller = ferimenty_scene::compile_to_html_at(&spec, &tokens, assets, scaled);
+                assert_eq!(smaller.expected_size, scaled);
+                assert!(smaller.html.contains("-p-scene-ic-lock-open"));
+                if template == "thought-memory" {
+                    let scale = (270.0 / w as f32).min(300.0 / h as f32);
+                    let doc = page.html.replace('&', "&amp;").replace('"', "&quot;");
+                    sheet.push_str(&format!(
+                        r#"<figure><figcaption>{preset} · {}</figcaption><div><iframe title="{preset} {}" width="{w}" height="{h}" style="transform:scale({scale})" srcdoc="{doc}"></iframe></div></figure>"#,
+                        aspect.ratio(),
+                        aspect.ratio()
+                    ));
+                }
+            }
+        }
+    }
+    if let Ok(path) = std::env::var("FERIMENTY_PRESET_MATRIX_OUT") {
+        std::fs::write(path, sheet + "</main>").unwrap();
     }
 }
 

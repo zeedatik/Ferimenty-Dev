@@ -298,7 +298,7 @@ fn library_symbols_validate_compile_and_stay_inside_the_csp() {
     assert!(validate_spec(&v, &StyleConfig::default()).ok);
     let s = spec(&v);
     let html = compile_to_html(&s, &st(), AssetCatalog::embedded()).html;
-    assert!(html.contains("p-ic-ball-football") && html.contains("p-ic-microscope"));
+    assert!(html.contains("p-scene-ic-ball-football") && html.contains("p-scene-ic-microscope"));
     assert_eq!(
         html.matches("<script").count(),
         1,

@@ -13,16 +13,30 @@
     "naranja": "#f2a878", "naranja-d": "#d68a58",
     "verde": "#6faf3e", "verde-d": "#4f8a2a",
     "rojo": "#d62f3c", "amarillo": "#ffd23f", "azul": "#4a86d8", "celeste": "#9fd6f2",
-    "rosa": "#f07c9a", "gris": "#a9aebb"
+    "rosa": "#f07c9a", "gris": "#a9aebb",
+    "arcilla": "#65473e",
+    "pino": "#324b3b",
+    "cielo": "#bdd7df",
+    "malva": "#584764"
   },
   "bgs": {
     "blanco":  {"text": "ink",    "accent": "rojo",     "chip_bg": "ink",      "chip_fg": "blanco"},
     "teal":    {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
     "granate": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
     "carbon":  {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
-    "marino":  {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"}
+    "marino":  {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "arcilla": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "pino": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "cielo": {"text": "ink", "accent": "granate", "chip_bg": "ink", "chip_fg": "blanco"},
+    "malva": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"}
   },
   "phase_bg": {"gancho": "blanco", "concepto": "teal", "mecanismo": "granate", "ejemplo": "teal", "peligro": "carbon", "cierre": "marino"},
+  "scene_bg": {
+    "calle": "cielo", "ciudad": "cielo", "montana": "pino", "habitacion": "arcilla", "biblioteca": "arcilla",
+    "cocina": "pino", "taller": "carbon", "pasillo": "teal", "espacio": "marino", "interior-cuerpo": "granate",
+    "night": "marino", "unlit": "carbon", "dawn": "malva", "day": "cielo",
+    "neutral": "teal", "calm": "pino", "tension": "carbon", "humor": "arcilla", "revelation": "malva"
+  },
   "title": {"size_max": 0.060, "size_min_v": 0.048, "size_min_h": 0.070, "max_lines": 3, "width_v": 0.86, "width_h": 0.70, "char_w": 0.46, "line_h": 0.98},
   "safe": {"x": 0.04, "top": 0.04, "bottom_v": 0.74, "bottom_h": 0.92}
 }

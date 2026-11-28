@@ -2,11 +2,12 @@
 """Medición de fidelidad escena-narración con el modelo real (docs/contratos/ESCENAS-FIDELIDAD.md §5).
 
 Reutiliza el arnés de la ronda 4 (`bench/twil/ronda4/run_ronda4.py`): levanta `ferimenty serve` con el
-perfil `dev-mac` detrás de un proxy de registro, crea un proyecto `two_stage` con memoria aprobada y las
+perfil `dev-mac` detrás de un proxy de registro, crea un proyecto con memoria aprobada y las
 narraciones elegidas de `narraciones.json`, y corre la etapa `imagenes` completa (una sola carga pesada).
 Guarda por escena: spec, dirección, informe, intentos, tiempo del LLM, tokens y el PNG.
 
 Uso: run_fidelidad.py --bin RUTA/ferimenty --out DIR --ids N01,N04,N07
+La autoría usa dos etapas y el formato 9:16 por defecto. Se pueden indicar con --authoring y --aspect.
 NO compilar mientras corre (Qwen en memoria). Requiere Ollama en :11434 con qwen3:4b-instruct-2507-q4_K_M.
 Salida: DIR/resultados.jsonl, DIR/png/<id>.png, DIR/specs/<id>.json (para `cobertura.py --dir DIR/specs`).
 """
@@ -88,6 +89,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--preset", default="simple-eficaz")
     ap.add_argument("--ids", default=None)
+    ap.add_argument("--aspect", choices=("9:16", "16:9", "1:1", "4:5"), default="9:16")
+    ap.add_argument("--authoring", choices=("single", "two_stage"), default="two_stage")
     ap.add_argument("--narraciones", default=NARR)
     ap.add_argument("--prompt-imagen", help="Edita el prompt por HTTP en un único caso")
     a = ap.parse_args()
@@ -98,11 +101,14 @@ def main():
     assert r4.ollama_ps().strip().count("\n") == 0, "Ollama debe estar sin modelos cargados"
     os.makedirs(os.path.join(a.out, "png"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "specs"), exist_ok=True)
-    r4.PROJECTS = {"F": {"preset": a.preset, "aspecto": "9:16", "palette": ["blanco", "teal", "granate"],
+    style_path = os.path.join(HERE, "..", "..", "crates", "ferimenty-playbook", "assets", "styles", a.preset + ".json")
+    with open(style_path, encoding="utf-8") as f:
+        palette = list(json.load(f)["bgs"])[:3]
+    r4.PROJECTS = {"F": {"preset": a.preset, "aspecto": a.aspect, "palette": palette,
                          "beats": beats(a.ids.split(","), a.narraciones)}}
     r4.start_proxy()
     work = tempfile.mkdtemp(prefix="fid-")
-    rows, total = r4.run_one(a.bin, "F", "two_stage", work, a.out, image_prompt=a.prompt_imagen)
+    rows, total = r4.run_one(a.bin, "F", a.authoring, work, a.out, image_prompt=a.prompt_imagen)
     with open(os.path.join(a.out, "resultados.jsonl"), "w") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -110,13 +116,13 @@ def main():
     for (key, _, _), r in zip(r4.PROJECTS["F"]["beats"], rows):
         if r.get("spec"):
             json.dump(r["spec"], open(os.path.join(a.out, "specs", f"{key}.json"), "w"), ensure_ascii=False, indent=1)
-        png_src = os.path.join(a.out, "png", f"{r['prueba']}_two_stage.png")
+        png_src = os.path.join(a.out, "png", f"{r['prueba']}_{a.authoring}.png")
         if os.path.exists(png_src):
             os.replace(png_src, os.path.join(a.out, "png", f"{key}.png"))
         if after := r.get("after"):
             json.dump(after["spec"], open(os.path.join(a.out, "specs", f"{key}-after.json"), "w"),
                       ensure_ascii=False, indent=1)
-            after_png = os.path.join(a.out, "png", f"{r['prueba']}_two_stage-after.png")
+            after_png = os.path.join(a.out, "png", f"{r['prueba']}_{a.authoring}-after.png")
             if os.path.exists(after_png):
                 os.replace(after_png, os.path.join(a.out, "png", f"{key}-after.png"))
         print(key, "intentos", r["intentos"], "llm_s", r["llm_s"], "tokens", r["eval_tokens"], "/", r["prompt_tokens"],

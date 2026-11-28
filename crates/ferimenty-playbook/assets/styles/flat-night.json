@@ -30,7 +30,10 @@
     "gris": "#a9aebb",
     "noche": "#0b1026",
     "vino": "#3a0f14",
-    "petroleo": "#0f2a33"
+    "petroleo": "#0f2a33",
+    "bruma": "#293b60",
+    "bosque": "#284238",
+    "lavanda": "#443458"
   },
   "bgs": {
     "noche": {
@@ -50,7 +53,10 @@
       "accent": "amarillo",
       "chip_bg": "amarillo",
       "chip_fg": "ink"
-    }
+    },
+    "bruma": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "bosque": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "lavanda": {"text": "blanco", "accent": "amarillo", "chip_bg": "amarillo", "chip_fg": "ink"}
   },
   "phase_bg": {
     "gancho": "noche",
@@ -59,6 +65,12 @@
     "ejemplo": "petroleo",
     "peligro": "vino",
     "cierre": "noche"
+  },
+  "scene_bg": {
+    "calle": "bruma", "ciudad": "bruma", "montana": "bosque", "habitacion": "lavanda", "biblioteca": "lavanda",
+    "cocina": "bosque", "taller": "petroleo", "pasillo": "bruma", "espacio": "noche", "interior-cuerpo": "vino",
+    "night": "noche", "unlit": "noche", "dawn": "lavanda", "day": "bruma",
+    "neutral": "petroleo", "calm": "bosque", "tension": "vino", "humor": "bruma", "revelation": "lavanda"
   },
   "title": {
     "size_max": 0.06,

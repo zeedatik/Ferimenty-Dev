@@ -93,8 +93,6 @@ pub struct LayoutDef {
     pub cast: BTreeMap<String, [f32; 3]>,
     pub props: BTreeMap<String, [f32; 3]>,
     pub fragment: [f32; 3],
-    #[serde(default)]
-    pub deco_geo: Option<[f32; 3]>,
 }
 
 #[derive(Deserialize, Clone, Debug)]

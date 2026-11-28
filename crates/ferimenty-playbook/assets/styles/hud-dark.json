@@ -30,7 +30,10 @@
     "gris": "#a9aebb",
     "negro": "#07090c",
     "azulnoche": "#0d1b2a",
-    "cian": "#35d0e8"
+    "cian": "#35d0e8",
+    "canal": "#17404d",
+    "acero": "#283b4b",
+    "malva-hud": "#372e49"
   },
   "bgs": {
     "negro": {
@@ -44,7 +47,10 @@
       "accent": "cian",
       "chip_bg": "amarillo",
       "chip_fg": "ink"
-    }
+    },
+    "canal": {"text": "blanco", "accent": "cian", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "acero": {"text": "blanco", "accent": "cian", "chip_bg": "amarillo", "chip_fg": "ink"},
+    "malva-hud": {"text": "blanco", "accent": "cian", "chip_bg": "amarillo", "chip_fg": "ink"}
   },
   "phase_bg": {
     "gancho": "negro",
@@ -53,6 +59,12 @@
     "ejemplo": "azulnoche",
     "peligro": "negro",
     "cierre": "azulnoche"
+  },
+  "scene_bg": {
+    "calle": "canal", "ciudad": "canal", "montana": "acero", "habitacion": "acero", "biblioteca": "malva-hud",
+    "cocina": "canal", "taller": "acero", "pasillo": "canal", "espacio": "negro", "interior-cuerpo": "malva-hud",
+    "night": "azulnoche", "unlit": "negro", "dawn": "malva-hud", "day": "canal",
+    "neutral": "azulnoche", "calm": "canal", "tension": "negro", "humor": "acero", "revelation": "malva-hud"
   },
   "title": {
     "size_max": 0.06,

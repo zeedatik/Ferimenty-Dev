@@ -600,6 +600,21 @@ fn illustrate_fallback(
     }
     uniq.truncate(3);
     if uniq.is_empty() {
+        if !tokens.scene_bg.is_empty()
+            && direction
+                .as_ref()
+                .and_then(|d| d.visual_action.as_ref())
+                .is_none_or(|a| a.source == ActionSource::Model)
+        {
+            spec.bg.scene = bg.filter(|id| cat.backdrops.contains_key(id));
+            let previous = previous_spec(p, w);
+            apply_narrative_palette(&mut spec, tokens, &brief, previous.as_ref());
+            let report = validate_spec(&json!(spec), style);
+            if report.ok {
+                w.spec = Some(spec);
+                w.report = report;
+            }
+        }
         return;
     }
     let (template, slots): (Template, &[&str]) = match uniq.len() {
@@ -1140,6 +1155,43 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
     if action.source != ActionSource::Model {
         return;
     }
+    let before = action.must_show.len();
+    let subject_key = fold(&action.subject.to_lowercase());
+    if action
+        .resolved
+        .iter()
+        .any(|item| item.kind.as_deref() == Some("prop"))
+    {
+        action.must_show.retain(|label| {
+            let (label, pin) = ferimenty_playbook::fidelity::split_pin(label);
+            let text = fold(&label.to_lowercase());
+            let noun = text
+                .split(|c: char| !c.is_alphanumeric())
+                .find(|word| !matches!(*word, "" | "el" | "la" | "un" | "una"));
+            pin.is_some()
+                || text == subject_key
+                || !matches!(
+                    noun,
+                    Some(
+                        "ruido"
+                            | "ruidos"
+                            | "golpe"
+                            | "golpes"
+                            | "voz"
+                            | "voces"
+                            | "susurro"
+                            | "murmullo"
+                            | "zumbido"
+                            | "sonido"
+                            | "silencio"
+                    )
+                )
+        });
+    }
+    let removed_sound = before != action.must_show.len();
+    if action.must_show.is_empty() {
+        action.must_show.push(action.subject.clone());
+    }
     let drawn_state = request_visible_state(action, brief);
     if drawn_state
         && (action.shot == Some(ShotSize::Detalle)
@@ -1152,7 +1204,7 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
         action.shot = Some(ShotSize::Detalle);
     }
     if action.form.as_deref() != Some("elipsis") {
-        if drawn_state {
+        if drawn_state || removed_sound {
             finish_action(action, brief);
             direction.action = action_prompt(action).chars().take(160).collect();
         }
@@ -1710,8 +1762,8 @@ fn compose_final(
             }
         }
     }
-    let narrative_palette = !tokens.scene_bg.is_empty()
-        && va.is_some_and(|action| action.source == ActionSource::Model);
+    let narrative_palette =
+        !tokens.scene_bg.is_empty() && va.is_none_or(|action| action.source == ActionSource::Model);
     let deliberate_backdrop = (narrative_palette
         || ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(direction)))
         && va.is_some_and(|action| {
@@ -2559,41 +2611,48 @@ mod tests {
 
     #[test]
     fn narrative_palette_follows_the_place_and_explicit_light() {
-        let p = ferimenty_testkit::builders::sample_project(
+        let mut p = ferimenty_testkit::builders::sample_project(
             "p1",
             "Taller",
             "2026-11-27T00:00:00Z".parse().unwrap(),
         );
-        let mut beat =
-            crate::segmenter::RuleSegmenter::segment("En el taller esperó en silencio.", 1)
-                .beats
-                .remove(0);
-        let tokens = StyleTokens::load("trazo-stickman", None).unwrap();
-        let mut spec = fallback_spec(&beat, &p.ajustes.estilo);
-        spec.bg.scene = Some("taller".into());
-        spec.bg.vignette = 3;
-        spec.chip = Some("ruido".into());
-        spec.marks = vec!["spark".into()];
-        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
-        apply_narrative_palette(&mut spec, &tokens, &brief, None);
-        assert_eq!(spec.bg.token, "carbon");
-        assert_eq!(spec.bg.vignette, 0);
-        assert!(spec.chip.is_none() && spec.marks.is_empty());
+        for preset in ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS {
+            p.ajustes.estilo.preset = (*preset).into();
+            let mut beat =
+                crate::segmenter::RuleSegmenter::segment("En el taller esperó en silencio.", 1)
+                    .beats
+                    .remove(0);
+            let tokens = StyleTokens::load(preset, None).unwrap();
+            assert_ne!(
+                tokens.scene_bg["taller"], tokens.scene_bg["night"],
+                "{preset}"
+            );
+            let mut spec = fallback_spec(&beat, &p.ajustes.estilo);
+            spec.bg.scene = Some("taller".into());
+            spec.bg.vignette = 3;
+            spec.chip = Some("ruido".into());
+            spec.marks = vec!["spark".into()];
+            let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+            apply_narrative_palette(&mut spec, &tokens, &brief, None);
+            assert_eq!(spec.bg.token, tokens.scene_bg["taller"]);
+            assert_eq!(spec.bg.vignette, 0);
+            assert!(spec.chip.is_none() && spec.marks.is_empty());
 
-        beat.texto_narracion = "De noche, volvió a abrir la puerta del taller.".into();
-        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
-        let previous = spec.clone();
-        apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
-        assert_eq!(spec.bg.token, "marino");
+            beat.texto_narracion = "De noche, volvió a abrir la puerta del taller.".into();
+            let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+            let previous = spec.clone();
+            apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
+            assert_eq!(spec.bg.token, tokens.scene_bg["night"]);
 
-        beat.texto_narracion = "Siguieron hablando mientras esperaban la lluvia.".into();
-        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
-        let previous = spec.clone();
-        apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
-        assert_eq!(spec.bg.token, "marino");
-        spec.bg.scene = Some("calle".into());
-        apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
-        assert_eq!(spec.bg.token, "cielo");
+            beat.texto_narracion = "Siguieron hablando mientras esperaban la lluvia.".into();
+            let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+            let previous = spec.clone();
+            apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
+            assert_eq!(spec.bg.token, tokens.scene_bg["night"]);
+            spec.bg.scene = Some("calle".into());
+            apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
+            assert_eq!(spec.bg.token, tokens.scene_bg["calle"]);
+        }
     }
 
     #[test]

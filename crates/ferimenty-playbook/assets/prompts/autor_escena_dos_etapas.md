@@ -18,7 +18,7 @@ RESTRICCIONES ABSOLUTAS (sin ellas la geometría se desvía)
 
 REGLAS DE LA SPEC
 - Máximo 3 personajes (con 3 usa trio-group: héroe `center`, otros `left` y `right`), 3 props y 4 marcas. Rust fija después el plano, el cuerpo entero y el suelo: tú elige bien `expression` según la emoción (determined, scared, joy, doubt, surprised, worried, angry...) y no dejes a todos en neutral o calm; `chip` es null o ≤ 28 caracteres; `fragment` es null.
-- Toma `bg.token` del catálogo vigente. En Stickman, el motor ajusta el tono al lugar, la luz y la emoción. Usa `vignette: 0`, `marks: []` y `chip: null` en esos planos. Comunica el estado del personaje con pose y expresión.
+- Toma `bg.token` del catálogo vigente. El motor ajusta el tono al lugar, la luz y la emoción. Usa `vignette: 0`, `marks: []` y `chip: null` en esos planos. Comunica el estado del personaje con pose y expresión.
 - Conserva `scene_id`, `beat_id`, `aspect`, `style_ref` (el estilo vigente), `phase` (en español: gancho, concepto, mecanismo, ejemplo, peligro o cierre) y `est_duration` del contexto. Cámara none o push-in suave; transición cut, o fade si cambia la fase.
 - Cara y héroe dentro de la zona segura. `props` contiene objetos con solo `id` y `slot`.
 - Si recibes HALLAZGOS y un CANDIDATO, corrige solo lo señalado y copia el resto idéntico; si traen `fix`, aplícalo.

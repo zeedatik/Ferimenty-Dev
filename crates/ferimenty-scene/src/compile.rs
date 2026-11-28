@@ -241,13 +241,11 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     out.push_str("</g>\n");
 }
 
-fn prop_art(symbol: String, spec: &SceneSpec) -> String {
-    if spec.style_ref == "trazo-stickman"
-        && let Some(id) = symbol.strip_prefix("p-ic-")
-    {
-        return format!("p-scene-ic-{id}");
+fn prop_art(symbol: String) -> String {
+    match symbol.strip_prefix("p-ic-") {
+        Some(id) => format!("p-scene-ic-{id}"),
+        None => symbol,
     }
-    symbol
 }
 
 fn fragment_svg(cx: &mut Ctx, spec: &SceneSpec, [x, y, s]: [f32; 3], out: &mut String) {
@@ -283,7 +281,7 @@ fn fragment_svg(cx: &mut Ctx, spec: &SceneSpec, [x, y, s]: [f32; 3], out: &mut S
             if own.iter().any(|o| o == name) {
                 format!("href=\"#{sid}-{name}\"")
             } else if let Some(dom) = cx.cat.resolve_ref(name) {
-                let dom = prop_art(dom, spec);
+                let dom = prop_art(dom);
                 need.push(dom.clone());
                 format!("href=\"#{sid}-{dom}\"")
             } else {
@@ -522,31 +520,6 @@ fn info_art(
     }
 }
 
-fn burst(cx: f32, cy: f32, r: f32) -> String {
-    let mut d = String::new();
-    for i in 0..12 {
-        let (a, b) = (f64::from(i) * 30.0, f64::from(i) * 30.0 + 11.0);
-        let p = |deg: f64| {
-            (
-                f64::from(cx) + f64::from(r) * deg.to_radians().cos(),
-                f64::from(cy) + f64::from(r) * deg.to_radians().sin(),
-            )
-        };
-        let (p1, p2) = (p(a), p(b));
-        let _ = write!(
-            d,
-            "M{} {}L{} {}L{} {}Z",
-            n(cx),
-            n(cy),
-            n(p1.0 as f32),
-            n(p1.1 as f32),
-            n(p2.0 as f32),
-            n(p2.1 as f32)
-        );
-    }
-    d
-}
-
 /// Compila la spec a un HTML autocontenido. Nunca entra en pánico con specs no validadas: lo que
 /// no puede resolver (slot, símbolo o token desconocido) se omite.
 pub fn compile_to_html(
@@ -658,25 +631,6 @@ pub fn compile_to_html_at(
     if is_info {
         info_art(&mut cx, spec, style, &mut art, &mut labels, (w, h, vert));
     }
-    let template_ornaments = spec.style_ref != "trazo-stickman";
-    if template_ornaments
-        && tpl.has_deco("burst")
-        && let Some(c) = hero_item
-    {
-        let _ = writeln!(
-            art,
-            "<path d=\"{}\" fill=\"var(--ac)\" opacity=\".14\"/>",
-            burst(c.cx, c.cy, w.max(h))
-        );
-    }
-    if template_ornaments
-        && tpl.has_deco("thought")
-        && let Some(g) = lay.deco_geo
-    {
-        let s = g[2] * base;
-        let u = cx.use_("p-burbuja", g[0] * w - s / 2.0, g[1] * h - s / 2.0, s, s);
-        let _ = writeln!(art, "{u}");
-    }
     let floating_fragment = !spec.props.iter().any(|p| p.id == crate::DRAWN_PROP_ID);
     let [fx, fy, fs] = lay.fragment;
     let fragment_position = [fx * w, fy * h, fs * base];
@@ -687,7 +641,7 @@ pub fn compile_to_html_at(
         if it.is_cast {
             cast_svg(&mut cx, spec, it, &mut art);
         } else if let Some(p) = spec.props.get(it.idx) {
-            let symbol = prop_art(format!("p-{}", p.id), spec);
+            let symbol = prop_art(format!("p-{}", p.id));
             if let Some((index, def)) = composition::grounded_prop(spec, assets)
                 && index == it.idx
             {
