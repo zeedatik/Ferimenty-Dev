@@ -8,6 +8,7 @@ use ferimenty_domain::{
     ActionSource, Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, SceneBrief,
     SceneDirection, SceneSpec, ShotScale, ShotSize, StyleConfig, ValidationReport,
 };
+use ferimenty_playbook::CharacterArt;
 use ferimenty_playbook::brief::fold;
 use ferimenty_playbook::fidelity::{
     catalog_gap, narration_gaps, physical_state, resolve_element, split_pin,
@@ -247,15 +248,36 @@ pub(super) async fn fill_gap(
     let spoken: Vec<_> = narration.split(|c: char| !c.is_alphanumeric()).collect();
     let has_focal_prop = spec.hero.starts_with("props.");
     let can_draw = |label: &str| {
-        let gesture = fold(&label.to_lowercase())
+        let normalized = fold(&label.to_lowercase());
+        let head = normalized
             .split(|c: char| !c.is_alphanumeric())
-            .find(|word| !matches!(*word, "" | "la" | "el" | "un" | "una"))
-            .is_some_and(|word| matches!(word, "mano" | "manos" | "brazo" | "brazos" | "mirada"));
+            .find(|word| !matches!(*word, "" | "la" | "el" | "un" | "una"));
+        let gesture = matches!(head, Some("mano" | "manos" | "brazo" | "brazos" | "mirada"));
         if gesture
             && action.is_some_and(|a| {
                 a.source == ActionSource::Model && a.shot != Some(ShotSize::Detalle)
             })
             && direction.is_some_and(|d| !d.cast.is_empty())
+        {
+            return false;
+        }
+        // Estos suelos ya están dibujados dentro del escenario de píxeles.
+        if tokens.character_art == CharacterArt::Pixel
+            && action.is_some_and(|a| {
+                a.source == ActionSource::Model
+                    && a.shot != Some(ShotSize::Detalle)
+                    && a.metaphor.as_deref() != Some(label)
+            })
+            && split_pin(label).1.is_none()
+            && !describes_subject(label)
+            && matches!(
+                (spec.bg.scene.as_deref(), head),
+                (Some("montana"), Some("sendero" | "camino" | "colina"))
+                    | (
+                        Some("calle" | "ciudad"),
+                        Some("acera" | "carretera" | "calle")
+                    )
+            )
         {
             return false;
         }

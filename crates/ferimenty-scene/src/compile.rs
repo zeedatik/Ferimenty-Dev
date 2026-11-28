@@ -6,7 +6,7 @@ use crate::layout::{self, Item};
 use crate::svg::sanitize_svg;
 use ferimenty_domain::SceneSpec;
 use ferimenty_domain::logic::csp;
-use ferimenty_playbook::{AssetCatalog, StyleTokens};
+use ferimenty_playbook::{AssetCatalog, CharacterArt, StyleTokens};
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -148,13 +148,40 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     out.push_str("</g>\n");
 }
 
-fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
-    if spec.style_ref == "trazo-stickman" {
+fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut String) {
+    if style == CharacterArt::Stickman {
         stick_figure(cx, spec, it, out);
         return;
     }
     let c = &spec.cast[it.idx];
     let s = it.size;
+    if style != CharacterArt::Legacy {
+        let full = it.feet > 0.0;
+        let size = if full { s } else { 0.62 * s };
+        let y = if full { it.cy } else { it.cy - 0.33 * s };
+        let feet = if full {
+            (100.0 * it.feet / size).round() as i32
+        } else {
+            118
+        };
+        let _ = write!(
+            out,
+            r#"<g class="k-{}" transform="translate({} {}) scale({})">"#,
+            ident(&c.id),
+            n(it.cx),
+            n(y),
+            n(size / 100.0)
+        );
+        crate::cast_art::figure(out, style, &c.id, &c.pose, &c.expression, feet);
+        if let Some(outfit) = &c.outfit {
+            let symbol = format!("o-{outfit}");
+            if cx.cat.symbol(&symbol).is_some() {
+                out.push_str(&cx.use_(&symbol, -28.0, -29.0, 56.0, 56.0));
+            }
+        }
+        out.push_str("</g>\n");
+        return;
+    }
     let dir = if c.slot == "right" { -1.0 } else { 1.0 };
     // Los parámetros de la pose viven en el catálogo (`pose_defs`); una pose desconocida se dibuja de frente.
     let def = cx
@@ -303,9 +330,30 @@ fn fragment_svg(cx: &mut Ctx, spec: &SceneSpec, [x, y, s]: [f32; 3], out: &mut S
 }
 
 /// Dibuja un icono de plantilla de información: un personaje (busto con cara) o un prop.
-fn icon_svg(cx: &mut Ctx, id: &str, x: f32, y: f32, size: f32, out: &mut String) {
+fn icon_svg(
+    cx: &mut Ctx,
+    id: &str,
+    x: f32,
+    y: f32,
+    size: f32,
+    style: CharacterArt,
+    out: &mut String,
+) {
     let h = -size / 2.0;
     if cx.cat.cast.contains_key(id) {
+        if !matches!(style, CharacterArt::Legacy | CharacterArt::Stickman) {
+            let _ = write!(
+                out,
+                r#"<g class="k-{}" transform="translate({} {}) scale({})">"#,
+                ident(id),
+                n(x),
+                n(y - size * 0.28),
+                n(size / 160.0)
+            );
+            crate::cast_art::figure(out, style, id, "front", "neutral", 118);
+            out.push_str("</g>");
+            return;
+        }
         let _ = write!(
             out,
             "<g class=\"k-{}\" transform=\"translate({} {})\">",
@@ -321,13 +369,13 @@ fn icon_svg(cx: &mut Ctx, id: &str, x: f32, y: f32, size: f32, out: &mut String)
         }
         out.push_str("</g>\n");
     } else if cx.cat.symbol(&format!("p-{id}")).is_some() {
-        let u = cx.use_(
-            &format!("p-{id}"),
-            x - size / 2.0,
-            y - size / 2.0,
-            size,
-            size,
-        );
+        let symbol = format!("p-{id}");
+        let symbol = if matches!(style, CharacterArt::Legacy | CharacterArt::Stickman) {
+            symbol
+        } else {
+            prop_art(symbol)
+        };
+        let u = cx.use_(&symbol, x - size / 2.0, y - size / 2.0, size, size);
         let _ = writeln!(out, "{u}");
     }
 }
@@ -396,7 +444,15 @@ fn info_art(
                     n(r.disc[2])
                 );
                 if let Some(id) = r.icon_id.as_deref() {
-                    icon_svg(cx, id, r.icon[0], r.icon[1], r.icon[2], art);
+                    icon_svg(
+                        cx,
+                        id,
+                        r.icon[0],
+                        r.icon[1],
+                        r.icon[2],
+                        st.character_art,
+                        art,
+                    );
                 }
                 if i < last {
                     let (x, y) = (r.disc[0], r.rect[3]);
@@ -455,10 +511,10 @@ fn info_art(
                         n(c.cy),
                         n(c.size * 0.5)
                     );
-                    icon_svg(cx, &icon, c.cx, c.cy, c.size * 0.9, art);
+                    icon_svg(cx, &icon, c.cx, c.cy, c.size * 0.9, st.character_art, art);
                 } else {
                     let _ = write!(art, "<g opacity=\".3\" style=\"filter:grayscale(1)\">");
-                    icon_svg(cx, &icon, c.cx, c.cy, c.size * 0.8, art);
+                    icon_svg(cx, &icon, c.cx, c.cy, c.size * 0.8, st.character_art, art);
                     let _ = writeln!(art, "</g>");
                 }
             }
@@ -485,6 +541,7 @@ fn info_art(
                         r.text[0] + r.text[2] / 2.0,
                         r.text[1] - rh * 0.28,
                         s,
+                        st.character_art,
                         art,
                     );
                 }
@@ -602,10 +659,22 @@ pub fn compile_to_html_at(
     let mut labels = String::new();
     let is_info = composition::is_info(spec.template);
     // Fondo ambiental (contrato v10): ocupa todo el lienzo, por debajo de todo lo demás.
-    if let Some(scene) = spec.bg.scene.as_deref()
-        && assets.symbol(&format!("bg-{scene}")).is_some()
-    {
-        let _ = writeln!(art, "{}", cx.use_(&format!("bg-{scene}"), 0.0, 0.0, w, h));
+    let backdrop = if style.character_art == CharacterArt::Pixel {
+        Some(
+            match spec.bg.scene.as_deref() {
+                Some("calle" | "ciudad") => "bg-pixel-pueblo",
+                Some("montana") => "bg-pixel-campo",
+                Some("espacio") => "bg-pixel-espacio",
+                Some(_) => "bg-pixel-interior",
+                None => "bg-pixel-neutro",
+            }
+            .to_string(),
+        )
+    } else {
+        spec.bg.scene.as_ref().map(|scene| format!("bg-{scene}"))
+    };
+    if let Some(backdrop) = backdrop.filter(|id| assets.symbol(id).is_some()) {
+        let _ = writeln!(art, "{}", cx.use_(&backdrop, 0.0, 0.0, w, h));
     }
     // Suelo (contrato v12): banda bajo los pies que usa el espacio inferior.
     if composed
@@ -639,7 +708,7 @@ pub fn compile_to_html_at(
     }
     for it in &items {
         if it.is_cast {
-            cast_svg(&mut cx, spec, it, &mut art);
+            cast_svg(&mut cx, spec, it, style.character_art, &mut art);
         } else if let Some(p) = spec.props.get(it.idx) {
             let symbol = prop_art(format!("p-{}", p.id));
             if let Some((index, def)) = composition::grounded_prop(spec, assets)

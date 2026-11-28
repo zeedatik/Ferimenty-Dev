@@ -12,7 +12,9 @@ fn style() -> StyleConfig {
 
 fn tokens() -> StyleTokens {
     let cfg = style();
-    StyleTokens::load(&cfg.preset, cfg.acento.as_deref()).unwrap()
+    let mut tokens = StyleTokens::load(&cfg.preset, cfg.acento.as_deref()).unwrap();
+    tokens.character_art = ferimenty_playbook::CharacterArt::Legacy;
+    tokens
 }
 
 fn spec_with(pose: &str, outfit: Option<&str>, id: &str) -> Value {
@@ -300,6 +302,32 @@ iframe{border:0;position:absolute;top:0;left:0;transform-origin:0 0}
                 assert!(page.html.contains("-p-scene-ic-lock-open"));
                 assert!(!page.html.contains("-p-burbuja"));
                 assert!(!page.html.contains(r#"fill="var(--ac)" opacity=".14""#));
+                let art = match *preset {
+                    "simple-eficaz" => "human",
+                    "hud-dark" => "hud",
+                    "flat-night" => "graphic",
+                    "comic-warm" => "comic",
+                    "pixel-retro" => "pixel",
+                    _ => "stickman",
+                };
+                if art == "stickman" {
+                    assert!(page.html.contains(r#"data-stickman="true""#));
+                } else {
+                    assert!(
+                        page.html
+                            .contains(&format!(r#"data-character-art="{art}""#))
+                    );
+                }
+                if art == "pixel" {
+                    assert!(page.html.contains("-bg-pixel-interior"));
+                    let mut outdoors = spec.clone();
+                    outdoors.bg.scene = Some("calle".into());
+                    assert!(
+                        compile_to_html(&outdoors, &tokens, assets)
+                            .html
+                            .contains("-bg-pixel-pueblo")
+                    );
+                }
                 let scaled = (w / 2, h / 2);
                 let smaller = ferimenty_scene::compile_to_html_at(&spec, &tokens, assets, scaled);
                 assert_eq!(smaller.expected_size, scaled);

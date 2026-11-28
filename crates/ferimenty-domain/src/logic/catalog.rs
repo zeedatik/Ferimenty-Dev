@@ -229,6 +229,7 @@ pub const CORE_STYLE_PRESETS: &[&str] = &[
     "flat-night",
     "comic-warm",
     "trazo-stickman",
+    "pixel-retro",
 ];
 
 /// Preset por defecto del proyecto.

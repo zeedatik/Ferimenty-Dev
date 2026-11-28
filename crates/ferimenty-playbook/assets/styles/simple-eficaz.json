@@ -1,7 +1,8 @@
 {
   "id": "simple-eficaz",
+  "character_art": "human",
   "name": "Simple y eficaz",
-  "description": "Fondo plano por fase, bolitas con cara, titulo condensado en mayusculas. Paleta derivada de Zeedatik (tinta #1e2026, marfil #f8f6ef, carbon #2c2f38).",
+  "description": "Personas ilustradas con proporciones humanas, vestuario y rasgos simplificados.",
   "version": 1,
   "fonts": {"display": "\"League Gothic\", \"Oswald\", \"Impact\", \"Avenir Next Condensed\", \"Arial Narrow\", sans-serif"},
   "colors": {

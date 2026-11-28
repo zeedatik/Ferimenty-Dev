@@ -57,6 +57,10 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Familias visuales y Pixel retro en el bundle v15 (2026-11-28)
+
+El bundle release arm64 de desarrollo está instalado en `target/macos/Ferimenty.app` y ofrece Pixel retro en proyectos nuevos. Pasaron el smoke `fake` y el diagnóstico `dev-mac`. El SHA-256 del backend instalado es `786151dc501c3d1447175409e19dafe6a6690178200be4f562fc426a1e170971`. El paquete anterior quedó en `target/macos/Ferimenty-anterior-71fbf96.app`. [Matriz, pruebas y capturas](../../docs/continuidad.md#familias-visuales-y-pixel-retro-2026-11-28).
+
 ### Consistencia entre estilos en el bundle v15 (2026-11-28)
 
 El bundle release arm64 está instalado en `target/macos/Ferimenty.app`. Pasaron el smoke `fake` y el diagnóstico `dev-mac`. El SHA-256 del backend instalado es `bddf74c31576a9542420bb454eb1895acedb884223e99713a517d5aee40a1605`. El paquete anterior quedó en `target/macos/Ferimenty-anterior-146db92.app`. [Matriz, muestras y exportaciones](../../docs/continuidad.md#consistencia-narrativa-entre-presets-2026-11-28).

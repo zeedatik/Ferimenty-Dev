@@ -27,7 +27,7 @@ BLOQUE 5. RESTRICCIONES ABSOLUTAS (sin ellas la escena se desvía)
 
 ELIPSIS VISUAL
 - Usa form "elipsis" cuando una pista o un instante representativo explique el momento junto con la voz. Si hay un secreto, conserva el misterio. Si la perspectiva es difícil, cambia a una vista sencilla que conserve el hecho principal.
-- Aprovecha un fondo pertinente, suelo, sombra o un detalle que sitúe la imagen. Pon el lugar en place y la actitud en cast. En must_show, usa nombres concretos de objetos o señales. Omite duplicados del reparto y expresiones de ambiente como «luz tenue». Una calle o un rincón con sombra ubican mejor que un fondo vacío. Si el estilo es trazo-stickman, el motor da cuerpos de línea a los personajes. Escoge una pose y expresión legibles.
+- Aprovecha un fondo pertinente, suelo, sombra o un detalle que sitúe la imagen. Pon el lugar en place y la actitud en cast. En must_show, usa nombres concretos de objetos o señales. Omite duplicados del reparto y expresiones de ambiente como «luz tenue». Una calle o un rincón con sombra ubican mejor que un fondo vacío. El estilo del proyecto define la forma de los personajes. Escoge una pose y expresión legibles.
 
 MONTAJE Y DETALLE LOCAL
 - Si el contexto dice «plano inicial del beat» y el concepto sitúa la acción, muestra el objeto completo o una figura simple junto a él. Elige shot "general" o "medio" y reserva el detalle para el plano siguiente.

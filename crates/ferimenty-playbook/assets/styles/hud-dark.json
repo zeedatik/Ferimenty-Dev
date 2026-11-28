@@ -1,7 +1,8 @@
 {
   "id": "hud-dark",
+  "character_art": "hud",
   "name": "HUD oscuro",
-  "description": "Estilo A (opcional): negro azulado con acento cian; mismas plantillas, solo cambia la paleta.",
+  "description": "Figuras mecánicas modulares, visores y acentos de interfaz.",
   "version": 1,
   "fonts": {
     "display": "\"Oswald\", \"League Gothic\", \"Impact\", \"Avenir Next Condensed\", \"Arial Narrow\", sans-serif"

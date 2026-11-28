@@ -42,10 +42,25 @@ struct Fonts {
     display: String,
 }
 
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum CharacterArt {
+    #[default]
+    Legacy,
+    Human,
+    Graphic,
+    Comic,
+    Hud,
+    Stickman,
+    Pixel,
+}
+
 #[derive(Deserialize, Clone, Debug)]
 pub struct StyleTokens {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub character_art: CharacterArt,
     fonts: Fonts,
     /// Token -> `#rrggbb`. Incluye `ink`. Cada token es la variable CSS `--tok-<token>`.
     pub colors: BTreeMap<String, String>,

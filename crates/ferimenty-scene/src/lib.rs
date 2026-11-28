@@ -2,6 +2,7 @@
 //! compilar una `SceneSpec` a HTML estático determinista. Sin red, procesos ni reloj.
 
 mod autofix;
+mod cast_art;
 mod compile;
 pub mod composition;
 pub mod continuity;
@@ -22,7 +23,7 @@ use ferimenty_domain::SceneSpec;
 use sha2::{Digest, Sha256};
 
 /// Versión del compilador; entra en el hash de entrada de la escena (docs/14 §3.1).
-pub const COMPILER_VERSION: &str = "scene-compiler/4";
+pub const COMPILER_VERSION: &str = "scene-compiler/5";
 
 /// Prop que ocupa un slot normal y toma su arte del fragmento de la escena.
 pub const DRAWN_PROP_ID: &str = "dibujo-local";

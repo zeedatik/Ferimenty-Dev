@@ -3,7 +3,7 @@
 Ferimenty ya incorpora [dibujo local por plano](ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo) para elementos sin arte disponible. El diseño de este documento describe el paso posterior de guardar y reutilizar visualmente la misma entidad a través de la historia.
 
 
-Estado: **diseño y medición**, sin cambios en código de producción (el contrato sigue en v14; el v15, la densidad de escenas, ya está en `main`; **este diseño reserva el v16** y no lo implementa). Continúa [ESCENAS-FIDELIDAD](ESCENAS-FIDELIDAD.md), [CAMBIO-10](CAMBIO-10.md), [CAMBIO-12](CAMBIO-12.md), [CAMBIO-13](CAMBIO-13.md) y [SEGURIDAD-ENTRADAS](SEGURIDAD-ENTRADAS.md). Contexto y requisitos del dueño en la [guía de retoma de fidelidad visual](FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md); la densidad de escenas (1 imagen cada N segundos) es el [contrato v15](CAMBIO-15.md), ya en `main`. La prueba vive en `bench/entidades/` y se reproduce con el comando de la sección 2.
+El [contrato v15](CAMBIO-15.md) incluye densidad de escenas y las [familias de dibujo descritas abajo](#familias-de-dibujo-disponibles-en-v15). La persistencia de entidades que se estudia en este documento queda reservada para v16. Contexto y requisitos del dueño en la [guía de retoma de fidelidad visual](FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md). La prueba vive en `bench/entidades/` y se reproduce con el comando de la sección 2.
 
 ## 0. Decisión de producto que origina el diseño
 
@@ -16,6 +16,12 @@ Tres referencias del dueño (hojas de fotogramas en `/Users/luis/Documents/Ferim
 | 1 | Explicador **tipográfico** con pictogramas por rol | Titular grande con palabras que se iluminan una a una; fila de figuras-pictograma (CEO, CTO, COO, CFO), una por rol, cada una con su color y revelada en orden; etiquetas pequeñas; fondo oscuro casi vacío; carteles «01 · ROLES EN UNA STARTUP» |
 | 2 | **Pixel art 8-bit** con ciudad persistente | Fondo de ciudad nocturna que **no cambia** entre escenas; edificio con rótulo («EMPRESA S.A.»); personajes (pentester, atacante) que persisten; barra de estado «DEFENSAS 100 %» que pasa a **69 %** entre escenas; objetos que aparecen (cartel «IA» tachado, bloque «?»); ventana de navegador («TIENDA ONLINE») con tres productos; cambio de ambiente (morado a verde) |
 | 3 | **Ilustración plana con personaje arquetipo** de cuerpo entero | Cavernícola con brazos que **cambian de pose** (apoya la mano, señala), ciudad detrás, objeto que **entra** (cohete que sube), **llamada** con línea y etiqueta («EL MISMO CEREBRO») sobre un círculo, **barra de progreso** segmentada («300.000 AÑOS») que se llena |
+
+### Familias de dibujo disponibles en v15
+
+Cada preset de la app declara `character_art`. Simple y eficaz dibuja personas con mandíbula, peinado y ropa. HUD oscuro usa figuras mecánicas con visores. Ilustración plana nocturna usa cuerpos angulares, abrigos alargados y caras de pocos trazos. Cómic cálido amplía hombros y rasgos, con tinta y sombras de imprenta. Stickman usa cuerpos de línea. Pixel retro usa sprites de borde duro y fondos originales de pueblo, campo, interior y espacio.
+
+Estas familias usan el reparto, la pose y el encuadre de la spec. La identidad básica se obtiene del símbolo persistido. El compilador escoge el arte a partir del preset y en Pixel retro adapta el fondo al lugar del plano. El catálogo de objetos, el dibujo libre y el modelo de la dirección se comparten. El catálogo público de presets ya incluye Pixel retro. Los paquetes con entidades persistentes de las secciones siguientes siguen descritos como diseño.
 
 ## 1. Resumen ejecutivo
 

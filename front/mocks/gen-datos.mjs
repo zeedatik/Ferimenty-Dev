@@ -25,6 +25,7 @@ guardar("presets-estilo.json", {
     { id: "flat-night", nombre: "Plano nocturno", aspectos: ["9:16"], plantillas: ["title-infographic", "solo-reaction"] },
     { id: "trazo-stickman", nombre: "Stickman · historias con personas", aspectos: ["9:16", "16:9"], plantillas: ["solo-reaction", "duo-dialogue", "prop-focus"] },
     { id: "comic-warm", nombre: "Cómic cálido", aspectos: ["9:16", "16:9"], plantillas: ["solo-reaction", "duo-dialogue"] },
+    { id: "pixel-retro", nombre: "Pixel retro", aspectos: ["9:16", "16:9", "1:1", "4:5"], plantillas: ["solo-reaction", "duo-dialogue", "prop-focus"] },
   ],
 });
 guardar("tonos-guion.json", {

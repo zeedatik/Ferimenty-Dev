@@ -10,7 +10,7 @@ mod style;
 pub use catalog::{
     AssetCatalog, CastDef, GroundedPropDef, LayoutDef, MarkDef, PropDef, TemplateDef, TitleBox,
 };
-pub use style::{BgDef, SafeRules, StyleTokens, TitleRules, contrast, luminance};
+pub use style::{BgDef, CharacterArt, SafeRules, StyleTokens, TitleRules, contrast, luminance};
 
 use include_dir::{Dir, include_dir};
 

@@ -1,7 +1,8 @@
 {
   "id": "flat-night",
+  "character_art": "graphic",
   "name": "Ilustracion plana nocturna",
-  "description": "Estilo B (opcional): fondos de noche con chips de contexto; mismas plantillas.",
+  "description": "Figuras alargadas de silueta geométrica y caras de pocos trazos.",
   "version": 1,
   "fonts": {
     "display": "\"Oswald\", \"League Gothic\", \"Impact\", \"Avenir Next Condensed\", \"Arial Narrow\", sans-serif"

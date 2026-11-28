@@ -1,0 +1,122 @@
+{
+  "id": "pixel-retro",
+  "character_art": "pixel",
+  "name": "Pixel retro",
+  "description": "Sprites y escenarios originales de píxeles con paleta limitada.",
+  "version": 1,
+  "fonts": {
+    "display": "\"Menlo\", \"Monaco\", monospace"
+  },
+  "colors": {
+    "ink": "#1e2026",
+    "blanco": "#f8f6ef",
+    "blanco-d": "#d6d2c2",
+    "teal": "#2a5c5e",
+    "granate": "#5e1f2d",
+    "carbon": "#2c2f38",
+    "marino": "#1f2a4d",
+    "turquesa": "#5bc6c2",
+    "turquesa-d": "#3fa39f",
+    "beige": "#d9c3a0",
+    "beige-d": "#bba27a",
+    "naranja": "#f2a878",
+    "naranja-d": "#d68a58",
+    "verde": "#6faf3e",
+    "verde-d": "#4f8a2a",
+    "rojo": "#d62f3c",
+    "amarillo": "#ffd23f",
+    "azul": "#4a86d8",
+    "celeste": "#9fd6f2",
+    "rosa": "#f07c9a",
+    "gris": "#a9aebb",
+    "noche": "#0b1026",
+    "vino": "#3a0f14",
+    "petroleo": "#0f2a33",
+    "bruma": "#293b60",
+    "bosque": "#284238",
+    "lavanda": "#443458"
+  },
+  "bgs": {
+    "noche": {
+      "text": "blanco",
+      "accent": "amarillo",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    },
+    "vino": {
+      "text": "blanco",
+      "accent": "amarillo",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    },
+    "petroleo": {
+      "text": "blanco",
+      "accent": "amarillo",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    },
+    "bruma": {
+      "text": "blanco",
+      "accent": "amarillo",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    },
+    "bosque": {
+      "text": "blanco",
+      "accent": "amarillo",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    },
+    "lavanda": {
+      "text": "blanco",
+      "accent": "amarillo",
+      "chip_bg": "amarillo",
+      "chip_fg": "ink"
+    }
+  },
+  "phase_bg": {
+    "gancho": "noche",
+    "concepto": "petroleo",
+    "mecanismo": "noche",
+    "ejemplo": "petroleo",
+    "peligro": "vino",
+    "cierre": "noche"
+  },
+  "scene_bg": {
+    "calle": "bruma",
+    "ciudad": "bruma",
+    "montana": "bosque",
+    "habitacion": "lavanda",
+    "biblioteca": "lavanda",
+    "cocina": "bosque",
+    "taller": "petroleo",
+    "pasillo": "bruma",
+    "espacio": "noche",
+    "interior-cuerpo": "vino",
+    "night": "noche",
+    "unlit": "noche",
+    "dawn": "lavanda",
+    "day": "bruma",
+    "neutral": "petroleo",
+    "calm": "bosque",
+    "tension": "vino",
+    "humor": "bruma",
+    "revelation": "lavanda"
+  },
+  "title": {
+    "size_max": 0.05,
+    "size_min_v": 0.04,
+    "size_min_h": 0.07,
+    "max_lines": 3,
+    "width_v": 0.86,
+    "width_h": 0.7,
+    "char_w": 0.62,
+    "line_h": 0.98
+  },
+  "safe": {
+    "x": 0.04,
+    "top": 0.04,
+    "bottom_v": 0.74,
+    "bottom_h": 0.92
+  }
+}

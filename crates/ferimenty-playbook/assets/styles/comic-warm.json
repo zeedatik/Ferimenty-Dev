@@ -1,7 +1,8 @@
 {
   "id": "comic-warm",
+  "character_art": "comic",
   "name": "Comic calido",
-  "description": "Estilo C (opcional): tonos sepia y ocre; mismas plantillas, sin ilustracion compleja.",
+  "description": "Personajes de cómic editorial, contorno oscuro y sombras en tonos tierra.",
   "version": 1,
   "fonts": {
     "display": "\"Impact\", \"Oswald\", \"Avenir Next Condensed\", \"Arial Narrow\", sans-serif"

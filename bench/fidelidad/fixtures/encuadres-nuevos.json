@@ -146,6 +146,24 @@
       "reparto": [],
       "concepto": "El ruido junto a la puerta",
       "texto": "De noche, Clara seguía en el taller. Se quedó mirando la puerta cuando alguien golpeó del otro lado."
+    },
+    {
+      "id": "E17-pueblo",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "La mochila perdida junto a la acera",
+      "texto": "En la calle del pueblo, Inés se detuvo junto a una mochila azul. Miró alrededor para encontrar a su dueña."
+    },
+    {
+      "id": "E18-campo",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "calm",
+      "reparto": [],
+      "concepto": "El saludo desde el sendero",
+      "texto": "En el campo, Mateo levantó la mano desde el sendero al ver que su hermana volvía por la colina."
     }
   ]
 }
