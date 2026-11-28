@@ -310,6 +310,11 @@ fn build() -> Catalog {
                 "description":"Esfuerzo del guion con el LLM interno: low (rápido), medium (razona antes de escribir) o high (más razonamiento y revisiones). Solo cambia el guion; las escenas se generan igual."}),
             ),
             (
+                "story_depth",
+                json!({"type":"string","enum":["low","medium","high"],
+                "description":"Profundidad de la historia: low (breve), medium (equilibrada), high (a fondo). Ajusta el desarrollo y las palabras objetivo dentro de la duración elegida."}),
+            ),
+            (
                 "script_mode",
                 json!({"type":"string","enum":["fast","thinking"],
                 "description":"Alias heredado de effort: fast = low, thinking = medium. Se ignora si se envía effort."}),

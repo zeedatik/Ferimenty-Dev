@@ -15,6 +15,7 @@ import { controlesExportacion } from "./exportaciones.js";
 
 const id = parametro("id");
 const ETIQUETA_ESFUERZO = { low: "rápido", medium: "equilibrado", high: "a fondo" };
+const ETIQUETA_PROFUNDIDAD = { low: "Breve", medium: "Equilibrada", high: "A fondo" };
 /** Esfuerzo efectivo: el explícito o, en proyectos anteriores a v8, el derivado de modo_guion. */
 const esfuerzoDe = (a) => a.esfuerzo || (a.modo_guion === "thinking" ? "medium" : "low");
 const ETAPAS = ["script", "segment", "voice", "scenes", "assemble"];
@@ -75,6 +76,7 @@ function pintarCabecera() {
     etiquetaDensidad(a, proyecto.duracion_objetivo_seg),
     "voz " + nombreVoz(a.voz),
     "guion " + ETIQUETA_ESFUERZO[esfuerzoDe(a)],
+    ...(a.profundidad_historia ? ["historia " + ETIQUETA_PROFUNDIDAD[a.profundidad_historia].toLowerCase()] : []),
     "umbral " + String(a.umbral_aprobacion_guion).replace(".", ","),
   ];
   const info = infoEstado(proyecto.estado);
@@ -118,6 +120,13 @@ function editarDetalles() {
     h("div", { id: "ed-errores" }),
     campo("e-nombre", "Nombre", proyecto.nombre, { type: "text", maxlength: 120, required: true }),
     h("div", { class: "field" }, h("label", { for: "e-prompt" }, "Tu idea"), h("textarea", { id: "e-prompt", rows: 3, maxlength: 2000 }, proyecto.prompt_inicial)),
+    h("div", { class: "field" },
+      h("label", { for: "e-profundidad" }, "Profundidad de la historia"),
+      h("select", { id: "e-profundidad", "aria-describedby": "e-profundidad-ayuda" },
+        a.profundidad_historia ? null : h("option", { value: "", hidden: true, selected: true }, "Ajuste anterior"),
+        ...Object.entries(ETIQUETA_PROFUNDIDAD).map(([value, label]) =>
+          h("option", { value, selected: a.profundidad_historia === value }, label))),
+      h("p", { id: "e-profundidad-ayuda", class: "field__help" }, "Se aplica la próxima vez que generes el guion.")),
     campo("e-umbral", "Umbral de aprobación del crítico (5 a 10)", a.umbral_aprobacion_guion, { type: "number", min: 5, max: 10, step: 0.1 }),
     campo("e-partes", "Partes del video (1 a 10)", a.partes_video, { type: "number", min: 1, max: 10 }),
     h("label", { class: "choice" }, h("input", { type: "checkbox", id: "e-subs", checked: a.incluir_subtitulos }), h("span", null, "Quemar subtítulos en el video")),
@@ -137,7 +146,8 @@ function editarDetalles() {
     try {
       await api.actualizarProyecto(id, {
         nombre, prompt_inicial: $("#e-prompt", dlg).value.trim(),
-        ajustes: { ...a, umbral_aprobacion_guion: umbral, partes_video: partes, incluir_subtitulos: $("#e-subs", dlg).checked },
+        ajustes: { ...a, profundidad_historia: $("#e-profundidad", dlg).value || null,
+          umbral_aprobacion_guion: umbral, partes_video: partes, incluir_subtitulos: $("#e-subs", dlg).checked },
       }, proyecto.version);
       dlg.close();
       anunciar("Detalles guardados");

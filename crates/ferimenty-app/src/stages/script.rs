@@ -12,7 +12,9 @@ use crate::script_prompts::{
 };
 use ferimenty_domain::logic::effort::{EffortPolicy, ThinkingPlan};
 use ferimenty_domain::logic::rubric::script_approved_strict;
-use ferimenty_domain::logic::script_checks::{ScriptFindings, check_script};
+use ferimenty_domain::logic::script_checks::{
+    ScriptFindings, check_script_with_band, story_words_band,
+};
 use ferimenty_domain::{
     CancelToken, CriticFeedback, EventKind, FerimentyError, PipelineState, Project, ScriptVersion,
     Stage,
@@ -116,6 +118,7 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         "best_version": best,
         "score": last.and_then(|v| v.feedback.as_ref()).map(|f| f.score),
         "effort": policy.effort,
+        "story_depth": p.ajustes.profundidad_historia,
         "memory": best.and_then(|b| p.guion.versiones.iter().find(|v| v.version == b))
             .is_some_and(|v| v.continuity.is_some()),
     })))
@@ -182,7 +185,7 @@ async fn iterate(
     let umbral = p.ajustes.umbral_aprobacion_guion;
     let (sys_w, sys_c) = (writer_system(policy, p), critic_system(policy));
     let suggested = suggested_protagonist(&p.prompt_inicial);
-    let duration = p.duracion_objetivo_seg;
+    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let budget = ctx
         .inner
         .cfg
@@ -235,7 +238,7 @@ async fn iterate(
         }
         texto = next;
         push_version(p, ctx, version, texto.clone());
-        findings = check_script(&texto, duration, suggested.as_deref());
+        findings = check_script_with_band(&texto, band, suggested.as_deref());
         emit_findings(ctx, &findings).await;
         let over_budget = started.elapsed() >= budget;
         let can_rewrite = round < max_iter && !over_budget && !ctx.cancelled();

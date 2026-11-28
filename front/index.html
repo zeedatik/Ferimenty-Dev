@@ -134,6 +134,16 @@
       <label class="choice"><input type="checkbox" id="f-subs" checked><span>Quemar subtítulos en el video</span></label>
 
       <div class="field">
+        <label for="f-profundidad">Profundidad de la historia</label>
+        <select id="f-profundidad" name="profundidad_historia" aria-describedby="f-profundidad-ayuda">
+          <option value="low">Breve · acción principal y resultado</option>
+          <option value="medium" selected>Equilibrada · motivo, obstáculo y consecuencia</option>
+          <option value="high">A fondo · decisiones, contexto y consecuencias</option>
+        </select>
+        <p id="f-profundidad-ayuda" class="field__help">La duración del video marca cuánto texto cabe. La profundidad decide cuánto desarrollar la historia.</p>
+      </div>
+
+      <div class="field">
         <label for="f-esfuerzo">Esfuerzo del guion</label>
         <select id="f-esfuerzo" name="esfuerzo" aria-describedby="f-esfuerzo-ayuda">
           <option value="low">Rápido: guion en pocos minutos</option>

@@ -4,7 +4,7 @@
 use crate::compose::Built;
 use ferimenty_domain::{
     EventKind, FerimentyError, PipelineState, ProjectId, RenderEngine, SceneAuthoring,
-    SceneDensity, ScriptEffort, ScriptMode, VoiceRef,
+    SceneDensity, ScriptEffort, ScriptMode, StoryDepth, VoiceRef,
 };
 use ferimenty_ports::{ArtifactStore, CreateProject, EventQuery, PipelineService, ProjectService};
 use std::path::PathBuf;
@@ -18,6 +18,7 @@ pub struct RunOptions {
     pub script_mode: Option<ScriptMode>,
     /// Esfuerzo del guion; `None` = el predeterminado de los proyectos nuevos (bajo).
     pub effort: Option<ScriptEffort>,
+    pub story_depth: Option<StoryDepth>,
     /// `None` = el predeterminado de los proyectos nuevos.
     pub scene_authoring: Option<SceneAuthoring>,
     /// `None` = el predeterminado de los proyectos nuevos (`static_png`).
@@ -61,6 +62,7 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
         req.ajustes.esfuerzo = Some(ScriptEffort::from_mode(mode));
     }
     req.ajustes.sync_legacy_mode();
+    req.ajustes.profundidad_historia = opts.story_depth;
     if let Some(mode) = opts.scene_authoring {
         req.ajustes.scene_authoring = mode;
     }

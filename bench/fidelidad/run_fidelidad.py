@@ -92,8 +92,13 @@ def main():
     ap.add_argument("--aspect", choices=("9:16", "16:9", "1:1", "4:5"), default="9:16")
     ap.add_argument("--authoring", choices=("single", "two_stage"), default="two_stage")
     ap.add_argument("--narraciones", default=NARR)
+    ap.add_argument("--thinking-tokens", type=int, default=0,
+                    help="Usa Qwen3 Thinking para las escenas con este presupuesto separado de deliberación")
     ap.add_argument("--prompt-imagen", help="Edita el prompt por HTTP en un único caso")
     a = ap.parse_args()
+    if a.thinking_tokens < 0:
+        ap.error("--thinking-tokens debe ser cero o positivo")
+    r4.SCENE_THINKING_TOKENS = a.thinking_tokens
     if a.ids is None:
         a.ids = ",".join(f"H{i:02d}" for i in range(1, 13)) if SET == "heldout" else "N01,N04,N07"
     if a.prompt_imagen and "," in a.ids:

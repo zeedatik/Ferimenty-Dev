@@ -636,7 +636,10 @@ where
 
     async fn create_project(&self, args: &Value) -> Result<Value, FerimentyError> {
         let title: String = arg(args, "title")?;
-        let mut settings = ProjectSettings::default();
+        let mut settings = ProjectSettings {
+            profundidad_historia: arg::<Option<StoryDepth>>(args, "story_depth")?,
+            ..ProjectSettings::default()
+        };
         settings.estilo.aspecto = arg(args, "aspect")?;
         settings.estilo.resolucion =
             arg::<Option<McpResolution>>(args, "resolution")?.map(Into::into);

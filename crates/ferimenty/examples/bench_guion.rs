@@ -13,8 +13,10 @@ use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig};
 use ferimenty_app::{App, AppConfig, AppDeps, SemaphoreGate, SequentialIdGen};
 use ferimenty_domain::logic::hash::script_text_hash;
 use ferimenty_domain::logic::memory_checks::{completeness, name_consistency};
-use ferimenty_domain::logic::script_checks::check_script;
-use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError, Project, ScriptEffort, Stage};
+use ferimenty_domain::logic::script_checks::{check_script_with_band, story_words_band};
+use ferimenty_domain::{
+    BackendInfo, CancelToken, FerimentyError, Project, ScriptEffort, Stage, StoryDepth,
+};
 use ferimenty_ports::{
     ChatRequest, ChatResponse, CreateProject, LlmBackend, LlmRole, PipelineService, ProjectService,
     Thinking,
@@ -93,14 +95,14 @@ fn effort_of(name: &str) -> ScriptEffort {
 }
 
 fn project_metrics(p: &Project, calls: &[CallRec], secs: f64, status: &str) -> Value {
-    let duration = p.duracion_objetivo_seg;
+    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let suggested = None;
     let versions: Vec<Value> = p
         .guion
         .versiones
         .iter()
         .map(|v| {
-            let f = check_script(&v.texto, duration, suggested);
+            let f = check_script_with_band(&v.texto, band, suggested);
             json!({
                 "version": v.version,
                 "words": f.measured.words,
@@ -132,7 +134,7 @@ fn project_metrics(p: &Project, calls: &[CallRec], secs: f64, status: &str) -> V
         })
         .or_else(|| p.guion.versiones.last());
     let final_json = final_version.map(|v| {
-        let f = check_script(&v.texto, duration, suggested);
+        let f = check_script_with_band(&v.texto, band, suggested);
         let band = f.measured.band.unwrap();
         let hook_ok = !f.has_code("gancho_prohibido")
             && !f.has_code("gancho_largo")
@@ -219,6 +221,10 @@ async fn main() {
     let only: Option<Vec<String>> = arg("--ids").map(|s| s.split(',').map(String::from).collect());
     let out = arg("--out").expect("--out");
     let label = arg("--label").unwrap_or_default();
+    let story_depth = arg("--story-depth").map(|value| {
+        serde_json::from_value::<StoryDepth>(json!(value))
+            .expect("--story-depth: low, medium o high")
+    });
     let max_minutes: u64 = arg("--max-minutes")
         .and_then(|s| s.parse().ok())
         .unwrap_or(30);
@@ -261,6 +267,7 @@ async fn main() {
                 ajustes: Default::default(),
             };
             request.ajustes.esfuerzo = Some(effort);
+            request.ajustes.profundidad_historia = story_depth;
             if let Some(tone) = idea["tone"].as_str() {
                 request.ajustes.tonos_guion = vec![tone.to_string()];
             }
@@ -287,6 +294,7 @@ async fn main() {
             let mut row = project_metrics(&project, &recs, secs, &format!("{:?}", job.status));
             row["id"] = json!(id);
             row["effort"] = json!(effort);
+            row["story_depth"] = json!(story_depth);
             row["label"] = json!(label);
             row["idea"] = idea["idea"].clone();
             row["tone"] = idea["tone"].clone();

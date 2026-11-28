@@ -103,6 +103,35 @@ async fn low_effort_writes_critiques_and_extracts_in_one_heavy_turn() {
 }
 
 #[tokio::test]
+async fn high_story_depth_expands_a_short_script_even_with_fast_effort() {
+    let short = good_story()
+        .split_whitespace()
+        .take(68)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let llm = FakeLlm::scripted(vec![Reply::Text(format!("{short}.")), Reply::Valid]);
+    let h = harness(Opts {
+        llm,
+        ..Opts::default()
+    });
+    let mut request = create_req(8);
+    request.ajustes.profundidad_historia = Some(ferimenty_domain::StoryDepth::High);
+    let p = h.app.create(request).await.unwrap();
+    run_stage_ok(&h.app, &p.id, Stage::Script).await;
+    let calls = h.llm_unloads.0.inner.calls();
+    assert_eq!(calls[0].thinking, Thinking::Off);
+    assert!(calls[0].user.contains("palabras: 79-94 (objetivo 88)"));
+    assert!(calls[0].user.contains("una decisión con un costo"));
+    assert_eq!(calls[1].role, LlmRole::ScriptWriter);
+    assert!(calls[1].user.contains("Añade unas"));
+    assert_eq!(calls[2].role, LlmRole::Critic);
+    let p = h.app.get(&p.id).await.unwrap();
+    assert_eq!(p.duracion_objetivo_seg, 30.0);
+    assert_eq!(p.guion.versiones.len(), 2);
+    assert!(p.guion.versiones[1].feedback.as_ref().unwrap().aprobado);
+}
+
+#[tokio::test]
 async fn high_effort_caps_reasoning_per_role_and_asks_for_deep_memory() {
     let h = harness(Opts::default());
     let id = project_with(&h, ScriptEffort::High).await;

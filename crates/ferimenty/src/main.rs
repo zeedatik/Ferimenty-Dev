@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ferimenty::run::{RunOptions, run};
 use ferimenty::{build, load_profile};
 use ferimenty_adapter_mcp::{McpServer, serve_stdio};
-use ferimenty_domain::{RenderEngine, SceneAuthoring, ScriptEffort, ScriptMode};
+use ferimenty_domain::{RenderEngine, SceneAuthoring, ScriptEffort, ScriptMode, StoryDepth};
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
@@ -45,6 +45,16 @@ enum EffortArg {
 impl From<EffortArg> for ScriptEffort {
     fn from(effort: EffortArg) -> Self {
         match effort {
+            EffortArg::Low => Self::Low,
+            EffortArg::Medium => Self::Medium,
+            EffortArg::High => Self::High,
+        }
+    }
+}
+
+impl From<EffortArg> for StoryDepth {
+    fn from(depth: EffortArg) -> Self {
+        match depth {
             EffortArg::Low => Self::Low,
             EffortArg::Medium => Self::Medium,
             EffortArg::High => Self::High,
@@ -141,6 +151,9 @@ enum Command {
         /// `high` (más razonamiento y revisiones). Solo cambia el guion; las imágenes se generan igual.
         #[arg(long, value_enum)]
         effort: Option<EffortArg>,
+        /// Profundidad de la historia dentro de la duración elegida.
+        #[arg(long, value_enum)]
+        story_depth: Option<EffortArg>,
         /// Alias heredado de `--effort`: `fast` = low, `thinking` = medium. Se ignora si hay `--effort`.
         #[arg(long, value_enum)]
         script_mode: Option<ScriptModeArg>,
@@ -217,6 +230,7 @@ async fn main() -> std::process::ExitCode {
             rhythm,
             auto_scenes,
             effort,
+            story_depth,
             script_mode,
             scene_authoring,
             render_engine,
@@ -240,6 +254,7 @@ async fn main() -> std::process::ExitCode {
                 nodes,
                 rhythm,
                 auto_scenes,
+                story_depth: story_depth.map(StoryDepth::from),
                 script_mode: script_mode.map(Into::into),
                 effort: effort.map(Into::into),
                 scene_authoring: scene_authoring.map(Into::into),

@@ -37,6 +37,7 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
             force_approve: true,
             script_mode: None,
             effort: None,
+            story_depth: Some(ferimenty_domain::StoryDepth::High),
             scene_authoring: None,
             render_engine: None,
             nodes: None,
@@ -47,6 +48,15 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
     .await
     .unwrap();
     assert_eq!(r.state, ferimenty_domain::PipelineState::Ensamblado);
+    assert_eq!(
+        b.app
+            .get(&r.project)
+            .await
+            .unwrap()
+            .ajustes
+            .profundidad_historia,
+        Some(ferimenty_domain::StoryDepth::High)
+    );
     assert!(r.mp4.unwrap().is_file());
 }
 
@@ -64,6 +74,7 @@ async fn run_subcommand_density_modes_give_exact_beat_counts() {
                 force_approve: true,
                 script_mode: None,
                 effort: None,
+                story_depth: None,
                 scene_authoring: None,
                 render_engine: None,
                 nodes,

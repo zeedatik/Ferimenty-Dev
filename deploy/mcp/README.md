@@ -19,6 +19,8 @@ Reinicia el cliente y selecciona `make_story_video` o `small_model_mode`. `ferim
 
 El perfil `fake` completa el flujo con adaptadores deterministas y genera archivos de prueba. Para trabajar con voz y video reales, usa un perfil con TTS, Chromium y ffmpeg configurados. `dev-mac` usa Qwen3-TTS cuando el modelo de voz está descargado (si no, `say`) y deja Ollama disponible para las herramientas de generación de Ferimenty. El flujo que envía sus propios guiones, beats y escenas usa `write_script`, `define_beats` y `submit_scene_spec`.
 
+`create_project` acepta `story_depth` (`low`, `medium`, `high`) para controlar el desarrollo y el objetivo de palabras del guion generado dentro de la duración solicitada. Puede combinarse con cualquier `effort`. [Profundidad de la historia](../../docs/contratos/GUION-ESFUERZO.md#profundidad-de-la-historia).
+
 ## Herramientas (32)
 
 Contrato vigente: v14 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 32 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_32_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)) y 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)). Todas llevan anotaciones MCP; las 11 de solo lectura son `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.

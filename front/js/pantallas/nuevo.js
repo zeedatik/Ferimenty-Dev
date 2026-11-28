@@ -167,6 +167,7 @@ function cuerpo() {
       umbral_aprobacion_guion: num("#f-umbral"),
       max_iteraciones_guion: num("#f-iter"),
       esfuerzo: $("#f-esfuerzo").value,
+      profundidad_historia: $("#f-profundidad").value,
       modo_guion: $("#f-esfuerzo").value === "low" ? "fast" : "thinking",
       scene_authoring: $("#f-autoria-escenas").value,
       render_engine: $("#f-motor").value,

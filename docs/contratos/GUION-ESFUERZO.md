@@ -6,6 +6,20 @@ Alcance. El esfuerzo cambia SOLO el guion: modelos, detalle del prompt, rondas d
 
 Documentos de partida: [memoria de guion](MEMORIA-HISTORIA.md), [modo de guion v4](CAMBIO-4.md), [análisis de StoryForge](../01-analisis-storyforge.md) (flujo escritor-crítico, tonos, restricciones, umbral), [medidas de velocidad](../16-evaluacion-twil-local.md), [latencia y residencia de Ollama](../17-ollama-latencia.md). Los borradores completos de los prompts están en [prompts-guion/](prompts-guion/README.md).
 
+## Profundidad de la historia
+
+El ajuste `ajustes.profundidad_historia` es opcional y se guarda por proyecto. La interfaz de creación propone **Equilibrada**. También se puede cambiar desde Editar detalles para la próxima generación del guion. Los proyectos sin el campo conservan la pauta anterior. Para CLI usar `ferimenty run --story-depth low|medium|high`. Para MCP, `create_project.story_depth` acepta los mismos valores.
+
+| Nivel | Qué pide al escritor | Banda y objetivo para 60 s |
+| --- | --- | --- |
+| Breve (`low`) | Acción principal, objetivo y resultado | 133–159, objetivo 146 palabras |
+| Equilibrada (`medium`) | Motivación, obstáculo y consecuencia principal | 146–175, objetivo 162 palabras |
+| A fondo (`high`) | Decisiones con costo, consecuencias y detalles que preparan el desenlace | 159–188, objetivo 177 palabras |
+
+Las cifras se calculan a partir de la duración pedida. La revisión mide el texto narrado y exige el mínimo del nivel. Si queda corto, la siguiente ronda pide una cantidad concreta de palabras adicionales y propone desarrollar una acción, su motivo o su consecuencia. El crítico recibe el mismo nivel. La reescritura respeta los límites de tiempo y rondas del esfuerzo elegido. Se conserva el borrador si se agotan las rondas, con el hallazgo de longitud y la posibilidad habitual de revisión manual.
+
+El esfuerzo selecciona los modelos y el presupuesto de revisión. La profundidad guía lo que cuenta el guion. El perfil local normal usa Instruct para ilustrar. El arnés de fidelidad acepta `--thinking-tokens 192` para ensayar un modelo de razonamiento con una deliberación acotada y el presupuesto habitual de salida para el JSON. [Registro de pruebas](../continuidad.md#profundidad-de-la-historia-y-thinking-visual-2026-11-28).
+
 ## 0. Hallazgos del código y de las medidas que condicionan el diseño
 
 1. El crítico actual no mide longitud: en la muestra del 19 de noviembre de 2026 (30 s pedidos) el modelo escribió 330 palabras y el crítico dio 10,0 ([MEMORIA-HISTORIA](MEMORIA-HISTORIA.md), final). En la ronda 1 los guiones se cortaron en el tope de 500 tokens del harness y ningún modelo respetó la longitud pedida ([16 §3.1, nota a](../16-evaluacion-twil-local.md)). Un crítico 4B puntúa alto (8, 8, 9,0 y 10,0 en las muestras citadas): no basta como único filtro.

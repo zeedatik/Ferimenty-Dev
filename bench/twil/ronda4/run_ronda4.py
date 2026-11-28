@@ -17,6 +17,38 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 OLLAMA = ("127.0.0.1", 11434)
 PROXY_PORT = 11435
 CALLS = []  # registro del proxy
+SCENE_THINKING_TOKENS = 0
+
+
+def ollama_json(path, payload):
+    conn = http.client.HTTPConnection(*OLLAMA, timeout=900)
+    try:
+        conn.request("POST", path, json.dumps(payload).encode(), {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        return response.status, json.loads(response.read())
+    finally:
+        conn.close()
+
+
+def reasoned_scene(request, budget):
+    """Acota la deliberación y conserva el presupuesto original para el JSON de la escena."""
+    first = {**request, "stream": False, "think": True,
+             "options": {**request["options"], "num_predict": budget}}
+    first.pop("format", None)
+    status, thought = ollama_json("/api/chat", first)
+    if status != 200:
+        return status, thought, 0
+    partial = (thought.get("message") or {}).get("thinking", "")
+    messages = "".join(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n"
+                       for m in request["messages"])
+    raw = (f"{messages}<|im_start|>assistant\n<think>\n{partial}\n"
+           "He agotado el tiempo de razonamiento. Ahora entrego el JSON final.\n</think>\n\n")
+    visible = {k: v for k, v in request.items() if k not in ("messages", "think")}
+    visible.update(prompt=raw, raw=True, stream=False)
+    status, answer = ollama_json("/api/generate", visible)
+    if status == 200:
+        answer["message"] = {"role": "assistant", "content": answer.pop("response", "")}
+    return status, answer, len(partial)
 
 # ---------------------------------------------------------------- historia de ejemplo
 MEMORY_SETTING = {"place": "Hospital del pueblo", "era": "Actual", "backdrop": "Pasillo azul con un ventanal y una alarma en la pared"}
@@ -65,6 +97,7 @@ class Proxy(BaseHTTPRequestHandler):
         rec = {"path": self.path, "t0": time.time()}
         if self.path == "/api/chat" and body:
             j = json.loads(body)
+            rec.update(model=j.get("model"), think=bool(SCENE_THINKING_TOKENS or j.get("think")))
             sys_txt = (j["messages"][0]["content"] if j.get("messages") else "")[:60]
             usr = j["messages"][1]["content"] if len(j.get("messages", [])) > 1 else ""
             m = re.search(r"beat_id: (b\d+)", usr)
@@ -77,6 +110,20 @@ class Proxy(BaseHTTPRequestHandler):
                            "autor2" if "autor de escenas" in sys_txt else
                            "autor1" if sys_txt.startswith("Diriges") else
                            "corrector" if sys_txt.startswith("Corriges") else "otro")
+            if SCENE_THINKING_TOKENS:
+                status, answer, thought_chars = reasoned_scene(j, SCENE_THINKING_TOKENS)
+                rec.update({k: answer.get(k) for k in ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration", "load_duration", "total_duration", "done_reason")})
+                rec.update(content=(answer.get("message") or {}).get("content", "")[:6000],
+                           thought_chars=thought_chars, t1=time.time())
+                rec["total_duration"] = int((rec["t1"] - rec["t0"]) * 1e9)
+                CALLS.append(rec)
+                data = (json.dumps(answer) + "\n").encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
         conn = http.client.HTTPConnection(*OLLAMA, timeout=900)
         conn.request(self.command, self.path, body=body, headers={k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length")} | {"Content-Length": str(len(body))})
         r = conn.getresponse()
@@ -89,6 +136,7 @@ class Proxy(BaseHTTPRequestHandler):
             self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
             buf = b""
             text = []
+            thought_chars = 0
             while True:
                 chunk = r.read1(65536) if hasattr(r, "read1") else r.read(4096)
                 if not chunk: break
@@ -99,9 +147,11 @@ class Proxy(BaseHTTPRequestHandler):
                 try:
                     j = json.loads(line)
                     text.append((j.get("message") or {}).get("content", ""))
+                    thought_chars += len((j.get("message") or {}).get("thinking", ""))
                     if j.get("done"): last = j
                 except Exception: pass
             rec["content"] = "".join(text)[:6000]
+            rec["thought_chars"] = thought_chars
             if last:
                 rec.update({k: last.get(k) for k in ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration", "load_duration", "total_duration", "done_reason")})
         else:
@@ -159,6 +209,9 @@ def run_one(bin_, key, mode, work, out, image_prompt=None):
     data = os.path.join(work, f"{key}_{mode}", "data"); os.makedirs(data)
     profile = os.path.join(work, f"{key}_{mode}", "profile.toml")
     prof = open(os.path.join(REPO, "deploy/profiles/dev-mac.toml")).read().replace("http://127.0.0.1:11434", f"http://127.0.0.1:{PROXY_PORT}")
+    if SCENE_THINKING_TOKENS:
+        prof = prof.replace('scene_model = "qwen3:4b-instruct-2507-q4_K_M"',
+                            'scene_model = "qwen3:4b-thinking-2507-q4_K_M"')
     open(profile, "w").write(prof)
     front = os.path.join(REPO, "front")
     p, base = serve(bin_, profile, data, front)

@@ -56,6 +56,25 @@ pub fn words_band(duration_s: f32) -> WordsBand {
     }
 }
 
+pub fn story_words_band(duration_s: f32, depth: Option<crate::StoryDepth>) -> WordsBand {
+    let nominal = words_band(duration_s);
+    let Some(depth) = depth else { return nominal };
+    let (min, target, max) = match depth {
+        crate::StoryDepth::Low => (82, 90, 98),
+        crate::StoryDepth::Medium => (90, 100, 108),
+        crate::StoryDepth::High => (98, 109, 116),
+    };
+    let words = |percent: u32| ((nominal.target * percent + 50) / 100).max(1);
+    let min = words(min);
+    WordsBand {
+        min,
+        target: words(target),
+        max: words(max),
+        hard_min: min,
+        hard_max: nominal.hard_max,
+    }
+}
+
 /// Un nombre propio candidato a protagonista.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct NameCandidate {
@@ -593,10 +612,17 @@ const SPANISH_FUNCTION_WORDS: &[&str] = &[
 
 /// Valida un guion contra la duración objetivo. `suggested_name` es un nombre dado en la idea.
 pub fn check_script(text: &str, duration_s: f32, suggested_name: Option<&str>) -> ScriptFindings {
+    check_script_with_band(text, words_band(duration_s), suggested_name)
+}
+
+pub fn check_script_with_band(
+    text: &str,
+    band: WordsBand,
+    suggested_name: Option<&str>,
+) -> ScriptFindings {
     let mut out = ScriptFindings::default();
     let narration = strip_sound_annotations(text);
     let words = count_words(&narration) as u32;
-    let band = words_band(duration_s);
     out.measured.words = words;
     out.measured.band = Some(band);
 
@@ -605,8 +631,8 @@ pub fn check_script(text: &str, duration_s: f32, suggested_name: Option<&str>) -
         out.errors.push(Finding::new(
             "script_length_short",
             format!(
-                "el guion tiene {words} palabras y debe tener entre {} y {}: desarrolla los beats de la idea con más detalle sensorial",
-                band.min, band.max
+                "el guion tiene {words} palabras. Añade unas {} palabras hasta llegar a {} (banda {}–{}). Desarrolla con una acción, su motivo o su consecuencia. Conserva el desenlace y evita repetir la premisa",
+                band.target - words, band.target, band.min, band.max
             ),
         ));
     } else if words > band.hard_max {
@@ -816,6 +842,26 @@ mod tests {
         assert_eq!((b.hard_min, b.hard_max), (113, 211));
         let short = words_band(10.0);
         assert_eq!((short.hard_min, short.hard_max), (15, 39));
+    }
+
+    #[test]
+    fn narrative_depth_uses_ordered_targets_inside_the_duration_budget() {
+        use crate::StoryDepth::{High, Low, Medium};
+
+        for seconds in [10.0, 30.0, 60.0, 180.0] {
+            let nominal = words_band(seconds);
+            let [brief, balanced, deep] =
+                [Low, Medium, High].map(|depth| story_words_band(seconds, Some(depth)));
+            assert_eq!(story_words_band(seconds, None), nominal);
+            assert!(brief.target < balanced.target && balanced.target < deep.target);
+            for band in [brief, balanced, deep] {
+                assert_eq!(band.hard_min, band.min);
+                assert_eq!(band.hard_max, nominal.hard_max);
+                assert!(
+                    band.min <= band.target && band.target <= band.max && band.max <= band.hard_max
+                );
+            }
+        }
     }
 
     #[test]

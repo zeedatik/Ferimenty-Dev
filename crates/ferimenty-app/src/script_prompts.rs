@@ -7,8 +7,10 @@ use crate::llm::system_prompt;
 use ferimenty_domain::logic::catalog;
 use ferimenty_domain::logic::effort::{EffortPolicy, ThinkingPlan};
 use ferimenty_domain::logic::rubric::CriticCriteria;
-use ferimenty_domain::logic::script_checks::{NameCandidate, ScriptFindings, fold, words_band};
-use ferimenty_domain::{CriticFeedback, MemoryDepth, Project};
+use ferimenty_domain::logic::script_checks::{
+    NameCandidate, ScriptFindings, fold, story_words_band,
+};
+use ferimenty_domain::{CriticFeedback, MemoryDepth, Project, StoryDepth};
 use ferimenty_playbook::{AssetCatalog, StyleTokens};
 use serde_json::json;
 
@@ -37,7 +39,7 @@ pub(crate) fn suggested_protagonist(idea: &str) -> Option<String> {
 }
 
 pub(crate) fn writer_system(policy: &EffortPolicy, p: &Project) -> String {
-    let band = words_band(p.duracion_objetivo_seg);
+    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let paragraphs = (band.target as f32 / 45.0).round().max(3.0) as u32;
     system_prompt(policy.writer_prompt)
         .replace("{{idioma}}", language_name(&p.ajustes.idioma))
@@ -47,8 +49,23 @@ pub(crate) fn writer_system(policy: &EffortPolicy, p: &Project) -> String {
         .replace("{{parrafos_aprox}}", &paragraphs.to_string())
 }
 
+fn story_depth_guide(p: &Project) -> &'static str {
+    match p.ajustes.profundidad_historia {
+        Some(StoryDepth::Low) => {
+            "Breve. Cuenta el hecho central con un objetivo, una acción y su resultado. Usa detalles concretos solo cuando expliquen una decisión o ayuden a imaginar el momento."
+        }
+        Some(StoryDepth::Medium) => {
+            "Equilibrada. Establece qué quiere el protagonista y qué se lo impide. Encadena la decisión principal con su consecuencia e incluye uno o dos detalles que sitúen la escena."
+        }
+        Some(StoryDepth::High) => {
+            "A fondo. Desarrolla la motivación, el obstáculo, una decisión con un costo y una consecuencia que cambie la situación. Incluye detalles concretos que expliquen un cambio o preparen el desenlace. Da espacio a los momentos decisivos y evita subtramas de relleno."
+        }
+        None => "",
+    }
+}
+
 pub(crate) fn writer_user(p: &Project) -> String {
-    let band = words_band(p.duracion_objetivo_seg);
+    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let mut s = format!(
         "IDEA: {}\nduracion_objetivo: {} s\npalabras: {}-{} (objetivo {})\n",
         p.prompt_inicial.trim(),
@@ -57,6 +74,12 @@ pub(crate) fn writer_user(p: &Project) -> String {
         band.max,
         band.target
     );
+    if p.ajustes.profundidad_historia.is_some() {
+        s.push_str(&format!(
+            "profundidad_historia: {}\nDistribuye las palabras entre planteamiento, desarrollo y cierre. Dedica la mayor parte al desarrollo y cuenta lo que ocurre después de la decisión principal.\n",
+            story_depth_guide(p)
+        ));
+    }
     let tones = catalog::tones_description(&p.ajustes.tonos_guion);
     if !tones.is_empty() {
         s.push_str(&format!("tono: {tones}\n"));
@@ -107,17 +130,23 @@ pub(crate) fn critic_system(policy: &EffortPolicy) -> String {
 
 pub(crate) fn critic_user(p: &Project, text: &str, findings: &ScriptFindings) -> String {
     let m = &findings.measured;
-    let band = m
-        .band
-        .unwrap_or_else(|| words_band(p.duracion_objetivo_seg));
+    let band = m.band.unwrap_or_else(|| {
+        story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia)
+    });
     let protagonist = m.protagonist.as_ref().map_or_else(
         || "ninguno".to_string(),
         |c| format!("{} (apariciones={})", c.name, c.count),
     );
     format!(
-        "IDEA ORIGINAL: {}\nduracion_objetivo: {} s\nDATOS MEDIDOS: palabras={} (banda {}-{}), protagonista_detectado={protagonist}, primera_frase_palabras={}\nGUION A EVALUAR:\n{text}",
+        "IDEA ORIGINAL: {}\nduracion_objetivo: {} s\n{}DATOS MEDIDOS: palabras={} (banda {}-{}), protagonista_detectado={protagonist}, primera_frase_palabras={}\nGUION A EVALUAR:\n{text}",
         p.prompt_inicial.trim(),
         p.duracion_objetivo_seg.round() as u32,
+        p.ajustes
+            .profundidad_historia
+            .map_or_else(String::new, |_| format!(
+                "PROFUNDIDAD SOLICITADA: {} Aplica la rúbrica al nivel solicitado.\n",
+                story_depth_guide(p)
+            )),
         m.words,
         band.min,
         band.max,
@@ -279,7 +308,7 @@ mod tests {
         for effort in ScriptEffort::ALL {
             let policy = EffortPolicy::for_effort(effort);
             let system = writer_system(&policy, &project(60.0));
-            let band = words_band(60.0);
+            let band = story_words_band(60.0, None);
             assert_eq!(band.target, (60.0 * WORDS_PER_SECOND).round() as u32);
             assert!(
                 system.contains(&format!("entre {} y {} palabras", band.min, band.max)),

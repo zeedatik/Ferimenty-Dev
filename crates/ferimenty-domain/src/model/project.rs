@@ -77,6 +77,9 @@ pub struct ProjectSettings {
     /// Esfuerzo del guion (contrato v8). Falta en proyectos v4 a v7: se deriva de `modo_guion`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub esfuerzo: Option<ScriptEffort>,
+    /// Profundidad narrativa. Los proyectos anteriores conservan su pauta de longitud.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profundidad_historia: Option<StoryDepth>,
     /// Cómo se autoran las escenas con el LLM interno. Los proyectos guardados antes del contrato v7
     /// carecen del campo y conservan `single`.
     #[serde(default = "legacy_scene_authoring")]
@@ -112,6 +115,15 @@ pub enum SceneDensity {
     Automatico,
 }
 
+/// Desarrollo de la narración dentro de la duración seleccionada.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum StoryDepth {
+    Low,
+    Medium,
+    High,
+}
+
 const fn legacy_scene_authoring() -> SceneAuthoring {
     SceneAuthoring::Single
 }
@@ -130,6 +142,7 @@ impl Default for ProjectSettings {
             max_iteraciones_guion: 5,
             modo_guion: ScriptMode::Fast,
             esfuerzo: Some(ScriptEffort::DEFAULT_FOR_NEW),
+            profundidad_historia: None,
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             render_engine: RenderEngine::DEFAULT_FOR_NEW,
             tonos_guion: Vec::new(),
