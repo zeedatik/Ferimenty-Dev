@@ -43,11 +43,15 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         .and_then(|version| version.story_memory.as_ref())
         .map_or(&[][..], |memory| memory.cast.as_slice());
     let generation = Generation::fast(LlmRole::Segmenter, 6144, 0.3);
-    let mut r = ctx
-        .ask(&ctx.cancel, generation, &sys, &user, |c| {
-            parse_segmentation(c, &target, &script, approved_cast)
-        })
-        .await;
+    let preserve_voice = inner.d.llm.describe().adapter != "fake";
+    let parse = |content: &str| {
+        let mut proposal = parse_segmentation(content, &target, &script, approved_cast)?;
+        if preserve_voice {
+            restore_approved_narration(&script, &mut proposal.beats)?;
+        }
+        Ok(proposal)
+    };
+    let mut r = ctx.ask(&ctx.cancel, generation, &sys, &user, parse).await;
     // Cantidad equivocada: UN reintento con retroalimentación puntual (contrato v15).
     let mut llm_beats = None;
     if let Ok(first) = &r {
@@ -58,11 +62,7 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
                 "{user}\n\nTU RESPUESTA ANTERIOR NO CUMPLIÓ LA CANTIDAD: {}\nResponde de nuevo con el JSON completo.",
                 count_feedback(count, &target)
             );
-            let second = ctx
-                .ask(&ctx.cancel, generation, &sys, &retry, |c| {
-                    parse_segmentation(c, &target, &script, approved_cast)
-                })
-                .await;
+            let second = ctx.ask(&ctx.cancel, generation, &sys, &retry, parse).await;
             match second {
                 Ok(next) => {
                     let (a, b) = (first.beats.len(), next.beats.len());
@@ -149,4 +149,83 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         "adjusted": adjusted.is_some(),
         "rule_segmenter": used_rules,
     })))
+}
+
+/// La segmentación elige los cortes. El guion aprobado aporta las palabras y la puntuación.
+fn restore_approved_narration(
+    script: &str,
+    beats: &mut [ferimenty_domain::Beat],
+) -> Result<(), String> {
+    use ferimenty_domain::logic::{
+        llm_text::strip_sound_annotations, timeline::estimate_duration_seg,
+    };
+    let clean = strip_sound_annotations(script);
+    let source: Vec<_> = clean.split_whitespace().collect();
+    let word = |s: &str| {
+        s.trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase()
+    };
+    let terms: Vec<_> = source
+        .iter()
+        .enumerate()
+        .filter_map(|(index, text)| {
+            let key = word(text);
+            (!key.is_empty()).then_some((index, key))
+        })
+        .collect();
+    let error = |beat: &str| {
+        format!(
+            "La narración de {beat} no sigue el guion aprobado. Copia las palabras del guion en orden y cubre todo el texto sin añadir ni omitir hechos."
+        )
+    };
+    let mut offset = 0;
+    let mut ends = Vec::with_capacity(beats.len());
+    for beat in &*beats {
+        let matching: Vec<_> = beat
+            .texto_narracion
+            .split_whitespace()
+            .map(word)
+            .filter(|key| !key.is_empty())
+            .collect();
+        let end = offset + matching.len();
+        if matching.is_empty()
+            || terms
+                .get(offset..end)
+                .is_none_or(|section| section.iter().map(|(_, key)| key).ne(&matching))
+        {
+            return Err(error(beat.id.as_str()));
+        }
+        offset = end;
+        ends.push(terms.get(end).map_or(source.len(), |(index, _)| *index));
+    }
+    if offset != terms.len() {
+        return Err(error("los últimos nodos"));
+    }
+    let mut start = 0;
+    for (beat, end) in beats.iter_mut().zip(ends) {
+        let restored = &source[start..end];
+        if restored.len() != beat.texto_narracion.split_whitespace().count() {
+            beat.visual_split = None;
+        }
+        beat.texto_narracion = restored.join(" ");
+        beat.duracion_estimada_seg = estimate_duration_seg(&beat.texto_narracion);
+        start = end;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_approved_voice_restores_punctuation_and_rejects_invented_lines() {
+        let script = "¿Quién cerró la puerta? [sonido: viento] La guardiana siguió esperando.";
+        let mut beats = RuleSegmenter::segment(script, 2).beats;
+        beats[0].texto_narracion = "quién cerró la puerta".into();
+        assert!(restore_approved_narration(script, &mut beats).is_ok());
+        assert_eq!(beats[0].texto_narracion, "¿Quién cerró la puerta?");
+        beats[1].texto_narracion = "La guardiana nunca volvió.".into();
+        assert!(restore_approved_narration(script, &mut beats).is_err());
+    }
 }

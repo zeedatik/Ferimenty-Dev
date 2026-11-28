@@ -36,7 +36,7 @@ MONTAJE Y DETALLE LOCAL
 
 BLOQUE 6. FORMATO DE SALIDA (valores cortos)
 {"emphasis":"«frase de la voz» → por qué el elemento explica el hecho","visual_action":{"subject":"","verb":"","metaphor":null,"form":"accion","place":null,"moment":null,"must_show":[""],"shot":"medio"},"title":"","cast":[{"who":"","intent":"","size":"large"}],"props":[],"data_point":null}
-- `must_show`: 1 a 4 elementos (≤ 24 caracteres cada uno).
+- `must_show`: 1 a 4 elementos (≤ 24 caracteres cada uno, más el sufijo opcional @dibujo).
 - `title`: 3 a 5 palabras en MAYÚSCULAS (máx. 7) de la narración, del concepto o del reparto, con ortografía y tildes correctas; con cifra, en dígitos («3 DE CADA 10 IGNORAN LA ALARMA»).
 - `cast[].who`: nombre o símbolo del reparto; `intent`: dos o tres palabras con pose y expresión del catálogo; `size`: `large`, `medium` o `small` (enorme/gigante frente a pequeño: uno `large` y otro `small`, nunca `medium`).
 - `data_point`: la cifra copiada tal cual («3 de cada 10»), o null.

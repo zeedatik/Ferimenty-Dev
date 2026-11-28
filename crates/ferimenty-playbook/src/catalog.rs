@@ -270,6 +270,9 @@ impl AssetCatalog {
                 return Some(format!("p-{id}"));
             }
         }
+        if crate::icons::Library::embedded().contains(name) {
+            return Some(format!("p-{name}"));
+        }
         self.marks.contains_key(name).then(|| format!("m-{name}"))
     }
 }

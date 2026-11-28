@@ -57,6 +57,10 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Encuadres narrativos en el bundle v15 (2026-11-27)
+
+El bundle release arm64 quedó instalado en `target/macos/Ferimenty.app`. Pasaron `deploy/macos/smoke-app.sh` con el perfil `fake` y el diagnóstico `--check --profile dev-mac`. El SHA-256 del backend es `e25936cbbf846a0ab065e2f971a60e6ac1bc81bda7e01f438205c4f5027d076b`. La versión anterior quedó en `target/macos/Ferimenty-anterior-cedde09.app`. [Prueba de encuadres con el modelo local](../../docs/continuidad.md#encuadres-con-narraciones-nuevas-2026-11-27).
+
 ### Continuidad visual en el bundle v15 (2026-11-27)
 
 La instalación habitual `target/macos/Ferimenty.app` incluye las referencias visuales a sujetos recurrentes, la gráfica ascendente y la expresión de alivio. Pasaron el smoke arm64 y el diagnóstico `dev-mac`. El SHA-256 del backend instalado es `d5cec55363ee14f94db7b409f58b373dce6a38c103a1cd921abadd50e0918ad1`. La copia de `9517275` está en `target/macos/Ferimenty-anterior-9517275.app`. [Pruebas de continuidad](../../docs/continuidad.md#continuidad-visual-y-reacción-al-desenlace-2026-11-27).

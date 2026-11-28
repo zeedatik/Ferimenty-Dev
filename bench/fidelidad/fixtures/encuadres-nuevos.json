@@ -1,0 +1,97 @@
+{
+  "memoria": {
+    "setting": {"place": "Un pueblo costero", "era": "Actual", "backdrop": "Casas sencillas cerca de la costa"}
+  },
+  "narraciones": [
+    {
+      "id": "E01-radio",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "calm",
+      "reparto": [],
+      "concepto": "Se acaba el silencio",
+      "texto": "La radio dejó de zumbar. Alma soltó el aire al escuchar por fin la voz de su hermana."
+    },
+    {
+      "id": "E02-huella",
+      "tipo": "thought",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "Alguien estuvo allí",
+      "texto": "Una huella fresca apareció en el polvo del almacén cerrado. Nadie tenía que estar allí."
+    },
+    {
+      "id": "E03-cerca",
+      "tipo": "alert",
+      "fase": "ejemplo",
+      "emocion": "tension",
+      "reparto": [],
+      "concepto": "La barrera cede",
+      "texto": "El viento derribó la cerca. Sin esa barrera, las ovejas podían llegar al camino."
+    },
+    {
+      "id": "E04-cuchara",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "Un hallazgo debajo de la puerta",
+      "texto": "Debajo de la puerta, Mara encontró una cuchara con el mango doblado en forma de gancho."
+    },
+    {
+      "id": "E05-boleto",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "calm",
+      "reparto": [],
+      "concepto": "Por fin puede partir",
+      "texto": "El último autobús seguía allí. Con el boleto en la mano, Vera respiró aliviada."
+    },
+    {
+      "id": "E06-candado",
+      "tipo": "thought",
+      "fase": "ejemplo",
+      "emocion": "tension",
+      "reparto": [],
+      "concepto": "Alguien entró",
+      "texto": "El cobertizo debía estar cerrado, pero el candado colgaba abierto. Alguien había entrado mientras dormían."
+    },
+    {
+      "id": "E07-paraguas",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "El viento lo volteó",
+      "texto": "Una ráfaga volteó el paraguas del guardia. La tela quedó abierta hacia arriba, como un cuenco."
+    },
+    {
+      "id": "E08-cometa",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "Una cometa que ya no vuela",
+      "texto": "La cometa quedó plegada a la mitad. Una de las puntas tocaba la otra y la cola seguía enredada."
+    },
+    {
+      "id": "E09-escalera",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "tension",
+      "reparto": [],
+      "concepto": "Un rescate a punto de empezar",
+      "texto": "Un gato se quedó en el tejado. Ivo apoyó la escalera contra la casa y levantó la vista."
+    },
+    {
+      "id": "E10-lampara",
+      "tipo": "prop",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "Se fue la luz del escritorio",
+      "texto": "La lámpara quedó tumbada sobre el suelo. El golpe había soltado el enchufe y la habitación quedó a oscuras."
+    }
+  ]
+}

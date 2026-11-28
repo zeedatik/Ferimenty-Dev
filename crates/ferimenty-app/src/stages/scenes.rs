@@ -804,7 +804,7 @@ async fn author_single(
                     continue;
                 }
             }
-            complete_local_ellipsis(proposed, &brief);
+            complete_local_direction(proposed, &brief);
             refine_resolution(ctx, &brief, proposed).await;
         }
         w.direction = direction.or(w.direction.take());
@@ -1073,13 +1073,84 @@ async fn refine_resolution(ctx: &Ctx, brief: &SceneBrief, direction: &mut SceneD
     }
 }
 
-/// Completa un apoyo visible cuando la dirección abreviada solo nombró al personaje y el ambiente.
-fn complete_local_ellipsis(direction: &mut SceneDirection, brief: &SceneBrief) {
+/// Un estado físico decisivo requiere una silueta que lo muestre.
+fn request_visible_state(action: &mut VisualAction, brief: &SceneBrief) -> bool {
+    use ferimenty_playbook::brief::fold;
+    use ferimenty_playbook::fidelity::{
+        MUST_SHOW_CHARS, physical_state, resolve_element, split_pin,
+    };
+    let Some(primary) = action.must_show.first_mut() else {
+        return false;
+    };
+    let (label, pin) = split_pin(primary);
+    let subject = fold(&action.subject.to_lowercase());
+    let label_key = fold(&label.to_lowercase());
+    if subject.is_empty()
+        || !label_key
+            .strip_prefix(&subject)
+            .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+    {
+        return false;
+    }
+    if pin.is_some_and(|id| id != "dibujo") {
+        return false;
+    }
+    let requested = pin == Some("dibujo");
+    let resolved = resolve_element(label, brief);
+    if !matches!(resolved.kind.as_deref(), None | Some("prop")) {
+        return false;
+    }
+    let Some((modifier, glyph_states)) =
+        physical_state(label).or_else(|| physical_state(&action.verb))
+    else {
+        return requested;
+    };
+    let description = if label.split_whitespace().any(|word| word == modifier) {
+        label.to_owned()
+    } else {
+        format!("{} {modifier}", action.subject)
+    };
+    if description.chars().count() > MUST_SHOW_CHARS {
+        return requested;
+    }
+    if resolve_element(&description, brief)
+        .id
+        .is_some_and(|id| id.split('-').any(|word| glyph_states.contains(&word)))
+    {
+        if *primary != description {
+            *primary = description;
+            finish_action(action, brief);
+        }
+        return false;
+    }
+    *primary = format!("{description} @dibujo");
+    true
+}
+
+/// Ajusta el detalle local antes de entregar el plan al compositor.
+fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) {
     use ferimenty_playbook::brief::fold;
     let Some(action) = &mut direction.visual_action else {
         return;
     };
-    if action.source != ActionSource::Model || action.form.as_deref() != Some("elipsis") {
+    if action.source != ActionSource::Model {
+        return;
+    }
+    let drawn_state = request_visible_state(action, brief);
+    if drawn_state
+        && (action.shot == Some(ShotSize::Detalle)
+            || (action.shot == Some(ShotSize::Medio)
+                && brief.cast.is_empty()
+                && direction.cast.iter().all(|figure| figure.role.is_none())))
+    {
+        action.form = Some("elipsis".into());
+        action.shot = Some(ShotSize::Detalle);
+    }
+    if action.form.as_deref() != Some("elipsis") {
+        if drawn_state {
+            finish_action(action, brief);
+            direction.action = action_prompt(action).chars().take(160).collect();
+        }
         return;
     }
     let subject = fold(&action.subject);
@@ -1098,8 +1169,12 @@ fn complete_local_ellipsis(direction: &mut SceneDirection, brief: &SceneBrief) {
         action.must_show.push(visible.clone());
     }
     finish_action(action, brief);
+    let simple_object = action.must_show.len() == 1
+        && action.resolved.first().is_some_and(|item| {
+            item.kind.as_deref() == Some("prop") || item.via.as_deref() == Some("drawing")
+        });
     let detail = action.shot == Some(ShotSize::Detalle)
-        || (action.shot.is_none() && brief.beat.shot == ShotKind::After);
+        || (action.shot.is_none() && (brief.beat.shot == ShotKind::After || simple_object));
     if detail
         && !subject.is_empty()
         && !action
@@ -1115,6 +1190,11 @@ fn complete_local_ellipsis(direction: &mut SceneDirection, brief: &SceneBrief) {
     {
         action.shot = Some(ShotSize::Detalle);
         direction.cast.clear();
+        if drawn_state {
+            action.must_show.truncate(1);
+            direction.props.clear();
+            finish_action(action, brief);
+        }
         direction.composition = "detalle en el centro, sin personajes".into();
         // Si la pista está nombrada en la voz, el título puede usar esa frase literalmente.
         let words = |text: &str| {
@@ -1340,7 +1420,7 @@ async fn direct(
                     direction.action = action_prompt(&va).chars().take(160).collect();
                     direction.visual_action = Some(va);
                 }
-                complete_local_ellipsis(&mut direction, &brief);
+                complete_local_direction(&mut direction, &brief);
                 refine_resolution(ctx, &brief, &mut direction).await;
                 return Ok(Some(direction));
             }
@@ -2373,6 +2453,42 @@ async fn capture_phase(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_physical_change_can_request_a_distinct_silhouette() {
+        let p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Taller",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let beat = crate::segmenter::RuleSegmenter::segment(
+            "El plato quedó partido. Sobre la mesa se veían los dos pedazos.",
+            1,
+        )
+        .beats
+        .remove(0);
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        let mut action = VisualAction {
+            subject: "plato".into(),
+            verb: "queda partido".into(),
+            must_show: vec!["plato".into()],
+            ..VisualAction::default()
+        };
+        assert!(request_visible_state(&mut action, &brief));
+        assert_eq!(action.must_show, ["plato partido @dibujo"]);
+
+        action.must_show = vec!["plato @ic-plate".into()];
+        assert!(!request_visible_state(&mut action, &brief));
+        assert_eq!(action.must_show, ["plato @ic-plate"]);
+
+        action.subject = "candado".into();
+        action.verb = "quedó abierto".into();
+        action.must_show = vec!["candado abierto @dibujo".into()];
+        assert!(!request_visible_state(&mut action, &brief));
+        finish_action(&mut action, &brief);
+        assert_eq!(action.resolved[0].id.as_deref(), Some("ic-lock-open"));
+    }
 
     #[test]
     fn visual_reference_follows_a_recurring_subject_in_the_voice() {

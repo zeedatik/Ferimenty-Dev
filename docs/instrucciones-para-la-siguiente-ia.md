@@ -2,6 +2,8 @@
 
 Actualización del traspaso: se incorporó el [dibujo local por plano](contratos/ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo). El modelo genera capas de formas geométricas cuando falta arte, y Rust valida y coloca el resultado. El detalle de la prueba y las limitaciones están en el [registro de continuidad](continuidad.md).
 
+La [prueba de encuadres con narraciones nuevas](continuidad.md#encuadres-con-narraciones-nuevas-2026-11-27) compara la dirección y los PNG del modelo local. Revisa esos resultados al cambiar el prompt, el catálogo o el dibujante, y agrega escenas nuevas al evaluar una regla general.
+
 
 Este documento es el punto de entrada para quien retome Ferimenty después de esta sesión. La IA que lo escribe agotó su cuota semanal: **no hay nadie más en la sesión actual para aclarar dudas**, así que aquí está lo decidido, lo pendiente, el orden recomendado y las reglas de trabajo aprendidas por las malas.
 

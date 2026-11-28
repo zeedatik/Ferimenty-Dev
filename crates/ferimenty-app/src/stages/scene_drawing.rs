@@ -9,7 +9,9 @@ use ferimenty_domain::{
     SceneDirection, SceneSpec, ShotScale, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::brief::fold;
-use ferimenty_playbook::fidelity::{catalog_gap, narration_gaps, resolve_element, split_pin};
+use ferimenty_playbook::fidelity::{
+    catalog_gap, narration_gaps, physical_state, resolve_element, split_pin,
+};
 use ferimenty_ports::{ChatRequest, LlmRole, Thinking};
 use ferimenty_scene::{AssetCatalog, DRAWN_PROP_ID, StyleTokens, validate_spec};
 use serde_json::{Value, json};
@@ -142,6 +144,28 @@ fn illustration(drawing: &Value, tokens: &StyleTokens, background: &str) -> Opti
     fragment(&layers, tokens, background)
 }
 
+/// Compone una orientación distinta a partir de una silueta conocida.
+fn oriented_subject(label: &str, subject: &str, brief: &SceneBrief) -> Option<Fragment> {
+    let (_, states) = physical_state(split_pin(label).0)?;
+    let angle = if states.contains(&"fallen") {
+        80
+    } else if states.contains(&"inverted") {
+        180
+    } else {
+        return None;
+    };
+    let base = resolve_element(subject, brief);
+    let id = base.id.filter(|_| base.kind.as_deref() == Some("prop"))?;
+    AssetCatalog::embedded().resolve_ref(&id)?;
+    Some(Fragment {
+        slot: "center".into(),
+        viewbox: "0 0 100 100".into(),
+        svg: format!(
+            r##"<g transform="rotate({angle} 50 50)"><use href="#{id}" x="10" y="10" width="80" height="80"/></g>"##
+        ),
+    })
+}
+
 pub(super) async fn fill_gap(
     ctx: &Ctx,
     brief: &SceneBrief,
@@ -157,6 +181,20 @@ pub(super) async fn fill_gap(
     let action = direction.and_then(|d| d.visual_action.as_ref());
     let fallback_subject = (action.is_none() && brief.beat.kind == BeatType::Prop)
         .then_some(brief.beat.concept.as_str());
+    let subject = action.map(|a| a.subject.as_str()).or(fallback_subject);
+    let describes_subject = |label: &str| {
+        let label = fold(&split_pin(label).0.to_lowercase());
+        subject.is_some_and(|name| {
+            let name = fold(&name.to_lowercase());
+            !name.is_empty()
+                && label
+                    .strip_prefix(&name)
+                    .is_some_and(|tail| tail.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+        })
+    };
+    let requested_subject = action
+        .and_then(|a| a.must_show.first())
+        .filter(|label| split_pin(label).1 == Some("dibujo") && describes_subject(label));
     let narration = fold(&brief.beat.narration.to_lowercase());
     let spoken: Vec<_> = narration.split(|c: char| !c.is_alphanumeric()).collect();
     let has_focal_prop = spec.hero.starts_with("props.");
@@ -185,22 +223,19 @@ pub(super) async fn fill_gap(
             })
         })
     };
-    let missing_subject = action
-        .map(|a| a.subject.as_str())
-        .or(fallback_subject)
-        .filter(|subject| {
-            !subject.trim().is_empty()
-                && !refers_to_cast(subject)
-                && can_draw(subject)
-                && resolve_element(subject, brief).kind.is_none()
-                && !action.is_some_and(|a| {
-                    let subject = fold(subject);
-                    a.resolved.iter().any(|r| {
-                        r.kind.as_deref() == Some("prop")
-                            && fold(&r.text).starts_with(&format!("{subject} "))
-                    })
+    let missing_subject = subject.filter(|subject| {
+        !subject.trim().is_empty()
+            && !refers_to_cast(subject)
+            && can_draw(subject)
+            && resolve_element(subject, brief).kind.is_none()
+            && !action.is_some_and(|a| {
+                let subject = fold(subject);
+                a.resolved.iter().any(|r| {
+                    r.kind.as_deref() == Some("prop")
+                        && fold(&r.text).starts_with(&format!("{subject} "))
                 })
-        });
+            })
+    });
     let mut candidates: Vec<String> = missing_subject.into_iter().map(str::to_owned).collect();
     if let Some(action) = action {
         candidates.extend(
@@ -222,9 +257,12 @@ pub(super) async fn fill_gap(
     if spec.bg.scene.is_some() || spec.composition.as_ref().is_some_and(|c| c.floor) {
         candidates.retain(|label| fold(label) != "suelo");
     }
-    let requested = candidates
-        .iter()
-        .find(|label| split_pin(label).1 == Some("dibujo"))
+    let requested = requested_subject
+        .or_else(|| {
+            candidates
+                .iter()
+                .find(|label| split_pin(label).1 == Some("dibujo"))
+        })
         .cloned();
     if let Some(label) = &requested {
         candidates = vec![label.clone()];
@@ -245,6 +283,22 @@ pub(super) async fn fill_gap(
         &tpl.v
     };
     let mut slots = Vec::new();
+    // El dibujo del estado puede ocupar el sitio del símbolo normal del mismo objeto.
+    if let Some(label) = requested_subject {
+        let plain = resolve_element(split_pin(label).0, brief);
+        let generic = subject.map(|name| resolve_element(name, brief));
+        if let Some((index, prop)) = spec.props.iter().enumerate().find(|(_, prop)| {
+            (plain.id.as_ref() == Some(&prop.id)
+                || generic.as_ref().and_then(|item| item.id.as_ref()) == Some(&prop.id))
+                && !action.is_some_and(|a| {
+                    a.resolved.iter().any(|item| {
+                        item.id.as_ref() == Some(&prop.id) && item.via.as_deref() == Some("user")
+                    })
+                })
+        }) {
+            slots.push((&prop.slot, index, true));
+        }
+    }
     if spec.props.len() < tpl.props_max.min(3) {
         let mut free: Vec<_> = layout
             .props
@@ -278,73 +332,103 @@ pub(super) async fn fill_gap(
         return Ok(());
     }
 
-    let palette: Vec<_> = tokens.colors.keys().collect();
-    let request = ChatRequest {
-        role: LlmRole::SceneIllustrator,
-        system: system_prompt("dibujante_escena"),
-        user: format!(
-            "beat_id: {}\n{}",
-            brief.beat.id,
+    let oriented = requested_subject
+        .filter(|_| action.is_some_and(|a| a.source == ActionSource::Model))
+        .and_then(|label| oriented_subject(label, subject?, brief));
+    let selected = if let Some(fragment) = oriented {
+        Some((0, fragment, true))
+    } else {
+        let palette: Vec<_> = tokens.colors.keys().collect();
+        let required = if requested.is_some() {
+            json!(["candidate", "recipe", "layers"])
+        } else {
+            json!([
+                "candidate",
+                "recipe",
+                "features",
+                "body",
+                "detail",
+                "layers"
+            ])
+        };
+        let context = if requested.is_some() {
             json!({
-                "narracion": brief.beat.narration,
-                "accion_visual": action,
-                "indicacion_usuario": direction.and_then(|d| d.user_note.as_deref()),
-                "direccion": direction.map(|d| &d.action),
-                "dibujo_libre_solicitado": requested.is_some(),
-                "candidatos": candidates.iter().map(|label| split_pin(label).0).collect::<Vec<_>>(),
-                "paleta": tokens.colors,
-                "fondo": spec.bg.token,
+                "sujeto": subject,
+                "estado": action.map(|a| &a.verb),
+                "momento": action.and_then(|a| a.moment.as_deref()),
             })
-        ),
-        json_schema: Some(json!({
-            "type":"object","additionalProperties":false,"required":["candidate","recipe","features","body","detail","layers"],
-            "properties":{
-                "recipe":{"enum":recipes},
-                "features":{"type":"object","additionalProperties":false,"required":["muzzle","tail","ears","disc"],"properties":{
-                    "muzzle":{"enum":["round","long","bill"]},
-                    "tail":{"enum":["short","long","paddle"]},
-                    "ears":{"type":"boolean"},
-                    "disc":{"type":"boolean"}
-                }},
-                "body":{"enum":palette},
-                "detail":{"enum":palette},
-                "candidate":{"type":"integer","minimum":0,"maximum":candidates.len()-1},
-                "layers":{"type":"array","maxItems":24,"items":{
-                    "type":"object","additionalProperties":false,"required":["part","shape","xy","color"],
-                    "properties":{
-                        "part":{"type":"string","maxLength":32},
-                        "shape":{"enum":["ellipse","rect","polygon","line","curve","curve-line"]},
-                        "xy":{"type":"array","minItems":4,"maxItems":42,"items":{"type":"integer","minimum":0,"maximum":100}},
-                        "color":{"enum":palette},
-                        "width":{"type":"integer","minimum":1,"maximum":12}
-                    }
-                }}
+        } else {
+            json!(action)
+        };
+        let request = ChatRequest {
+            role: LlmRole::SceneIllustrator,
+            system: system_prompt("dibujante_escena"),
+            user: format!(
+                "beat_id: {}\n{}",
+                brief.beat.id,
+                json!({
+                    "narracion": brief.beat.narration,
+                    "accion_visual": context,
+                    "indicacion_usuario": direction.and_then(|d| d.user_note.as_deref()),
+                    "dibujo_libre_solicitado": requested.is_some(),
+                    "candidatos": candidates.iter().map(|label| split_pin(label).0).collect::<Vec<_>>(),
+                    "paleta": tokens.colors,
+                    "fondo": spec.bg.token,
+                })
+            ),
+            json_schema: Some(json!({
+                "type":"object","additionalProperties":false,"required":required,
+                "properties":{
+                    "recipe":{"enum":recipes},
+                    "features":{"type":"object","additionalProperties":false,"required":["muzzle","tail","ears","disc"],"properties":{
+                        "muzzle":{"enum":["round","long","bill"]},
+                        "tail":{"enum":["short","long","paddle"]},
+                        "ears":{"type":"boolean"},
+                        "disc":{"type":"boolean"}
+                    }},
+                    "body":{"enum":palette},
+                    "detail":{"enum":palette},
+                    "candidate":{"type":"integer","minimum":0,"maximum":candidates.len()-1},
+                    "layers":{"type":"array","maxItems":24,"items":{
+                        "type":"object","additionalProperties":false,"required":["part","shape","xy","color"],
+                        "properties":{
+                            "part":{"type":"string","maxLength":32},
+                            "shape":{"enum":["ellipse","rect","polygon","line","curve","curve-line"]},
+                            "xy":{"type":"array","minItems":4,"maxItems":42,"items":{"type":"integer","minimum":0,"maximum":100}},
+                            "color":{"enum":palette},
+                            "width":{"type":"integer","minimum":1,"maximum":12}
+                        }
+                    }}
+                }
+            })),
+            temperature: 0.25,
+            max_tokens: 2400,
+            thinking: Thinking::Off,
+            stream_to: None,
+        };
+        let result = ctx.inner.d.llm.chat(request, &ctx.cancel).await;
+        if ctx.cancelled() || matches!(result, Err(FerimentyError::Cancelled)) {
+            return Err(FerimentyError::Cancelled);
+        }
+        let drawing = result
+            .ok()
+            .filter(|r| !r.truncated)
+            .and_then(|r| serde_json::from_str::<Value>(&r.content).ok());
+        drawing.and_then(|drawing| {
+            let index = drawing["candidate"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())?;
+            if requested.is_some() && drawing["recipe"].as_str() != Some("free") {
+                return None;
             }
-        })),
-        temperature: 0.25,
-        max_tokens: 2400,
-        thinking: Thinking::Off,
-        stream_to: None,
+            let fragment = illustration(&drawing, tokens, &spec.bg.token)?;
+            Some((index, fragment, false))
+        })
     };
-    let result = ctx.inner.d.llm.chat(request, &ctx.cancel).await;
-    if ctx.cancelled() || matches!(result, Err(FerimentyError::Cancelled)) {
-        return Err(FerimentyError::Cancelled);
-    }
-    let drawing = result
-        .ok()
-        .filter(|r| !r.truncated)
-        .and_then(|r| serde_json::from_str::<Value>(&r.content).ok());
-    if let Some(drawing) = drawing
-        && let Some(index) = drawing["candidate"]
-            .as_u64()
-            .and_then(|n| usize::try_from(n).ok())
+    if let Some((index, fragment, oriented)) = selected
         && let Some(label) = candidates.get(index)
-        && (requested.is_none() || drawing["recipe"].as_str() == Some("free"))
-        && let Some(fragment) = illustration(&drawing, tokens, &spec.bg.token)
     {
-        let is_subject = missing_subject
-            .or_else(|| action.map(|a| a.subject.as_str()))
-            .is_some_and(|subject| fold(subject) == fold(split_pin(label).0));
+        let is_subject = describes_subject(label);
         let isolated = is_subject
             && (brief.cast.is_empty()
                 || action.is_some_and(|a| {
@@ -415,15 +499,17 @@ pub(super) async fn fill_gap(
                 {
                     metrics.extend(updated.clone());
                 }
-                report.warnings.push(issue(
-                    "local_drawing",
-                    "/fragment",
-                    format!(
-                        "Dibujo local de «{}». Revisa su parecido con lo que pediste.",
-                        split_pin(label).0
-                    ),
-                    None,
-                ));
+                if !oriented {
+                    report.warnings.push(issue(
+                        "local_drawing",
+                        "/fragment",
+                        format!(
+                            "Dibujo local de «{}». Revisa su parecido con lo que pediste.",
+                            split_pin(label).0
+                        ),
+                        None,
+                    ));
+                }
                 return Ok(());
             }
         }

@@ -337,6 +337,31 @@ pub fn split_pin(text: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// Estados que cambian la silueta y sufijos usados por sus variantes en la biblioteca.
+pub fn physical_state(text: &str) -> Option<(&str, &'static [&'static str])> {
+    let states = [
+        (
+            &["caid", "derribad", "tumbad", "volcad"][..],
+            &["fallen", "down"][..],
+        ),
+        (
+            &["rot", "partid", "agrietad"],
+            &["broken", "crack", "cracked"],
+        ),
+        (&["doblad", "torcid", "plegad"], &["bent", "folded", "fold"]),
+        (&["invertid", "voltead"], &["flipped", "inverted", "flip"]),
+        (&["abiert"], &["open", "opened", "unlock"]),
+    ];
+    text.split(|c: char| !c.is_alphanumeric()).find_map(|word| {
+        let key = fold(&word.to_lowercase());
+        let stem = key.trim_end_matches('s').strip_suffix(['a', 'o'])?;
+        states
+            .iter()
+            .find(|(stems, _)| stems.contains(&stem))
+            .map(|(_, variants)| (word, *variants))
+    })
+}
+
 /// Resuelve un `must_show` al elemento del catálogo que lo dibuja (o `None`: hueco del catálogo).
 pub fn resolve_element(text: &str, brief: &SceneBrief) -> ResolvedElement {
     resolve_element_with(text, brief, &QueryVectors::new())
@@ -389,14 +414,21 @@ pub fn resolve_element_with(
             .collect()
     };
     if let Some(best) = lib.resolve(label, qvec) {
+        let variant = physical_state(label).and_then(|(_, states)| {
+            states
+                .iter()
+                .map(|state| format!("{}-{state}", best.id))
+                .find(|id| lib.contains(id))
+        });
+        let id = variant.unwrap_or(best.id);
         return ResolvedElement {
             text: text.to_string(),
             kind: Some("prop".into()),
-            id: Some(best.id.clone()),
+            alternatives: alternatives(&id),
+            id: Some(id),
             via: Some("library".into()),
             how: Some(best.via.into()),
             score: Some((best.score.clamp(0.0, 1.0) * 100.0).round() as u8),
-            alternatives: alternatives(&best.id),
         };
     }
     ResolvedElement {
