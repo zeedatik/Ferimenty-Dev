@@ -92,6 +92,7 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     let (left_y, right_y) = match c.pose.as_str() {
         "corre" | "marcha" => (shoulder - 0.12, shoulder + 0.12),
         "senala" | "point" => (shoulder + 0.18, shoulder - 0.10),
+        "levanta-mano" => (shoulder + 0.18, shoulder - 0.38),
         "guardia" | "jump" | "cover" => (shoulder - 0.15, shoulder - 0.15),
         _ => (shoulder + 0.19, shoulder + 0.19),
     };
@@ -657,7 +658,9 @@ pub fn compile_to_html_at(
     if is_info {
         info_art(&mut cx, spec, style, &mut art, &mut labels, (w, h, vert));
     }
-    if tpl.has_deco("burst")
+    let template_ornaments = spec.style_ref != "trazo-stickman";
+    if template_ornaments
+        && tpl.has_deco("burst")
         && let Some(c) = hero_item
     {
         let _ = writeln!(
@@ -666,7 +669,8 @@ pub fn compile_to_html_at(
             burst(c.cx, c.cy, w.max(h))
         );
     }
-    if tpl.has_deco("thought")
+    if template_ornaments
+        && tpl.has_deco("thought")
         && let Some(g) = lay.deco_geo
     {
         let s = g[2] * base;

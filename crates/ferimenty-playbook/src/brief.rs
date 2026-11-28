@@ -317,7 +317,7 @@ fn context_text(brief: &SceneBrief) -> String {
         }
     }
     s.push_str(&format!(
-        "estilo: {} · acento: {} · paleta: {} · fondo de la fase: {}\n",
+        "estilo: {} · acento: {} · paleta: {} · fondo de respaldo: {}\n",
         brief.style.preset,
         brief.style.accent.as_deref().unwrap_or("del fondo"),
         brief.style.palette.join(", "),

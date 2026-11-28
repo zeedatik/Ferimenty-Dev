@@ -4,6 +4,20 @@
 <path d="M0 120 Q60 100 100 130 T200 110 L200 125 Q150 140 100 148 T0 138 Z" fill="var(--tok-rosa)" opacity=".3"/>
 <path d="M0 340 Q50 320 100 335 T200 330 L200 355 L0 355 Z" fill="var(--tok-rosa)" opacity=".35"/>
 </symbol>
+<symbol id="bg-cocina" viewBox="0 0 200 355" preserveAspectRatio="none">
+<rect y="207" width="200" height="148" fill="var(--ink)" opacity=".23"/>
+<path d="M131 116H185V173H131Z M158 116V173" fill="var(--tok-beige)" fill-opacity=".30" stroke="var(--tok-beige)" stroke-opacity=".57" stroke-width="2"/>
+<path d="M0 207H200 M0 216H200" stroke="var(--tok-beige)" stroke-opacity=".54" stroke-width="3"/>
+<path d="M27 209V187Q27 179 36 179Q45 179 45 187V190" fill="none" stroke="var(--tok-celeste)" stroke-opacity=".59" stroke-width="3"/>
+<path d="M0 218H72V258H0Z M124 218H200V258H124Z" fill="var(--tok-blanco)" opacity=".09"/>
+</symbol>
+<symbol id="bg-taller" viewBox="0 0 200 355" preserveAspectRatio="none">
+<rect y="235" width="200" height="120" fill="var(--ink)" opacity=".33"/>
+<path d="M13 125H61V174H13Z M37 125V174 M13 149H61" fill="var(--tok-celeste)" fill-opacity=".17" stroke="var(--tok-beige)" stroke-opacity=".54" stroke-width="2"/>
+<path d="M131 202H200V210H131Z M135 210H141V234H135Z M182 210H188V234H182Z" fill="var(--tok-beige)" opacity=".58"/>
+<path d="M145 201V188H161V201 M171 201V182H176V201" fill="var(--tok-naranja)" opacity=".43"/>
+<path d="M0 235H200" stroke="var(--tok-beige)" stroke-opacity=".42" stroke-width="2"/>
+</symbol>
 <symbol id="bg-biblioteca" viewBox="0 0 200 355" preserveAspectRatio="xMidYMax slice">
 <g opacity=".45"><rect x="0" y="110" width="200" height="8" fill="var(--tok-naranja)"/><rect x="0" y="200" width="200" height="8" fill="var(--tok-naranja)"/><rect x="0" y="290" width="200" height="8" fill="var(--tok-naranja)"/></g>
 <g opacity=".4"><rect x="8" y="76" width="14" height="34" fill="var(--tok-rojo)"/><rect x="24" y="82" width="12" height="28" fill="var(--tok-azul)"/><rect x="38" y="72" width="16" height="38" fill="var(--tok-verde)"/><rect x="130" y="80" width="14" height="30" fill="var(--tok-amarillo)"/><rect x="148" y="70" width="16" height="40" fill="var(--tok-azul)"/><rect x="168" y="78" width="14" height="32" fill="var(--tok-rojo)"/>

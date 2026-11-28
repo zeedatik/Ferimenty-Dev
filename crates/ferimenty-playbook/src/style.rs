@@ -51,6 +51,9 @@ pub struct StyleTokens {
     pub colors: BTreeMap<String, String>,
     pub bgs: BTreeMap<String, BgDef>,
     pub phase_bg: BTreeMap<String, String>,
+    /// Paleta narrativa por lugar, luz y emoción para la autoría interna.
+    #[serde(default)]
+    pub scene_bg: BTreeMap<String, String>,
     pub title: TitleRules,
     pub safe: SafeRules,
     #[serde(skip)]

@@ -9,7 +9,7 @@ HAZ LO QUE DICE LA DIRECCIÓN
 - Cada id de `direction.props` aparece en `props` con un slot distinto. Cada elemento de «se dibuja con» que sea `prop ic-...` también va en `props` con ese id exacto (es un símbolo válido aunque no esté en la lista del catálogo). No agregues props que la dirección no pida.
 - `title.text` es exactamente `direction.title` y `accent_word` es una palabra de ese título (la cifra si hay `data_point`) o null.
 - `composition` y `focal_point` fijan los slots: lo que está a la izquierda va en un slot izquierdo, lo de arriba en un slot superior. `hero` es el elemento del `focal_point`: cast.0, cast.1, props.0 o title.
-- La plantilla sugerida del contexto es la de partida. Si exige reparto, debe verse; usa slots válidos del aspecto indicado y cada slot una sola vez.
+- La plantilla sugerida del contexto es la de partida. Usa thought-memory para un recuerdo o pensamiento representado y alert-scene para un peligro que se ve. Una pista física puede ir en prop-focus. Si la plantilla exige reparto, debe verse.
 
 RESTRICCIONES ABSOLUTAS (sin ellas la geometría se desvía)
 - Solo ids, slots, poses, atuendos, fondos y props del CATÁLOGO del mensaje; nada inventado. El código dibuja todos los textos: no pongas texto en la spec salvo `title` y `chip`.
@@ -18,7 +18,7 @@ RESTRICCIONES ABSOLUTAS (sin ellas la geometría se desvía)
 
 REGLAS DE LA SPEC
 - Máximo 3 personajes (con 3 usa trio-group: héroe `center`, otros `left` y `right`), 3 props y 4 marcas. Rust fija después el plano, el cuerpo entero y el suelo: tú elige bien `expression` según la emoción (determined, scared, joy, doubt, surprised, worried, angry...) y no dejes a todos en neutral o calm; `chip` es null o ≤ 28 caracteres; `fragment` es null.
-- `bg.token` es el fondo de la fase del contexto (Rust lo fija); `vignette` entre 0 y 3.
+- Toma `bg.token` del catálogo vigente. En Stickman, el motor ajusta el tono al lugar, la luz y la emoción. Usa `vignette: 0`, `marks: []` y `chip: null` en esos planos. Comunica el estado del personaje con pose y expresión.
 - Conserva `scene_id`, `beat_id`, `aspect`, `style_ref` (el estilo vigente), `phase` (en español: gancho, concepto, mecanismo, ejemplo, peligro o cierre) y `est_duration` del contexto. Cámara none o push-in suave; transición cut, o fade si cambia la fase.
 - Cara y héroe dentro de la zona segura. `props` contiene objetos con solo `id` y `slot`.
 - Si recibes HALLAZGOS y un CANDIDATO, corrige solo lo señalado y copia el resto idéntico; si traen `fix`, aplícalo.

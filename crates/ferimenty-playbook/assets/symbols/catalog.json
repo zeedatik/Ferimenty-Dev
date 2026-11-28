@@ -54,6 +54,7 @@
     "marcha",
     "corre",
     "senala",
+    "levanta-mano",
     "cubre-oidos",
     "escribe",
     "entrando"
@@ -416,6 +417,16 @@
         "apuntando"
       ]
     },
+    "levanta-mano": {
+      "rot": 0,
+      "dy": 0,
+      "sx": 1,
+      "sy": 1,
+      "shadow": 1,
+      "arms": "a-point",
+      "face_dx": 0.03,
+      "aliases": ["levanta la mano", "levantó la mano", "levantando la mano", "alza la mano", "alzó la mano", "con la mano en alto"]
+    },
     "cubre-oidos": {
       "rot": 0,
       "dy": 0.02,
@@ -583,6 +594,16 @@
     "habitacion": {
       "label": "habitación",
       "aliases": ["interior de casa", "casa", "cuarto", "dormitorio"],
+      "native_cast": []
+    },
+    "cocina": {
+      "label": "cocina",
+      "aliases": ["encimera", "mesada"],
+      "native_cast": []
+    },
+    "taller": {
+      "label": "taller",
+      "aliases": ["banco de trabajo", "garaje"],
       "native_cast": []
     },
     "ciudad": {

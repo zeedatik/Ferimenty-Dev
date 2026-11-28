@@ -291,7 +291,7 @@ fn catalog_block(tokens: &StyleTokens, style: &StyleConfig) -> String {
         .iter()
         .map(|(k, v)| format!("{k}={v}"))
         .collect();
-    s.push_str(&format!("fondo por fase: {}\n", ph.join(", ")));
+    s.push_str(&format!("fondo de respaldo por fase: {}\n", ph.join(", ")));
     s
 }
 
@@ -1284,17 +1284,34 @@ fn prepare_directed_spec(
                 {
                     member["outfit"] = json!(outfit);
                 }
-                if direction
+                if let Some(action) = direction
                     .visual_action
                     .as_ref()
-                    .is_some_and(|a| a.source == ActionSource::Model)
-                    && figure
+                    .filter(|a| a.source == ActionSource::Model)
+                {
+                    let mut gesture =
+                        ferimenty_playbook::fidelity::resolve_element(&figure.intent, brief);
+                    if gesture.kind.as_deref() != Some("pose")
+                        && (direction.cast.len() == 1
+                            || [Some(figure.who.as_str()), figure.role.as_deref()]
+                                .into_iter()
+                                .flatten()
+                                .any(|name| name.eq_ignore_ascii_case(&action.subject)))
+                    {
+                        gesture =
+                            ferimenty_playbook::fidelity::resolve_element(&action.verb, brief);
+                    }
+                    if gesture.kind.as_deref() == Some("pose") {
+                        member["pose"] = json!(gesture.id);
+                    }
+                    if figure
                         .intent
                         .to_lowercase()
                         .split(|c: char| !c.is_alphanumeric())
                         .any(|word| matches!(word, "aliviado" | "aliviada" | "relieved"))
-                {
-                    member["expression"] = json!("relieved");
+                    {
+                        member["expression"] = json!("relieved");
+                    }
                 }
             }
         }
@@ -1541,14 +1558,87 @@ fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
     let Some(def) = cat.backdrops.get(&id) else {
         return;
     };
-    let text = ferimenty_playbook::brief::fold(narration);
+    let text = ferimenty_playbook::brief::fold(&narration.to_lowercase());
     let named = std::iter::once(def.label.as_str())
         .chain(def.aliases.iter().map(String::as_str))
-        .any(|a| text.contains(&ferimenty_playbook::brief::fold(a)));
+        .any(|a| text.contains(&ferimenty_playbook::brief::fold(&a.to_lowercase())));
     let native = spec.cast.iter().any(|c| def.native_cast.contains(&c.id));
     if !named && !native {
         spec.bg.scene = None;
     }
+}
+
+fn apply_narrative_palette(
+    spec: &mut SceneSpec,
+    tokens: &StyleTokens,
+    brief: &SceneBrief,
+    previous: Option<&SceneSpec>,
+) {
+    use ferimenty_domain::Emotion;
+    use ferimenty_playbook::brief::fold;
+    let narration = fold(&brief.beat.narration.to_lowercase());
+    let narration = format!(
+        " {} ",
+        narration
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    let lighting = [
+        ("unlit", &["a oscuras", "en penumbra", "sin luz"][..]),
+        ("dawn", &["al amanecer", "al atardecer", "al anochecer"]),
+        ("night", &["de noche", "a medianoche", "por la noche"]),
+        (
+            "day",
+            &["a plena luz del dia", "al mediodia", "por la manana"],
+        ),
+    ];
+    let mood = match brief.beat.emotion {
+        Emotion::Neutral => "neutral",
+        Emotion::Tension => "tension",
+        Emotion::Humor => "humor",
+        Emotion::Revelation => "revelation",
+        Emotion::Calm => "calm",
+    };
+    let color = |key: &str| {
+        tokens
+            .scene_bg
+            .get(key)
+            .filter(|id| tokens.bgs.contains_key(*id))
+    };
+    let light = lighting
+        .iter()
+        .find(|(_, phrases)| {
+            phrases
+                .iter()
+                .any(|p| narration.contains(&format!(" {p} ")))
+        })
+        .and_then(|(name, _)| color(name));
+    let carried = previous
+        .filter(|p| {
+            spec.bg.scene.is_some() && p.bg.scene == spec.bg.scene && p.style_ref == spec.style_ref
+        })
+        .map(|p| &p.bg.token)
+        .filter(|id| tokens.bgs.contains_key(*id));
+    if let Some(token) = light
+        .or(carried)
+        .or_else(|| spec.bg.scene.as_deref().and_then(color))
+        .or_else(|| color(mood))
+    {
+        spec.bg.token.clone_from(token);
+    }
+    if let Some((background, accent)) = tokens.color(&spec.bg.token).zip(
+        tokens
+            .accent_token(&spec.bg.token)
+            .and_then(|id| tokens.color(id)),
+    ) && ferimenty_playbook::contrast(background, accent) < 3.0
+    {
+        spec.title.accent_word = None;
+    }
+    spec.bg.vignette = 0;
+    spec.chip = None;
+    spec.marks.clear();
 }
 
 /// Composición determinista (contrato v12): plano, cuerpo entero, suelo, plantilla de información y
@@ -1620,7 +1710,10 @@ fn compose_final(
             }
         }
     }
-    let deliberate_backdrop = ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(direction))
+    let narrative_palette = !tokens.scene_bg.is_empty()
+        && va.is_some_and(|action| action.source == ActionSource::Model);
+    let deliberate_backdrop = (narrative_palette
+        || ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(direction)))
         && va.is_some_and(|action| {
             action
                 .resolved
@@ -1629,6 +1722,9 @@ fn compose_final(
         });
     if !deliberate_backdrop {
         justify_backdrop(&mut composed, &brief.beat.narration);
+    }
+    if narrative_palette {
+        apply_narrative_palette(&mut composed, tokens, brief, previous);
     }
     let mut notes = comp::compose(
         &mut composed,
@@ -1885,8 +1981,10 @@ async fn author_two_stage(
         // Campos que el beat ya decide: fase y duración se imponen, no se piden al modelo.
         v["phase"] = json!(brief.beat.phase);
         v["est_duration"] = json!(brief.beat.est_duration);
-        // El fondo de la fase lo fija el estilo: continuidad visual entre escenas.
-        if let Some(token) = &brief.style.phase_background {
+        // El tono por fase sigue disponible en presets sin paleta narrativa.
+        if tokens.scene_bg.is_empty()
+            && let Some(token) = &brief.style.phase_background
+        {
             v["bg"]["token"] = json!(token);
         }
         // Cámara por la intención de la escena (plano) y variada respecto de la anterior; si el
@@ -2458,6 +2556,45 @@ async fn capture_phase(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn narrative_palette_follows_the_place_and_explicit_light() {
+        let p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Taller",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let mut beat =
+            crate::segmenter::RuleSegmenter::segment("En el taller esperó en silencio.", 1)
+                .beats
+                .remove(0);
+        let tokens = StyleTokens::load("trazo-stickman", None).unwrap();
+        let mut spec = fallback_spec(&beat, &p.ajustes.estilo);
+        spec.bg.scene = Some("taller".into());
+        spec.bg.vignette = 3;
+        spec.chip = Some("ruido".into());
+        spec.marks = vec!["spark".into()];
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        apply_narrative_palette(&mut spec, &tokens, &brief, None);
+        assert_eq!(spec.bg.token, "carbon");
+        assert_eq!(spec.bg.vignette, 0);
+        assert!(spec.chip.is_none() && spec.marks.is_empty());
+
+        beat.texto_narracion = "De noche, volvió a abrir la puerta del taller.".into();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        let previous = spec.clone();
+        apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
+        assert_eq!(spec.bg.token, "marino");
+
+        beat.texto_narracion = "Siguieron hablando mientras esperaban la lluvia.".into();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        let previous = spec.clone();
+        apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
+        assert_eq!(spec.bg.token, "marino");
+        spec.bg.scene = Some("calle".into());
+        apply_narrative_palette(&mut spec, &tokens, &brief, Some(&previous));
+        assert_eq!(spec.bg.token, "cielo");
+    }
 
     #[test]
     fn a_physical_change_can_request_a_distinct_silhouette() {

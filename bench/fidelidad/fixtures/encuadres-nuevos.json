@@ -110,6 +110,42 @@
       "reparto": [],
       "concepto": "La sartén del puesto",
       "texto": "La sartén tenía el mango doblado. Tomás la reconoció enseguida entre todos los objetos del mercado."
+    },
+    {
+      "id": "E13-cocina",
+      "tipo": "thought",
+      "fase": "ejemplo",
+      "emocion": "revelation",
+      "reparto": [],
+      "concepto": "La prueba en la encimera",
+      "texto": "En la cocina había una cucharita sobre la encimera. Una mancha de miel delataba quién había abierto el frasco."
+    },
+    {
+      "id": "E14-calle",
+      "tipo": "alert",
+      "fase": "ejemplo",
+      "emocion": "tension",
+      "reparto": [],
+      "concepto": "Una prueba en la calle",
+      "texto": "En la calle, Clara levantó la mano para detener al ciclista. Al otro lado de la calzada venía un coche."
+    },
+    {
+      "id": "E15-taller",
+      "tipo": "solo",
+      "fase": "ejemplo",
+      "emocion": "calm",
+      "reparto": [],
+      "concepto": "La llave sobre el banco de trabajo",
+      "texto": "Clara volvió al taller. Dejó la llave sobre el banco de trabajo y se sentó a esperar."
+    },
+    {
+      "id": "E16-taller-noche",
+      "tipo": "alert",
+      "fase": "ejemplo",
+      "emocion": "tension",
+      "reparto": [],
+      "concepto": "El ruido junto a la puerta",
+      "texto": "De noche, Clara seguía en el taller. Se quedó mirando la puerta cuando alguien golpeó del otro lado."
     }
   ]
 }

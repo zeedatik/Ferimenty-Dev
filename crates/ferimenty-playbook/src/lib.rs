@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn optional_styles_load() {
-        for id in ["hud-dark", "flat-night", "comic-warm"] {
+        for id in ["hud-dark", "flat-night", "comic-warm", "trazo-stickman"] {
             let s = StyleTokens::load(id, None).unwrap();
             for (bg, def) in &s.bgs {
                 let c = contrast(s.color(bg).unwrap(), s.color(&def.text).unwrap());

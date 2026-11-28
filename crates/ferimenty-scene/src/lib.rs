@@ -22,7 +22,7 @@ use ferimenty_domain::SceneSpec;
 use sha2::{Digest, Sha256};
 
 /// Versión del compilador; entra en el hash de entrada de la escena (docs/14 §3.1).
-pub const COMPILER_VERSION: &str = "scene-compiler/2";
+pub const COMPILER_VERSION: &str = "scene-compiler/3";
 
 /// Prop que ocupa un slot normal y toma su arte del fragmento de la escena.
 pub const DRAWN_PROP_ID: &str = "dibujo-local";

@@ -9,15 +9,17 @@ pub(super) fn handled_head(subject: &str) -> Option<&'static str> {
         .split(|c: char| !c.is_alphanumeric())
         .find(|word| !matches!(*word, "" | "el" | "la" | "un" | "una"))?
     {
-        "cuchara" | "cucharon" => Some("bowl"),
-        "lupa" => Some("lens"),
-        "sarten" => Some("pan"),
-        "espatula" => Some("blade"),
+        "cuchara" | "cucharas" | "cucharita" | "cucharitas" | "cucharilla" | "cucharon" => {
+            Some("bowl")
+        }
+        "lupa" | "lupas" | "lupita" => Some("lens"),
+        "sarten" | "sartenes" => Some("pan"),
+        "espatula" | "espatulas" => Some("blade"),
         _ => None,
     }
 }
 
-pub(super) fn handled_object(head: &str, bent: bool) -> Option<String> {
+pub(super) fn handled_object(head: &str, bent: bool, stain: Option<&str>) -> Option<String> {
     let (socket, face) = match head {
         "bowl" => (
             44,
@@ -60,8 +62,13 @@ pub(super) fn handled_object(head: &str, bent: bool) -> Option<String> {
     } else {
         "M53 60 L75 87"
     };
+    let spot = stain.map_or_else(String::new, |token| {
+        format!(
+            r#"<path d="M29 36Q32 29 38 33Q42 35 42 40Q41 46 36 44Q31 43 29 36Z" fill="var(--tok-{token})" stroke="none"/><path d="M32 36Q34 33 37 35" fill="none" stroke="var(--tok-blanco)" stroke-width="1.5" opacity=".65"/>"#
+        )
+    });
     Some(format!(
-        r#"<g stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M{socket} 48 L51 49 {grip}Z" fill="var(--tok-gris)"/><path d="{highlight}" fill="none" stroke="var(--tok-blanco)" stroke-width="1.8"/>{face}</g>"#
+        r#"<g stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M{socket} 48 L51 49 {grip}Z" fill="var(--tok-gris)"/><path d="{highlight}" fill="none" stroke="var(--tok-blanco)" stroke-width="1.8"/>{face}{spot}</g>"#
     ))
 }
 

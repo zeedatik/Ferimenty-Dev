@@ -38,7 +38,7 @@ fn compile(v: &Value) -> String {
 fn every_new_pose_and_outfit_validates_and_compiles_deterministically() {
     let cat = AssetCatalog::embedded();
     assert!(cat.outfits.contains_key("bigote"));
-    assert_eq!(cat.poses.len(), 12);
+    assert_eq!(cat.poses.len(), 13);
     for outfit in cat.outfits.keys() {
         let v = spec_with("front", Some(outfit), "cuerpo");
         let r = validate_spec(&v, &style());
@@ -145,7 +145,7 @@ fn contact_sheet_of_outfits_and_action_poses() {
 #[test]
 fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected() {
     let cat = AssetCatalog::embedded();
-    assert_eq!(cat.backdrops.len(), 8);
+    assert_eq!(cat.backdrops.len(), 10);
     for scene in cat.backdrops.keys() {
         let mut v = spec_with("front", None, "cuerpo");
         v["bg"]["scene"] = json!(scene);
@@ -242,6 +242,32 @@ fn stickman_preset_draws_line_characters_with_environment_and_props() {
     }
     assert!(!html.contains("-p-ic-car"));
     assert!(!compile(&spec_with("front", None, "cuerpo")).contains("data-stickman"));
+}
+
+#[test]
+fn stickman_leaves_out_template_ornaments() {
+    let assets = AssetCatalog::embedded();
+    let plain = StyleTokens::load("simple-eficaz", None).unwrap();
+    let stick = StyleTokens::load("trazo-stickman", None).unwrap();
+    for (template, ornament) in [
+        ("thought-memory", "-p-burbuja"),
+        ("alert-scene", r#"fill="var(--ac)" opacity=".14""#),
+    ] {
+        let mut v = spec_with("front", None, "cuerpo");
+        v["template"] = json!(template);
+        let mut spec: SceneSpec = serde_json::from_value(v).unwrap();
+        assert!(
+            compile_to_html(&spec, &plain, assets)
+                .html
+                .contains(ornament)
+        );
+        spec.style_ref = "trazo-stickman".into();
+        assert!(
+            !compile_to_html(&spec, &stick, assets)
+                .html
+                .contains(ornament)
+        );
+    }
 }
 
 #[test]

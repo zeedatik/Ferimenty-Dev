@@ -6,7 +6,7 @@ use crate::llm::system_prompt;
 use crate::stages::issue;
 use ferimenty_domain::{
     ActionSource, Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, SceneBrief,
-    SceneDirection, SceneSpec, ShotScale, StyleConfig, ValidationReport,
+    SceneDirection, SceneSpec, ShotScale, ShotSize, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::brief::fold;
 use ferimenty_playbook::fidelity::{
@@ -24,6 +24,17 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
     }
     let mut svg = String::new();
     for layer in layers {
+        let label = fold(&layer["part"].as_str().unwrap_or("").trim().to_lowercase());
+        let head = label.split_whitespace().next().unwrap_or("");
+        if matches!(head, "lienzo" | "background" | "canvas" | "medallon")
+            || matches!(
+                label.as_str(),
+                "fondo" | "marco decorativo" | "recuadro decorativo"
+            )
+            || label.starts_with("fondo de la escena")
+        {
+            continue;
+        }
         let color = layer.get("color")?.as_str()?;
         let hex = tokens.color(color)?;
         let color = if tokens.color(background) == Some(hex) {
@@ -53,6 +64,13 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
             }
             // El fondo pertenece a la escena, no al objeto generado.
             ("rect", [0, 0, 100, 100]) => continue,
+            ("rect", [_, _, w, h])
+                if *w >= 85
+                    && *h >= 85
+                    && matches!(head, "fondo" | "encimera" | "mesa" | "suelo" | "pared") =>
+            {
+                continue;
+            }
             ("rect", [x, y, w, h]) if *x < 100 && *y < 100 && *w > 0 && *h > 0 => {
                 let w = (*w).min(100 - x);
                 let h = (*h).min(100 - y);
@@ -166,16 +184,33 @@ fn oriented_subject(label: &str, subject: &str, brief: &SceneBrief) -> Option<Fr
     })
 }
 
-fn illustrated_subject(label: &str, subject: &str, verb: &str) -> Option<Fragment> {
+fn illustrated_subject(
+    label: &str,
+    subject: &str,
+    verb: &str,
+    narration: &str,
+) -> Option<Fragment> {
     let head = handled_head(subject)?;
     let state = physical_state(split_pin(label).0).or_else(|| physical_state(verb));
     if state.is_some_and(|(_, variant)| !variant.contains(&"bent")) {
         return None;
     }
+    let narration = fold(&narration.to_lowercase());
+    let words: Vec<_> = narration
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let stain = words.windows(3).find_map(|span| match span {
+        ["mancha" | "manchas", "de", "miel"] => Some("amarillo"),
+        ["mancha" | "manchas", "de", "barro" | "tierra"] => Some("beige-d"),
+        ["mancha" | "manchas", "de", "tinta"] => Some("marino"),
+        ["mancha" | "manchas", "de", "harina"] => Some("blanco"),
+        _ => None,
+    });
     Some(Fragment {
         slot: "center".into(),
         viewbox: "0 0 100 100".into(),
-        svg: handled_object(head, state.is_some())?,
+        svg: handled_object(head, state.is_some(), stain)?,
     })
 }
 
@@ -212,6 +247,18 @@ pub(super) async fn fill_gap(
     let spoken: Vec<_> = narration.split(|c: char| !c.is_alphanumeric()).collect();
     let has_focal_prop = spec.hero.starts_with("props.");
     let can_draw = |label: &str| {
+        let gesture = fold(&label.to_lowercase())
+            .split(|c: char| !c.is_alphanumeric())
+            .find(|word| !matches!(*word, "" | "la" | "el" | "un" | "una"))
+            .is_some_and(|word| matches!(word, "mano" | "manos" | "brazo" | "brazos" | "mirada"));
+        if gesture
+            && action.is_some_and(|a| {
+                a.source == ActionSource::Model && a.shot != Some(ShotSize::Detalle)
+            })
+            && direction.is_some_and(|d| !d.cast.is_empty())
+        {
+            return false;
+        }
         action.is_none_or(|a| {
             a.source == ActionSource::User
                 || direction.is_none_or(|d| d.cast.is_empty())
@@ -348,7 +395,20 @@ pub(super) async fn fill_gap(
     let illustration_from_parts = requested_subject.and_then(|label| {
         let action = action.filter(|a| a.source == ActionSource::Model)?;
         let subject = subject?;
-        illustrated_subject(label, subject, &action.verb)
+        let stain_planned = [
+            Some(label.as_str()),
+            action.moment.as_deref(),
+            Some(&action.verb),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|field| field.to_lowercase().contains("manch"));
+        let details = if stain_planned {
+            &brief.beat.narration
+        } else {
+            ""
+        };
+        illustrated_subject(label, subject, &action.verb, details)
             .or_else(|| oriented_subject(label, subject, brief))
     });
     let selected = if let Some(fragment) = illustration_from_parts {
@@ -545,15 +605,19 @@ mod tests {
 
     #[test]
     fn object_parts_render_distinct_heads_and_preserve_the_bend() {
-        let spoon = illustrated_subject("cuchara @dibujo", "cuchara", "encontrar").unwrap();
-        let hooked = illustrated_subject("cuchara @dibujo", "cuchara", "mango doblado").unwrap();
-        let pan = illustrated_subject("sartén doblada", "sartén", "encontrar").unwrap();
+        let spoon = illustrated_subject("cuchara @dibujo", "cuchara", "encontrar", "").unwrap();
+        let hooked =
+            illustrated_subject("cuchara @dibujo", "cuchara", "mango doblado", "").unwrap();
+        let pan = illustrated_subject("sartén doblada", "sartén", "encontrar", "").unwrap();
         for art in [&spoon, &hooked, &pan] {
             assert!(ferimenty_scene::sanitize_svg(&art.svg).is_ok());
         }
         assert_ne!(spoon.svg, hooked.svg);
         assert_ne!(hooked.svg, pan.svg);
-        assert!(illustrated_subject("cuchara partida", "cuchara", "encontrar").is_none());
+        assert!(illustrated_subject("cuchara partida", "cuchara", "encontrar", "").is_none());
+        let stained =
+            illustrated_subject("lupita", "lupita", "ver", "Había una mancha de barro.").unwrap();
+        assert!(stained.svg.contains("var(--tok-beige-d)"));
     }
 
     #[test]
@@ -602,6 +666,8 @@ mod tests {
         assert!(ferimenty_scene::sanitize_svg(&svg).is_ok());
         let artwork = json!({"recipe":"appliance","layers":[
             {"shape":"rect","color":"teal","xy":[0,0,100,100]},
+            {"part":"fondo de la escena","shape":"rect","color":"blanco","xy":[10,10,90,90]},
+            {"part":"encimera","shape":"rect","color":"beige","xy":[10,10,90,90]},
             layers[0]
         ]});
         let free = illustration(&artwork, &tokens, "teal").unwrap();
