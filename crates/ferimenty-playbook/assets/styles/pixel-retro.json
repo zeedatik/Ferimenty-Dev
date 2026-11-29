@@ -83,6 +83,8 @@
     "cierre": "noche"
   },
   "scene_bg": {
+    "rain": "noche", "fog": "noche",
+    "parque": "bosque", "estacion": "bruma", "cafeteria": "bosque",
     "calle": "bruma",
     "ciudad": "bruma",
     "montana": "bosque",

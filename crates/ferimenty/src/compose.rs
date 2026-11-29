@@ -100,7 +100,10 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
     )?);
     let artifacts = Arc::new(FsArtifactStore::new(data_dir.join("proyectos")));
 
-    let mut app_cfg = AppConfig::default();
+    let mut app_cfg = AppConfig {
+        brand_watermark: cfg.assembler.brand_watermark,
+        ..AppConfig::default()
+    };
     let llm: Arc<dyn LlmBackend> = match cfg.llm.adapter.as_str() {
         "ollama" => {
             let mut c = OllamaConfig::default();

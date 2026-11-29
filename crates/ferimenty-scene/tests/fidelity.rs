@@ -204,7 +204,9 @@ fn contact_sheet_of_outfits_and_action_poses() {
 #[test]
 fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected() {
     let cat = AssetCatalog::embedded();
-    assert_eq!(cat.backdrops.len(), 10);
+    for added in ["parque", "estacion", "cafeteria"] {
+        assert!(cat.backdrops.contains_key(added));
+    }
     for scene in cat.backdrops.keys() {
         let mut v = spec_with("front", None, "cuerpo");
         v["bg"]["scene"] = json!(scene);

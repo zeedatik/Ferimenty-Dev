@@ -1,0 +1,18 @@
+{
+  "memoria": {
+    "setting": {"place": "Un barrio con parque, estación y cafetería", "era": "Actual", "backdrop": ""},
+    "cast": [
+      {"name":"Inés","symbol_id":"cuerpo","anchor":"Mujer adulta de pelo corto y chaqueta amarilla","accessories":[]},
+      {"name":"Nuria","symbol_id":"defensa","anchor":"Mujer de pelo rizado","accessories":[]},
+      {"name":"Darío","symbol_id":"sabio","anchor":"Hombre joven con el pelo recogido en coleta","accessories":[]}
+    ]
+  },
+  "narraciones": [
+    {"id":"I01-parque","tipo":"solo","fase":"ejemplo","emocion":"calm","reparto":["Inés"],"concepto":"Inés llega al parque en bicicleta","texto":"Inés pedaleaba en bicicleta por el parque al amanecer. Frenó junto a los árboles al ver el camino cortado."},
+    {"id":"I02-desconocida","tipo":"duo","fase":"ejemplo","emocion":"revelation","reparto":["Inés","Nuria"],"concepto":"Nuria muestra un billete a Inés","texto":"En la estación de tren, Nuria mostró un billete arrugado a Inés antes de que cerrara la puerta."},
+    {"id":"I03-numero-de-taza","tipo":"prop","fase":"ejemplo","emocion":"tension","reparto":[],"concepto":"El número estaba debajo de la taza","texto":"En la cafetería había una taza sobre la mesa. Al levantarla, apareció un papel con el número 18."},
+    {"id":"I04-espera","tipo":"duo","fase":"peligro","emocion":"tension","reparto":["Darío","Inés"],"concepto":"Darío llama desde el andén","texto":"De noche, Darío levantó la mano en el andén de la estación. Inés esperaba detrás de la línea amarilla con una mochila azul."},
+    {"id":"I05-parque-visitante","tipo":"duo","fase":"ejemplo","emocion":"calm","reparto":["Nuria"],"concepto":"Nuria saluda a la jardinera","texto":"En el parque, Nuria saludó a la jardinera mientras la jardinera recogía una regadera del sendero."},
+    {"id":"I06-corte-de-luz","tipo":"solo","fase":"peligro","emocion":"tension","reparto":["Darío"],"concepto":"Darío encuentra la salida durante el apagón","texto":"La cafetería quedó a oscuras. Darío se detuvo junto a la barra y vio la puerta al fondo, entre dos ventanas."}
+  ]
+}

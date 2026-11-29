@@ -4,7 +4,7 @@
 ## API (ferimenty-scene)
 `validate_spec(&Value, &StyleConfig) -> ValidationReport`, `sanitize_svg(&str) -> Result<String, Vec<ValidationIssue>>`,
 `autofix(SceneSpec, &ValidationReport) -> (SceneSpec, Vec<String>)`, `compile_to_html(&SceneSpec, &StyleTokens, &AssetCatalog) -> CompiledScene`,
-`fallback_spec(&Beat, &StyleConfig) -> SceneSpec`, `spec_hash`, `COMPILER_VERSION = "scene-compiler/6"`.
+`fallback_spec(&Beat, &StyleConfig) -> SceneSpec`, `spec_hash`, `COMPILER_VERSION = "scene-compiler/7"`.
 `StyleTokens` y `AssetCatalog` viven en `ferimenty-playbook` (reexportados por `scene`): `StyleTokens::load(preset, acento)` y `AssetCatalog::embedded()`.
 `CompiledScene { html, root_id, expected_size, metrics_script_present }`.
 

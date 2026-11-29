@@ -77,6 +77,7 @@
     "doubt"
   ],
   "props": {
+    "regadera": {"label":"REGADERA","aliases":["regadera de jardín","regadera de plantas","watering can"]},
     "flor": {
       "label": "POLEN",
       "aliases": [
@@ -628,6 +629,9 @@
       ],
       "native_cast": []
     },
+    "parque": {"label":"parque","aliases":["jardín","plaza arbolada"],"native_cast":[]},
+    "estacion": {"label":"estación","aliases":["andén","estación de tren","estación de metro"],"native_cast":[]},
+    "cafeteria": {"label":"cafetería","aliases":["cafetería","barra del café","cafetería del barrio"],"native_cast":[]},
     "espacio": {
       "label": "espacio",
       "aliases": [

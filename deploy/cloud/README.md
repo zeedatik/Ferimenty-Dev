@@ -112,6 +112,12 @@ El 2026-11-21, en macOS arm64 con Docker Engine 29.9.2, Compose v5.6.1 y Node v2
 
 ## Servidor Cloud de desarrollo y E2E de cobro con Stripe (modo test)
 
+### Cuentas, cuotas y referidos en local
+
+Cloud local procesa el registro, las aceptaciones, el acceso con código de correo, la sesión, su revocación y la recuperación. La prueba usa el correo de desarrollo `FERIMENTY_CLOUD_DEV_MAIL_FILE`. La web solicita estos servicios vía HTTP. Cloud también implementa la vinculación por navegador y código de dispositivo. El bundle local de generación aún carece de la integración cliente con esos servicios.
+
+La biblioteca de cuota calcula cuatro videos cada día UTC y hasta seis regeneraciones por video y veinte por día sin Premium, con esfuerzo Bajo o Medio. Integrar estas reglas con generación requiere las rutas de tickets y su conexión con el pipeline. En el bundle autónomo se aplican límites técnicos de 30 a 600 segundos y 3 a 60 escenas. `GET /v1/web/referidos` devolvió 404 en Cloud local. Los videos extra, pases y cupones de referidos siguen como reglas de producto. [Plan de suscripción y referidos](../../docs/18-plan-suscripcion-referidos-y-proteccion.md).
+
 `ferimenty-cloud` compone el servicio con Mongo y, si hay configuración, Stripe. **Es solo de desarrollo**: sin la custodia de la raíz (P-8) exige `FERIMENTY_CLOUD_DEV=1`, deriva sus llaves de `FERIMENTY_CLOUD_MASTER_SECRET` (hex, 32 bytes o más), solo atiende en loopback, escribe el correo en un archivo y acepta cualquier token de CAPTCHA. Rechaza llaves de Stripe que no sean de prueba.
 
 ```sh

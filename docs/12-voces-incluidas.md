@@ -8,6 +8,10 @@ Decisión del dueño: ofrecer 2 voces incluidas y gratis (una masculina y una fe
 
 Marcas: **[V]** verificado en fuente primaria (ficha o README oficial leído en esta sesión); **[S]** secundario (blog, espejo, agregador o inferencia); **[P]** pendiente de comprobar antes de producción.
 
+## Catálogo de respaldo en macOS
+
+El backend ofrece hasta cinco voces de macOS para español, si están instaladas. El orden es Paulina, Mónica, Eddy, Reed y Shelley. Para una voz con varias regiones se prioriza español de México. Es una selección editorial, ya que el catálogo carece de métricas de popularidad. El selector conserva Lucía y Mateo de Qwen y las voces propias. El adaptador usa la voz predeterminada del idioma si una referencia anterior dejó de ofrecerse.
+
 ## Resumen ejecutivo
 
 1. No hay hoy, verificado, un par masculino+femenino en español que sea a la vez natural, de licencia limpia y cuya cadena de datos esté documentada. Lo más cercano es la voz oficial `lola` de Pocket TTS (femenina, español) y las voces derivadas de Kokoro (`ef_dora`, `em_alex`, `em_santa`).

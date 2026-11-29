@@ -132,6 +132,15 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
         n(0.021 * s)
     );
     let face = radius * 2.4 * s;
+    if let Some(look) = &c.look {
+        let hair = crate::cast_art::hair_shape(look);
+        let _ = writeln!(
+            out,
+            r#"<path d="{hair}" fill="var(--ink)" transform="translate(0 {}) scale({})"/>"#,
+            n(-0.08 * s),
+            n(0.008 * s)
+        );
+    }
     out.push_str(&cx.use_(
         &format!("f-{}", c.expression),
         -face / 2.0,
@@ -172,7 +181,15 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, style: CharacterArt, out:
             n(y),
             n(size / 100.0)
         );
-        crate::cast_art::figure(out, style, &c.id, &c.pose, &c.expression, feet);
+        crate::cast_art::figure(
+            out,
+            style,
+            &c.id,
+            &c.pose,
+            &c.expression,
+            feet,
+            c.look.as_ref(),
+        );
         if let Some(outfit) = &c.outfit {
             let symbol = format!("o-{outfit}");
             if cx.cat.symbol(&symbol).is_some() {
@@ -350,7 +367,7 @@ fn icon_svg(
                 n(y - size * 0.28),
                 n(size / 160.0)
             );
-            crate::cast_art::figure(out, style, id, "front", "neutral", 118);
+            crate::cast_art::figure(out, style, id, "front", "neutral", 118, None);
             out.push_str("</g>");
             return;
         }
@@ -682,9 +699,13 @@ pub fn compile_to_html_at(
             .iter()
             .find(|item| !item.is_cast && spec.props[item.idx].id == "ic-bike")
     {
-        let car = placed
-            .iter()
-            .find(|item| !item.is_cast && spec.props[item.idx].id == "ic-car");
+        let car = placed.iter().find(|item| {
+            !item.is_cast
+                && matches!(
+                    spec.props[item.idx].id.as_str(),
+                    "ic-car" | "ic-barrier-block"
+                )
+        });
         let far = car.map_or(bike.cy + bike.down - 0.17 * h, |car| {
             car.cy + car.down * 0.72
         });
@@ -699,24 +720,37 @@ pub fn compile_to_html_at(
                 cx.use_("street-distant-blocks", 0.0, edge - depth, w, depth)
             );
         }
-        let _ = writeln!(
-            art,
-            r#"<rect x="0" y="{}" width="{}" height="{}" fill="var(--tok-gris)"/><rect x="0" y="{}" width="{}" height="{}" fill="var(--ink)" opacity=".25"/><path d="M0 {}H{}" stroke="var(--tok-blanco)" stroke-width="{}" opacity=".7" stroke-dasharray="{} {}"/><path d="M0 {}H{}" stroke="var(--tok-blanco)" stroke-width="{}" opacity=".6"/>"#,
-            n(edge),
-            n(w),
-            n(h - edge),
-            n(edge),
-            n(w),
-            n(h - edge),
-            n(lane),
-            n(w),
-            n(0.003 * h),
-            n(0.075 * w),
-            n(0.053 * w),
-            n(edge),
-            n(w),
-            n(0.005 * h)
-        );
+        if spec.bg.scene.as_deref() == Some("parque") {
+            let _ = writeln!(
+                art,
+                r#"<path d="M{} {}H{}L{} {}H{}Z" fill="var(--tok-beige)" opacity=".86"/>"#,
+                n(w * 0.20),
+                n(edge),
+                n(w * 0.78),
+                n(w * 0.96),
+                n(h),
+                n(w * 0.04)
+            );
+        } else {
+            let _ = writeln!(
+                art,
+                r#"<rect x="0" y="{}" width="{}" height="{}" fill="var(--tok-gris)"/><rect x="0" y="{}" width="{}" height="{}" fill="var(--ink)" opacity=".25"/><path d="M0 {}H{}" stroke="var(--tok-blanco)" stroke-width="{}" opacity=".7" stroke-dasharray="{} {}"/><path d="M0 {}H{}" stroke="var(--tok-blanco)" stroke-width="{}" opacity=".6"/>"#,
+                n(edge),
+                n(w),
+                n(h - edge),
+                n(edge),
+                n(w),
+                n(h - edge),
+                n(lane),
+                n(w),
+                n(0.003 * h),
+                n(0.075 * w),
+                n(0.053 * w),
+                n(edge),
+                n(w),
+                n(0.005 * h)
+            );
+        }
     }
     if staging == Some(Staging::Parked)
         && let Some(bike) = placed
@@ -800,18 +834,28 @@ pub fn compile_to_html_at(
             let staged_art = match (staging, p.id.as_str()) {
                 (Some(Staging::Riding), "ic-bike") => Some(("rider-bike", !spec.cast.is_empty())),
                 (Some(Staging::Riding), "ic-car") => Some(("street-car-profile", false)),
+                (Some(Staging::Riding), "ic-barrier-block") => Some(("ground-barrier", false)),
                 (Some(Staging::Parked), "ic-bike") => Some(("ground-bike", false)),
                 (Some(Staging::Parked), "puerta" | "ic-door") => Some(("ground-door", false)),
                 _ => None,
             };
             if let Some((art_id, flip)) = staged_art {
-                let u = cx.use_(
+                let mut u = cx.use_(
                     art_id,
                     it.cx - it.hw,
                     it.cy - it.up,
                     it.size,
                     it.up + it.down,
                 );
+                if art_id == "rider-bike"
+                    && let Some(look) = spec
+                        .composition
+                        .as_ref()
+                        .and_then(|c| c.rider_look.as_ref())
+                {
+                    let (skin, coat) = crate::cast_art::rider_colors(look);
+                    u = format!(r#"<g style="--rider-skin:{skin};--rider-coat:{coat}">{u}</g>"#);
+                }
                 if flip {
                     let _ = writeln!(
                         art,
@@ -854,6 +898,17 @@ pub fn compile_to_html_at(
                     );
                 } else {
                     let _ = writeln!(art, "{u}");
+                }
+                if p.id == "ic-file"
+                    && let Some(number) = spec.composition.as_ref().and_then(|c| c.note_number)
+                {
+                    let _ = writeln!(
+                        art,
+                        r#"<text x="{}" y="{}" text-anchor="middle" font-size="{}" font-family="sans-serif" font-weight="bold" fill="var(--ink)">{number}</text>"#,
+                        n(it.cx),
+                        n(it.cy + it.size * 0.1),
+                        n(it.size * 0.29)
+                    );
                 }
             }
         }

@@ -151,6 +151,7 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
             },
             outfit: None,
             body: None,
+            look: None,
         });
     }
     let (prop_id, prop_prefs): (Option<&str>, &[&str]) = match beat.tipo {

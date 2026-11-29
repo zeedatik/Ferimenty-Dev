@@ -153,6 +153,8 @@ pub struct AssemblerConfig {
     pub adapter: String,
     #[serde(default)]
     pub binary: Option<String>,
+    #[serde(default)]
+    pub brand_watermark: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

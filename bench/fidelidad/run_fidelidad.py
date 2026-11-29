@@ -62,6 +62,8 @@ def beats(ids, narraciones):
                    "enemigo": "Figura verde con espinas, amenazante"}
         for c in r4.CAST:
             c["anchor"] = neutros[c["symbol_id"]]
+        if cast := data["memoria"].get("cast"):
+            r4.CAST = cast
         r4.PERSONAJES = [{"nombre": c["symbol_id"], "descripcion": c["anchor"], "symbol_id": c["symbol_id"]} for c in r4.CAST]
     por_id = {n["id"].split("-")[0]: n for n in data["narraciones"]}
     out = []

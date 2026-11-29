@@ -4,6 +4,35 @@
 <path d="M0 120 Q60 100 100 130 T200 110 L200 125 Q150 140 100 148 T0 138 Z" fill="var(--tok-rosa)" opacity=".3"/>
 <path d="M0 340 Q50 320 100 335 T200 330 L200 355 L0 355 Z" fill="var(--tok-rosa)" opacity=".35"/>
 </symbol>
+<symbol id="bg-parque" viewBox="0 0 200 355" preserveAspectRatio="none">
+  <path d="M0 355V215Q45 198 107 222Q166 202 200 220V355Z" fill="var(--tok-verde-d)" opacity=".48"/>
+  <path d="M4 355Q60 266 81 222L95 219Q79 271 45 355Z" fill="var(--tok-beige)" opacity=".66"/>
+  <path d="M21 219V140M164 215V151M187 217V161" stroke="var(--tok-beige-d)" stroke-width="5"/>
+  <path d="M5 157Q-10 137 10 120Q11 99 28 108Q48 113 40 132Q49 157 24 157ZM149 172Q128 160 145 138Q151 120 170 131Q183 140 177 160L188 178Q171 187 149 172Z" fill="var(--tok-verde)" opacity=".65"/>
+  <path d="M126 235H169M129 225H167M130 235v11m35-11v11" stroke="var(--tok-naranja-d)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M22 260h13m112 32h13m9-23h8m-94 57h15" stroke="var(--tok-verde)" opacity=".63" stroke-width="2.5"/>
+</symbol>
+<symbol id="bg-estacion" viewBox="0 0 200 355" preserveAspectRatio="none">
+  <path d="M0 116L200 125V138L0 130Z" fill="var(--tok-marino)" opacity=".55"/>
+  <path d="M22 130v122m143-115v91" stroke="var(--tok-marino)" opacity=".45" stroke-width="5"/>
+  <path d="M64 189Q64 174 79 173L200 151V220L75 239Q64 240 64 230Z" fill="var(--tok-azul)" opacity=".46"/>
+  <path d="M80 187L107 183V201L80 206ZM115 181L144 175V194L115 199ZM153 173L183 167V187L153 193Z" fill="var(--tok-celeste)" opacity=".67"/>
+  <path d="M0 262L200 221V355H0Z" fill="var(--tok-gris)" opacity=".35"/>
+  <path d="M0 264L200 222" stroke="var(--tok-amarillo)" opacity=".64" stroke-width="4"/>
+  <path d="M0 294L200 241M0 307L200 250" stroke="var(--ink)" opacity=".25" stroke-width="2"/>
+</symbol>
+<symbol id="bg-cafeteria" viewBox="0 0 200 355" preserveAspectRatio="none">
+  <path d="M18 138H76V206H18Z" fill="var(--tok-celeste)" opacity=".37"/>
+  <path d="M18 137H76V206H18Zm29 0v68m-28-37h56" stroke="var(--tok-beige-d)" stroke-width="3" opacity=".7" fill="none"/>
+  <path d="M108 151h71m-71 30h71" stroke="var(--tok-beige-d)" stroke-width="4" opacity=".7"/>
+  <path d="M119 148v-11h8v11m15 0v-9h11v9m4 31v-10h8v10" fill="none" stroke="var(--tok-blanco)" stroke-width="3" opacity=".51"/>
+  <path d="M93 220H200V258H93Z" fill="var(--tok-naranja-d)" opacity=".52"/>
+  <path d="M90 219H200" stroke="var(--tok-beige)" stroke-width="5" opacity=".76"/>
+  <path d="M0 273H200V355H0Z" fill="var(--tok-beige-d)" opacity=".27"/>
+  <path d="M59 112v12m86-12v17" stroke="var(--ink)" opacity=".28" stroke-width="2"/>
+  <ellipse cx="59" cy="125" rx="8" ry="4" fill="var(--tok-amarillo)" opacity=".5"/>
+  <ellipse cx="145" cy="130" rx="8" ry="4" fill="var(--tok-amarillo)" opacity=".5"/>
+</symbol>
 <symbol id="bg-cocina" viewBox="0 0 200 355" preserveAspectRatio="none">
 <rect y="207" width="200" height="148" fill="var(--ink)" opacity=".23"/>
 <path d="M131 116H185V173H131Z M158 116V173" fill="var(--tok-beige)" fill-opacity=".30" stroke="var(--tok-beige)" stroke-opacity=".57" stroke-width="2"/>

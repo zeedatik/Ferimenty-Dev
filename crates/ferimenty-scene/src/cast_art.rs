@@ -1,5 +1,6 @@
 //! Geometría original del reparto. Las familias comparten el anclaje de cabeza y suelo del plano.
 
+use ferimenty_domain::{CharacterLook, HairShape, LookColor, Presentation};
 use ferimenty_playbook::CharacterArt;
 use std::fmt::Write;
 
@@ -10,7 +11,46 @@ struct Wardrobe {
     light: &'static str,
 }
 
-fn wardrobe(id: &str) -> Wardrobe {
+fn swatch(color: LookColor) -> (&'static str, &'static str) {
+    match color {
+        LookColor::Black => ("#2d2d36", "#656474"),
+        LookColor::Brown => ("#67482e", "#a2805d"),
+        LookColor::Blond => ("#b48649", "#dcb574"),
+        LookColor::Gray => ("#747783", "#abb1ba"),
+        LookColor::White => ("#d9d6cc", "#f1eee9"),
+        LookColor::Red => ("#9f4045", "#df7978"),
+        LookColor::Green => ("#427351", "#90b788"),
+        LookColor::Blue => ("#3d628b", "#7a9dcc"),
+        LookColor::Yellow => ("#c39534", "#f3cd70"),
+        LookColor::Purple => ("#715382", "#a58bb9"),
+    }
+}
+
+fn wardrobe(id: &str, look: Option<&CharacterLook>) -> Wardrobe {
+    if let Some(look) = look {
+        let skins = ["#d79c77", "#98634b", "#c18a68", "#e1b294", "#ab7158"];
+        let hairs = ["#382a26", "#242530", "#623d2c", "#54434a", "#79604a"];
+        let coats = [
+            ("#347874", "#73a8a2"),
+            ("#79536c", "#ad829d"),
+            ("#6f6146", "#c1a669"),
+            ("#38567c", "#658ab5"),
+            ("#854f40", "#c27c62"),
+            ("#47594a", "#829d79"),
+        ];
+        let n = look.variant as usize;
+        let (coat, light) = look
+            .garment_color
+            .map_or(coats[(n >> 8) % coats.len()], swatch);
+        return Wardrobe {
+            skin: skins[(n >> 4) % skins.len()],
+            hair: look
+                .hair_color
+                .map_or(hairs[(n >> 12) % hairs.len()], |color| swatch(color).0),
+            coat,
+            light,
+        };
+    }
     let (skin, hair, coat, light) = match id {
         "defensa" => ("#98634b", "#282332", "#625477", "#ab90b4"),
         "sabio" => ("#c18a68", "#c6c5c2", "#414956", "#8b9baf"),
@@ -24,6 +64,30 @@ fn wardrobe(id: &str) -> Wardrobe {
         coat,
         light,
     }
+}
+
+pub(crate) fn hair_shape(look: &CharacterLook) -> &'static str {
+    match look.hair {
+        HairShape::Short => "M-17 3Q-21-7-16-17Q-9-27 5-24Q18-22 18-8L16-1L13-12Q2-8-11-13L-15-5Z",
+        HairShape::Curly => {
+            "M-17 2Q-23 0-20-7Q-26-13-19-17Q-20-24-12-25Q-7-31-2-27Q5-32 10-26Q19-28 20-21Q27-18 22-11Q25-3 17 3L13-10Q4-13-12-12Z"
+        }
+        HairShape::Bob => {
+            "M-20 12Q-24-4-19-17Q-13-28 0-27Q16-27 21-13Q24-1 18 16L12 12Q17 3 13-10Q1-9-11-15Q-19-5-12 13Z"
+        }
+        HairShape::Long => {
+            "M-18 0Q-22-16-10-23Q5-30 17-21Q26-13 21 4L25 26Q18 32 13 25L14-10Q5-6-12-16L-15 0L-12 25Q-20 30-25 23Z"
+        }
+        HairShape::Tied => {
+            "M-16-4Q-21-14-13-22Q-4-29 10-25Q20-21 19-11Q27-15 32-8Q36 3 28 18L21 10Q25 4 23-4L16-8L10-14Q0-8-13-13Z"
+        }
+        HairShape::Shaved => "M-14-13Q-6-23 4-21Q13-21 16-12Q5-17-14-13Z",
+    }
+}
+
+pub(crate) fn rider_colors(look: &CharacterLook) -> (&'static str, &'static str) {
+    let outfit = wardrobe("", Some(look));
+    (outfit.skin, outfit.coat)
 }
 
 struct Acting {
@@ -110,20 +174,32 @@ fn arms(out: &mut String, a: &Acting, coat: &str, skin: &str, comic: bool) {
     );
 }
 
-fn drawn_person(out: &mut String, id: &str, acting: &Acting, intent: &str, feet: i32, comic: bool) {
+fn drawn_person(
+    out: &mut String,
+    id: &str,
+    acting: &Acting,
+    intent: &str,
+    feet: i32,
+    comic: bool,
+    look: Option<&CharacterLook>,
+) {
     let Wardrobe {
         skin,
         hair,
         coat,
         light,
-    } = wardrobe(id);
+    } = wardrobe(id, look);
     let (coat, light, edge, jaw, torso) = if comic {
-        let (coat, light) = match id {
-            "defensa" => ("#734457", "#b27788"),
-            "doctor" => ("#897052", "#d2b182"),
-            "sabio" => ("#54636a", "#8a9fa0"),
-            "enemigo" => ("#5c4242", "#9f6960"),
-            _ => ("#a65438", "#dc925f"),
+        let (coat, light) = if look.is_some() {
+            (coat, light)
+        } else {
+            match id {
+                "defensa" => ("#734457", "#b27788"),
+                "doctor" => ("#897052", "#d2b182"),
+                "sabio" => ("#54636a", "#8a9fa0"),
+                "enemigo" => ("#5c4242", "#9f6960"),
+                _ => ("#a65438", "#dc925f"),
+            }
         };
         (
             coat,
@@ -140,6 +216,11 @@ fn drawn_person(out: &mut String, id: &str, acting: &Acting, intent: &str, feet:
             15,
             "M-20 29Q-14 21-7 20H7Q14 21 20 29L16 68Q1 73-17 68Z",
         )
+    };
+    let jaw = if look.is_some_and(|look| look.presentation == Presentation::Feminine) {
+        jaw - 2
+    } else {
+        jaw
     };
     legs(
         out,
@@ -164,15 +245,19 @@ fn drawn_person(out: &mut String, id: &str, acting: &Acting, intent: &str, feet:
             r##"<path d="M-7 24L0 28L7 24L5 48H-5Z" fill="#efe0c9"/><path d="M-13 27L-15 57M13 27L15 57" stroke="{light}" stroke-opacity=".58" stroke-width="2" stroke-linecap="round"/><path d="M3 26V69" stroke="#242631" opacity=".4" fill="none" stroke-width="1.2"/>"##
         );
     }
-    let hair_path = match id {
-        "defensa" => {
-            "M-17 3Q-24-5-19-14Q-17-23-7-25Q5-31 15-24Q23-21 20-5L15-8L12-15Q3-11-13-14L-16 4Z"
+    let hair_path = if let Some(look) = look {
+        hair_shape(look)
+    } else {
+        match id {
+            "defensa" => {
+                "M-17 3Q-24-5-19-14Q-17-23-7-25Q5-31 15-24Q23-21 20-5L15-8L12-15Q3-11-13-14L-16 4Z"
+            }
+            "sabio" => "M-16 3Q-23-6-16-17Q-13-22-8-21L-12-11L-12 0Z M13-13L7-23Q18-24 19-9L16 2Z",
+            _ if comic => {
+                "M-21 1L-24-12L-19-24L-11-23L-7-30L2-27L9-31L15-25L21-23L24-10L19 1L15-12L5-10L-3-14L-15-10Z"
+            }
+            _ => "M-17 3Q-21-7-16-17Q-9-27 5-24Q18-22 18-8L16-1L13-12Q2-8-11-13L-15-5Z",
         }
-        "sabio" => "M-16 3Q-23-6-16-17Q-13-22-8-21L-12-11L-12 0Z M13-13L7-23Q18-24 19-9L16 2Z",
-        _ if comic => {
-            "M-21 1L-24-12L-19-24L-11-23L-7-30L2-27L9-31L15-25L21-23L24-10L19 1L15-12L5-10L-3-14L-15-10Z"
-        }
-        _ => "M-17 3Q-21-7-16-17Q-9-27 5-24Q18-22 18-8L16-1L13-12Q2-8-11-13L-15-5Z",
     };
     let _ = write!(out, r#"<path d="{hair_path}" fill="{hair}"/>"#);
     if id == "sabio" {
@@ -184,13 +269,21 @@ fn drawn_person(out: &mut String, id: &str, acting: &Acting, intent: &str, feet:
     expression(out, intent, comic);
 }
 
-fn graphic_person(out: &mut String, id: &str, a: &Acting, intent: &str, feet: i32) {
+fn graphic_person(
+    out: &mut String,
+    id: &str,
+    a: &Acting,
+    intent: &str,
+    feet: i32,
+    look: Option<&CharacterLook>,
+) {
     let Wardrobe {
         skin,
         hair,
         coat,
         light,
-    } = wardrobe(id);
+    } = wardrobe(id, look);
+    let hair_path = look.map_or("M-16 10L-23-12L-10-25L13-25L21-10L4-12L-9-5Z", hair_shape);
     let (lx, ly) = a.left;
     let (rx, ry) = a.right;
     let hem = feet - 28;
@@ -198,7 +291,7 @@ fn graphic_person(out: &mut String, id: &str, a: &Acting, intent: &str, feet: i3
     let right = 10 + a.step;
     let _ = write!(
         out,
-        r##"<path d="M-15 {hem}L{} {feet}H{}L-2 {hem} M3 {hem}L{} {feet}H{}L17 {hem}" fill="#7791a7"/><path d="M-12 24L-27 37L-37 {hem}L34 {hem}L25 35L10 22Z" fill="{coat}"/><path d="M0 25L25 35L34 {hem}H0Z" fill="#202c41" opacity=".61"/><path d="M-13 25L0 36L11 24L4 52L-6 48Z" fill="{light}"/><path d="M-23 38L{lx} {ly} M21 36L{rx} {ry}" stroke="{light}" stroke-width="8" fill="none" stroke-linecap="square"/><path d="M-14-14L8-22L19-7L17 10L4 20L-12 12Z" fill="{skin}"/><path d="M-16 10L-23-12L-10-25L13-25L21-10L4-12L-9-5Z" fill="{hair}"/><path d="M4-3H11 M1 {}h9" stroke="#292731" stroke-width="2.2"/>"##,
+        r##"<path d="M-15 {hem}L{} {feet}H{}L-2 {hem} M3 {hem}L{} {feet}H{}L17 {hem}" fill="#7791a7"/><path d="M-12 24L-27 37L-37 {hem}L34 {hem}L25 35L10 22Z" fill="{coat}"/><path d="M0 25L25 35L34 {hem}H0Z" fill="#202c41" opacity=".61"/><path d="M-13 25L0 36L11 24L4 52L-6 48Z" fill="{light}"/><path d="M-23 38L{lx} {ly} M21 36L{rx} {ry}" stroke="{light}" stroke-width="8" fill="none" stroke-linecap="square"/><path d="M-14-14L8-22L19-7L17 10L4 20L-12 12Z" fill="{skin}"/><path d="{hair_path}" fill="{hair}"/><path d="M4-3H11 M1 {}h9" stroke="#292731" stroke-width="2.2"/>"##,
         left - 5,
         left + 6,
         right - 5,
@@ -229,13 +322,29 @@ fn hud_person(out: &mut String, a: &Acting, intent: &str, feet: i32, light: &str
     );
 }
 
-fn pixel_person(out: &mut String, id: &str, a: &Acting, intent: &str, feet: i32) {
+fn pixel_person(
+    out: &mut String,
+    id: &str,
+    a: &Acting,
+    intent: &str,
+    feet: i32,
+    look: Option<&CharacterLook>,
+) {
     let Wardrobe {
         skin,
         hair,
         coat,
         light,
-    } = wardrobe(id);
+    } = wardrobe(id, look);
+    let hair_path = match look.map(|item| item.hair) {
+        Some(HairShape::Bob | HairShape::Long) => "M-20-16H-12V-24H12V-20H20V16H12V-12H-12V16H-20Z",
+        Some(HairShape::Tied) => "M-20-16H-12V-24H12V-20H24V-12H32V8H24V-8H12V-12H-12V0H-20Z",
+        Some(HairShape::Curly) => {
+            "M-24-16H-16V-24H-4V-28H8V-24H20V-16H24V0H16V-8H8V-12H-12V-8H-24Z"
+        }
+        Some(HairShape::Shaved) => "M-12-20H12V-16H-12Z",
+        _ => "M-20-16H-12V-24H12V-20H20V-8H12V-12H-12V0H-20Z",
+    };
     let x = |n: i32| (n as f32 / 4.0).round() as i32 * 4;
     let (left, right, heel) = (x(-12 - a.step), x(12 + a.step), x(feet - 8));
     let (lx, ly) = (x(a.left.0), x(a.left.1));
@@ -243,7 +352,7 @@ fn pixel_person(out: &mut String, id: &str, a: &Acting, intent: &str, feet: i32)
     let shadow = "#25213c";
     let _ = write!(
         out,
-        r##"<g shape-rendering="crispEdges"><path d="M-20 60H-4V80H{left}V{heel}H{}V80H-20Z M4 60H20V80H{}V{heel}H{right}V80H4Z" fill="#4b5282"/><path d="M{} {heel}h16v8h-16Z M{} {heel}h16v8h-16Z" fill="{shadow}"/><path d="M-24 28H-16V48H{lx}V{ly}H{}V48H-24Z M16 28H24V{ry}H{rx}V{}H16Z" fill="{light}"/><path d="M{lx} {ly}h8v8h-8Z M{rx} {ry}h8v8h-8Z" fill="{skin}"/><path d="M-20 24H20V64H-20Z" fill="{coat}"/><path d="M-16 28H-8V60H-16Z M-4 24H4V56H-4Z" fill="{light}"/><path d="M-20-20H16V-16H20V8H16V16H-16V12H-20Z" fill="{shadow}"/><path d="M-16-16H16V8H12V12H-12V8H-16Z M-4 12H4V24H-4Z" fill="{skin}"/><path d="M-20-16H-12V-24H12V-20H20V-8H12V-12H-12V0H-20Z" fill="{hair}"/><path d="M-12-4h4v4h-4Z M8-4h4v4H8Z M-4 {}h8v4h-8Z" fill="{shadow}"/></g>"##,
+        r##"<g shape-rendering="crispEdges"><path d="M-20 60H-4V80H{left}V{heel}H{}V80H-20Z M4 60H20V80H{}V{heel}H{right}V80H4Z" fill="#4b5282"/><path d="M{} {heel}h16v8h-16Z M{} {heel}h16v8h-16Z" fill="{shadow}"/><path d="M-24 28H-16V48H{lx}V{ly}H{}V48H-24Z M16 28H24V{ry}H{rx}V{}H16Z" fill="{light}"/><path d="M{lx} {ly}h8v8h-8Z M{rx} {ry}h8v8h-8Z" fill="{skin}"/><path d="M-20 24H20V64H-20Z" fill="{coat}"/><path d="M-16 28H-8V60H-16Z M-4 24H4V56H-4Z" fill="{light}"/><path d="M-20-20H16V-16H20V8H16V16H-16V12H-20Z" fill="{shadow}"/><path d="M-16-16H16V8H12V12H-12V8H-16Z M-4 12H4V24H-4Z" fill="{skin}"/><path d="{hair_path}" fill="{hair}"/><path d="M-12-4h4v4h-4Z M8-4h4v4H8Z M-4 {}h8v4h-8Z" fill="{shadow}"/></g>"##,
         left + 8,
         right + 8,
         left - 4,
@@ -266,6 +375,7 @@ pub(crate) fn figure(
     pose: &str,
     intent: &str,
     feet: i32,
+    look: Option<&CharacterLook>,
 ) {
     let a = acting(pose);
     let name = match style {
@@ -282,12 +392,18 @@ pub(crate) fn figure(
         a.tilt
     );
     match style {
-        CharacterArt::Human | CharacterArt::Comic => {
-            drawn_person(out, id, &a, intent, feet, style == CharacterArt::Comic)
-        }
-        CharacterArt::Graphic => graphic_person(out, id, &a, intent, feet),
-        CharacterArt::Hud => hud_person(out, &a, intent, feet, wardrobe(id).light),
-        CharacterArt::Pixel => pixel_person(out, id, &a, intent, feet),
+        CharacterArt::Human | CharacterArt::Comic => drawn_person(
+            out,
+            id,
+            &a,
+            intent,
+            feet,
+            style == CharacterArt::Comic,
+            look,
+        ),
+        CharacterArt::Graphic => graphic_person(out, id, &a, intent, feet, look),
+        CharacterArt::Hud => hud_person(out, &a, intent, feet, wardrobe(id, look).light),
+        CharacterArt::Pixel => pixel_person(out, id, &a, intent, feet, look),
         _ => {}
     }
     out.push_str("</g>");

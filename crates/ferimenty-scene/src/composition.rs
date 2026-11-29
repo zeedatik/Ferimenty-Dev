@@ -200,7 +200,11 @@ pub fn place(
                 actor.feet = feet;
                 items.push(actor);
             }
-            if let Some(car) = spec.props.iter().position(|p| p.id == "ic-car") {
+            if let Some(car) = spec
+                .props
+                .iter()
+                .position(|p| matches!(p.id.as_str(), "ic-car" | "ic-barrier-block"))
+            {
                 let size = (0.42 * width).min(0.50 * fh);
                 let back_lane = (f.top + 0.43 * fh)
                     .min(bicycle.cy - bicycle.up - size * 0.21 - 0.035 * fh)
@@ -1319,6 +1323,8 @@ pub fn compose(
         anchor,
         floor: spec.bg.scene.is_none(),
         staging: None,
+        rider_look: None,
+        note_number: None,
     });
     // jerarquía mínima y vacío: sube el plano o añade suelo
     let cat = AssetCatalog::embedded();

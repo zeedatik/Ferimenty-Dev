@@ -349,6 +349,7 @@ async fn render(
             fps: inner.cfg.fps,
             beats,
             incluir_subtitulos: output.subtitles,
+            brand_watermark: inner.cfg.brand_watermark,
             partes_video: output.parts,
             caption_style: rp::CaptionStyle::default(),
             ass_path: ass_path.clone(),

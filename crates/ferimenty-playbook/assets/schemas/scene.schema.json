@@ -94,6 +94,8 @@
         "shot": {"enum": ["general", "medio", "primer-plano"]},
         "anchor": {"enum": ["center", "center-low", "third-left", "third-right"]},
         "floor": {"type": "boolean"},
+        "rider_look": {"$ref": "#/$defs/character_look"},
+        "note_number": {"type": "integer", "minimum": 0, "maximum": 9999},
         "staging": {
           "oneOf": [
             {"type": "object", "properties": {"kind": {"const": "on-surface"}, "surface": {"enum": ["roof", "wood", "counter"]}}, "required": ["kind", "surface"], "additionalProperties": false},
@@ -178,9 +180,21 @@
         "slot": {"type": "string", "minLength": 1},
         "scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 2},
         "outfit": {"type": ["string", "null"]},
-        "body": {"type": ["string", "null"]}
+        "body": {"type": ["string", "null"]},
+        "look": {"$ref": "#/$defs/character_look"}
       }
     },
+    "character_look": {
+      "type": "object", "additionalProperties": false, "required": ["variant", "hair", "presentation"],
+      "properties": {
+        "variant": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "hair": {"enum": ["short", "curly", "bob", "long", "tied", "shaved"]},
+        "presentation": {"enum": ["feminine", "masculine", "unspecified"]},
+        "garment_color": {"$ref": "#/$defs/look_color"},
+        "hair_color": {"$ref": "#/$defs/look_color"}
+      }
+    },
+    "look_color": {"enum": ["black", "brown", "blond", "gray", "white", "red", "green", "blue", "yellow", "purple"]},
     "prop": {
       "type": "object",
       "additionalProperties": false,

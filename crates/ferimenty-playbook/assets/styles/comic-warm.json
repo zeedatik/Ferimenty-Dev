@@ -68,6 +68,8 @@
     "cierre": "sepia"
   },
   "scene_bg": {
+    "rain": "pizarra", "fog": "cafe",
+    "parque": "oliva", "estacion": "ocre", "cafeteria": "oliva",
     "calle": "ocre", "ciudad": "ocre", "montana": "oliva", "habitacion": "arcilla", "biblioteca": "sepia",
     "cocina": "oliva", "taller": "sepia", "pasillo": "arcilla", "espacio": "pizarra", "interior-cuerpo": "cafe",
     "night": "pizarra", "unlit": "cafe", "dawn": "arcilla", "day": "ocre",

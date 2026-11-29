@@ -635,6 +635,7 @@ fn illustrate_fallback(
             scale: if i == 0 { 1.0 } else { 0.8 },
             outfit: outfit.clone(),
             body: None,
+            look: None,
         })
         .collect();
     let prop_slots = ["above-right", "above-left"];
@@ -1643,6 +1644,11 @@ fn apply_narrative_palette(
         ("dawn", &["al amanecer", "al atardecer", "al anochecer"]),
         ("night", &["de noche", "a medianoche", "por la noche"]),
         (
+            "rain",
+            &["bajo la lluvia", "llovia", "llovizna", "cielo nublado"],
+        ),
+        ("fog", &["entre la niebla", "bruma espesa", "con neblina"]),
+        (
             "day",
             &["a plena luz del dia", "al mediodia", "por la manana"],
         ),
@@ -2495,6 +2501,7 @@ async fn llm_loop(
             &mut w.report,
         )
         .await?;
+        super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
         w.spec = Some(spec.clone());
         let slot = w.scene_slot(&mut p.beats[w.idx]);
         let prev_png = slot.as_ref().and_then(|s| s.png.clone());

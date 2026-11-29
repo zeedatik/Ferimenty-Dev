@@ -57,6 +57,10 @@ El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para co
 
 ## Verificación local del bundle
 
+### Identidad visual y marca en el bundle v15 (2026-11-28)
+
+Release arm64 instalado en `target/macos/Ferimenty.app`. Pasaron el smoke `fake` y el diagnóstico `dev-mac`. El backend usa identidad visual de la memoria, limita el catálogo de respaldo y quema la marca del perfil en el video. SHA-256 `1ae667314b593fe05b4cba53accdf7f63cda386d27e15f8d82ddab1de5c8f17c`. La versión anterior quedó en `target/macos/Ferimenty-anterior-d70b2e7.app`. [Pruebas locales](../../docs/continuidad.md#identidad-visual-exportación-y-cuentas-locales-2026-11-28).
+
 ### Relaciones físicas y objetos en el bundle v15 (2026-11-28)
 
 La versión release arm64 está instalada en `target/macos/Ferimenty.app`. Pasaron el smoke `fake` y el diagnóstico `dev-mac`. SHA-256 del backend `f622944b956c93065d5ebbcaceea51c47cfd36d2fac46e2e5e4209a87df10d35`. La versión anterior quedó en `target/macos/Ferimenty-anterior-9dcd3e1.app`. [Pruebas y capturas](../../docs/continuidad.md#relaciones-físicas-en-el-plano-2026-11-28).

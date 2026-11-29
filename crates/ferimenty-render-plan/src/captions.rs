@@ -245,7 +245,21 @@ Style: Default,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00101010,&H00000000,-1,0,0,
 
 /// Número de eventos `Dialogue` (uno por palabra activa).
 pub fn count_events(ass: &str) -> usize {
-    ass.lines().filter(|l| l.starts_with("Dialogue:")).count()
+    ass.lines()
+        .filter(|l| l.starts_with("Dialogue: 0,"))
+        .count()
+}
+
+pub(crate) fn append_brand_watermark(ass: &mut String, (w, h): (u32, u32), seconds: f64) {
+    use std::fmt::Write;
+    let size = (w.min(h) / 15).max(12);
+    let end = ass_time(seconds + 0.025);
+    let _ = writeln!(
+        ass,
+        "Dialogue: 1,0:00:00.00,{end},Default,,0,0,0,,{{\\an5\\pos({},{})\\fs{size}\\alpha&H62&\\bord2\\shad0}}Ferimenty",
+        w / 2,
+        h / 2
+    );
 }
 
 fn parse_ass_time(t: &str) -> Option<f64> {

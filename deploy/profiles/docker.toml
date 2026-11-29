@@ -29,5 +29,6 @@ binary = "/usr/bin/chromium"
 extra_args = ["--no-sandbox"]
 
 [assembler]
+brand_watermark = true
 adapter = "ffmpeg"
 binary = "/usr/bin/ffmpeg"

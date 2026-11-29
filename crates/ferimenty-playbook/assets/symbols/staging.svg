@@ -27,6 +27,26 @@
   <path d="M0 75V36H21V29H49V43H62V20H93V33H110V45H136V15H161V31H178V38H200V75Z" fill="var(--tok-gris)" opacity=".48"/>
   <path d="M7 50h7m13-8h14m28 3h8m7 0h5m54-14h11m-11 13h11m32 10h7" stroke="var(--tok-blanco)" stroke-width="3" opacity=".5"/>
 </symbol>
+<symbol id="draw-ic-file" viewBox="0 0 100 100">
+  <path d="M22 13H67L80 27V85H22Z" fill="var(--prop-fill,var(--tok-blanco))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M67 14V27H80M30 72h39m-39 6h27" fill="none" stroke="var(--ink)" stroke-width="2.3" opacity=".4"/>
+</symbol>
+<symbol id="p-regadera" viewBox="0 0 100 100">
+  <path d="M57 32Q64 14 84 25Q97 37 77 59L68 53Q79 37 78 32Q70 27 64 42Z" fill="var(--tok-beige)" stroke="var(--ink)" stroke-width="4"/>
+  <path d="M31 54L17 25 9 21 4 30 13 35 20 66Z" fill="var(--tok-verde)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M25 43H72L78 77Q78 84 69 84H28Q20 84 20 76Z" fill="var(--tok-verde)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M31 51Q30 63 31 74" fill="none" stroke="var(--tok-blanco)" opacity=".58" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="draw-ic-ticket" viewBox="0 0 100 100">
+  <path d="M7 30H93V43Q80 48 93 57V70H7V57Q20 50 7 43Z" fill="var(--prop-fill,var(--tok-beige))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M65 31v38" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 4"/>
+  <path d="M26 40h24m-24 12h20m-20 8h12" stroke="var(--ink)" opacity=".45" stroke-width="3" stroke-linecap="round"/>
+</symbol>
+<symbol id="ground-barrier" viewBox="0 0 168 70">
+  <path d="M25 38L19 64H32L38 38M127 38l9 26h13l-8-26" fill="var(--tok-beige-d)" stroke="var(--ink)" stroke-width="4"/>
+  <path d="M7 18H161V44H7Z" fill="var(--tok-naranja)" stroke="var(--ink)" stroke-width="4"/>
+  <path d="M29 20 18 42m39-22L46 42m39-22L74 42m39-22-11 22m39-22-11 22" stroke="var(--tok-blanco)" stroke-width="10"/>
+</symbol>
 <symbol id="surface-roof" viewBox="0 0 200 120" preserveAspectRatio="none">
   <path d="M22 42H178V120H22Z" fill="var(--tok-beige)" stroke="var(--ink)" stroke-width="3"/>
   <path d="M5 47 34 14H170l25 33Z" fill="var(--tok-naranja-d)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
@@ -50,9 +70,9 @@
   <g fill="none" stroke="var(--ink)" stroke-width="6"><circle cx="34" cy="121" r="23"/><circle cx="142" cy="121" r="23"/></g>
   <path d="M34 121 58 87h55L81 121H34m47 0L58 87l-6-15m61 15 29 34-20-57m-5-3h22M41 71h25" fill="none" stroke="var(--tok-naranja)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="m60 70 29 26-10 21m-23-45 7 38 13 5" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M55 68Q60 43 87 34l11 12-29 26Z" fill="var(--tok-turquesa)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M55 68Q60 43 87 34l11 12-29 26Z" fill="var(--rider-coat,var(--tok-turquesa))" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
   <path d="m90 39 14 21 20 1" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m90 39 14 21 20 1" fill="none" stroke="var(--tok-turquesa)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="101" cy="26" r="12" fill="var(--tok-beige)" stroke="var(--ink)" stroke-width="3"/>
+  <path d="m90 39 14 21 20 1" fill="none" stroke="var(--rider-coat,var(--tok-turquesa))" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="101" cy="26" r="12" fill="var(--rider-skin,var(--tok-beige))" stroke="var(--ink)" stroke-width="3"/>
   <path d="M87 22Q88 6 102 7Q115 8 117 20l-10 6Z" fill="var(--tok-azul)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
 </symbol>

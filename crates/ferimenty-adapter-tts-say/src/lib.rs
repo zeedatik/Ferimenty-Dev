@@ -20,6 +20,14 @@ pub const SILENCE_S: f32 = 1.5;
 pub const ADAPTER_VERSION: &str = "tts-say/1";
 /// Orden de preferencia para la voz por defecto del español.
 const PREFERRED: [&str; 4] = ["Paulina", "Mónica", "Monica", "Eddy"];
+const INCLUDED: [&str; 5] = ["Paulina", "Mónica", "Eddy", "Reed", "Shelley"];
+
+fn voice_named(voice: &VoiceInfo, name: &str) -> bool {
+    voice.idioma.starts_with("es")
+        && voice.nombre.split(" (").next().is_some_and(|candidate| {
+            candidate == name || (name == "Mónica" && candidate == "Monica")
+        })
+}
 
 #[derive(Clone, Debug)]
 pub struct SayConfig {
@@ -82,7 +90,9 @@ impl SayTts {
             }
         };
         if let Some(n) = want
-            && let Some(v) = all.iter().find(|v| v.id == n || v.nombre == n)
+            && let Some(v) = all.iter().find(|v| {
+                (v.id == n || v.nombre == n) && INCLUDED.iter().any(|name| voice_named(v, name))
+            })
         {
             return Ok(v.id.clone());
         }
@@ -311,10 +321,17 @@ impl SpeechSynthesizer for SayTts {
     }
 
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {
-        let mut v = self.raw_voices().await?;
-        // Español primero (las voces del producto); el resto sigue disponible.
-        v.sort_by_key(|x| !x.idioma.starts_with("es"));
-        Ok(v)
+        let voices = self.raw_voices().await?;
+        Ok(INCLUDED
+            .iter()
+            .filter_map(|name| {
+                voices
+                    .iter()
+                    .filter(|voice| voice_named(voice, name))
+                    .min_by_key(|voice| voice.idioma != "es-MX")
+                    .cloned()
+            })
+            .collect())
     }
 
     fn version(&self) -> String {

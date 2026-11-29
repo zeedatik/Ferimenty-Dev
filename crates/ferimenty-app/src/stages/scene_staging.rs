@@ -70,7 +70,61 @@ pub(super) fn apply(
     }
     let catalog = AssetCatalog::embedded();
     let normalized = fold(&brief.beat.narration.to_lowercase());
+    let visible_words: Vec<_> = normalized
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    // Si al mover un objeto aparece una pista, el detalle muestra la pista ya descubierta.
+    let note_number = visible_words
+        .iter()
+        .position(|word| matches!(*word, "aparecio" | "revelo" | "descubrio"))
+        .filter(|_| {
+            normalized.contains("al levantar")
+                || normalized.contains("al quitar")
+                || normalized.contains("al mover")
+        })
+        .and_then(|at| {
+            let after = &visible_words[at + 1..];
+            (after.contains(&"papel") || after.contains(&"nota")).then_some(after)
+        })
+        .and_then(|words| {
+            words.windows(2).find_map(|span| {
+                if span[0] != "numero" {
+                    return None;
+                }
+                span[1].parse::<u32>().ok().filter(|n| *n <= 9999)
+            })
+        });
     let mut changed = false;
+    if spec.bg.scene.as_deref() == Some("estacion") && visible_words.contains(&"billete") {
+        for object in &mut spec.props {
+            if matches!(
+                object.id.as_str(),
+                "billete" | "ic-cash" | "ic-cash-banknote"
+            ) {
+                object.id = "ic-ticket".into();
+                changed = true;
+            }
+        }
+    }
+    if matches!(spec.bg.scene.as_deref(), Some("cafeteria" | "cocina"))
+        && !visible_words
+            .iter()
+            .any(|w| matches!(*w, "pesas" | "gimnasio" | "mancuernas"))
+        && spec.props.iter().any(|p| p.id == "ic-barbell")
+    {
+        spec.props.retain(|p| p.id != "ic-barbell");
+        spec.hero = if !spec.cast.is_empty() {
+            "cast.0"
+        } else if !spec.props.is_empty() {
+            "props.0"
+        } else {
+            "title"
+        }
+        .into();
+        spec.motion = None;
+        changed = true;
+    }
     // Un color es un atributo de un objeto reconocido. Su silueta proviene del recurso del motor.
     for sentence in normalized.split(['.', '!', '?', ';', ',']) {
         let voice: Vec<_> = sentence.split_whitespace().collect();
@@ -132,7 +186,10 @@ pub(super) fn apply(
                 spec.title.text = format!("{} {}", pair[0], pair[1]).to_uppercase();
             }
         }
-        if let Some((surface, subject)) = on_surface(&voice, brief) {
+        if let Some((surface, mut subject)) = on_surface(&voice, brief) {
+            if note_number.is_some() && surface != Surface::Roof {
+                subject = "ic-file".into();
+            }
             let mut object = spec
                 .props
                 .iter()
@@ -154,6 +211,12 @@ pub(super) fn apply(
                 anchor: Anchor::Center,
                 floor: false,
                 staging: Some(Staging::OnSurface { surface }),
+                rider_look: None,
+                note_number: if subject == "ic-file" {
+                    note_number
+                } else {
+                    None
+                },
             });
             spec.fragment = None;
             spec.motion = None;
@@ -165,6 +228,25 @@ pub(super) fn apply(
     }
 
     let words: Vec<_> = normalized.split(|c: char| !c.is_alphanumeric()).collect();
+    let names_bike = words
+        .iter()
+        .any(|w| matches!(*w, "bici" | "bicis" | "bicicleta" | "bicicletas"));
+    let names_car = words.iter().any(|w| {
+        matches!(
+            *w,
+            "coche" | "coches" | "carro" | "carros" | "auto" | "autos" | "automovil"
+        )
+    });
+    if names_bike && !names_car {
+        let already_shown = spec.props.iter().any(|p| p.id == "ic-bike");
+        if let Some(wrong) = spec.props.iter_mut().find(|p| p.id == "ic-car")
+            && !already_shown
+        {
+            wrong.id = "ic-bike".into();
+            wrong.tint = None;
+            changed = true;
+        }
+    }
     let parked = words
         .windows(2)
         .any(|w| matches!(w, ["bici" | "bicicleta", "estacionada" | "aparcada"]));
@@ -181,6 +263,8 @@ pub(super) fn apply(
             anchor: Anchor::Center,
             floor: false,
             staging: Some(Staging::Parked),
+            rider_look: None,
+            note_number: None,
         });
         spec.fragment = None;
         spec.motion = None;
@@ -231,6 +315,7 @@ pub(super) fn apply(
             scale: 1.0,
             outfit: None,
             body: Some("parado".into()),
+            look: None,
         });
     }
     if let Some(observer) = spec.cast.first_mut() {
@@ -240,9 +325,6 @@ pub(super) fn apply(
             observer.pose = "levanta-mano".into();
         }
     }
-    let car = words
-        .iter()
-        .any(|w| matches!(*w, "coche" | "carro" | "auto" | "automovil"));
     spec.template = if spec.cast.is_empty() {
         Template::PropFocus
     } else {
@@ -255,8 +337,13 @@ pub(super) fn apply(
     }
     .into();
     spec.props = vec![prop("ic-bike", "below-right")];
-    if car {
+    if names_car {
         spec.props.push(prop("ic-car", "above-left"));
+    } else if normalized.contains("camino cortado")
+        || normalized.contains("camino bloqueado")
+        || normalized.contains("sendero cerrado")
+    {
+        spec.props.push(prop("ic-barrier-block", "above-left"));
     }
     if spec.bg.scene.is_none()
         && words
@@ -270,6 +357,8 @@ pub(super) fn apply(
         anchor: Anchor::Center,
         floor: false,
         staging: Some(Staging::Riding),
+        rider_look: None,
+        note_number: None,
     });
     spec.fragment = None;
     spec.motion = None;

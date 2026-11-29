@@ -267,6 +267,14 @@ pub(super) async fn fill_gap(
         let head = normalized
             .split(|c: char| !c.is_alphanumeric())
             .find(|word| !matches!(*word, "" | "la" | "el" | "un" | "una"));
+        if spec.bg.scene.as_deref() == Some("estacion")
+            && normalized.contains("linea amarilla")
+            && action.is_some_and(|a| {
+                a.source == ActionSource::Model && a.shot != Some(ShotSize::Detalle)
+            })
+        {
+            return false;
+        }
         let gesture = matches!(head, Some("mano" | "manos" | "brazo" | "brazos" | "mirada"));
         if gesture
             && action.is_some_and(|a| {
@@ -566,6 +574,8 @@ pub(super) async fn fill_gap(
                     anchor: Anchor::Center,
                     floor: false,
                     staging: None,
+                    rider_look: None,
+                    note_number: None,
                 });
             }
             let prop = PropRef {
@@ -589,6 +599,8 @@ pub(super) async fn fill_gap(
                     anchor: Anchor::Center,
                     floor: false,
                     staging: None,
+                    rider_look: None,
+                    note_number: None,
                 });
             }
             let mut checked = validate_spec(&json!(composed), style);

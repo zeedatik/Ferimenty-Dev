@@ -46,6 +46,8 @@ pub struct PlanInput {
     pub fps: u32,
     pub beats: Vec<BeatInput>,
     pub incluir_subtitulos: bool,
+    /// Marca decidida por el backend, independiente de los subtítulos solicitados.
+    pub brand_watermark: bool,
     pub partes_video: u32,
     pub caption_style: CaptionStyle,
     /// Dónde escribirá el llamador el `.ass` (se refleja en `RenderPlan.ass_path`).
@@ -137,7 +139,8 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
         })
         .collect();
 
-    let ass = if input.incluir_subtitulos && input.beats.iter().any(|b| !b.words.is_empty()) {
+    let captions = input.incluir_subtitulos && input.beats.iter().any(|b| !b.words.is_empty());
+    let ass = if captions || input.brand_watermark {
         let mut offset = 0.0f64;
         let mut spans = Vec::new();
         for (b, &f) in input.beats.iter().zip(&frames) {
@@ -145,13 +148,16 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
             spans.push((offset, dur, b.words.as_slice()));
             offset += dur;
         }
-        let groups = build_groups(&spans, input.caption_style.max_words);
-        Some(generate_ass(
-            &groups,
-            (w, h),
-            input.aspect,
-            &input.caption_style,
-        ))
+        let groups = if captions {
+            build_groups(&spans, input.caption_style.max_words)
+        } else {
+            Vec::new()
+        };
+        let mut track = generate_ass(&groups, (w, h), input.aspect, &input.caption_style);
+        if input.brand_watermark {
+            crate::captions::append_brand_watermark(&mut track, (w, h), offset);
+        }
+        Some(track)
     } else {
         None
     };
@@ -210,6 +216,7 @@ mod tests {
             fps: 30,
             beats,
             incluir_subtitulos: true,
+            brand_watermark: false,
             partes_video: parts,
             caption_style: CaptionStyle::default(),
             ass_path: "/p/captions.ass".into(),
@@ -295,6 +302,19 @@ mod tests {
         assert!(b.ass.is_none() && b.plan.ass_path.is_none());
         let b = build_plan(input(vec![beat("a", 2.0, "")], 1));
         assert!(b.ass.is_none());
+    }
+
+    #[test]
+    fn free_brand_is_centered_for_the_video_even_with_subtitles_disabled() {
+        let mut i = input(vec![beat("a", 2.0, "hola mundo")], 1);
+        i.incluir_subtitulos = false;
+        i.brand_watermark = true;
+        let plan = build_plan(i);
+        let ass = plan.ass.unwrap();
+        assert_eq!(ass.matches("Ferimenty").count(), 1);
+        assert!(ass.contains(r"\an5\pos(540,960)"));
+        assert_eq!(count_events(&ass), 0);
+        assert!(plan.plan.ass_path.is_some());
     }
 
     #[test]

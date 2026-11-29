@@ -111,6 +111,11 @@ pub struct Composition {
     /// Relación física con geometría propia. Los planos guardados sin este campo usan su layout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub staging: Option<Staging>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rider_look: Option<CharacterLook>,
+    /// Número explícito descubierto sobre un papel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note_number: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -241,6 +246,55 @@ pub struct CastMember {
     /// el personaje es un busto (v1 a v11) o Rust le asigna un cuerpo según el plano.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+    /// Apariencia estable de esta persona, resuelta desde la memoria de la historia.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<CharacterLook>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct CharacterLook {
+    pub variant: u32,
+    pub hair: HairShape,
+    pub presentation: Presentation,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub garment_color: Option<LookColor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hair_color: Option<LookColor>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum LookColor {
+    Black,
+    Brown,
+    Blond,
+    Gray,
+    White,
+    Red,
+    Green,
+    Blue,
+    Yellow,
+    Purple,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum HairShape {
+    Short,
+    Curly,
+    Bob,
+    Long,
+    Tied,
+    Shaved,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Presentation {
+    Feminine,
+    Masculine,
+    Unspecified,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

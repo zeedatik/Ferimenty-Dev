@@ -41,6 +41,7 @@ pub struct AppDeps {
 #[derive(Clone, Debug)]
 pub struct AppConfig {
     pub fps: u32,
+    pub brand_watermark: bool,
     /// Fotogramas máximos por clip animado; un beat más largo usa el clip estático (contrato v11).
     pub motion_max_frames: u32,
     /// Llamadas al LLM por escena (autor + correctores) antes de caer a `fallback_spec`.
@@ -69,6 +70,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             fps: 30,
+            brand_watermark: false,
             motion_max_frames: 900,
             scene_max_attempts: 3,
             scene_direction_attempts: 2,

@@ -354,11 +354,15 @@ fn semantic(
                 Staging::Riding => {
                     spec.cast.len() <= 1
                         && spec.props.iter().filter(|p| p.id == "ic-bike").count() == 1
-                        && spec.props.iter().filter(|p| p.id == "ic-car").count() <= 1
                         && spec
                             .props
                             .iter()
-                            .all(|p| matches!(p.id.as_str(), "ic-bike" | "ic-car"))
+                            .filter(|p| matches!(p.id.as_str(), "ic-car" | "ic-barrier-block"))
+                            .count()
+                            <= 1
+                        && spec.props.iter().all(|p| {
+                            matches!(p.id.as_str(), "ic-bike" | "ic-car" | "ic-barrier-block")
+                        })
                 }
                 Staging::Parked => {
                     spec.cast.is_empty()
