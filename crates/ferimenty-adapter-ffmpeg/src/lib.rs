@@ -223,7 +223,7 @@ fn clip_cache_path(
     frames: u32,
 ) -> PathBuf {
     cache_dir.join(format!(
-        "{}-{}x{}-{fps}-{frames}.mp4",
+        "{}-{}x{}-{fps}-{frames}.mov",
         sanitize_name(&clip.cache_key),
         canvas.0,
         canvas.1
@@ -607,7 +607,7 @@ impl FfmpegAssembler {
             let cached = clip_cache_path(cache_dir, c, canvas, fps, f);
             if !cached.is_file() {
                 let fx = rp::ClipFx::from_clip(c);
-                let tmp = cached.with_extension("part.mp4");
+                let tmp = cached.with_extension("part.mov");
                 let argv = rp::clip_argv(&rp::ClipJob {
                     png: &c.png,
                     wav: &c.wav,

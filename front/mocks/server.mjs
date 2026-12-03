@@ -431,7 +431,7 @@ async function cuerpo(req) { const trozos = []; for await (const t of req) trozo
 async function api(req, res, url) {
   const m = req.method; const s = url.pathname.split("/").filter(Boolean); // ["api","proyectos",id,...]
   const q = url.searchParams;
-  if (s[1] === "salud") return ok(res, json("salud.json"));
+  if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
   if (s[1] === "presets-estilo") return ok(res, json("presets-estilo.json"));
   if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
   if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));

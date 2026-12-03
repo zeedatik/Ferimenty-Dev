@@ -162,7 +162,7 @@ async fn version_is_stable_whether_or_not_the_model_is_installed() {
     assert!(
         not_ready
             .version()
-            .starts_with("tts-qwen/1 (Qwen3-TTS-12Hz-0.6B-Base-8bit@")
+            .starts_with("tts-qwen/2 (Qwen3-TTS-12Hz-0.6B-Base-8bit@")
     );
     // El respaldo entra en la versión, el estado de la descarga no.
     assert_eq!(

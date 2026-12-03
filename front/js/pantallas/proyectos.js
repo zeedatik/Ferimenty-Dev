@@ -71,14 +71,38 @@ const HERRAMIENTAS = {
 };
 const ADAPTADORES = { llm: "Modelo de lenguaje", tts: "Voz", align: "Tiempos de subtítulos", capture: "Captura de escenas", assembler: "Ensamblado de video" };
 
+function diagnosticoLlm(llm) {
+  if (!llm) return null;
+  return h("div", null,
+    h("h3", { class: "subhead" }, "Modelo de lenguaje"),
+    h("p", { class: "status-line" }, icono(llm.connected ? "hecha" : "error"),
+      llm.connected ? `Servidor conectado · ${llm.endpoint}` : `El servidor no responde · ${llm.endpoint}`),
+    llm.error ? h("p", { class: "text-soft" }, llm.error) : null,
+    h("dl", { class: "facts" }, ...llm.models.flatMap(({ role, name, installed, required }) => [
+      h("dt", null, role),
+      h("dd", null, `${name} · ${llm.connected
+        ? installed ? "instalado" : required ? "falta descargar" : "opcional, sin descargar"
+        : "sin comprobar"}`),
+    ])));
+}
+
+const vozEstado = { listo: "Modelo instalado", no_instalado: "Modelo pendiente de descarga",
+  instalando: "Instalación en curso", error: "Error del motor de voz" };
+const comprobar = $("#btn-comprobar-servicios");
+
 async function cargarSalud() {
   const cont = $("#salud");
+  cont.setAttribute("aria-busy", "true");
+  comprobar.disabled = true;
   try {
-    const s = await api.salud();
+    const [s, voz] = await Promise.all([api.sistema(), api.vozModelo().catch(() => null)]);
     const tools = Object.entries(s.tools || {});
     reemplazar(cont,
       h("p", { class: "status-line" }, icono(s.status === "ok" ? "hecha" : "error"), h("span", null, s.status === "ok" ? "El servidor responde" : "El servidor tiene problemas"), h("span", { class: "text-soft" }, ` · versión ${s.version}`)),
       h("dl", { class: "facts" }, ...Object.entries(s.adapters || {}).flatMap(([k, v]) => [h("dt", null, ADAPTADORES[k] || k), h("dd", null, v)])),
+      diagnosticoLlm(s.llm),
+      voz && vozEstado[voz.estado] ? h("p", { class: "status-line" },
+        `Voz · ${vozEstado[voz.estado]}${voz.modelo ? ` · ${voz.modelo}` : ""}`) : null,
       h("h3", { class: "subhead" }, "Herramientas del perfil"),
       h("ul", { class: "tools", role: "list" }, tools.map(([k, activo]) =>
         h("li", { class: "tool" }, h("span", null, `${HERRAMIENTAS[k] || k}: ${activo ? "en uso" : "fuera de este perfil"}`)))));
@@ -86,9 +110,11 @@ async function cargarSalud() {
     reemplazar(cont, aviso("error", mensajeError(e), boton("Reintentar", { clase: "button--quiet", onclick: cargarSalud })));
   } finally {
     cont.setAttribute("aria-busy", "false");
+    comprobar.disabled = false;
   }
 }
 
+comprobar.addEventListener("click", cargarSalud);
 iniciarNuevo();
 cargar();
 cargarSalud();

@@ -168,6 +168,26 @@ async function verificarMocks(b) {
   await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelectorAll('.project').length >= 3 && !document.querySelector('.skeleton')");
   ok(await b.evaluar("document.querySelector('#salud .tools') !== null"), "estado del sistema visible");
 
+  await b.clic("#tema-oscuro");
+  ok(await b.evaluar("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.documentElement).colorScheme === 'dark' && document.querySelector('#tema-oscuro').getAttribute('aria-pressed') === 'true'"), "el selector aplica el tema oscuro");
+  await enTodosLosAnchos(b, "01b-proyectos-oscuro", `${BASE}/`, "document.documentElement.dataset.theme === 'dark' && document.querySelector('.project')");
+  const darkProject = await idPorNombre("La casa del lago");
+  await b.ir(`${BASE}/proyecto.html?id=${darkProject}`);
+  ok(await b.evaluar("document.documentElement.dataset.theme === 'dark' && !!document.querySelector('#tema-oscuro')"), "Proyecto conserva el tema y permite cambiarlo");
+  await b.clic("#detalle-ajustes summary");
+  ok(await b.evaluar("['Estilo visual', 'Voz de narración', 'Tono del guion', 'Motor de render', 'Rondas máximas'].every(label => document.querySelector('#detalle-ajustes dl').textContent.includes(label))"), "el detalle muestra opciones fijas y editables");
+  await b.evaluar("[...document.querySelectorAll('#cabecera button')].find(b => b.textContent.includes('Editar detalles')).click()");
+  await b.esperar("document.querySelector('dialog[open] #e-duracion')");
+  ok(await b.evaluar("document.querySelector('#e-motor') && document.querySelector('#e-densidad') && document.querySelector('#e-rondas') && !document.querySelector('#e-estilo, #e-voz, #e-tono')"), "la edición expone los parámetros editables y conserva voz, tono y estilo");
+  await b.foto("01c-ajustes-proyecto");
+  await b.clic("#e-cancelar");
+
+  await b.ir(`${BASE}/editor.html?id=${darkProject}`);
+  ok(await b.evaluar("document.documentElement.dataset.theme === 'dark' && !!document.querySelector('#tema-oscuro')"), "Editor conserva el tema y permite cambiarlo");
+  await b.clic("#tema-oscuro");
+  await b.ir(`${BASE}/`);
+  ok(await b.evaluar("document.documentElement.dataset.theme === 'light' && document.querySelector('#tema-oscuro').getAttribute('aria-pressed') === 'false'"), "el tema claro se conserva al volver a Proyectos");
+
   console.log("Nuevo proyecto (dialogo)");
   await enTodosLosAnchos(b, "02-nuevo", `${BASE}/`, "document.querySelector('#btn-nuevo')", async () => {
     await b.clic("#btn-nuevo");
@@ -195,6 +215,13 @@ async function verificarMocks(b) {
   ok(creado.ajustes.render_engine === "animated_html", "el alta conserva el motor de render animado");
   ok(creado.ajustes.esfuerzo === "medium" && creado.ajustes.modo_guion === "thinking", "el alta conserva el esfuerzo del guion");
   ok(creado.ajustes.max_iteraciones_guion === 3 && creado.ajustes.umbral_aprobacion_guion === 7.5, "el esfuerzo medio propone 3 rondas y umbral 7,5");
+  await b.esperar("[...document.querySelectorAll('#cabecera button')].some(b => b.textContent.includes('Editar detalles'))");
+  await b.evaluar("[...document.querySelectorAll('#cabecera button')].find(b => b.textContent.includes('Editar detalles')).click()");
+  await b.esperar("document.querySelector('dialog[open] #e-partes')");
+  await b.evaluar("document.querySelector('#e-partes').value = '2'; document.querySelector('#e-subs').checked = false; document.querySelector('dialog[open] button[type=submit]').click()");
+  await b.esperar("!document.querySelector('dialog[open]')");
+  const editado = (await (await fetch(`${BASE}/api/proyectos/${nuevoId}`)).json()).ajustes;
+  ok(editado.partes_video === 2 && !editado.incluir_subtitulos && editado.tonos_guion.includes("humor") && editado.voz.builtin === creado.ajustes.voz.builtin && editado.estilo.preset === creado.ajustes.estilo.preset, "la edición guarda los campos permitidos y conserva el estilo, la voz y el tono elegidos");
 
   console.log("Proyecto con video (estado ENSAMBLADO)");
   const idVideo = await idPorNombre("La casa del lago");

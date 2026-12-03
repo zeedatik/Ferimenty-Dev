@@ -63,7 +63,15 @@ where
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().enable_prompts().build())
             .with_server_info(Implementation::new("ferimenty", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Usa el prompt make_story_video para el flujo completo o small_model_mode para un modelo pequeño.                 Lee ferimenty://playbook/index y consulta get_project_status entre etapas.                 Solicita la revisión del usuario antes de approve_script o delete_project.                 Las etapas largas devuelven job_id: consulta get_job antes de continuar."
+                concat!(
+                    "Usa el prompt make_story_video para el flujo completo o small_model_mode para un modelo pequeño. ",
+                    "Lee ferimenty://playbook/index y consulta get_project_status entre etapas. ",
+                    "Solicita la revisión del usuario antes de approve_script o delete_project. ",
+                    "Las etapas largas devuelven job_id: consulta get_job antes de continuar. ",
+                    "Si el usuario te pide conectar su Ollama y tienes acceso a sus archivos, guarda un perfil TOML ",
+                    "local con [llm], base_url y los modelos elegidos, según deploy/mcp/README.md. Verifícalo con ",
+                    "ferimenty check-llm --profile RUTA, configura mcp-stdio con esa misma ruta y reinicia el cliente."
+                )
             )
     }
 

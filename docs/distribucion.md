@@ -1,11 +1,43 @@
 # Distribución de Ferimenty
 
-Ferimenty tiene dos destinos sobre el mismo núcleo Rust (contrato v14). La web para un solo VPS incluirá los modelos integrados y se despliega con Docker: hoy existe un Compose privado verificado en Mac, sin VPS real. La aplicación para Mac corre en el equipo del usuario, con su LLM local en Ollama nativo y con opción de conectar otro cliente mediante MCP (32 herramientas); Windows y Linux nativos no están implementados.
+El sitio de cuentas y la aplicación de escritorio tienen procesos distintos. El sitio sirve HTML y JavaScript estáticos y Ferimenty Cloud valida en Rust con Axum y MongoDB. La app y MCP usan el mismo generador Rust con SQLite, modelos del equipo, captura Chromium y FFmpeg.
 
-| Destino | Piezas disponibles | Trabajo para la entrega |
+| Destino | Estado | Pendiente |
 | --- | --- | --- |
-| Web en Docker y VPS | Imagen y [Compose privado](16-docker-vps.md) con la app, Ollama CPU con Qwen3-4B instruct, voz eSpeak NG, Chromium y FFmpeg con libass; el perfil Linux habilita el listener de contenedor y Compose publica solo en loopback. `docker compose -f deploy/docker/compose.yaml config --quiet` pasa (2026-11-25). | Reconstruir y probar la imagen con el contrato v14, medir Ollama CPU completo (la prueba de 2026-11-23 quedó sin MP4), amd64 y un VPS real. La voz de calidad (Qwen3-TTS con MLX) no aplica en Linux: sigue eSpeak. La publicación web requiere proxy TLS, comunicación interna cifrada y las capas web acordadas. |
-| Aplicación para Apple Silicon | El [bundle local arm64](../deploy/macos/README.md) usa el perfil `dev-mac`, diagnostica las dependencias, guarda proyectos en Application Support y abre el front en **una ventana propia** (WKWebView). La voz de calidad se descarga bajo demanda. El MCP por stdio se ejecuta mediante el binario incluido. | La distribución pública es **sin firma ni notarización** (DD-14, permanente por ahora): SHA-256, firma minisign propia, canal oficial único y la [guía de instalación](guia-instalacion-sin-firma.md). Pendientes el formato de descarga, la prueba de actualización de un paquete instalado y verificar a mano el botón rojo, Cmd+W y la descarga por el panel de guardado. |
+| Web de cuentas | Registro, sesión, recuperación, equipos, soporte, canjes y suscripción pasan por el backend Rust. Pruebas locales con MongoDB y proveedor de pagos simulado. | Configurar el dominio, el túnel y los proveedores reales. La etapa actual de publicación se limita a cuentas, soporte y pagos. |
+| Apple Silicon | La [versión de escritorio](../deploy/macos/README.md#construcción-local) se entrega en `releases/Mac/Ferimenty.app`. Bundle nativo con WKWebView y HTTPS local. Ollama y voz viven en el equipo. Perfil `dev-mac` verificado. | Integrar cuenta y almacén seguro en la app instalada. |
+| Windows | Comparte el núcleo Rust y el adaptador Chromium contempla Edge, Chrome y Brave. El frontend de cuentas ya se usa en el navegador. | Compilar y ejecutar nativamente, empaquetar, disponer de motor de voz compatible y conectar las funciones propias de Windows. |
+
+El generador del [Compose experimental](16-docker-vps.md) queda como ensayo histórico de render en Linux. La publicación de cuentas no requiere Ollama, motores de voz ni procesamiento de videos en el servidor.
+
+## Carpeta local de releases
+
+La carpeta `releases/` concentra las entregas locales. Cada subcarpeta conserva los artefactos actuales de su destino.
+
+| Carpeta | Entrega |
+| --- | --- |
+| `Mac/` | `Ferimenty.app` |
+| `Web/` | Sitio estático generado desde `web/public/` |
+| `Windows/` | Reservada para el instalador de Windows |
+
+Las capturas y los resultados de verificación se conservan en `pruebas/`.
+
+## Modelos y configuración de escritorio
+
+El diseño de escritorio usa Ollama nativo en Windows y macOS. En macOS ya está probado. La detección arranca por el perfil explícito, luego por `OLLAMA_HOST` en modo auto y finalmente por el puerto 11434 cuando no hay dirección. `ferimenty check-llm --profile RUTA` prueba el catálogo de modelos del puerto configurado sin cargar pesos. El mismo TOML sirve al arranque de la ventana de Mac y a `mcp-stdio`. La ventana muestra Ollama, modelos por función y estado del modelo de voz en **Servicios**. Finder toma el `perfil.toml` guardado en Application Support. [Guía web](../web/src/pages/modelo-local.html) · [Guía MCP](../deploy/mcp/README.md#conectar-y-guardar-un-ollama-asignado).
+
+Para llevar el flujo de NextHelp a Windows y completar la configuración:
+
+1. **Detección de servicio y recomendación.** Reutilizar Ollama instalado y comprobar qué proceso tiene el puerto al detectarlo automáticamente. Si Ferimenty lo arranca, debe usar un puerto local libre y conservar la dirección elegida. El instalador y la pantalla de configuración deben distinguir Ollama instalado, en ejecución y con modelos disponibles. La recomendación depende de RAM disponible, GPU y VRAM utilizable, arquitectura, disco libre y una prueba breve del modelo para guion e ilustración. La tabla de RAM de NextHelp se calibró para Macs y su carga de reuniones.
+2. **Proveedor manual.** Guardar proveedor, tipo de API, URL base y modelos por función. Permitir una prueba explícita de conectividad y de salida estructurada antes de aplicar cambios. El adaptador Ollama actual habla su API nativa. Un servidor local que solo implemente `/v1/chat/completions` necesita un adaptador que conserve el contrato del generador. Si el proveedor lleva credenciales, se guardan en el almacén seguro del sistema. La web documenta la conexión y MCP indica cómo guardar y verificar el perfil autorizado.
+3. **Salud y Quick Setup.** Configuración debe separar conexión, modelos disponibles y capacidad de ejecutar guion, ilustración, voz, captura y render. Quick Setup presenta acciones, origen y espacio estimado, espera autorización y reutiliza lo que ya existe. En Windows usaría el instalador oficial de Ollama y comprobaría la identidad firmada del archivo. Los modelos se descargan por su identificador del catálogo aprobado. El asistente muestra progreso, admite cancelar y aplica el perfil cuando las comprobaciones pasan. [Ollama para Windows](https://docs.ollama.com/windows) · [Catálogo local de modelos](https://docs.ollama.com/api/tags).
+4. **Cuenta y pagos.** El navegador abre el sitio oficial por HTTPS. Desktop consulta el estado firmado del backend y muestra éxito, rechazo, vencimiento o pendiente. El pago se acredita al confirmar el proveedor en el servidor. La integración nativa debe guardar la sesión en Keychain o Credential Manager.
+
+## Backend, web y actualizaciones en la empresa
+
+La infraestructura de publicación se planifica sobre la PC de la empresa, con el sitio y la API del mismo origen HTTPS detrás de Cloudflare Tunnel. El túnel conecta al origen por HTTPS con validación de certificado. El [procedimiento de Cloud](../deploy/cloud/README.md#alojamiento-en-la-pc-de-la-empresa) cubre puertos privados, costos del túnel, condiciones de los archivos grandes y requisitos antes de publicar. Los proyectos y modelos de macOS permanecen en Application Support.
+
+El [manifiesto para actualizaciones](../deploy/cloud/README.md#publicar-el-manifiesto-de-actualizaciones) ya se puede firmar y validar en el puesto de publicación. El [launcher macOS](../deploy/macos/README.md#actualización-desde-el-servidor-propio) verifica y descarga el ZIP en compilaciones configuradas y pide confirmación para instalar y reiniciar. Falta comprobar el relanzamiento desde el dominio de publicación y construir el instalador y actualizador de Windows.
 
 ## Apple Silicon y memoria
 
@@ -28,6 +60,8 @@ La voz de calidad (Qwen3-TTS, [VOZ-QWEN-TTS](contratos/VOZ-QWEN-TTS.md)) no viaj
 - **Linux y Docker (sin probar):** igual que Windows; en el VPS sin GPU el modelo en CPU será lento. Mientras tanto el sidecar eSpeak (`tools/tts-sidecar/server.py`) sigue siendo el motor del perfil Docker.
 
 ## Docker y VPS
+
+Esta sección conserva el ensayo histórico de render en Docker.
 
 La configuración vive en `deploy/docker/` (`Dockerfile`, `Dockerfile.tts`, `compose.yaml`) y los perfiles Linux en `deploy/profiles/docker.toml` y `docker-smoke.toml`. Comandos, servicios, límites y lo verificado en [Docker VPS](16-docker-vps.md). El arranque usa los flags reales `--profile`, `--data-dir` y `--front-dir`, y la salud se comprueba con `GET /api/salud`.
 

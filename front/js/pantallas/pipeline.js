@@ -7,10 +7,10 @@ import {
   infoEstado, ESTADO_ETAPA, ETAPA_NOMBRE, ETAPA_RUTA, ETAPA_AYUDA, ETAPA_VERBO, ESTADOS_PARA_ETAPA,
   TIPO_BEAT, EMOCION, FASE, segundos, duracionLarga, bytes, hora, nombreVoz,
 } from "../nucleo/formato.js";
-import { etiquetaDensidad } from "../nucleo/densidad.js";
+import { etiquetaDensidad, densidadApi } from "../nucleo/densidad.js";
 import { renderGuion } from "./guion.js";
 
-import { FORMATOS } from "../nucleo/formatos.js";
+import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
 import { controlesExportacion } from "./exportaciones.js";
 
 const id = parametro("id");
@@ -35,6 +35,8 @@ let ultimoFallo = null; // {stage, code}
 let seguimiento = null;
 let temporizador = null;
 let lineasLog = 0;
+let voces = [];
+let estilos = [];
 
 // ------------------------------------------------------------------ carga
 async function cargar({ inicial = false } = {}) {
@@ -67,14 +69,57 @@ function recargarPronto() {
 }
 
 // ------------------------------------------------------------------ cabecera
+const ETIQUETA_MOTOR = { static_png: "Imagen estática", animated_html: "Animado" };
+const ETIQUETA_AUTORIA = { single: "Una etapa", two_stage: "Dos etapas" };
+const etiquetaId = (id) => id.replaceAll(/[-_]/g, " ").replace(/^./u, letra => letra.toUpperCase());
+const listaAjustes = (values) => values.length ? values.map(etiquetaId).join(", ") : "Sin selección";
+const vozDelProyecto = (ref) => voces.find(voz => voz.id === nombreVoz(ref))?.nombre ?? nombreVoz(ref);
+const estiloDelProyecto = (id) => estilos.find(estilo => estilo.id === id)?.nombre ?? etiquetaId(id);
+function hechos(items) {
+  return h("dl", { class: "facts" }, items.flatMap(([label, value]) => [h("dt", null, label), h("dd", null, value)]));
+}
+function ajustesFijos(a) {
+  return [
+    ["Estilo visual", estiloDelProyecto(a.estilo.preset)],
+    ...(a.estilo.acento ? [["Acento visual", etiquetaId(a.estilo.acento)]] : []),
+    ["Voz de narración", vozDelProyecto(a.voz)],
+    ["Tono del guion", listaAjustes(a.tonos_guion)],
+  ];
+}
+function detalleAjustes(p) {
+  const a = p.ajustes;
+  const formato = FORMATOS[a.estilo.aspecto];
+  const size = a.estilo.resolucion || formato;
+  return h("details", { id: "detalle-ajustes", class: "advanced", open: $("#detalle-ajustes")?.open },
+    h("summary", null, "Ajustes del proyecto"),
+    hechos([
+      ...ajustesFijos(a),
+      ["Idea", p.prompt_inicial],
+      ["Duración", duracionLarga(p.duracion_objetivo_seg)],
+      ["Densidad", etiquetaDensidad(a, p.duracion_objetivo_seg)],
+      ["Formato de las escenas", a.estilo.resolucion ? formato.nombre : "Generación para varios formatos"],
+      ["Lienzo", `${size.ancho} × ${size.alto} px`],
+      ["Profundidad", ETIQUETA_PROFUNDIDAD[a.profundidad_historia] || "Ajuste anterior"],
+      ["Esfuerzo", ETIQUETA_ESFUERZO[esfuerzoDe(a)]],
+      ["Motor de render", ETIQUETA_MOTOR[a.render_engine || "static_png"]],
+      ["Autoría de escenas", ETIQUETA_AUTORIA[a.scene_authoring || "single"]],
+      ["Restricciones", listaAjustes(a.restricciones_guion_catalogo)],
+      ["Restricciones adicionales", a.restricciones_guion || "Sin restricciones adicionales"],
+      ["Umbral de aprobación", a.umbral_aprobacion_guion],
+      ["Rondas máximas", a.max_iteraciones_guion],
+      ["Partes", a.partes_video],
+      ["Subtítulos", a.incluir_subtitulos ? "Sí" : "No"],
+    ]));
+}
+
 function pintarCabecera() {
   const a = proyecto.ajustes;
   const activo = !!estado.job_activo;
   const meta = [
     duracionLarga(proyecto.duracion_objetivo_seg),
-    a.estilo.preset + " · " + a.estilo.aspecto,
+    estiloDelProyecto(a.estilo.preset) + " · " + a.estilo.aspecto,
     etiquetaDensidad(a, proyecto.duracion_objetivo_seg),
-    "voz " + nombreVoz(a.voz),
+    "voz " + vozDelProyecto(a.voz),
     "guion " + ETIQUETA_ESFUERZO[esfuerzoDe(a)],
     ...(a.profundidad_historia ? ["historia " + ETIQUETA_PROFUNDIDAD[a.profundidad_historia].toLowerCase()] : []),
     "umbral " + String(a.umbral_aprobacion_guion).replace(".", ","),
@@ -92,7 +137,7 @@ function pintarCabecera() {
         h("p", { class: "lead lead--clamp" }, proyecto.prompt_inicial),
         h("p", { class: "text-small text-soft" }, meta.join(" · "))),
       h("span", { class: "badge badge--" + proyecto.estado.toLowerCase() }, icono(info.glifo), h("span", null, info.texto))),
-    acciones);
+    acciones, detalleAjustes(proyecto));
   $("#cabecera").setAttribute("aria-busy", "false");
 }
 
@@ -113,46 +158,102 @@ async function borrar() {
   catch (e) { mostrarError(e, e.status === 409 ? "Cancela primero la ejecución en curso." : null); }
 }
 
-function editarDetalles() {
-  const a = proyecto.ajustes;
+async function editarDetalles() {
+  const p = proyecto;
+  const a = p.ajustes;
   const campo = (idc, etiqueta, valor, extra = {}) => h("div", { class: "field" }, h("label", { for: idc }, etiqueta), h("input", { id: idc, value: valor, ...extra }));
+  const numero = (idc, etiqueta, valor, min, max, step = 1) =>
+    campo(idc, etiqueta, valor, { type: "number", min, max, step, required: true });
+  const seleccion = (idc, etiqueta, valor, opciones) => h("div", { class: "field" },
+    h("label", { for: idc }, etiqueta), h("select", { id: idc },
+      ...Object.entries(opciones).map(([value, label]) => h("option", { value, selected: value === valor }, label))));
+  const caja = (idc, etiqueta, valor) => h("label", { class: "choice" },
+    h("input", { type: "checkbox", id: idc, checked: valor }), h("span", null, etiqueta));
+  const restricciones = await api.restriccionesGuion().then(r => Object.keys(r.restricciones)).catch(() => []);
+  const opciones = [...new Set([...restricciones, ...a.restricciones_guion_catalogo])];
   const form = h("form", { class: "form" },
-    h("div", { id: "ed-errores" }),
-    campo("e-nombre", "Nombre", proyecto.nombre, { type: "text", maxlength: 120, required: true }),
-    h("div", { class: "field" }, h("label", { for: "e-prompt" }, "Tu idea"), h("textarea", { id: "e-prompt", rows: 3, maxlength: 2000 }, proyecto.prompt_inicial)),
-    h("div", { class: "field" },
-      h("label", { for: "e-profundidad" }, "Profundidad de la historia"),
-      h("select", { id: "e-profundidad", "aria-describedby": "e-profundidad-ayuda" },
-        a.profundidad_historia ? null : h("option", { value: "", hidden: true, selected: true }, "Ajuste anterior"),
-        ...Object.entries(ETIQUETA_PROFUNDIDAD).map(([value, label]) =>
-          h("option", { value, selected: a.profundidad_historia === value }, label))),
-      h("p", { id: "e-profundidad-ayuda", class: "field__help" }, "Se aplica la próxima vez que generes el guion.")),
-    campo("e-umbral", "Umbral de aprobación del crítico (5 a 10)", a.umbral_aprobacion_guion, { type: "number", min: 5, max: 10, step: 0.1 }),
-    campo("e-partes", "Partes del video (1 a 10)", a.partes_video, { type: "number", min: 1, max: 10 }),
-    h("label", { class: "choice" }, h("input", { type: "checkbox", id: "e-subs", checked: a.incluir_subtitulos }), h("span", null, "Quemar subtítulos en el video")),
+    h("div", { id: "ed-errores", class: "form-errors", role: "alert" }),
+    hechos(ajustesFijos(a)),
+    campo("e-nombre", "Nombre", p.nombre, { type: "text", maxlength: 120, required: true, autofocus: true }),
+    h("div", { class: "field" }, h("label", { for: "e-prompt" }, "Tu idea"),
+      h("textarea", { id: "e-prompt", rows: 3, maxlength: 2000, required: true }, p.prompt_inicial)),
+    numero("e-duracion", "Duración objetivo (segundos)", p.duracion_objetivo_seg, 30, 600, "any"),
+    seleccion("e-densidad", "Cantidad de imágenes", a.densidad?.modo || "", {
+      ...(a.densidad ? {} : { "": "Tope heredado" }), cantidad: "Cantidad exacta", ritmo: "Por ritmo", automatico: "Automático",
+    }),
+    numero("e-nodos", "Cantidad o tope de imágenes", a.nodos_objetivo, 3, 60),
+    numero("e-ritmo", "Segundos por imagen", a.densidad?.segundos ?? 3, 1.5, 30, "any"),
+    seleccion("e-aspecto", "Proporción del lienzo", a.estilo.aspecto, Object.fromEntries(Object.entries(FORMATOS).map(([key, value]) => [key, value.nombre]))),
+    caja("e-exacto", "Fijar resolución de las escenas", !!a.estilo.resolucion),
+    numero("e-ancho", "Ancho (px)", a.estilo.resolucion?.ancho ?? FORMATOS[a.estilo.aspecto].ancho, 256, 3840, 2),
+    numero("e-alto", "Alto (px)", a.estilo.resolucion?.alto ?? FORMATOS[a.estilo.aspecto].alto, 256, 3840, 2),
+    seleccion("e-profundidad", "Profundidad de la historia", a.profundidad_historia || "", {
+      ...(a.profundidad_historia ? {} : { "": "Ajuste anterior" }), ...ETIQUETA_PROFUNDIDAD,
+    }),
+    seleccion("e-esfuerzo", "Esfuerzo del guion", esfuerzoDe(a), ETIQUETA_ESFUERZO),
+    seleccion("e-motor", "Motor de render", a.render_engine || "static_png", ETIQUETA_MOTOR),
+    seleccion("e-autoria", "Autoría de escenas", a.scene_authoring || "single", ETIQUETA_AUTORIA),
+    h("fieldset", { id: "e-restricciones", class: "choices choices--stack" }, h("legend", null, "Restricciones del guion"),
+      ...opciones.map(key => caja(`e-restr-${key}`, etiquetaId(key), a.restricciones_guion_catalogo.includes(key)))),
+    h("div", { class: "field" }, h("label", { for: "e-restr-libre" }, "Restricciones adicionales"),
+      h("textarea", { id: "e-restr-libre", rows: 2, maxlength: 500 }, a.restricciones_guion)),
+    numero("e-umbral", "Umbral de aprobación del crítico (0 a 10)", a.umbral_aprobacion_guion, 0, 10, "any"),
+    numero("e-rondas", "Rondas máximas del crítico (1 a 15)", a.max_iteraciones_guion, 1, 15),
+    numero("e-partes", "Partes del video", a.partes_video, 1, Math.max(10, a.partes_video)),
+    caja("e-subs", "Quemar subtítulos en el video", a.incluir_subtitulos),
+    h("p", { class: "field__help" }, "Si ya generaste un video, los cambios se reflejan al rehacer las etapas correspondientes."),
     h("div", { class: "row dialog__actions" },
       h("button", { class: "button", type: "submit" }, "Guardar"),
       h("button", { class: "button button--quiet", type: "button", id: "e-cancelar" }, "Cancelar")));
-  const dlg = dialogo("Editar detalles", form);
-  $("#e-cancelar", dlg).addEventListener("click", () => dlg.close());
+  const dlg = dialogo("Editar detalles", form, { ancho: true });
+  const input = (key) => $(`#e-${key}`, dlg);
+  const valor = (key) => input(key).value;
+  const num = (key) => Number(valor(key));
+  const verCampo = (key, visible) => {
+    input(key).disabled = !visible;
+    input(key).parentElement.hidden = !visible;
+  };
+  function actualizarCampos() {
+    verCampo("nodos", !valor("densidad") || valor("densidad") === "cantidad");
+    verCampo("ritmo", valor("densidad") === "ritmo");
+    verCampo("ancho", input("exacto").checked);
+    verCampo("alto", input("exacto").checked);
+  }
+  input("densidad").addEventListener("change", actualizarCampos);
+  input("exacto").addEventListener("change", actualizarCampos);
+  input("aspecto").addEventListener("change", () => {
+    const tamaño = FORMATOS[valor("aspecto")];
+    input("ancho").value = tamaño.ancho;
+    input("alto").value = tamaño.alto;
+  });
+  actualizarCampos();
+  input("cancelar").addEventListener("click", () => dlg.close());
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const nombre = $("#e-nombre", dlg).value.trim();
-    const umbral = Number($("#e-umbral", dlg).value);
-    const partes = Number($("#e-partes", dlg).value);
-    if (!nombre || !(umbral >= 5 && umbral <= 10) || !(partes >= 1 && partes <= 10)) {
-      return reemplazar($("#ed-errores", dlg), aviso("error", "Revisa el nombre, el umbral (5 a 10) y las partes (1 a 10)."));
+    const mostrar = (message) => reemplazar(input("errores"), aviso("error", message));
+    const duracion = num("duracion");
+    const aspecto = valor("aspecto");
+    const resolucion = input("exacto").checked ? { ancho: num("ancho"), alto: num("alto") } : null;
+    if (resolucion && !resolucionValida(aspecto, resolucion.ancho, resolucion.alto)) {
+      return mostrar("La resolución debe usar dimensiones pares y mantener la proporción elegida.");
     }
+    const modo = valor("densidad");
+    const densidad = modo ? densidadApi({ modo, nodos: num("nodos"), segundos: num("ritmo") }, duracion) : { nodos_objetivo: num("nodos") };
     try {
       await api.actualizarProyecto(id, {
-        nombre, prompt_inicial: $("#e-prompt", dlg).value.trim(),
-        ajustes: { ...a, profundidad_historia: $("#e-profundidad", dlg).value || null,
-          umbral_aprobacion_guion: umbral, partes_video: partes, incluir_subtitulos: $("#e-subs", dlg).checked },
-      }, proyecto.version);
+        nombre: valor("nombre").trim(), prompt_inicial: valor("prompt").trim(), duracion_objetivo_seg: duracion,
+        ajustes: { ...a, ...densidad, estilo: { ...a.estilo, aspecto, resolucion },
+          profundidad_historia: valor("profundidad") || null, esfuerzo: valor("esfuerzo"),
+          render_engine: valor("motor"), scene_authoring: valor("autoria"),
+          restricciones_guion_catalogo: opciones.filter(key => input(`restr-${key}`).checked),
+          restricciones_guion: valor("restr-libre").trim(),
+          umbral_aprobacion_guion: num("umbral"), max_iteraciones_guion: num("rondas"),
+          partes_video: num("partes"), incluir_subtitulos: input("subs").checked },
+      }, p.version);
       dlg.close();
       anunciar("Detalles guardados");
       await cargar();
-    } catch (e) { reemplazar($("#ed-errores", dlg), aviso("error", mensajeError(e))); }
+    } catch (e) { mostrar(mensajeError(e)); }
   });
 }
 
@@ -384,6 +485,11 @@ async function iniciar() {
     return;
   }
   reemplazar($("#conexion"), icono("en_curso"), h("span", null, "Conectando..."));
+  Promise.allSettled([api.voces(), api.presetsEstilo()]).then(([catalogoVoces, catalogoEstilos]) => {
+    if (catalogoVoces.status === "fulfilled") voces = catalogoVoces.value.voces;
+    if (catalogoEstilos.status === "fulfilled") estilos = catalogoEstilos.value.presets;
+    if (proyecto) pintarCabecera();
+  });
   if (!(await cargar({ inicial: true }))) return;
   $("#btn-cancelar").addEventListener("click", async () => { try { await api.cancelar(id); anunciar("Cancelando"); } catch (e) { mostrarError(e); } });
   // Re-adjuntar al recargar: rellena el registro con lo ya ocurrido y sigue desde ahi.

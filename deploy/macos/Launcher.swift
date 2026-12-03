@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
+import Security
 import WebKit
 
 struct LaunchError: LocalizedError {
@@ -9,18 +10,22 @@ struct LaunchError: LocalizedError {
 }
 
 struct Options {
-    var profile = "dev-mac"
+    var profile: String?
     var data: URL?
     var noBrowser = false
     var check = false
+    var checkWebView = false
+    var checkTheme = false
 
     init(_ arguments: [String]) throws {
         var options = arguments.makeIterator()
         while let option = options.next() {
             switch option {
             case "--profile":
-                guard let value = options.next(), ["dev-mac", "media", "fake"].contains(value) else {
-                    throw LaunchError(message: "Usa --profile dev-mac, media o fake.")
+                guard let value = options.next(),
+                      ["dev-mac", "media", "fake"].contains(value)
+                        || (value.hasPrefix("/") && value.hasSuffix(".toml")) else {
+                    throw LaunchError(message: "Usa --profile dev-mac, media, fake o una ruta absoluta a un TOML.")
                 }
                 profile = value
             case "--data-dir":
@@ -30,6 +35,13 @@ struct Options {
                 data = URL(fileURLWithPath: value, isDirectory: true)
             case "--no-browser", "--no-window":
                 noBrowser = true
+            case "--check-webview":
+                noBrowser = true
+                checkWebView = true
+            case "--check-theme":
+                noBrowser = true
+                checkWebView = true
+                checkTheme = true
             case "--check":
                 check = true
             case let value where value.hasPrefix("-psn_"):
@@ -45,6 +57,7 @@ struct Runtime {
     let resources: URL
     let options: Options
     let data: URL
+    let profile: String
     let environment: [String: String]
     var binary: URL { resources.appendingPathComponent("ferimenty") }
     var front: URL { resources.appendingPathComponent("front", isDirectory: true) }
@@ -60,6 +73,9 @@ struct Runtime {
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
         )
         data = options.data ?? applicationSupport.appendingPathComponent("Ferimenty", isDirectory: true)
+
+        let saved = data.appendingPathComponent("perfil.toml").path
+        profile = options.profile ?? (FileManager.default.fileExists(atPath: saved) ? saved : "dev-mac")
 
         var env = ProcessInfo.processInfo.environment
         let search = ["/opt/homebrew/opt/ffmpeg-full/bin", "/opt/homebrew/bin",
@@ -79,14 +95,14 @@ struct Runtime {
         environment = env
     }
 
-    func command(_ executable: String, _ args: [String]) -> (ok: Bool, data: Data) {
+    func command(_ executable: String, _ args: [String], includeErrors: Bool = false) -> (ok: Bool, data: Data) {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = args
         process.environment = environment
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        process.standardError = includeErrors ? output : FileHandle.nullDevice
         do {
             try process.run()
             let data = output.fileHandleForReading.readDataToEndOfFile()
@@ -97,14 +113,14 @@ struct Runtime {
         }
     }
 
-    func prerequisites() -> [String] {
+    func prerequisites(checkModel: Bool = false) -> [String] {
         let fs = FileManager.default
         var missing: [String] = []
         if !fs.isExecutableFile(atPath: binary.path)
             || !fs.fileExists(atPath: front.appendingPathComponent("index.html").path) {
             missing.append("Ferimenty.app está incompleta. Vuelve a construir el paquete.")
         }
-        guard options.profile != "fake" else { return missing }
+        guard profile != "fake" else { return missing }
         if !fs.isExecutableFile(atPath: environment["FERIMENTY_CHROMIUM"] ?? "") {
             missing.append("Instala Brave, Chrome o Chromium para capturar las escenas.")
         }
@@ -116,43 +132,53 @@ struct Runtime {
         if !command("/usr/bin/env", ["ffprobe", "-version"]).ok {
             missing.append("Hace falta ffprobe, incluido en ffmpeg-full.")
         }
-        guard options.profile == "dev-mac" else { return missing }
-        if !fs.isExecutableFile(atPath: "/usr/bin/say") || !fs.isExecutableFile(atPath: "/usr/bin/afconvert") {
+        if profile == "dev-mac" &&
+            (!fs.isExecutableFile(atPath: "/usr/bin/say") || !fs.isExecutableFile(atPath: "/usr/bin/afconvert")) {
             missing.append("La voz local usa say y afconvert de macOS.")
         }
-        let response = command("/usr/bin/curl", ["-fsS", "--max-time", "3", "http://127.0.0.1:11434/api/tags"])
-        let models = (try? JSONDecoder().decode(OllamaTags.self, from: response.data))?.models ?? []
-        let writer = "qwen3:4b-instruct-2507-q4_K_M"
-        if !response.ok {
-            missing.append("Abre Ollama y verifica que responde en el puerto local 11434.")
-        } else if !models.contains(where: { $0.name == writer }) {
-            missing.append("Descarga el modelo con: ollama pull \(writer)")
+        guard checkModel else { return missing }
+        let llm = command(binary.path, ["check-llm", "--profile", profile], includeErrors: true)
+        if !llm.ok {
+            let detail = String(decoding: llm.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            missing.append(detail.isEmpty ? "No se pudo comprobar Ollama." : detail)
         }
         return missing
     }
 }
 
-private struct OllamaTags: Decodable {
-    struct Tag: Decodable { let name: String }
-    let models: [Tag]
+private enum Theme: String {
+    case light, dark
+
+    @MainActor
+    var appearance: NSAppearance? { NSAppearance(named: self == .dark ? .darkAqua : .aqua) }
 }
 
 @MainActor
-final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply, NSMenuItemValidation {
     let runtime: Runtime
     private var child: Process?
     private var timer: Timer?
     private var signals: [DispatchSourceSignal] = []
     private var url: URL?
     private var logHandle: FileHandle?
+    private var tlsDirectory: URL?
+    private var tlsCertificate: SecCertificate?
     private var lock: Int32 = -1
     private var deadline = Date()
     private var window: NSWindow?
     private var webView: WKWebView?
+    private var frontLoaded = false
+    private let themeFile: URL
+    private var theme: Theme
     private var saved: [ObjectIdentifier: URL] = [:]
+    private var checkingUpdates = false
 
     init(_ runtime: Runtime) {
         self.runtime = runtime
+        let themeFile = runtime.data.appendingPathComponent("tema.txt")
+        self.themeFile = themeFile
+        self.theme = (try? String(contentsOf: themeFile, encoding: .utf8))
+            .flatMap(Theme.init(rawValue:)) ?? .light
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -162,6 +188,11 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
             stopWithError("Revisa los requisitos para abrir Ferimenty.", detail: problems.joined(separator: "\n\n"))
             return
         }
+        startRuntime()
+        if !runtime.options.noBrowser { fetchUpdates(showStatus: false) }
+    }
+
+    private func startRuntime() {
         do {
             try start()
             if !runtime.options.noBrowser { showWindow() }
@@ -169,6 +200,40 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         } catch {
             stopWithError("No se inició Ferimenty.", detail: error.localizedDescription)
         }
+    }
+
+    private func prepareTLS() throws -> (certificate: URL, key: URL) {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ferimenty-tls-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        tlsDirectory = directory
+        let config = directory.appendingPathComponent("certificate.conf")
+        let certificate = directory.appendingPathComponent("certificate.pem")
+        let der = directory.appendingPathComponent("certificate.der")
+        let key = directory.appendingPathComponent("private-key.pem")
+        try """
+        [req]
+        prompt = no
+        distinguished_name = dn
+        x509_extensions = server
+        [dn]
+        CN = Ferimenty
+        [server]
+        subjectAltName = IP:127.0.0.1
+        keyUsage = critical,digitalSignature,keyEncipherment
+        extendedKeyUsage = serverAuth
+        """.write(to: config, atomically: true, encoding: .utf8)
+        guard runtime.command("/usr/bin/openssl", ["req", "-new", "-x509", "-days", "30", "-nodes",
+            "-newkey", "rsa:2048", "-sha256",
+            "-config", config.path, "-keyout", key.path, "-out", certificate.path]).ok,
+              runtime.command("/usr/bin/openssl", ["x509", "-in", certificate.path,
+                 "-outform", "DER", "-out", der.path]).ok,
+              let pinned = SecCertificateCreateWithData(nil, try Data(contentsOf: der) as CFData) else {
+            throw LaunchError(message: "No se pudo crear el certificado HTTPS local.")
+        }
+        tlsCertificate = pinned
+        return (certificate, key)
     }
 
     private func start() throws {
@@ -181,11 +246,13 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         try Data().write(to: runtime.log, options: .atomic)
         let logHandle = try FileHandle(forWritingTo: runtime.log)
         self.logHandle = logHandle
+        let tls = try prepareTLS()
         let process = Process()
         process.executableURL = runtime.binary
         process.currentDirectoryURL = runtime.resources
-        process.arguments = ["serve", "--profile", runtime.options.profile, "--bind", "127.0.0.1:0",
-                             "--data-dir", runtime.data.path, "--front-dir", runtime.front.path]
+        process.arguments = ["serve", "--profile", runtime.profile, "--bind", "127.0.0.1:0",
+                             "--data-dir", runtime.data.path, "--front-dir", runtime.front.path,
+                             "--tls-cert", tls.certificate.path, "--tls-key", tls.key.path]
         process.environment = runtime.environment
         process.standardInput = FileHandle.nullDevice
         process.standardError = logHandle
@@ -193,17 +260,24 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         try process.run()
         child = process
         deadline = Date().addingTimeInterval(12)
-        for number in [SIGINT, SIGTERM] {
-            signal(number, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler { NSApp.terminate(nil) }
-            source.resume()
-            signals.append(source)
+        if signals.isEmpty {
+            for number in [SIGINT, SIGTERM] {
+                signal(number, SIG_IGN)
+                let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+                source.setEventHandler { NSApp.terminate(nil) }
+                source.resume()
+                signals.append(source)
+            }
         }
     }
 
     @objc private func poll() {
-        if url != nil && child?.isRunning == true { return }
+        if url != nil && child?.isRunning == true {
+            if runtime.options.checkWebView && Date() > deadline {
+                stopWithError("WebKit tardó demasiado en cargar Ferimenty.", detail: "")
+            }
+            return
+        }
         let output = (try? String(contentsOf: runtime.log, encoding: .utf8)) ?? ""
         guard child?.isRunning == true else {
             stopWithError("El servidor de Ferimenty se cerró.", detail: output)
@@ -213,12 +287,21 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         let prefix = "Ferimenty disponible en "
         if let line = output.split(separator: "\n").first(where: { $0.hasPrefix(prefix) }),
            let ready = URL(string: String(line.dropFirst(prefix.count))),
-           ready.scheme == "http", ready.host == "127.0.0.1", ready.port != nil {
+           ready.scheme == "https", ready.host == "127.0.0.1", ready.port != nil {
             url = ready
             // Solo para el smoke y la consola: la ventana nunca muestra puerto ni URL.
+            if let tlsDirectory {
+                try? FileManager.default.removeItem(at: tlsDirectory.appendingPathComponent("private-key.pem"))
+            }
+            if runtime.options.noBrowser, let tlsDirectory {
+                print("Certificado HTTPS local: \(tlsDirectory.appendingPathComponent("certificate.pem").path)")
+            }
             print("\(prefix)\(ready.absoluteString)")
             fflush(stdout)
-            if !runtime.options.noBrowser { loadFront() }
+            if !runtime.options.noBrowser || runtime.options.checkWebView {
+                deadline = Date().addingTimeInterval(20)
+                loadFront()
+            }
         } else if Date() > deadline {
             stopWithError("El servidor tardó demasiado en iniciar.", detail: output)
         }
@@ -243,6 +326,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "Ferimenty"
+        window.appearance = theme.appearance
         window.minSize = NSSize(width: 760, height: 560)
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -259,21 +343,127 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
     }
 
     private func loadFront() {
-        guard let url, let window else { return }
+        guard let url else { return }
         let view: WKWebView
         if let webView {
             view = webView
         } else {
             let configuration = WKWebViewConfiguration()
             configuration.applicationNameForUserAgent = userAgentTag
+            let controller = configuration.userContentController
+            controller.addScriptMessageHandler(self, contentWorld: .page, name: "ferimentyTheme")
+            injectTheme(in: controller)
             view = WKWebView(frame: .zero, configuration: configuration)
             view.navigationDelegate = self
             view.uiDelegate = self
             webView = view
         }
-        window.contentView = view
-        window.makeFirstResponder(view)
+        window?.contentView = view
+        window?.makeFirstResponder(view)
         if view.url == nil { view.load(URLRequest(url: url)) }
+    }
+
+    private func injectTheme(in controller: WKUserContentController) {
+        controller.removeAllUserScripts()
+        controller.addUserScript(WKUserScript(
+            source: "window.ferimentyInitialTheme = '\(theme.rawValue)';",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, isOwn(message.frameInfo.request.url),
+              let value = message.body as? String, let selected = Theme(rawValue: value) else {
+            replyHandler(nil, "Tema inválido.")
+            return
+        }
+        do {
+            try selected.rawValue.write(to: themeFile, atomically: true, encoding: .utf8)
+            theme = selected
+            window?.appearance = selected.appearance
+            injectTheme(in: userContentController)
+            replyHandler(true, nil)
+        } catch {
+            replyHandler(nil, "No se pudo guardar el tema.")
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        frontLoaded = true
+        guard runtime.options.checkWebView else { return }
+        Task {
+            do {
+                let value = try await webView.callAsyncJavaScript("""
+                    const response = await fetch('/api/sistema');
+                    const report = await response.json();
+                    const panel = document.querySelector('#salud');
+                    while (panel?.getAttribute('aria-busy') === 'true') {
+                        await new Promise(resolve => setTimeout(resolve, 25));
+                    }
+                    const shown = panel?.textContent ?? '';
+                    return location.protocol === 'https:' && document.title.includes('Ferimenty')
+                        && response.ok && shown.includes(report.version)
+                        && (!report.llm || shown.includes(report.llm.endpoint));
+                    """, contentWorld: .page)
+                guard value as? Bool == true else {
+                    throw LaunchError(message: "El front o su API no respondió por HTTPS.")
+                }
+                let focus = try await webView.callAsyncJavaScript("""
+                    const button = document.querySelector('#btn-nuevo');
+                    const form = document.querySelector('#form-nuevo');
+                    const name = document.querySelector('#f-nombre');
+                    const errors = document.querySelector('#nuevo-errores');
+                    button.click();
+                    const onOpen = document.activeElement === name && errors.getClientRects().length === 0;
+                    form.requestSubmit();
+                    const onError = document.activeElement === errors && errors.querySelector('[role="alert"]');
+                    document.querySelector('#dlg-nuevo').close();
+                    button.click();
+                    return Boolean(onOpen && onError && document.activeElement === name
+                        && errors.getClientRects().length === 0 && !name.hasAttribute('aria-invalid'));
+                    """, contentWorld: .page)
+                guard focus as? Bool == true else {
+                    throw LaunchError(message: "El diálogo Nuevo proyecto mostró un estado de foco inesperado.")
+                }
+                if runtime.options.checkTheme {
+                    let before = theme
+                    let after: Theme = before == .dark ? .light : .dark
+                    let result = try await webView.callAsyncJavaScript("""
+                        document.querySelector('#dlg-nuevo').close();
+                        const root = document.documentElement;
+                        const button = document.querySelector('#tema-oscuro');
+                        const matches = (name) => root.dataset.theme === name
+                            && getComputedStyle(root).colorScheme === name
+                            && button.getAttribute('aria-pressed') === String(name === 'dark');
+                        if (!matches(before)) return false;
+                        button.click();
+                        for (let attempt = 0; attempt < 80; attempt++) {
+                            if (matches(after)) return true;
+                            await new Promise(resolve => setTimeout(resolve, 25));
+                        }
+                        return false;
+                        """, arguments: ["before": before.rawValue, "after": after.rawValue], contentWorld: .page)
+                    let saved = try String(contentsOf: themeFile, encoding: .utf8)
+                    guard result as? Bool == true, saved == after.rawValue else {
+                        throw LaunchError(message: "El tema de la ventana no se aplicó o no se guardó.")
+                    }
+                    print("WKWebView leyó el tema \(before.rawValue) y guardó \(after.rawValue).")
+                }
+                print("WKWebView comprobó el panel por HTTPS y el foco de Nuevo proyecto.")
+                NSApp.terminate(nil)
+            } catch {
+                self.stopWithError("WebKit no pudo verificar la API HTTPS de Ferimenty.", detail: error.localizedDescription)
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                 withError error: any Error) {
+        guard !frontLoaded, (error as NSError).code != NSURLErrorCancelled else { return }
+        stopWithError("WebKit no pudo cargar Ferimenty.", detail: error.localizedDescription)
     }
 
     private func isOwn(_ target: URL?) -> Bool {
@@ -282,8 +472,29 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
     }
 
     private func openExternally(_ target: URL?) {
-        guard let target, ["http", "https", "mailto"].contains(target.scheme?.lowercased() ?? "") else { return }
+        guard let target, ["https", "mailto"].contains(target.scheme?.lowercased() ?? "") else { return }
         NSWorkspace.shared.open(target)
+    }
+
+    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+                 completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let space = challenge.protectionSpace
+        guard space.host == "127.0.0.1" else {
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let url, space.port == url.port, space.protocol == "https",
+              let trust = space.serverTrust, let tlsCertificate,
+              let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first,
+              SecCertificateCopyData(leaf) as Data == SecCertificateCopyData(tlsCertificate) as Data,
+              SecTrustSetAnchorCertificates(trust, [tlsCertificate] as CFArray) == errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
+              SecTrustEvaluateWithError(trust, nil) else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
     }
 
     // Lo propio se queda en la ventana. Los enlaces externos van al navegador de sistema.
@@ -430,6 +641,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         let line: Entry = ("", nil, "", nil)
         add("Ferimenty", [
             ("Acerca de Ferimenty", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), "", NSApp),
+            ("Buscar actualizaciones…", #selector(checkForUpdates), "", self),
             line,
             ("Abrir Ferimenty", #selector(openWindow), "n", self),
             ("Ver registro", #selector(openLog), "l", self),
@@ -448,6 +660,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
             ("Seleccionar todo", #selector(NSText.selectAll(_:)), "a", nil)
         ])
         add("Ver", [
+            ("Modo oscuro", #selector(toggleTheme), "", self),
             ("Recargar", #selector(reload), "r", self),
             ("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f", nil)
         ])
@@ -456,6 +669,104 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
             ("Cerrar", #selector(NSWindow.performClose(_:)), "w", nil)
         ])
         NSApp.mainMenu = bar
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleTheme) {
+            menuItem.state = theme == .dark ? .on : .off
+            return frontLoaded
+        }
+        return true
+    }
+
+    @objc private func toggleTheme() {
+        webView?.evaluateJavaScript("document.getElementById('tema-oscuro')?.click();", completionHandler: nil)
+    }
+
+    @objc private func checkForUpdates() {
+        fetchUpdates(showStatus: true)
+    }
+
+    private func fetchUpdates(showStatus: Bool) {
+        guard !checkingUpdates else { return }
+        guard let updates = AppUpdates() else {
+            if showStatus { updateNotice("Esta compilación no tiene canal de actualizaciones.") }
+            return
+        }
+        checkingUpdates = true
+        let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
+        Task {
+            defer { checkingUpdates = false }
+            do {
+                guard let staged = try await updates.stage(for: bundle) else {
+                    if showStatus { updateNotice("Tienes la última versión disponible.") }
+                    return
+                }
+                let alert = NSAlert()
+                alert.messageText = "Ferimenty \(staged.version) está listo para instalarse."
+                alert.informativeText = "Termina las generaciones en curso antes de instalar. Ferimenty se reiniciará."
+                alert.addButton(withTitle: "Instalar y reiniciar")
+                alert.addButton(withTitle: "Ahora no")
+                guard alert.runModal() == .alertFirstButtonReturn else {
+                    staged.remove()
+                    return
+                }
+                await installUpdate(staged, at: bundle)
+            } catch {
+                if showStatus { updateNotice("No se pudo preparar la actualización.", detail: error.localizedDescription) }
+            }
+        }
+    }
+
+    private func installUpdate(_ staged: AppUpdates.Staged, at bundle: URL) async {
+        do {
+            let launcher = staged.bundle.appendingPathComponent("Contents/MacOS/Ferimenty")
+            let preflight = runtime.command(launcher.path, ["--profile", runtime.profile, "--check"])
+            guard preflight.ok else {
+                let message = String(decoding: preflight.data.suffix(3_000), as: UTF8.self)
+                throw LaunchError(message: message.isEmpty ? "No respondió la nueva versión." : message)
+            }
+        } catch {
+            staged.remove()
+            updateNotice("No se pudo preparar la nueva versión.", detail: error.localizedDescription)
+            return
+        }
+        shutdown()
+        do {
+            try staged.swap(with: bundle)
+        } catch {
+            staged.remove()
+            url = nil
+            startRuntime()
+            updateNotice("No se pudo instalar la actualización.", detail: error.localizedDescription)
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = Array(CommandLine.arguments.dropFirst())
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: bundle, configuration: configuration)
+            staged.remove()
+            NSApp.terminate(nil)
+        } catch {
+            do {
+                try staged.swap(with: bundle)
+                staged.remove()
+                url = nil
+                startRuntime()
+                updateNotice("Ferimenty recuperó la versión anterior.", detail: error.localizedDescription)
+            } catch {
+                updateNotice("No se pudo reiniciar Ferimenty.", detail: "La copia anterior quedó en \(staged.bundle.path).")
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    private func updateNotice(_ title: String, detail: String = "") {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.runModal()
     }
 
     @objc private func openWindow() {
@@ -499,11 +810,16 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
 
     private func shutdown() {
         timer?.invalidate()
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "ferimentyTheme", contentWorld: .page)
         if let child, child.isRunning {
             child.terminate()
             for _ in 0..<20 where child.isRunning { usleep(50_000) }
             if child.isRunning { kill(child.processIdentifier, SIGKILL) }
             child.waitUntilExit()
+        }
+        if let tlsDirectory {
+            try? FileManager.default.removeItem(at: tlsDirectory)
+            self.tlsDirectory = nil
         }
         try? logHandle?.close()
         if lock >= 0 {
@@ -525,8 +841,8 @@ struct Entry {
             let options = try Options(Array(CommandLine.arguments.dropFirst()))
             let runtime = try Runtime(options)
             if options.check {
-                let problems = runtime.prerequisites()
-                print("Perfil \(options.profile). Datos: \(runtime.data.path)")
+                let problems = runtime.prerequisites(checkModel: true)
+                print("Perfil \(runtime.profile). Datos: \(runtime.data.path)")
                 print(problems.isEmpty ? "Requisitos disponibles." : problems.joined(separator: "\n"))
                 exit(problems.isEmpty ? 0 : 1)
             }

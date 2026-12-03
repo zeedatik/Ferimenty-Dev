@@ -6,7 +6,7 @@
 
 :root {
   --fer-surface: var(--color-ground-raised);
-  --fer-edge: var(--color-ink);
+  --fer-edge: var(--color-control-border);
   --fer-muted: var(--color-ink-soft);
   --fer-edge-width: 1.5px;
   --fer-edge-strong: 2px;
@@ -41,8 +41,10 @@ main { min-width: 0; }
 .voice-own { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .voice-clone__form { display: grid; gap: var(--space-3); }
 .voice-clone blockquote ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
-.site-header__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.wordmark { font-size: 1.5rem; font-weight: var(--weight-strong); letter-spacing: var(--tracking-heading); text-decoration: none; color: var(--color-ink); line-height: 1; padding-block: var(--space-2); }
+.site-header__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.site-header__nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.wordmark { display: inline-flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; font-size: 1.5rem; font-weight: var(--weight-strong); letter-spacing: var(--tracking-heading); text-decoration: none; color: var(--color-ink); line-height: 1; padding-block: var(--space-2); }
+.wordmark__credit { font-size: var(--text-small); font-weight: var(--weight-regular); letter-spacing: normal; color: var(--fer-muted); }
 .nav-link { font-weight: var(--weight-medium); display: inline-flex; align-items: center; min-height: var(--control-height); }
 .nav-link[aria-current="page"] { font-weight: var(--weight-strong); text-decoration-thickness: 2px; }
 .site-footer { padding-block: var(--space-7); background: var(--fer-surface); }
@@ -64,6 +66,9 @@ main { min-width: 0; }
 .button .icon { width: 1.125rem; height: 1.125rem; }
 .button--quiet { background: transparent; color: var(--color-ink); border: var(--fer-edge-width) solid var(--fer-edge); }
 .button--quiet:active { background: var(--fer-surface); color: var(--color-ink); }
+.theme-toggle[aria-pressed="true"] { background: var(--fer-surface); }
+.theme-message { flex-basis: 100%; font-size: var(--text-small); color: var(--fer-muted); }
+.theme-message:empty { display: none; }
 @media (hover: hover) and (pointer: fine) { .button--quiet:hover { background: var(--fer-surface); color: var(--color-ink); } }
 .button--text { background: transparent; color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.2em; padding-inline: var(--space-3); font-weight: var(--weight-medium); }
 .button--text:active { background: transparent; color: var(--color-action-hover); }
@@ -112,6 +117,7 @@ main { min-width: 0; }
 .project__main { min-width: 0; }
 .project__name { font-size: var(--text-h3); font-weight: var(--weight-strong); letter-spacing: -0.015em; line-height: 1.2; overflow-wrap: anywhere; display: inline-block; }
 .project__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.services-report { margin-block-start: var(--space-5); }
 .status-line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-weight: var(--weight-medium); }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-5); margin: var(--space-4) 0; }
 .facts dt { color: var(--fer-muted); }
@@ -121,6 +127,7 @@ main { min-width: 0; }
 
 /* ---------- formularios ---------- */
 .form { display: grid; gap: var(--space-5); }
+.form-errors:empty { display: none; }
 .field { display: grid; gap: var(--space-2); min-width: 0; }
 .field[hidden], .field input[hidden] { display: none; }
 .field__warn { font-weight: var(--weight-strong); }
@@ -151,7 +158,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-width: var(--
 /* ---------- dialogos ---------- */
 .dialog { border: 0; padding: 0; background: var(--color-ground); color: var(--color-ink); width: min(32rem, 100% - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; margin: auto; }
 .dialog--wide { width: min(44rem, 100% - 2rem); }
-.dialog::backdrop { background: color-mix(in srgb, var(--color-ink) 65%, transparent); }
+.dialog::backdrop { background: color-mix(in srgb, var(--color-field) 65%, transparent); }
 .dialog__body { padding: var(--space-5); display: grid; gap: var(--space-4); }
 .dialog__title { font-size: var(--text-h3); margin: 0; }
 .dialog__actions { margin-top: var(--space-2); }

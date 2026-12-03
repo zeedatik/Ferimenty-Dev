@@ -2,6 +2,12 @@
 
 Estado: implementado y medido en macOS arm64 (contrato [v14](CAMBIO-14.md)). Windows y Linux: diseñado, **sin probar**. Investigación y mediciones del 2026-11-24 y 2026-11-25. No se puede escuchar el audio desde el entorno de desarrollo: la calidad perceptiva (naturalidad, acento, parecido de la réplica) **no está verificada por oído**; solo hay métricas objetivas.
 
+## Voces y turnos de diálogo
+
+Ferimenty incluye dos referencias sintéticas en español mexicano para su modelo Base, Lucía (`qwen-es-f`) y Mateo (`qwen-es-m`), además de las réplicas configuradas por el usuario. La variante oficial CustomVoice de Qwen ofrece nueve voces predefinidas con idiomas nativos chino, inglés, japonés y coreano y admite síntesis en español. Base permite generar con referencias de audio. [Catálogo de Ferimenty](../../tools/tts-sidecar/voices/catalog.json) · [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS/blob/main/README.md#python-package-usage).
+
+Un párrafo aprobado que comienza por `[voz femenina: Inés]` o `[voz masculina: Darío]` reserva una intervención hablada. Las marcas cuentan como reparto y las palabras habladas determinan la duración. Ferimenty mantiene la voz para el mismo personaje, da preferencia a una referencia instalada de calidad compatible y envía a síntesis y subtítulos solo la intervención. Cada escena tiene una voz a la vez. La narración conserva la voz del proyecto. Si faltan voces compatibles o el tope de escenas obliga a juntar hablantes, la segmentación devuelve un aviso de validación para ajustar el guion o la cantidad de escenas. [Segmentación del diálogo](../../crates/ferimenty-app/src/dialogue.rs).
+
 ## Decisión
 
 Qwen3-TTS 0.6B Base cuantizado a 8 bits, ejecutado con MLX en un sidecar de Python aislado que la app descarga, arranca y detiene.
@@ -68,7 +74,7 @@ front ── HTTP ──> ferimenty-adapter-http ──> CatalogService (app) �
 
 - `list_voices` no arranca nada: sale del catálogo embebido, del almacén y del respaldo.
 - Sin modelo descargado: `default` y las voces del sistema suenan con `say` (rotuladas «calidad básica»); una voz de Qwen responde un error claro que explica la descarga.
-- `version()` es estable: `tts-qwen/1 (Qwen3-TTS-12Hz-0.6B-Base-8bit@50f45ef) + <respaldo>`.
+- `version()` identifica la política vigente de síntesis como `tts-qwen/2 (Qwen3-TTS-12Hz-0.6B-Base-8bit@50f45ef) + <respaldo>`. La voz expande `a.m.` y `p.m.` igual que las variantes con espacios. Qwen limita los tokens por frase, comprueba duración y señal e intenta de nuevo una vez si el tramo llega al tope, queda vacío o excede el límite. Dos fallos producen un error de síntesis con el que se puede reintentar la etapa. [Sidecar de síntesis](../../tools/tts-sidecar/qwen_server.py).
 - Texto: `normalize_for_speech` expande cifras, porcentajes, monedas, horas, siglas y abreviaturas; el sidecar parte en frases de hasta 260 caracteres, recorta silencios de los bordes, pone 0,30 s entre frases y 0,28 s al final (pausa entre beats) y nivela a −20 dBFS de RMS. La duración que alimenta los tiempos es la **medida en el WAV** (como siempre).
 - Turno de recursos: `tts` comparte el turno del equipo con Ollama y Chromium; la etapa de voz y la vista previa matan el sidecar antes de soltarlo. El sidecar se retira solo tras 120 s sin uso y si cambia su proceso padre.
 

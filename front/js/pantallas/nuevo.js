@@ -199,7 +199,7 @@ export function iniciarNuevo() {
     $("#f-varios-ayuda").hidden = formatoExacto();
   }));
   $("#btn-nuevo").addEventListener("click", async () => {
-    reemplazar($("#nuevo-errores"));
+    pintarErrores([]);
     dlg.showModal();
     try { await Promise.all([cargarCatalogos(), cargarEsfuerzos()]); }
     catch (e) { reemplazar($("#nuevo-errores"), aviso("error", mensajeError(e))); }

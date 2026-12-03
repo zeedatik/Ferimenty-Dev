@@ -47,6 +47,7 @@
 
   --color-pending: #f3e3a6;         /* marca temporal de [por definir] */
 
+  --color-control-border: var(--color-ink);
   --focus-ring: var(--color-ink);
 
   /* ---- Tipografía ------------------------------------------------------
@@ -97,4 +98,21 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --duration-press: 140ms;
   --duration-state: 160ms;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #181a20;
+  --color-ground-raised: #24272f;
+  --color-ink: #ece9e2;
+  --color-ink-soft: #b8bcc7;
+  --color-action: #ece9e2;
+  --color-action-hover: #c9cbd2;
+  --color-on-action: #181a20;
+  --color-field: #101217;
+  --color-field-deep: #22252d;
+  --color-on-field: #ece9e2;
+  --color-on-field-soft: #b8bcc7;
+  --color-control-border: #858b99;
+  --glyph-knockout: var(--color-ground);
 }

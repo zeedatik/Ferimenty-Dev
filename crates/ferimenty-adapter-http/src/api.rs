@@ -24,6 +24,21 @@ pub async fn health(State(s): State<HttpState>) -> Json<HealthReport> {
     Json(s.catalog.health().await)
 }
 
+#[derive(serde::Serialize)]
+pub struct SystemReport {
+    #[serde(flatten)]
+    health: HealthReport,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    llm: Option<ferimenty_ports::LlmDiagnostics>,
+}
+
+pub async fn system(State(s): State<HttpState>) -> Json<SystemReport> {
+    Json(SystemReport {
+        health: s.catalog.health().await,
+        llm: s.catalog.llm_diagnostics().await,
+    })
+}
+
 pub async fn styles(State(s): State<HttpState>) -> Json<Value> {
     Json(json!({"presets": s.catalog.styles().await}))
 }

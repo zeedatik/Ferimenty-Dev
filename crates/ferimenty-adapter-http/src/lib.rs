@@ -31,11 +31,11 @@ pub struct HttpState {
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
 
-/// El router del núcleo se sirve en loopback. Un proxy futuro deberá terminar TLS y autenticar.
+/// Router local para el front y la API. El proceso de composición selecciona el transporte.
 pub fn router(state: HttpState, front_dir: &Path) -> Router {
     let api = Router::new()
         .route("/salud", get(api::health))
-        .route("/sistema", get(api::health))
+        .route("/sistema", get(api::system))
         .route("/presets-estilo", get(api::styles))
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))
@@ -191,7 +191,10 @@ async fn local_headers(req: Request, next: Next) -> Result<Response, Problem> {
 }
 
 /// Arranca el router ya compuesto. Permite que el binario añada el router HTTP de MCP.
-pub async fn serve(listener: tokio::net::TcpListener, router: Router) -> std::io::Result<()> {
+pub async fn serve(
+    listener: impl axum::serve::Listener<Addr = std::net::SocketAddr>,
+    router: Router,
+) -> std::io::Result<()> {
     axum::serve(listener, router).await
 }
 
@@ -221,6 +224,7 @@ mod tests {
     async fn browser_write_requires_same_origin_and_loopback_host() {
         for (host, origin, status) in [
             ("127.0.0.1:8787", "http://127.0.0.1:8787", StatusCode::OK),
+            ("127.0.0.1:8787", "https://127.0.0.1:8787", StatusCode::OK),
             (
                 "127.0.0.1:8787",
                 "http://localhost:9999",

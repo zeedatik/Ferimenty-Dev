@@ -342,6 +342,32 @@ fn three_png_three_wav_to_mp4_with_burned_subtitles() {
         .unwrap();
         let plain_duration = a.probe(&out2).await.unwrap().duration_s;
         assert!((plain_duration - sum).abs() <= 1.0 / 30.0 + f32::EPSILON);
+        for video in [&out, &out2] {
+            let packets = Command::new("ffprobe")
+                .args([
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "a",
+                    "-show_packets",
+                    "-show_entries",
+                    "packet=pts",
+                    "-of",
+                    "json",
+                ])
+                .arg(video)
+                .output()
+                .unwrap();
+            assert!(packets.status.success());
+            let packets: serde_json::Value = serde_json::from_slice(&packets.stdout).unwrap();
+            let pts: Vec<_> = packets["packets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|packet| packet["pts"].as_i64().unwrap())
+                .collect();
+            assert!(pts.len() > 2 && pts.windows(2).all(|p| p[1] - p[0] == 1024));
+        }
         assert_ne!(
             frame_md5(&a, &out, "0.8"),
             frame_md5(&a, &out2, "0.8"),

@@ -50,6 +50,7 @@ async function req(method, path, { body, crudo, headers, query = "" } = {}) {
 
 // ---- catalogos y salud ----
 export const salud = () => req("GET", "/api/salud");
+export const sistema = () => req("GET", "/api/sistema");
 export const presetsEstilo = () => req("GET", "/api/presets-estilo");
 export const tonosGuion = () => req("GET", "/api/tonos-guion");
 export const restriccionesGuion = () => req("GET", "/api/restricciones-guion");

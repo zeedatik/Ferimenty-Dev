@@ -1,19 +1,43 @@
 # Ferimenty.app para Apple Silicon
 
-El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front estático. Al abrir desde Finder, el lanzador inicia el servidor en un puerto disponible de `127.0.0.1` y muestra el front en **una ventana propia** (WKWebView dentro de una NSWindow, sin barra de URL ni pestañas). No abre el navegador de sistema. Cerrar la ventana (botón rojo o Cmd+W) termina la aplicación y detiene el servidor. Para volver a abrirla se inicia Ferimenty de nuevo o, mientras la app siga en el Dock, se usa «Abrir Ferimenty» (Cmd+N).
+El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front estático. Al abrir desde Finder, el lanzador inicia el servidor HTTPS en un puerto disponible de `127.0.0.1` y muestra el front en **una ventana propia** (WKWebView dentro de una NSWindow, sin barra de URL ni pestañas). No abre el navegador de sistema. Cerrar la ventana (botón rojo o Cmd+W) termina la aplicación y detiene el servidor. Para volver a abrirla se inicia Ferimenty de nuevo o, mientras la app siga en el Dock, se usa «Abrir Ferimenty» (Cmd+N).
+
+Para persistir un puerto o modelo propio, copia `Contents/Resources/perfil-macos.toml` a `~/Library/Application Support/Ferimenty/perfil.toml` y edita la copia. Finder carga ese perfil automáticamente. `--profile RUTA` tiene prioridad y `base_url = "auto"` consulta `OLLAMA_HOST` si existe. En **Servicios**, la ventana muestra el puerto usado, los modelos por función y el estado del motor de voz. Verifica el mismo perfil con `Contents/Resources/ferimenty check-llm --profile RUTA`. El diagnóstico muestra los modelos del guion y las escenas y si falta el de razonamiento. [Conectar Ollama](../../web/src/pages/modelo-local.html).
 
 ## Ventana nativa
 
+- **Cabecera.** El nombre Ferimenty lleva «by Zeedatik» a su derecha en Proyectos, en cada proyecto y en el editor. Desde Proyectos, **Servicios** lleva al estado del sistema. El informe queda debajo de «Comprobar servicios».
+- **Tema.** El botón **Modo oscuro** en Proyectos, el detalle y el editor alterna entre claro y oscuro. También está en **Ver › Modo oscuro** en la barra de menús. Ferimenty guarda la elección en `tema.txt` en la carpeta de datos y la aplica al volver a abrir.
 - **Tamaño y posición.** AppKit los recuerda con el nombre `FerimentyMain` (mínimo 760×560).
 - **Menú.** Ferimenty (acerca de, abrir, ver registro, ocultar, salir), Edición (necesaria para copiar y pegar en los campos), Ver (recargar, pantalla completa) y Ventana.
-- **Enlaces externos.** Todo lo que no sea el servidor local (`http`, `https`, `mailto`, `target="_blank"`) se abre en el navegador de sistema. La ventana no navega fuera del front.
+- **Enlaces externos.** Los enlaces HTTPS y de correo externos se abren en el navegador o cliente de correo predeterminado. La ventana conserva el origen local de Ferimenty.
 - **Descargas.** El MP4, las variantes y los PNG usan `<a download>`. El lanzador responde con un panel «Guardar» que empieza en Descargas y, al terminar, muestra el archivo en Finder.
 - **Subida de archivos.** `<input type="file">` abre un `NSOpenPanel`. El front actual no lo usa; queda cubierto para la subida de muestras de voz futura.
-- **Eventos en vivo (SSE).** `EventSource` funciona sobre `http://127.0.0.1`. `Info.plist` declara `NSAllowsLocalNetworking`.
+- **Eventos en vivo (SSE).** `EventSource` usa el mismo origen HTTPS que la ventana.
 - **Insignia «Local».** El lanzador añade `FerimentyApp/<versión>` al user-agent. El front lo detecta (`front/js/nucleo/entorno.js`), marca `<html data-entorno="local">` y muestra la insignia junto al nombre. No muestra puerto ni URL.
 - **Icono.** `deploy/macos/Ferimenty.icns` se generó desde `front/assets/favicons/favicon.svg` (SVG a 1024 px con `qlmanage`, `sips` por tamaño y `iconutil`).
-- **Sin ventana.** `--no-browser` (o `--no-window`) arranca solo el servidor, como usa el smoke.
-- **Límite conocido.** Cada arranque usa un puerto distinto, así que `localStorage` del front no persiste entre sesiones (el front no depende de él).
+- **Sin ventana.** `--no-browser` (o `--no-window`) arranca el servidor HTTPS e imprime la ruta de su certificado público para clientes de diagnóstico. `--check-webview --profile fake` carga el front y consulta su API con WKWebView en segundo plano. También comprueba que «Nuevo proyecto» enfoca Nombre y muestra el resumen solo al detectar errores.
+- **Límite conocido.** Cada arranque usa un puerto distinto. En el bundle, el lanzador conserva el tema en la carpeta de datos. El front que se abre directamente en un navegador guarda el tema por origen.
+
+## HTTPS local
+
+En cada arranque, el lanzador usa el OpenSSL del sistema para crear un certificado efímero con SAN para `127.0.0.1` en un directorio privado. WKWebView valida el certificado exacto para el host y puerto de esa sesión. No se escribe en el llavero ni se amplía la confianza del sistema. El lanzador retira la clave PEM tras iniciar Rust, que la mantiene en memoria mientras sirve, y borra el directorio al cerrar. El flujo funciona sin Internet. El CLI y sus herramientas de desarrollo pueden usar un certificado propio con `--tls-cert` y `--tls-key`.
+
+## Actualización desde el servidor propio
+
+Para habilitar el canal al construir, define **ambas** variables de entorno. La primera es el origen HTTPS público que sirve `/actualizacion.json` y `/versiones/`. La segunda es la clave pública Ed25519 de **32 bytes** en base64 estándar, integrada al bundle en la compilación. El siguiente comando extrae ese formato desde una clave pública PEM.
+
+```sh
+node --input-type=module -e 'import {createPublicKey} from "node:crypto"; import {readFileSync} from "node:fs"; const key = createPublicKey(readFileSync(process.argv[1])).export({format:"jwk"}); console.log(Buffer.from(key.x, "base64url").toString("base64"));' clave-publica.pem
+```
+
+```sh
+FERIMENTY_UPDATES_ORIGIN=https://ferimenty.com FERIMENTY_UPDATES_PUBLIC_KEY=CLAVE_PUBLICA_BASE64   deploy/macos/build-app.sh --out /ruta/Ferimenty.app
+ditto -c -k --keepParent /ruta/Ferimenty.app Ferimenty-VERSION-macos-arm64.zip
+node deploy/macos/tests/update-smoke.mjs
+```
+
+En un bundle configurado, Ferimenty comprueba el canal al abrir y desde **Ferimenty › Buscar actualizaciones…**. La descarga va por HTTPS sin redirecciones. Se comprueban firma, versión, vigencia, tamaño y SHA-256 antes de descomprimir. Con la confirmación **Instalar y reiniciar**, la app verifica los requisitos del paquete y sustituye el bundle. Si el sistema rechaza el relanzamiento, intenta devolver el bundle anterior. La actualización requiere permiso de escritura en el directorio de la instalación y deja los proyectos en Application Support. Una compilación de desarrollo sin las variables sigue funcionando sin canal. [Publicación de versiones](../cloud/README.md#publicar-el-manifiesto-de-actualizaciones).
 
 ## Voz de calidad y réplica de voz
 
@@ -21,9 +45,11 @@ El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front está
 
 ## Windows y Linux (plan, sin implementar)
 
-La ventana propia es solo de macOS. Para los otros destinos el plan es un lanzador Rust pequeño con [`wry`](https://github.com/tauri-apps/wry) y [`tao`](https://github.com/tauri-apps/tao), que usa WebView2 en Windows y WebKitGTK en Linux. Arrancaría `ferimenty serve --bind 127.0.0.1:0`, esperaría la línea «Ferimenty disponible en», abriría la ventana y detendría el servidor al cerrarla. Cada plataforma replicaría los mismos contratos: user-agent con `FerimentyApp/<versión>`, enlaces externos al navegador del sistema, diálogo de guardado para las descargas (`with_download_started_handler`) y recuerdo de tamaño y posición en la carpeta de datos. Requisitos y riesgos: WebView2 Runtime en Windows 10 (viene en Windows 11) y `webkit2gtk-4.1` en Linux. Pendiente verificar que SSE y la descarga con `Content-Disposition` se comportan igual en cada motor.
+La ventana propia es solo de macOS. Para los otros destinos el plan es un lanzador Rust pequeño con [`wry`](https://github.com/tauri-apps/wry) y [`tao`](https://github.com/tauri-apps/tao), que usa WebView2 en Windows y WebKitGTK en Linux. Arrancaría `ferimenty serve --bind 127.0.0.1:0 --tls-cert RUTA_PEM --tls-key RUTA_PEM` con un certificado por sesión, fijaría ese certificado en la vista y esperaría la línea «Ferimenty disponible en», abriría la ventana y detendría el servidor al cerrarla. Cada plataforma replicaría los mismos contratos: user-agent con `FerimentyApp/<versión>`, enlaces externos al navegador del sistema, diálogo de guardado para las descargas (`with_download_started_handler`) y recuerdo de tamaño y posición en la carpeta de datos. Requisitos y riesgos: WebView2 Runtime en Windows 10 (viene en Windows 11) y `webkit2gtk-4.1` en Linux. Pendiente verificar que SSE y la descarga con `Content-Disposition` se comportan igual en cada motor.
 
 ## Construcción local
+
+La versión de macOS se entrega siempre en `releases/Mac/Ferimenty.app`, relativa a la raíz del repositorio. Ensambla y verifica cada actualización en una carpeta temporal antes de reemplazar ese bundle. Retira la copia anterior a la Papelera cuando esté cerrada. Las capturas y resultados se guardan en `pruebas/`.
 
 Desde la raíz del repositorio en una Mac Apple Silicon con herramientas de línea de comandos de Xcode y Rust:
 

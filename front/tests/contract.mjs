@@ -114,7 +114,7 @@ ok(/prefers-reduced-motion:\s*reduce/.test(css), "app.css respeta prefers-reduce
 
 // ---------- 6. los mocks cubren lo que el front usa ----------
 const mock = readFileSync(join(FRONT, "mocks/server.mjs"), "utf8");
-const claves = ["salud", "presets-estilo", "tonos-guion", "restricciones-guion", "voces", "trabajos", "estado", "eventos", "progreso", "renders", "exportaciones", "etapas", "correr-automatico", "cancelar", "aprobar", "reabrir", "reordenar", "regenerar-imagen", "regenerar-audio", "escenas", "validar", "spec", "memoria", "prompt", "rehacer", "narracion", "voz", "revertir"];
+const claves = ["salud", "sistema", "presets-estilo", "tonos-guion", "restricciones-guion", "voces", "trabajos", "estado", "eventos", "progreso", "renders", "exportaciones", "etapas", "correr-automatico", "cancelar", "aprobar", "reabrir", "reordenar", "regenerar-imagen", "regenerar-audio", "escenas", "validar", "spec", "memoria", "prompt", "rehacer", "narracion", "voz", "revertir"];
 ok(claves.every((c) => mock.includes(`"${c}"`)), "mocks/server.mjs implementa todas las rutas que usa el front");
 
 // ---------- 7. densidad de escenas (contrato v15): el espejo JS coincide con ferimenty_domain::logic::density ----------

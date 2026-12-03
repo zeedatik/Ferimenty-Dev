@@ -28,7 +28,7 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
-pub const QWEN_ADAPTER_VERSION: &str = "tts-qwen/1";
+pub const QWEN_ADAPTER_VERSION: &str = "tts-qwen/2";
 /// Voz que resuelve `default` cuando el modelo está instalado.
 pub const DEFAULT_QWEN_VOICE: &str = "qwen-es-f";
 

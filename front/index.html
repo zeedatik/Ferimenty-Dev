@@ -11,6 +11,7 @@
   <link rel="icon" href="/assets/favicons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
   <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/nucleo/tema.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/app.css">
@@ -20,8 +21,8 @@
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
   <header class="site-header">
     <div class="container site-header__row">
-      <a class="wordmark" href="/" aria-label="Ferimenty, ir a proyectos">Ferimenty</a>
-      <nav aria-label="Principal"><a class="nav-link" href="/" aria-current="page">Proyectos</a></nav>
+      <a class="wordmark" href="/" aria-label="Ferimenty by Zeedatik, ir a proyectos">Ferimenty <span class="wordmark__credit">by Zeedatik</span></a>
+      <nav class="site-header__nav" aria-label="Principal"><a class="nav-link" href="/" aria-current="page">Proyectos</a><a class="nav-link" href="#sistema">Servicios</a><button type="button" id="tema-oscuro" class="button button--quiet theme-toggle" aria-pressed="false">Modo oscuro</button><span id="tema-mensaje" class="theme-message" role="status"></span></nav>
     </div>
   </header>
   <main id="contenido" class="container page">
@@ -42,18 +43,19 @@
     </section>
     <section aria-labelledby="h-sistema" class="section" id="sistema">
       <h2 id="h-sistema" class="section-title">Estado del sistema</h2>
-      <div id="salud" aria-busy="true"></div>
+      <button type="button" id="btn-comprobar-servicios" class="button button--quiet">Comprobar servicios</button>
+      <div id="salud" class="services-report" aria-busy="true"></div>
     </section>
   </main>
 
   <dialog id="dlg-nuevo" class="dialog dialog--wide" aria-labelledby="dlg-nuevo-titulo">
     <form id="form-nuevo" class="dialog__body form" novalidate>
       <h2 id="dlg-nuevo-titulo" class="dialog__title">Nuevo proyecto</h2>
-      <div id="nuevo-errores" tabindex="-1"></div>
+      <div id="nuevo-errores" class="form-errors" tabindex="-1"></div>
 
       <div class="field">
         <label for="f-nombre">Nombre</label>
-        <input id="f-nombre" name="nombre" type="text" maxlength="120" required autocomplete="off" aria-describedby="f-nombre-ayuda">
+        <input id="f-nombre" name="nombre" type="text" maxlength="120" required autofocus autocomplete="off" aria-describedby="f-nombre-ayuda">
         <p id="f-nombre-ayuda" class="field__help">Como lo verás en la lista.</p>
       </div>
       <div class="field">
