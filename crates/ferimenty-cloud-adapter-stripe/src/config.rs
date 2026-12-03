@@ -27,6 +27,7 @@ pub struct StripeConfig {
     pub cancel_url: String,
     pub portal_return_url: String,
     pub api_base: String,
+    pub ca_cert: Option<std::path::PathBuf>,
     pub timeout: Duration,
 }
 
@@ -75,6 +76,7 @@ impl StripeConfig {
             cancel_url: "https://ferimenty.com/cuenta/suscripcion/?cancelado={intento}".into(),
             portal_return_url: "https://ferimenty.com/cuenta/suscripcion/".into(),
             api_base: "https://api.stripe.com".into(),
+            ca_cert: None,
             timeout: Duration::from_secs(30),
         })
     }

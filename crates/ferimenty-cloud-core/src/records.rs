@@ -174,30 +174,6 @@ record!(Acceptance, "aceptaciones", id);
 // ---------------------------------------------------------------- enlace de la app
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LinkAuth {
-    pub req_id_hash: String,
-    pub install_id: String,
-    pub did: String,
-    pub code_challenge: String,
-    pub state_hash: String,
-    pub puerto_loopback: u32,
-    /// `pendiente | aprobada | canjeada | expirada | rechazada`.
-    pub estado: String,
-    pub intentos_canje: i64,
-    pub creado_en: Instant,
-    pub expira_en: Instant,
-    pub cuenta_id: Option<String>,
-    pub code_hash: Option<String>,
-    pub code_expira_en: Option<Instant>,
-    pub canjeada_en: Option<Instant>,
-    pub vinculo_id: Option<String>,
-    pub purgar_en: Instant,
-    #[serde(default)]
-    pub v: u64,
-}
-record!(LinkAuth, "autorizaciones_app", req_id_hash);
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceCode {
     pub device_code_hash: String,
     pub user_code_hash: String,
@@ -521,3 +497,36 @@ pub struct AuditRec {
     pub v: u64,
 }
 record!(AuditRec, "auditoria", id);
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SocialState {
+    Pendiente,
+    Disponible,
+    Rechazado,
+    Canjeado,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SocialClaim {
+    pub id: String,
+    pub cuenta_id: String,
+    pub red: String,
+    pub nombre: String,
+    pub url: String,
+    pub usuario: String,
+    pub estado: SocialState,
+    pub solicitado_en: Instant,
+    pub correo_pendiente_en: Option<Instant>,
+    pub v: u64,
+}
+record!(SocialClaim, "promos_social", id);
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SocialPeriod {
+    pub cuenta_id: String,
+    pub desde: Instant,
+    pub hasta: Instant,
+    pub v: u64,
+}
+record!(SocialPeriod, "periodos_social", cuenta_id);

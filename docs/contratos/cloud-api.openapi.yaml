@@ -4,20 +4,20 @@ info:
   title: "Ferimenty Cloud API"
   version: "1.0.0"
   summary: "Contrato de la nube C1 (CLOUD_CONTRACT_VERSION = 1)"
-  description: "Contrato del servicio Ferimenty Cloud: cuentas web, enlace de la app (PKCE + loopback y código de dispositivo), licencias, tickets, suscripción (Stripe Checkout/Portal alojados y PayPal Subscriptions por API, DD-16), referidos, aceptaciones, lista W0, webhooks y salud.\n\nReglas transversales (detalle en docs/contratos/CLOUD-C1.md):\n- Errores `application/problem+json` con `code` estable.\n- Día de cuota = UTC con reloj del servidor.\n- Peticiones de la app: prueba de posesión que cubre método, destino, hash del cuerpo, `Ferimenty-Operation`, marca de tiempo y vigencia (bytes canónicos: crate de C1b). Respuestas de la app: cabecera `Ferimenty-Response-Signature` (Ed25519 sobre el cuerpo en bruto) y `hora_servidor`.\n- `x-owner` indica quién implementa cada operación (CA-3 propuesta B: X1 auth, X8 enlace, X2 pagos [X2a Stripe y X2b PayPal, DD-16], C6 licencias/tickets/referidos; pendiente del dueño).\n- `x-rate-limit` documenta límites de §10.2 de docs/18; `red` = por HMAC de IP (puede dar 429), `sujeto` = por cuenta/instalación (silencioso en login).\n- El dominio `ferimenty.<dominio>` es un marcador: aún no existe (A0)."
+  description: "Contrato del servicio Ferimenty Cloud: cuentas web, enlace de la app (código de dispositivo por HTTPS), licencias, tickets, suscripción (Stripe Checkout/Portal alojados y PayPal Subscriptions por API, DD-16), referidos, aceptaciones, lista W0, webhooks y salud.\n\nReglas transversales (detalle en docs/contratos/CLOUD-C1.md):\n- Errores `application/problem+json` con `code` estable.\n- Día de cuota = UTC con reloj del servidor.\n- Peticiones de la app: prueba de posesión que cubre método, destino, hash del cuerpo, `Ferimenty-Operation`, marca de tiempo y vigencia (bytes canónicos: crate de C1b). Respuestas de la app: cabecera `Ferimenty-Response-Signature` (Ed25519 sobre el cuerpo en bruto) y `hora_servidor`.\n- `x-owner` indica quién implementa cada operación (CA-3 propuesta B: X1 auth, X8 enlace, X2 pagos [X2a Stripe y X2b PayPal, DD-16], C6 licencias/tickets/referidos; pendiente del dueño).\n- `x-rate-limit` documenta límites de §10.2 de docs/18; `red` = por HMAC de IP (puede dar 429), `sujeto` = por cuenta/instalación (silencioso en login).\n- El dominio `ferimenty.<dominio>` es un marcador: aún no existe (A0)."
   license:
     name: "Proprietary"
     identifier: "LicenseRef-Ferimenty"
 servers:
   - url: "https://api.ferimenty.<dominio>"
     description: "Producción (marcador de dominio)"
-  - url: "http://127.0.0.1:8787"
+  - url: "https://127.0.0.1:8787"
     description: "Desarrollo local (ausente del perfil release-dist)"
 tags:
   - name: "instalaciones"
     description: "Alta anónima y eliminación de instalaciones (DD-1)"
   - name: "enlace"
-    description: "Vinculación de la app con la cuenta web (PKCE + loopback, código de dispositivo)"
+    description: "Vinculación de la app con la cuenta web (código de dispositivo por HTTPS)"
   - name: "web"
     description: "Cuenta, sesión y consentimientos del sitio oficial"
   - name: "licencias"
@@ -174,113 +174,6 @@ paths:
           "$ref": "#/components/responses/E404"
         "429":
           "$ref": "#/components/responses/E429"
-  "/v1/app/autorizaciones":
-    post:
-      operationId: "appAutorizar"
-      tags:
-        - "enlace"
-      summary: "Registrar solicitud PKCE (antes de abrir el navegador)"
-      description: "`code_challenge_method` solo `S256`. El `redirect_uri` no viaja: queda implícito `http://127.0.0.1:<puerto_loopback>/callback`. La respuesta no incluye ninguna URL (LIC-21)."
-      security:
-        - firmaDispositivo: []
-      x-owner: "X8"
-      x-rate-limit:
-        red: "20/día por HMAC de IP"
-        sujeto: "10/hora por install_id"
-      parameters:
-        - "$ref": "#/components/parameters/Operation"
-        - "$ref": "#/components/parameters/Timestamp"
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/AutorizacionAppSolicitud"
-      responses:
-        "201":
-          description: "Solicitud registrada"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/AutorizacionAppRespuesta"
-          headers:
-            Ferimenty-Response-Signature:
-              "$ref": "#/components/headers/ResponseSignature"
-        "400":
-          "$ref": "#/components/responses/E400"
-        "401":
-          "$ref": "#/components/responses/E401"
-        "409":
-          "$ref": "#/components/responses/E409"
-        "429":
-          "$ref": "#/components/responses/E429"
-  "/v1/app/token":
-    post:
-      operationId: "appToken"
-      tags:
-        - "enlace"
-      summary: "Canjear el código (PKCE) y vincular la app"
-      description: "Transacción única: valida code (un uso, 60 s), PKCE, install_id y firma; crea `vinculos_app`; liga `instalaciones.cuenta_id`; aplica la fusión de H-07 una sola vez; entrega tokens y la licencia. Un segundo canje del mismo code revoca el vínculo creado (replay). Error uniforme `codigo_invalido` ante code/verifier/instalación incorrectos. 409 `dispositivos_maximos` si ya hay 3 (se detecta antes, en el consentimiento web)."
-      security:
-        - firmaDispositivo: []
-      x-owner: "X8"
-      x-rate-limit:
-        red: "20/hora por HMAC de IP"
-        sujeto: "5 fallos por req_id"
-      parameters:
-        - "$ref": "#/components/parameters/Operation"
-        - "$ref": "#/components/parameters/Timestamp"
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/TokenSolicitud"
-      responses:
-        "200":
-          description: "Vínculo creado"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/TokenRespuesta"
-              example:
-                token_actualizacion: "rt_opaco"
-                token_acceso: "at_opaco"
-                token_acceso_expira_en: "2026-11-20T10:10:00Z"
-                vinculo_id: "v1"
-                cuenta:
-                  id: "000000000000000000000001"
-                  usuario: "ana"
-                licencia:
-                  frl1: "FRL1.svc-2026-11.eyJidW5kbGVfbWluIjoxLCJjbmYiOiIwOWQwMmY2YzJlOTc4MzA5MjY0Yjc4MWY5M2JjMTBhYTc2YjBjZTgzZDhiMzU5NmQ1MTY3YmQyOTc1M2I4MWE1IiwiZXNmdWVyem9fbWF4IjoiaGlnaCIsImV4cCI6MTc5NjI5OTIwMCwiaWF0IjoxNzk1MTc2MDAwLCJpc3MiOiJmZXJpbWVudHktY2xvdWQiLCJqdGkiOiJsaWMtcHJlbS0wMDAxIiwia2lkIjoic3ZjLTIwMjYtMTEiLCJsZWFzZSI6eyJhZGFwdGFibGUiOmZhbHNlLCJidW5kbGVfbWF4IjozLCJjbmZfY2lmcmFkbyI6ImQyNzM2OWI4YWIwY2EyNGNiNDljZDQ5NGZkZjE5MDBjNGZkZDM0ZmFhNGJhMjE1NTVhNmVjMThhZTI0NDIzYzAiLCJmdWVudGUiOiJzdXNjcmlwY2lvbiIsImZ1ZW50ZV9oYXN0YSI6MTc5NjA0MDAwMCwiZ2VuZXJhY2lvbl9vZmZsaW5lIjp0cnVlLCJncmFjaWFfZGlhcyI6MywibGxhdmVfc2VsbGFkYV9zaGEyNTYiOiIyNzk2ZWU3MzhjYjk3NzRmZTZmODk3MmUzMTU1OTMxNDZjOGIxNzVmODk3YjFlYTlhMzExNzBmN2FiNTRlYTQxIn0sIm1pbl92ZXJzaW9uIjoiMC4xLjAiLCJwbGFuIjoicHJlbWl1bSIsInByZW1pdW1faGFzdGEiOjE3OTYwNDAwMDAsInJlZ2VuX3Bvcl92aWRlbyI6bnVsbCwicmV2X2Vwb2NoIjowLCJzdWIiOiJhY2N0LTdkMjFiOWM0ZTBhMzVmNjgiLCJzdWJfdGlwbyI6ImN1ZW50YSIsInRvcGVfZGlhIjpudWxsLCJ2ZXIiOjEsInpvbmEiOiJBbWVyaWNhL01leGljb19DaXR5In0.EBcW8-YHp-huDJr87XHUf4tyZmhLfPksqO23pG_7skUYu7HMLM9M0Q2b5xX4jHo-GZqJMv29_T3i6JxS3o-hBQ"
-                  tipo: "lease"
-                  exp: "2026-12-20T10:00:00Z"
-                  alcance:
-                    - "p1_online"
-                  rev_epoch: 7
-                  hora_servidor: "2026-11-20T10:00:00Z"
-                fusion:
-                  recompensas_migradas: 1
-                  canjes_heredados: 1
-                  canjes_en_conflicto: 0
-                  usos_del_dia_sumados: 2
-                  tickets_abiertos_conservados: 0
-                hora_servidor: "2026-11-20T10:00:00Z"
-          headers:
-            Ferimenty-Response-Signature:
-              "$ref": "#/components/headers/ResponseSignature"
-        "400":
-          "$ref": "#/components/responses/E400"
-        "401":
-          "$ref": "#/components/responses/E401"
-        "403":
-          "$ref": "#/components/responses/E403"
-        "409":
-          "$ref": "#/components/responses/E409"
-        "422":
-          "$ref": "#/components/responses/E422"
-        "429":
-          "$ref": "#/components/responses/E429"
   "/v1/app/token/renovar":
     post:
       operationId: "appTokenRenovar"
@@ -362,8 +255,8 @@ paths:
         - firmaDispositivo: []
       x-owner: "X8"
       x-rate-limit:
-        red: "cada >= 5 s por device_code"
-        sujeto: "slow_down suma 5 s"
+        red: "240 consultas por 10 min por HMAC de IP"
+        sujeto: "cada >= 5 s por device_code; slow_down suma 5 s"
       parameters:
         - "$ref": "#/components/parameters/Operation"
         - "$ref": "#/components/parameters/Timestamp"
@@ -409,7 +302,10 @@ paths:
         - "$ref": "#/components/parameters/Timestamp"
       responses:
         "204":
-          description: "Vínculo revocado"
+          description: "Vínculo revocado. La firma cubre el cuerpo vacío."
+          headers:
+            Ferimenty-Response-Signature:
+              "$ref": "#/components/headers/ResponseSignature"
         "401":
           "$ref": "#/components/responses/E401"
         "429":
@@ -677,79 +573,6 @@ paths:
           "$ref": "#/components/responses/E410"
         "429":
           "$ref": "#/components/responses/E429"
-  "/v1/web/app/autorizaciones/{req_id}":
-    get:
-      operationId: "webAppConsentimiento"
-      tags:
-        - "web"
-      summary: "Datos del consentimiento de vinculación"
-      security:
-        - sesionWeb: []
-      x-owner: "X8"
-      x-rate-limit:
-        red: "60/hora por cuenta"
-      parameters:
-        - name: "req_id"
-          in: "path"
-          required: true
-          schema:
-            type: "string"
-      responses:
-        "200":
-          description: "OK"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/ConsentimientoVinculo"
-        "401":
-          "$ref": "#/components/responses/E401"
-        "404":
-          "$ref": "#/components/responses/E404"
-        "410":
-          "$ref": "#/components/responses/E410"
-        "429":
-          "$ref": "#/components/responses/E429"
-  "/v1/web/app/autorizaciones/{req_id}/decision":
-    post:
-      operationId: "webAppDecision"
-      tags:
-        - "web"
-      summary: "Aprobar o rechazar la vinculación"
-      description: "No existe parámetro de redirección editable. 409 `dispositivos_maximos` si ya hay 3 vínculos activos. Rechazar devuelve 303 a la loopback con `error=access_denied`."
-      security:
-        - sesionWeb: []
-      x-owner: "X8"
-      x-rate-limit:
-        red: "20/hora por cuenta"
-      parameters:
-        - name: "req_id"
-          in: "path"
-          required: true
-          schema:
-            type: "string"
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/DecisionVinculo"
-      responses:
-        "303":
-          description: "Redirige solo a la loopback registrada: Location http://127.0.0.1:<puerto>/callback?code&state"
-          headers:
-            Location:
-              schema:
-                type: "string"
-        "401":
-          "$ref": "#/components/responses/E401"
-        "404":
-          "$ref": "#/components/responses/E404"
-        "409":
-          "$ref": "#/components/responses/E409"
-        "410":
-          "$ref": "#/components/responses/E410"
-        "429":
-          "$ref": "#/components/responses/E429"
   "/v1/web/vincular/codigo":
     post:
       operationId: "webVincularCodigo"
@@ -790,7 +613,7 @@ paths:
       operationId: "webVincularDecision"
       tags:
         - "web"
-      summary: "Aprobar o rechazar el código de dispositivo"
+      summary: "Aprobar o rechazar el código que esta cuenta consultó para el equipo"
       security:
         - sesionWeb: []
       x-owner: "X8"
@@ -803,8 +626,16 @@ paths:
             schema:
               "$ref": "#/components/schemas/DecisionVinculo"
       responses:
-        "204":
-          description: "Sin contenido"
+        "200":
+          description: "Decisión registrada, la app consulta el resultado en la API."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Aceptado"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "403":
+          "$ref": "#/components/responses/E403"
         "401":
           "$ref": "#/components/responses/E401"
         "404":
@@ -2114,6 +1945,278 @@ paths:
                 "$ref": "#/components/schemas/Salud"
         "429":
           "$ref": "#/components/responses/E429"
+  "/v1/web/promos/social":
+    get:
+      operationId: "webPromoSocial"
+      tags: ["web"]
+      summary: "Catálogo y cupones del titular"
+      security:
+        - sesionWeb: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SocialWallet"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+    post:
+      operationId: "webPromoSocialEnviar"
+      tags: ["web"]
+      summary: "Solicitar revisión de uno o varios seguimientos"
+      security:
+        - sesionWeb: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SocialSubmissions"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SocialWallet"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/promos/social/canje":
+    post:
+      operationId: "webPromoSocialCanjear"
+      tags: ["web"]
+      summary: "Activar los cupones seleccionados del titular en una transacción"
+      security:
+        - sesionWeb: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SocialRedemption"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SocialWallet"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/promos/social/revision":
+    get:
+      operationId: "webPromoSocialRevision"
+      tags: ["web"]
+      summary: "Listar hasta 100 solicitudes pendientes para un administrador"
+      security:
+        - sesionWeb: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/SocialClaim"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/promos/social/revision/{id}":
+    post:
+      operationId: "webPromoSocialDecision"
+      tags: ["web"]
+      summary: "Registrar la decisión de un administrador sobre una versión concreta"
+      security:
+        - sesionWeb: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SocialDecision"
+      responses:
+        "204":
+          description: "Decisión guardada"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/soporte/usuarios":
+    get:
+      operationId: "webAdminUsers"
+      tags: ["web"]
+      summary: "Listar usuarios para soporte"
+      description: "Solo rol administrador autenticado."
+      security:
+        - sesionWeb: []
+      parameters:
+        - name: "desde"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "buscar"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AdminUsers"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/soporte/metricas":
+    get:
+      operationId: "webAdminMetrics"
+      tags: ["web"]
+      summary: "Consultar métricas de cuentas"
+      description: "Solo rol administrador autenticado."
+      security:
+        - sesionWeb: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AdminMetrics"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/soporte/usuarios/{id}":
+    post:
+      operationId: "webAdminUpdate"
+      tags: ["web"]
+      summary: "Editar nombre, suspender o reactivar una cuenta"
+      description: "Solo rol administrador autenticado."
+      security:
+        - sesionWeb: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AdminUpdate"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/v1/web/soporte/usuarios/{id}/recuperacion":
+    post:
+      operationId: "webAdminRecover"
+      tags: ["web"]
+      summary: "Enviar recuperación al correo registrado"
+      description: "Solo rol administrador autenticado."
+      security:
+        - sesionWeb: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "Recuperación solicitada"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+        "503":
+          "$ref": "#/components/responses/E503"
 components:
   securitySchemes:
     sesionWeb:
@@ -2557,72 +2660,6 @@ components:
         - "conservar_evidencia_hasta"
         - "firma"
         - "kid"
-    AutorizacionAppSolicitud:
-      type: "object"
-      properties:
-        install_id:
-          type: "string"
-          pattern: "^[0-9a-f]{32}$"
-        code_challenge:
-          type: "string"
-          pattern: "^[A-Za-z0-9_-]{43}$"
-        code_challenge_method:
-          type: "string"
-          enum:
-            - "S256"
-        state_hash:
-          type: "string"
-          pattern: "^[0-9a-f]{64}$"
-        puerto_loopback:
-          type: "integer"
-          minimum: 49152
-          maximum: 65535
-      additionalProperties: false
-      required:
-        - "install_id"
-        - "code_challenge"
-        - "code_challenge_method"
-        - "state_hash"
-        - "puerto_loopback"
-    AutorizacionAppRespuesta:
-      type: "object"
-      properties:
-        req_id:
-          type: "string"
-          description: "Opaco, 10 min, un uso. La app construye ella misma la URL del sitio; no se devuelve ninguna URL (LIC-21)"
-        expira_en:
-          type: "string"
-          format: "date-time"
-        hora_servidor:
-          type: "string"
-          format: "date-time"
-      additionalProperties: false
-      required:
-        - "hora_servidor"
-        - "req_id"
-        - "expira_en"
-    TokenSolicitud:
-      type: "object"
-      properties:
-        code:
-          type: "string"
-        code_verifier:
-          type: "string"
-          minLength: 43
-          maxLength: 128
-        install_id:
-          type: "string"
-          pattern: "^[0-9a-f]{32}$"
-        claves:
-          "$ref": "#/components/schemas/ClavesDispositivo"
-        integridad:
-          "$ref": "#/components/schemas/Integridad"
-      additionalProperties: false
-      required:
-        - "code"
-        - "code_verifier"
-        - "install_id"
-        - "claves"
     TokenRespuesta:
       type: "object"
       properties:
@@ -3306,6 +3343,183 @@ components:
       required:
         - "estado_proveedor"
         - "derechos"
+    AdminUser:
+      type: "object"
+      additionalProperties: false
+      required: ["id", "usuario", "correo", "estado", "creado_en", "correo_verificado", "es_admin", "version"]
+      properties:
+        id:
+          type: "string"
+        usuario:
+          type: "string"
+        correo:
+          type: "string"
+        estado:
+          type: "string"
+        creado_en:
+          type: "string"
+        correo_verificado:
+          type: "boolean"
+        es_admin:
+          type: "boolean"
+        version:
+          type: "integer"
+    AdminUsers:
+      type: "object"
+      additionalProperties: false
+      required: ["usuarios", "siguiente"]
+      properties:
+        usuarios:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminUser"
+        siguiente:
+          type: ["string", "null"]
+    AdminMetrics:
+      type: "object"
+      additionalProperties: false
+      required: ["registrados", "activos", "pendientes", "suspendidos", "cerrados", "premium_pagado", "premium_promocional"]
+      properties:
+        registrados:
+          type: "integer"
+        activos:
+          type: "integer"
+        pendientes:
+          type: "integer"
+        suspendidos:
+          type: "integer"
+        cerrados:
+          type: "integer"
+        premium_pagado:
+          type: "integer"
+        premium_promocional:
+          type: "integer"
+    AdminUpdate:
+      type: "object"
+      additionalProperties: false
+      required: ["version"]
+      properties:
+        estado:
+          type: "string"
+          enum: ["activa", "suspendida"]
+        usuario:
+          type: "string"
+        version:
+          type: "integer"
+    SocialNetwork:
+      type: "object"
+      additionalProperties: false
+      required: ["id", "nombre", "url"]
+      properties:
+        id:
+          type: "string"
+        nombre:
+          type: "string"
+        url:
+          type: "string"
+    SocialWallet:
+      type: "object"
+      additionalProperties: false
+      required: ["redes", "cupones", "premium_desde", "premium_hasta"]
+      properties:
+        redes:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/SocialNetwork"
+        cupones:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/SocialCoupon"
+        premium_desde:
+          type: ["string", "null"]
+          format: "date-time"
+        premium_hasta:
+          type: ["string", "null"]
+          format: "date-time"
+    SocialCoupon:
+      type: "object"
+      additionalProperties: false
+      required: ["id", "red", "nombre", "usuario", "estado", "dias"]
+      properties:
+        id:
+          type: "string"
+        red:
+          type: "string"
+        nombre:
+          type: "string"
+        usuario:
+          type: "string"
+        estado:
+          type: "string"
+          enum: ["pendiente", "disponible", "rechazado", "canjeado"]
+        dias:
+          type: "integer"
+    SocialSubmission:
+      type: "object"
+      additionalProperties: false
+      required: ["red", "usuario"]
+      properties:
+        red:
+          type: "string"
+        usuario:
+          type: "string"
+    SocialSubmissions:
+      type: "object"
+      additionalProperties: false
+      required: ["solicitudes"]
+      properties:
+        solicitudes:
+          type: "array"
+          minItems: 1
+          maxItems: 12
+          items:
+            "$ref": "#/components/schemas/SocialSubmission"
+    SocialRedemption:
+      type: "object"
+      additionalProperties: false
+      required: ["cupones"]
+      properties:
+        cupones:
+          type: "array"
+          minItems: 1
+          maxItems: 12
+          items:
+            type: "string"
+    SocialDecision:
+      type: "object"
+      additionalProperties: false
+      required: ["version", "aprobar"]
+      properties:
+        version:
+          type: "integer"
+        aprobar:
+          type: "boolean"
+    SocialClaim:
+      type: "object"
+      additionalProperties: false
+      required: ["id", "cuenta_id", "red", "nombre", "url", "usuario", "estado", "solicitado_en", "correo_pendiente_en", "v"]
+      properties:
+        id:
+          type: "string"
+        cuenta_id:
+          type: "string"
+        red:
+          type: "string"
+        nombre:
+          type: "string"
+        url:
+          type: "string"
+        usuario:
+          type: "string"
+        estado:
+          type: "string"
+          enum: ["pendiente", "disponible", "rechazado", "canjeado"]
+        solicitado_en:
+          type: "integer"
+        correo_pendiente_en:
+          type: ["integer", "null"]
+        v:
+          type: "integer"
     Derechos:
       type: "object"
       properties:
@@ -3337,6 +3551,9 @@ components:
             type: "string"
         videos_extra:
           type: "integer"
+        puede_invitar_premium:
+          type: "boolean"
+          description: "Verdadero durante un período vigente de suscripción con factura pagada de importe positivo."
       additionalProperties: false
       required:
         - "version"
@@ -3789,9 +4006,12 @@ components:
           enum:
             - "aprobar"
             - "rechazar"
+        user_code:
+          type: "string"
       additionalProperties: false
       required:
         - "decision"
+        - "user_code"
     CodigoUsuario:
       type: "object"
       properties:

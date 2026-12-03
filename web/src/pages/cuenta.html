@@ -11,12 +11,19 @@ scripts: pages/account.js
   <div class="container">
     <h1>Mi cuenta</h1>
     <p id="cargando"><span class="spinner" aria-hidden="true"></span>Cargando tu cuenta…</p>
-    <div id="contenido" class="stack" hidden>
+    <div id="cuenta-contenido" class="stack" hidden>
       <p class="sr-only" id="msg-dispositivos" role="status"></p>
       <section aria-labelledby="h-estado"><h2 id="h-estado">Estado</h2><div id="estado"></div>
         <p><button id="salir" class="button button--outline" type="button">Cerrar sesión</button></p></section>
       <section aria-labelledby="h-susc"><h2 id="h-susc">Suscripción</h2><div id="msg-suscripcion" class="notice" hidden></div><div id="suscripcion"></div></section>
       <section aria-labelledby="h-disp"><h2 id="h-disp">Equipos vinculados</h2><div id="aviso-dispositivos" class="notice" hidden></div><div id="dispositivos"></div></section>
+      <section id="promos" aria-labelledby="h-promos" hidden>
+        <h2 id="h-promos">Un día de Premium por red</h2>
+        <p>Sigue a Zeedatik, elige las redes y envía tu usuario para revisión. Puedes guardar los cupones aprobados y activarlos juntos cuando quieras.</p>
+        <div id="msg-promos" class="notice" hidden></div>
+        <div id="promos-cupones"></div>
+        <div id="promos-revision" hidden></div>
+      </section>
       <section aria-labelledby="h-ref"><h2 id="h-ref">Referidos</h2><div id="referidos"></div>
         <p class="hint">Reglas: cada persona canjea un código de cada tipo una sola vez; los canjes cuentan tras 24 horas y un video completado; hay topes anuales. Detalle en <a href="/planes/">Planes</a>.</p></section>
       <section aria-labelledby="h-acep"><h2 id="h-acep">Documentos que aceptaste</h2><div id="msg-aceptaciones" class="notice" hidden></div><div id="aceptaciones"></div>

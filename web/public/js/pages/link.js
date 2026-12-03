@@ -2,7 +2,6 @@ import { api, ApiError } from '../api.js';
 import { $, h, clear, aviso, ocultar, ocupado, mensajeError, exigirSesion, errorCampo } from '../ui.js';
 
 const pagina = document.body.dataset.page;
-const LOOPBACK = /^http:\/\/127\.0\.0\.1:\d{1,5}\/callback\?[A-Za-z0-9_=&%.\-]+$/;
 
 function pintarConsentimiento(cont, c) {
   clear(cont);
@@ -35,25 +34,6 @@ function botonesDecision(cont, aprobar, rechazar, out) {
   no.addEventListener('click', () => correr(no, rechazar));
 }
 
-async function appAcceso() {
-  const req = new URLSearchParams(location.search).get('req') || '';
-  const out = $('#resultado'), cont = $('#consentimiento');
-  if (!/^[A-Za-z0-9_-]{6,128}$/.test(req)) { aviso(out, 'error', 'Enlace incompleto', 'Abre esta página desde el botón «Iniciar sesión» de la app de Ferimenty.'); return; }
-  await exigirSesion();
-  let c;
-  try { c = await api.consentimientoApp(req); } catch (e) { aviso(out, 'error', 'No pudimos cargar la solicitud', errorDecision(e)); return; }
-  $('#cargando').hidden = true; cont.hidden = false;
-  pintarConsentimiento($('#datos'), c);
-  const final = async (decision) => {
-    const r = await api.decisionApp(req, decision);
-    if (decision === 'rechazar') { cont.hidden = true; aviso(out, 'ok', 'Vinculación cancelada', 'No se vinculó ningún equipo. Puedes cerrar esta pestaña.'); return; }
-    if (r?.redirect_uri && LOOPBACK.test(r.redirect_uri)) { aviso(out, 'ok', 'Listo', 'Volviendo a la app…'); location.assign(r.redirect_uri); return; }
-    cont.hidden = true;
-    aviso(out, 'ok', 'Vinculación aprobada', 'Vuelve a la app: se conecta sola en unos segundos. Si no ocurre, en la app elige «Usar un código» y escribe el código que verás en esa pantalla en esta página: /activar/.');
-  };
-  botonesDecision($('#acciones'), () => final('aprobar'), () => final('rechazar'), out);
-}
-
 async function activar() {
   const out = $('#resultado'), form = $('#form-codigo'), cons = $('#consentimiento');
   await exigirSesion();
@@ -65,13 +45,14 @@ async function activar() {
     if (!/^[A-Z0-9]{8}$/.test(v)) { errorCampo(input, 'Son 8 caracteres, como WDJB-MJHT.'); return; }
     errorCampo(input, ''); ocultar(out); ocupado(btn, true, 'Comprobando…');
     try {
-      const c = await api.vincularCodigo(v.slice(0, 4) + '-' + v.slice(4));
+      const code = v.slice(0, 4) + '-' + v.slice(4);
+      const c = await api.vincularCodigo(code);
       form.hidden = true; cons.hidden = false;
       pintarConsentimiento($('#datos'), c);
       clear($('#acciones'));
       botonesDecision($('#acciones'),
-        async () => { await api.vincularDecision('aprobar'); location.assign('/activar/listo/'); },
-        async () => { await api.vincularDecision('rechazar'); cons.hidden = true; aviso(out, 'ok', 'Código rechazado', 'No se vinculó ningún equipo.'); },
+        async () => { await api.vincularDecision('aprobar', code); location.assign('/activar/listo/'); },
+        async () => { await api.vincularDecision('rechazar', code); cons.hidden = true; aviso(out, 'ok', 'Código rechazado', 'No se vinculó ningún equipo.'); },
         out);
     } catch (e) {
       aviso(out, 'error', 'Ese código no sirve', e instanceof ApiError && (e.status === 404 || e.status === 400)
@@ -80,4 +61,4 @@ async function activar() {
   });
 }
 
-({ 'app-acceso': appAcceso, activar })[pagina]?.();
+if (pagina === 'activar') activar();

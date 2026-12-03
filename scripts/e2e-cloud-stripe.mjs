@@ -13,6 +13,7 @@
 // suscripción que produciría Checkout (metadata incluida) con la tarjeta de prueba pm_card_visa.
 // Los webhooks, la firma y la aplicación son reales. Con E2E_MANUAL_PAY=1 se pausa para pagar en
 // el navegador con 4242 4242 4242 4242 en lugar de simular el pago.
+import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -27,7 +28,7 @@ if (process.env.FERIMENTY_IT_STRIPE !== '1') {
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.env.E2E_PORT || 8791);
-const BASE = `http://127.0.0.1:${PORT}`;
+const BASE = `https://127.0.0.1:${PORT}`;
 const ORIGIN = 'https://ferimenty.test';
 const STRIPE_CLI = process.env.STRIPE_CLI || (existsSync(`${process.env.HOME}/.stripe/bin/stripe`) ? `${process.env.HOME}/.stripe/bin/stripe` : 'stripe');
 
@@ -38,6 +39,10 @@ for (const line of readFileSync(envFile, 'utf8').split('\n')) {
   const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
   if (m && !line.trim().startsWith('#')) process.env[m[1]] ??= m[2].replace(/^["']|["']$/g, '');
 }
+for (const name of ['FERIMENTY_CLOUD_TLS_CERT', 'FERIMENTY_CLOUD_TLS_KEY', 'E2E_TLS_CA']) {
+  if (!process.env[name] || !existsSync(process.env[name])) fail(`falta el archivo ${name}`);
+}
+setDefaultCACertificates([...getCACertificates('default'), readFileSync(process.env.E2E_TLS_CA, 'utf8')]);
 const KEY = process.env.STRIPE_SECRET_KEY || '';
 if (!/^(sk|rk)_test_/.test(KEY)) fail('STRIPE_SECRET_KEY debe ser una llave de prueba (sk_test_ o rk_test_)');
 for (const v of ['STRIPE_PRICE_MENSUAL_USD', 'STRIPE_PRICE_ANUAL_USD']) if (!process.env[v]) fail(`falta ${v}`);

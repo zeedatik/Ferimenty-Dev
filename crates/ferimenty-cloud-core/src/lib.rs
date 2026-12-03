@@ -4,6 +4,7 @@
 //! correo, el cobro y la persistencia entran por los puertos de [`ports`] y [`store`].
 //! Los bytes de licencias, tickets y pruebas de posesion los define `ferimenty-licensing`.
 
+pub mod admin;
 pub mod audit;
 pub mod auth;
 pub mod billing;
@@ -21,6 +22,7 @@ pub mod ports;
 pub mod ratelimit;
 pub mod records;
 pub mod service;
+pub mod social;
 pub mod store;
 pub mod subscriptions;
 pub mod time;

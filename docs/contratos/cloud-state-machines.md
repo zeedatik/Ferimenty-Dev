@@ -118,31 +118,22 @@ stateDiagram-v2
 
 Cupón: `pendiente → aplicado | caducado | revocado`; al suscribirse un canjeador (cobro real, sin devolución a 14 días, otra tarjeta) y ≥ 3 días antes de la factura, `porcentaje: 30 → 40` (nunca apilados; índice único parcial `{dueno_id}` en `pendiente`).
 
-## 5. Enlace de la app (PKCE + loopback, código de dispositivo)
+## 5. Enlace de la app por código de dispositivo
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pendiente: POST /v1/app/autorizaciones (10 min)
-  pendiente --> aprobada: usuario aprueba en la web (code 60 s)
+  [*] --> pendiente: POST /v1/app/dispositivo/autorizar
+  pendiente --> aprobada: usuario aprueba el código de ese equipo en la web
   pendiente --> rechazada: usuario rechaza
+  pendiente --> invalidada: supera los intentos para el código visible
   pendiente --> expirada: 10 min
-  aprobada --> canjeada: POST /v1/app/token (PKCE, firma, un uso)
-  aprobada --> expirada: code 60 s sin canje
-  canjeada --> [*]
-  rechazada --> [*]
-  expirada --> [*]
+  aprobada --> canjeada: POST /v1/app/dispositivo/token firmado
+  aprobada --> expirada: 10 min desde la emisión
 ```
 
-| De | A | Guarda | Efecto |
-|---|---|---|---|
-| (nada) | pendiente | Firma del dispositivo; `S256`; puerto 49152-65535 | Registra solicitud; devuelve `req_id` sin URL |
-| pendiente | aprobada | Sesión web con A2F; < 3 dispositivos activos; `req_id` vigente | Genera `code_hash` (60 s); 303 a `http://127.0.0.1:<puerto>/callback?code&state` |
-| aprobada | canjeada | `code` sin usar; `code_verifier` coincide; `install_id` y clave coinciden; ≤ 5 fallos por `req_id` | **Transacción de fusión (H-07)**; crea `vinculos_app`, tokens, licencia |
-| canjeada | (replay) | Segundo canje del mismo `code` | Rechazo uniforme `codigo_invalido`; **revoca el vínculo** creado; alerta |
+La decisión web exige sesión, CSRF y el código que mostró el consentimiento. Devuelve 200 con JSON. Solo la instalación firmante puede canjear el código de dispositivo. El canje crea el vínculo, aplica la fusión H-07 y emite los tokens y la licencia en una sola transacción. La app consulta cada 5 s o más. `slow_down` amplía el intervalo en 5 s. El backend también devuelve `authorization_pending`, `expired_token` o `access_denied` en el campo `code` de respuestas 400.
 
-Vínculo (`vinculos_app`): `activo → revocado | reuso_detectado`. Rotación del token de actualización en cada uso; presentar uno rotado → toda la familia a `reuso_detectado`. Caducidad: 60 días sin uso o 180 absolutos.
-
-Código de dispositivo (RFC 8628): `pendiente → aprobada → canjeada`, o `pendiente → invalidada` (5 intentos del `user_code`) o `expirada` (600 s). La app consulta cada ≥ 5 s; `slow_down` suma 5 s; respuestas 400 con `authorization_pending|slow_down|expired_token|access_denied`.
+Vínculo (`vinculos_app`) con estados `activo → revocado | reuso_detectado`. El token de actualización rota en cada uso. Presentar uno rotado lleva la familia a `reuso_detectado`. Caduca a los 60 días sin uso o a los 180 absolutos.
 
 Intento de pago (`intentos_pago`): `creado → en_navegador → pagado_pendiente_webhook → confirmado`; salidas `cancelado`, `expirado`, `fallido`. Solo el webhook o la reconciliación llevan a `confirmado`.
 

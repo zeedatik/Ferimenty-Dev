@@ -124,6 +124,9 @@ La biblioteca de cuota calcula cuatro videos cada día UTC y hasta seis regenera
 export FERIMENTY_CLOUD_DEV=1
 export FERIMENTY_CLOUD_MASTER_SECRET=$(openssl rand -hex 32)
 export FERIMENTY_CLOUD_BIND=127.0.0.1:8790            # opcional
+export FERIMENTY_SITE_ORIGIN=https://localhost:8790
+export FERIMENTY_CLOUD_TLS_CERT=/ruta/al/certificado.pem
+export FERIMENTY_CLOUD_TLS_KEY=/ruta/a/la/clave.pem
 export FERIMENTY_MONGO_DB=ferimenty_cloud_dev         # opcional
 export FERIMENTY_CLOUD_DEV_MAIL_FILE=/tmp/ferimenty-mail.jsonl   # opcional
 # Stripe (todo o nada): llave de prueba, secreto del webhook y los dos precios
@@ -132,13 +135,65 @@ export STRIPE_WEBHOOK_SECRET=whsec_...                # lo imprime `stripe liste
 export STRIPE_PRICE_MENSUAL_USD=price_...
 export STRIPE_PRICE_ANUAL_USD=price_...
 cargo run --locked -p ferimenty-cloud
-curl -i http://127.0.0.1:8790/readyz                  # 200 con la réplica disponible, 503 si no
+curl --cacert /ruta/a/la/ca.pem -i https://localhost:8790/readyz
 ```
 
-Las llaves se leen solo del entorno y no se escriben en logs. Para reenviar webhooks reales: `stripe listen --forward-to http://127.0.0.1:8790/v1/webhooks/stripe`.
+El certificado debe cubrir el nombre usado para la conexión y encadenar a una autoridad de confianza del cliente. Ajusta `FERIMENTY_SITE_ORIGIN` al origen HTTPS donde se abre el sitio. Para webhooks de Stripe reenvía a `https://localhost:8790/v1/webhooks/stripe` con una CA de confianza para la CLI. El origen de Stripe también exige HTTPS. Cuando el simulador local usa su propia CA se agrega con `STRIPE_CA_CERT`.
 
 ### Pruebas
 
 - Sin red ni Docker: `cargo test --locked -p ferimenty-cloud-core -p ferimenty-cloud-testkit -p ferimenty-cloud-adapter-http -p ferimenty-cloud-adapter-stripe -p ferimenty-cloud`.
 - Con el Mongo de esta guía: `cargo test --locked -p ferimenty-cloud-adapter-mongo -- --ignored`. Usa bases aisladas que elimina al terminar.
-- E2E con Stripe: guardar `STRIPE_SECRET_KEY`, `STRIPE_PRICE_MENSUAL_USD` y `STRIPE_PRICE_ANUAL_USD` en `.env.stripe.local` (ignorado por git), hacer `stripe login` y ejecutar `FERIMENTY_IT_STRIPE=1 node scripts/e2e-cloud-stripe.mjs`. La página alojada de Checkout necesita navegador: el script verifica en Stripe la sesión que crea Cloud y simula el pago con la misma suscripción por API (`pm_card_visa`); con `E2E_MANUAL_PAY=1` espera a que se pague a mano con `4242 4242 4242 4242`.
+- E2E con Stripe: guardar `STRIPE_SECRET_KEY`, `STRIPE_PRICE_MENSUAL_USD` y `STRIPE_PRICE_ANUAL_USD` en `.env.stripe.local` (ignorado por git), configurar `FERIMENTY_CLOUD_TLS_CERT`, `FERIMENTY_CLOUD_TLS_KEY` y `E2E_TLS_CA` con un certificado válido para `127.0.0.1` cuya CA también reconozca la CLI, hacer `stripe login` y ejecutar `FERIMENTY_IT_STRIPE=1 node scripts/e2e-cloud-stripe.mjs`. La página alojada de Checkout necesita navegador: el script verifica en Stripe la sesión que crea Cloud y simula el pago con la misma suscripción por API (`pm_card_visa`); con `E2E_MANUAL_PAY=1` espera a que se pague a mano con `4242 4242 4242 4242`.
+
+La prueba de transporte usa el binario local y el Mongo de esta guía. El certificado y la clave son temporales. Requiere que curl valide el certificado y comprueba el rechazo de HTTP en el puerto TLS y del nombre incorrecto.
+
+```sh
+cargo build --locked -p ferimenty-cloud
+FERIMENTY_IT_TLS=1 bash scripts/e2e-cloud-tls.sh
+```
+
+## Alojamiento en la PC de la empresa
+
+Ferimenty Cloud es el backend propio de cuentas, permisos, pagos y licencias. La PC puede alojar el sitio compilado con `node web/scripts/build.mjs`, el backend y una réplica Mongo. El sitio y `/v1/*` deben compartir el origen público para que funcionen la cookie de sesión y el control CSRF. Un proxy local sirve `web/public/` por HTTPS y pasa `/v1/*` a Axum por HTTPS en loopback. Conserva la ruta y el cuerpo de las peticiones firmadas y valida el nombre y la cadena del certificado de Axum. Mongo permanece en la red privada.
+
+La ruta pública de Cloudflare Tunnel usa el origen **`https://127.0.0.1:8443`** si ahí escucha el proxy. Pon en `originServerName` un nombre cubierto por el certificado y deja activa la validación TLS. Si la CA es privada, agrega su certificado con `caPool`. En el borde, `Always Use HTTPS` convierte los accesos escritos con HTTP en redirecciones a HTTPS antes de llegar a la PC. El certificado público del borde y el del proxy local se validan en tramos distintos. [Orígenes TLS con Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/troubleshooting/https-origins/) · [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/)
+
+Cloudflare Tunnel está disponible en todos los planes. Para publicar un dominio se requiere una cuenta y que el dominio esté en Cloudflare. `cloudflared` abre conexiones salientes, así que el router de la empresa no necesita abrir puertos de entrada para la web o la API. La documentación de rutas públicas señala condiciones adicionales para servir videos y otros archivos grandes. Decide por separado cómo distribuir los instaladores según su tamaño y tráfico. El manifiesto pequeño puede salir de la PC. [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) · [Dominio y configuración](https://developers.cloudflare.com/tunnel/get-started/) · [Rutas públicas y archivos grandes](https://developers.cloudflare.com/tunnel/concepts/routing/)
+
+El binario actual solo arranca como desarrollo en loopback. Antes de exponerlo hacen falta la configuración de producción, claves y correo reales, CAPTCHA y una integración que entregue al backend la IP del visitante mediante el proxy de confianza. Hoy los límites por red usan la dirección del par TCP. También se requiere una base autenticada y respaldos de los datos reales. El Compose de pruebas usa datos sintéticos.
+
+### Promoción de Zeedatik en local
+
+Configura `FERIMENTY_SOCIAL_NETWORKS_JSON` en el proceso Axum. Contiene hasta 12 entradas con ID estable, nombre visible y enlace HTTPS al perfil oficial. Con el catálogo vacío, la campaña queda cerrada a nuevas solicitudes. Los cupones existentes se pueden revisar y canjear. El siguiente catálogo usa redes ficticias de prueba.
+
+```sh
+export FERIMENTY_SOCIAL_NETWORKS_JSON='[{"id":"red-a","nombre":"Red de ejemplo A","url":"https://example.test/zeedatik-a"},{"id":"red-b","nombre":"Red de ejemplo B","url":"https://example.test/zeedatik-b"}]'
+```
+
+El equipo entra con una cuenta que ya tenga el rol `admin` en el backend y revisa las solicitudes en **Mi cuenta**. El registro público crea cuentas de usuario. El servidor reserva un solo cupón aprobado por cuenta y red, y rechaza el segundo uso de un mismo usuario social en esa red. Si la revisión se rechaza, el titular puede corregir el usuario y reenviar la solicitud. Al aprobar, el trabajador de correo encola un aviso por cupón y reintenta fallos con una clave de idempotencia. En el perfil Dev escribe los mensajes en `FERIMENTY_CLOUD_DEV_MAIL_FILE`.
+
+Con la [réplica local inicializada](#replica-set-y-prueba-de-transacciones), comprueba el flujo de dos redes con una base desechable, un backend en un puerto temporal y un correo de prueba en archivo.
+
+```sh
+cargo build --locked -p ferimenty-cloud
+FERIMENTY_IT_SOCIAL=1 node scripts/e2e-cloud-social.mjs
+```
+
+### Soporte web y flujo de enlace
+
+El procedimiento anterior también prueba con dos cuentas sintéticas el alta de instalación firmada, la licencia de invitado, el enlace por código de dispositivo vía HTTPS, renovación y desvinculación. El navegador autoriza en `/vincular/` y la app consulta el resultado en la API firmada. El cliente de integración usa el flujo completo. Queda pendiente conectarlo a la interfaz y al almacén seguro de la app distribuida. La web consulta y revoca equipos existentes por los endpoints del mismo backend. El panel de soporte vive dentro de **Mi cuenta** y el servidor exige el rol administrador para métricas, listado, edición de usuario, recuperación asistida y suspensión o reactivación. El enlace de recuperación va al correo verificado del titular. Si el titular perdió ese buzón hace falta un proceso de comprobación de identidad separado.
+
+La prueba usa un cliente de integración, un proveedor de pagos HTTPS simulado en el mismo equipo y una base desechable. Comprueba firma e idempotencia del webhook, portal y cancelación sin llamar a Stripe. El flujo de generación de la app instalada requiere todavía emisión y activación de tickets, sellado de la clave de contenido y conexión con el pipeline.
+
+### Publicar el manifiesto de actualizaciones
+
+El script de publicación firma el manifiesto con Ed25519 y registra el tamaño y SHA-256 de cada paquete. Ejecuta la firma en la máquina que custodia la clave de actualizaciones. Sube los paquetes a las rutas versionadas indicadas en el manifiesto y publica el sobre `actualizacion.json` al final. Mantén la clave privada fuera de la PC de servicio. La clave de actualizaciones es distinta de las claves de licencias y de las firmas minisign de descarga inicial.
+
+```sh
+node deploy/cloud/release-manifest.mjs VERSION VERSION_MINIMA EXPIRACION_UTC_ISO CLAVE_ED25519_PEM actualizacion.json \
+  macos-arm64 Ferimenty-VERSION-macos-arm64.zip windows-x64 Ferimenty-VERSION-windows-x64.exe
+node --test deploy/cloud/release-manifest.test.mjs
+```
+
+Usa una fecha UTC del tipo `2026-12-01T00:00:00.000Z` dentro de los próximos 30 días. El manifiesto admite un paquete por plataforma. Publica una versión mayor que la del bundle instalado para que el cliente la ofrezca. La prueba verifica firma, vigencia, anti-retroceso y la coincidencia del paquete descargado con el hash firmado. El [cliente para Mac](../macos/README.md#actualización-desde-el-servidor-propio) comprueba el canal y pide confirmar la sustitución y el reinicio. El ZIP de Mac contiene el bundle `Ferimenty.app` y se crea con `ditto --keepParent`. La publicación oficial, la prueba con el dominio real y el instalador con actualizador de Windows quedan pendientes.

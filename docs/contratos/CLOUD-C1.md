@@ -84,7 +84,7 @@ flowchart LR
 | DD-10 | Máscara RE-17 v1 con retención de 90 días ejecutable (H-06) |
 | DD-11 | Rutas de reembolso de la propuesta aprobada, sujetas a abogado (H-15) |
 | DD-12 | Premium sin tope en local/MCP: el ticket de premium emite ledger pero no descuenta; los créditos solo existen en web: bajo 1, medio 1.5, alto 2; tope premium web 40 créditos/ventana mensual (H-18) |
-| DD-13 | Cuenta, login y cobro solo en la web; app = PKCE + loopback (`127.0.0.1`), respaldo de código de dispositivo; consulta hasta ver el pago confirmado por webhook |
+| DD-13 | Cuenta, login y cobro solo en la web; app vinculada por código de dispositivo sobre HTTPS; consulta hasta ver el pago confirmado por webhook |
 | **DD-14** (2026-11-20) | **No habrá firma de código de la app.** El cobro no depende de ella. La integridad se apoya en el servidor (lista blanca de `build_id` y `min_version`), SHA-256 publicado y firma minisign propia del manifiesto. Sustituye lo que DD-9 pedía antes del cobro (H-12) |
 | **CA-1 = A** [PD-1] | Un ticket `video` por proyecto, emitido en el primer paso que carga activos P1 |
 | **CA-3 = B** [PD-2] | X1 auth, X8 enlace, X2 pagos, **C6** licencias/tickets/referidos/revocación en el mismo servicio (propietario por operación: `x-owner` en el OpenAPI) |
@@ -232,7 +232,7 @@ Si cualquier paso falla, no queda reserva ni descuento. **Cierre único**: el es
 **Dónde.** `integridad_obs`, `instalaciones`, `bajas`. **Aceptación.** CT-TM-1..CT-TM-6.
 
 ### H-07 · Vincular instalación → cuenta sin duplicar usos ni canjes (alto) [PD-4]
-**Resolución: fusión atómica en `POST /v1/app/token`.** Precondiciones: code de un uso y PKCE correctos, posesión de la clave de la instalación, sesión web que aprobó el consentimiento, máximo 3 dispositivos. En **una transacción**:
+**Resolución: fusión atómica en `POST /v1/app/dispositivo/token`.** El código de un uso y la posesión de la clave de la instalación se verifican junto con la aprobación de la cuenta y el máximo de 3 dispositivos. En **una transacción**:
 1. `vinculos_app` único activo por instalación; `instalaciones.cuenta_id` se fija solo si es nulo (misma cuenta: idempotente; otra cuenta: 409 hasta desvincular).
 2. **Canjes**: los canjes de la instalación **no se mueven**: se les añade `invitado_cuenta_id`. Si la cuenta no tenía canje de ese tipo, queda `fusion = heredado_a_cuenta`; si ya lo tenía, el de la instalación queda `conflicto_cuenta_ya_tiene` y **sus premios no migran**. Dos índices únicos (`{invitado_tipo, invitado_id, tipo}` y `{invitado_cuenta_id, tipo}`) impiden canjear de nuevo desde cualquiera de los dos sujetos.
 3. **Recompensas** pendientes o activas (pases, días premium, videos extra) migran **una sola vez** a la cuenta con su `caduca_en` original (`migrada_de_id` único; `instalaciones.migracion` marca el destino: revincular a otra cuenta no vuelve a migrar).
@@ -242,7 +242,7 @@ Si cualquier paso falla, no queda reserva ni descuento. **Cierre único**: el es
 7. **Código de referido**: el de la instalación se retira (`activo = false`, `redirige_a` el de la cuenta); los canjes que lleguen con el código viejo se atribuyen a la cuenta.
 - **Aporte al ciclo del referente**: solo cuenta un canje cuyo invitado tiene un **ticket de video `completado` en servidor** (`canjes.ticket_prueba_id`); los recibos de lease no cuentan hasta que haya uno (Q24 sigue abierta para la huella de pago).
 - **Hash de IP compartido** (hogares, CGNAT): **no es prueba de abuso**. El invitado conserva su recompensa; solo se retiene el aporte al referente (`motivo_no_cuenta = hash_compartido`, estado `en_revision`) y `GET /v1/referidos/estado` lo comunica en `avisos`. Como la sal de referidos rota cada semana, solo compara dentro de la misma semana.
-**Dónde.** `vinculos_app`, `canjes`, `recompensas`, `cuotas_dia`, `codigos_referido`, `ledger_uso`; `POST /v1/app/token`. **Aceptación.** CT-VN-1..CT-VN-9.
+**Dónde.** `vinculos_app`, `canjes`, `recompensas`, `cuotas_dia`, `codigos_referido`, `ledger_uso`; `POST /v1/app/dispositivo/token`. **Aceptación.** CT-VN-1..CT-VN-9.
 
 ### H-08 · Aceptación y eliminación de instalaciones (alto)
 **Resolución.**

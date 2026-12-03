@@ -27,6 +27,7 @@ ferimenty-adapter-ffmpeg = { path = "crates/ferimenty-adapter-ffmpeg" }
 ferimenty-adapter-tts-say = { path = "crates/ferimenty-adapter-tts-say" }
 ferimenty-adapter-tts-http = { path = "crates/ferimenty-adapter-tts-http" }
 ferimenty-adapter-align-proportional = { path = "crates/ferimenty-adapter-align-proportional" }
+ferimenty-transport-tls = { path = "crates/ferimenty-transport-tls" }
 ferimenty-adapter-http = { path = "crates/ferimenty-adapter-http" }
 ferimenty-adapter-mcp = { path = "crates/ferimenty-adapter-mcp" }
 ferimenty-licensing = { path = "crates/ferimenty-licensing" }

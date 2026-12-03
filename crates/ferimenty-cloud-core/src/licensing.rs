@@ -7,7 +7,7 @@ use crate::error::{ApiError, Code};
 use crate::ratelimit::NetId;
 use crate::records::*;
 use crate::service::Cloud;
-use crate::store::{self, Cond, Expect, Op};
+use crate::store::{self, Cond, Expect, Op, Sort};
 use crate::time::{Instant, rfc3339};
 use crate::util::*;
 use ferimenty_licensing::license::{License, seal_license};
@@ -26,13 +26,13 @@ impl Cloud {
     ) -> Result<Entitlements, ApiError> {
         let acc = store::load::<Account>(self.store.as_ref(), cuenta_id).await?;
         let sub = store::load::<Subscription>(self.store.as_ref(), cuenta_id).await?;
-        let blocked = acc
-            .as_ref()
-            .is_none_or(|a| matches!(a.estado.as_str(), "suspendida" | "cerrada"));
+        let social = store::load::<SocialPeriod>(self.store.as_ref(), cuenta_id).await?;
+        let blocked = acc.as_ref().is_none_or(|a| a.estado != "activa");
         Ok(entitlements(
             now,
             &EntitlementInput {
                 subscription: sub.as_ref(),
+                social: social.as_ref(),
                 blocked,
                 terminated_at: None,
                 dispute_open: false,
@@ -58,7 +58,7 @@ impl Cloud {
             .filter(|l| l.estado == "activo"))
     }
 
-    /// Construye (sin persistir) la licencia: premium solo con vinculo activo y suscripcion vigente.
+    /// Construye (sin persistir) la licencia: premium requiere vínculo activo y el sellado aún pendiente.
     pub(crate) async fn build_license(
         &self,
         inst: &Installation,
@@ -82,7 +82,7 @@ impl Cloud {
             plan: Plan::Gratis,
             esfuerzo_max: Effort::Medium,
             premium_hasta: None,
-            tope_dia: Some(ferimenty_licensing::license::FREE_DAILY_CAP),
+            tope_dia: Some(ferimenty_licensing::quota::free_daily_cap(sub_tipo)),
             regen_por_video: Some(ferimenty_licensing::license::FREE_REGEN_PER_VIDEO),
             zona: self.cfg.zona_default.clone(),
             iat: now,
@@ -95,7 +95,7 @@ impl Cloud {
         if let (Some(_), Some(cuenta)) = (premium_link, &inst.cuenta_id)
             && self.account_entitlements(cuenta, now).await?.premium
         {
-            // P-9: un derecho pagado exige la llave de contenido sellada. Una licencia parcial
+            // P-9: la licencia Premium exige la llave de contenido sellada. Una licencia parcial
             // con `generacion_offline=true` sería una promesa falsa, así que se rechaza la emisión.
             return Err(ApiError::unavailable());
         }
@@ -277,17 +277,29 @@ impl Cloud {
     ) -> Result<(Vec<Op>, Vec<RevItem>), ApiError> {
         let mut ops = Vec::new();
         let mut items = Vec::new();
-        for mut s in store::find::<WebSession>(
-            self.store.as_ref(),
-            &[Cond::eq("cuenta_id", cuenta_id)],
-            None,
-            500,
-        )
-        .await?
-        {
-            if !s.revocada {
-                s.revocada = true;
-                ops.push(store::put(&s));
+        let mut cursor = String::new();
+        loop {
+            let sessions = store::find::<WebSession>(
+                self.store.as_ref(),
+                &[
+                    Cond::eq("cuenta_id", cuenta_id),
+                    Cond::eq("revocada", false),
+                    Cond::gt("sid_hash", cursor.as_str()),
+                ],
+                Some(Sort {
+                    field: "sid_hash",
+                    desc: false,
+                }),
+                500,
+            )
+            .await?;
+            if sessions.is_empty() {
+                break;
+            }
+            for mut session in sessions {
+                cursor.clone_from(&session.sid_hash);
+                session.revocada = true;
+                ops.push(store::put(&session));
             }
         }
         for l in store::find::<AppLink>(

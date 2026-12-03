@@ -87,32 +87,6 @@ pub struct ConstanciaSolicitud {
     pub firma: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct AutorizacionAppSolicitud {
-    pub install_id: String,
-    pub code_challenge: String,
-    pub code_challenge_method: String,
-    pub state_hash: String,
-    pub puerto_loopback: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutorizacionAppRespuesta {
-    pub req_id: String,
-    pub expira_en: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct TokenSolicitud {
-    pub code: String,
-    pub code_verifier: String,
-    pub install_id: String,
-    pub claves: ClavesDispositivo,
-    pub integridad: Option<Integridad>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CuentaRef {
     pub id: String,
@@ -336,6 +310,8 @@ pub struct Derechos {
     pub lease_hasta_max: Option<String>,
     pub bloqueos: Vec<String>,
     pub videos_extra: u32,
+    #[serde(default)]
+    pub puede_invitar_premium: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -473,13 +449,11 @@ pub struct ConsentimientoVinculo {
     pub dispositivos_max: u32,
 }
 
-/// DIVERGENCIA propuesta: `state` (opcional en el OpenAPI, obligatorio para aprobar o rechazar un
-/// enlace por loopback) porque el servidor solo guarda `state_hash` y debe devolver `state` en el 303.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DecisionVinculo {
     pub decision: String,
-    pub state: Option<String>,
+    pub user_code: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

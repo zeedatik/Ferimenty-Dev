@@ -11,9 +11,9 @@ use axum::{Json, Router};
 use ed25519_dalek::Signer;
 use ferimenty_cloud_core::device::DeviceRequest;
 use ferimenty_cloud_core::dto::{
-    AltaInstalacion, AutorizacionAppSolicitud, DispositivoTokenSolicitud, RenovarToken,
-    TokenSolicitud,
+    AltaInstalacion, DispositivoTokenSolicitud, LicenciaSolicitud, RenovarToken,
 };
+use ferimenty_cloud_core::error::Code;
 use ferimenty_cloud_core::time::rfc3339;
 use ferimenty_cloud_core::{ApiError, util::b64url};
 use serde::de::DeserializeOwned;
@@ -22,9 +22,9 @@ use std::net::SocketAddr;
 pub(super) fn routes(http: &Http) -> Router<Http> {
     Router::new()
         .route("/v1/instalaciones", post(install))
-        .route("/v1/app/autorizaciones", post(authorize))
-        .route("/v1/app/token", post(token))
+        .route("/v1/licencia/renovar", post(renew_license))
         .route("/v1/app/token/renovar", post(refresh))
+        .route("/v1/app/cerrar-sesion", post(close_session))
         .route("/v1/app/dispositivo/autorizar", post(device_authorize))
         .route("/v1/app/dispositivo/token", post(device_token))
         .route_layer(middleware::from_fn_with_state(http.clone(), sign))
@@ -60,6 +60,9 @@ async fn sign(State(http): State<Http>, req: Request, next: Next) -> Response {
     let (mut parts, body) = response.into_parts();
     let at = http.cloud.now();
     let wrapped = async {
+        if parts.status == StatusCode::NO_CONTENT {
+            return Some(Vec::new());
+        }
         let bytes = to_bytes(body, 128 * 1024).await.ok()?;
         let mut document = serde_json::from_slice::<serde_json::Value>(&bytes).ok()?;
         let object = document.as_object_mut()?;
@@ -115,25 +118,20 @@ async fn install(
         .into_response())
 }
 
-async fn authorize(
-    State(h): State<Http>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    method: Method,
-    OriginalUri(uri): OriginalUri,
-    headers: HeaderMap,
-    body: Bytes,
-) -> HttpResult {
-    let req = request(&method, &uri, &headers, &body);
-    let ctx = h.cloud.authenticate_device(&req).await?;
-    let data: AutorizacionAppSolicitud = decode(&headers, &body)?;
-    Ok((
-        StatusCode::CREATED,
-        Json(h.cloud.app_autorizar(&h.net(peer), &ctx, data).await?),
-    )
-        .into_response())
+fn bearer(headers: &HeaderMap) -> Result<Option<&str>, ApiError> {
+    let Some(value) = headers.get(headers::AUTHORIZATION) else {
+        return Ok(None);
+    };
+    value
+        .to_str()
+        .ok()
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .filter(|token| !token.is_empty())
+        .map(Some)
+        .ok_or_else(|| ApiError::new(Code::NoAutenticado))
 }
 
-async fn token(
+async fn close_session(
     State(h): State<Http>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     method: Method,
@@ -143,8 +141,32 @@ async fn token(
 ) -> HttpResult {
     let req = request(&method, &uri, &headers, &body);
     let ctx = h.cloud.authenticate_device(&req).await?;
-    let data: TokenSolicitud = decode(&headers, &body)?;
-    Ok(Json(h.cloud.app_token(&h.net(peer), &ctx, data).await?).into_response())
+    if !body.is_empty() {
+        return Err(ApiError::validation().into());
+    }
+    let token = bearer(&headers)?.ok_or_else(|| ApiError::new(Code::NoAutenticado))?;
+    h.cloud.app_cerrar_sesion(&h.net(peer), &ctx, token).await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn renew_license(
+    State(h): State<Http>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    method: Method,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> HttpResult {
+    let req = request(&method, &uri, &headers, &body);
+    let ctx = h.cloud.authenticate_device(&req).await?;
+    let data: LicenciaSolicitud = decode(&headers, &body)?;
+    let bearer = bearer(&headers)?;
+    Ok(Json(
+        h.cloud
+            .licencia_renovar(&h.net(peer), &ctx, bearer, data)
+            .await?,
+    )
+    .into_response())
 }
 
 async fn refresh(

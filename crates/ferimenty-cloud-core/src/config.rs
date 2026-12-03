@@ -29,12 +29,10 @@ pub struct RateRules {
     pub recuperar_red: Rule,                // 10/hora
     pub recuperar_cuenta: Rule,             // 3/hora (silencioso)
     pub recuperar_conf_red: Rule,           // 10/hora
-    pub autorizar_red: Rule,                // 20/dia
-    pub autorizar_sujeto: Rule,             // 10/hora por install_id
-    pub token_red: Rule,                    // 20/hora
     pub renovar_red: Rule,                  // 60/hora
     pub renovar_vinculo: Rule,              // 10/hora
     pub dispositivo_auth_red: Rule,         // 30/hora
+    pub dispositivo_token_red: Rule,        // 240/10 min
     pub vincular_codigo_red: Rule,          // 30/hora
     pub vincular_codigo_cuenta: Rule,       // 10/hora
     pub cerrar_sesion: Rule,                // 10/hora por vinculo
@@ -68,12 +66,10 @@ impl Default for RateRules {
             recuperar_red: r(10, 3_600),
             recuperar_cuenta: r(3, 3_600),
             recuperar_conf_red: r(10, 3_600),
-            autorizar_red: r(20, 86_400),
-            autorizar_sujeto: r(10, 3_600),
-            token_red: r(20, 3_600),
             renovar_red: r(60, 3_600),
             renovar_vinculo: r(10, 3_600),
             dispositivo_auth_red: r(30, 3_600),
+            dispositivo_token_red: r(240, 600),
             vincular_codigo_red: r(30, 3_600),
             vincular_codigo_cuenta: r(10, 3_600),
             cerrar_sesion: r(10, 3_600),
@@ -131,12 +127,9 @@ pub struct CloudConfig {
     pub ip_block_repeat_secs: i64,
 
     // -- enlace de la app (18 §7.6)
-    pub link_req_ttl_secs: i64,
-    pub link_code_ttl_secs: i64,
     pub device_code_ttl_secs: i64,
     pub device_interval_s: i64,
     pub device_user_code_attempts: i64,
-    pub link_code_redeem_attempts: i64,
     pub max_devices: i64,
     pub access_token_ttl_secs: i64,
     pub refresh_idle_secs: i64,
@@ -157,6 +150,7 @@ pub struct CloudConfig {
     /// Fase W (web con IA) aun no habilitada: `modo=web` se rechaza.
     pub web_phase_enabled: bool,
 
+    pub social_networks: Vec<crate::social::SocialNetwork>,
     pub rates: RateRules,
 }
 
@@ -186,12 +180,9 @@ impl Default for CloudConfig {
             ip_block_fail_threshold: 30,
             ip_block_secs: 3_600,
             ip_block_repeat_secs: 86_400,
-            link_req_ttl_secs: 600,
-            link_code_ttl_secs: 60,
             device_code_ttl_secs: 600,
             device_interval_s: 5,
             device_user_code_attempts: 5,
-            link_code_redeem_attempts: 5,
             max_devices: 3,
             access_token_ttl_secs: 600,
             refresh_idle_secs: 60 * 86_400,
@@ -204,6 +195,7 @@ impl Default for CloudConfig {
             ticket_retention_secs: 35 * 86_400,
             ledger_retention_secs: 400 * 86_400,
             web_phase_enabled: false,
+            social_networks: Vec::new(),
             rates: RateRules::default(),
         }
     }

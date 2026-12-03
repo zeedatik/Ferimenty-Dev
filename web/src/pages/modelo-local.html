@@ -1,0 +1,27 @@
+---
+title: Conectar un modelo local
+description: Configura el puerto y los modelos de un servidor Ollama desde un perfil de Ferimenty.
+path: /modelo-local/
+nav: descarga
+page: modelo-local
+sitemap: true
+---
+<section class="section">
+  <div class="container prose">
+    <h1>Conectar un modelo local</h1>
+    <p>Ferimenty usa el motor que corre en tu equipo para escribir e ilustrar. Puedes elegir un Ollama que ya tengas y asignar modelos distintos al guion y a las escenas.</p>
+    <h2>Comprueba el puerto y los modelos</h2>
+    <p>Ollama suele escuchar en <code>127.0.0.1:11434</code>. Si cambiaste el puerto, usa la dirección con la que arrancaste Ollama. <code>ollama list</code> muestra los nombres exactos de los modelos descargados. En Windows, Ollama se instala como aplicación nativa. <a href="https://ollama.com/download">Descargas oficiales de Ollama</a>.</p>
+    <h2>Guarda un perfil de Ferimenty</h2>
+    <p>En el bundle de Mac, copia <code>Contents/Resources/perfil-macos.toml</code> a <code>~/Library/Application Support/Ferimenty/perfil.toml</code>. Ferimenty leerá esa copia al abrir desde Finder. Edita su sección <code>[llm]</code>. Conserva los otros bloques para que voz, captura y render utilicen sus propios servicios.</p>
+    <pre><code>[llm]
+adapter = "ollama"
+base_url = "http://127.0.0.1:11520"
+writer_model = "qwen3:4b-instruct-2507-q4_K_M"
+planner_model = "qwen3:4b-instruct-2507-q4_K_M"
+scene_model = "qwen3:4b-instruct-2507-q4_K_M"</code></pre>
+    <p>Sustituye el puerto y los modelos por los de tu instalación. <code>base_url = "auto"</code> usa <code>OLLAMA_HOST</code> del proceso de Ferimenty cuando apunta a tu equipo. Si la variable está vacía usa el puerto 11434.</p>
+    <p>Ejecuta <code>ferimenty check-llm --profile RUTA_DEL_TOML</code>. Verás si el servidor responde y si están instalados los modelos de guion, segmentación, composición, ilustración y razonamiento. Usa la misma ruta con <code>serve</code> o <code>mcp-stdio</code>. En el bundle de Mac puedes abrir Ferimenty con <code>open -a /ruta/Ferimenty.app --args --profile /ruta/perfil.toml</code>.</p>
+    <p>La versión actual admite la API nativa de Ollama. Un servidor que ofrezca únicamente una API compatible con OpenAI requiere su propio adaptador. Para cuentas y pagos, entra en <a href="/cuenta/">Mi cuenta</a>.</p>
+  </div>
+</section>

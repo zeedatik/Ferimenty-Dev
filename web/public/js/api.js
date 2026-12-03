@@ -3,7 +3,7 @@
 // Sesion: cookie __Host-fsid (HttpOnly, la gestiona el servidor; el JS nunca la ve). CSRF: doble envio,
 // el `csrf_token` que devuelve el servidor se guarda SOLO en memoria y viaja en `X-CSRF-Token`.
 
-/** @typedef {{method:string, path:string, auth:'ninguna'|'sesionWeb', body?:string[], query?:string[], proposed?:boolean, redirect?:'manual'}} Route */
+/** @typedef {{method:string, path:string, auth:'ninguna'|'sesionWeb', body?:string[], query?:string[], proposed?:boolean}} Route */
 
 /** @type {Record<string, Route>} */
 export const ROUTES = {
@@ -14,10 +14,8 @@ export const ROUTES = {
   webSesion: { method: 'GET', path: '/v1/web/sesion', auth: 'sesionWeb' },
   webRecuperar: { method: 'POST', path: '/v1/web/recuperar', auth: 'ninguna', body: ['correo'] },
   webRecuperarConfirmar: { method: 'POST', path: '/v1/web/recuperar/confirmar', auth: 'ninguna', body: ['token', 'contrasena_nueva'] },
-  webAppConsentimiento: { method: 'GET', path: '/v1/web/app/autorizaciones/{req_id}', auth: 'sesionWeb' },
-  webAppDecision: { method: 'POST', path: '/v1/web/app/autorizaciones/{req_id}/decision', auth: 'sesionWeb', body: ['decision'], redirect: 'manual' },
   webVincularCodigo: { method: 'POST', path: '/v1/web/vincular/codigo', auth: 'sesionWeb', body: ['user_code'] },
-  webVincularDecision: { method: 'POST', path: '/v1/web/vincular/codigo/decision', auth: 'sesionWeb', body: ['decision'] },
+  webVincularDecision: { method: 'POST', path: '/v1/web/vincular/codigo/decision', auth: 'sesionWeb', body: ['decision', 'user_code'] },
   webDispositivos: { method: 'GET', path: '/v1/web/dispositivos', auth: 'sesionWeb' },
   webDispositivoRevocar: { method: 'DELETE', path: '/v1/web/dispositivos/{vinculo_id}', auth: 'sesionWeb' },
   checkoutCrear: { method: 'POST', path: '/v1/suscripciones/checkout', auth: 'sesionWeb', body: ['proveedor', 'plan', 'moneda', 'oferta_id', 'idioma', 'aceptaciones', 'importe_visible_minor', 'intento_id'] },
@@ -33,6 +31,15 @@ export const ROUTES = {
   registroConfirmar: { method: 'POST', path: '/v1/registro-anticipado/confirmar', auth: 'ninguna', query: ['token'] },
   registroBaja: { method: 'POST', path: '/v1/registro-anticipado/baja', auth: 'ninguna', query: ['token'] },
   // ---- Propuestas: NO existen en el OpenAPI (ver web/README.md, "Divergencias") ----
+  webAdminUsers: { method: 'GET', path: '/v1/web/soporte/usuarios', auth: 'sesionWeb', query: ['desde', 'buscar'] },
+  webAdminMetrics: { method: 'GET', path: '/v1/web/soporte/metricas', auth: 'sesionWeb' },
+  webAdminUpdate: { method: 'POST', path: '/v1/web/soporte/usuarios/{id}', auth: 'sesionWeb', body: ['estado', 'version', 'usuario'] },
+  webAdminRecover: { method: 'POST', path: '/v1/web/soporte/usuarios/{id}/recuperacion', auth: 'sesionWeb' },
+  webPromoSocial: { method: 'GET', path: '/v1/web/promos/social', auth: 'sesionWeb' },
+  webPromoSocialEnviar: { method: 'POST', path: '/v1/web/promos/social', auth: 'sesionWeb', body: ['solicitudes'] },
+  webPromoSocialCanjear: { method: 'POST', path: '/v1/web/promos/social/canje', auth: 'sesionWeb', body: ['cupones'] },
+  webPromoSocialRevision: { method: 'GET', path: '/v1/web/promos/social/revision', auth: 'sesionWeb' },
+  webPromoSocialDecision: { method: 'POST', path: '/v1/web/promos/social/revision/{id}', auth: 'sesionWeb', body: ['version', 'aprobar'] },
   webReferidos: { method: 'GET', path: '/v1/web/referidos', auth: 'sesionWeb', proposed: true },
   webCuentaBorrar: { method: 'DELETE', path: '/v1/web/cuenta', auth: 'sesionWeb', proposed: true },
   webVerificarCorreo: { method: 'POST', path: '/v1/web/verificar-correo', auth: 'ninguna', body: ['token'], proposed: true },
@@ -62,8 +69,14 @@ function apiBase() {
   if (state.base !== null) return state.base;
   const meta = globalThis.document?.querySelector('meta[name="ferimenty-api-base"]');
   const v = (meta?.getAttribute('content') || '').trim();
-  // Solo se admite vacio (mismo origen) o un origen https/http explicito de configuracion de despliegue.
-  state.base = /^https?:\/\/[^\s/]+$/.test(v) ? v : '';
+  const page = globalThis.location;
+  const localFixture = ['127.0.0.1', '[::1]', 'localhost'].includes(page?.hostname);
+  if (page && page.protocol !== 'https:' && !localFixture) throw new ApiError(0, null);
+  if (v) {
+    const origin = new URL(v);
+    if (origin.protocol !== 'https:' || origin.origin !== v) throw new ApiError(0, null);
+  }
+  state.base = v;
   return state.base;
 }
 
@@ -82,7 +95,7 @@ async function request(opId, { params, query, body } = {}) {
   const route = ROUTES[opId];
   if (!route) throw new Error(`Operacion desconocida: ${opId}`);
   const headers = { Accept: 'application/json, application/problem+json' };
-  const init = { method: route.method, headers, credentials: 'same-origin', redirect: route.redirect || 'error', cache: 'no-store' };
+  const init = { method: route.method, headers, credentials: 'same-origin', redirect: 'error', cache: 'no-store' };
   if (route.auth === 'sesionWeb' && route.method !== 'GET') {
     if (!state.csrf) await api.sesion().catch(() => {});
     if (state.csrf) headers['X-CSRF-Token'] = state.csrf;
@@ -98,7 +111,6 @@ async function request(opId, { params, query, body } = {}) {
   } catch {
     throw new ApiError(0, null);
   }
-  if (res.type === 'opaqueredirect' || res.status === 303) return { redirigido: true }; // 303 del contrato: el navegador oculta Location
   if (res.status === 204) return null;
   let data = null;
   const text = await res.text();
@@ -122,11 +134,18 @@ export const api = {
   verificarCorreo: (b) => request('webVerificarCorreo', { body: b }), // propuesta
   borrarCuenta: () => request('webCuentaBorrar'), // propuesta
   referidos: () => request('webReferidos'), // propuesta
+  adminUsers: (query) => request('webAdminUsers', { query }),
+  adminMetrics: () => request('webAdminMetrics'),
+  adminUpdate: (id, body) => request('webAdminUpdate', { params: { id }, body }),
+  adminRecover: (id) => request('webAdminRecover', { params: { id } }),
+  promoSocial: () => request('webPromoSocial'),
+  enviarPromoSocial: (solicitudes) => request('webPromoSocialEnviar', { body: { solicitudes } }),
+  canjearPromoSocial: (cupones) => request('webPromoSocialCanjear', { body: { cupones } }),
+  revisionPromoSocial: () => request('webPromoSocialRevision'),
+  decidirPromoSocial: (id, version, aprobar) => request('webPromoSocialDecision', { params: { id }, body: { version, aprobar } }),
   // Vinculacion de la app
-  consentimientoApp: (reqId) => request('webAppConsentimiento', { params: { req_id: reqId } }),
-  decisionApp: (reqId, decision) => request('webAppDecision', { params: { req_id: reqId }, body: { decision } }),
   vincularCodigo: (userCode) => request('webVincularCodigo', { body: { user_code: userCode } }),
-  vincularDecision: (decision) => request('webVincularDecision', { body: { decision } }),
+  vincularDecision: (decision, user_code) => request('webVincularDecision', { body: { decision, user_code } }),
   dispositivos: () => request('webDispositivos'),
   revocarDispositivo: (id) => request('webDispositivoRevocar', { params: { vinculo_id: id } }),
   // Suscripcion

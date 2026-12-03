@@ -31,6 +31,8 @@ pub enum MailKind {
     WaitlistWelcome,
     /// Aviso de que se vinculo un equipo (sin enlaces de acceso).
     DeviceLinked,
+    /// Cupón de un día verificado, pendiente de activación por el titular.
+    SocialCouponReady,
 }
 
 /// Mensaje estructurado: el adaptador lo renderiza. `vars` puede llevar secretos (codigo): los

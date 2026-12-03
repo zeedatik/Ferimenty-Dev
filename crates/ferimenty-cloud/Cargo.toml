@@ -31,3 +31,5 @@ axum.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "net", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
+url.workspace = true
+ferimenty-transport-tls.workspace = true

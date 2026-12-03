@@ -14,6 +14,7 @@ use crate::ports::InvoiceStatus;
 #[derive(Debug, Clone, Copy)]
 pub struct EntitlementInput<'a> {
     pub subscription: Option<&'a Subscription>,
+    pub social: Option<&'a crate::records::SocialPeriod>,
     /// P1: cuenta cerrada, menor o baja nivel 3.
     pub blocked: bool,
     /// P3: reembolso extintivo aprobado: el derecho termina en este instante.
@@ -43,6 +44,7 @@ pub struct Source {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entitlements {
     pub premium: bool,
+    pub puede_invitar_premium: bool,
     pub esfuerzo_max: Effort,
     pub premium_hasta_nominal: Option<Instant>,
     /// `premium_hasta_nominal + gracia` (una sola vez): tope de `exp` de un lease.
@@ -64,6 +66,7 @@ pub fn entitlements(now: Instant, input: &EntitlementInput<'_>) -> Entitlements 
         bloqueos.push("disputa_abierta".to_string());
     }
     let mut gracia_dias = 0;
+    let mut puede_invitar_premium = false;
     if let Some(sub) = input.subscription {
         // P6: la mora (past_due) conserva la fuente del ultimo periodo PAGADO con una sola gracia;
         // unpaid/canceled/incomplete_expired: hasta el fin del periodo ya pagado, sin gracia.
@@ -95,6 +98,10 @@ pub fn entitlements(now: Instant, input: &EntitlementInput<'_>) -> Entitlements 
             if input.blocked && matches!(estado, SourceState::Activa | SourceState::Suspendida) {
                 estado = SourceState::Revocada; // P1
             }
+            puede_invitar_premium |= f.total_minor > 0
+                && estado == SourceState::Activa
+                && f.periodo_inicio <= now
+                && now < hasta;
             fuentes.push(Source {
                 tipo: "suscripcion_pagada",
                 reference: f.invoice_ref.clone(),
@@ -108,6 +115,22 @@ pub fn entitlements(now: Instant, input: &EntitlementInput<'_>) -> Entitlements 
                 estado,
             });
         }
+    }
+    if let Some(p) = input.social {
+        fuentes.push(Source {
+            tipo: "promo_social",
+            reference: p.cuenta_id.clone(),
+            desde: p.desde,
+            hasta: p.hasta,
+            gracia_s: 0,
+            estado: if input.blocked {
+                SourceState::Revocada
+            } else if now >= p.hasta {
+                SourceState::Vencida
+            } else {
+                SourceState::Activa
+            },
+        });
     }
     let active_now =
         |s: &&Source| s.estado == SourceState::Activa && s.desde <= now && now < s.hasta;
@@ -132,6 +155,7 @@ pub fn entitlements(now: Instant, input: &EntitlementInput<'_>) -> Entitlements 
     let lease_hasta_max = premium_hasta_nominal.map(|h| h + i64::from(gracia_dias) * SECS_PER_DAY);
     Entitlements {
         premium,
+        puede_invitar_premium,
         esfuerzo_max: if premium {
             Effort::High
         } else {
@@ -160,12 +184,15 @@ pub fn input_hash(input: &EntitlementInput<'_>) -> String {
             })).collect::<Vec<_>>(),
         })
     });
-    let v = serde_json::json!({
+    let mut v = serde_json::json!({
         "sub": sub,
         "blocked": input.blocked,
         "terminated_at": input.terminated_at,
         "dispute": input.dispute_open,
     });
+    if let Some(period) = input.social {
+        v["social"] = serde_json::json!({"desde": period.desde, "hasta": period.hasta});
+    }
     crate::util::sha256_hex(&canon::to_vec(&v).expect("entrada canonica"))
 }
 
@@ -204,6 +231,7 @@ mod tests {
     fn input<'a>(s: Option<&'a Subscription>) -> EntitlementInput<'a> {
         EntitlementInput {
             subscription: s,
+            social: None,
             blocked: false,
             terminated_at: None,
             dispute_open: false,
@@ -245,9 +273,20 @@ mod tests {
         );
         let e = entitlements(T0, &input(Some(&s)));
         assert!(e.premium);
+        assert!(e.puede_invitar_premium);
         assert_eq!(e.esfuerzo_max, Effort::High);
         assert_eq!(e.premium_hasta_nominal, Some(T0 + 30 * 86_400));
         assert_eq!(e.lease_hasta_max, Some(T0 + 33 * 86_400));
+    }
+
+    #[test]
+    fn complimentary_invoice_cannot_authorize_premium_invitations() {
+        let mut invoice = inv("in_comp", InvoiceStatus::Pagada, T0 - 1, T0 + SECS_PER_DAY);
+        invoice.total_minor = 0;
+        let subscription = sub("active", vec![invoice]);
+        let e = entitlements(T0, &input(Some(&subscription)));
+        assert!(e.premium);
+        assert!(!e.puede_invitar_premium);
     }
 
     #[test]

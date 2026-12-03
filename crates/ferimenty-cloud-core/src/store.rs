@@ -301,7 +301,7 @@ pub const COLLECTIONS: &[&str] = &[
     "dispositivos",
     "aceptaciones",
     "uniq",
-    "autorizaciones_app",
+    "autorizaciones_app", // Solo TTL de solicitudes PKCE anteriores.
     "codigos_dispositivo",
     "vinculos_app",
     "licencias",
@@ -311,6 +311,8 @@ pub const COLLECTIONS: &[&str] = &[
     "ledger_uso",
     "ops",
     "suscripciones",
+    "promos_social",
+    "periodos_social",
     "intentos_pago",
     "derechos",
     "eventos_webhook",
@@ -321,6 +323,11 @@ pub const COLLECTIONS: &[&str] = &[
 
 /// (coleccion, campos del indice no unico). El unico real es `_id`.
 pub const SECONDARY_INDEXES: &[(&str, &[&str])] = &[
+    ("cuentas", &["id"]),
+    ("cuentas", &["correo"]),
+    ("cuentas", &["usuario"]),
+    ("periodos_social", &["cuenta_id"]),
+    ("suscripciones", &["cuenta_id"]),
     ("vinculos_app", &["cuenta_id", "estado"]),
     ("tickets", &["sujeto_id", "estado"]),
     ("tickets", &["estado", "exp_activacion"]),
@@ -328,7 +335,7 @@ pub const SECONDARY_INDEXES: &[(&str, &[&str])] = &[
     ("ledger_uso", &["sujeto_tipo", "sujeto_id", "idx"]),
     ("revocaciones", &["rev_epoch"]),
     ("aceptaciones", &["sujeto_tipo", "sujeto_id", "seq"]),
-    ("sesiones_web", &["cuenta_id"]),
+    ("sesiones_web", &["cuenta_id", "revocada", "sid_hash"]),
     ("instalaciones", &["cuenta_id"]),
     ("lista_registro", &["estado"]),
     ("vinculos_app", &["access_hash"]),
@@ -342,4 +349,7 @@ pub const SECONDARY_INDEXES: &[(&str, &[&str])] = &[
     // Barrido de `process_pending` (estado + vencimiento del backoff o del lease).
     ("eventos_webhook", &["estado", "siguiente_intento_en"]),
     ("intentos_pago", &["cuenta_id", "estado"]),
+    ("promos_social", &["cuenta_id"]),
+    ("promos_social", &["estado", "solicitado_en"]),
+    ("promos_social", &["correo_pendiente_en"]),
 ];

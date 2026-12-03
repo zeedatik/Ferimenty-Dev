@@ -258,7 +258,6 @@ impl Cloud {
             // El codigo recibido por correo prueba la posesion del buzon (AUT-05).
             acc.estado = "activa".into();
             acc.correo_verificado_en = Some(now);
-            self.store.transact(vec![store::put(&acc)]).await?;
         }
         // Identificador nuevo en cada login (anti-fijacion).
         let sid = random_token(self.rng.as_ref());
@@ -274,7 +273,9 @@ impl Cloud {
             purgar_en: now + abs + 86_400,
             v: 0,
         };
-        self.store.transact(vec![store::ins(&s)]).await?;
+        self.store
+            .transact(vec![store::put(&acc), store::ins(&s)])
+            .await?;
         self.audit("login_ok", &acc.id[..8], &[]).await;
         let ses = Sesion {
             autenticado: true,
@@ -373,24 +374,29 @@ impl Cloud {
                 .hit_silent("recuperar_c", &a.id, self.cfg.rates.recuperar_cuenta)
                 .await?
         {
-            let token = random_token(self.rng.as_ref());
-            let t = OneTimeToken {
-                token_hash: sha256_hex(token.as_bytes()),
-                kind: "recuperar".into(),
-                cuenta_id: a.id.clone(),
-                expira_en: now + self.cfg.recovery_ttl_secs,
-                usado: false,
-                purgar_en: now + self.cfg.recovery_ttl_secs + 86_400,
-                v: 0,
-            };
-            self.store.transact(vec![store::ins(&t)]).await?;
-            self.mail(
-                &a.correo,
-                MailKind::Recovery,
-                &[("token", &token)],
-                format!("rec:{}", t.token_hash),
-            );
+            self.enqueue_recovery(&a, now).await?;
         }
+        Ok(())
+    }
+
+    pub(crate) async fn enqueue_recovery(&self, a: &Account, now: Instant) -> Result<(), ApiError> {
+        let token = random_token(self.rng.as_ref());
+        let t = OneTimeToken {
+            token_hash: sha256_hex(token.as_bytes()),
+            kind: "recuperar".into(),
+            cuenta_id: a.id.clone(),
+            expira_en: now + self.cfg.recovery_ttl_secs,
+            usado: false,
+            purgar_en: now + self.cfg.recovery_ttl_secs + 86_400,
+            v: 0,
+        };
+        self.store.transact(vec![store::ins(&t)]).await?;
+        self.mail(
+            &a.correo,
+            MailKind::Recovery,
+            &[("token", &token)],
+            format!("rec:{}", t.token_hash),
+        );
         Ok(())
     }
 
@@ -416,6 +422,7 @@ impl Cloud {
         }
         let acc = store::load::<Account>(self.store.as_ref(), &t.cuenta_id)
             .await?
+            .filter(|account| account.estado == "activa")
             .ok_or_else(gone)?;
         if !self.password_ok(&b.contrasena_nueva, &acc.correo, &acc.usuario) {
             return Err(ApiError::validation());

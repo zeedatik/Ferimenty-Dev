@@ -3,6 +3,7 @@
 use ferimenty_cloud_adapter_stripe::{ConfigError, StripeConfig};
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use url::Url;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsError {
@@ -30,8 +31,24 @@ pub struct StripeSettings {
     pub config: StripeConfig,
 }
 
+pub struct TlsFiles {
+    pub cert: PathBuf,
+    pub key: PathBuf,
+}
+
+fn origin(value: &str) -> bool {
+    Url::parse(value).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.host().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.origin().ascii_serialization() == value
+    })
+}
+
 pub struct Settings {
     pub bind: SocketAddr,
+    pub tls: TlsFiles,
     pub mongo_uri: String,
     pub mongo_db: String,
     pub site_origin: String,
@@ -83,6 +100,17 @@ impl Settings {
         }
         let site_origin =
             var("FERIMENTY_SITE_ORIGIN").unwrap_or_else(|| "https://ferimenty.com".into());
+        if !origin(&site_origin) {
+            return Err(SettingsError::Invalid("FERIMENTY_SITE_ORIGIN"));
+        }
+        let tls = TlsFiles {
+            cert: var("FERIMENTY_CLOUD_TLS_CERT")
+                .ok_or(SettingsError::Missing("FERIMENTY_CLOUD_TLS_CERT"))?
+                .into(),
+            key: var("FERIMENTY_CLOUD_TLS_KEY")
+                .ok_or(SettingsError::Missing("FERIMENTY_CLOUD_TLS_KEY"))?
+                .into(),
+        };
         let api_host = var("FERIMENTY_API_HOST").unwrap_or_else(|| "api.ferimenty.com".into());
 
         let stripe_vars = [
@@ -106,12 +134,17 @@ impl Settings {
             config.cancel_url = format!("{site_origin}/cuenta/suscripcion/?cancelado={{intento}}");
             config.portal_return_url = format!("{site_origin}/cuenta/suscripcion/");
             if let Some(base) = var("STRIPE_API_BASE") {
+                if !origin(&base) {
+                    return Err(SettingsError::Invalid("STRIPE_API_BASE"));
+                }
                 config.api_base = base;
             }
+            config.ca_cert = var("STRIPE_CA_CERT").map(PathBuf::from);
             Some(StripeSettings { config })
         };
         Ok(Self {
             bind,
+            tls,
             mongo_uri: var("FERIMENTY_MONGO_URI").unwrap_or_else(|| DEFAULT_MONGO_URI.into()),
             mongo_db: var("FERIMENTY_MONGO_DB").unwrap_or_else(|| "ferimenty_cloud".into()),
             site_origin,

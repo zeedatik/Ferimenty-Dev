@@ -32,12 +32,17 @@ const MOMENTOS = {
   reaceptacion: () => [doc('terminos'), doc('contrato_licencia'), doc('uso_aceptable'), doc('reembolsos_bajas'), doc('privacidad', 'informativo'), doc('voz_clonada')],
 };
 
-export function createMock({ autologin = false, confirmMs = 6000, decision = '303', w0Cap = 50, paypal = false } = {}) {
+export function createMock({ autologin = false, confirmMs = 6000, w0Cap = 50, paypal = false, adminSession = false } = {}) {
   const users = new Map([['demo@example.test', { usuario: 'demo', pass: 'contrasena-de-demo-1' }]]);
   const desafios = new Map(); const sessions = new Map(); const outbox = [];
   const w0 = { pend: new Map(), conf: new Set(), baja: new Set() };
-  const intentos = new Map(); const suscripciones = new Map(); const reqs = new Set(['demo-req-0001']); const userCodes = new Map([['WDJB-MJHT', false]]);
+  const intentos = new Map(); const suscripciones = new Map(); const userCodes = new Map([['WDJB-MJHT', false]]);
   const demo = { dispositivos: [{ vinculo_id: 'v1', equipo: 'Equipo …a1b2c3 · 2026-11-18 09:14', creado_en: '2026-11-18T15:14:00Z', ultimo_uso_dia: '2026-11-20' }, { vinculo_id: 'v2', equipo: 'Equipo …d4e5f6 · 2026-11-10 20:02', creado_en: '2026-11-11T02:02:00Z' }], cuentaBorrada: false };
+  const socialNetworks = [
+    { id: 'red-a', nombre: 'Red de ejemplo A', url: 'https://example.test/zeedatik-a' },
+    { id: 'red-b', nombre: 'Red de ejemplo B', url: 'https://example.test/zeedatik-b' },
+  ];
+  const socialClaims = new Map();
   let autoSession = null;
 
   const json = (res, status, body, extra = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra }); res.end(JSON.stringify(body)); };
@@ -50,7 +55,7 @@ export function createMock({ autologin = false, confirmMs = 6000, decision = '30
     if (autologin) { autoSession ||= { id: 'auto', cuenta: 'demo@example.test', usuario: 'demo', csrf: 'csrf-autologin', expira: Date.now() + 864e5 }; return autoSession; }
     return null;
   }
-  const sesionBody = (s) => ({ autenticado: true, usuario: s.usuario, rol: 'usuario', expira_en: new Date(s.expira).toISOString(), csrf_token: s.csrf });
+  const sesionBody = (s) => ({ autenticado: true, usuario: s.usuario, rol: adminSession && s.id === 'auto' ? 'admin' : 'usuario', expira_en: new Date(s.expira).toISOString(), csrf_token: s.csrf });
   const mail = (tipo, to, dato) => { outbox.push({ tipo, to, ...dato }); };
 
   const proveedores = paypal ? ['stripe', 'paypal'] : ['stripe'];
@@ -121,33 +126,55 @@ export function createMock({ autologin = false, confirmMs = 6000, decision = '30
       if (body.token !== 'rec-token') return problem(res, 410, 'ticket_expirado', 'El enlace venció.');
       sessions.clear(); res.writeHead(204); return res.end();
     }
-    if ((mt = /^\/v1\/web\/app\/autorizaciones\/([^/]+)(\/decision)?$/.exec(p))) {
-      const s = auth(); if (!s) return;
-      if (!reqs.has(mt[1])) return problem(res, mt[1] === 'vieja' ? 410 : 404, mt[1] === 'vieja' ? 'ticket_expirado' : 'no_encontrado', 'Solicitud no disponible.');
-      if (!mt[2] && m === 'GET') return json(res, 200, { equipo: 'Equipo …a1b2c3 · hoy', solicitado_en: new Date().toISOString(), dispositivos_activos: demo.dispositivos.length, dispositivos_max: 3 });
-      if (mt[2] && m === 'POST') {
-        if (!['aprobar', 'rechazar'].includes(body.decision)) return problem(res, 400, 'validacion');
-        const ok = body.decision === 'aprobar';
-        const loc = ok ? 'http://127.0.0.1:49200/callback?code=demo&state=demo' : 'http://127.0.0.1:49200/callback?error=access_denied&state=demo';
-        if (decision === 'json') return json(res, 200, { redirect_uri: loc });
-        res.writeHead(303, { Location: loc }); return res.end();
-      }
-    }
     if (m === 'POST' && p === '/v1/web/vincular/codigo') {
       const s = auth(); if (!s) return;
       if (!need('user_code') || !userCodes.has(String(body.user_code).toUpperCase())) return problem(res, 404, 'no_encontrado', 'Código no válido.');
       return json(res, 200, { equipo: 'Equipo …9f8e7d · hoy', solicitado_en: new Date().toISOString(), dispositivos_activos: demo.dispositivos.length, dispositivos_max: 3 });
     }
-    if (m === 'POST' && p === '/v1/web/vincular/codigo/decision') { const s = auth(); if (!s) return; if (!['aprobar', 'rechazar'].includes(body.decision)) return problem(res, 400, 'validacion'); res.writeHead(204); return res.end(); }
+    if (m === 'POST' && p === '/v1/web/vincular/codigo/decision') { const s = auth(); if (!s) return; if (!need('user_code') || !['aprobar', 'rechazar'].includes(body.decision)) return problem(res, 400, 'validacion'); if (!userCodes.has(body.user_code)) return problem(res, 404, 'no_encontrado'); return json(res, 200, { ok: true }); }
     if (m === 'GET' && p === '/v1/web/dispositivos') { const s = auth(); if (!s) return; return json(res, 200, demo.dispositivos); }
     if ((mt = /^\/v1\/web\/dispositivos\/([^/]+)$/.exec(p)) && m === 'DELETE') { const s = auth(); if (!s) return; const i = demo.dispositivos.findIndex((d) => d.vinculo_id === mt[1]); if (i < 0) return problem(res, 404, 'no_encontrado'); demo.dispositivos.splice(i, 1); res.writeHead(204); return res.end(); }
+    if (p.startsWith('/v1/web/soporte/')) {
+      const s = auth(); if (!s) return;
+      if (!adminSession || s.id !== 'auto') return problem(res, 403, 'prohibido');
+      if (p.endsWith('/metricas')) return json(res, 200, {
+        registrados: 3, activos: 2, pendientes: 0, suspendidos: 1, cerrados: 0, premium_pagado: 1, premium_promocional: 0,
+      });
+      if (p.endsWith('/usuarios')) return json(res, 200, {
+        usuarios: [
+          { id: 'a'.repeat(24), usuario: 'marina', correo: 'marina@example.test', estado: 'activa', creado_en: '2026-11-21T12:00:00Z', correo_verificado: true, es_admin: false, version: 1 },
+          { id: 'b'.repeat(24), usuario: 'daniel', correo: 'daniel@example.test', estado: 'suspendida', creado_en: '2026-11-23T12:00:00Z', correo_verificado: true, es_admin: false, version: 2 },
+        ], siguiente: null,
+      });
+    }
+    if (p === '/v1/web/promos/social' || p.startsWith('/v1/web/promos/social/')) {
+      const s = auth(); if (!s) return;
+      if (p.startsWith('/v1/web/promos/social/revision')) {
+        if (adminSession && s.id === 'auto' && m === 'GET') return json(res, 200, []);
+        return problem(res, 403, 'prohibido');
+      }
+      if (p.endsWith('/canje')) return problem(res, 409, 'operacion_distinta');
+      const list = socialClaims.get(s.cuenta) || [];
+      if (m === 'POST') {
+        if (!Array.isArray(body.solicitudes) || !body.solicitudes.length ||
+          body.solicitudes.some((item) => !socialNetworks.some((net) => net.id === item.red) || !item.usuario)) {
+          return problem(res, 400, 'validacion');
+        }
+        for (const { red, usuario } of body.solicitudes) {
+          if (list.some((claim) => claim.red === red)) continue;
+          list.push({ id: rid(16), red, usuario, nombre: socialNetworks.find((net) => net.id === red).nombre, estado: 'pendiente', dias: 1 });
+        }
+        socialClaims.set(s.cuenta, list);
+      }
+      return json(res, 200, { redes: socialNetworks, cupones: list, premium_desde: null, premium_hasta: null });
+    }
     if (m === 'GET' && p === '/v1/web/referidos') { const s = auth(); if (!s) return; return json(res, 200, { codigo: 'K7M2QX9R4T', tipo_actual: suscripciones.get(s.cuenta) ? 'P' : 'F', dueno_tipo: 'cuenta', canjes_contados: 2, ciclo_actual: { n: 2, de: 5 }, pases: { inventario: 1, ganados_este_mes: 1 }, avisos: ['pendiente_24h'] }); }
     if (m === 'DELETE' && p === '/v1/web/cuenta') { const s = auth(); if (!s) return; if (suscripciones.get(s.cuenta)) return problem(res, 409, 'conflicto', 'Cancela tu suscripción antes.'); sessions.delete(s.id); res.writeHead(204); return res.end(); }
     if (m === 'GET' && p === '/v1/suscripciones/mia') {
       const s = auth(); if (!s) return;
       const sub = suscripciones.get(s.cuenta);
-      if (!sub) return json(res, 200, { proveedores_habilitados: proveedores, estado_proveedor: 'sin_suscripcion', derechos: { version: 1, plan_efectivo: 'gratis', esfuerzo_max: 'medium', bloqueos: [], videos_extra: 0 }, reembolso_elegible: [] });
-      return json(res, 200, { proveedores_habilitados: proveedores, proveedor: sub.proveedor, estado_proveedor: sub.cancelada ? 'canceled' : 'active', plan: sub.plan, moneda: sub.moneda, periodo_actual_fin: sub.fin, cancel_at_period_end: sub.cancelada, derechos: { version: 2, plan_efectivo: 'premium', esfuerzo_max: 'high', premium_hasta_nominal: sub.fin, bloqueos: [], videos_extra: 0 }, proximo_aviso: null, reembolso_elegible: ['garantia_7d'] });
+      if (!sub) return json(res, 200, { proveedores_habilitados: proveedores, estado_proveedor: 'sin_suscripcion', derechos: { version: 1, plan_efectivo: 'gratis', esfuerzo_max: 'medium', bloqueos: [], videos_extra: 0, puede_invitar_premium: false }, reembolso_elegible: [] });
+      return json(res, 200, { proveedores_habilitados: proveedores, proveedor: sub.proveedor, estado_proveedor: sub.cancelada ? 'canceled' : 'active', plan: sub.plan, moneda: sub.moneda, periodo_actual_fin: sub.fin, cancel_at_period_end: sub.cancelada, derechos: { version: 2, plan_efectivo: 'premium', esfuerzo_max: 'high', premium_hasta_nominal: sub.fin, bloqueos: [], videos_extra: 0, puede_invitar_premium: true }, proximo_aviso: null, reembolso_elegible: ['garantia_7d'] });
     }
     if (m === 'POST' && p === '/v1/suscripciones/checkout') {
       const s = auth(); if (!s) return;
@@ -264,6 +291,6 @@ export function createMock({ autologin = false, confirmMs = 6000, decision = '30
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8788);
-  const { server } = createMock({ autologin: process.env.MOCK_AUTOLOGIN === '1', confirmMs: Number(process.env.MOCK_CONFIRM_MS || 6000), decision: process.env.MOCK_DECISION || '303', w0Cap: Number(process.env.MOCK_W0_CAP || 50), paypal: process.env.MOCK_PAYPAL === '1' });
+  const { server } = createMock({ autologin: process.env.MOCK_AUTOLOGIN === '1', confirmMs: Number(process.env.MOCK_CONFIRM_MS || 6000), w0Cap: Number(process.env.MOCK_W0_CAP || 50), paypal: process.env.MOCK_PAYPAL === '1' });
   server.listen(port, '127.0.0.1', () => console.log(`Mock del Cloud + sitio en http://127.0.0.1:${port}  (demo@example.test / contrasena-de-demo-1, codigo 12345678)`));
 }

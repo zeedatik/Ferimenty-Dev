@@ -1,4 +1,5 @@
 import { api, ApiError } from '../api.js';
+import { socialPromos } from './social-promos.js';
 import { $, h, clear, aviso, ocultar, ocupado, mensajeError, exigirSesion, almacen, fecha, fechaHora, pintarAceptaciones, LEGAL_SLUGS, LEGAL_LABELS } from '../ui.js';
 
 const mem = almacen();
@@ -27,9 +28,12 @@ async function suscripcion() {
       s.plan ? [h('dt', { text: 'Plan' }), h('dd', { text: `${PLAN[s.plan] || s.plan} (${s.moneda})` })] : null,
       s.periodo_actual_fin ? [h('dt', { text: s.cancel_at_period_end ? 'Premium hasta' : 'Próxima renovación' }), h('dd', { text: fecha(s.periodo_actual_fin) })] : null));
     if (s.cancel_at_period_end) cont.append(h('p', { class: 'hint', text: 'Tu suscripción no se renovará. Conservas Premium hasta esa fecha.' }));
-  } else cont.append(h('p', { text: 'Usas el plan gratis: 4 videos al día (día UTC), sin cuenta necesaria.' }));
+  } else cont.append(h('p', { text: 'Usas el plan gratis: 4 videos al día (día UTC) con cuenta registrada.' }));
+  if (premium && s?.derechos?.premium_hasta_nominal) {
+    cont.append(h('p', { text: `Premium hasta el ${fechaHora(s.derechos.premium_hasta_nominal)}.` }));
+  }
   const acciones = h('div', { class: 'actions' });
-  if (!premium) acciones.append(h('a', { class: 'button', href: '/cuenta/suscripcion/', text: 'Suscribirme a Premium' }));
+  if (!premium || !s?.derechos?.puede_invitar_premium) acciones.append(h('a', { class: 'button', href: '/cuenta/suscripcion/', text: 'Suscribirme a Premium' }));
   const intento = mem.get('intento');
   if (/^[0-9a-f]{32}$/.test(intento ?? '')) acciones.append(h('a', {
     class: 'button button--outline', href: '/cuenta/suscripcion/estado/?intento=' + intento, text: 'Comprobar un pago en curso',
@@ -159,8 +163,11 @@ function borrar() {
 }
 
 const sesion = await exigirSesion();
-$('#cargando').hidden = true; $('#contenido').hidden = false;
+$('#cargando').hidden = true; $('#cuenta-contenido').hidden = false;
 await estado(sesion);
 $('#salir').addEventListener('click', async () => { try { await api.logout(); } catch { /* sesión ya cerrada */ } location.assign('/'); });
 borrar();
-await Promise.allSettled([suscripcion(), dispositivos(), referidos(), aceptaciones()]);
+const admin = sesion.rol === 'admin'
+  ? import('./admin-account.js').then(({ adminAccount }) => adminAccount())
+  : null;
+await Promise.allSettled([admin, suscripcion(), dispositivos(), referidos(), aceptaciones(), socialPromos(sesion, suscripcion)]);

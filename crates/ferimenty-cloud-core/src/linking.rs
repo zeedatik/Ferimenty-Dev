@@ -1,4 +1,4 @@
-//! Enlace de la app con la cuenta web (18 §7.6, H-07): PKCE + loopback y codigo de dispositivo (RFC 8628).
+//! Enlace de la app con la cuenta web (18 §7.6, H-07): codigo de dispositivo (RFC 8628).
 
 use crate::auth::SessionCtx;
 use crate::device::DeviceCtx;
@@ -13,7 +13,6 @@ use crate::util::*;
 use ferimenty_licensing::quota::{LedgerEvent, Reserve};
 use ferimenty_licensing::time::day_index;
 use ferimenty_licensing::types::ReserveSource;
-use sha2::{Digest, Sha256};
 
 const USER_CODE_ALPHABET: &[u8] = b"BCDFGHJKLMNPQRSTVWXYZ23456789";
 
@@ -41,248 +40,12 @@ pub fn normalize_user_code(s: &str) -> Option<String> {
     (n.len() == 8 && n.bytes().all(|b| USER_CODE_ALPHABET.contains(&b))).then_some(n)
 }
 
-fn is_unreserved(value: &str) -> bool {
-    value
-        .bytes()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.' | b'~'))
-}
-
-fn pkce_ok(verifier: &str, challenge: &str) -> bool {
-    ct_eq(
-        b64url(&Sha256::digest(verifier.as_bytes())).as_bytes(),
-        challenge.as_bytes(),
-    )
-}
-
-/// Resultado de aprobar o rechazar un enlace por loopback: URL de redireccion (303).
-pub struct Redirect(pub String);
-
 impl Cloud {
     fn equipo_label(install_id: &str) -> String {
         format!(
             "Ferimenty (instalacion ...{})",
             &install_id[install_id.len() - 4..]
         )
-    }
-
-    // ------------------------------------------------------------ PKCE + loopback
-
-    pub async fn app_autorizar(
-        &self,
-        net: &NetId,
-        ctx: &DeviceCtx,
-        b: AutorizacionAppSolicitud,
-    ) -> Result<AutorizacionAppRespuesta, ApiError> {
-        let now = self.clock.now();
-        self.hit_net("autorizar", net, self.cfg.rates.autorizar_red)
-            .await?;
-        self.hit_subject(
-            "autorizar_i",
-            &b.install_id,
-            self.cfg.rates.autorizar_sujeto,
-        )
-        .await?;
-        if b.install_id != ctx.installation.install_id {
-            return Err(ApiError::new(Code::PosesionInvalida));
-        }
-        let ch_ok = b.code_challenge.len() == 43
-            && b.code_challenge
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_');
-        if b.code_challenge_method != "S256"
-            || !ch_ok
-            || !is_hex(&b.state_hash, 64)
-            || !(49_152..=65_535).contains(&b.puerto_loopback)
-        {
-            return Err(ApiError::validation());
-        }
-        let req_id = random_hex(self.rng.as_ref(), 16);
-        let a = LinkAuth {
-            req_id_hash: sha256_hex(req_id.as_bytes()),
-            install_id: b.install_id,
-            did: ctx.did.clone(),
-            code_challenge: b.code_challenge,
-            state_hash: b.state_hash,
-            puerto_loopback: b.puerto_loopback,
-            estado: "pendiente".into(),
-            intentos_canje: 0,
-            creado_en: now,
-            expira_en: now + self.cfg.link_req_ttl_secs,
-            cuenta_id: None,
-            code_hash: None,
-            code_expira_en: None,
-            canjeada_en: None,
-            vinculo_id: None,
-            purgar_en: now + self.cfg.link_req_ttl_secs + 3_600,
-            v: 0,
-        };
-        self.store.transact(vec![store::ins(&a)]).await?;
-        Ok(AutorizacionAppRespuesta {
-            req_id,
-            expira_en: rfc3339(a.expira_en),
-        })
-    }
-
-    async fn load_req(&self, req_id: &str, now: Instant) -> Result<LinkAuth, ApiError> {
-        let a = store::load::<LinkAuth>(self.store.as_ref(), &sha256_hex(req_id.as_bytes()))
-            .await?
-            .ok_or(ApiError::new(Code::NoEncontrado))?;
-        if now > a.expira_en && a.estado == "pendiente" {
-            return Err(ApiError::new(Code::Gone));
-        }
-        Ok(a)
-    }
-
-    pub async fn web_app_consentimiento(
-        &self,
-        s: &SessionCtx,
-        req_id: &str,
-    ) -> Result<ConsentimientoVinculo, ApiError> {
-        let now = self.clock.now();
-        self.hit_subject("web_lectura", &s.cuenta_id, self.cfg.rates.web_cuenta)
-            .await?;
-        let a = self.load_req(req_id, now).await?;
-        if a.estado != "pendiente" {
-            return Err(ApiError::new(Code::Gone));
-        }
-        Ok(ConsentimientoVinculo {
-            equipo: Self::equipo_label(&a.install_id),
-            solicitado_en: rfc3339(a.creado_en),
-            dispositivos_activos: self.active_links(&s.cuenta_id).await?.len() as u32,
-            dispositivos_max: self.cfg.max_devices as u32,
-        })
-    }
-
-    pub async fn web_app_decision(
-        &self,
-        s: &SessionCtx,
-        req_id: &str,
-        d: DecisionVinculo,
-    ) -> Result<Redirect, ApiError> {
-        let now = self.clock.now();
-        self.hit_subject(
-            "web_decision",
-            &s.cuenta_id,
-            self.cfg.rates.web_cuenta_escritura,
-        )
-        .await?;
-        if d.decision != "aprobar" && d.decision != "rechazar" {
-            return Err(ApiError::validation());
-        }
-        let mut a = self.load_req(req_id, now).await?;
-        if a.estado != "pendiente" {
-            return Err(ApiError::new(Code::Gone));
-        }
-        // `state` viaja de vuelta en la redireccion: solo si su hash coincide con el registrado.
-        let state = d.state.as_deref().filter(|st| {
-            (1..=256).contains(&st.len())
-                && is_unreserved(st)
-                && ct_eq(
-                    sha256_hex(st.as_bytes()).as_bytes(),
-                    a.state_hash.as_bytes(),
-                )
-        });
-        let Some(state) = state else {
-            return Err(ApiError::validation());
-        };
-        let base = format!("http://127.0.0.1:{}/callback", a.puerto_loopback);
-        if d.decision == "rechazar" {
-            a.estado = "rechazada".into();
-            self.store.transact(vec![store::put(&a)]).await?;
-            return Ok(Redirect(format!(
-                "{base}?error=access_denied&state={state}"
-            )));
-        }
-        if self.active_links(&s.cuenta_id).await?.len() as i64 >= self.cfg.max_devices {
-            return Err(ApiError::new(Code::DispositivosMaximos));
-        }
-        let code = random_token(self.rng.as_ref());
-        a.estado = "aprobada".into();
-        a.cuenta_id = Some(s.cuenta_id.clone());
-        a.code_hash = Some(sha256_hex(code.as_bytes()));
-        a.code_expira_en = Some(now + self.cfg.link_code_ttl_secs);
-        self.store
-            .transact(vec![store::put(&a)])
-            .await
-            .map_err(|e| {
-                if e.is_conflict() {
-                    ApiError::new(Code::Gone)
-                } else {
-                    e.into()
-                }
-            })?;
-        self.audit("enlace_aprobado", &s.cuenta_id[..8], &[]).await;
-        Ok(Redirect(format!("{base}?code={code}&state={state}")))
-    }
-
-    /// `POST /v1/app/token`: canje del codigo con PKCE y fusion atomica instalacion -> cuenta.
-    pub async fn app_token(
-        &self,
-        net: &NetId,
-        ctx: &DeviceCtx,
-        b: TokenSolicitud,
-    ) -> Result<TokenRespuesta, ApiError> {
-        let now = self.clock.now();
-        self.hit_net("token", net, self.cfg.rates.token_red).await?;
-        let invalid = || ApiError::new(Code::CodigoInvalido);
-        if !(43..=128).contains(&b.code_verifier.len())
-            || !is_unreserved(&b.code_verifier)
-            || !is_hex(&b.install_id, 32)
-        {
-            return Err(ApiError::validation());
-        }
-        let code_hash = sha256_hex(b.code.as_bytes());
-        let mut a = store::find_one::<LinkAuth>(
-            self.store.as_ref(),
-            &[Cond::eq("code_hash", code_hash.as_str())],
-        )
-        .await?
-        .ok_or_else(invalid)?;
-        if a.install_id != b.install_id
-            || ctx.installation.install_id != b.install_id
-            || a.did != ctx.did
-        {
-            return Err(invalid());
-        }
-        let keys_ok = parse_claves(&b.claves).is_some_and(|k| {
-            k == (
-                ctx.installation.clave_ed25519.clone(),
-                ctx.installation.clave_x25519.clone(),
-            )
-        });
-        let ok = keys_ok && pkce_ok(&b.code_verifier, &a.code_challenge);
-        if a.estado == "canjeada" {
-            if !ok {
-                return Err(invalid());
-            }
-            // Replay: se rechaza y se REVOCA el vinculo creado con ese codigo.
-            if let Some(vid) = &a.vinculo_id
-                && let Some(l) = store::load::<AppLink>(self.store.as_ref(), vid).await?
-                && l.estado == "activo"
-            {
-                let (ops, items) = self.revoke_link_ops(&l, "codigo_replay", now).await?;
-                self.commit_with_revocations(ops, items).await?;
-                self.audit("codigo_replay", &b.install_id[..8], &[]).await;
-            }
-            return Err(invalid());
-        }
-        if a.estado != "aprobada"
-            || a.code_expira_en.is_none_or(|e| now > e)
-            || a.intentos_canje >= self.cfg.link_code_redeem_attempts
-        {
-            return Err(invalid());
-        }
-        if !ok {
-            a.intentos_canje += 1;
-            let _ = self.store.transact(vec![store::put(&a)]).await;
-            return Err(invalid());
-        }
-        let cuenta = a.cuenta_id.clone().ok_or_else(invalid)?;
-        a.estado = "canjeada".into();
-        let r = self
-            .finish_link(&ctx.installation, &cuenta, vec![store::put(&a)], now)
-            .await?;
-        Ok(r)
     }
 
     /// Fusion atomica (H-07) y alta del vinculo. `extra` marca el codigo canjeado en la MISMA transaccion.
@@ -512,6 +275,12 @@ impl Cloud {
         if l.estado != "activo" {
             return Err(ApiError::new(Code::LicenciaRevocada));
         }
+        if store::load::<Account>(self.store.as_ref(), &l.cuenta_id)
+            .await?
+            .is_none_or(|a| a.estado != "activa")
+        {
+            return Err(ApiError::new(Code::LicenciaRevocada));
+        }
         if l.access_exp.is_none_or(|e| now >= e)
             || now >= l.expira_abs_en
             || now >= l.expira_idle_en
@@ -711,7 +480,6 @@ impl Cloud {
             let _ = self.store.transact(vec![store::put(&d)]).await;
             return Err(ApiError::new(Code::NoEncontrado));
         }
-        // La decision se aplica al ultimo codigo mostrado a esta cuenta.
         d.cuenta_id = Some(s.cuenta_id.clone());
         let activos = self.active_links(&s.cuenta_id).await?.len() as u32;
         let (inst, ts) = (d.install_id.clone(), d.creado_en);
@@ -739,21 +507,18 @@ impl Cloud {
         if b.decision != "aprobar" && b.decision != "rechazar" {
             return Err(ApiError::validation());
         }
-        let mut d = store::find::<DeviceCode>(
+        let code = normalize_user_code(&b.user_code).ok_or_else(ApiError::validation)?;
+        let hash = sha256_hex(code.as_bytes());
+        let mut d = store::find_one::<DeviceCode>(
             self.store.as_ref(),
             &[
                 Cond::eq("cuenta_id", s.cuenta_id.as_str()),
+                Cond::eq("user_code_hash", hash.as_str()),
                 Cond::eq("estado", "pendiente"),
             ],
-            Some(store::Sort {
-                field: "creado_en",
-                desc: true,
-            }),
-            1,
         )
         .await?
-        .pop()
-        .ok_or(ApiError::new(Code::NoEncontrado))?;
+        .ok_or_else(|| ApiError::new(Code::NoEncontrado))?;
         if now > d.expira_en {
             return Err(ApiError::new(Code::Gone));
         }
@@ -785,7 +550,7 @@ impl Cloud {
         b: DispositivoTokenSolicitud,
     ) -> Result<TokenRespuesta, ApiError> {
         let now = self.clock.now();
-        self.hit_net("disp_token", net, self.cfg.rates.dispositivo_auth_red)
+        self.hit_net("disp_token", net, self.cfg.rates.dispositivo_token_red)
             .await?;
         let mut d =
             store::load::<DeviceCode>(self.store.as_ref(), &sha256_hex(b.device_code.as_bytes()))
@@ -800,6 +565,9 @@ impl Cloud {
         if d.install_id != b.install_id || d.did != ctx.did || !keys_ok {
             return Err(ApiError::new(Code::CodigoInvalido));
         }
+        if now > d.expira_en && matches!(d.estado.as_str(), "pendiente" | "aprobada") {
+            return Err(ApiError::new(Code::ExpiredToken));
+        }
         if let Some(last) = d.ultima_consulta_en
             && now - last < d.intervalo_s
         {
@@ -807,9 +575,6 @@ impl Cloud {
             d.ultima_consulta_en = Some(now);
             let _ = self.store.transact(vec![store::put(&d)]).await;
             return Err(ApiError::new(Code::SlowDown));
-        }
-        if now > d.expira_en && matches!(d.estado.as_str(), "pendiente" | "aprobada") {
-            return Err(ApiError::new(Code::ExpiredToken));
         }
         match d.estado.as_str() {
             "pendiente" => {

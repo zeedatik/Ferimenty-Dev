@@ -94,7 +94,6 @@ async function fetchValidado(url, init) {
     const sch = resolverSchema(def?.$ref ? resolverSchema(def)?.content?.['application/problem+json']?.schema : def?.content?.['application/json']?.schema);
     const probSchema = def?.$ref ? resolverSchema(def)?.content?.['application/problem+json']?.schema : null;
     if (txt && (sch || probSchema)) for (const e of validar(JSON.parse(txt), sch || probSchema, spec)) check(false, `${etiqueta} respuesta ${res.status}: ${e}`);
-    if (res.status === 303) check(!!res.headers.get('location')?.startsWith('http://127.0.0.1:'), `${etiqueta}: 303 sin Location a loopback`);
   }
   return res;
 }
@@ -133,6 +132,17 @@ try {
   check(!!s.csrf_token, 'login paso2 debe devolver csrf_token');
   await api.sesion();
   await api.dispositivos(); await api.referidos();
+  await esperar(() => api.adminUsers({ buscar: 'demo' }), 403);
+  await esperar(() => api.adminMetrics(), 403);
+  await esperar(() => api.adminUpdate('a'.repeat(24), { estado: 'suspendida', version: 0 }), 403);
+  await esperar(() => api.adminRecover('a'.repeat(24)), 403);
+  const wallet = await api.promoSocial();
+  check(wallet.redes.length === 2 && wallet.cupones.length === 0, 'catálogo inicial de la campaña');
+  const requested = await api.enviarPromoSocial(wallet.redes.map((red, i) => ({ red: red.id, usuario: `seguidor-${i}` })));
+  check(requested.cupones.length === 2 && requested.cupones.every((c) => c.estado === 'pendiente'), 'solicitar dos redes');
+  await esperar(() => api.canjearPromoSocial(requested.cupones.map((c) => c.id)), 409);
+  await esperar(() => api.revisionPromoSocial(), 403);
+  await esperar(() => api.decidirPromoSocial(requested.cupones[0].id, 0, true), 403);
   const sub0 = await api.suscripcion(); check(sub0.derechos.plan_efectivo === 'gratis', 'cuenta nueva deberia ser gratis');
   const pago = await api.legalVigentes('pago', 'es');
   check(pago.some((x) => x.documento_codigo === 'renovacion_automatica'), 'el catalogo de pago debe incluir renovacion_automatica');
@@ -155,11 +165,8 @@ try {
   await api.portal(); await api.reembolso({ ruta: 'garantia_7d', motivo_codigo: 'prueba' });
   await api.reaceptar(aceptar(await api.legalVigentes('reaceptacion', 'es')));
   await api.legalVigentes('instalacion', 'es');
-  await api.consentimientoApp('demo-req-0001');
-  const r = await api.decisionApp('demo-req-0001', 'aprobar'); check(r?.redirigido === true, 'decision 303 -> redirigido');
-  await api.decisionApp('demo-req-0001', 'rechazar');
-  await esperar(() => api.consentimientoApp('otra'), 404);
-  await api.vincularCodigo('WDJB-MJHT'); await api.vincularDecision('aprobar');
+  await api.vincularCodigo('WDJB-MJHT');
+  await api.vincularDecision('aprobar', 'WDJB-MJHT');
   await esperar(() => api.vincularCodigo('ZZZZ-ZZZZ'), 404);
   await api.revocarDispositivo('v1');
   await api.w0Apuntar({ correo: 'w0@example.test', consentimiento: { texto_version: 'w0-1', sha256: 'b'.repeat(64) }, captcha_token: '' });
@@ -169,7 +176,7 @@ try {
   await api.recuperar({ correo: 'demo@example.test' });
   await esperar(() => api.recuperarConfirmar({ token: 'malo', contrasena_nueva: 'otra-contrasena-larga-2' }), 410);
   // CSRF: una peticion mutante sin token debe rechazarse (doble envio)
-  const crudo = await fetch(base + '/v1/web/vincular/codigo/decision', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, body: '{"decision":"aprobar"}' });
+  const crudo = await fetch(base + '/v1/web/vincular/codigo/decision', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, body: '{"decision":"aprobar","user_code":"WDJB-MJHT"}' });
   check(crudo.status === 403, `sin X-CSRF-Token debe dar 403 (dio ${crudo.status})`);
   await esperar(() => api.borrarCuenta(), 409); // propuesta: con suscripcion activa
   await api.logout();

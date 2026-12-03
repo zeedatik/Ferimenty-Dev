@@ -54,7 +54,7 @@ function header(nav) {
   const items = NAV.map((n) => `<a href="${n.href}"${n.button ? ' class="button"' : ''}${n.id === nav ? ' aria-current="page"' : ''}>${n.txt}</a>`).join('\n      ');
   return `<header class="site-header">
   <div class="container">
-    <a class="lockup" href="/" aria-label="Ferimenty, inicio">Ferimenty</a>
+    <a class="lockup" href="/" aria-label="Ferimenty by Zeedatik, inicio">Ferimenty <span class="lockup__credit">by Zeedatik</span></a>
     <nav class="nav" aria-label="Principal">
       ${items}
     </nav>

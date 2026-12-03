@@ -9,7 +9,7 @@
 
 ## 1. Resumen en lenguaje sencillo
 
-- Ferimenty tiene un **plan gratis** (4 videos al día, sin tarjeta): úsalo para probar antes de pagar.
+- Ferimenty tiene un **plan gratis** (1 video al día sin cuenta o 4 al día con cuenta, sin tarjeta): úsalo para probar antes de pagar.
 - **Premium** cuesta **USD 1.99 al mes o USD 14.99 al año**; con tarjeta mexicana, **MXN 35 al mes o MXN 269 al año** [POR COMPLETAR: confirmar precios, impuestos y moneda de cobro]. Se **renueva solo** hasta que canceles.
 - Te avisamos **antes** de cada cobro y puedes **cancelar en un clic** desde tu cuenta; conservas Premium hasta el final del período pagado.
 - **Garantía de 7 días:** si es tu **primer cobro**, puedes pedir el reembolso completo en los primeros 7 días, **sin explicar el motivo**.

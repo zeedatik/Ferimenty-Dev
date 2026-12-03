@@ -1,13 +1,15 @@
 //! Router Cloud de fase A. Se compone con un almacén y puertos explícitos.
 
+mod admin;
 mod app;
 mod billing;
+mod social;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use ferimenty_cloud_core::auth::SessionCtx;
 use ferimenty_cloud_core::dto::{
@@ -56,13 +58,10 @@ pub fn router_with_billing(
         .route("/v1/web/login/paso2", post(login_2))
         .route("/v1/web/sesion", get(session))
         .route("/v1/web/logout", post(logout))
+        .route("/v1/web/dispositivos", get(devices))
+        .route("/v1/web/dispositivos/{vinculo_id}", delete(revoke_device))
         .route("/v1/web/recuperar", post(recover))
         .route("/v1/web/recuperar/confirmar", post(recover_confirm))
-        .route("/v1/web/app/autorizaciones/{req_id}", get(link_consent))
-        .route(
-            "/v1/web/app/autorizaciones/{req_id}/decision",
-            post(link_decide),
-        )
         .route("/v1/web/vincular/codigo", post(link_code_consent))
         .route("/v1/web/vincular/codigo/decision", post(link_code_decide))
         .route(
@@ -74,6 +73,8 @@ pub fn router_with_billing(
         .route("/v1/registro-anticipado/baja", post(wait_leave))
         .merge(app::routes(&http))
         .merge(billing::routes())
+        .merge(social::routes())
+        .merge(admin::routes())
         .layer(DefaultBodyLimit::max(64 * 1024))
         .with_state(http)
 }
@@ -225,6 +226,23 @@ async fn login_2(
     ))
 }
 
+async fn devices(State(h): State<Http>, headers: HeaderMap) -> HttpResult {
+    let account = h.session(&headers, false).await?;
+    Ok(no_store(
+        Json(h.cloud.web_dispositivos(&account).await?).into_response(),
+    ))
+}
+
+async fn revoke_device(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    Path(link): Path<String>,
+) -> HttpResult {
+    let account = h.session(&headers, true).await?;
+    h.cloud.web_dispositivo_revocar(&account, &link).await?;
+    Ok(accepted(StatusCode::NO_CONTENT))
+}
+
 async fn session(State(h): State<Http>, headers: HeaderMap) -> HttpResult {
     let ctx = h.session(&headers, false).await?;
     Ok(no_store(Json(h.cloud.web_sesion(&ctx)).into_response()))
@@ -261,31 +279,6 @@ async fn recover_confirm(
         .web_recuperar_confirmar(&h.net(peer), input(body)?)
         .await?;
     Ok(no_store(StatusCode::NO_CONTENT.into_response()))
-}
-
-async fn link_consent(
-    State(h): State<Http>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-) -> HttpResult {
-    let ctx = h.session(&headers, false).await?;
-    Ok(no_store(
-        Json(h.cloud.web_app_consentimiento(&ctx, &id).await?).into_response(),
-    ))
-}
-
-async fn link_decide(
-    State(h): State<Http>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    body: Result<Json<DecisionVinculo>, JsonRejection>,
-) -> HttpResult {
-    let ctx = h.session(&headers, true).await?;
-    let location = h.cloud.web_app_decision(&ctx, &id, input(body)?).await?.0;
-    let location = HeaderValue::from_str(&location).map_err(|_| ApiError::unavailable())?;
-    Ok(no_store(
-        (StatusCode::SEE_OTHER, [(header::LOCATION, location)]).into_response(),
-    ))
 }
 
 async fn link_code_consent(

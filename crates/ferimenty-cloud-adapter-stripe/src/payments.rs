@@ -35,8 +35,16 @@ fn err(msg: impl Into<String>) -> PaymentError {
 
 impl StripePayments {
     pub fn new(config: StripeConfig, clock: Arc<dyn Clock>) -> Result<Self, PaymentError> {
-        let http = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder()
             .timeout(config.timeout)
+            .redirect(reqwest::redirect::Policy::none());
+        if let Some(path) = &config.ca_cert {
+            let pem = std::fs::read(path).map_err(|_| err("no se pudo leer la CA de Stripe"))?;
+            let cert =
+                reqwest::Certificate::from_pem(&pem).map_err(|_| err("CA de Stripe inválida"))?;
+            builder = builder.tls_certs_merge([cert]);
+        }
+        let http = builder
             .build()
             .map_err(|_| err("no se pudo crear el cliente HTTP"))?;
         Ok(Self {

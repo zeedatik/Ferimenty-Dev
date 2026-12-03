@@ -10,12 +10,12 @@ use ferimenty_cloud_core::dto::Consentimiento;
 use ferimenty_cloud_core::install::pow_challenge;
 use ferimenty_cloud_core::ports::MailKind;
 use ferimenty_cloud_core::time::day_of;
-use ferimenty_cloud_core::util::{b64url, b64url_decode, sha256_hex};
+use ferimenty_cloud_core::util::{b64url, b64url_decode};
 use ferimenty_cloud_core::waitlist::CaptchaVerifier;
 use ferimenty_cloud_testkit::fixture::Fixture;
 use ferimenty_licensing::license::verify_license;
 use ferimenty_licensing::possession::sign_possession;
-use ferimenty_licensing::types::Plan;
+use ferimenty_licensing::types::{Plan, SubjectKind};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::net::SocketAddr;
@@ -92,7 +92,11 @@ fn device(
     operation: u64,
 ) -> Request<Body> {
     let op = format!("123e4567-e89b-42d3-a456-{operation:012x}");
-    let bytes = serde_json::to_vec(&body).unwrap();
+    let bytes = if body.is_null() {
+        Vec::new()
+    } else {
+        serde_json::to_vec(&body).unwrap()
+    };
     let signature = sign_possession(
         key,
         "POST",
@@ -171,7 +175,7 @@ async fn login(router: &Router, fixture: &Fixture) -> (String, String) {
 }
 
 #[tokio::test]
-async fn register_login_install_and_pkce_link_use_the_http_boundary() {
+async fn register_login_install_and_device_link_use_the_http_boundary() {
     let f = Fixture::new(|_| {});
     let http = router(f.cloud.clone(), Arc::new(Captcha));
     let (cookie, csrf) = login(&http, &f).await;
@@ -199,9 +203,39 @@ async fn register_login_install_and_pkce_link_use_the_http_boundary() {
         installed.json()
     );
     installed.verify(&f);
-    let verifier = "v".repeat(43);
-    let state = "s".repeat(43);
-    let authorize = call(&http, device(&f, &key, "/v1/app/autorizaciones", json!({"install_id": id, "code_challenge": b64url(&Sha256::digest(verifier.as_bytes())), "code_challenge_method": "S256", "state_hash": sha256_hex(state.as_bytes()), "puerto_loopback": 53210}), 2)).await;
+    let guest = verify_license(
+        installed.json()["licencia"]["frl1"].as_str().unwrap(),
+        &f.cloud.keys().trust,
+        f.cloud.now(),
+    )
+    .unwrap();
+    assert_eq!(guest.sub_tipo, SubjectKind::Instalacion);
+    assert_eq!(guest.tope_dia, Some(1));
+    let refreshed = call(
+        &http,
+        device(
+            &f,
+            &key,
+            "/v1/licencia/renovar",
+            json!({"install_id": id, "integridad": {"build_id": "test-build"}}),
+            10,
+        ),
+    )
+    .await;
+    assert_eq!(refreshed.status, StatusCode::OK, "{}", refreshed.json());
+    refreshed.verify(&f);
+    let fresh = verify_license(
+        refreshed.json()["frl1"].as_str().unwrap(),
+        &f.cloud.keys().trust,
+        f.cloud.now(),
+    )
+    .unwrap();
+    assert_eq!(fresh.tope_dia, Some(1));
+    let authorize_path = "/v1/app/dispositivo/autorizar";
+    let consent_path = "/v1/web/vincular/codigo";
+    let decision = "/v1/web/vincular/codigo/decision";
+    let token_path = "/v1/app/dispositivo/token";
+    let authorize = call(&http, device(&f, &key, authorize_path, Value::Null, 2)).await;
     assert_eq!(
         authorize.status,
         StatusCode::CREATED,
@@ -209,39 +243,102 @@ async fn register_login_install_and_pkce_link_use_the_http_boundary() {
         authorize.json()
     );
     authorize.verify(&f);
-    let request = authorize.json()["req_id"].as_str().unwrap().to_owned();
-    let consent = format!("/v1/web/app/autorizaciones/{request}");
+    let pending = authorize.json();
     assert_eq!(
-        call(&http, web("GET", &consent, Value::Null, &auth))
-            .await
-            .status,
+        call(
+            &http,
+            web(
+                "POST",
+                consent_path,
+                json!({"user_code": pending["user_code"]}),
+                &auth
+            )
+        )
+        .await
+        .status,
         StatusCode::OK
     );
-    let decision = format!("{consent}/decision");
-    let body = json!({"decision": "aprobar", "state": state});
-    let without_csrf = call(&http, web("POST", &decision, body.clone(), &auth[..2])).await;
+    let other = call(&http, device(&f, &key, authorize_path, Value::Null, 20)).await;
+    assert_eq!(other.status, StatusCode::CREATED, "{}", other.json());
+    let other = other.json();
+    assert_eq!(
+        call(
+            &http,
+            web(
+                "POST",
+                consent_path,
+                json!({"user_code": other["user_code"]}),
+                &auth
+            )
+        )
+        .await
+        .status,
+        StatusCode::OK
+    );
+    for operation in 100..131 {
+        let reply = call(
+            &http,
+            device(
+                &f,
+                &key,
+                token_path,
+                json!({"device_code": pending["device_code"], "install_id": id, "claves": keys}),
+                operation,
+            ),
+        )
+        .await;
+        assert_eq!(
+            reply.json()["code"],
+            "authorization_pending",
+            "{}",
+            reply.json()
+        );
+        f.clock.advance(5);
+    }
+    for retired in [
+        "/v1/app/autorizaciones",
+        "/v1/app/token",
+        "/v1/web/app/autorizaciones/old/decision",
+    ] {
+        let response = call(&http, web("POST", retired, Value::Null, &auth)).await;
+        assert_eq!(response.status, StatusCode::NOT_FOUND);
+        assert!(!response.headers.contains_key("location"));
+    }
+    let body = json!({"decision": "aprobar", "user_code": pending["user_code"]});
+    let without_csrf = call(&http, web("POST", decision, body.clone(), &auth[..2])).await;
     assert_eq!(without_csrf.status, StatusCode::FORBIDDEN);
-    let reply = call(&http, web("POST", &decision, body, &auth)).await;
-    assert_eq!(reply.status, StatusCode::SEE_OTHER);
-    let location = reply.headers["location"].to_str().unwrap();
-    let (code, returned_state) = location
-        .strip_prefix("http://127.0.0.1:53210/callback?code=")
-        .unwrap()
-        .split_once("&state=")
-        .unwrap();
-    assert_eq!(returned_state, state);
+    let reply = call(&http, web("POST", decision, body, &auth)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.json());
+    assert!(!reply.headers.contains_key("location"));
     let linked = call(
         &http,
         device(
             &f,
             &key,
-            "/v1/app/token",
-            json!({"code": code, "code_verifier": verifier, "install_id": id, "claves": keys}),
+            token_path,
+            json!({"device_code": pending["device_code"], "install_id": id, "claves": keys}),
             3,
         ),
     )
     .await;
     assert_eq!(linked.status, StatusCode::OK, "{}", linked.json());
+    let other = call(
+        &http,
+        device(
+            &f,
+            &key,
+            token_path,
+            json!({"device_code": other["device_code"], "install_id": id, "claves": keys}),
+            21,
+        ),
+    )
+    .await;
+    assert_eq!(
+        other.json()["code"],
+        "authorization_pending",
+        "{}",
+        other.json()
+    );
     linked.verify(&f);
     assert_eq!(linked.json()["cuenta"]["usuario"], "cuenta");
     assert!(linked.json()["token_acceso"].is_string());
@@ -254,6 +351,28 @@ async fn register_login_install_and_pkce_link_use_the_http_boundary() {
     )
     .unwrap();
     assert_eq!(license.plan, Plan::Gratis);
+    assert_eq!(license.sub_tipo, SubjectKind::Cuenta);
+    assert_eq!(license.tope_dia, Some(4));
+    let refreshed = call(
+        &http,
+        device(
+            &f,
+            &key,
+            "/v1/licencia/renovar",
+            json!({"install_id": id, "integridad": {"build_id": "test-build"}}),
+            11,
+        ),
+    )
+    .await;
+    assert_eq!(refreshed.status, StatusCode::OK, "{}", refreshed.json());
+    refreshed.verify(&f);
+    let fresh = verify_license(
+        refreshed.json()["frl1"].as_str().unwrap(),
+        &f.cloud.keys().trust,
+        f.cloud.now(),
+    )
+    .unwrap();
+    assert_eq!(fresh.tope_dia, Some(4));
     // Una fixture pagada no autoriza un lease si todavía no existe el sellado de P-9.
     use ferimenty_cloud_core::ports::{Currency, InvoiceStatus, PlanKind};
     use ferimenty_cloud_core::records::{AppLink, InvoiceRec, Subscription};

@@ -2,6 +2,10 @@
 
 El sitio estático genera las páginas desde `web/src/pages/`, los borradores de `docs/legal/` y la guía de instalación. `web/public/` contiene el código cliente, los estilos y los recursos de marca. El HTML compilado, las cabeceras, el sitemap y las capturas se guardan como salida local. `ferimenty.com` es el dominio objetivo de DD-16. DNS, HTTPS y el manifiesto de descargas se verifican al publicar.
 
+La cabecera de todas las páginas muestra «by Zeedatik» junto al nombre Ferimenty. El generador de páginas mantiene esa cabecera compartida.
+
+El build se verifica en `web/public/` y la entrega estática local se guarda en `releases/Web/`. [Carpeta local de releases](../docs/distribucion.md#carpeta-local-de-releases).
+
 ## Probar localmente
 
 ```sh
@@ -16,6 +20,16 @@ El último comando utiliza Brave headless por CDP. Ejecuta el checkout desde la 
 
 Para explorar el sitio con Cloud simulado, ejecuta `MOCK_AUTOLOGIN=1 MOCK_PAYPAL=1 node web/mocks/server.mjs` y abre `http://127.0.0.1:8788/cuenta/suscripcion/`. Sin `MOCK_PAYPAL=1` se ofrece solo tarjeta. Las dos opciones usan una página local de aprobación simulada, sin llamadas a pasarelas. Aprobar la prueba genera una confirmación simulada independiente de la navegación de retorno.
 
+## Promoción de Zeedatik
+
+`/cuenta/` carga el catálogo y los cupones desde el backend. Seleccionar una red activa el campo de usuario correspondiente y marca el botón con un contorno. Los titulares pueden canjear varios cupones disponibles en una sola operación. El panel de revisión aparece con rol administrador. El backend valida sesión, rol, origen, CSRF y titularidad. Para reproducir la revisión real y verificar avisos de correo en archivo, consulta [la prueba local](../deploy/cloud/README.md#promoción-de-zeedatik-en-local). `node web/tests/shots.mjs cuenta` verifica la selección y el contorno con el mock en tres anchos.
+
+## Soporte en Mi cuenta
+
+La misma URL `/cuenta/` incorpora **Usuarios y actividad** cuando la sesión obtiene el rol administrador del backend. El panel pagina las cuentas de 50 en 50, permite buscar por correo o nombre exacto, indica el estado y muestra totales de altas, cuentas activas y Premium por origen. Soporte puede corregir el nombre de usuario con unicidad, enviar un enlace al buzón verificado, suspender o reactivar cuentas. La API de soporte queda restringida por rol y las mutaciones comprueban origen y CSRF. La recuperación mantiene la comprobación de posesión del buzón y las operaciones dejan una referencia en auditoría. Las contraseñas y enlaces de recuperación no se muestran al administrador.
+
+`node web/tests/shots.mjs admin` abre la misma página en tres resoluciones con una sesión de prueba. La [prueba HTTP local](../scripts/e2e-cloud-social.mjs) comprueba operaciones de soporte con cuentas sintéticas y MongoDB, incluida la revocación de sesión tras suspender y reactivar.
+
 ## Alcance de pagos
 
 - Stripe y PayPal usan `POST /v1/suscripciones/checkout` con el proveedor elegido. La web anuncia los métodos devueltos por `proveedores_habilitados`. Si falta el campo, conserva Stripe. Si Cloud devuelve una lista vacía, oculta el checkout.
@@ -25,3 +39,7 @@ Para explorar el sitio con Cloud simulado, ejecuta `MOCK_AUTOLOGIN=1 MOCK_PAYPAL
 - El sitio conserva tres rutas propuestas para referidos, borrado de cuenta y verificación del correo. Quedan sin contrato Cloud y son demostraciones en el mock. Los textos del sitio están en español. Faltan la versión inglesa de la interfaz, los datos definitivos del titular y la revisión de los borradores legales.
 
 [Traspaso de Cloud](../docs/contratos/HANDOFF-CODEX-CLOUD.md) · [Cambios requeridos para DD-16](../docs/contratos/CAMBIOS-REQUERIDOS-SITIO-PAYPAL.md)
+
+## Vincular la app
+
+En `/vincular/` se muestra la solicitud del equipo después de iniciar sesión y escribir su código. El backend registra la decisión y el cliente de integración consulta el resultado por HTTPS. Los enlaces a `/app/acceso/` muestran el acceso a la pantalla de código. [Contrato de Cloud](../docs/contratos/CLOUD-RUST.md#cliente-web-sobre-conexión-local).

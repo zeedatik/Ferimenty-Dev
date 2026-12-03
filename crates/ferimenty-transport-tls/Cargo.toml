@@ -1,0 +1,10 @@
+[package]
+name = "ferimenty-transport-tls"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["net"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }

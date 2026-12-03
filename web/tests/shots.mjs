@@ -11,13 +11,13 @@ const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(WEB, 'tests/shots'); mkdirSync(OUT, { recursive: true });
 const BRAVE = process.env.BRAVE || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const { createMock } = await import(pathToFileURL(join(WEB, 'mocks/server.mjs')));
-const { server } = createMock({ autologin: true, paypal: true, confirmMs: 1500, decision: '303' });
+const { server } = createMock({ autologin: true, adminSession: process.argv[2] === 'admin', paypal: true, confirmMs: 1500 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const PAGES = [
   ['inicio', '/'], ['planes', '/planes/'], ['descarga', '/descarga/'], ['registro', '/registro/'], ['entrar', '/entrar/'],
-  ['cuenta', '/cuenta/'], ['suscripcion', '/cuenta/suscripcion/'], ['exito', '/cuenta/suscripcion/estado/'],
-  ['activar', '/activar/'], ['app-acceso', '/app/acceso/?req=demo-req-0001'], ['lista', '/lista-de-espera/'],
+  ['cuenta', '/cuenta/'], ['admin', '/cuenta/'], ['suscripcion', '/cuenta/suscripcion/'], ['exito', '/cuenta/suscripcion/estado/'],
+  ['activar', '/activar/'], ['app-acceso', '/app/acceso/'], ['lista', '/lista-de-espera/'],
   ['legal-terminos', '/legal/terminos/'], ['instalacion', '/instalacion/'], ['404', '/nada/'],
 ];
 const WIDTHS = [390, 1100, 1280];
@@ -76,13 +76,27 @@ try {
     console.log('Navegador: PayPal habilitado, aceptación por proveedor y confirmación de Cloud verificados con el mock');
   }
   for (const [nombre, ruta] of PAGES) {
-    if (filtro && !nombre.includes(filtro)) continue;
+    if ((filtro && !nombre.includes(filtro)) || (!filtro && nombre === 'admin')) continue;
     if (nombre === 'exito') await checkoutPayPal();
     for (const w of WIDTHS) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 }, sessionId);
       eventos.length = 0;
       await send('Page.navigate', { url: base + (nombre === 'exito' ? estadoPago : ruta) }, sessionId);
       await dormir(nombre === 'exito' ? 3500 : 1300);
+      if (nombre === 'admin') {
+        await esperarExpresion("document.querySelector('#gestionar-cuentas tbody')?.rows.length === 2 && document.querySelector('#gestionar-cuentas').offsetHeight > 0", 'El soporte no cargó las cuentas en /cuenta/');
+      }
+      if (nombre === 'cuenta') {
+        await esperarExpresion("document.querySelectorAll('.promo-option').length === 2 && document.querySelector('#promos').offsetHeight > 0", 'No apareció el catálogo de redes');
+        if (!await evaluar(`(() => {
+          const [a, b] = document.querySelectorAll('.promo-option');
+          a.click(); b.click();
+          return a.getAttribute('aria-pressed') === 'true' && b.getAttribute('aria-pressed') === 'true'
+            && getComputedStyle(a).outlineStyle === 'solid'
+            && !document.querySelector('#social-red-a').disabled
+            && !document.querySelector('#social-red-b').disabled;
+        })()`)) throw new Error('La selección múltiple debe mostrar dos contornos y dos campos activos');
+      }
       const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const de = document.documentElement; const anchos = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap,pre')).slice(0,3).map(e => e.tagName + '.' + e.className); return { sw: de.scrollWidth, iw: innerWidth, h: de.scrollHeight, anchos, pequeno: [...document.querySelectorAll('body *')].filter(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).slice(0,3).map(e => e.tagName + ':' + getComputedStyle(e).fontSize) }; })()` }, sessionId);
       const v = result.value; const errs = eventos.filter((e) => (e.method === 'Runtime.exceptionThrown') || (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/status of 40[149]|status of 429/.test(e.params.entry.text)));
       const desborda = v.sw > v.iw;

@@ -120,6 +120,17 @@ Fuente de verdad: [`indexes.json`](indexes.json) (generable a `createIndex`). Es
 | `{estado_proveedor: 1, sincronizado_en: 1}` | - | Reconciliación completa |
 | `{proximo_aviso.estado: 1, proximo_aviso.programado_para: 1}` | parcial `{"proximo_aviso.estado": "programado"}` |  |
 
+## `promos_social` y `periodos_social`
+
+| Colección | Clave | Uso |
+|---|---|---|
+| `promos_social` | `{cuenta_id: 1}` | Cartera del titular. |
+| `promos_social` | `{estado: 1, solicitado_en: 1}` | Cola privada de revisión, ordenada por fecha de solicitud. |
+| `promos_social` | `{correo_pendiente_en: 1}` | Avisos de cupones listos para enviar o reintentar. |
+| `periodos_social` | `_id = cuenta_id` | Período de días canjeados, actualizado junto con los cupones en una transacción. |
+
+Dos reservas en `uniq` impiden repetir una red por cuenta o aprobar el mismo nombre de usuario normalizado en la misma red. Esta segunda reserva usa un HMAC para evitar exponer el nombre en el índice.
+
 ## `facturas`
 
 | Clave | Opciones | Nota |

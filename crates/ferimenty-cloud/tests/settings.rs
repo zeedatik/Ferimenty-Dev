@@ -5,6 +5,8 @@ use std::collections::HashMap;
 fn env(extra: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
     let mut vars: HashMap<String, String> = HashMap::from([
         ("FERIMENTY_CLOUD_DEV".into(), "1".into()),
+        ("FERIMENTY_CLOUD_TLS_CERT".into(), "cert.pem".into()),
+        ("FERIMENTY_CLOUD_TLS_KEY".into(), "key.pem".into()),
         ("FERIMENTY_CLOUD_MASTER_SECRET".into(), "ab".repeat(32)),
     ]);
     for (k, v) in extra {
@@ -25,6 +27,7 @@ fn defaults_are_loopback_and_without_stripe() {
     let s = Settings::from_env(env(&[])).unwrap();
     assert!(s.bind.ip().is_loopback());
     assert!(s.stripe.is_none());
+    assert_eq!(s.tls.cert.to_str(), Some("cert.pem"));
     assert_eq!(s.mongo_db, "ferimenty_cloud");
 }
 
@@ -96,4 +99,30 @@ fn dev_keys_are_deterministic_for_one_secret_and_differ_across_secrets() {
     assert_eq!(a.root_pk, b.root_pk);
     assert_ne!(a.root_pk, c.root_pk);
     assert_eq!(a.kid, "svc-dev");
+}
+
+#[test]
+fn tls_is_required_even_on_loopback() {
+    let without_cert = [
+        ("FERIMENTY_CLOUD_TLS_CERT", ""),
+        ("FERIMENTY_CLOUD_TLS_KEY", ""),
+    ];
+    assert_eq!(
+        Settings::from_env(env(&without_cert)).unwrap_err(),
+        SettingsError::Missing("FERIMENTY_CLOUD_TLS_CERT")
+    );
+    assert_eq!(
+        Settings::from_env(env(&[("FERIMENTY_SITE_ORIGIN", "http://ferimenty.test")])).unwrap_err(),
+        SettingsError::Invalid("FERIMENTY_SITE_ORIGIN")
+    );
+    assert_eq!(
+        Settings::from_env(env(&[("FERIMENTY_SITE_ORIGIN", "http://127.0.0.1:8790")])).unwrap_err(),
+        SettingsError::Invalid("FERIMENTY_SITE_ORIGIN")
+    );
+    let mut stripe = STRIPE.to_vec();
+    stripe.push(("STRIPE_API_BASE", "http://127.0.0.1:9000"));
+    assert_eq!(
+        Settings::from_env(env(&stripe)).unwrap_err(),
+        SettingsError::Invalid("STRIPE_API_BASE")
+    );
 }

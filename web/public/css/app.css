@@ -1,7 +1,8 @@
 /* Capa propia de Ferimenty: solo roles y componentes sobre los tokens Zeedatik. Sin colores nuevos. */
 .site-header { padding-block: var(--space-4); }
 .site-header .container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5); }
-.lockup { font-size: 1.5rem; font-weight: var(--weight-strong); letter-spacing: var(--tracking-heading); text-decoration: none; color: var(--color-ink); }
+.lockup { display: inline-flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; font-size: 1.5rem; font-weight: var(--weight-strong); letter-spacing: var(--tracking-heading); text-decoration: none; color: var(--color-ink); }
+.lockup__credit { font-size: var(--text-small); font-weight: var(--weight-regular); letter-spacing: normal; color: var(--color-ink-soft); }
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
 .nav a { text-decoration: none; font-weight: var(--weight-medium); padding-block: var(--space-2); min-height: 2.75rem; display: inline-flex; align-items: center; }
 .nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; }
@@ -128,3 +129,12 @@ pre code { font-size: inherit; }
 .zeedatik-logo { width: 9rem; height: auto; margin-top: var(--space-3); }
 .footer-note { grid-column: 1 / -1; color: var(--color-ink-soft); }
 [hidden] { display: none !important; }
+
+.promo-options { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.promo-option { background: var(--color-ground-raised); color: var(--color-action); }
+.promo-option[aria-pressed="true"] { outline: 2px solid var(--color-action); outline-offset: 2px; }
+.promo-option:focus-visible { box-shadow: inset 0 0 0 2px currentColor; }
+
+.admin-metrics { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.admin-metrics dd { margin: var(--space-2) 0 0; font-size: 1.65rem; font-weight: 700; }
+.admin-user-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }

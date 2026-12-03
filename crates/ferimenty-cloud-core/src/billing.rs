@@ -12,7 +12,7 @@ use crate::error::{ApiError, Code};
 use crate::install::acceptance_rows;
 use crate::ports::{CheckoutRequest, Currency, InvoiceStatus, PlanKind, ProviderSubStatus};
 use crate::records::{
-    Account, EntitlementsRec, InvoiceRec, PaymentAttempt, Subscription, WebhookEvent,
+    Account, EntitlementsRec, InvoiceRec, PaymentAttempt, SocialPeriod, Subscription, WebhookEvent,
 };
 use crate::service::Cloud;
 use crate::store::{self, Cond, Op};
@@ -294,25 +294,27 @@ impl Cloud {
         let store = self.store.as_ref();
         let sub = store::load::<Subscription>(store, &session.cuenta_id).await?;
         let rec = store::load::<EntitlementsRec>(store, &session.cuenta_id).await?;
-        let derechos = match rec {
-            Some(r) => Derechos {
-                version: r.version,
-                plan_efectivo: r.plan_efectivo,
-                esfuerzo_max: r.esfuerzo_max,
-                premium_hasta_nominal: r.premium_hasta_nominal.map(rfc3339),
-                lease_hasta_max: r.lease_hasta_max.map(rfc3339),
-                bloqueos: r.bloqueos,
-                videos_extra: 0,
+        let acc = store::load::<Account>(store, &session.cuenta_id).await?;
+        let social = store::load::<SocialPeriod>(store, &session.cuenta_id).await?;
+        let active = entitlements(
+            self.now(),
+            &EntitlementInput {
+                subscription: sub.as_ref(),
+                social: social.as_ref(),
+                blocked: acc.as_ref().is_none_or(|a| a.estado != "activa"),
+                terminated_at: None,
+                dispute_open: false,
             },
-            None => Derechos {
-                version: 0,
-                plan_efectivo: "gratis".into(),
-                esfuerzo_max: "medium".into(),
-                premium_hasta_nominal: None,
-                lease_hasta_max: None,
-                bloqueos: Vec::new(),
-                videos_extra: 0,
-            },
+        );
+        let derechos = Derechos {
+            version: rec.map_or(0, |r| r.version) + social.as_ref().map_or(0, |p| p.v + 1),
+            plan_efectivo: if active.premium { "premium" } else { "gratis" }.into(),
+            esfuerzo_max: if active.premium { "high" } else { "medium" }.into(),
+            premium_hasta_nominal: active.premium_hasta_nominal.map(rfc3339),
+            lease_hasta_max: active.lease_hasta_max.map(rfc3339),
+            bloqueos: active.bloqueos,
+            videos_extra: 0,
+            puede_invitar_premium: active.puede_invitar_premium,
         };
         Ok(match sub {
             None => SuscripcionMia {
@@ -515,6 +517,7 @@ impl Cloud {
 
         let input = EntitlementInput {
             subscription: Some(&sub),
+            social: None,
             blocked: blocked(&account),
             terminated_at: None,
             dispute_open: false,

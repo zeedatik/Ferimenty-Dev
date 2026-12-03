@@ -899,6 +899,7 @@ dependencies = [
  "ferimenty-render-plan",
  "ferimenty-scene",
  "ferimenty-testkit",
+ "ferimenty-transport-tls",
  "serde_json",
  "tempfile",
  "tokio",
@@ -1089,12 +1090,14 @@ dependencies = [
  "ferimenty-cloud-adapter-stripe",
  "ferimenty-cloud-core",
  "ferimenty-licensing",
+ "ferimenty-transport-tls",
  "getrandom 0.4.3",
  "hex",
  "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "url",
 ]
 
 [[package]]
@@ -1272,6 +1275,15 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "ferimenty-transport-tls"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]

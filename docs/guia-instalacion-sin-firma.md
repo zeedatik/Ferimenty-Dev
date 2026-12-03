@@ -144,7 +144,7 @@ xattr -d com.apple.quarantine /Applications/Ferimenty.app
 
 ## 6. Actualizaciones
 
-Ferimenty consulta un manifiesto de actualizaciones **firmado con una clave del proyecto** (distinta de la de las descargas) y rechaza manifiestos alterados, vencidos o más antiguos. Esto sustituye a la verificación del sistema. Si una actualización te pide pasos extra de instalación, descárgala solo desde el sitio oficial y verifícala como en la sección 3. **[POR PUBLICAR]** hasta que exista el canal de actualización.
+El publicador genera un manifiesto firmado con la clave de actualizaciones del proyecto. Una futura compilación macOS con el canal configurado comprobará la versión al abrir y desde el menú **Ferimenty › Buscar actualizaciones…**. Cuando confirme que el paquete se descargó y verificó, pulsa **Instalar y reiniciar**. Mientras se publica el canal, descarga y verifica las versiones desde el sitio oficial como indica la sección 3. Windows seguirá usando instalación manual hasta que se publique su actualizador.
 
 ## 7. Desinstalar
 
