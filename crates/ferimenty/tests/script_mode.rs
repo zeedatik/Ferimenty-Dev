@@ -58,7 +58,8 @@ fn role_of(body: &Value) -> &'static str {
         .unwrap_or("");
     if system.contains("guionista") {
         "writer"
-    } else if system.contains("crítico") {
+    } else if system.contains("crítico") || system.contains("Evalúa la narración") {
+        // Una idea abierta (`Editorial::Auto`) usa la rúbrica genérica, que no nombra al crítico.
         "critic"
     } else if system.contains("analista de continuidad") {
         "extractor"

@@ -30,7 +30,7 @@ impl Fake {
             &d.join("say"),
             &format!(
                 "if [ \"$1\" = \"-v\" ] && [ \"$2\" = \"?\" ]; then\n\
-                 printf 'Paulina             es_MX    # hola\\nAlbert              en_US    # hello\\n'; exit 0; fi\n\
+                 printf 'Paulina             es_MX    # hola\\nEddy                es_ES    # hola\\nAlbert              en_US    # hello\\n'; exit 0; fi\n\
                  printf '%s\\n' \"$@\" > '{0}/say.argv'\ncat > '{0}/say.stdin'\n: > \"$4\"",
                 d.display()
             ),
@@ -129,9 +129,12 @@ async fn a_hostile_voice_name_cannot_reach_argv_only_installed_voices_do() {
             "{argv}"
         );
     }
-    // Una voz instalada sí se respeta.
+    // Una voz instalada, incluida en la lista acotada y del idioma de la narración sí se respeta.
+    f.say("hola", "Eddy").await.unwrap();
+    assert_eq!(f.read("say.argv").lines().nth(1), Some("Eddy"));
+    // Una voz instalada pero de otro idioma (o fuera de la lista acotada) cae a la preferida.
     f.say("hola", "Albert").await.unwrap();
-    assert_eq!(f.read("say.argv").lines().nth(1), Some("Albert"));
+    assert_eq!(f.read("say.argv").lines().nth(1), Some("Paulina"));
 }
 
 #[test]
