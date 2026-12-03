@@ -45,6 +45,7 @@ fn critic(protagonista: u8, gancho: u8, comentarios: &str) -> Reply {
 
 async fn project_with(h: &Harness, effort: ScriptEffort) -> ProjectId {
     let mut request = create_req(8);
+    request.prompt_inicial = format!("Una historia sobre {}", request.prompt_inicial);
     request.ajustes.esfuerzo = Some(effort);
     request.ajustes.max_iteraciones_guion = 5;
     request.ajustes.umbral_aprobacion_guion = 8.0;
@@ -115,6 +116,7 @@ async fn high_story_depth_expands_a_short_script_even_with_fast_effort() {
         ..Opts::default()
     });
     let mut request = create_req(8);
+    request.prompt_inicial = format!("Una historia sobre {}", request.prompt_inicial);
     request.ajustes.profundidad_historia = Some(ferimenty_domain::StoryDepth::High);
     let p = h.app.create(request).await.unwrap();
     run_stage_ok(&h.app, &p.id, Stage::Script).await;

@@ -29,6 +29,22 @@ pub enum LlmRole {
     MemoryExtractor,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct LlmDiagnostics {
+    pub endpoint: String,
+    pub connected: bool,
+    pub models: Vec<LlmModelStatus>,
+    pub error: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct LlmModelStatus {
+    pub role: String,
+    pub name: String,
+    pub installed: bool,
+    pub required: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum Thinking {
@@ -88,6 +104,10 @@ pub trait LlmBackend: Send + Sync {
         _cancel: &CancelToken,
     ) -> Result<Vec<Vec<f32>>, FerimentyError> {
         Ok(Vec::new())
+    }
+    /// Conectividad y catálogo de modelos. Ausente en adaptadores sin diagnóstico.
+    async fn diagnostics(&self) -> Option<LlmDiagnostics> {
+        None
     }
     /// `{adapter, model, license}`.
     fn describe(&self) -> BackendInfo;

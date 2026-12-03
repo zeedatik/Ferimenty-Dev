@@ -260,6 +260,9 @@ pub trait CatalogService: Send + Sync {
     async fn forget_voice(&self, id: &str) -> Result<(), FerimentyError> {
         Err(FerimentyError::NotFound(format!("voz {id}")))
     }
+    async fn llm_diagnostics(&self) -> Option<crate::LlmDiagnostics> {
+        None
+    }
     async fn health(&self) -> HealthReport;
 }
 

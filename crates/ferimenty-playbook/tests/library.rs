@@ -184,10 +184,12 @@ fn scene_art_fills_closed_surfaces_and_leaves_open_details_as_strokes() {
     let lamp = &Library::embedded().get("ic-lamp").unwrap().scene_symbol;
     assert!(
         lamp.contains(
-            r#"fill="var(--tok-celeste)" stroke="var(--ink)" d="M5 12h14l-4 -8h-6l-4 8""#
+            r#"fill="var(--prop-fill,var(--tok-celeste))" stroke="var(--ink)" d="M5 12h14l-4 -8h-6l-4 8""#
         )
     );
     assert!(lamp.contains(r#"<path d="M12 20v-8"/>"#));
+    let envelope = &Library::embedded().get("ic-mail").unwrap().scene_symbol;
+    assert!(envelope.contains(r#"stroke="var(--ink)" d="M3 7l9 6l9 -6""#));
     assert!(!lamp.contains("<circle"));
 }
 

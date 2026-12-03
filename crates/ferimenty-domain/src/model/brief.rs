@@ -37,6 +37,8 @@ pub struct SceneBrief {
     pub setting: Option<StorySetting>,
     /// Únicamente el reparto del beat.
     pub cast: Vec<BriefCast>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub offscreen_cast: Vec<String>,
     pub style: BriefStyle,
     /// Tonos de la historia (vacío si el proyecto no eligió ninguno).
     pub tone: Vec<BriefTone>,

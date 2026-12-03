@@ -36,7 +36,7 @@
       "fragmento_integrado": true,
       "segundos_dibujante": 45.6,
       "observacion_png": "La receta confundió el nautilo con un cuadrúpedo aunque había capas libres.",
-      "png_local": "../Ferimenty-pruebas/ilustracion-libre/png/L01.png"
+      "png_local": "pruebas/ilustracion-libre/png/L01.png"
     },
     {
       "corrida": "ilustracion-libre",
@@ -60,7 +60,7 @@
       "fragmento_integrado": true,
       "segundos_dibujante": 17.0,
       "observacion_png": "La receta sustituyó las capas de la cítara por un electrodoméstico.",
-      "png_local": "../Ferimenty-pruebas/ilustracion-libre/png/L02.png"
+      "png_local": "pruebas/ilustracion-libre/png/L02.png"
     },
     {
       "corrida": "ilustracion-libre-final",
@@ -84,7 +84,7 @@
       "fragmento_integrado": false,
       "segundos_dibujante": 37.6,
       "observacion_png": "La concha tenía un último segmento incompleto. El compilador de la corrida descartó el dibujo. La corrección posterior conserva los segmentos completos y admite un extremo recto con el último par.",
-      "png_local": "../Ferimenty-pruebas/ilustracion-libre-final/png/L01.png"
+      "png_local": "pruebas/ilustracion-libre-final/png/L01.png"
     },
     {
       "corrida": "ilustracion-libre-final",
@@ -128,7 +128,7 @@
       "fragmento_integrado": true,
       "segundos_dibujante": 39.0,
       "observacion_png": "Se renderizaron la caja, un agujero y los seis trazos. La caja quedó rectangular y las cuerdas cortas y escalonadas; la silueta se reconoce con dificultad.",
-      "png_local": "../Ferimenty-pruebas/ilustracion-libre-final/png/L02.png"
+      "png_local": "pruebas/ilustracion-libre-final/png/L02.png"
     },
     {
       "corrida": "ilustracion-libre-forzada",
@@ -156,7 +156,7 @@
       "fragmento_integrado": true,
       "segundos_dibujante": 24.5,
       "observacion_png": "La edición HTTP eligió modo libre. El reloj solar salió como apoyo pequeño con placa y triángulo ambiguos. La composición se ajustó después para centrar un único sujeto explícito sin reparto.",
-      "png_local": "../Ferimenty-pruebas/ilustracion-libre-forzada/png/L03.png"
+      "png_local": "pruebas/ilustracion-libre-forzada/png/L03.png"
     }
   ]
 }

@@ -175,8 +175,20 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
     }
     a.extend(
         [
-            "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a",
-            "192k", "-ar", "48000", "-ac", "1",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "16",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "pcm_s16le",
+            "-ar",
+            "48000",
+            "-ac",
+            "1",
+            "-f",
+            "mov",
         ]
         .map(s),
     );
@@ -229,7 +241,7 @@ pub fn subtitles_filter(sf: &SubtitleFilter) -> String {
 }
 
 /// Une los clips (lista `concat`) y, si hay subtítulos, los quema en UNA sola pasada final
-/// (`-crf 18`, `+faststart`); sin subtítulos solo copia flujos.
+/// (`-crf 18`, `+faststart`). Codifica la pista PCM continua una vez por archivo final.
 pub fn assemble_argv(list: &Path, subs: Option<&SubtitleFilter>, out: &Path) -> Vec<String> {
     // Conserva los PTS para que FFmpeg no retrase el video por el preroll del AAC.
     let mut a: Vec<String> = [
@@ -253,14 +265,25 @@ pub fn assemble_argv(list: &Path, subs: Option<&SubtitleFilter>, out: &Path) -> 
             a.extend(
                 [
                     "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-                    "-c:a", "copy",
                 ]
                 .map(s),
             );
         }
-        None => a.extend(["-c", "copy"].map(s)),
+        None => a.extend(["-c:v", "copy"].map(s)),
     }
-    a.extend(["-movflags", "+faststart"].map(s));
+    a.extend(
+        [
+            "-af",
+            "asetpts=N/SR/TB",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+        ]
+        .map(s),
+    );
     a.push(p(out));
     a
 }
@@ -361,7 +384,7 @@ mod tests {
             "-y -hide_banner -loglevel error -nostdin -loop 1 -framerate 30 -i /w/s01.png -i /w/b01.wav \
 -vf scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p \
 -af aresample=48000,apad -t 3.000000 -r 30 -c:v libx264 -tune stillimage -preset veryfast -crf 16 -pix_fmt yuv420p \
--c:a aac -b:a 192k -ar 48000 -ac 1 /w/c1.mp4"
+-c:a pcm_s16le -ar 48000 -ac 1 -f mov /w/c1.mp4"
         );
     }
 
@@ -427,7 +450,7 @@ fade=t=in:st=0:d=0.150,format=yuv420p"
         );
         assert_eq!(
             line(&assemble_argv(&list, None, &out)),
-            "-y -hide_banner -loglevel error -nostdin -copyts -f concat -safe 0 -i /w/list.txt -c copy -movflags +faststart /r/video_v1.mp4"
+            "-y -hide_banner -loglevel error -nostdin -copyts -f concat -safe 0 -i /w/list.txt -c:v copy -af asetpts=N/SR/TB -c:a aac -b:a 192k -movflags +faststart /r/video_v1.mp4"
         );
         let sf = SubtitleFilter {
             ass: "captions.ass".into(),
@@ -436,7 +459,7 @@ fade=t=in:st=0:d=0.150,format=yuv420p"
         assert_eq!(
             line(&assemble_argv(&list, Some(&sf), &out)),
             "-y -hide_banner -loglevel error -nostdin -copyts -f concat -safe 0 -i /w/list.txt \
--vf subtitles=filename=captions.ass:fontsdir=/a b/fonts -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a copy \
+-vf subtitles=filename=captions.ass:fontsdir=/a b/fonts -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -af asetpts=N/SR/TB -c:a aac -b:a 192k \
 -movflags +faststart /r/video_v1.mp4"
         );
     }

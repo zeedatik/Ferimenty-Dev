@@ -45,6 +45,55 @@ fn n01_brief() -> SceneBrief {
     brief_of(&project(N01, &["cuerpo", "defensa"]))
 }
 
+#[test]
+fn explanatory_nouns_keep_devices_and_ignore_the_opening_question() {
+    let mut brief = n01_brief();
+    brief.beat.narration =
+        "¿Cómo funciona el Wi-Fi? El teléfono envía una señal de radio al router.".into();
+    let ids: std::collections::BTreeSet<_> =
+        ferimenty_playbook::fidelity::informative_nouns(&brief)
+            .into_iter()
+            .map(|(_, id)| id)
+            .collect();
+    for id in ["ic-wifi", "ic-device-mobile", "ic-wave-sine", "ic-router"] {
+        assert!(ids.contains(id), "faltó {id} entre {ids:?}");
+    }
+    assert!(!ids.contains("ic-help") && !ids.contains("ic-phone"));
+}
+
+#[test]
+fn automatic_object_suggestions_omit_explicit_absence() {
+    let mut brief = n01_brief();
+    brief.beat.narration = "La bicicleta funciona sin un motor. No hay ninguna batería.".into();
+    let suggested = informative_nouns(&brief);
+    assert!(suggested.iter().any(|(_, id)| id == "ic-bike"));
+    assert!(
+        !suggested
+            .iter()
+            .any(|(_, id)| matches!(id.as_str(), "ic-engine" | "ic-battery"))
+    );
+    brief
+        .beat
+        .narration
+        .push_str(" Otra bicicleta sí tiene batería.");
+    assert!(
+        informative_nouns(&brief)
+            .iter()
+            .any(|(_, id)| id == "ic-battery")
+    );
+}
+
+#[test]
+fn a_modifier_alone_does_not_resolve_an_object() {
+    let brief = n01_brief();
+    let element = ferimenty_playbook::fidelity::resolve_element("escaparate vacío", &brief);
+    assert_ne!(element.id.as_deref(), Some("ic-mood-empty"));
+    let envelope = ferimenty_playbook::fidelity::resolve_element("sobre", &brief);
+    assert_eq!(envelope.id.as_deref(), Some("ic-mail"));
+    let location = ferimenty_playbook::fidelity::resolve_element("invernadero", &brief);
+    assert_ne!(location.id.as_deref(), Some("moneda"));
+}
+
 fn director_reply() -> Value {
     json!({
         "visual_action": {"subject":"células de defensa","verb":"prepararse para combatir",
@@ -53,6 +102,20 @@ fn director_reply() -> Value {
         "cast":[{"who":"defensa","intent":"en guardia","size":"large"},{"who":"cuerpo","intent":"atenta","size":"medium"}],
         "props":[],"data_point":null
     })
+}
+
+#[test]
+fn model_cannot_pin_a_library_symbol_as_a_user_choice() {
+    let brief = n01_brief();
+    let mut raw = director_reply();
+    raw["visual_action"]["must_show"] = json!(["casco militar @ic-box", "formación @dibujo"]);
+    let va = parse_direction(&raw, &brief)
+        .unwrap()
+        .visual_action
+        .unwrap();
+    assert_eq!(va.must_show, ["casco militar", "formación @dibujo"]);
+    assert_ne!(va.resolved[0].via.as_deref(), Some("user"));
+    assert_eq!(va.resolved[1].via.as_deref(), Some("drawing"));
 }
 
 fn spec_json(pose: &str, outfit: Option<&str>) -> Value {

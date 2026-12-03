@@ -31,11 +31,32 @@ const MIDDLE: [(BeatType, Emotion); 9] = [
 fn sentences(text: &str) -> Vec<String> {
     let mut v = Vec::new();
     for line in text.lines() {
-        for s in line.split_inclusive(['.', '!', '?', '…']) {
-            let s = s.trim();
-            if !s.is_empty() {
-                v.push(s.to_string());
+        let mut start = 0;
+        for (i, c) in line.char_indices() {
+            let end = i + c.len_utf8();
+            let rest = &line[end..];
+            if c == '.' {
+                let suffix = rest.trim_start();
+                let hour = matches!(
+                    line[..i].split_whitespace().next_back(),
+                    Some("a" | "p" | "A" | "P")
+                ) && (suffix.starts_with("m.") || suffix.starts_with("M."));
+                if hour
+                    || rest
+                        .chars()
+                        .next()
+                        .is_some_and(|next| !next.is_whitespace())
+                {
+                    continue;
+                }
             }
+            if matches!(c, '.' | '!' | '?' | '…') && !line[start..end].trim().is_empty() {
+                v.push(line[start..end].trim().to_string());
+                start = end;
+            }
+        }
+        if !line[start..].trim().is_empty() {
+            v.push(line[start..].trim().to_string());
         }
     }
     v
@@ -48,11 +69,20 @@ fn split_to_at_least(mut pieces: Vec<String>, n: usize) -> Vec<String> {
     }
     let mut out = Vec::new();
     for p in pieces.drain(..) {
-        let parts: Vec<String> = p
-            .split_inclusive([',', ';'])
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect();
+        let mut parts = Vec::new();
+        let mut start = 0;
+        for (i, c) in p.char_indices() {
+            let decimal = c == ','
+                && p[..i].ends_with(|c: char| c.is_ascii_digit())
+                && p[i + 1..].starts_with(|c: char| c.is_ascii_digit());
+            if matches!(c, ',' | ';') && !decimal {
+                parts.push(p[start..=i].trim().to_string());
+                start = i + 1;
+            }
+        }
+        if !p[start..].trim().is_empty() {
+            parts.push(p[start..].trim().to_string());
+        }
         if parts.len() > 1 {
             out.extend(parts);
         } else {
@@ -138,5 +168,21 @@ impl RuleSegmenter {
             })
             .collect();
         SegmentProposal { personajes, beats }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fallback_keeps_numbers_and_time_abbreviations_together() {
+        let parts = sentences(
+            "Sale a las 6 a.m. Después mide 3,5 cm a las 8 p. m., y registra 1.500 casos.",
+        );
+        assert_eq!(parts[0], "Sale a las 6 a.m.");
+        let chunks = split_to_at_least(parts, 8);
+        assert!(chunks.iter().any(|p| p.contains("3,5 cm a las 8 p. m.")));
+        assert!(chunks.iter().any(|p| p.contains("1.500 casos")));
     }
 }

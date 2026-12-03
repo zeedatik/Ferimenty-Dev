@@ -85,27 +85,47 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
         let name = words_of(label);
         !name.is_empty() && narration.windows(name.len()).any(|part| part == name)
     };
+    let cast_named = |name: &str| {
+        beat.personajes_presentes
+            .iter()
+            .any(|present| words_of(present) == words_of(name))
+    };
+    let explicit_cast =
+        memory.is_some_and(|memory| memory.cast.iter().any(|anchor| cast_named(&anchor.name)));
     let mut cast: Vec<BriefCast> = memory
         .map(|memory| {
             memory
                 .cast
                 .iter()
                 .filter(|anchor| {
-                    mentioned(&anchor.name)
+                    (!explicit_cast && mentioned(&anchor.name))
+                        || cast_named(&anchor.name)
                         || beat.personajes_presentes.iter().any(|name| {
-                            name.eq_ignore_ascii_case(&anchor.name)
-                                || project.personajes.iter().any(|c| {
-                                    c.nombre != c.symbol_id
-                                        && c.nombre.eq_ignore_ascii_case(name)
-                                        && c.symbol_id == anchor.symbol_id
-                                })
+                            project.personajes.iter().any(|c| {
+                                c.nombre != c.symbol_id
+                                    && c.nombre.eq_ignore_ascii_case(name)
+                                    && c.symbol_id == anchor.symbol_id
+                            })
                         })
                 })
-                .map(|anchor| BriefCast {
-                    name: anchor.name.clone(),
-                    symbol_id: anchor.symbol_id.clone(),
-                    anchor: short(&anchor.anchor, 160),
-                    accessories: anchor.accessories.clone(),
+                .map(|anchor| {
+                    let identity = project
+                        .personajes
+                        .iter()
+                        .find(|character| character.nombre.eq_ignore_ascii_case(&anchor.name))
+                        .filter(|c| {
+                            c.descripcion.starts_with("Mujer · ")
+                                || c.descripcion.starts_with("Hombre · ")
+                        });
+                    BriefCast {
+                        name: anchor.name.clone(),
+                        symbol_id: anchor.symbol_id.clone(),
+                        anchor: short(
+                            identity.map_or(anchor.anchor.as_str(), |c| &c.descripcion),
+                            160,
+                        ),
+                        accessories: anchor.accessories.clone(),
+                    }
                 })
                 .collect()
         })
@@ -186,6 +206,12 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
         },
         memory_source,
         setting: memory.map(|m| m.setting.clone()),
+        offscreen_cast: memory
+            .into_iter()
+            .flat_map(|m| &m.cast)
+            .filter(|anchor| mentioned(&anchor.name) && !cast.iter().any(|c| c.name == anchor.name))
+            .map(|anchor| anchor.name.clone())
+            .collect(),
         cast,
         style: BriefStyle {
             preset: style.preset.clone(),
@@ -329,6 +355,12 @@ fn context_text(brief: &SceneBrief) -> String {
 /// Solo identidades y rasgos dibujables. La memoria global puede describir otros momentos.
 pub fn render_local_identities(brief: &SceneBrief) -> String {
     let mut text = "Identidades de referencia. Elige las visibles y deduce el lugar de la narración del plano.\n".to_string();
+    if !brief.offscreen_cast.is_empty() {
+        text.push_str(&format!(
+            "Mencionados fuera de cuadro: {}.\n",
+            brief.offscreen_cast.join(", ")
+        ));
+    }
     let catalog = AssetCatalog::embedded();
     for figure in &brief.cast {
         let anchor = words_of(&figure.anchor);
@@ -346,6 +378,21 @@ pub fn render_local_identities(brief: &SceneBrief) -> String {
             })
             .collect::<Vec<_>>();
         text.push_str(&format!("- {} [símbolo {}]", figure.name, figure.symbol_id));
+        let identity = figure
+            .anchor
+            .split_whitespace()
+            .take_while(|word| {
+                !matches!(
+                    fold(&word.to_lowercase()).trim_matches(|c: char| !c.is_alphabetic()),
+                    "despues" | "luego" | "posteriormente" | "finalmente"
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let identity = identity.trim_end_matches([',', ';', ':']);
+        if !identity.is_empty() {
+            text.push_str(&format!(" · identidad: {identity}"));
+        }
         if !outfits.is_empty() {
             text.push_str(&format!(" · rasgos: {}", outfits.join(", ")));
         }
@@ -641,6 +688,9 @@ pub(crate) fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a st
 /// Una figura episódica puede ocupar un símbolo libre cuando su rol está en la voz.
 pub fn directed_symbol<'a>(brief: &'a SceneBrief, figure: &DirectedFigure) -> Option<&'a str> {
     if let Some(role) = &figure.role {
+        if literal_prop(brief, role) || offscreen(brief, role) {
+            return None;
+        }
         let role = words_of(role);
         let narration = words_of(&brief.beat.narration);
         let key = figure.who.trim().to_lowercase();
@@ -663,6 +713,24 @@ pub fn directed_symbol<'a>(brief: &'a SceneBrief, figure: &DirectedFigure) -> Op
     resolve_who(brief, &figure.who)
 }
 
+fn literal_prop(brief: &SceneBrief, label: &str) -> bool {
+    let resolved = crate::fidelity::resolve_element(label, brief);
+    resolved.kind.as_deref() == Some("prop")
+        && (resolved.via.as_deref() == Some("catalog") || resolved.score == Some(100))
+        && !matches!(
+            resolved.id.as_deref(),
+            Some("ic-man" | "ic-woman" | "ic-user" | "ic-users" | "ic-friends" | "ic-child")
+        )
+}
+
+fn offscreen(brief: &SceneBrief, label: &str) -> bool {
+    let label = words_of(label);
+    brief
+        .offscreen_cast
+        .iter()
+        .any(|name| words_of(name) == label)
+}
+
 fn bind_local_roles(brief: &SceneBrief, direction: &mut SceneDirection) {
     if direction.visual_action.is_none() {
         return;
@@ -680,6 +748,9 @@ fn bind_local_roles(brief: &SceneBrief, direction: &mut SceneDirection) {
             return true;
         }
         let label = figure.role.as_deref().unwrap_or(&figure.who).trim();
+        if literal_prop(brief, label) || offscreen(brief, label) {
+            return false;
+        }
         let words = words_of(label);
         if !(1..=4).contains(&words.len())
             || !words
@@ -1336,6 +1407,12 @@ fn read_direction(raw: &Value) -> Result<SceneDirection, Vec<ValidationIssue>> {
         va.source = ferimenty_domain::ActionSource::Model;
         va.resolved.clear();
         va.prompt = None;
+        for entry in &mut va.must_show {
+            let (label, pin) = crate::fidelity::split_pin(entry);
+            if pin.is_some_and(|pin| pin != "dibujo") {
+                *entry = label.to_string();
+            }
+        }
         crate::fidelity::clamp_action(va);
     }
     Ok(direction)

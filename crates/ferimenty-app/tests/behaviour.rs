@@ -107,10 +107,14 @@ async fn scenes_use_the_approved_version_and_only_the_cast_for_each_beat() {
     let calls = h.llm_unloads.0.inner.calls();
     let source = calls
         .iter()
-        .find(|call| call.role == LlmRole::SceneAuthor && call.user.starts_with("beat_id: b02"))
+        .find(|call| {
+            call.role == LlmRole::SceneAuthor
+                && call.user.contains("Marta [símbolo cuerpo]")
+                && !call.user.contains("Tomás [símbolo defensa]")
+        })
         .unwrap();
-    assert!(source.user.contains("Bosque versión 1"));
-    assert!(source.user.contains("Guía del bosque"));
+    assert!(!source.user.contains("Bosque versión 1"));
+    assert!(source.user.contains("Guía del bosque"), "{}", source.user);
     assert!(!source.user.contains("Puente versión 2"));
     assert!(!source.user.contains("Guardia de la entrada"));
 }
@@ -130,9 +134,9 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
         )))
         .unwrap();
         value["nodos"][0]["texto_narracion"] = serde_json::json!(
-            "La guía sujeta la brújula quieta y enciende su aguja junto al sendero."
+            "Marta sujeta la brújula quieta y enciende su aguja junto al sendero."
         );
-        value["nodos"][0]["personajes_presentes"] = serde_json::json!(["cuerpo"]);
+        value["nodos"][0]["personajes_presentes"] = serde_json::json!(["Marta"]);
         value["nodos"][0]["visual_split"] = serde_json::json!({
             "after_word": 6,
             "before": "La brújula permanece apagada",
@@ -196,11 +200,8 @@ async fn visual_split_fills_a_free_slot_without_regenerating_audio() {
                 .filter(|c| c.role == LlmRole::SceneAuthor && c.user.starts_with("beat_id: b01"))
                 .collect();
             assert_eq!(shots.len(), 2);
-            assert!(
-                shots
-                    .iter()
-                    .all(|shot| shot.user.contains("Guía con gorra verde"))
-            );
+            assert!(shots[0].user.contains("Guía con gorra verde"));
+            assert!(!shots[1].user.contains("Guía con gorra verde"));
             assert!(shots[0].user.contains("La brújula permanece apagada"));
             assert!(shots[1].user.contains("La aguja se enciende y gira"));
             let job = h
@@ -610,6 +611,94 @@ async fn optimistic_concurrency_on_update() {
         h.app.get(&id).await,
         Err(FerimentyError::NotFound(_))
     ));
+}
+
+#[tokio::test]
+async fn project_edits_preserve_style_voice_and_tones() {
+    let h = harness(Opts::default());
+    let id = new_project(&h.app, 8).await;
+    let original = h.app.get(&id).await.unwrap();
+    let mut changed = original.ajustes.clone();
+    changed.estilo.preset = "contra-heroico".into();
+    changed.voz = ferimenty_domain::VoiceRef::Builtin("alterna".into());
+    changed.tonos_guion = vec!["drama".into()];
+    let error = h
+        .app
+        .update(
+            &id,
+            ProjectPatch {
+                ajustes: Some(changed),
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap_err();
+    let FerimentyError::Validation(report) = error else {
+        panic!("se esperaba un error de validación");
+    };
+    for path in [
+        "/ajustes/estilo/preset",
+        "/ajustes/voz",
+        "/ajustes/tonos_guion",
+    ] {
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.code == "project_setting_locked" && i.path == path)
+        );
+    }
+    assert_eq!(h.app.get(&id).await.unwrap(), original);
+
+    let mut editable = original.ajustes.clone();
+    editable.partes_video = 2;
+    editable.incluir_subtitulos = false;
+    let saved = h
+        .app
+        .update(
+            &id,
+            ProjectPatch {
+                ajustes: Some(editable),
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(saved.ajustes.partes_video, 2);
+    assert!(!saved.ajustes.incluir_subtitulos);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dialogue_from_the_approved_script_reaches_audio_with_distinct_voices() {
+    let h = harness(Opts::default());
+    let id = new_project(&h.app, 8).await;
+    let paragraphs = [
+        "El agua subió hasta la puerta. Inés buscó el paso seco mientras Darío resguardaba la linterna.",
+        "[voz femenina: Inés] ¿Puedes iluminar la escalera? Desde aquí no se ven los últimos peldaños.",
+        "[voz masculina: Darío] Ya la tengo. Sube primero y desde arriba podrás tirar de la cuerda.",
+        "[voz femenina: Inés] Ya estamos arriba. Pasa la linterna, que quiero ver si la puerta aguanta.",
+    ].into_iter().map(|text| ScriptParagraph {
+        text: text.into(), emotion: Emotion::Tension, phase: Phase::Concepto, emphasis: None,
+    }).collect();
+    let result = h.app.submit_script(&id, paragraphs, None).await.unwrap();
+    assert!(result.ok);
+    h.app.approve_script(&id, 1).await.unwrap();
+    run_stage_ok(&h.app, &id, Stage::Segment).await;
+    run_stage_ok(&h.app, &id, Stage::Voice).await;
+    let p = h.app.get(&id).await.unwrap();
+    assert!(
+        p.beats
+            .iter()
+            .all(|beat| beat.audio.is_some() && !beat.texto_narracion.contains("[voz"))
+    );
+    for (speaker, voice) in [("Inés", "alterna"), ("Darío", "default")] {
+        assert!(p.beats.iter().any(|beat| {
+            beat.personajes_presentes == [speaker]
+                && beat.voz == Some(ferimenty_domain::VoiceRef::Builtin(voice.into()))
+        }));
+    }
 }
 
 // ------------------------------------------------------------------ autocorrección de escenas

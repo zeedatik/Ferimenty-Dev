@@ -96,7 +96,7 @@ impl From<RenderEngineArg> for RenderEngine {
 
 #[derive(Subcommand, Debug)]
 enum Command {
-    /// Arranca la API HTTP + front (N5).
+    /// Arranca la API + front (N5).
     Serve {
         /// Perfil embebido (`fake`, `media`, `dev-mac`) o ruta a un TOML.
         #[arg(long, default_value = "fake")]
@@ -113,6 +113,12 @@ enum Command {
         /// Expone también MCP por HTTP streamable en loopback (N7).
         #[arg(long)]
         mcp_http: bool,
+        /// Cadena de certificados PEM para servir HTTPS.
+        #[arg(long, requires = "tls_key")]
+        tls_cert: Option<PathBuf>,
+        /// Clave privada PEM para servir HTTPS.
+        #[arg(long, requires = "tls_cert")]
+        tls_key: Option<PathBuf>,
     },
     /// Servidor MCP por stdio, para Claude Desktop (N7).
     #[command(alias = "mcp-stdio")]
@@ -169,6 +175,11 @@ enum Command {
         #[arg(long)]
         force_approve: bool,
     },
+    /// Comprueba el proveedor y los modelos de un perfil sin lanzar la generación.
+    CheckLlm {
+        #[arg(long, default_value = "dev-mac")]
+        profile: String,
+    },
     /// Imprime la versión del binario y del contrato.
     Version,
 }
@@ -181,6 +192,20 @@ async fn main() -> std::process::ExitCode {
     );
     let cli = Cli::parse();
     match cli.command {
+        Command::CheckLlm { profile } => {
+            let result = match load_profile(&profile) {
+                Ok(config) => ferimenty::compose::check_llm(&config).await,
+                Err(error) => Err(error),
+            };
+            match result {
+                Ok(()) => std::process::ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("Ferimenty · {error}");
+                    std::process::ExitCode::FAILURE
+                }
+            }
+        }
+
         Command::Version => {
             println!(
                 "ferimenty {} (contract v{})",
@@ -195,7 +220,18 @@ async fn main() -> std::process::ExitCode {
             bind,
             front_dir,
             mcp_http,
-        } => match serve::run(&profile, data_dir.as_deref(), &front_dir, bind, mcp_http).await {
+            tls_cert,
+            tls_key,
+        } => match serve::run(
+            &profile,
+            data_dir.as_deref(),
+            &front_dir,
+            bind,
+            mcp_http,
+            tls_cert.as_deref().zip(tls_key.as_deref()),
+        )
+        .await
+        {
             Ok(()) => std::process::ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("ferimenty serve: {e}");

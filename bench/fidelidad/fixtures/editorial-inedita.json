@@ -1,0 +1,166 @@
+[
+  {
+    "id": "taller-relevo",
+    "idea": "Una historia sobre dos conservadores que descubren una grieta en una máscara antes de una exposición.",
+    "preset": "pixel-retro",
+    "cast": [
+      {
+        "name": "Selma",
+        "symbol_id": "cuerpo",
+        "anchor": "Mujer adulta de pelo negro corto con gafas redondas",
+        "accessories": [
+          "gafas"
+        ]
+      },
+      {
+        "name": "Leandro",
+        "symbol_id": "sabio",
+        "anchor": "Hombre adulto con bigote y gorra de taller",
+        "accessories": []
+      }
+    ],
+    "scenes": [
+      {
+        "type": "duo",
+        "concept": "Selma le muestra la grieta a Leandro",
+        "text": "En el taller, Selma levanta una máscara de cerámica y le muestra la grieta a Leandro. Él se inclina para verla.",
+        "cast": [
+          "Selma",
+          "Leandro"
+        ]
+      },
+      {
+        "type": "solo",
+        "concept": "Leandro observa el escaparate vacío",
+        "text": "A la mañana siguiente, Leandro mira el escaparate vacío. El aviso de apertura sigue pegado al vidrio.",
+        "cast": [
+          "Leandro"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sobre-en-invernadero",
+    "idea": "Un cuento sobre una jardinera y su nieto que buscan una carta antes de que se moje.",
+    "preset": "simple-eficaz",
+    "cast": [
+      {
+        "name": "Yadira",
+        "symbol_id": "cuerpo",
+        "anchor": "Mujer mayor con gafas redondas y un pañuelo amarillo",
+        "accessories": [
+          "gafas"
+        ]
+      },
+      {
+        "name": "Elías",
+        "symbol_id": "defensa",
+        "anchor": "Muchacho con cabello castaño y camisa verde",
+        "accessories": []
+      }
+    ],
+    "scenes": [
+      {
+        "type": "solo",
+        "concept": "Yadira levanta una maceta para buscar la carta",
+        "text": "En el invernadero, Yadira levanta una maceta de barro. Elías espera bajo el alero, fuera del invernadero.",
+        "cast": [
+          "Yadira"
+        ]
+      },
+      {
+        "type": "prop",
+        "concept": "El sobre queda atrapado contra una rejilla",
+        "text": "La lluvia arrastra el sobre por el suelo de piedra. El sobre queda atrapado contra una rejilla metálica.",
+        "cast": []
+      }
+    ]
+  },
+  {
+    "id": "documental-canal",
+    "idea": "Documental sobre un canal de riego abandonado y el agua que llegó a los cultivos tras destaparlo.",
+    "preset": "simple-eficaz",
+    "cast": [],
+    "scenes": [
+      {
+        "type": "prop",
+        "concept": "El canal está bloqueado y los cultivos se secan",
+        "text": "El canal de riego estaba bloqueado con ramas. A su lado, la tierra seca se agrietaba entre los cultivos.",
+        "cast": []
+      },
+      {
+        "type": "prop",
+        "concept": "El agua vuelve por el canal hasta el cultivo",
+        "text": "Al retirar las ramas, volvió a correr agua por el canal y llegó a los surcos del cultivo.",
+        "cast": []
+      }
+    ]
+  },
+  {
+    "id": "rampa-de-paquetes",
+    "idea": "Explica por qué una rampa de carga inclinada deja de mover los paquetes si algo atraviesa el recorrido.",
+    "preset": "simple-eficaz",
+    "cast": [],
+    "scenes": [
+      {
+        "type": "prop",
+        "concept": "Una caja atravesada bloquea la rampa de carga",
+        "text": "En el almacén, los paquetes bajan por una rampa de carga metálica. Una caja de cartón quedó atravesada entre los dos bordes y frenó los demás paquetes.",
+        "cast": []
+      }
+    ]
+  },
+  {
+    "id": "cierre-refrigerador",
+    "idea": "Explica cómo la puerta de un refrigerador bloquea el aire cálido y qué pasa si algo queda en el sello.",
+    "preset": "simple-eficaz",
+    "cast": [],
+    "scenes": [
+      {
+        "type": "prop",
+        "concept": "La puerta pasa de abierta a sellada",
+        "text": "Al principio, la puerta del refrigerador está abierta. Luego se cierra y comprime el sello para que no entre aire cálido.",
+        "cast": [],
+        "visual_split": {
+          "after_word": 8,
+          "before": "La puerta del refrigerador está abierta",
+          "after": "La puerta se cierra y detiene el aire"
+        }
+      },
+      {
+        "type": "prop",
+        "concept": "Una servilleta impide que el aire quede fuera",
+        "text": "Una servilleta roja queda atrapada en el sello. El sello se abre un poco y el aire cálido entra.",
+        "cast": []
+      }
+    ]
+  },
+  {
+    "id": "cierre-escotilla",
+    "idea": "Explica por dónde pasa el agua si un cable obstaculiza el cierre de la escotilla de un depósito.",
+    "preset": "trazo-stickman",
+    "cast": [],
+    "scenes": [
+      {
+        "type": "prop",
+        "concept": "El cable impide sellar la escotilla",
+        "text": "La escotilla del depósito queda casi cerrada porque un cable quedó atrapado en la junta. El agua sale por el hueco.",
+        "cast": []
+      }
+    ]
+  },
+  {
+    "id": "wifi-mecanismo",
+    "idea": "¿Cómo funciona el Wi-Fi en casa?",
+    "preset": "simple-eficaz",
+    "cast": [],
+    "scenes": [
+      {
+        "type": "title",
+        "concept": "El teléfono envía una señal al router",
+        "text": "¿Cómo funciona el Wi-Fi en casa? Tu teléfono envía una señal de radio al router. Es como si dijeras una palabra por radio. El router capta esa señal, la traduce y responde con datos.",
+        "cast": []
+      }
+    ]
+  }
+]

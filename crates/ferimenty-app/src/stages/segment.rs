@@ -34,6 +34,33 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     ctx.progress(Stage::Segment, 1, 1, "Generando nodos de acción...", None)
         .await;
 
+    let dialogue_error =
+        |message: String| validation(vec![issue("dialogue_setup", "/guion", message, None)]);
+    if let Some(dialogue) =
+        crate::dialogue::Dialogue::from_script(&script).map_err(dialogue_error)?
+    {
+        let voices = inner.d.tts.list_voices().await?;
+        let cast = p
+            .guion
+            .approved_version()
+            .and_then(|v| v.story_memory.as_ref())
+            .map_or(&[][..], |memory| memory.cast.as_slice());
+        let proposal = dialogue
+            .segment(target, &voices, &p.ajustes.idioma, cast)
+            .map_err(dialogue_error)?;
+        p.personajes = proposal.personajes;
+        p.beats.clear();
+        for mut beat in proposal.beats {
+            beat.id = allocate_beat_id(p);
+            p.beats.push(beat);
+        }
+        ctx.change_state(p, PipelineState::Segmentado).await?;
+        inner.save(p).await?;
+        return Ok(Outcome::done(json!({
+            "beats": p.beats.len(), "planned_images": p.planned_image_count(), "dialogue": true,
+        })));
+    }
+
     let guard = inner.gate(tags::LLM).await?;
     let sys = system_prompt("segmentador");
     let user = segmenter_user(p, &script, &target);
@@ -132,6 +159,14 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         adjusted = Some(adj);
     }
 
+    if target.range {
+        for beat in &mut proposal.beats {
+            if let Some(split) = super::scene_mechanism::closure_split(&beat.texto_narracion) {
+                beat.visual_split = Some(split);
+            }
+        }
+        trim_splits(&mut proposal.beats, target.max);
+    }
     p.personajes = proposal.personajes;
     p.beats.clear();
     for mut b in proposal.beats {
@@ -196,7 +231,19 @@ fn restore_approved_narration(
             return Err(error(beat.id.as_str()));
         }
         offset = end;
-        ends.push(terms.get(end).map_or(source.len(), |(index, _)| *index));
+        let boundary = terms.get(end).map_or(source.len(), |(index, _)| *index);
+        if boundary < source.len()
+            && ferimenty_domain::logic::density::splits_meridiem(
+                source[boundary - 1],
+                source[boundary],
+            )
+        {
+            return Err(format!(
+                "El corte de {} separa una abreviatura de hora. Conserva la hora en un solo nodo.",
+                beat.id
+            ));
+        }
+        ends.push(boundary);
     }
     if offset != terms.len() {
         return Err(error("los últimos nodos"));

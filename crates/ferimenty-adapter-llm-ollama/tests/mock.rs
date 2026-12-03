@@ -750,6 +750,30 @@ async fn list_models_reads_tags() {
     );
 }
 
+#[tokio::test]
+async fn list_models_rejects_an_unrelated_service_and_redirects() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tags"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true})))
+        .mount(&server)
+        .await;
+    assert!(backend(&server, false).list_models().await.is_err());
+    server.reset().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tags"))
+        .respond_with(ResponseTemplate::new(302).insert_header("location", "/other"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/other"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"models": []})))
+        .expect(0)
+        .mount(&server)
+        .await;
+    assert!(backend(&server, false).list_models().await.is_err());
+}
+
 // ---------- prueba real opcional ----------
 
 #[tokio::test]

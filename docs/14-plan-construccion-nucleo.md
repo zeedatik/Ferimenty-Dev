@@ -72,7 +72,7 @@ ferimenty/
 |---|---|---|---|---|
 | `ferimenty-domain` | Dominio | Tipos (`Project`, `Beat`, `SceneSpec`...), `PipelineState` y transiciones, hashes de entrada/obsolescencia, catálogos de tonos/restricciones, limpieza de texto de LLM (`llm_text`), errores, eventos, `Clock`/`IdGen` como traits, `CancelToken` | ninguna | `serde`, `serde_json`, `thiserror`, `chrono`, `sha2`, `hex`, `regex`, `unicode-normalization` (NFC en `logic::input`, ENT-1) |
 | `ferimenty-ports` | Puertos | Traits salientes y entrantes (sección 3.4-3.5) | `domain` | `async-trait`, `chrono`, `serde`, `serde_json`, `futures-core` |
-| `ferimenty-playbook` | Contenido | Archivos embebidos (`include_dir`): `scene.schema.json`, plantillas HTML, `styles/*.json`, símbolos SVG, prompts, ejemplos; API de lectura tipada | `domain` | `include_dir`, `quick-xml`, `serde`, `serde_json` |
+| `ferimenty-playbook` | Contenido | Archivos embebidos (`include_dir`): `scene.schema.json`, plantillas HTML, `styles/*.json`, símbolos SVG, prompts, ejemplos; API de lectura tipada | `domain` | `include_dir`, `quick-xml`, `serde`, `serde_json`, `regex` |
 | `ferimenty-scene` | Lógica pura | `validate_spec`, `sanitize_svg`, `autofix`, `compile_to_html`, límites, métricas de contraste calculadas a partir de tokens, plantilla de respaldo | `domain`, `playbook` | `jsonschema`, `quick-xml`, `minijinja`, `regex`, `sha2`, `serde_json` |
 | `ferimenty-render-plan` | Lógica pura | Resolución de tiempos por beat, agrupación de palabras, generador `.ass`, planificador de comandos ffmpeg (argv), partes de video, presets y runtime del motor animado (`motion`, contrato v11) | `domain` | `serde_json` |
 | `ferimenty-app` | Aplicación | Implementa los traits entrantes; roles LLM (`ScriptWriterRole`, `CriticRole`, `SegmenterRole`, `SceneAuthorRole`); ejecutor de etapas; bus de eventos en memoria; `SemaphoreGate`; bucle de autocorrección | `domain`, `ports`, `playbook`, `scene`, `render-plan` | `tokio`, `tokio-util`, `async-trait`, `tracing`, `futures`, `serde_json` |
@@ -89,13 +89,14 @@ ferimenty/
 | `ferimenty-adapter-align-proportional` | Salida | `SubtitleAligner` por reparto proporcional a caracteres | `domain`, `ports` | `async-trait` |
 | `ferimenty-adapter-http` | Entrada | API REST, SSE, `/media`, servir `front/` | `domain`, `ports` | `axum`, `tower-http`, `tokio`, `tokio-stream`, `serde`, `serde_json` |
 | `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `axum`, `tokio`, `serde`, `serde_json`, `jsonschema`, `image`, `base64`, `getrandom`, `hex`, `subtle`, `tempfile` |
-| `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTP/MCP, CLI | todos los de núcleo local (incl. `testkit` como dependencia normal, para el perfil `fake`); ninguno de Cloud | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
+| `ferimenty-transport-tls` | Transporte | Listener TLS de Axum común a macOS y Cloud | — | `axum`, `tokio`, `tokio-rustls` |
+| `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTPS/HTTP y MCP, CLI | todos los de núcleo local (incl. `transport-tls` y `testkit` como dependencia normal, para el perfil `fake`); ninguno de Cloud | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
 | `ferimenty-cloud-core` | Cloud, dominio | Casos de uso y puertos de Cloud: cuentas, sesiones, lista de espera W0, tickets, suscripciones y `billing` | `licensing` | `serde`, `serde_json`, `thiserror`, `async-trait`, `sha2`, `hex`, `base64`, `ed25519-dalek`, `hmac`, `argon2`, `subtle`, `tokio`, `tracing` |
 | `ferimenty-cloud-testkit` | Cloud, soporte | Almacén en memoria, reloj, correo y CAPTCHA de prueba; suites de conformidad | `cloud-core`, `licensing` | `async-trait`, `serde_json`, `tokio`, `ed25519-dalek`, `sha2`, `hex` |
 | `ferimenty-cloud-adapter-http` | Cloud, entrada | Router Axum de Cloud | `cloud-core`, `cloud-testkit`, `licensing` | `axum`, `serde`, `serde_json`, `tokio`, `ed25519-dalek`, `sha2` |
 | `ferimenty-cloud-adapter-stripe` | Cloud, salida | Pagos con Stripe en modo test (REST con `reqwest`, sin SDK) | `cloud-core`, `cloud-testkit` | `reqwest`, `serde`, `serde_json`, `async-trait`, `tokio`, `thiserror` |
 | `ferimenty-cloud-adapter-mongo` | Cloud, salida | `DocStore` sobre MongoDB con transacciones | `cloud-core`, `cloud-testkit` | `mongodb`, `serde_json`, `async-trait`, `futures`, `tokio` |
-| `ferimenty-cloud` (bin) | Cloud, composición | Servidor de Cloud, solo de desarrollo (`FERIMENTY_CLOUD_DEV=1`, loopback) | `cloud-core`, `cloud-adapter-http`, `cloud-adapter-mongo`, `cloud-adapter-stripe`, `licensing` | `axum`, `tokio`, `tracing`, `tracing-subscriber`, `ed25519-dalek`, `hex`, `getrandom`, `async-trait`, `serde_json` |
+| `ferimenty-cloud` (bin) | Cloud, composición | Servidor de Cloud, solo de desarrollo (`FERIMENTY_CLOUD_DEV=1`, loopback) | `cloud-core`, `cloud-adapter-http`, `cloud-adapter-mongo`, `cloud-adapter-stripe`, `licensing`, `transport-tls` | `axum`, `tokio`, `tracing`, `tracing-subscriber`, `ed25519-dalek`, `hex`, `getrandom`, `async-trait`, `serde_json`, `url` |
 
 ### 1.2 Reglas de dependencia (comprobables)
 
@@ -499,7 +500,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 
 | Método y ruta | Cuerpo -> respuesta | Notas |
 |---|---|---|
-| `GET /api/salud`, `GET /api/sistema` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:true}}` | `tools` indica qué herramientas usa el perfil activo. La respuesta indica que el servidor está disponible. |
+| `GET /api/salud` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:true}}` | `tools` indica qué herramientas usa el perfil activo. La respuesta indica que el servidor está disponible. |
+| `GET /api/sistema` | Campos de `/api/salud`, con `llm` opcional | Ollama añade `endpoint`, `connected`, `models` por función y `error`. El sondeo consulta el catálogo instalado sin cargar los modelos. |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"\|"sample",calidad?,genero?,requiere_modelo?}], clonacion:{disponible,estado}, motor:{estado,...}}` | v14: `clonacion.estado` es `disponible`, `modelo_no_descargado` (hay motor, faltan los pesos) o `proximamente` (sin motor). `calidad`: `alta` (Qwen3-TTS) o `baja` (respaldo `say`/eSpeak) |
@@ -806,7 +808,7 @@ Binario: orden de búsqueda `tools/browsers/chrome-headless-shell/**` (fijado, *
 
 ### 6.3 ffmpeg por CLI con libass
 
-`tokio::process::Command` con **argv explícito** (nunca por shell). `render-plan` genera el plan: (1) por beat, clip de imagen fija + audio: `-loop 1 -framerate 30 -t D -i sNN.png -i bNN.wav`, `scale+pad` al lienzo, movimiento `zoompan` solo si `camera.move != none` (sobre el PNG a escala 2 cuando se capture así), `-c:v libx264 -tune stillimage -pix_fmt yuv420p -c:a aac`; clip cacheado por `H(png.sha256, wav.sha256, camera)`; (2) `concat` con `-c copy`; (3) subtítulos `.ass` por grupos de 2-4 palabras con `subtitles=captions.ass:fontsdir=…` en **una sola pasada final** (`-crf 18`, `+faststart`) — para evitar recodificar dos veces, el `.ass` se quema al unir cuando `incluir_subtitulos`. `D = round(dur*30)/30` (frames enteros). Instalación: `brew install ffmpeg` **[VERIFICAR]** `ffmpeg -hide_banner -filters | grep -E "subtitles|zoompan|loudnorm"` y `ffmpeg -version | grep libass`. Si faltara libass: `brew install ffmpeg` desde el tap `homebrew-ffmpeg/ffmpeg` con `--with-libass`.
+El adaptador ejecuta FFmpeg mediante `tokio::process::Command` con argumentos explícitos. Cada clip intermedio MOV guarda imagen H.264 y audio PCM a 48 kHz. El audio se ajusta al número de fotogramas del clip. Al unir la parte final, `asetpts=N/SR/TB` da a la pista PCM un reloj continuo y AAC se codifica una sola vez. El video se copia si sale sin subtítulos. Con subtítulos se quema el `.ass` al unir en una pasada H.264. Los MOV usan su propia extensión en la caché para distinguirlos de los antiguos intermedios MP4 con AAC. [Comandos de FFmpeg](../crates/ferimenty-render-plan/src/argv.rs).
 
 ### 6.4 TTS (investigación breve, 2026-11-17)
 
@@ -852,6 +854,8 @@ front/
 Reglas de 07 §3 (se respetan tal cual): marfil `--color-ground`, texto `--color-ink`, **sin acento, sin degradados, sin sombras, sin divisores**; jerarquía por espacio y peso; texto >= `--text-small` (15 px); esquinas rectas (`--radius-control: 0`), `--radius-device` solo en el marco del visor; **un solo campo oscuro por página** (`--color-field`): el visor del video/escena o el panel de progreso, nunca ambos; movimiento mínimo y `prefers-reduced-motion`. `app.css` define solo alias (`--fer-surface: var(--color-ground-raised)`...) y componentes; **no define colores nuevos**. Estado del pipeline = texto + glifo SVG + peso/borde (07 §3.3), nunca solo color. Marca: nombre "Ferimenty" en el encabezado con el logo Zeedatik provisional (README: el logo de Ferimenty no existe).
 
 ### 7.3 Pantallas conservadas del StoryForge original (01 §4)
+
+En el detalle del proyecto, «Ajustes del proyecto» muestra las decisiones de creación. «Editar detalles» permite cambiar la idea, duración, formato, densidad, profundidad, esfuerzo, motor, autoría, reglas, revisión, subtítulos y partes. El estilo y su acento, la voz base y los tonos del guion quedan fijos al crear el proyecto. El servicio de proyectos rechaza cambios a esos campos con `project_setting_locked`. Los turnos de diálogo tienen sus propias voces por escena. [Voces y turnos](contratos/VOZ-QWEN-TTS.md#voces-y-turnos-de-diálogo).
 
 | Pantalla | Contenido | Endpoints |
 |---|---|---|

@@ -86,6 +86,17 @@ fn look(label: &str, traits: &str, project: &str) -> CharacterLook {
         });
     let appearance = fold(&traits.to_lowercase());
     let presentation = presentation(label, traits);
+    let length_described = |length: &[&str]| {
+        traits.split([',', '.', ';']).any(|clause| {
+            let description = words(clause);
+            description
+                .iter()
+                .any(|term| matches!(term.as_str(), "pelo" | "cabello" | "melena"))
+                && description
+                    .iter()
+                    .any(|term| length.contains(&term.as_str()))
+        })
+    };
     let hair = if ["calvo", "calva", "rapado", "rapada", "sin pelo"]
         .iter()
         .any(|x| appearance.contains(x))
@@ -101,9 +112,9 @@ fn look(label: &str, traits: &str, project: &str) -> CharacterLook {
         .any(|x| appearance.contains(x))
     {
         Curly
-    } else if appearance.contains("pelo largo") || appearance.contains("cabello largo") {
+    } else if length_described(&["largo", "larga"]) {
         Long
-    } else if appearance.contains("pelo corto") || appearance.contains("cabello corto") {
+    } else if length_described(&["corto", "corta"]) {
         Short
     } else {
         let options = match presentation {
@@ -162,6 +173,14 @@ pub(super) fn apply(
     brief: &SceneBrief,
     direction: Option<&SceneDirection>,
 ) {
+    let automatic = direction.is_none_or(|d| {
+        d.user_note.is_none()
+            && d.visual_action
+                .as_ref()
+                .is_none_or(|a| a.source == ferimenty_domain::ActionSource::Model)
+    });
+    let catalog = ferimenty_playbook::AssetCatalog::embedded();
+    let voice = words(&brief.beat.narration);
     let continuity = p
         .guion
         .approved_version()
@@ -191,6 +210,25 @@ pub(super) fn apply(
     };
     for member in &mut spec.cast {
         let anchor = brief.cast.iter().find(|a| a.symbol_id == member.id);
+        if automatic
+            && let Some(outfit) = member
+                .outfit
+                .as_ref()
+                .and_then(|id| catalog.outfits.get(id))
+        {
+            let refers_to = |voice: &[String]| {
+                std::iter::once(outfit.label.as_str())
+                    .chain(outfit.aliases.iter().map(String::as_str))
+                    .map(words)
+                    .any(|term| !term.is_empty() && voice.windows(term.len()).any(|w| w == term))
+            };
+            if !refers_to(&voice)
+                && !anchor.is_some_and(|a| refers_to(&words(&a.anchor)))
+                && brief.cast.iter().any(|a| refers_to(&words(&a.anchor)))
+            {
+                member.outfit = None;
+            }
+        }
         let role = direction
             .and_then(|d| {
                 d.cast
@@ -216,6 +254,40 @@ pub(super) fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_accessory_stays_with_its_named_owner() {
+        let mut project = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Llegada",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        project.beats =
+            crate::segmenter::RuleSegmenter::segment("Ada y Bruno se saludaron.", 1).beats;
+        project.personajes = serde_json::from_value(serde_json::json!([
+            {"nombre":"Ada", "symbol_id":"cuerpo", "descripcion":"mujer con anteojos"},
+            {"nombre":"Bruno", "symbol_id":"sabio", "descripcion":"hombre con chaleco"}
+        ]))
+        .unwrap();
+        project.beats[0].personajes_presentes = vec!["Ada".into(), "Bruno".into()];
+        let beat = &project.beats[0];
+        let tokens = ferimenty_playbook::StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = ferimenty_playbook::brief::compose(&ferimenty_playbook::brief::BriefInput {
+            project: &project,
+            beat,
+            shot: ferimenty_domain::ShotKind::Single,
+            tokens: &tokens,
+            findings: &[],
+        });
+        let mut spec = ferimenty_scene::fallback_spec(beat, &project.ajustes.estilo);
+        spec.cast = serde_json::from_value(serde_json::json!([
+            {"id":"cuerpo","slot":"left","pose":"front","expression":"neutral","scale":1.0,"outfit":"gafas"},
+            {"id":"sabio","slot":"right","pose":"front","expression":"neutral","scale":1.0,"outfit":"gafas"}
+        ])).unwrap();
+        apply(&mut spec, &project, &brief, None);
+        assert_eq!(spec.cast[0].outfit.as_deref(), Some("gafas"));
+        assert!(spec.cast[1].outfit.is_none());
+    }
 
     #[test]
     fn appearance_uses_identity_and_respects_explicit_hair() {

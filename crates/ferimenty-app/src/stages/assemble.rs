@@ -2,17 +2,19 @@
 //! `video_vN.mp4` autoincremental; una sola pasada final. No toma puerta de recurso pesado (CPU).
 
 use crate::core::{Ctx, Outcome};
-use crate::stages::scenes::tokens_for;
+use crate::stages::scenes::{editorial_title, tokens_for};
 use crate::stages::{issue, validation};
 use crate::tags;
 use ferimenty_domain::logic::hash::{audio_is_stale, png_is_stale};
 use ferimenty_domain::logic::state;
-use ferimenty_domain::{CameraMove, FerimentyError, PipelineState, Project, RenderEngine, Stage};
+use ferimenty_domain::{
+    CameraMove, FerimentyError, PipelineState, Project, RenderEngine, SceneOrigin, Stage,
+};
 use ferimenty_ports::{
     AssembleRequest, AssembleResult, ExportFormat, ExportVideos, MotionRequest, ProgressSink,
 };
 use ferimenty_render_plan as rp;
-use ferimenty_scene::{AssetCatalog, COMPILER_VERSION, compile_to_html_at};
+use ferimenty_scene::{AssetCatalog, COMPILER_VERSION, compile_to_html_with_title};
 use serde_json::json;
 use std::path::PathBuf;
 use tokio::sync::mpsc;
@@ -199,7 +201,14 @@ async fn prepare_motion(
             .await;
             continue;
         }
-        let compiled = compile_to_html_at(&scene.spec, &tokens, catalog, size);
+        let show_title = editorial_title(
+            i == 0,
+            beat,
+            &scene.spec,
+            scene.direction.as_ref(),
+            scene.origen == SceneOrigin::Manual,
+        );
+        let compiled = compile_to_html_with_title(&scene.spec, &tokens, catalog, size, show_title);
         let plan = rp::motion_for_spec(
             &scene.spec,
             frames[i] as f32 / fps as f32,

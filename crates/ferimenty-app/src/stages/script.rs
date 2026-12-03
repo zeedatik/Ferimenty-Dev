@@ -7,14 +7,12 @@
 use crate::core::{Ctx, Outcome};
 use crate::llm::{Generation, parse_script};
 use crate::script_prompts::{
-    critic_system, critic_user, parse_critic, rewrite_user, suggested_protagonist, writer_system,
-    writer_user,
+    Editorial, critic_system, critic_user, editorial, parse_critic, rewrite_user,
+    suggested_protagonist, unprovided_documentary_numbers, writer_system, writer_user,
 };
 use ferimenty_domain::logic::effort::{EffortPolicy, ThinkingPlan};
 use ferimenty_domain::logic::rubric::script_approved_strict;
-use ferimenty_domain::logic::script_checks::{
-    ScriptFindings, check_script_with_band, story_words_band,
-};
+use ferimenty_domain::logic::script_checks::{ScriptFindings, story_words_band};
 use ferimenty_domain::{
     CancelToken, CriticFeedback, EventKind, FerimentyError, PipelineState, Project, ScriptVersion,
     Stage,
@@ -183,7 +181,8 @@ async fn iterate(
     };
     let max_iter = p.ajustes.max_iteraciones_guion.max(1);
     let umbral = p.ajustes.umbral_aprobacion_guion;
-    let (sys_w, sys_c) = (writer_system(policy, p), critic_system(policy));
+    let purpose = editorial(&p.prompt_inicial);
+    let (sys_w, sys_c) = (writer_system(policy, p), critic_system(policy, purpose));
     let suggested = suggested_protagonist(&p.prompt_inicial);
     let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let budget = ctx
@@ -238,7 +237,21 @@ async fn iterate(
         }
         texto = next;
         push_version(p, ctx, version, texto.clone());
-        findings = check_script_with_band(&texto, band, suggested.as_deref());
+        findings = crate::dialogue::check_script(&texto, band, suggested.as_deref());
+        if purpose != Editorial::Story {
+            findings
+                .errors
+                .retain(|f| f.code != "sin_protagonista_nombrado");
+        }
+        if purpose == Editorial::Documentary {
+            let numbers = unprovided_documentary_numbers(&p.prompt_inicial, &texto);
+            if !numbers.is_empty() {
+                findings.errors.push(ferimenty_domain::logic::script_checks::Finding {
+                    code: "documentary_numbers_without_source".into(),
+                    message: format!("Quita estas cifras o fechas ausentes de la idea original: {}. Explica los hechos con contexto cualitativo y conserva solo los datos aportados.", numbers.join(", ")),
+                });
+            }
+        }
         emit_findings(ctx, &findings).await;
         let over_budget = started.elapsed() >= budget;
         let can_rewrite = round < max_iter && !over_budget && !ctx.cancelled();

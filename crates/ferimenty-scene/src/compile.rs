@@ -157,6 +157,43 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     out.push_str("</g>\n");
 }
 
+fn cast_from_behind(spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut String) {
+    let look = spec.cast[it.idx].look.as_ref();
+    let (skin, coat) = look.map_or(("#b67a5c", "#3d628b"), crate::cast_art::rider_colors);
+    let hair = look.map_or(
+        "M-18 5Q-21-26 1-29Q23-27 20 6Z",
+        crate::cast_art::hair_shape,
+    );
+    let _ = write!(
+        out,
+        r#"<g transform="translate({} {}) scale({})">"#,
+        n(it.cx),
+        n(it.cy),
+        n(it.size / 100.0)
+    );
+    match style {
+        CharacterArt::Stickman => {
+            let _ = write!(
+                out,
+                r#"<circle cy="-9" r="19" fill="var(--tok-beige)" stroke="var(--ink)" stroke-width="5"/><path d="{hair}" fill="var(--ink)"/><path d="M0 12V67M-28 52L0 31L28 52M-19 115L0 67L19 115" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"/><path d="M-16 35Q0 25 16 35" stroke="{coat}" stroke-width="9" stroke-linecap="round"/>"#
+            );
+        }
+        CharacterArt::Pixel => {
+            let _ = write!(
+                out,
+                r#"<path d="M-12-28H12V-22H20V5H-20V-22H-12ZM-16 56H18V115H5V79H-3V115H-16Z" fill="var(--ink)"/><path d="M-7 5H8V20H-7Z" fill="{skin}"/><path d="M-18 18H19V25H28V62H-27V25H-18Z" fill="{coat}"/><path d="M-16 28H17V34H-16Z" fill="var(--fg)" opacity=".3"/>"#
+            );
+        }
+        _ => {
+            let _ = write!(
+                out,
+                r#"<path d="M-13 55L-16 112H-3L3 73L8 112H22L15 53Z" fill="var(--ink)"/><path d="M-23 29Q-17 14 0 14Q17 14 23 29L19 61H-17Z" fill="{coat}" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M-6 0H8V20H-6Z" fill="{skin}"/><ellipse cy="-8" rx="19" ry="21" fill="{skin}"/><path d="M-15 0Q-24-21-11-27Q8-34 18-17Q24-5 14 6Q3 14-10 7Z" fill="var(--ink)"/><path d="{hair}" fill="var(--ink)"/><path d="M-21 31L-30 56M22 31L29 53" stroke="{coat}" stroke-width="9" stroke-linecap="round"/><path d="M-4 29L-1 51" stroke="var(--fg)" opacity=".32" stroke-width="2"/>"#
+            );
+        }
+    }
+    out.push_str("</g>\n");
+}
+
 fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut String) {
     if style == CharacterArt::Stickman {
         stick_figure(cx, spec, it, out);
@@ -609,7 +646,18 @@ pub fn compile_to_html_at(
     spec: &SceneSpec,
     style: &StyleTokens,
     assets: &AssetCatalog,
+    size: (u32, u32),
+) -> CompiledScene {
+    compile_to_html_with_title(spec, style, assets, size, true)
+}
+
+/// Permite usar la composición visual sin imprimir su rótulo editorial.
+pub fn compile_to_html_with_title(
+    spec: &SceneSpec,
+    style: &StyleTokens,
+    assets: &AssetCatalog,
     (wu, hu): (u32, u32),
+    show_title: bool,
 ) -> CompiledScene {
     let (w, h) = (wu as f32, hu as f32);
     let vert = layout::is_vertical(spec.aspect);
@@ -676,24 +724,33 @@ pub fn compile_to_html_at(
     let mut labels = String::new();
     let is_info = composition::is_info(spec.template);
     // Fondo ambiental (contrato v10): ocupa todo el lienzo, por debajo de todo lo demás.
-    let backdrop = if style.character_art == CharacterArt::Pixel {
+    let staging = spec.composition.as_ref().and_then(|c| c.staging);
+    let backdrop = if staging == Some(Staging::StepsIntoDepth) {
+        None
+    } else if style.character_art == CharacterArt::Pixel {
         Some(
             match spec.bg.scene.as_deref() {
                 Some("calle" | "ciudad") => "bg-pixel-pueblo",
                 Some("montana") => "bg-pixel-campo",
                 Some("espacio") => "bg-pixel-espacio",
+                Some("vagon") => "bg-vagon",
                 Some(_) => "bg-pixel-interior",
                 None => "bg-pixel-neutro",
             }
             .to_string(),
         )
     } else {
-        spec.bg.scene.as_ref().map(|scene| format!("bg-{scene}"))
+        spec.bg.scene.as_ref().map(|scene| {
+            if scene == "parque" && staging == Some(Staging::Riding) {
+                "bg-parque-lateral".to_string()
+            } else {
+                format!("bg-{scene}")
+            }
+        })
     };
     if let Some(backdrop) = backdrop.filter(|id| assets.symbol(id).is_some()) {
         let _ = writeln!(art, "{}", cx.use_(&backdrop, 0.0, 0.0, w, h));
     }
-    let staging = spec.composition.as_ref().and_then(|c| c.staging);
     if staging == Some(Staging::Riding)
         && let Some(bike) = placed
             .iter()
@@ -723,13 +780,15 @@ pub fn compile_to_html_at(
         if spec.bg.scene.as_deref() == Some("parque") {
             let _ = writeln!(
                 art,
-                r#"<path d="M{} {}H{}L{} {}H{}Z" fill="var(--tok-beige)" opacity=".86"/>"#,
-                n(w * 0.20),
+                r#"<path d="M0 {}H{}V{}H0Z" fill="var(--tok-beige)" opacity=".86"/><path d="M0 {}H{}M0 {}H{}" stroke="var(--tok-beige-d)" stroke-width="{}" opacity=".55"/>"#,
                 n(edge),
-                n(w * 0.78),
-                n(w * 0.96),
-                n(h),
-                n(w * 0.04)
+                n(w),
+                n((near + 0.045 * h).min(h)),
+                n(edge),
+                n(w),
+                n((near + 0.045 * h).min(h)),
+                n(w),
+                n(0.004 * h)
             );
         } else {
             let _ = writeln!(
@@ -749,6 +808,73 @@ pub fn compile_to_html_at(
                 n(edge),
                 n(w),
                 n(0.005 * h)
+            );
+        }
+    }
+    if staging == Some(Staging::StepsIntoDepth)
+        && let Some(actor) = placed.iter().find(|item| item.is_cast)
+    {
+        let foot = actor.cy + actor.feet;
+        let rise = (0.23 * h).min(foot - 0.22 * h).max(0.08 * h);
+        let left = (actor.cx + actor.size * 0.22).max(0.30 * w);
+        let right = 0.93 * w;
+        let center = (left + right) * 0.5;
+        let width = right - left;
+        let landing = foot - rise;
+        let _ = writeln!(
+            art,
+            r#"<path d="M0 {}L{} {}H{}L{} {}V{}H0Z" fill="var(--tok-beige-d)" opacity=".27"/><path d="M0 {}L{} {}H{}L{} {}" fill="none" stroke="var(--fg)" stroke-width="{}" opacity=".29"/><path d="M0 {}L{} {}H{}L{} {}" fill="none" stroke="var(--fg)" stroke-width="{}" opacity=".18"/>"#,
+            n(foot),
+            n(center - width * 0.2),
+            n(landing),
+            n(center + width * 0.2),
+            n(w),
+            n(foot),
+            n(h),
+            n(foot),
+            n(center - width * 0.2),
+            n(landing),
+            n(center + width * 0.2),
+            n(w),
+            n(foot),
+            n(0.004 * h),
+            n(foot - 0.15 * h),
+            n(center - width * 0.2),
+            n(landing - 0.09 * h),
+            n(center + width * 0.2),
+            n(w),
+            n(foot - 0.15 * h),
+            n(0.003 * h)
+        );
+        // Dibujar del peldaño lejano al cercano evita que las contrahuellas se tapen.
+        for step in (0..7).rev() {
+            let t = step as f32 / 7.0;
+            let next = (step + 1) as f32 / 7.0;
+            let depth = |t: f32| t * (1.6 - 0.6 * t);
+            let y = foot - rise * depth(t);
+            let y2 = foot - rise * depth(next);
+            let a = width * (1.0 - t * 0.63) * 0.5;
+            let b = width * (1.0 - next * 0.63) * 0.5;
+            let top = y - (y - y2) * 0.49;
+            let _ = writeln!(
+                art,
+                r#"<path d="M{} {}H{}L{} {}H{}Z" fill="var(--tok-beige)"/><path d="M{} {}H{}L{} {}H{}Z" fill="var(--tok-beige-d)"/><path d="M{} {}H{}" stroke="var(--ink)" stroke-width="{}" opacity=".42"/>"#,
+                n(center - a),
+                n(top),
+                n(center + a),
+                n(center + b),
+                n(y2),
+                n(center - b),
+                n(center - a),
+                n(y),
+                n(center + a),
+                n(center + a),
+                n(top),
+                n(center - a),
+                n(center - a),
+                n(top),
+                n(center + a),
+                n(0.0025 * h)
             );
         }
     }
@@ -823,7 +949,11 @@ pub fn compile_to_html_at(
     }
     for it in &items {
         if it.is_cast {
-            cast_svg(&mut cx, spec, it, style.character_art, &mut art);
+            if matches!(staging, Some(Staging::StepsIntoDepth | Staging::LookingOut)) {
+                cast_from_behind(spec, it, style.character_art, &mut art);
+            } else {
+                cast_svg(&mut cx, spec, it, style.character_art, &mut art);
+            }
         } else if let Some(p) = spec.props.get(it.idx) {
             let custom = format!("draw-{}", p.id);
             let symbol = if assets.symbol(&custom).is_some() {
@@ -1120,13 +1250,15 @@ pub fn compile_to_html_at(
     if !labels.is_empty() {
         html.push_str(&labels);
     }
-    let _ = writeln!(
-        html,
-        "<div class=\"t\" id=\"{sid}-title\" data-m=\"title\" style=\"top:{}px;font-size:{}px;line-height:{:.2}\">{lines}</div>",
-        n(lay.title.y * h),
-        n(tl.size_px),
-        style.title.line_h
-    );
+    if show_title {
+        let _ = writeln!(
+            html,
+            "<div class=\"t\" id=\"{sid}-title\" data-m=\"title\" style=\"top:{}px;font-size:{}px;line-height:{:.2}\">{lines}</div>",
+            n(lay.title.y * h),
+            n(tl.size_px),
+            style.title.line_h
+        );
+    }
     if let Some(c) = chip {
         let _ = writeln!(
             html,

@@ -308,7 +308,6 @@ fn pick_element(brief: &SceneBrief, any: &[String]) -> Option<String> {
                 .is_some_and(|id| brief.cast.iter().any(|c| c.symbol_id == id))
         })
         .or_else(|| any.iter().find(|a| !a.starts_with("cast:")))
-        .or_else(|| any.first())
         .cloned()
 }
 
@@ -413,7 +412,40 @@ pub fn resolve_element_with(
             .map(|h| h.id.clone())
             .collect()
     };
-    if let Some(best) = lib.resolve(label, qvec) {
+    let subject_word = |text: &str| {
+        tokens(text).into_iter().find(|word| {
+            !matches!(
+                word.as_str(),
+                "el" | "la"
+                    | "lo"
+                    | "un"
+                    | "una"
+                    | "de"
+                    | "del"
+                    | "con"
+                    | "su"
+                    | "tu"
+                    | "mi"
+                    | "est"
+                    | "ese"
+                    | "esa"
+            )
+        })
+    };
+    let literal_head = |hit: &crate::icons::Hit| {
+        hit.score == 1.0 || subject_word(label) == subject_word(&hit.matched)
+    };
+    let resolved = hits
+        .iter()
+        .find(|hit| {
+            hit.via == "lexico" && hit.score >= crate::icons::LEXICAL_MIN && literal_head(hit)
+        })
+        .cloned()
+        .or_else(|| {
+            lib.resolve(label, qvec)
+                .filter(|hit| hit.via == "embedding")
+        });
+    if let Some(best) = resolved {
         let variant = physical_state(label).and_then(|(_, states)| {
             states
                 .iter()
@@ -529,7 +561,7 @@ pub fn finish_action_with(va: &mut VisualAction, brief: &SceneBrief, vecs: &Quer
         .collect();
     if let Some(place) = va.place.as_deref() {
         let resolved = resolve_element_with(place, brief, vecs);
-        if va.form.as_deref() != Some("elipsis") || resolved.kind.as_deref() == Some("bg") {
+        if resolved.kind.as_deref() == Some("bg") {
             va.resolved.push(resolved);
         }
     }
@@ -981,6 +1013,21 @@ pub struct MissingDrawable {
 pub const MAX_NOUN_EXPECTATIONS: usize = 3;
 const MIN_NOUN_LEN: usize = 4;
 
+fn explicitly_absent(words: &[String], index: usize) -> bool {
+    let mut preceding = words[..index].iter().rev().map(String::as_str);
+    let before = preceding.next();
+    let cue = match before {
+        Some("el" | "la" | "los" | "las" | "un" | "una" | "unos" | "unas") => preceding.next(),
+        other => other,
+    };
+    match cue {
+        Some("sin" | "ningún" | "ningun" | "ninguno" | "ninguna") => true,
+        Some("hay" | "tiene" | "llevaba") => preceding.next() == Some("no"),
+        Some("usar" | "necesitar") => preceding.next() == Some("sin"),
+        _ => false,
+    }
+}
+
 /// Sustantivos de la narración que el programa sabe dibujar como prop (catálogo propio o biblioteca),
 /// en orden de aparición y sin repetir símbolo. Solo coincidencias léxicas de una palabra: no se usa
 /// el embedding para decidir qué exige la narración.
@@ -988,16 +1035,20 @@ pub fn narration_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
     use crate::icons::Library;
     let lib = Library::embedded();
     let mut out: Vec<(String, String)> = Vec::new();
-    for word in words_of(&brief.beat.narration) {
-        if word.chars().count() < MIN_NOUN_LEN || out.len() >= MAX_NOUN_EXPECTATIONS {
+    let words = words_of(&brief.beat.narration.to_lowercase().replace("wi-fi", "wifi"));
+    for (index, word) in words.iter().enumerate() {
+        if word.chars().count() < MIN_NOUN_LEN
+            || out.len() >= MAX_NOUN_EXPECTATIONS
+            || explicitly_absent(&words, index)
+        {
             continue;
         }
-        let r = resolve_in_catalog(&word, &word, brief);
+        let r = resolve_in_catalog(word, word, brief);
         let element = match (r.kind.as_deref(), r.id.as_deref()) {
             (Some("prop"), Some(id)) => Some(format!("prop:{id}")),
             (Some(_), _) => None,
             _ => lib
-                .search(&word, 1, None)
+                .search(word, 1, None)
                 .into_iter()
                 .next()
                 .filter(|h| h.score >= crate::icons::LEXICAL_MIN)
@@ -1006,10 +1057,53 @@ pub fn narration_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
         if let Some(e) = element
             && !out.iter().any(|(_, o)| *o == e)
         {
-            out.push((word, e));
+            out.push((word.clone(), e));
         }
     }
     out
+}
+
+/// Recupera entidades por nombre literal para un plano informativo. Las palabras de apoyo y
+/// los alias amplios de búsqueda carecen de peso para decidir los objetos que van a dibujarse.
+pub fn informative_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
+    let lib = crate::icons::Library::embedded();
+    let words = words_of(&brief.beat.narration.to_lowercase().replace("wi-fi", "wifi"));
+    let mut counts: Vec<(String, String, usize)> = Vec::new();
+    let mut index = 0;
+    while index < words.len() {
+        let found = (1..=(words.len() - index).min(3)).rev().find_map(|width| {
+            let label = words[index..index + width].join(" ");
+            if label.chars().count() < MIN_NOUN_LEN {
+                return None;
+            }
+            let id = (width == 1)
+                .then(|| resolve_in_catalog(&label, &label, brief))
+                .and_then(|resolved| {
+                    (resolved.kind.as_deref() == Some("prop"))
+                        .then_some(resolved.id)
+                        .flatten()
+                })
+                .or_else(|| lib.literal_id(&label))?;
+            Some((width, label, id))
+        });
+        if let Some((width, label, id)) = found {
+            if !explicitly_absent(&words, index) {
+                if let Some((_, _, count)) = counts.iter_mut().find(|(_, prop, _)| *prop == id) {
+                    *count += 1;
+                } else {
+                    counts.push((label, id, 1));
+                }
+            }
+            index += width;
+        } else {
+            index += 1;
+        }
+    }
+    counts.sort_by_key(|(_, _, count)| std::cmp::Reverse(*count));
+    counts
+        .into_iter()
+        .map(|(label, id, _)| (label, id))
+        .collect()
 }
 
 /// Lo dibujable que falta en la spec: los props que pidió la acción visual (ya resueltos) y los

@@ -1,0 +1,18 @@
+{
+  "memoria": {
+    "setting": {"place": "", "era": "Actual", "backdrop": ""},
+    "cast": [
+      {"name":"Marta","symbol_id":"cuerpo","anchor":"Mujer de pelo negro con chaqueta verde y coleta","accessories":[]},
+      {"name":"Darío","symbol_id":"sabio","anchor":"Hombre joven con el pelo recogido y chaqueta azul","accessories":[]}
+    ]
+  },
+  "narraciones": [
+    {"id":"F11","tipo":"solo","fase":"ejemplo","emocion":"tension","reparto":["Marta"],"concepto":"Marta mira la escalera que tiene enfrente","texto":"Marta llegó al pie de una escalera de piedra. Antes de subir miró los peldaños que se perdían hacia la planta alta."},
+    {"id":"F12","tipo":"prop","fase":"ejemplo","emocion":"revelation","reparto":[],"concepto":"El fantasma atraviesa una pared","texto":"En la biblioteca, un fantasma blanco con silueta ondulada atravesó la pared. Su contorno se desvanecía desde la cintura."},
+    {"id":"F13","tipo":"prop","fase":"ejemplo","emocion":"revelation","reparto":[],"concepto":"El platillo flota sobre el granero","texto":"En la montaña, un ovni ovalado con una cúpula naranja quedó suspendido sobre el granero al anochecer."},
+    {"id":"F14","tipo":"prop","fase":"peligro","emocion":"tension","reparto":[],"concepto":"Una criatura emerge detrás de las rocas","texto":"La niebla de la montaña se abrió. Un monstruo ancho con tres ojos y dos grandes cuernos salió detrás de las rocas."},
+    {"id":"F15","tipo":"solo","fase":"ejemplo","emocion":"tension","reparto":["Darío"],"concepto":"Darío avisa con la mano en el andén","texto":"Darío levantó el brazo para llamar desde el andén de la estación cuando ya cerraban las puertas del tren."},
+    {"id":"F16","tipo":"solo","fase":"ejemplo","emocion":"calm","reparto":["Marta"],"concepto":"Marta mira por la ventana desde dentro","texto":"Dentro del tren, Marta miró por la ventana al oír que alguien la llamaba en el andén."},
+    {"id":"F17","tipo":"prop","fase":"peligro","emocion":"revelation","reparto":[],"concepto":"Una criatura alienígena observa el antenario","texto":"En la estación, un alienígena de piel verde asomó detrás de la antena. Tenía un solo ojo grande y ninguna oreja."}
+  ]
+}

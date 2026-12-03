@@ -26,6 +26,99 @@ fn spec(v: &Value) -> SceneSpec {
 }
 
 #[test]
+fn a_barrier_is_ahead_of_a_right_facing_rider() {
+    let mut value = base();
+    value["cast"] = json!([]);
+    value["template"] = json!("prop-focus");
+    value["hero"] = json!("props.0");
+    value["props"] =
+        json!([{"id":"ic-bike","slot":"center"}, {"id":"ic-barrier-block","slot":"above-right"}]);
+    value["composition"] = json!({"shot":"general","anchor":"center","staging":{"kind":"riding"}});
+    let scene = spec(&value);
+    let catalog = AssetCatalog::embedded();
+    let items = composition::place_all(
+        &scene,
+        catalog.template(scene.template),
+        &st(),
+        catalog,
+        1080.0,
+        1920.0,
+        true,
+    );
+    let bike = items.iter().find(|i| i.idx == 0).unwrap();
+    let barrier = items.iter().find(|i| i.idx == 1).unwrap();
+    assert!(bike.cx < barrier.cx);
+}
+
+#[test]
+fn object_only_compositions_leave_room_for_every_part() {
+    let mut value = base();
+    value["cast"] = json!([]);
+    value["template"] = json!("prop-focus");
+    value["hero"] = json!("props.0");
+    value["props"] = json!([{"id":"ic-device-mobile","slot":"center"}, {"id":"ic-router","slot":"above-left"}, {"id":"ic-wifi","slot":"above-right"}]);
+    value["composition"] = json!({"shot":"medio","anchor":"third-left"});
+    let catalog = AssetCatalog::embedded();
+    for (aspect, width, height, vertical) in [
+        ("9:16", 1080., 1920., true),
+        ("16:9", 1920., 1080., false),
+        ("1:1", 1080., 1080., true),
+    ] {
+        value["aspect"] = json!(aspect);
+        let scene = spec(&value);
+        let items = composition::place_all(
+            &scene,
+            catalog.template(scene.template),
+            &st(),
+            catalog,
+            width,
+            height,
+            vertical,
+        );
+        assert_eq!(items.len(), 3);
+        for (i, a) in items.iter().enumerate() {
+            for b in &items[i + 1..] {
+                assert!(
+                    (a.cx - b.cx).abs() > a.hw + b.hw
+                        || (a.cy - b.cy).abs() > a.up.max(a.down) + b.up.max(b.down)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_person_looking_out_stays_inside_the_safe_area() {
+    for preset in ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS {
+        let mut value = base();
+        value["style_ref"] = json!(preset);
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        let bg = tokens.scene_bg["estacion"].clone();
+        value["bg"] = json!({"token":bg, "vignette":0, "scene":"vagon"});
+        value["composition"] =
+            json!({"shot":"general","anchor":"center","staging":{"kind":"looking-out"}});
+        let style = StyleConfig {
+            preset: (*preset).into(),
+            ..StyleConfig::default()
+        };
+        let report = validate_spec(&value, &style);
+        assert!(report.ok, "{preset}: {:?}", report.errors);
+    }
+}
+
+#[test]
+fn a_dimensional_route_validates_without_flat_stair_icons() {
+    let mut value = base();
+    value["composition"] =
+        json!({"shot":"general","anchor":"center","staging":{"kind":"steps-into-depth"}});
+    let report = validate_spec(&value, &StyleConfig::default());
+    assert!(report.ok, "{:?}", report.errors);
+    let html = compile_to_html(&spec(&value), &st(), AssetCatalog::embedded()).html;
+    assert!(html.matches(r#"fill="var(--tok-beige-d)""#).count() >= 7);
+    assert!(!html.contains("p-ic-stairs"));
+}
+
+#[test]
 fn a_portrait_focal_object_keeps_the_actor_and_support_visible() {
     let st = st();
     let cat = AssetCatalog::embedded();
@@ -335,4 +428,23 @@ fn the_sequence_checker_flags_repeated_shots_streaks_and_stuck_expressions() {
     assert!(ferimenty_scene::continuity::check_sequence(&[&a], &[]).is_empty());
     let unknown = ferimenty_scene::continuity::check_sequence(&[&a], &["cuerpo".into()]);
     assert_eq!(unknown[0].code, "character_unknown");
+}
+
+#[test]
+fn editorial_title_can_be_hidden_without_removing_the_drawing() {
+    let spec = spec(&base());
+    let styles = st();
+    let catalog = AssetCatalog::embedded();
+    let with_title = compile_to_html(&spec, &styles, catalog).html;
+    let without_title = ferimenty_scene::compile_to_html_with_title(
+        &spec,
+        &styles,
+        catalog,
+        spec.aspect.size(),
+        false,
+    )
+    .html;
+    assert!(with_title.contains(r#"data-m="title""#));
+    assert!(!without_title.contains(r#"data-m="title""#));
+    assert!(without_title.contains(r#"<svg class="art""#));
 }

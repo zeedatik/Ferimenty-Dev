@@ -116,3 +116,94 @@ impl OllamaConfig {
         )
     }
 }
+
+// En modo automático solo se usa un destino loopback. La URL explícita se conserva para
+// instalaciones administradas y perfiles históricos con servicios en una red Docker.
+pub(crate) fn resolve_base_url(
+    configured: &str,
+    ollama_host: impl FnOnce() -> Option<String>,
+) -> Result<String, ferimenty_domain::FerimentyError> {
+    let auto = configured == "auto";
+    let value = if auto {
+        ollama_host()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "127.0.0.1:11434".into())
+    } else {
+        configured.into()
+    };
+    let value = value.trim();
+    let url = if auto && !value.contains("://") {
+        format!("http://{value}")
+    } else {
+        value.to_owned()
+    };
+    let invalid = || {
+        ferimenty_domain::FerimentyError::Internal(
+            "URL de Ollama inválida. En modo auto OLLAMA_HOST debe indicar un puerto de localhost."
+                .into(),
+        )
+    };
+    let mut parsed = reqwest::Url::parse(&url).map_err(|_| invalid())?;
+    let host = parsed.host_str().ok_or_else(invalid)?;
+    let loopback = host == "localhost"
+        || host
+            .trim_matches(['[', ']'])
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback());
+    if !matches!(parsed.scheme(), "http" | "https")
+        || (auto && (!loopback || parsed.path() != "/"))
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(invalid());
+    }
+    // Las direcciones sin esquema usan el puerto de Ollama si el usuario lo omitió.
+    if auto && !value.contains("://") && parsed.port().is_none() {
+        let without_ipv6 = value
+            .strip_prefix('[')
+            .and_then(|rest| rest.split_once(']'))
+            .map_or(value, |(_, suffix)| suffix);
+        if !without_ipv6.contains(':') {
+            parsed.set_port(Some(11434)).map_err(|_| invalid())?;
+        }
+    }
+    Ok(parsed.as_str().trim_end_matches('/').to_owned())
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::resolve_base_url;
+
+    #[test]
+    fn auto_resolves_the_configured_loopback_port() {
+        for (env, expected) in [
+            (None, "http://127.0.0.1:11434"),
+            (Some("localhost"), "http://localhost:11434"),
+            (Some("127.0.0.1:11520"), "http://127.0.0.1:11520"),
+            (Some("[::1]:11520"), "http://[::1]:11520"),
+            (Some("https://localhost:8443"), "https://localhost:8443"),
+        ] {
+            assert_eq!(
+                resolve_base_url("auto", || env.map(str::to_owned)).unwrap(),
+                expected
+            );
+        }
+        for env in [
+            "0.0.0.0:11434",
+            "https://example.com",
+            "localhost:11434/prefix",
+            "http://user@localhost:11434",
+        ] {
+            assert!(resolve_base_url("auto", || Some(env.into())).is_err());
+        }
+        assert_eq!(
+            resolve_base_url("http://127.0.0.1:13200", || panic!(
+                "debe prevalecer la configuración explícita"
+            ))
+            .unwrap(),
+            "http://127.0.0.1:13200"
+        );
+    }
+}

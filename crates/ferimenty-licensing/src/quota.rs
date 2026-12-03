@@ -6,12 +6,12 @@
 //!
 //! | Regla | Implementacion |
 //! |---|---|
-//! | Q-01 | gratis: 4 videos por dia UTC (`Reserve{Dia}`), suma de local, MCP y web |
+//! | Q-01 | gratis: 1 sin cuenta y 4 con cuenta por dia UTC (`Reserve{Dia}`), suma de local, MCP y web |
 //! | Q-02 | la unidad se cuenta al EMITIR (`Ledger::record`); `Refund` la repone a su fuente y dia originales, una vez |
 //! | Q-03 | `high` solo con `esfuerzo_max = high` (premium) |
 //! | Q-04 | gratis: 6 regeneraciones por video y 20 por dia; premium sin tope (nunca se rechaza) |
 //! | Q-05 | `Rights` une fuentes premium: `premium_hasta = max(fuentes activas)` |
-//! | Q-06 | `videos_extra` tras agotar los 4 del dia, caducan a los 30 dias, nunca con `high` |
+//! | Q-06 | `videos_extra` tras agotar la cuota del dia, caducan a los 30 dias, nunca con `high` |
 //! | Q-07 | creditos web (bajo 1, medio 1.5, alto 2 => medios creditos 2/3/4), tope 40 (80 medios) por periodo, 3/dia en dias de regalo; SOLO en modo `web` |
 //! | Q-09 | los derechos se evaluan al instante del ticket; cambiar de plan no devuelve ni quita usos |
 //! | Q-12 | premium local/MCP: sin topes; el motor nunca lo rechaza salvo por `Request` malformada o por esfuerzo |
@@ -21,12 +21,21 @@
 
 use crate::lifecycle::Refund;
 use crate::time::{Instant, SECS_PER_DAY, day_index, next_day_start};
-use crate::types::{Effort, Mode, ReserveSource, TicketKind};
+use crate::types::{Effort, Mode, ReserveSource, SubjectKind, TicketKind};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use thiserror::Error;
 
 pub const FREE_VIDEOS_PER_DAY: u32 = 4;
+pub const GUEST_VIDEOS_PER_DAY: u32 = 1;
+
+pub const fn free_daily_cap(subject: SubjectKind) -> u32 {
+    match subject {
+        SubjectKind::Instalacion => GUEST_VIDEOS_PER_DAY,
+        SubjectKind::Cuenta => FREE_VIDEOS_PER_DAY,
+    }
+}
+
 pub const FREE_REGEN_PER_VIDEO: u32 = 6;
 pub const FREE_REGEN_PER_DAY: u32 = 20;
 pub const EXTRA_VIDEO_TTL_DAYS: i64 = 30;
@@ -394,6 +403,17 @@ pub enum Decision {
 
 /// Decide sin efectos: el llamante registra con [`Ledger::record`] si procede.
 pub fn decide(ledger: &Ledger, rights: &Rights, req: &Request, now: Instant) -> Decision {
+    decide_for(ledger, SubjectKind::Cuenta, rights, req, now)
+}
+
+/// `subject` se obtiene de la identidad validada por el servidor.
+pub fn decide_for(
+    ledger: &Ledger,
+    subject: SubjectKind,
+    rights: &Rights,
+    req: &Request,
+    now: Instant,
+) -> Decision {
     // Idempotencia: la misma peticion devuelve la misma reserva (no descuenta otra vez).
     for e in ledger.events() {
         if let LedgerEvent::Ticket {
@@ -472,7 +492,7 @@ pub fn decide(ledger: &Ledger, rights: &Rights, req: &Request, now: Instant) -> 
                     *k == TicketKind::Video && r.source == ReserveSource::Dia && r.day == day
                 })
                 .count() as u32;
-            if used_today < FREE_VIDEOS_PER_DAY {
+            if used_today < free_daily_cap(subject) {
                 return allow(ReserveSource::Dia, 1, None);
             }
             // Q-06: extras solo tras agotar el dia, vigentes y nunca con `high`.
@@ -550,6 +570,10 @@ pub struct Usage {
 }
 
 pub fn usage(ledger: &Ledger, now: Instant) -> Usage {
+    usage_for(ledger, SubjectKind::Cuenta, now)
+}
+
+pub fn usage_for(ledger: &Ledger, subject: SubjectKind, now: Instant) -> Usage {
     let day = day_index(now);
     let live = ledger.live();
     let videos_today = live
@@ -578,9 +602,52 @@ pub fn usage(ledger: &Ledger, now: Instant) -> Usage {
         .count() as u32;
     Usage {
         videos_today,
-        videos_left_today: FREE_VIDEOS_PER_DAY.saturating_sub(videos_today),
+        videos_left_today: free_daily_cap(subject).saturating_sub(videos_today),
         extra_left,
         regen_today,
         resets_at: next_day_start(now),
+    }
+}
+
+#[cfg(test)]
+mod subject_tests {
+    use super::*;
+
+    #[test]
+    fn same_ledger_allows_one_guest_video_or_four_registered_videos() {
+        let now = 1_795_176_000;
+        for (subject, cap) in [(SubjectKind::Instalacion, 1), (SubjectKind::Cuenta, 4)] {
+            let mut ledger = Ledger::new();
+            let rights = Rights::free();
+            for i in 0..cap {
+                let req = video(i);
+                let Decision::Allow { reserve, .. } =
+                    decide_for(&ledger, subject, &rights, &req, now)
+                else {
+                    panic!("no reservó la unidad {i}");
+                };
+                ledger.record(&req, reserve, now).unwrap();
+            }
+            assert_eq!(usage_for(&ledger, subject, now).videos_left_today, 0);
+            assert!(matches!(
+                decide_for(&ledger, subject, &rights, &video(cap), now),
+                Decision::Deny(DenyReason::DailyVideoLimit { .. })
+            ));
+            assert_eq!(
+                usage_for(&ledger, subject, next_day_start(now)).videos_left_today,
+                cap
+            );
+        }
+    }
+
+    fn video(i: u32) -> Request {
+        Request {
+            request_id: format!("request-{i}"),
+            tid: format!("ticket-{i}"),
+            kind: TicketKind::Video,
+            parent_tid: None,
+            effort: Effort::Low,
+            mode: Mode::Local,
+        }
     }
 }

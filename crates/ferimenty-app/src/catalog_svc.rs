@@ -204,6 +204,10 @@ impl CatalogService for App {
         crate::voice_svc::forget_voice(self, id).await
     }
 
+    async fn llm_diagnostics(&self) -> Option<ferimenty_ports::LlmDiagnostics> {
+        self.inner.d.llm.diagnostics().await
+    }
+
     async fn health(&self) -> HealthReport {
         let d = &self.inner.d;
         let c = &self.inner.cfg;

@@ -20,7 +20,10 @@ pub use config::{ModelProfile, OllamaConfig, RequestLimits};
 
 use async_trait::async_trait;
 use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError};
-use ferimenty_ports::{ChatRequest, ChatResponse, LlmBackend, LlmRole, Thinking, TokenSink};
+use ferimenty_ports::{
+    ChatRequest, ChatResponse, LlmBackend, LlmDiagnostics, LlmModelStatus, LlmRole, Thinking,
+    TokenSink,
+};
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -85,8 +88,11 @@ pub struct ChatDetail {
 }
 
 impl OllamaBackend {
-    pub fn new(cfg: OllamaConfig) -> Result<Self, FerimentyError> {
+    pub fn new(mut cfg: OllamaConfig) -> Result<Self, FerimentyError> {
+        cfg.base_url =
+            config::resolve_base_url(&cfg.base_url, || std::env::var("OLLAMA_HOST").ok())?;
         let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
             .build()
             .map_err(|e| FerimentyError::Internal(format!("cliente HTTP: {e}")))?;
@@ -189,6 +195,7 @@ impl OllamaBackend {
         let resp = self
             .http
             .get(self.url("/api/tags"))
+            .timeout(Duration::from_secs(3))
             .send()
             .await
             .map_err(stream::map_transport(&self.cfg.base_url))?;
@@ -202,14 +209,20 @@ impl OllamaBackend {
             .json()
             .await
             .map_err(|e| external(format!("/api/tags no es JSON: {e}"), false))?;
-        Ok(v["models"]
+        v["models"]
             .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|m| m["name"].as_str().map(String::from))
-                    .collect()
+            .ok_or_else(|| external("/api/tags no devolvió una lista de modelos".into(), false))?
+            .iter()
+            .map(|entry| {
+                entry["name"]
+                    .as_str()
+                    .filter(|name| !name.is_empty())
+                    .map(String::from)
+                    .ok_or_else(|| {
+                        external("/api/tags devolvió un modelo sin nombre".into(), false)
+                    })
             })
-            .unwrap_or_default())
+            .collect()
     }
 
     async fn chat_thinking(
@@ -544,6 +557,45 @@ impl LlmBackend for OllamaBackend {
                 true,
             )
         })?
+    }
+
+    async fn diagnostics(&self) -> Option<LlmDiagnostics> {
+        let installed = self.list_models().await;
+        let c = &self.cfg;
+        let model = |role: &str, name: &str, required| LlmModelStatus {
+            role: role.into(),
+            name: name.into(),
+            installed: installed.as_ref().is_ok_and(|names| {
+                let expected = model_tag(name);
+                names
+                    .iter()
+                    .any(|candidate| model_tag(candidate) == expected)
+            }),
+            required,
+        };
+        let mut models = vec![
+            model("Guion", &c.writer_model, true),
+            model("Crítica y segmentación", &c.planner_model, true),
+            model("Composición de escenas", &c.scene_model, true),
+            model(
+                "Ilustración",
+                c.illustration_model.as_deref().unwrap_or(&c.scene_model),
+                true,
+            ),
+        ];
+        if let Some(name) = c
+            .thinking_model
+            .as_deref()
+            .filter(|name| !name.trim().is_empty())
+        {
+            models.push(model("Razonamiento", name, false));
+        }
+        Some(LlmDiagnostics {
+            endpoint: c.base_url.clone(),
+            connected: installed.is_ok(),
+            models,
+            error: installed.err().map(|error| error.to_string()),
+        })
     }
 
     fn describe(&self) -> BackendInfo {

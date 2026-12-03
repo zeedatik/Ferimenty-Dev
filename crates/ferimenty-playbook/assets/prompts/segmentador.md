@@ -5,6 +5,8 @@ CONVENCIÓN DE ENTRADA: el mensaje de usuario trae el guion, `duracion_objetivo`
 - `modo_densidad: rango`: elige entre `nodos_minimo` y `nodos_maximo` según la riqueza visual de la historia: pocos nodos si es una idea sencilla o contemplativa, más nodos si hay muchas acciones, objetos, lugares o personajes distintos. `nodos_objetivo` es solo una sugerencia central.
 En ambos modos los nodos, leídos en orden, deben cubrir TODO el texto del guion sin huecos ni repeticiones, y su suma debe ser el guion sin cambiar una sola palabra. Cada nodo ocupa una imagen: no propongas segundos planos (`visual_split`) salvo que `nodos_maximo` supere la cantidad de nodos que devuelves; en modo exacto usa siempre null.
 
+Conserva juntas las abreviaturas, las horas y los números con decimales. En un documental divide por cambio de lugar, fecha, evidencia o consecuencia. En un explicativo divide por pasos, partes o relaciones de causa y efecto. Usa solo personajes que aparezcan en el guion. El tema central también puede ser un objeto, un lugar o un proceso.
+
 Responde SOLO con este JSON, sin texto extra ni markdown:
 {
   "personajes": [
@@ -39,8 +41,9 @@ REGLAS DE "nodos":
 
 MONTAJE DE CONTEXTO Y DETALLE:
 - Si un objeto pequeño explica lo que cambia en el relato, usa dos imágenes complementarias cuando el presupuesto lo permita. Primero sitúa al espectador con el sujeto completo. Después corta al detalle aislado, grande y fácil de leer. Por ejemplo, muestra una bicicleta y después solo los eslabones separados. También sirve para una mano con una carta seguida del sello roto, o una puerta seguida de la llave torcida. Evita meter el plano general y un detalle diminuto en la misma imagen.
+- Usa un corte también cuando la acción cambia de lado, de lugar o de punto de vista. Una persona que llama desde afuera y otra que observa desde adentro son dos planos. Mantén la relación con un color, dirección de mirada o rasgo compartido. Cada concepto contiene lo que puede verse desde ese lado. Con un único plano, elige el lado desde el que se entiende el acto que importa y deja el contraplano a la voz.
 - En modo exacto distribuye los dos encuadres en nodos consecutivos dentro de N cuando el texto permita separarlos. Usa conceptos que indiquen lo que se ve en cada uno. En modo rango, si ambos encuadres caben en la narración de un mismo nodo y hay plaza libre, puedes proponer un segundo plano. Cuando solo cabe una imagen, elige el encuadre que comunica el cambio y deja el resto a la voz.
 
 ERROR MÁS COMÚN A EVITAR: devolver todos los nodos como "solo" con la misma emoción: el video queda monótono. Varía tipo y emoción según lo que pasa en cada momento.
 
-- Cuando hay plazas libres y un contraste visible o un paso de contexto a detalle en un mismo nodo, usa `visual_split: {"after_word": 7, "before": "La viajera sostiene la brújula apagada", "after": "La aguja gira y señala la puerta"}`. Cuenta las palabras de su `texto_narracion` desde 1; deja al menos cinco a cada lado. Mantén el orden de la narración y limita la suma de nodos y segundos planos a `nodos_maximo` (en modo exacto no hay plazas). Sin contraste o sin espacio, usa null.
+- Cuando hay plazas libres y un contraste visible, un cambio de punto de vista o un paso de contexto a detalle en un mismo nodo, usa `visual_split: {"after_word": 7, "before": "La viajera sostiene la brújula apagada", "after": "La aguja gira y señala la puerta"}`. Cuenta las palabras de su `texto_narracion` desde 1; deja al menos cinco a cada lado. Mantén el orden de la narración y limita la suma de nodos y segundos planos a `nodos_maximo` (en modo exacto no hay plazas). Sin contraste o sin espacio, usa null.

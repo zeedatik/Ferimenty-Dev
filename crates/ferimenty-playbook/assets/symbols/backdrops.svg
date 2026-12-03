@@ -12,6 +12,11 @@
   <path d="M126 235H169M129 225H167M130 235v11m35-11v11" stroke="var(--tok-naranja-d)" stroke-width="4" stroke-linecap="round"/>
   <path d="M22 260h13m112 32h13m9-23h8m-94 57h15" stroke="var(--tok-verde)" opacity=".63" stroke-width="2.5"/>
 </symbol>
+<symbol id="bg-parque-lateral" viewBox="0 0 200 355" preserveAspectRatio="none">
+  <path d="M0 355V215Q45 198 107 222Q166 202 200 220V355Z" fill="var(--tok-verde-d)" opacity=".48"/>
+  <path d="M21 219V140M164 215V151M187 217V161" stroke="var(--tok-beige-d)" stroke-width="5"/>
+  <path d="M5 157Q-10 137 10 120Q11 99 28 108Q48 113 40 132Q49 157 24 157ZM149 172Q128 160 145 138Q151 120 170 131Q183 140 177 160L188 178Q171 187 149 172Z" fill="var(--tok-verde)" opacity=".65"/>
+</symbol>
 <symbol id="bg-estacion" viewBox="0 0 200 355" preserveAspectRatio="none">
   <path d="M0 116L200 125V138L0 130Z" fill="var(--tok-marino)" opacity=".55"/>
   <path d="M22 130v122m143-115v91" stroke="var(--tok-marino)" opacity=".45" stroke-width="5"/>
@@ -20,6 +25,19 @@
   <path d="M0 262L200 221V355H0Z" fill="var(--tok-gris)" opacity=".35"/>
   <path d="M0 264L200 222" stroke="var(--tok-amarillo)" opacity=".64" stroke-width="4"/>
   <path d="M0 294L200 241M0 307L200 250" stroke="var(--ink)" opacity=".25" stroke-width="2"/>
+</symbol>
+<symbol id="bg-vagon" viewBox="0 0 200 355" preserveAspectRatio="none">
+  <path d="M0 110H200V248H0Z" fill="var(--tok-marino)" opacity=".57"/>
+  <rect x="25" y="116" width="150" height="108" rx="13" fill="var(--ink)" stroke="var(--tok-gris)" stroke-width="5"/>
+  <g>
+    <path d="M30 120H171V220H30Z" fill="var(--tok-celeste)" opacity=".63"/>
+    <path d="M30 180L170 161V222H30Z" fill="var(--tok-azul)" opacity=".44"/>
+    <path d="M32 170L168 149M60 166V201M140 153V186" stroke="var(--tok-marino)" stroke-width="4" opacity=".62"/>
+    <path d="M32 214L168 184" stroke="var(--tok-amarillo)" stroke-width="4" opacity=".78"/>
+  </g>
+  <path d="M0 248H200V355H0Z" fill="var(--ink)" opacity=".4"/>
+  <path d="M173 244Q173 234 183 234H200V287H163V264H173Z" fill="var(--tok-azul)" opacity=".8"/>
+  <path d="M0 230H200M0 248H200" stroke="var(--tok-beige)" stroke-width="3" opacity=".49"/>
 </symbol>
 <symbol id="bg-cafeteria" viewBox="0 0 200 355" preserveAspectRatio="none">
   <path d="M18 138H76V206H18Z" fill="var(--tok-celeste)" opacity=".37"/>

@@ -99,7 +99,7 @@
         "staging": {
           "oneOf": [
             {"type": "object", "properties": {"kind": {"const": "on-surface"}, "surface": {"enum": ["roof", "wood", "counter"]}}, "required": ["kind", "surface"], "additionalProperties": false},
-            {"type": "object", "properties": {"kind": {"enum": ["riding", "parked"]}}, "required": ["kind"], "additionalProperties": false}
+            {"type": "object", "properties": {"kind": {"enum": ["riding", "parked", "steps-into-depth", "looking-out", "presenting"]}}, "required": ["kind"], "additionalProperties": false}
           ]
         }
       }

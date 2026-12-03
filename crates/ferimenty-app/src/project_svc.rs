@@ -158,6 +158,37 @@ impl ProjectService for App {
             );
         }
         if let Some(a) = patch.ajustes.as_mut() {
+            for (changed, path, label) in [
+                (
+                    a.estilo.preset != p.ajustes.estilo.preset,
+                    "/ajustes/estilo/preset",
+                    "El estilo visual",
+                ),
+                (
+                    a.estilo.acento != p.ajustes.estilo.acento,
+                    "/ajustes/estilo/acento",
+                    "El acento del estilo",
+                ),
+                (
+                    a.voz != p.ajustes.voz,
+                    "/ajustes/voz",
+                    "La voz de narración",
+                ),
+                (
+                    a.tonos_guion != p.ajustes.tonos_guion,
+                    "/ajustes/tonos_guion",
+                    "El tono del guion",
+                ),
+            ] {
+                if changed {
+                    issues.push(issue(
+                        "project_setting_locked",
+                        path,
+                        format!("{label} queda fijo desde que se crea el proyecto."),
+                        None,
+                    ));
+                }
+            }
             input::clean_settings(a, Some(&p.ajustes), &mut issues);
         }
         if !issues.is_empty() {

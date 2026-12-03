@@ -207,7 +207,7 @@ pub fn style_symbol(id: &str, shapes: &[Shape]) -> String {
         s,
         "<symbol id=\"p-ic-{id}\" viewBox=\"0 0 200 200\"><circle cx=\"100\" cy=\"100\" r=\"93\" fill=\"var(--tok-{disc})\" stroke=\"var(--ink)\" stroke-width=\"4\"/><ellipse cx=\"72\" cy=\"58\" rx=\"22\" ry=\"11\" transform=\"rotate(-28 72 58)\" fill=\"var(--tok-blanco)\" opacity=\".45\"/><g transform=\"translate(36 36) scale(5.5)\" fill=\"none\" stroke=\"var(--ink)\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
     );
-    write_shapes(&mut s, shapes, None);
+    write_shapes(&mut s, shapes, None, false);
     s.push_str("</g></symbol>");
     s
 }
@@ -220,12 +220,12 @@ fn scene_symbol(id: &str, shapes: &[Shape]) -> String {
         s,
         "<symbol id=\"p-scene-ic-{id}\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"var(--ink)\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
     );
-    write_shapes(&mut s, shapes, None);
+    write_shapes(&mut s, shapes, None, false);
     let _ = write!(
         s,
-        "</g><g fill=\"none\" stroke=\"var(--tok-{color})\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+        "</g><g fill=\"none\" stroke=\"var(--prop-fill,var(--tok-{color}))\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
     );
-    write_shapes(&mut s, shapes, Some(color));
+    write_shapes(&mut s, shapes, Some(color), shapes.iter().any(fillable));
     s.push_str("</g></symbol>");
     s
 }
@@ -289,7 +289,14 @@ fn closed_path(path: &str) -> bool {
     (point.0 - start.0).abs() < 0.001 && (point.1 - start.1).abs() < 0.001
 }
 
-fn write_shapes(s: &mut String, shapes: &[Shape], color: Option<&str>) {
+fn fillable(shape: &Shape) -> bool {
+    !shape.attrs.iter().any(|(key, _)| *key == "fill")
+        && (matches!(shape.tag, "circle" | "ellipse" | "rect" | "polygon")
+            || (shape.tag == "path"
+                && shape.attrs.iter().any(|(k, v)| *k == "d" && closed_path(v))))
+}
+
+fn write_shapes(s: &mut String, shapes: &[Shape], color: Option<&str>, ink_details: bool) {
     for sh in shapes {
         // el recuadro de Tabler (`M0 0h24v24H0z` sin trazo) no se dibuja
         if sh
@@ -308,13 +315,12 @@ fn write_shapes(s: &mut String, shapes: &[Shape], color: Option<&str>) {
         }
         let _ = write!(s, "<{}", sh.tag);
         // Rellena formas cerradas completas. Un path compuesto puede contener trazos abiertos.
-        if let Some(color) = color
-            && !sh.attrs.iter().any(|(key, _)| *key == "fill")
-            && (matches!(sh.tag, "circle" | "ellipse" | "rect" | "polygon")
-                || (sh.tag == "path" && sh.attrs.iter().any(|(k, v)| *k == "d" && closed_path(v))))
-        {
-            let _ = write!(s, " fill=\"var(--tok-{color})\"");
-            if !sh.attrs.iter().any(|(key, _)| *key == "stroke") {
+        if let Some(color) = color {
+            let fill = fillable(sh);
+            if fill {
+                let _ = write!(s, " fill=\"var(--prop-fill,var(--tok-{color}))\"");
+            }
+            if (fill || ink_details) && !sh.attrs.iter().any(|(key, _)| *key == "stroke") {
                 let _ = write!(s, " stroke=\"var(--ink)\"");
             }
         }
@@ -436,7 +442,7 @@ const FILLER: &[&str] = &[
 ];
 
 fn norm_tokens(text: &str) -> Vec<String> {
-    words_of(text)
+    words_of(&text.to_lowercase().replace("wi-fi", "wifi"))
         .iter()
         .map(|w| fold(w))
         .filter(|w| !FILLER.contains(&w.as_str()))
@@ -445,6 +451,18 @@ fn norm_tokens(text: &str) -> Vec<String> {
 }
 
 impl Library {
+    pub(crate) fn literal_id(&self, query: &str) -> Option<String> {
+        let tokens = norm_tokens(query);
+        self.icons
+            .iter()
+            .find(|icon| {
+                icon.terms
+                    .iter()
+                    .any(|(term, weight, _)| *weight == 1.0 && *term == tokens)
+            })
+            .map(|icon| format!("ic-{}", icon.id))
+    }
+
     pub fn embedded() -> &'static Library {
         static LIB: OnceLock<Library> = OnceLock::new();
         LIB.get_or_init(|| {

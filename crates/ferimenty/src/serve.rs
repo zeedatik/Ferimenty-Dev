@@ -24,6 +24,7 @@ pub async fn run(
     front_dir: &Path,
     bind: Option<SocketAddr>,
     mcp_http: bool,
+    tls: Option<(&Path, &Path)>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let config = load_profile(profile)?;
     let bind = match bind {
@@ -40,6 +41,9 @@ pub async fn run(
         .into());
     }
 
+    let tls = tls
+        .map(|(cert, key)| ferimenty_transport_tls::load(cert, key))
+        .transpose()?;
     let built = build(&config, data_dir)?;
     built.app.mark_interrupted_on_boot().await?;
     let app = Arc::new(built.app);
@@ -58,8 +62,17 @@ pub async fn run(
         let mcp = McpServer::new(app, built.artifacts, built.data_dir.clone());
         router = router.merge(http_router(mcp, addr, &built.data_dir)?);
     }
-    eprintln!("Ferimenty disponible en http://{addr}");
-    http::serve(listener, router).await?;
+    if let Some(acceptor) = tls {
+        eprintln!("Ferimenty disponible en https://{addr}");
+        http::serve(
+            ferimenty_transport_tls::Listener::new(listener, acceptor),
+            router,
+        )
+        .await?;
+    } else {
+        eprintln!("Ferimenty disponible en http://{addr}");
+        http::serve(listener, router).await?;
+    }
     Ok(())
 }
 

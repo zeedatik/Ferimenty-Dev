@@ -26,7 +26,7 @@
     {"id": "corona", "lemas": ["corona", "reina"], "cualquiera": ["outfit:corona"]},
     {"id": "capa", "lemas": ["heroe", "superher"], "cualquiera": ["outfit:capa"]},
     {"id": "libro", "lemas": ["libro", "libreta", "cuaderno", "aprend"], "cualquiera": ["prop:libro"]},
-    {"id": "dinero", "lemas": ["moneda", "dinero", "billete", "ahorr", "inver", "interes", "gana"], "cualquiera": ["prop:moneda", "prop:billete"]},
+    {"id": "dinero", "lemas": ["moneda", "dinero", "billete", "ahorr", "invers", "invert", "inviert", "interes", "gana"], "cualquiera": ["prop:moneda", "prop:billete"]},
     {"id": "crecer", "lemas": ["crece", "crecer", "crecimiento", "aument", "sube", "subir"], "cualquiera": ["prop:flecha-sube"]},
     {"id": "escudo", "lemas": ["escudo", "proteg", "protec", "cuida"], "cualquiera": ["prop:escudo", "outfit:casco-militar"]},
     {"id": "puerta", "lemas": ["puerta", "abre la", "cierra la"], "cualquiera": ["prop:puerta"]},

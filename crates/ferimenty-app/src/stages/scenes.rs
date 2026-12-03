@@ -32,7 +32,7 @@ use ferimenty_playbook::fidelity::{
 use ferimenty_playbook::icons::Library;
 use ferimenty_ports::{CaptureLevel, CaptureRequest, LlmRole, RegenMode};
 use ferimenty_scene::{
-    COMPILER_VERSION, StyleTokens, autofix, compile_to_html_at, fallback_spec, spec_hash,
+    COMPILER_VERSION, StyleTokens, autofix, compile_to_html_with_title, fallback_spec, spec_hash,
     validate_spec,
 };
 use serde_json::{Value, json};
@@ -56,6 +56,32 @@ pub(crate) fn style_error(msg: String) -> FerimentyError {
 
 pub(crate) fn tokens_for(style: &StyleConfig) -> Result<StyleTokens, FerimentyError> {
     StyleTokens::load(&style.preset, style.acento.as_deref()).map_err(style_error)
+}
+
+pub(super) fn editorial_title(
+    opening: bool,
+    beat: &Beat,
+    spec: &SceneSpec,
+    direction: Option<&SceneDirection>,
+    manually_authored: bool,
+) -> bool {
+    opening
+        || manually_authored
+        || direction.is_some_and(|d| {
+            d.data_point.is_some()
+                || d.visual_action
+                    .as_ref()
+                    .is_some_and(|a| a.source == ActionSource::User)
+        })
+        || matches!(
+            beat.tipo,
+            ferimenty_domain::BeatType::Stat | ferimenty_domain::BeatType::Quote
+        )
+        || (spec.hero == "title"
+            && spec.cast.is_empty()
+            && spec.props.is_empty()
+            && spec.figures.is_none()
+            && spec.panels.is_empty())
 }
 
 struct Work {
@@ -548,7 +574,7 @@ fn illustrate_fallback(
     direction: Option<SceneDirection>,
 ) {
     use ferimenty_domain::{CastMember, PropRef, Template};
-    use ferimenty_playbook::fidelity::{expectations, resolve_element};
+    use ferimenty_playbook::fidelity::{expectations, informative_nouns, resolve_element};
     let Some(mut spec) = w.spec.clone() else {
         return;
     };
@@ -561,6 +587,7 @@ fn illustrate_fallback(
     let mut props: Vec<String> = Vec::new();
     let mut bg: Option<String> = None;
     let mut seen_cast: Vec<String> = Vec::new();
+    let known_prop = |id: &str| cat.props.contains_key(id) || Library::embedded().contains(id);
     for e in &ex {
         let pick = e
             .any
@@ -576,7 +603,7 @@ fn illustrate_fallback(
         match kind {
             "outfit" if outfit.is_none() => outfit = Some(id.to_string()),
             "pose" if pose.is_none() => pose = Some(id.to_string()),
-            "prop" if props.len() < 2 && !props.iter().any(|x| x == id) => {
+            "prop" if props.len() < 2 && known_prop(id) && !props.iter().any(|x| x == id) => {
                 props.push(id.to_string())
             }
             "bg" if bg.is_none() => bg = Some(id.to_string()),
@@ -589,8 +616,17 @@ fn illustrate_fallback(
             ids.push(id);
         }
     }
-    ids.extend(beat.personajes_presentes.iter().cloned());
-    ids.extend(seen_cast);
+    let isolated = direction.as_ref().is_some_and(|d| {
+        d.cast.is_empty() && ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(d))
+    });
+    if !isolated {
+        if brief.cast.is_empty() {
+            ids.extend(beat.personajes_presentes.iter().cloned());
+            ids.extend(seen_cast);
+        } else {
+            ids.extend(brief.cast.iter().map(|figure| figure.symbol_id.clone()));
+        }
+    }
     ids.retain(|i| cat.cast.contains_key(i));
     let mut uniq: Vec<String> = Vec::new();
     for i in ids {
@@ -599,7 +635,15 @@ fn illustrate_fallback(
         }
     }
     uniq.truncate(3);
-    if uniq.is_empty() {
+    if uniq.is_empty() && props.is_empty() {
+        props.extend(
+            informative_nouns(&brief)
+                .into_iter()
+                .map(|(_, id)| id)
+                .take(2),
+        );
+    }
+    if uniq.is_empty() && props.is_empty() {
         if !tokens.scene_bg.is_empty()
             && direction
                 .as_ref()
@@ -615,9 +659,11 @@ fn illustrate_fallback(
                 w.report = report;
             }
         }
+        w.direction = direction;
         return;
     }
     let (template, slots): (Template, &[&str]) = match uniq.len() {
+        0 => (Template::PropFocus, &[]),
         1 => (Template::SoloReaction, &["center"]),
         2 => (Template::DuoDialogue, &["left", "right"]),
         _ => (Template::TrioGroup, &["center", "left", "right"]),
@@ -638,25 +684,35 @@ fn illustrate_fallback(
             look: None,
         })
         .collect();
-    let prop_slots = ["above-right", "above-left"];
+    let prop_slots = if uniq.is_empty() {
+        ["center", "above-left"]
+    } else {
+        ["above-right", "above-left"]
+    };
     spec.props = props
         .iter()
         .zip(prop_slots)
-        .filter(|(id, _)| cat.props.contains_key(*id))
         .map(|(id, slot)| PropRef {
             id: id.clone(),
             slot: slot.into(),
             tint: None,
         })
         .collect();
-    spec.hero = "cast.0".into();
+    spec.hero = if uniq.is_empty() { "props.0" } else { "cast.0" }.into();
     spec.marks.clear();
     spec.bg.scene = bg.filter(|b| cat.backdrops.contains_key(b));
-    let d = direction.unwrap_or_else(|| SceneDirection::basic("", "", ""));
     let report = validate_spec(&json!(spec), style);
     let previous = previous_spec(p, w);
-    let (spec, report, notes) =
-        compose_final(spec, report, style, tokens, (&brief, &d), previous.as_ref());
+    let basic = SceneDirection::basic("", "", "");
+    let (spec, report, notes) = compose_final(
+        spec,
+        report,
+        style,
+        tokens,
+        (&brief, direction.as_ref().unwrap_or(&basic)),
+        previous.as_ref(),
+    );
+    w.direction = direction;
     if report.ok {
         accept_spec(w, spec, report, notes);
         w.origin = SceneOrigin::Plantilla;
@@ -822,6 +878,7 @@ async fn author_single(
                 }
             }
             complete_local_direction(proposed, &brief);
+            frame_informative_subject(p, proposed, &brief);
             refine_resolution(ctx, &brief, proposed).await;
         }
         w.direction = direction.or(w.direction.take());
@@ -893,6 +950,18 @@ fn brief_for(
     tokens: &StyleTokens,
     findings: &[ValidationIssue],
 ) -> SceneBrief {
+    let mut grounded;
+    let beat = if informative(p) {
+        grounded = beat.clone();
+        grounded.personajes_presentes.retain(|name| {
+            p.personajes.iter().any(|c| {
+                c.nombre.eq_ignore_ascii_case(name) && !c.nombre.eq_ignore_ascii_case(&c.symbol_id)
+            })
+        });
+        &grounded
+    } else {
+        beat
+    };
     compose(&BriefInput {
         project: p,
         beat,
@@ -1156,6 +1225,53 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
     };
     if action.source != ActionSource::Model {
         return;
+    }
+    // En un plano cuyo sujeto es una cosa o criatura, el dibujo hereda el papel de héroe.
+    // Un rol libre del director no puede convertir su silueta en la de un humano del catálogo.
+    if brief.beat.kind == ferimenty_domain::BeatType::Prop && brief.cast.is_empty() {
+        use ferimenty_playbook::fidelity::{MUST_SHOW_CHARS, resolve_element, split_pin};
+        let subject = fold(&action.subject.to_lowercase());
+        let label = action
+            .must_show
+            .iter()
+            .find_map(|label| {
+                let (plain, pin) = split_pin(label);
+                let normalized = fold(&plain.to_lowercase());
+                normalized
+                    .strip_prefix(&subject)
+                    .filter(|suffix| suffix.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+                    .filter(|_| pin.is_none() || pin == Some("dibujo"))
+                    .map(|_| plain.to_owned())
+            })
+            .unwrap_or_else(|| action.subject.clone());
+        let symbol = resolve_element(&action.subject, brief);
+        let cast_substitution = direction.cast.iter().any(|figure| {
+            figure
+                .role
+                .as_ref()
+                .is_some_and(|role| fold(&role.to_lowercase()) == subject)
+        });
+        if !subject.is_empty()
+            && label.chars().count() <= MUST_SHOW_CHARS
+            && (cast_substitution
+                || symbol.kind.is_none()
+                || (symbol.kind.as_deref() == Some("prop")
+                    && fold(&label.to_lowercase()) != subject))
+        {
+            action.must_show = vec![format!("{label} @dibujo")];
+            action.form = Some("elipsis".into());
+            action.shot = Some(ShotSize::Detalle);
+            direction.cast.clear();
+            direction.props = symbol
+                .id
+                .filter(|_| symbol.kind.as_deref() == Some("prop"))
+                .into_iter()
+                .collect();
+            direction.composition = "sujeto grande en su entorno, sin figuras sustitutas".into();
+            finish_action(action, brief);
+            direction.action = action_prompt(action).chars().take(160).collect();
+            return;
+        }
     }
     let before = action.must_show.len();
     let subject_key = fold(&action.subject.to_lowercase());
@@ -1448,6 +1564,133 @@ fn local_visual_prompt(name: &str) -> String {
     )
 }
 
+fn informative(project: &Project) -> bool {
+    use crate::script_prompts::{Editorial, editorial};
+    matches!(
+        editorial(&project.prompt_inicial),
+        Editorial::Documentary | Editorial::Explainer
+    )
+}
+
+/// Cuando la voz explica una cosa sin reparto confirmado, conserva el sujeto visible y sus piezas.
+fn frame_informative_subject(
+    project: &Project,
+    direction: &mut SceneDirection,
+    brief: &SceneBrief,
+) {
+    use ferimenty_playbook::fidelity::{informative_nouns, resolve_element, split_pin};
+    if !informative(project) || !brief.cast.is_empty() || direction.data_point.is_some() {
+        return;
+    }
+    let Some(action) = direction
+        .visual_action
+        .as_mut()
+        .filter(|a| a.source == ActionSource::Model)
+    else {
+        return;
+    };
+    if action
+        .must_show
+        .first()
+        .is_some_and(|label| split_pin(label).1 == Some("dibujo"))
+    {
+        direction.cast.clear();
+        return;
+    }
+    let voice = ferimenty_playbook::brief::fold(&brief.beat.narration.to_lowercase());
+    let words = |text: &str| {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let voice = words(&voice);
+    let focal = direction.focal_point.trim();
+    let normalized = ferimenty_playbook::brief::fold(&focal.to_lowercase());
+    let cue = words(&normalized);
+    let focal = focal
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>();
+    let grounded_focal = (2..=cue.len().min(focal.len())).rev().find_map(|length| {
+        let label = focal[..length].join(" ");
+        (label.chars().count() <= ferimenty_playbook::fidelity::MUST_SHOW_CHARS
+            && voice.windows(length).any(|span| span == &cue[..length])
+            && resolve_element(&label, brief).kind.is_none())
+        .then_some(label)
+    });
+    if let Some(label) = grounded_focal {
+        action.subject.clone_from(&label);
+        action.must_show = vec![format!("{label} @dibujo")];
+        action.form = Some("elipsis".into());
+        action.shot = Some(ShotSize::Detalle);
+        direction.props.clear();
+        direction.cast.clear();
+        direction.composition = "detalle de la pieza que explica la narración".into();
+        finish_action(action, brief);
+        direction.action = action_prompt(action).chars().take(160).collect();
+        return;
+    }
+    let positioned = action.moment.as_ref().is_some_and(|moment| {
+        let moment = ferimenty_playbook::brief::fold(&moment.to_lowercase());
+        moment.split_whitespace().any(|word| {
+            matches!(
+                word,
+                "entre" | "sobre" | "debajo" | "dentro" | "cruzado" | "cruzada"
+            )
+        })
+    });
+    if positioned
+        && super::scene_drawing_shapes::obstructed_action(&action.verb)
+        && !action.subject.is_empty()
+    {
+        action.must_show = vec![format!("{} @dibujo", action.subject)];
+        action.form = Some("elipsis".into());
+        action.shot = Some(ShotSize::Detalle);
+        direction.props.clear();
+        direction.cast.clear();
+        direction.composition = "superficie y obstáculo en el mismo encuadre".into();
+        finish_action(action, brief);
+        direction.action = action_prompt(action).chars().take(160).collect();
+        return;
+    }
+    let resolved = resolve_element(&action.subject, brief);
+    let from_voice = informative_nouns(brief);
+    let subject = resolved
+        .id
+        .and_then(|id| from_voice.iter().find(|(_, spoken)| *spoken == id))
+        .or_else(|| from_voice.first())
+        .cloned();
+    let Some((label, primary)) = subject else {
+        return;
+    };
+    action.subject = label.clone();
+    let mut elements = vec![(label, primary)];
+    for (label, id) in from_voice {
+        if elements.len() < 3 && !elements.iter().any(|(_, current)| *current == id) {
+            elements.push((label, id));
+        }
+    }
+    action.must_show = elements
+        .iter()
+        .map(|(label, id)| {
+            let label = split_pin(label).0;
+            if id.starts_with("ic-") {
+                format!("{label} @{id}")
+            } else {
+                label.to_string()
+            }
+        })
+        .collect();
+    action.form = Some("elipsis".into());
+    action.shot = Some(ShotSize::Detalle);
+    direction.props = elements.into_iter().map(|(_, id)| id).collect();
+    direction.cast.clear();
+    direction.composition = "sujeto principal grande al centro y sus piezas a los lados".into();
+    finish_action(action, brief);
+    direction.action = action_prompt(action).chars().take(160).collect();
+}
+
 /// Etapa 1: el LLM escribe la dirección; Rust la valida y reintenta con los hallazgos.
 async fn direct(
     ctx: &Ctx,
@@ -1459,7 +1702,10 @@ async fn direct(
     base_hash: &str,
 ) -> Result<Option<SceneDirection>, FerimentyError> {
     let inner = &ctx.inner;
-    let system = local_visual_prompt("director_escena");
+    let mut system = local_visual_prompt("director_escena");
+    if informative(p) {
+        system.push_str("\nEn una pieza informativa, el objeto o mecanismo puede protagonizar el plano. Usa las piezas, señales, mapas y cambios visibles que menciona la voz. Dibuja personas cuando su presencia o su acción aporten información al plano. No conviertas objetos en roles humanos.");
+    }
     let reference = prop_reference(p, beat);
     let mut findings: Vec<ValidationIssue> = w
         .prior
@@ -1497,6 +1743,7 @@ async fn direct(
                     direction.visual_action = Some(va);
                 }
                 complete_local_direction(&mut direction, &brief);
+                frame_informative_subject(p, &mut direction, &brief);
                 refine_resolution(ctx, &brief, &mut direction).await;
                 return Ok(Some(direction));
             }
@@ -1602,9 +1849,8 @@ fn narrated_comparison(spec: &Value, narration: &str) -> bool {
         })
 }
 
-/// Un fondo ambiental solo se queda si la escena muestra a un personaje de ese lugar o la narración
-/// lo nombra: el lugar de la memoria no se impone a una escena que no tiene que ver (contrato v12).
-fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
+/// Los fondos automáticos requieren evidencia en la narración del plano.
+pub(super) fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
     let Some(id) = spec.bg.scene.clone() else {
         return;
     };
@@ -1613,11 +1859,20 @@ fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
         return;
     };
     let text = ferimenty_playbook::brief::fold(&narration.to_lowercase());
+    let normalized = |text: &str| {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let text = format!(" {} ", normalized(&text));
     let named = std::iter::once(def.label.as_str())
         .chain(def.aliases.iter().map(String::as_str))
-        .any(|a| text.contains(&ferimenty_playbook::brief::fold(&a.to_lowercase())));
-    let native = spec.cast.iter().any(|c| def.native_cast.contains(&c.id));
-    if !named && !native {
+        .any(|alias| {
+            let alias = ferimenty_playbook::brief::fold(&alias.to_lowercase());
+            text.contains(&format!(" {} ", normalized(&alias)))
+        });
+    if !named {
         spec.bg.scene = None;
     }
 }
@@ -1771,14 +2026,13 @@ fn compose_final(
     }
     let narrative_palette =
         !tokens.scene_bg.is_empty() && va.is_none_or(|action| action.source == ActionSource::Model);
-    let deliberate_backdrop = (narrative_palette
-        || ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(direction)))
-        && va.is_some_and(|action| {
-            action
+    let deliberate_backdrop = va.is_some_and(|action| {
+        action.source == ActionSource::User
+            && action
                 .resolved
                 .iter()
                 .any(|item| item.kind.as_deref() == Some("bg") && item.id == composed.bg.scene)
-        });
+    });
     if !deliberate_backdrop {
         justify_backdrop(&mut composed, &brief.beat.narration);
     }
@@ -2447,6 +2701,56 @@ async fn llm_loop(
         let mut spec = w.spec.take().expect("author deja una spec");
         let beat = w.shot_beat(&p.beats[w.idx]);
         let brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+        let mechanism = brief.cast.is_empty()
+            && !w.fixed_direction
+            && w.user_action.is_none()
+            && w.direction.as_ref().is_none_or(|d| {
+                d.user_note.is_none() && d.data_point.is_none() && d.cast.is_empty()
+            });
+        let mut mechanism_applied = false;
+        if mechanism
+            && let Some(fragment) = super::scene_mechanism::closure_illustration(
+                &beat.texto_narracion,
+                &p.beats[w.idx].texto_narracion,
+            )
+        {
+            let mut composed = spec.clone();
+            composed.template = ferimenty_domain::Template::PropFocus;
+            composed.cast.clear();
+            composed.marks.clear();
+            composed.panels.clear();
+            composed.figures = None;
+            composed.chip = None;
+            composed.bg.scene = None;
+            if let Some(neutral) = tokens.scene_bg.get("neutral") {
+                composed.bg.token.clone_from(neutral);
+            }
+            composed.framing = None;
+            composed.camera.movement = ferimenty_domain::CameraMove::None;
+            composed.camera.anchor = ferimenty_domain::CameraAnchor::Center;
+            composed.motion = None;
+            composed.composition = Some(ferimenty_domain::Composition {
+                shot: ferimenty_domain::ShotScale::PrimerPlano,
+                anchor: ferimenty_domain::Anchor::Center,
+                floor: false,
+                staging: None,
+                rider_look: None,
+                note_number: None,
+            });
+            composed.fragment = Some(fragment);
+            composed.props = vec![ferimenty_domain::PropRef {
+                id: ferimenty_scene::DRAWN_PROP_ID.into(),
+                slot: "center".into(),
+                tint: None,
+            }];
+            composed.hero = "props.0".into();
+            let report = validate_spec(&json!(composed), &p.ajustes.estilo);
+            if report.ok {
+                spec = composed;
+                w.report = report;
+                mechanism_applied = true;
+            }
+        }
         let authored = w.direction.as_ref().and_then(|d| d.visual_action.as_ref());
         if authored.is_none_or(|a| a.source == ActionSource::Model)
             && w.direction.as_ref().is_none_or(|d| d.data_point.is_none())
@@ -2454,7 +2758,9 @@ async fn llm_loop(
             spec.title.accent_word = None;
         }
         let mut staged = spec.clone();
-        if super::scene_staging::apply(&mut staged, &brief, w.direction.as_ref()) {
+        if !mechanism_applied
+            && super::scene_staging::apply(&mut staged, &brief, w.direction.as_ref())
+        {
             let checked = validate_spec(&json!(staged), &p.ajustes.estilo);
             if checked.ok {
                 if spec.title.text != staged.title.text
@@ -2554,7 +2860,15 @@ async fn capture_phase(
             .next(ctx, format!("escena {bid}: capturando PNG"), &bid)
             .await;
         let spec = w.spec.clone().expect("hay spec que capturar");
-        let compiled = compile_to_html_at(&spec, tokens, catalog, p.ajustes.estilo.size());
+        let show_title = editorial_title(
+            w.idx == 0 && !w.after,
+            &p.beats[w.idx],
+            &spec,
+            w.direction.as_ref(),
+            w.fixed_direction || w.origin == SceneOrigin::Manual,
+        );
+        let compiled =
+            compile_to_html_with_title(&spec, tokens, catalog, p.ajustes.estilo.size(), show_title);
         let mut rel = format!("png/{}.png", spec.scene_id);
         // Un PNG que la escena vigente o una revisión archivada ya referencia no se sobrescribe.
         let in_use = |png: Option<&PngArtifact>| png.is_some_and(|x| x.ruta == rel);
@@ -2662,6 +2976,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_prop_subject_can_replace_an_unrelated_catalog_figure() {
+        let project = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Órbita",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let mut beat = crate::segmenter::RuleSegmenter::segment(
+            "El satélite triangular apareció sobre las nubes.",
+            1,
+        )
+        .beats
+        .remove(0);
+        beat.tipo = ferimenty_domain::BeatType::Prop;
+        beat.personajes_presentes.clear();
+        let tokens = StyleTokens::load(&project.ajustes.estilo.preset, None).unwrap();
+        let brief = brief_for(&project, &beat, ShotKind::Single, &tokens, &[]);
+        let mut direction = SceneDirection::basic("mostrar", "órbita", "centro");
+        direction.visual_action = Some(VisualAction {
+            subject: "satélite".into(),
+            must_show: vec!["satélite triangular".into()],
+            source: ActionSource::Model,
+            ..VisualAction::default()
+        });
+        complete_local_direction(&mut direction, &brief);
+        let action = direction.visual_action.unwrap();
+        assert_eq!(action.must_show, ["satélite triangular @dibujo"]);
+        assert_eq!(action.shot, Some(ShotSize::Detalle));
+        assert!(direction.cast.is_empty());
+    }
+
+    #[test]
     fn narrative_palette_follows_the_place_and_explicit_light() {
         let mut p = ferimenty_testkit::builders::sample_project(
             "p1",
@@ -2741,6 +3086,114 @@ mod tests {
         assert!(!request_visible_state(&mut action, &brief));
         finish_action(&mut action, &brief);
         assert_eq!(action.resolved[0].id.as_deref(), Some("ic-lock-open"));
+    }
+
+    #[test]
+    fn an_unlisted_focal_object_stays_in_an_informative_scene() {
+        let mut p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Óptica",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        p.prompt_inicial = "Explica el funcionamiento de un instrumento de ficción.".into();
+        p.beats = crate::segmenter::RuleSegmenter::segment(
+            "La lámina zafril se mueve delante de la cámara.",
+            1,
+        )
+        .beats;
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = brief_for(&p, &p.beats[0], ShotKind::Single, &tokens, &[]);
+        let mut direction = SceneDirection::basic("se mueve", "lámina zafril en movimiento", "");
+        direction.visual_action = Some(VisualAction {
+            subject: "cámara".into(),
+            verb: "recibe luz".into(),
+            must_show: vec!["cámara".into()],
+            ..VisualAction::default()
+        });
+        frame_informative_subject(&p, &mut direction, &brief);
+        let action = direction.visual_action.unwrap();
+        assert_eq!(action.subject, "lámina zafril");
+        assert_eq!(action.must_show, ["lámina zafril @dibujo"]);
+    }
+
+    #[test]
+    fn generic_figure_ids_do_not_confirm_a_backdrop() {
+        let p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Interior",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let beat = crate::segmenter::RuleSegmenter::segment("Entró al interior de la bodega.", 1)
+            .beats
+            .remove(0);
+        let mut spec = fallback_spec(&beat, &p.ajustes.estilo);
+        spec.bg.scene = Some("interior-cuerpo".into());
+        justify_backdrop(&mut spec, "Entró al interior de la bodega.");
+        assert!(spec.bg.scene.is_none());
+        spec.bg.scene = Some("interior-cuerpo".into());
+        justify_backdrop(&mut spec, "Estas células viajan por el torrente sanguíneo.");
+        assert_eq!(spec.bg.scene.as_deref(), Some("interior-cuerpo"));
+    }
+
+    #[test]
+    fn fallback_resolves_the_named_cast_from_the_brief() {
+        let mut p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Encuentro",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        p.beats = crate::segmenter::RuleSegmenter::segment("Ariadna y Siro conversan.", 1).beats;
+        p.personajes = serde_json::from_value(json!([
+            {"nombre":"Ariadna", "symbol_id":"cuerpo", "descripcion":"mujer con gafas"},
+            {"nombre":"Siro", "symbol_id":"sabio", "descripcion":"hombre con chaleco"}
+        ]))
+        .unwrap();
+        p.beats[0].personajes_presentes = vec!["ariadna".into(), "siro".into()];
+        let beat = &p.beats[0];
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let mut work = Work::new(0, false);
+        work.spec = Some(fallback_spec(beat, &p.ajustes.estilo));
+        illustrate_fallback(&p, &tokens, &mut work, beat, None);
+        let spec = work.spec.unwrap();
+        assert_eq!(
+            spec.cast
+                .iter()
+                .map(|member| member.id.as_str())
+                .collect::<Vec<_>>(),
+            ["cuerpo", "sabio"]
+        );
+        assert!(work.report.ok);
+    }
+
+    #[test]
+    fn fallback_retains_the_planned_object_without_inventing_cast() {
+        let mut p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Cámara",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        p.beats =
+            crate::segmenter::RuleSegmenter::segment("La cámara estaba sobre la mesa.", 1).beats;
+        let beat = &p.beats[0];
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = brief_for(&p, beat, ShotKind::Single, &tokens, &[]);
+        let mut action = VisualAction {
+            subject: "cámara".into(),
+            must_show: vec!["cámara @ic-camera".into()],
+            ..VisualAction::default()
+        };
+        finish_action(&mut action, &brief);
+        let mut direction = SceneDirection::basic("cámara", "cámara", "detalle");
+        direction.visual_action = Some(action);
+        let mut work = Work::new(0, false);
+        work.spec = Some(fallback_spec(beat, &p.ajustes.estilo));
+        illustrate_fallback(&p, &tokens, &mut work, beat, Some(direction));
+        let spec = work.spec.unwrap();
+        assert!(spec.cast.is_empty());
+        assert_eq!(spec.hero, "props.0");
+        assert_eq!(spec.props[0].id, "ic-camera");
+        assert!(work.direction.is_some());
+        assert!(work.report.ok);
     }
 
     #[test]

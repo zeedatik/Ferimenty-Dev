@@ -25,7 +25,7 @@ pub const PROMO_LEASE_SECS: i64 = 48 * SECS_PER_HOUR;
 pub const MAX_GRACE_DAYS: u32 = 3;
 /// Aviso de vencimiento (LIC-18).
 pub const BANNER_SECS: i64 = 4 * SECS_PER_DAY;
-pub const FREE_DAILY_CAP: u32 = 4;
+pub const FREE_DAILY_CAP: u32 = crate::quota::FREE_VIDEOS_PER_DAY;
 pub const FREE_REGEN_PER_VIDEO: u32 = 6;
 
 /// Fuente que autoriza el lease (H-05: «alcance offline de pases y promociones»).
@@ -73,7 +73,7 @@ pub struct License {
     pub esfuerzo_max: Effort,
     /// Union de fuentes premium (`max`), o `null` en gratis (Q-05).
     pub premium_hasta: Option<Instant>,
-    /// 4 en gratis; `null` (sin tope) en premium (DD-12).
+    /// 1 como invitado o 4 con cuenta, `null` (sin tope) en premium (DD-12).
     pub tope_dia: Option<u32>,
     /// 6 en gratis; `null` en premium (DD-12).
     pub regen_por_video: Option<u32>,
@@ -154,10 +154,15 @@ impl License {
                 if self.esfuerzo_max != Effort::Medium {
                     return Err(bad("gratis: esfuerzo_max medium (Q-03)"));
                 }
-                if self.tope_dia != Some(FREE_DAILY_CAP)
-                    || self.regen_por_video != Some(FREE_REGEN_PER_VIDEO)
-                {
-                    return Err(bad("gratis: tope_dia=4 y regen_por_video=6 (Q-01, Q-04)"));
+                // También se pueden verificar licencias de invitado ya emitidas con cuota 4.
+                let valid_daily_cap = self.tope_dia
+                    == Some(crate::quota::free_daily_cap(self.sub_tipo))
+                    || (self.sub_tipo == SubjectKind::Instalacion
+                        && self.tope_dia == Some(FREE_DAILY_CAP));
+                if !valid_daily_cap || self.regen_por_video != Some(FREE_REGEN_PER_VIDEO) {
+                    return Err(bad(
+                        "gratis: tope_dia por sujeto y regen_por_video=6 (Q-01, Q-04)",
+                    ));
                 }
                 if self.exp > self.iat + FREE_LIFETIME_SECS {
                     return Err(bad("gratis: exp <= iat + 48 h"));

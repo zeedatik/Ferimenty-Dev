@@ -136,8 +136,8 @@
       }
     }
   },
-  "png_primero": "../Ferimenty-pruebas/proporciones-nueva/png/P01.png",
-  "png_recapturado": "../Ferimenty-pruebas/proporciones-compartidas/P01.png",
+  "png_primero": "pruebas/proporciones-nueva/png/P01.png",
+  "png_recapturado": "pruebas/proporciones-compartidas/P01.png",
   "observacion": "Qwen eligió el prop bicicleta y un slot inferior en una narración nueva. Ambas capturas conservan la misma dirección y spec. En la recaptura los símbolos de apoyo quedan por encima de la figura y la bicicleta.",
-  "control_coche_png": "../Ferimenty-pruebas/proporciones-compartidas/E02.png"
+  "control_coche_png": "pruebas/proporciones-compartidas/E02.png"
 }

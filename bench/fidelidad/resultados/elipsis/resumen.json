@@ -14,7 +14,7 @@
       "fondo": "ciudad",
       "reparto": [],
       "pantalla": "Caja cerrada e interrogación. El modelo situó el objeto sobre edificios.",
-      "png_local": "../Ferimenty-pruebas/elipsis-stickman/png/E01.png"
+      "png_local": "pruebas/elipsis-stickman/png/E01.png"
     },
     {
       "corrida": "elipsis-stickman",
@@ -29,7 +29,7 @@
         "cuerpo"
       ],
       "pantalla": "Stickman en la ciudad sin coche. Se duplicó la persona con un icono.",
-      "png_local": "../Ferimenty-pruebas/elipsis-stickman/png/E02.png"
+      "png_local": "pruebas/elipsis-stickman/png/E02.png"
     },
     {
       "corrida": "elipsis-stickman-final",
@@ -44,7 +44,7 @@
       "fondo": null,
       "reparto": [],
       "pantalla": "Caja cerrada e interrogación. El lugar se resolvió como icono de casa.",
-      "png_local": "../Ferimenty-pruebas/elipsis-stickman-final/png/E01.png"
+      "png_local": "pruebas/elipsis-stickman-final/png/E01.png"
     },
     {
       "corrida": "elipsis-stickman-final",
@@ -59,7 +59,7 @@
         "cuerpo"
       ],
       "pantalla": "Stickman en el fondo de calle, con un intento de dibujo de suelo o sombra. El coche siguió ausente.",
-      "png_local": "../Ferimenty-pruebas/elipsis-stickman-final/png/E02.png"
+      "png_local": "pruebas/elipsis-stickman-final/png/E02.png"
     },
     {
       "corrida": "elipsis-contexto",
@@ -77,7 +77,7 @@
         "autor2"
       ],
       "pantalla": "La caja cerrada y la interrogación quedan en primer plano sobre una habitación. No hay personaje, dinero ni objeto revelado.",
-      "png_local": "../Ferimenty-pruebas/elipsis-contexto/png/E01.png"
+      "png_local": "pruebas/elipsis-contexto/png/E01.png"
     },
     {
       "corrida": "elipsis-contexto",
@@ -96,7 +96,7 @@
         "autor2"
       ],
       "pantalla": "El stickman sorprendido está al lado del símbolo lateral del coche. Se ven la acera y las marcas de la calle. El coche conserva el tratamiento de icono con fondo circular.",
-      "png_local": "../Ferimenty-pruebas/elipsis-contexto/png/E02.png"
+      "png_local": "pruebas/elipsis-contexto/png/E02.png"
     },
     {
       "corrida": "elipsis-suelo-claro",
@@ -111,7 +111,7 @@
       "reparto": [],
       "llamadas": [],
       "pantalla": "Línea horizontal y piso de otro color. Los pies de la caja coinciden con la junta.",
-      "png_local": "../Ferimenty-pruebas/elipsis-suelo-claro/E01.png"
+      "png_local": "pruebas/elipsis-suelo-claro/E01.png"
     },
     {
       "corrida": "elipsis-suelo-claro",
@@ -127,7 +127,7 @@
       ],
       "llamadas": [],
       "pantalla": "Sin siluetas de edificios. Se distinguen acera, borde y asfalto. La figura queda sobre la superficie.",
-      "png_local": "../Ferimenty-pruebas/elipsis-suelo-claro/E02.png"
+      "png_local": "pruebas/elipsis-suelo-claro/E02.png"
     },
     {
       "corrida": "elipsis-coche-escala",
@@ -143,7 +143,7 @@
       ],
       "llamadas": [],
       "pantalla": "Los edificios quedan detrás de la acera. El coche es una silueta de perfil independiente. Las ruedas y los pies comparten altura y el coche se lee más ancho que alta la figura.",
-      "png_local": "../Ferimenty-pruebas/elipsis-coche-escala/E02.png"
+      "png_local": "pruebas/elipsis-coche-escala/E02.png"
     }
   ]
 }

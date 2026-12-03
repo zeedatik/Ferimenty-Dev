@@ -57,6 +57,118 @@ fn color_name(word: &str) -> Option<&'static str> {
     }
 }
 
+/// Un elemento del edificio solo ocupa el primer plano cuando la acción lo necesita.
+fn separate_architecture(spec: &mut SceneSpec, direction: &SceneDirection) -> bool {
+    let Some(action) = &direction.visual_action else {
+        return false;
+    };
+    if spec.cast.is_empty() {
+        return false;
+    }
+    let focus = |id: &str| match id {
+        "puerta" | "ic-door" | "ic-door-off" => "puerta",
+        "ventana" | "ic-window" | "ic-window-off" => "ventana",
+        _ => "",
+    };
+    let subject = fold(&action.subject.to_lowercase());
+    let verb = fold(&action.verb.to_lowercase());
+    let primary = action
+        .resolved
+        .iter()
+        .take(2)
+        .filter_map(|el| el.id.as_deref());
+    let referenced: Vec<_> = primary.collect();
+    let mut changed = false;
+    let mut index = 0;
+    let mut kept = 0;
+    let hero = spec
+        .hero
+        .strip_prefix("props.")
+        .and_then(|i| i.parse::<usize>().ok());
+    spec.props.retain(|p| {
+        let noun = focus(&p.id);
+        let background_window = noun == "ventana"
+            && matches!(
+                spec.bg.scene.as_deref(),
+                Some("cafeteria" | "cocina" | "estacion" | "habitacion" | "vagon"),
+            );
+        let visible = noun.is_empty()
+            || hero == Some(index)
+            || (!background_window
+                && (subject.split_whitespace().any(|w| w == noun)
+                    || (noun == "puerta"
+                        && [
+                            "abr", "cerr", "entr", "sal", "encontr", "busc", "ver", "vio",
+                        ]
+                        .iter()
+                        .any(|v| verb.starts_with(v))
+                        && referenced.contains(&p.id.as_str()))
+                    || (noun == "ventana" && verb.contains("ventana"))));
+        if visible {
+            if hero == Some(index) {
+                spec.hero = format!("props.{kept}");
+            }
+            kept += 1;
+        }
+        changed |= !visible;
+        index += 1;
+        visible
+    });
+    if changed {
+        spec.motion = None;
+    }
+    changed
+}
+
+fn stairs_in_depth(
+    spec: &mut SceneSpec,
+    voice: &[&str],
+    direction: Option<&SceneDirection>,
+) -> bool {
+    let ascent = voice
+        .iter()
+        .any(|w| w.starts_with("sub") || w.starts_with("ascend") || w.starts_with("trep"));
+    let stairs = voice
+        .iter()
+        .any(|w| matches!(*w, "escalera" | "escaleras" | "peldanos"));
+    let looking = direction
+        .and_then(|d| d.visual_action.as_ref())
+        .is_some_and(|a| {
+            fold(&a.subject.to_lowercase()).contains("escalera")
+                || fold(&a.verb.to_lowercase()).contains("escalera")
+        });
+    if spec.cast.len() != 1 || !stairs || !(ascent || looking) {
+        return false;
+    }
+    if spec.props.iter().any(|p| {
+        !matches!(
+            p.id.as_str(),
+            "ic-stairs" | "ic-stairs-up" | "ic-stairs-down"
+        )
+    }) && !looking
+    {
+        return false;
+    }
+    stage_from_behind(spec, Staging::StepsIntoDepth);
+    true
+}
+
+fn stage_from_behind(spec: &mut SceneSpec, staging: Staging) {
+    spec.template = Template::SoloReaction;
+    spec.cast[0].slot = "center".into();
+    spec.props.clear();
+    spec.hero = "cast.0".into();
+    spec.motion = None;
+    spec.composition = Some(Composition {
+        shot: ShotScale::General,
+        anchor: Anchor::Center,
+        floor: false,
+        staging: Some(staging),
+        rider_look: None,
+        note_number: None,
+    });
+}
+
 pub(super) fn apply(
     spec: &mut SceneSpec,
     brief: &SceneBrief,
@@ -95,7 +207,48 @@ pub(super) fn apply(
                 span[1].parse::<u32>().ok().filter(|n| *n <= 9999)
             })
         });
+    let inside_railcar = [
+        "dentro del tren",
+        "dentro del vagon",
+        "interior del tren",
+        "interior del vagon",
+    ]
+    .iter()
+    .any(|phrase| normalized.contains(phrase));
     let mut changed = false;
+    if inside_railcar && !spec.cast.is_empty() && spec.bg.scene.as_deref() != Some("vagon") {
+        spec.bg.scene = Some("vagon".into());
+        changed = true;
+    }
+    if inside_railcar
+        && spec.cast.len() == 1
+        && visible_words.contains(&"ventana")
+        && visible_words.iter().any(|word| {
+            word.starts_with("mir") || word.starts_with("asom") || word.starts_with("observ")
+        })
+    {
+        stage_from_behind(spec, Staging::LookingOut);
+        return true;
+    }
+    if spec.cast.len() == 1
+        && [
+            "levanto el brazo",
+            "alzo el brazo",
+            "levanto la mano",
+            "alzo la mano",
+            "hizo senas",
+        ]
+        .iter()
+        .any(|phrase| normalized.contains(phrase))
+        && spec.cast[0].pose != "levanta-mano"
+    {
+        spec.cast[0].pose = "levanta-mano".into();
+        changed = true;
+    }
+    changed |= direction.is_some_and(|d| separate_architecture(spec, d));
+    if stairs_in_depth(spec, &visible_words, direction) {
+        return true;
+    }
     if spec.bg.scene.as_deref() == Some("estacion") && visible_words.contains(&"billete") {
         for object in &mut spec.props {
             if matches!(
@@ -125,6 +278,40 @@ pub(super) fn apply(
         spec.motion = None;
         changed = true;
     }
+    if spec.cast.len() == 1
+        && ["puerta al fondo", "puerta del fondo"]
+            .iter()
+            .any(|cue| normalized.contains(cue))
+        && !spec
+            .props
+            .iter()
+            .any(|p| matches!(p.id.as_str(), "puerta" | "ic-door"))
+        && let Some(comp) = &mut spec.composition
+        && spec.props.len() < catalog.template(spec.template).props_max
+    {
+        spec.props.push(prop("puerta", "below-right"));
+        comp.floor = true;
+        spec.motion = None;
+        changed = true;
+    }
+    if matches!(spec.cast.len(), 1 | 2)
+        && spec.props.len() == 1
+        && !catalog.grounded_props.contains_key(&spec.props[0].id)
+        && action.is_some_and(|a| {
+            let verb = fold(&a.verb.to_lowercase());
+            ["mostr", "ensen", "exhib", "sosten"]
+                .iter()
+                .any(|v| verb.starts_with(v))
+        })
+        && let Some(comp) = &mut spec.composition
+        && comp.staging.is_none()
+    {
+        spec.cast[0].pose = "senala".into();
+        spec.hero = "cast.0".into();
+        spec.motion = None;
+        comp.staging = Some(Staging::Presenting);
+        changed = true;
+    }
     // Un color es un atributo de un objeto reconocido. Su silueta proviene del recurso del motor.
     for sentence in normalized.split(['.', '!', '?', ';', ',']) {
         let voice: Vec<_> = sentence.split_whitespace().collect();
@@ -133,10 +320,10 @@ pub(super) fn apply(
                 continue;
             };
             let found = resolve_element(pair[0], brief);
-            let Some(id) = found
-                .id
-                .filter(|id| catalog.symbol(&format!("draw-{id}")).is_some())
-            else {
+            let Some(id) = found.id.filter(|id| {
+                catalog.symbol(&format!("draw-{id}")).is_some()
+                    || ferimenty_playbook::icons::Library::embedded().contains(id)
+            }) else {
                 continue;
             };
             if let Some(object) = spec.props.iter_mut().find(|p| p.id == id) {
@@ -366,4 +553,71 @@ pub(super) fn apply(
     spec.camera.movement = CameraMove::None;
     spec.camera.anchor = CameraAnchor::Center;
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ferimenty_domain::VisualAction;
+
+    #[test]
+    fn a_library_prop_keeps_its_narrated_color() {
+        let mut project = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Correo",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        project.beats = crate::segmenter::RuleSegmenter::segment("Sobre azul en la mesa.", 1).beats;
+        let beat = &project.beats[0];
+        let tokens = ferimenty_playbook::StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = ferimenty_playbook::brief::compose(&ferimenty_playbook::brief::BriefInput {
+            project: &project,
+            beat,
+            shot: ferimenty_domain::ShotKind::Single,
+            tokens: &tokens,
+            findings: &[],
+        });
+        let mut spec = ferimenty_scene::fallback_spec(beat, &project.ajustes.estilo);
+        spec.template = Template::PropFocus;
+        spec.cast.clear();
+        spec.props = vec![prop("ic-mail", "center")];
+        spec.hero = "props.0".into();
+        assert!(apply(&mut spec, &brief, None));
+        assert_eq!(spec.props[0].tint.as_deref(), Some("azul"));
+        assert!(
+            ferimenty_scene::validate_spec(&serde_json::json!(spec), &project.ajustes.estilo).ok
+        );
+    }
+
+    #[test]
+    fn an_opening_is_not_a_foreground_object_when_the_action_shows_something_else() {
+        let project = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Taller",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let beat = crate::segmenter::RuleSegmenter::segment("Entregó la carta en el taller.", 1)
+            .beats
+            .remove(0);
+        let mut spec = ferimenty_scene::fallback_spec(&beat, &project.ajustes.estilo);
+        spec.cast = vec![serde_json::from_value(serde_json::json!({
+            "id": "cuerpo", "slot": "center", "pose": "neutral", "expression": "neutral", "scale": 1.0
+        })).unwrap()];
+        spec.bg.scene = Some("taller".into());
+        spec.props = vec![
+            prop("puerta", "below-left"),
+            prop("ic-ticket", "below-right"),
+        ];
+        spec.hero = "props.1".into();
+        let mut direction = SceneDirection::basic("entrega una carta", "entrega", "centro");
+        direction.visual_action = Some(VisualAction {
+            subject: "la sobrina".into(),
+            verb: "entrega la carta".into(),
+            ..VisualAction::default()
+        });
+        assert!(separate_architecture(&mut spec, &direction));
+        assert_eq!(spec.props.len(), 1);
+        assert_eq!(spec.props[0].id, "ic-ticket");
+        assert_eq!(spec.hero, "props.0");
+    }
 }

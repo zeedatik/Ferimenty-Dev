@@ -191,7 +191,10 @@ fn first_number_after(text: &str, key: &str) -> Option<usize> {
 }
 
 fn segmenter_json(user: &str) -> String {
-    let sents = sentences(user);
+    let script = user
+        .split_once("\nGUION:\n")
+        .map_or(user, |(_, script)| script);
+    let sents = sentences(script);
     let n = first_number_after(user, "nodos_objetivo")
         .unwrap_or_else(|| sents.len().max(6))
         .clamp(1, 200);

@@ -2,9 +2,24 @@
 
 Estado: diseño (2026-11-23); F0 a F3 implementadas el 2026-11-24 (ver «Estado de implementación»). Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
 
+## Continuidad de planos y rótulos
+
+La dirección parte de una acción visible de la escena. En una metáfora, el modelo busca un gesto, un objeto real o un efecto que comunique la idea. Cuando vuelve un objeto, puede cambiar el encuadre o mostrar la reacción que provoca. La memoria aporta los rasgos propios de los personajes presentes y la voz aprobada del diálogo puede aclarar su identidad. El lugar se deduce del plano y su narración. [Criterio visual](../../crates/ferimenty-playbook/assets/prompts/criterio_visual.md).
+
+En un documental o explicativo con sujeto dibujable y sin reparto confirmado, el encuadre da tamaño al objeto principal e incorpora hasta dos elementos adicionales nombrados en la voz. Busca primero expresiones completas y prioriza los objetos que reaparecen. Los cuadros con datos mantienen su composición específica. Los objetos reconocidos por el catálogo o la biblioteca quedan como objetos aunque el director los haya propuesto como figuras episódicas. La ortografía «Wi‑Fi» y «wifi» consulta la misma entrada. Las coincidencias parciales deben conservar el sustantivo principal, como «escaparate» en «escaparate vacío». [Resolución del sujeto](../../crates/ferimenty-app/src/stages/scenes.rs) · [Biblioteca](../../crates/ferimenty-playbook/src/icons.rs).
+
+Un lugar solo aporta fondo cuando existe una coincidencia ambiental. Los planos de varios objetos sin reparto les dan espacios propios según el aspecto del lienzo. En los símbolos rellenos se trazan los detalles interiores con contraste para conservar rasgos pequeños. El compilador identifica este cambio como `scene-compiler/10`. [Composición](../../crates/ferimenty-scene/src/composition.rs) · [Arte de símbolos](../../crates/ferimenty-playbook/src/icons.rs).
+
+La captura PNG y el motor animado reservan el rótulo editorial para la apertura, una lámina de texto, una cita, un dato o una indicación explícita. Los subtítulos responden a su ajuste del proyecto. [Pruebas de composición](../../crates/ferimenty-scene/tests/composition.rs).
+
 ## Apoyo, contacto y color en escenas narrativas
 
 La cobertura de objetos comprueba presencia. La composición usa además señales recuperables de la narración para dibujar algunas relaciones físicas. Un objeto apoyado puede quedar como protagonista sobre un tejado, una superficie de madera o una encimera. La vista desde arriba permite mostrar el objeto sobre un banco o mesa con un plano de detalle. Una bicicleta que se está usando dibuja a una figura sobre el asiento, con manos en el manillar y pies cerca de los pedales. Un observador se ubica en primer plano y un coche mencionado conserva un carril de fondo. Los cambios se guardan como `composition.staging` y se validan junto con los elementos requeridos.
+
+Cuando el sujeto se mueve de perfil, los bordes del camino se mantienen en el mismo eje. Al mostrar una ruta ascendente se usa una vista desde atrás y peldaños que decrecen hacia el fondo. El interior del vagón conserva la ventanilla en perspectiva y muestra a la persona mirando hacia ella. Una abertura del entorno se conserva como parte del fondo mientras no represente el acto central. Si la voz sitúa una puerta al fondo como destino visible, se coloca como elemento arquitectónico apoyado. Si el personaje presenta un objeto pequeño, el punto de montaje del objeto coincide con la mano. Cuando las dos acciones ocurren a lados distintos de una abertura, el segmentador puede usar dos planos dentro de su presupuesto.
+
+En un beat de objeto o criatura, con el reparto vacío y una silueta sin recurso equivalente, el director puede pedir un dibujo propio. Si el recurso existe pero omite un rasgo mencionado, queda de respaldo mientras el dibujante compone el sujeto completo. Los rasgos explícitos que ya determinan una geometría pueden fijar una estructura rellena antes de pedir coordenadas libres. Por ejemplo, una cúpula sobre un cuerpo ovalado, un contorno que se desvanece o un número anómalo de ojos son instrucciones reutilizables de composición. Las reglas y validaciones se aplican a cualquier adaptador local. La nueva versión del compilador marca las capturas viejas para volver a renderizar. Para aplicar cambios de dirección en una escena guardada, se regenera su especificación.
+
 
 Los dibujos de silueta propia pueden aceptar un tono del preset por medio de `props[].tint`. Cuando la narración nombra el objeto y el color, la composición conserva su identidad visual y aplica el tono. Si la acción deja una bicicleta estacionada, el motor dibuja solo la bicicleta y conserva el apoyo y la puerta que menciona la narración. Se reserva el énfasis tipográfico automático para datos explícitos. Los rótulos narrativos generados usan un solo color. Instruct es el modelo del perfil normal de imágenes. [Pruebas y límites](../continuidad.md#relaciones-físicas-en-el-plano-2026-11-28).
 
@@ -50,7 +65,7 @@ Misma memoria aprobada y reparto para todas (el lugar de la historia es «interi
 
 Lectura honesta: la cobertura sube de 42 % a 63 % sin subir el tiempo (713 s frente a 706 s) y con casi la mitad de tokens, porque hay menos reintentos y el director escribe campos cortos. La pasada de crítica añadió +83 % de tiempo (+590 s en 10 escenas) y no mejoró la cobertura (21/38 frente a 24/38, dentro del ruido); queda apagada por defecto. En N01, N04 y N07 con tres corridas más por configuración, la cobertura fue 12/24 (base) frente a 27/36 (v10) y el tiempo por escena de 86 s a 35 s, en parte por la corrección de erratas del título, que también habría ayudado a v9. Una corrida por configuración y 10 escenas: el ruido de muestreo es grande. La corrida base v9 de 10 escenas coincidió con un `cargo check` breve en la misma máquina (no se repitió).
 
-Lectura visual (`/Users/luis/Documents/Ferimenty-pruebas/fidelidad/`, carpetas `base-v9/` y `v10-final/`): N01 pasa de dos células lisas a dos células con casco y brazos en guardia; N02 muestra al virus sobre la célula en el torrente; N03 muestra una moneda grande, una flecha que sube y una montaña. Fallos que se ven: en N01 las dos figuras se solapan; N05 y N09 llevan el fondo de interior del cuerpo de la memoria aunque la narración no lo pida (la memoria fija un lugar para toda la historia); N09 («tres pasos») es un personaje pequeño con una etiqueta y mucho vacío, porque `flow-steps` no existe (F5).
+Lectura visual (`pruebas/fidelidad/`, carpetas `base-v9/` y `v10-final/`): N01 pasa de dos células lisas a dos células con casco y brazos en guardia; N02 muestra al virus sobre la célula en el torrente; N03 muestra una moneda grande, una flecha que sube y una montaña. Fallos que se ven: en N01 las dos figuras se solapan; N05 y N09 llevan el fondo de interior del cuerpo de la memoria aunque la narración no lo pida (la memoria fija un lugar para toda la historia); N09 («tres pasos») es un personaje pequeño con una etiqueta y mucho vacío, porque `flow-steps` no existe (F5).
 
 ## Estado v12: composición
 
@@ -69,7 +84,7 @@ Rama `feat/fidelidad-composicion`, contrato [v12](CAMBIO-12.md). Problema que at
 
 ### Medición con Qwen3-4B instruct real (perfil `dev-mac`, 10 narraciones, una corrida; `bench/fidelidad/resultados/v12-diez`)
 
-Comando: `python3 -I bench/fidelidad/run_fidelidad.py --bin RUTA --out DIR --ids N01,...,N10`; luego `resumen.py DIR` y `composicion.py DIR_PNG`. Entorno: macOS arm64, 8 GB, Ollama con `qwen3:4b-instruct-2507-q4_K_M`, binario release del commit medido. Imágenes y hoja de contacto: `/Users/luis/Documents/Ferimenty-pruebas/fidelidad/v11/` (la carpeta se llama v11 por pedido del orquestador; el contrato es v12).
+Comando: `python3 -I bench/fidelidad/run_fidelidad.py --bin RUTA --out DIR --ids N01,...,N10`; luego `resumen.py DIR` y `composicion.py DIR_PNG`. Entorno: macOS arm64, 8 GB, Ollama con `qwen3:4b-instruct-2507-q4_K_M`, binario release del commit medido. Imágenes y hoja de contacto: `pruebas/fidelidad/v11/` (la carpeta se llama v11 por pedido del orquestador; el contrato es v12).
 
 | | v10-final | v12 |
 | --- | --- | --- |
@@ -101,7 +116,7 @@ Rama `feat/fidelidad-iconos-cobertura`, contrato [v13](CAMBIO-13.md). Evaluació
 
 ### Medición con Qwen3-4B instruct real (`dev-mac`, una corrida por configuración, `bench/fidelidad/resultados/v13-*`)
 
-Entorno: macOS arm64 8 GB, Ollama nativo, binario release de cada commit; la máquina tenía otra carga durante la línea base (load average 11 a 23): sus tiempos son altos y no comparables con la tabla v12. Cobertura con el evaluador corregido, con `--sin-biblioteca` para la línea base. Imágenes y hojas: `/Users/luis/Documents/Ferimenty-pruebas/fidelidad/v13/`.
+Entorno: macOS arm64 8 GB, Ollama nativo, binario release de cada commit; la máquina tenía otra carga durante la línea base (load average 11 a 23): sus tiempos son altos y no comparables con la tabla v12. Cobertura con el evaluador corregido, con `--sin-biblioteca` para la línea base. Imágenes y hojas: `pruebas/fidelidad/v13/`.
 
 | | Ajuste (10) base v12 | Ajuste v13 | Held-out (12) base v12 | Held-out v13 |
 | --- | --- | --- | --- | --- |
@@ -440,6 +455,20 @@ Si la voz vuelve a mencionar el sujeto de un plano anterior que tuvo un prop pro
 El director local puede pedir un contorno nuevo con `@dibujo` al final de la primera pista. Cuando la pista principal o su acción contienen un modificador de estado físico, como «partido», «doblado» o «caído», el motor busca una variante del símbolo con ese estado. Una caída o inversión puede componerse orientando la silueta conocida. Para otros cambios sin variante, el dibujante recibe el objeto y el estado que debe mostrar y devuelve las capas. El fragmento validado tiene prioridad como foco y puede sustituir el símbolo anterior del mismo sujeto. Si la pista es un plano de detalle, puede ocupar la composición por sí sola. Las señales de apoyo se eligen por su contribución a la escena, con indicaciones para dejar a la voz los sonidos y reacciones que ya explica.
 
 Las reglas operan sobre la dirección interna y el contrato de capas del dibujante. El [corpus de encuadres](../../bench/fidelidad/fixtures/encuadres-nuevos.json) permite comparar el hecho narrado, el plan, la spec y el PNG en historias de temas distintos.
+
+El dibujante recibe instrucciones para que los recorridos, sus bordes y el punto de contacto se lean en una vista común. La capa `strip` dibuja una superficie rellena a partir de filas `[y, izquierda, derecha]` ordenadas de arriba abajo. Permite alinear franjas anidadas y variar su ancho en perspectiva. En un primer plano aislado generado automáticamente, el fondo ambiental requiere respaldo de la narración o de su reparto. Las indicaciones del editor conservan prioridad. [Instrucciones del dibujante](../../crates/ferimenty-playbook/assets/prompts/dibujante_escena.md).
+
+El director puede pedir una única ilustración para conservar el contacto físico entre dos objetos. Si la primera respuesta para un dibujo solicitado contiene geometría inutilizable, el dibujante puede reintentarlo una vez con formas más sencillas. El lector de direcciones del modelo interpreta las etiquetas normales mediante el catálogo y reserva los símbolos fijados para las elecciones del editor.
+
+Si el autor agota los intentos, el respaldo puede conservar un objeto del plan o de la narración como foco cuando el plano carece de reparto. Conserva la dirección disponible para que el dibujante pueda resolver una solicitud pendiente. El resultado conserva su estado de respaldo.
+
+Un fondo automático requiere que la narración del plano nombre el lugar o uno de sus alias por palabras completas. Las elecciones de fondo del editor conservan prioridad. Si hay un sujeto principal fuera del catálogo, su dibujo puede desplazar una solicitud automática de un detalle secundario. El arte de biblioteca aplica el color explícito del objeto mediante su relleno o trazo, con las líneas interiores legibles. El compilador usa `scene-compiler/11` para este cambio.
+
+La recuperación automática de símbolos deja fuera menciones explícitas de ausencia, como «sin un motor». Si el objeto también aparece afirmativamente en el plano, puede ser candidato. En un explicativo sin reparto, cuando las palabras del foco aparecen en la narración y el catálogo carece de ese objeto, la dirección puede enviarlo al dibujante antes de sustituirlo por un sustantivo más frecuente.
+
+Un plano aislado de un cierre con bisagra puede usar una composición con marco y hoja compartidos entre estados. El borde diferencia el contacto de la abertura. La composición coloca un obstáculo visible en la junta y representa el sentido del flujo si la narración lo indica. Para una narración con estados opuestos y espacio para otra imagen, la segmentación propone un corte en una pausa. El segundo plano requiere tiempos de palabra válidos y al menos 1,5 segundos de lectura a cada lado. El modo de cantidad exacta conserva su presupuesto y las direcciones editadas conservan prioridad.
+
+Para un recorrido obstruido, el dibujante puede elegir materiales y una forma de obstáculo. Si la dirección pide un dibujo y la voz confirma un recorrido físico y un obstáculo reconocible, Rust puede componerlos directamente sobre un eje común con colores disponibles en los seis presets del núcleo. Cuando hay varias formas de obstáculo posibles, el instante elegido por el director debe identificar cuál se ve. La vía de capas libres sigue disponible para formas que requieren otra construcción.
 
 ## Objetos ilustrados por estilo
 

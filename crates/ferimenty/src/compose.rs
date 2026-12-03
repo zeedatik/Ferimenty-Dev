@@ -10,7 +10,7 @@ use ferimenty_adapter_sqlite::SqliteRepository;
 use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig, QwenConfig, QwenTts};
 use ferimenty_adapter_tts_say::{SayConfig, SayTts};
 use ferimenty_app::{App, AppConfig, AppDeps, RandomIdGen, SemaphoreGate};
-use ferimenty_config::Config;
+use ferimenty_config::{Config, LlmConfig};
 use ferimenty_domain::{Clock, FerimentyError};
 use ferimenty_ports::{
     LlmBackend, LlmRole, MotionCapturer, SceneCapturer, SpeechSynthesizer, VideoAssembler,
@@ -85,6 +85,94 @@ fn host_lock_path(path: &Path) -> Result<PathBuf, FerimentyError> {
     Ok(PathBuf::from(home).join(directory).join("heavy-turn.lock"))
 }
 
+pub fn ollama_config(l: &LlmConfig) -> OllamaConfig {
+    let mut c = OllamaConfig::default();
+    if let Some(v) = &l.base_url {
+        c.base_url = v.clone();
+    }
+    if let Some(v) = &l.writer_model {
+        c.writer_model = v.clone();
+    }
+    if let Some(v) = &l.planner_model {
+        c.planner_model = v.clone();
+    }
+    if let Some(v) = &l.scene_model {
+        c.scene_model = v.clone();
+    }
+    c.illustration_model.clone_from(&l.illustration_model);
+    c.thinking_model = l.thinking_model.clone();
+    if let Some(v) = l.num_ctx {
+        c.num_ctx = v;
+    }
+    let limits = l.role_limits;
+    c.role_limits = [
+        (LlmRole::ScriptWriter, limits.script_writer),
+        (LlmRole::Critic, limits.critic),
+        (LlmRole::Segmenter, limits.segmenter),
+        (LlmRole::SceneAuthor, limits.scene_author),
+        (LlmRole::SceneFixer, limits.scene_fixer),
+    ]
+    .into_iter()
+    .map(|(role, limits)| {
+        (
+            role,
+            RequestLimits {
+                num_ctx: limits.num_ctx,
+                max_output_tokens: limits.max_output_tokens,
+            },
+        )
+    })
+    .collect();
+    if let Some(v) = l.thinking_budget_tokens {
+        c.thinking_budget_tokens = v;
+    }
+    if let Some(v) = &l.keep_alive {
+        c.keep_alive = v.clone();
+    }
+    c
+}
+
+/// Comprueba conectividad y modelos sin cargar pesos ni abrir una base de proyectos.
+pub async fn check_llm(cfg: &Config) -> Result<(), FerimentyError> {
+    if cfg.llm.adapter != "ollama" {
+        println!(
+            "LLM: {} (sin servidor Ollama en este perfil)",
+            cfg.llm.adapter
+        );
+        return Ok(());
+    }
+
+    let backend = OllamaBackend::new(ollama_config(&cfg.llm))?;
+    let report = backend
+        .diagnostics()
+        .await
+        .ok_or_else(|| FerimentyError::Internal("Ollama no devolvió su diagnóstico".into()))?;
+    if let Some(error) = report.error {
+        return Err(FerimentyError::ToolMissing(error));
+    }
+    println!("Ollama disponible en {}", report.endpoint);
+    let mut missing = Vec::new();
+    for model in report.models {
+        if model.required && !model.installed {
+            missing.push(format!("{}: {}", model.role, model.name));
+        }
+        let status = match (model.installed, model.required) {
+            (true, _) => "instalado",
+            (false, true) => "falta descargar",
+            (false, false) => "opcional, falta descargar",
+        };
+        println!("{}: {} ({status})", model.role, model.name);
+    }
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(FerimentyError::ToolMissing(format!(
+            "Faltan modelos en Ollama. {}",
+            missing.join(" · ")
+        )))
+    }
+}
+
 /// Construye los adaptadores del perfil. `data_dir` sustituye a `[data] dir` si se indica.
 pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyError> {
     let data_dir = data_dir.map_or_else(|| cfg.data.dir.clone(), Path::to_path_buf);
@@ -106,50 +194,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
     };
     let llm: Arc<dyn LlmBackend> = match cfg.llm.adapter.as_str() {
         "ollama" => {
-            let mut c = OllamaConfig::default();
-            let l = &cfg.llm;
-            if let Some(v) = &l.base_url {
-                c.base_url = v.clone();
-            }
-            if let Some(v) = &l.writer_model {
-                c.writer_model = v.clone();
-            }
-            if let Some(v) = &l.planner_model {
-                c.planner_model = v.clone();
-            }
-            if let Some(v) = &l.scene_model {
-                c.scene_model = v.clone();
-            }
-            c.illustration_model.clone_from(&l.illustration_model);
-            c.thinking_model = l.thinking_model.clone();
-            if let Some(v) = l.num_ctx {
-                c.num_ctx = v;
-            }
-            let limits = l.role_limits;
-            c.role_limits = [
-                (LlmRole::ScriptWriter, limits.script_writer),
-                (LlmRole::Critic, limits.critic),
-                (LlmRole::Segmenter, limits.segmenter),
-                (LlmRole::SceneAuthor, limits.scene_author),
-                (LlmRole::SceneFixer, limits.scene_fixer),
-            ]
-            .into_iter()
-            .map(|(role, limits)| {
-                (
-                    role,
-                    RequestLimits {
-                        num_ctx: limits.num_ctx,
-                        max_output_tokens: limits.max_output_tokens,
-                    },
-                )
-            })
-            .collect();
-            if let Some(v) = l.thinking_budget_tokens {
-                c.thinking_budget_tokens = v;
-            }
-            if let Some(v) = &l.keep_alive {
-                c.keep_alive = v.clone();
-            }
+            let c = ollama_config(&cfg.llm);
             app_cfg.script_thinking_budget_tokens = c
                 .thinking_model
                 .as_deref()

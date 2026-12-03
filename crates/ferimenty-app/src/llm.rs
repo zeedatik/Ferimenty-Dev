@@ -55,8 +55,9 @@ pub(crate) fn segmenter_user(p: &Project, script: &str, target: &SegmentTarget) 
             (words as f32 / target.ideal.max(1) as f32).round() as u32
         )
     };
+    let editorial = crate::script_prompts::editorial(&p.prompt_inicial).guide();
     format!(
-        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\n{density}{approved_cast}\nGUION:\n{script}",
+        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\n{density}{approved_cast}PROPÓSITO EDITORIAL: {editorial}\nGUION:\n{script}",
         chars
             .iter()
             .map(|s| s.as_str())

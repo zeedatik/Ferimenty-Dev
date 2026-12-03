@@ -226,8 +226,12 @@ impl PipelineService for App {
                 t
             })
             .collect();
-        let joined = texts.join("\n\n");
-        let words = count_words(&joined) as u32;
+        let words = count_words(&texts.join("\n\n")) as u32;
+        let joined = paragraphs
+            .iter()
+            .map(|paragraph| crate::dialogue::clean_submitted_paragraph(&paragraph.text))
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let est_seconds = words as f32 / WORDS_PER_SECOND;
         let target = p.duracion_objetivo_seg;
         if errors.is_empty() && (est_seconds < target * 0.6 || est_seconds > target * 1.4) {

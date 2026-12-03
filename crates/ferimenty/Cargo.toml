@@ -12,6 +12,7 @@ name = "ferimenty"
 path = "src/lib.rs"
 
 [dependencies]
+ferimenty-transport-tls.workspace = true
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
 ferimenty-playbook.workspace = true

@@ -202,7 +202,7 @@ fn number_token(tok: &str) -> String {
     out
 }
 
-const ABBREVIATIONS: [(&str, &str); 24] = [
+const ABBREVIATIONS: [(&str, &str); 26] = [
     ("Sr.", "señor"),
     ("Sra.", "señora"),
     ("Srta.", "señorita"),
@@ -225,7 +225,9 @@ const ABBREVIATIONS: [(&str, &str); 24] = [
     ("EE.UU.", "Estados Unidos"),
     ("p. ej.", "por ejemplo"),
     ("a. m.", "de la mañana"),
+    ("a.m.", "de la mañana"),
     ("p. m.", "de la tarde"),
+    ("p.m.", "de la tarde"),
     ("vs.", "contra"),
 ];
 

@@ -24,6 +24,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
         &["domain", "ports", "playbook", "scene"],
     ),
     ("ferimenty-config", &[]),
+    ("ferimenty-transport-tls", &[]),
     ("ferimenty-licensing", &[]),
     ("ferimenty-cloud-core", &["licensing"]),
     ("ferimenty-cloud-testkit", &["cloud-core", "licensing"]),
@@ -46,6 +47,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
             "cloud-adapter-http",
             "cloud-adapter-mongo",
             "cloud-adapter-stripe",
+            "transport-tls",
             "licensing",
         ],
     ),
@@ -81,6 +83,7 @@ const INTERNAL: &[(&str, &[&str])] = &[
             "adapter-tts-http",
             "adapter-align-proportional",
             "adapter-http",
+            "transport-tls",
             "adapter-mcp",
             "testkit",
         ],
@@ -114,7 +117,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-playbook",
-        &["include_dir", "quick-xml", "serde", "serde_json"],
+        &["include_dir", "quick-xml", "serde", "serde_json", "regex"],
     ),
     (
         "ferimenty-scene",
@@ -152,6 +155,10 @@ const EXTERNAL: &[(&str, &[&str])] = &[
         ],
     ),
     ("ferimenty-config", &["serde", "toml", "thiserror"]),
+    (
+        "ferimenty-transport-tls",
+        &["axum", "tokio", "tokio-rustls"],
+    ),
     (
         "ferimenty-licensing",
         &[
@@ -231,6 +238,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "getrandom",
             "async-trait",
             "serde_json",
+            "url",
         ],
     ),
     (

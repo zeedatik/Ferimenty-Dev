@@ -38,18 +38,144 @@ pub(crate) fn suggested_protagonist(idea: &str) -> Option<String> {
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Editorial {
+    Story,
+    Documentary,
+    Explainer,
+    Auto,
+}
+
+pub(crate) fn editorial(idea: &str) -> Editorial {
+    let text = fold(idea);
+    let words = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let starts = |prefixes: &[&str]| {
+        prefixes.iter().any(|p| {
+            words == *p
+                || words
+                    .strip_prefix(p)
+                    .is_some_and(|tail| tail.starts_with(' '))
+        })
+    };
+    if starts(&[
+        "documental",
+        "mini documental",
+        "microdocumental",
+        "reportaje",
+        "haz un documental",
+        "un documental",
+        "video documental",
+    ]) {
+        Editorial::Documentary
+    } else if starts(&[
+        "explica",
+        "explicame",
+        "explicacion",
+        "video explicativo",
+        "un video explicando",
+        "haz un video explicando",
+        "como funciona",
+        "como funcionan",
+        "que ocurre cuando",
+        "que pasa cuando",
+        "que le pasa",
+        "por que ocurre",
+        "tutorial",
+    ]) {
+        Editorial::Explainer
+    } else if starts(&[
+        "cuento",
+        "un cuento",
+        "escribe un cuento",
+        "relato",
+        "una historia",
+        "historia ficticia",
+        "imagina que",
+        "cuenta una historia",
+    ]) || suggested_protagonist(idea).is_some()
+    {
+        Editorial::Story
+    } else {
+        Editorial::Auto
+    }
+}
+
+impl Editorial {
+    pub(crate) fn guide(self) -> &'static str {
+        match self {
+            Self::Story => {
+                "Historia. Abre con un cambio concreto. Sigue una decisión, su consecuencia y el desenlace."
+            }
+            Self::Documentary => {
+                "Documental. Abre con un contraste verificable. Ubica el caso si la idea da lugar o época, explica qué ocurrió y cierra con su consecuencia. Distingue hechos de hipótesis. Las cifras, años, causas y citas deben venir de la IDEA ORIGINAL. Si faltan datos, explica el contraste en palabras sin suplirlos con estimaciones ni con información recordada. Usa mapas, escalas o comparaciones si aclaran hechos aportados."
+            }
+            Self::Explainer => {
+                "Explicativo. Abre con la pregunta o el efecto que se quiere entender. Presenta las piezas necesarias y encadena causa, mecanismo y resultado. Usa un ejemplo, una vista de conjunto o un corte esquemático cuando ayuden. Cierra contestando la pregunta inicial. Conserva el grado de certeza de la evidencia."
+            }
+            Self::Auto => {
+                "Deduce el propósito de la idea y adapta la estructura. Un relato sigue decisiones y consecuencias. Un documental ubica hechos y explica su importancia. Una explicación ordena las partes o pasos de un mecanismo. Abre con el hecho, la pregunta o el cambio que interese y cierra cumpliendo esa promesa."
+            }
+        }
+    }
+}
+
+pub(crate) fn unprovided_documentary_numbers(idea: &str, script: &str) -> Vec<String> {
+    let numbers = |text: &str| -> std::collections::BTreeSet<String> {
+        text.split(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',')))
+            .map(|part| part.trim_matches(['.', ',']).replace(',', "."))
+            .filter(|part| !part.is_empty())
+            .collect()
+    };
+    let allowed = numbers(idea);
+    numbers(script)
+        .difference(&allowed)
+        .take(8)
+        .cloned()
+        .collect()
+}
+
 pub(crate) fn writer_system(policy: &EffortPolicy, p: &Project) -> String {
     let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let paragraphs = (band.target as f32 / 45.0).round().max(3.0) as u32;
+    let purpose = editorial(&p.prompt_inicial);
+    if purpose != Editorial::Story {
+        return format!(
+            "Eres guionista de videos cortos en {}. {} Engancha en los primeros 3–6 segundos. Cada párrafo agrega información, una decisión o un paso relevante. Conserva los hechos y nombres de la idea. Evita inventar personas, citas o cifras para ilustrar información real. Escribe entre {} y {} palabras (objetivo {}) en párrafos separados por una línea en blanco. Entrega solo voz en off. Si es ficción con diálogo directo, marca cada turno [voz femenina: NOMBRE] o [voz masculina: NOMBRE].",
+            language_name(&p.ajustes.idioma),
+            purpose.guide(),
+            band.min,
+            band.max,
+            band.target
+        );
+    }
     system_prompt(policy.writer_prompt)
         .replace("{{idioma}}", language_name(&p.ajustes.idioma))
         .replace("{{palabras_min}}", &band.min.to_string())
         .replace("{{palabras_max}}", &band.max.to_string())
         .replace("{{palabras_objetivo}}", &band.target.to_string())
         .replace("{{parrafos_aprox}}", &paragraphs.to_string())
+        + "\nRETENCIÓN: En 3–6 segundos abre una pregunta con un hecho concreto. Cada párrafo añade una pista, decisión o consecuencia. Cierra la pregunta con una imagen o acción.\nDIÁLOGO: Solo para conversaciones, separa las intervenciones en párrafos. Empieza cada uno con [voz femenina: NOMBRE] o [voz masculina: NOMBRE]. Conserva nombre y voz por personaje. La narración general va sin marca."
 }
 
 fn story_depth_guide(p: &Project) -> &'static str {
+    if editorial(&p.prompt_inicial) != Editorial::Story {
+        return match p.ajustes.profundidad_historia {
+            Some(StoryDepth::Low) => {
+                "Breve. Presenta la idea central, el paso o hecho decisivo y su resultado."
+            }
+            Some(StoryDepth::Medium) => {
+                "Equilibrada. Añade contexto y explica los pasos o hechos que cambian el resultado."
+            }
+            Some(StoryDepth::High) => {
+                "A fondo. Explica cómo se conectan los pasos o los hechos, incorpora un ejemplo o comparación pertinente y desarrolla el resultado."
+            }
+            None => "",
+        };
+    }
     match p.ajustes.profundidad_historia {
         Some(StoryDepth::Low) => {
             "Breve. Cuenta el hecho central con un objetivo, una acción y su resultado. Usa detalles concretos solo cuando expliquen una decisión o ayuden a imaginar el momento."
@@ -61,6 +187,39 @@ fn story_depth_guide(p: &Project) -> &'static str {
             "A fondo. Desarrolla la motivación, el obstáculo, una decisión con un costo y una consecuencia que cambie la situación. Incluye detalles concretos que expliquen un cambio o preparen el desenlace. Da espacio a los momentos decisivos y evita subtramas de relleno."
         }
         None => "",
+    }
+}
+
+fn casting_hint(p: &Project) -> String {
+    const ES: [(&str, &str); 16] = [
+        ("Amalia", "Darío"),
+        ("Inés", "Nicolás"),
+        ("Nuria", "Julián"),
+        ("Clara", "Gael"),
+        ("Vera", "Emilio"),
+        ("Malena", "Rafael"),
+        ("Elena", "Bruno"),
+        ("Lía", "León"),
+        ("Renata", "Felipe"),
+        ("Ariadna", "Simón"),
+        ("Rocío", "Iván"),
+        ("Nadia", "Ramiro"),
+        ("Julia", "Adrián"),
+        ("Marina", "Samuel"),
+        ("Alba", "Andrés"),
+        ("Isabel", "Tadeo"),
+    ];
+    let hex = ferimenty_domain::logic::hash::sha256_hex(p.id.as_str().as_bytes());
+    let index = u8::from_str_radix(&hex[..2], 16).unwrap_or(0) as usize % ES.len();
+    let (f, m) = ES[index];
+    if p.ajustes.idioma.split('-').next() == Some("es") {
+        format!(
+            "REPARTO: Conserva los nombres aportados por el usuario. Para el personaje principal sin nombre, elige {f} si es mujer o {m} si es hombre, si encaja con el contexto. Mantén la identidad y el género establecidos. No uses nombres de ejemplo de otras indicaciones.\n"
+        )
+    } else {
+        format!(
+            "REPARTO: conserva los nombres aportados y usa nombres apropiados a la región y época para personajes sin nombre. La variante de reparto para este proyecto es {index}.\n"
+        )
     }
 }
 
@@ -76,7 +235,7 @@ pub(crate) fn writer_user(p: &Project) -> String {
     );
     if p.ajustes.profundidad_historia.is_some() {
         s.push_str(&format!(
-            "profundidad_historia: {}\nDistribuye las palabras entre planteamiento, desarrollo y cierre. Dedica la mayor parte al desarrollo y cuenta lo que ocurre después de la decisión principal.\n",
+            "profundidad_historia: {}\nDistribuye las palabras entre apertura, desarrollo y cierre.\n",
             story_depth_guide(p)
         ));
     }
@@ -88,8 +247,19 @@ pub(crate) fn writer_user(p: &Project) -> String {
     if !cons.is_empty() {
         s.push_str(&format!("restricciones: {cons}\n"));
     }
-    if let Some(name) = suggested_protagonist(&p.prompt_inicial) {
-        s.push_str(&format!("protagonista_sugerido: {name}\n"));
+    if matches!(
+        editorial(&p.prompt_inicial),
+        Editorial::Story | Editorial::Auto
+    ) {
+        if editorial(&p.prompt_inicial) == Editorial::Story {
+            s.push_str(&casting_hint(p));
+        } else {
+            s.push_str("Usa reparto únicamente si corresponde a la intención narrativa. ");
+            s.push_str(&casting_hint(p));
+        }
+        if let Some(name) = suggested_protagonist(&p.prompt_inicial) {
+            s.push_str(&format!("protagonista_sugerido: {name}\n"));
+        }
     }
     s
 }
@@ -119,9 +289,16 @@ pub(crate) fn rewrite_user(
     prompt
 }
 
-pub(crate) fn critic_system(policy: &EffortPolicy) -> String {
-    let mut s = system_prompt("critico_rubrica");
-    if policy.critic_thinking != ThinkingPlan::Off {
+pub(crate) fn critic_system(policy: &EffortPolicy, purpose: Editorial) -> String {
+    let mut s = if purpose == Editorial::Story {
+        system_prompt("critico_rubrica")
+    } else {
+        format!(
+            "Evalúa la narración según la idea original. {} Puntúa cada criterio con 0 si falla, 1 si cumple parcialmente y 2 si cumple con precisión. Gancho: interés concreto desde la primera frase. Protagonista: tema o sujeto central bien definido. Conflicto_apuestas: pregunta principal y por qué importa. Arco: progresión lógica de hechos, causas, pasos o decisiones. Cierre: cumple la promesa del inicio. Desarrollo: fidelidad, ejemplos pertinentes y ninguna afirmación inventada o presentada con certeza injustificada. Ritmo_claridad: se entiende al oído, cada párrafo hace avanzar el tema. Para ficción aplica estos criterios a personajes y decisiones. Señala de dos a cuatro ajustes con fragmentos del guion. Devuelve solo JSON {{\"criterios\":{{\"gancho\":0,\"protagonista\":0,\"conflicto_apuestas\":0,\"arco\":0,\"cierre\":0,\"desarrollo\":0,\"ritmo_claridad\":0}},\"comentarios\":\"...\"}}.",
+            purpose.guide()
+        )
+    };
+    if policy.critic_thinking != ThinkingPlan::Off && purpose == Editorial::Story {
         s.push('\n');
         s.push_str(&system_prompt("critico_rubrica_alto"));
     }
@@ -137,8 +314,17 @@ pub(crate) fn critic_user(p: &Project, text: &str, findings: &ScriptFindings) ->
         || "ninguno".to_string(),
         |c| format!("{} (apariciones={})", c.name, c.count),
     );
+    let purpose = editorial(&p.prompt_inicial);
+    let guide = if purpose == Editorial::Story {
+        String::new()
+    } else {
+        format!(
+            "PROPÓSITO EDITORIAL: {} Para un documental o explicación, evalúa el tema central en protagonista, la pregunta relevante en conflicto_apuestas y la progresión de hechos o pasos en arco. Un tema concreto cumple protagonista sin un personaje humano.\n",
+            purpose.guide()
+        )
+    };
     format!(
-        "IDEA ORIGINAL: {}\nduracion_objetivo: {} s\n{}DATOS MEDIDOS: palabras={} (banda {}-{}), protagonista_detectado={protagonist}, primera_frase_palabras={}\nGUION A EVALUAR:\n{text}",
+        "IDEA ORIGINAL: {}\nduracion_objetivo: {} s\n{guide}{}DATOS MEDIDOS: palabras={} (banda {}-{}), protagonista_detectado={protagonist}, primera_frase_palabras={}\nGUION A EVALUAR:\n{text}",
         p.prompt_inicial.trim(),
         p.duracion_objetivo_seg.round() as u32,
         p.ajustes
@@ -263,14 +449,15 @@ pub(crate) fn extractor_user(
         .map(|c| json!({"name": c.name, "apariciones": c.count}))
         .collect();
     let mut s = format!(
-        "CANDIDATOS DE PROTAGONISTA (calculados): {}\nCATÁLOGO: {}\nprofundidad: {}\nGUION APROBADO:\n{text}\n",
+        "CANDIDATOS DE PROTAGONISTA (calculados): {}\nCATÁLOGO: {}\nprofundidad: {}\nGUION APROBADO:\n{text}\nIDEA ORIGINAL (referencia visual): {}\n",
         json!(cands),
         json!({
             "preset": style.preset, "palette": palette,
             "symbols": catalog.cast.keys().collect::<Vec<_>>(),
             "accessories": catalog.props.keys().collect::<Vec<_>>(),
         }),
-        depth_name(depth)
+        depth_name(depth),
+        json!(p.prompt_inicial)
     );
     if !retry.is_empty() {
         s.push_str(&format!(
@@ -304,6 +491,19 @@ mod tests {
     }
 
     #[test]
+    fn invented_names_vary_by_project_while_named_characters_are_preserved() {
+        let mut p = project(60.0);
+        let mut choices = std::collections::BTreeSet::new();
+        for id in 1..=24 {
+            p.id = ferimenty_domain::ProjectId::new(format!("project-{id}"));
+            let user = writer_user(&p);
+            assert!(user.contains("protagonista_sugerido: Lía"));
+            choices.insert(casting_hint(&p));
+        }
+        assert!(choices.len() >= 8);
+    }
+
+    #[test]
     fn writer_prompts_carry_the_computed_range_in_every_effort() {
         for effort in ScriptEffort::ALL {
             let policy = EffortPolicy::for_effort(effort);
@@ -332,6 +532,53 @@ mod tests {
     }
 
     #[test]
+    fn purpose_changes_the_writer_and_critic_without_requiring_a_cast() {
+        let policy = EffortPolicy::for_effort(ScriptEffort::High);
+        for (idea, expected, marker) in [
+            (
+                "Documental sobre un pueblo construido alrededor de un faro",
+                Editorial::Documentary,
+                "contraste verificable",
+            ),
+            (
+                "¿Cómo funciona una brújula?",
+                Editorial::Explainer,
+                "causa, mecanismo y resultado",
+            ),
+            (
+                "Una historia sobre un reloj que guarda recuerdos",
+                Editorial::Story,
+                "PROTAGONISTA CLARO Y NOMBRADO",
+            ),
+            (
+                "La estación abandonada del desierto",
+                Editorial::Auto,
+                "Deduce el propósito",
+            ),
+        ] {
+            let mut p = project(60.0);
+            p.prompt_inicial = idea.into();
+            assert_eq!(editorial(idea), expected);
+            assert!(writer_system(&policy, &p).contains(marker));
+            if matches!(expected, Editorial::Documentary | Editorial::Explainer) {
+                assert!(!writer_user(&p).contains("REPARTO:"));
+                assert!(critic_system(&policy, expected).contains("tema o sujeto central"));
+            }
+        }
+    }
+
+    #[test]
+    fn documentary_numbers_must_come_from_the_idea() {
+        assert_eq!(
+            unprovided_documentary_numbers(
+                "La longitud fue de 3,5 km.",
+                "Se extendió 3.5 km en 2019 para 100.000 personas."
+            ),
+            ["100.000", "2019"]
+        );
+    }
+
+    #[test]
     fn user_message_has_range_and_suggested_name() {
         let user = writer_user(&project(60.0));
         assert!(user.contains("palabras: 138-186 (objetivo 162)"), "{user}");
@@ -348,8 +595,14 @@ mod tests {
 
     #[test]
     fn critic_and_extractor_prompts_are_complete() {
-        let low = critic_system(&EffortPolicy::for_effort(ScriptEffort::Low));
-        let high = critic_system(&EffortPolicy::for_effort(ScriptEffort::High));
+        let low = critic_system(
+            &EffortPolicy::for_effort(ScriptEffort::Low),
+            Editorial::Story,
+        );
+        let high = critic_system(
+            &EffortPolicy::for_effort(ScriptEffort::High),
+            Editorial::Story,
+        );
         assert!(low.contains("conflicto_apuestas") && !low.contains("Antes de puntuar, razona"));
         assert!(high.contains("Antes de puntuar, razona"));
         for depth in [

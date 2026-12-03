@@ -283,10 +283,10 @@ async fn brief_view_shows_context_direction_and_flags_a_stale_direction() {
         Some(view.brief.hash.as_str())
     );
 
-    // Cambiar el tono cambia el contexto: la dirección guardada queda obsoleta.
+    // Cambiar el formato modifica el contexto y deja obsoleta la dirección guardada.
     let mut patch = ProjectPatch::default();
     let mut ajustes = h.app.get(&id).await.unwrap().ajustes;
-    ajustes.tonos_guion = vec!["comedia".into()];
+    ajustes.estilo.aspecto = ferimenty_domain::Aspect::Square;
     patch.ajustes = Some(ajustes);
     h.app.update(&id, patch, None).await.unwrap();
     let view = h
@@ -295,7 +295,8 @@ async fn brief_view_shows_context_direction_and_flags_a_stale_direction() {
         .await
         .unwrap();
     assert!(view.direction_stale);
-    assert_eq!(view.brief.tone[0].id, "comedia");
+    assert_eq!(view.brief.tone[0].id, "suspenso");
+    assert_eq!(view.brief.canvas.aspect, "1:1");
     assert!(
         h.app.scene_brief(&id, &b01, ShotKind::After).await.is_err(),
         "sin corte no hay segundo plano"

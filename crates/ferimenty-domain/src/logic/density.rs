@@ -241,14 +241,22 @@ fn split_point(text: &str) -> Option<usize> {
     if n < 2 * MIN_BEAT_WORDS {
         return None;
     }
+    let positions = || {
+        (MIN_BEAT_WORDS..=n - MIN_BEAT_WORDS).filter(|&i| !splits_meridiem(words[i - 1], words[i]))
+    };
     let pick = |marks: &[char]| {
-        (MIN_BEAT_WORDS..=n - MIN_BEAT_WORDS)
+        positions()
             .filter(|&i| words[i - 1].ends_with(marks))
             .min_by_key(|&i| i.abs_diff(n / 2))
     };
     pick(&['.', '!', '?', '…'])
         .or_else(|| pick(&[';', ':', ',']))
-        .or(Some(n / 2))
+        .or_else(|| positions().min_by_key(|&i| i.abs_diff(n / 2)))
+}
+
+pub fn splits_meridiem(left: &str, right: &str) -> bool {
+    matches!(left, "a." | "p." | "A." | "P.")
+        && (right.starts_with("m.") || right.starts_with("M."))
 }
 
 /// Resultado del ajuste determinista.

@@ -124,6 +124,9 @@ pub enum Staging {
     OnSurface { surface: Surface },
     Riding,
     Parked,
+    StepsIntoDepth,
+    LookingOut,
+    Presenting,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

@@ -428,7 +428,7 @@
       "shadow": 1,
       "arms": "a-point",
       "face_dx": 0.03,
-      "aliases": ["levanta la mano", "levantó la mano", "levantando la mano", "alza la mano", "alzó la mano", "con la mano en alto"]
+      "aliases": ["levanta la mano", "levantó la mano", "levantando la mano", "alza la mano", "alzó la mano", "con la mano en alto", "levantó el brazo", "alzó el brazo", "con el brazo en alto", "hizo señas"]
     },
     "cubre-oidos": {
       "rot": 0,
@@ -552,12 +552,10 @@
       "aliases": [
         "dentro del cuerpo",
         "torrente sanguineo",
-        "torrente",
         "sangre",
         "vena",
         "venas",
-        "organismo",
-        "interior"
+        "organismo"
       ],
       "native_cast": [
         "cuerpo",
@@ -630,6 +628,7 @@
       "native_cast": []
     },
     "parque": {"label":"parque","aliases":["jardín","plaza arbolada"],"native_cast":[]},
+    "vagon": {"label":"interior del tren","aliases":["dentro del tren","dentro del vagón","interior del vagón","ventana del tren","dentro del ferrocarril"],"native_cast":[]},
     "estacion": {"label":"estación","aliases":["andén","estación de tren","estación de metro"],"native_cast":[]},
     "cafeteria": {"label":"cafetería","aliases":["cafetería","barra del café","cafetería del barrio"],"native_cast":[]},
     "espacio": {

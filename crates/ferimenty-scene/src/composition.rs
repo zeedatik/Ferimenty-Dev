@@ -163,6 +163,20 @@ pub fn place(
     let base = if vert { w } else { h };
     let width = f.right - f.left;
     match comp.staging {
+        Some(Staging::StepsIntoDepth) if spec.cast.len() == 1 => {
+            let size = (0.40 * width).min(0.37 * fh);
+            let mut figure = Item::new(true, 0, w * 0.29, f.top + 0.76 * fh - size * 1.2, size);
+            figure.feet = size * 1.2;
+            return Some(vec![figure]);
+        }
+        Some(Staging::LookingOut) if spec.cast.len() == 1 => {
+            let size = (0.53 * width).min(0.45 * fh);
+            let feet = size * 1.2;
+            let y = (h * 0.60).min(f.safe_bottom - feet - h * 0.024);
+            let mut figure = Item::new(true, 0, w * 0.68, y, size);
+            figure.feet = feet;
+            return Some(vec![figure]);
+        }
         Some(Staging::OnSurface { surface }) if spec.props.len() == 1 && spec.cast.is_empty() => {
             let (ratio, height) = if surface == Surface::Roof {
                 (0.43, 0.37)
@@ -181,15 +195,16 @@ pub fn place(
         Some(Staging::Riding)
             if let Some(bike) = spec.props.iter().position(|p| p.id == "ic-bike") =>
         {
+            let approaching_barrier =
+                spec.cast.is_empty() && spec.props.iter().any(|p| p.id == "ic-barrier-block");
             let bike_w = (0.57 * width).min(0.66 * fh);
+            let bike_x = if approaching_barrier {
+                f.left + 0.33 * width
+            } else {
+                f.right - bike_w / 2.0
+            };
             let road_y = f.top + fh * 0.90;
-            let mut bicycle = Item::new(
-                false,
-                bike,
-                f.right - bike_w / 2.0,
-                road_y - bike_w * 0.416,
-                bike_w,
-            );
+            let mut bicycle = Item::new(false, bike, bike_x, road_y - bike_w * 0.416, bike_w);
             bicycle.up = bike_w * 0.416;
             bicycle.down = bicycle.up;
             let mut items = vec![bicycle];
@@ -205,11 +220,13 @@ pub fn place(
                 .iter()
                 .position(|p| matches!(p.id.as_str(), "ic-car" | "ic-barrier-block"))
             {
-                let size = (0.42 * width).min(0.50 * fh);
+                let size = ((if approaching_barrier { 0.34 } else { 0.42 }) * width).min(0.50 * fh);
                 let back_lane = (f.top + 0.43 * fh)
                     .min(bicycle.cy - bicycle.up - size * 0.21 - 0.035 * fh)
                     .max(f.top + size * 0.22);
-                let mut distant = Item::new(false, car, f.left + width * 0.66, back_lane, size);
+                let along_road = if approaching_barrier { 0.80 } else { 0.66 };
+                let mut distant =
+                    Item::new(false, car, f.left + width * along_road, back_lane, size);
                 distant.up = size * 0.21;
                 distant.down = distant.up;
                 items.push(distant);
@@ -255,6 +272,39 @@ pub fn place(
     }
     let n = spec.cast.len();
     let (hero_cast, hero_prop) = hero_index(spec);
+    if n == 0
+        && spec.template == Template::PropFocus
+        && spec.props.len() > 1
+        && let Some(primary) = hero_prop
+    {
+        let order = std::iter::once(primary).chain((0..spec.props.len()).filter(|i| *i != primary));
+        let count = spec.props.len();
+        return Some(
+            order
+                .enumerate()
+                .map(|(position, index)| {
+                    let (x, y, size) = if vert && count == 3 && position == 2 {
+                        (0.50, 0.26, (0.26 * width).min(0.26 * fh))
+                    } else if vert {
+                        let size = (if position == 0 { 0.45 } else { 0.38 } * width).min(0.43 * fh);
+                        (
+                            if position == 0 { 0.25 } else { 0.75 },
+                            if count == 3 { 0.66 } else { 0.52 },
+                            size,
+                        )
+                    } else {
+                        let lane = width / count as f32;
+                        (
+                            (position as f32 + 0.5) / count as f32,
+                            0.52,
+                            (lane * if position == 0 { 0.88 } else { 0.75 }).min(0.76 * fh),
+                        )
+                    };
+                    Item::new(false, index, f.left + x * width, f.top + y * fh, size)
+                })
+                .collect(),
+        );
+    }
     let hero = hero_cast.unwrap_or(0);
     let prop_hero = hero_prop.is_some() && hero_cast.is_none();
     let mut items: Vec<Item> = Vec::new();
@@ -406,6 +456,17 @@ pub fn place(
         it.hw = HEAD_HW * sizes[i];
         it.feet = feet_dy(spec, i, cat) * sizes[i];
         items.push(it);
+    }
+    if comp.staging == Some(Staging::Presenting)
+        && let Some(actor) = items.first()
+        && spec.props.len() == 1
+    {
+        let size = actor.size * 0.26;
+        let hand_x = actor.cx + 0.44 * actor.size;
+        let x = hand_x.clamp(f.left + size * 0.5, f.right - size * 0.5);
+        let y = actor.cy + 0.22 * actor.size;
+        items.push(Item::new(false, 0, x, y, size));
+        return Some(items);
     }
     // En vertical, el objeto protagonista y el reparto tienen franjas distintas.
     if vert

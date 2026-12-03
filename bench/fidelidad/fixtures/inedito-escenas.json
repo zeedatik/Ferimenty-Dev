@@ -1,0 +1,65 @@
+{
+ "memoria": {
+  "setting": {
+   "place": "Escenarios variados",
+   "era": "Actual",
+   "backdrop": "Fondo sencillo"
+  }
+ },
+ "narraciones": [
+  {
+   "id": "V01-pulpo",
+   "tipo": "solo",
+   "fase": "ejemplo",
+   "emocion": "calm",
+   "reparto": [],
+   "concepto": "un pulpo toca el piano",
+   "texto": "Un pulpo de ocho brazos toca el piano de cola con todos sus tentáculos a la vez, mientras las teclas suben y bajan."
+  },
+  {
+   "id": "V02-astronauta",
+   "tipo": "solo",
+   "fase": "ejemplo",
+   "emocion": "tension",
+   "reparto": [],
+   "concepto": "un astronauta repara un satélite roto",
+   "texto": "Un astronauta flota junto a un satélite roto y aprieta un tornillo con una llave inglesa, con la Tierra azul al fondo."
+  },
+  {
+   "id": "V03-bufanda",
+   "tipo": "solo",
+   "fase": "ejemplo",
+   "emocion": "calm",
+   "reparto": [],
+   "concepto": "una anciana teje junto a la ventana nevada",
+   "texto": "La abuela teje una bufanda roja junto a la ventana mientras fuera cae la nieve sobre los tejados."
+  },
+  {
+   "id": "V04-faro",
+   "tipo": "solo",
+   "fase": "ejemplo",
+   "emocion": "tension",
+   "reparto": [],
+   "concepto": "el faro guía una barca en la tormenta",
+   "texto": "El faro gira su haz de luz sobre una barca pequeña que lucha contra las olas en plena tormenta."
+  },
+  {
+   "id": "V05-robot",
+   "tipo": "solo",
+   "fase": "ejemplo",
+   "emocion": "revelation",
+   "reparto": [],
+   "concepto": "un robot barista sirve café",
+   "texto": "Un robot barista de brazos metálicos sirve un café con corazón de espuma a una clienta sorprendida."
+  },
+  {
+   "id": "V06-cometa",
+   "tipo": "solo",
+   "fase": "ejemplo",
+   "emocion": "revelation",
+   "reparto": [],
+   "concepto": "el telescopio apunta a un cometa",
+   "texto": "Un telescopio grande apunta a un cometa de cola larga que cruza el cielo estrellado sobre la montaña."
+  }
+ ]
+}

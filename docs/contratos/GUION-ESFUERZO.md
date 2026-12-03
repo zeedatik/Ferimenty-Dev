@@ -6,6 +6,24 @@ Alcance. El esfuerzo cambia SOLO el guion: modelos, detalle del prompt, rondas d
 
 Documentos de partida: [memoria de guion](MEMORIA-HISTORIA.md), [modo de guion v4](CAMBIO-4.md), [análisis de StoryForge](../01-analisis-storyforge.md) (flujo escritor-crítico, tonos, restricciones, umbral), [medidas de velocidad](../16-evaluacion-twil-local.md), [latencia y residencia de Ollama](../17-ollama-latencia.md). Los borradores completos de los prompts están en [prompts-guion/](prompts-guion/README.md).
 
+## Propósito editorial
+
+El propósito guía el guion, la revisión y el corte de escenas. Ferimenty reconoce indicaciones explícitas como «Documental sobre…», «¿Cómo funciona…?» y «Una historia sobre…». Cuando la idea queda abierta, el escritor y el crítico deducen su propósito a partir de ella. El preset gráfico se elige por separado.
+
+| Propósito | Desarrollo |
+| --- | --- |
+| Historia | Cambio que abre el relato, decisiones de los personajes, consecuencias y desenlace. |
+| Documental | Contraste verificable, ubicación del caso, hechos que explican el cambio y su consecuencia. Se conserva el grado de certeza de la evidencia. |
+| Explicativo | Pregunta o efecto inicial, partes, pasos que conectan causa y resultado, y respuesta final. |
+
+El crítico mantiene los mismos campos del contrato. En una pieza informativa `protagonista` evalúa el tema central y `arco` evalúa la progresión de hechos o pasos. Un objeto, un lugar o un mecanismo pueden sostener la narración. La profundidad ajusta cuánto contexto y detalle desarrolla cada formato. En documentales explícitos, una cifra escrita con dígitos que falta en la idea genera una corrección antes de aprobar. La pauta también pide conservar las causas y citas aportadas. Este control compara texto del proyecto y la verificación editorial de hechos sigue siendo responsabilidad de quien publica. [Pautas editoriales](../../crates/ferimenty-app/src/script_prompts.rs).
+
+## Apertura, continuidad y nombres
+
+El escritor recibe una pauta para abrir con una acción o pregunta concreta en los primeros 3–6 segundos, mover la situación con cada párrafo y resolver en el cierre lo que plantea la apertura. El crítico señala saltos de tiempo y lugar que comprometen la continuidad. Son criterios editoriales adaptados de las guías de TikTok para piezas publicitarias. La retención de Ferimenty queda por medir con audiencia. [Creative Codes](https://ads.tiktok.com/business/en-US/creative-codes) · [Global SMB Creative Playbook](https://ads.tiktok.com/business/library/Global_SMB_Creative_Playbook.pdf).
+
+La sugerencia de nombres se elige de forma estable por identificador del proyecto y varía entre proyectos. El escritor conserva los nombres de la idea cuando se proporcionan y puede dejar a una voz narradora sin nombre. Si hay diálogo directo usa un párrafo por turno. [Voces y turnos](VOZ-QWEN-TTS.md#voces-y-turnos-de-diálogo).
+
 ## Profundidad de la historia
 
 El ajuste `ajustes.profundidad_historia` es opcional y se guarda por proyecto. La interfaz de creación propone **Equilibrada**. También se puede cambiar desde Editar detalles para la próxima generación del guion. Los proyectos sin el campo conservan la pauta anterior. Para CLI usar `ferimenty run --story-depth low|medium|high`. Para MCP, `create_project.story_depth` acepta los mismos valores.

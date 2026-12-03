@@ -172,7 +172,7 @@ def render_plantilla(sel, estilo):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--modelo", default=MODELO)
-    ap.add_argument("--salida", default=os.path.expanduser("~/Documents/Ferimenty-pruebas/entidades"))
+    ap.add_argument("--salida", default=os.path.abspath(os.path.join(AQUI, "..", "..", "pruebas", "entidades")))
     ap.add_argument("--estrategias", default="libre,plantilla")
     ap.add_argument("--estilos", default="flat,pixel,picto")
     ap.add_argument("--solo", default="")

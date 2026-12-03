@@ -6,6 +6,7 @@
 
 mod catalog_svc;
 mod core;
+mod dialogue;
 mod edit_svc;
 mod events;
 mod gate;

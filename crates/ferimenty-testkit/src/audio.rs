@@ -165,16 +165,14 @@ impl SpeechSynthesizer for FakeTts {
         let mut v: Vec<VoiceInfo> = ["default", "alterna"]
             .into_iter()
             .map(|id| {
-                VoiceInfo::new(
-                    id,
-                    if id == "default" {
-                        "Tono"
-                    } else {
-                        "Tono agudo"
-                    },
-                    "es",
-                    "builtin",
-                )
+                let (name, gender) = if id == "default" {
+                    ("Tono", "m")
+                } else {
+                    ("Tono agudo", "f")
+                };
+                let mut voice = VoiceInfo::new(id, name, "es", "builtin");
+                voice.genero = Some(gender.into());
+                voice
             })
             .collect();
         v.extend(self.cloned.lock().unwrap().iter().map(|(i, _)| i.clone()));

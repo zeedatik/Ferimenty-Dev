@@ -83,6 +83,39 @@ fn full_project() -> Project {
 }
 
 #[test]
+fn a_named_offscreen_character_and_a_literal_object_are_not_episodic_cast() {
+    let p = project(
+        true,
+        &[],
+        beat(
+            BeatType::Solo,
+            "El Doctor mira el reloj mientras el Sabio espera detrás de la puerta.",
+            &["Doctor"],
+        ),
+    );
+    let brief = brief_for(&p, &[]);
+    assert_eq!(
+        brief
+            .cast
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Doctor"]
+    );
+    assert_eq!(brief.offscreen_cast, ["Sabio"]);
+    for label in ["Sabio", "reloj"] {
+        let figure = DirectedFigure {
+            who: "cuerpo".into(),
+            role: Some(label.into()),
+            outfit: None,
+            intent: "mira de frente".into(),
+            size: FigureSize::Medium,
+        };
+        assert_eq!(directed_symbol(&brief, &figure), None);
+    }
+}
+
+#[test]
 fn compose_is_deterministic_and_the_hash_covers_every_input() {
     let p = full_project();
     let (a, b) = (brief_for(&p, &[]), brief_for(&p, &[]));

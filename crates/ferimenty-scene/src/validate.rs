@@ -364,6 +364,14 @@ fn semantic(
                             matches!(p.id.as_str(), "ic-bike" | "ic-car" | "ic-barrier-block")
                         })
                 }
+                Staging::Presenting => {
+                    matches!(spec.cast.len(), 1 | 2)
+                        && spec.props.len() == 1
+                        && spec.hero == "cast.0"
+                }
+                Staging::StepsIntoDepth | Staging::LookingOut => {
+                    spec.cast.len() == 1 && spec.props.is_empty() && spec.hero == "cast.0"
+                }
                 Staging::Parked => {
                     spec.cast.is_empty()
                         && spec.props.iter().filter(|p| p.id == "ic-bike").count() == 1
@@ -379,14 +387,16 @@ fn semantic(
                 "bad_staging",
                 "/composition/staging",
                 "los elementos de la escena no coinciden con la relación física",
-                "usa un objeto apoyado, una bicicleta en marcha con su contexto o una bici estacionada",
+                "usa la composición prevista para la relación física",
                 Some(json!({"path": "/composition/staging", "value": null})),
             ));
         }
     }
     for (i, prop) in spec.props.iter().enumerate() {
         if let Some(tint) = &prop.tint
-            && (!st.colors.contains_key(tint) || cat.symbol(&format!("draw-{}", prop.id)).is_none())
+            && (!st.colors.contains_key(tint)
+                || (cat.symbol(&format!("draw-{}", prop.id)).is_none()
+                    && !ferimenty_playbook::icons::Library::embedded().contains(&prop.id)))
         {
             let path = format!("/props/{i}/tint");
             errors.push(issue(

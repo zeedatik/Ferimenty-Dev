@@ -9,7 +9,7 @@ El [contrato v15](CAMBIO-15.md) incluye densidad de escenas y las [familias de d
 
 El dueño decidió que **las células ya no son el protagonista por defecto**: el propósito es narrar historias como de película con personas y producir videos de otros tipos. Al crear el proyecto debe poder elegirse un estilo y unos protagonistas (células con accesorios, personas, ilustraciones sin personas, otras opciones). Cuando la historia menciona mascotas, animales, carros o edificios, la escena debe poder **representarlos** (si dice «se acerca un carro» sale un carro), con **consistencia** entre escenas, como imágenes estáticas que acompañan lo narrado (una cada N segundos, N configurable; esa parte es la densidad del contrato v15, no de este documento). La apuesta es que un LLM local **sabe cómo es** un carro y puede describirlo en un formato estructurado, algo que un modelo de imágenes hace mal.
 
-Tres referencias del dueño (hojas de fotogramas en `/Users/luis/Documents/Ferimenty-pruebas/referencias/`) fijan los tipos de video que quiere poder producir:
+Tres referencias del dueño (hojas de fotogramas en `pruebas/referencias/`) fijan los tipos de video que quiere poder producir:
 
 | Ref | Tipo | Lo que hay que poder expresar |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Detalle del SVG libre por entidad (intentos, juicio y primer rechazo):
 6. **Los tres estilos salen casi gratis de la plantilla** (mismo juicio en plano y pictograma; el pixel pierde contraste con colores claros). Con el SVG libre, cada estilo es un problema distinto: el pixel libre no cuadra la rejilla y el pictograma libre mezcla formas.
 7. **Tiempo**: ≈ 107 s por entidad libre equivalen a ≈ 12 tokens/s (el modelo estaba solo, con Brave renderizando entre llamadas). Un proyecto con 8 entidades por SVG libre costaría unos 15 minutos y no sería fiable; con plantilla, unos 40 segundos.
 
-Hojas de contacto, con los PNG por entidad, en `/Users/luis/Documents/Ferimenty-pruebas/entidades/qwen3_4b-instruct-2507-q4_k_m/` (`hoja-libre-flat.png`, `hoja-libre-pixel.png`, `hoja-libre-picto.png`, `hoja-plantilla-flat.png`, `hoja-plantilla-pixel.png`, `hoja-plantilla-picto.png`). El JSON de cada entidad (intentos, errores, tokens, SVG) está en `bench/entidades/resultados/qwen3_4b-instruct-2507-q4_k_m/`.
+Hojas de contacto, con los PNG por entidad, en `pruebas/entidades/qwen3_4b-instruct-2507-q4_k_m/` (`hoja-libre-flat.png`, `hoja-libre-pixel.png`, `hoja-libre-picto.png`, `hoja-plantilla-flat.png`, `hoja-plantilla-pixel.png`, `hoja-plantilla-picto.png`). El JSON de cada entidad (intentos, errores, tokens, SVG) está en `bench/entidades/resultados/qwen3_4b-instruct-2507-q4_k_m/`.
 
 
 ## 3. Paquetes de estilo
@@ -440,8 +440,8 @@ Orden recomendado: E1, E2 (tras v15), E3, E4, E4b, E4c, E5, E5b, E7, E6, E8, E9b
 | Cargas hostiles | `python3 bench/entidades/test_sanear.py` (35 rechazadas, 3 válidas aceptadas) |
 | Resultados por entidad | `bench/entidades/resultados/qwen3_4b-instruct-2507-q4_k_m/` y la corrida previa a la coerción en `resultados/previo-sin-coercion/` |
 | Juicio de reconocibilidad | `bench/entidades/juicio-qwen3_4b-instruct-2507-q4_k_m.json` |
-| Hojas de contacto | `/Users/luis/Documents/Ferimenty-pruebas/entidades/qwen3_4b-instruct-2507-q4_k_m/` (fuera del repositorio) |
-| Referencias del dueño | `/Users/luis/Documents/Ferimenty-pruebas/referencias/` |
+| Hojas de contacto | `pruebas/entidades/qwen3_4b-instruct-2507-q4_k_m/` (en la carpeta local de pruebas) |
+| Referencias del dueño | `pruebas/referencias/` |
 | Entorno | macOS arm64 (M1, 8 GB), Ollama nativo, Qwen3-4B instruct, Brave 158 headless, Python 3.9.6 |
 | Continuidad | [registro](../continuidad.md) |
 

@@ -2,7 +2,7 @@
   "perfil": "dev-mac",
   "entorno": "macOS arm64, Ollama nativo, qwen3:4b-instruct-2507-q4_K_M, Brave 158.1.100.59, static_png",
   "alcance": "Una corrida por conjunto, antes del ajuste final de límites y colores que coinciden con el fondo.",
-  "raiz_png_local": "../Ferimenty-pruebas (fuera del repositorio)",
+  "raiz_png_local": "pruebas/",
   "escenas": [
     {
       "caso": "D01",

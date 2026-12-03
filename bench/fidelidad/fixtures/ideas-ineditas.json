@@ -1,0 +1,11 @@
+{
+ "descripcion": "Ideas nuevas para medir si el sistema representa sujetos que el LLM no ha visto en las fixtures de diseño. Línea base del 2026-12-01 en docs/contratos/FIDELIDAD-PROTOCOLO-DE-ITERACION.md. No ajustar prompts mirando estos casos: son el conjunto de comprobación hasta que se «quemen».",
+ "casos": {
+  "pulpo": "Una historia breve en un escenario. Un pulpo de ocho brazos llega a un piano de cola, se sienta y toca una melodía con todos sus tentáculos mientras una niña lo mira sorprendida desde la primera fila.",
+  "robot": "Una historia breve en una cafetería. Un robot barista de brazos metálicos prepara un café con un corazón de espuma y se lo sirve a una clienta que no puede creer lo que ve.",
+  "astronauta": "Una historia breve en el espacio. Una astronauta flota junto a un satélite roto, aprieta un tornillo con una llave inglesa y la Tierra azul brilla detrás de ella.",
+  "abuela": "Una historia breve en una casa de campo. Una abuela teje una bufanda roja junto a la ventana mientras nieva, y su nieto llega corriendo con un gato en brazos.",
+  "faro": "Una historia breve en la costa. Un farero sube la escalera del faro en plena tormenta y su luz guía a una barca pequeña que lucha contra las olas hasta llegar al puerto.",
+  "desierto": "Una historia breve en el desierto. Un pastor guía a sus ovejas y a un camello cargado de agua a través de una tormenta de arena hasta llegar a un oasis con una palmera."
+ }
+}

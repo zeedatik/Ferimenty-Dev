@@ -13,7 +13,7 @@ mod svg;
 mod validate;
 
 pub use autofix::autofix;
-pub use compile::{CompiledScene, compile_to_html, compile_to_html_at};
+pub use compile::{CompiledScene, compile_to_html, compile_to_html_at, compile_to_html_with_title};
 pub use fallback::fallback_spec;
 pub use ferimenty_playbook::{AssetCatalog, StyleTokens};
 pub use svg::{MAX_BYTES as FRAGMENT_MAX_BYTES, MAX_NODES as FRAGMENT_MAX_NODES, sanitize_svg};
@@ -23,7 +23,7 @@ use ferimenty_domain::SceneSpec;
 use sha2::{Digest, Sha256};
 
 /// Versión del compilador; entra en el hash de entrada de la escena (docs/14 §3.1).
-pub const COMPILER_VERSION: &str = "scene-compiler/7";
+pub const COMPILER_VERSION: &str = "scene-compiler/11";
 
 /// Prop que ocupa un slot normal y toma su arte del fragmento de la escena.
 pub const DRAWN_PROP_ID: &str = "dibujo-local";

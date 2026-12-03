@@ -1,6 +1,6 @@
 //! Dibuja un elemento que quedó fuera del catálogo con capas de formas y colores del preset.
 
-use super::scene_drawing_shapes::{handled_head, handled_object, recipe_layers};
+use super::scene_drawing_shapes::{grounded_route, handled_head, handled_object, recipe_layers};
 use crate::core::Ctx;
 use crate::llm::system_prompt;
 use crate::stages::issue;
@@ -89,6 +89,24 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
                     .collect::<Vec<_>>()
                     .join(" ");
                 let _ = write!(svg, r#"<polygon points="{points}" fill="{fill}"/>"#);
+            }
+            ("strip", points) => {
+                let (rows, extra) = points.as_chunks::<3>();
+                if rows.len() < 2
+                    || !extra.is_empty()
+                    || rows.iter().any(|[_, left, right]| left >= right)
+                    || rows.windows(2).any(|pair| pair[0][0] >= pair[1][0])
+                {
+                    return None;
+                }
+                let mut path = format!("M {} {}", rows[0][1], rows[0][0]);
+                for [y, left, _] in &rows[1..] {
+                    let _ = write!(path, " L {left} {y}");
+                }
+                for [y, _, right] in rows.iter().rev() {
+                    let _ = write!(path, " L {right} {y}");
+                }
+                let _ = write!(svg, r#"<path d="{path} Z" fill="{fill}"/>"#);
             }
             ("line", points) if points.len() >= 4 && points.len() % 2 == 0 => {
                 let width = line_width(layer)?;
@@ -215,6 +233,106 @@ fn illustrated_subject(
     })
 }
 
+/// Rasgos explícitos permiten fijar la geometría cuando ya determinan un perfil.
+fn drawing_from_traits(
+    narration: &str,
+    subject: &str,
+    tokens: &StyleTokens,
+    background: &str,
+) -> Option<Fragment> {
+    let narration = fold(&narration.to_lowercase());
+    let subject = fold(&subject.to_lowercase());
+    let words = |text: &str| {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let voice = words(&narration);
+    let has = |part: &str| voice.iter().any(|word| word.starts_with(part));
+    let count_before = |part: &str| {
+        voice
+            .iter()
+            .position(|word| word == part || word == &format!("{part}s"))
+            .and_then(|at| {
+                voice[..at]
+                    .iter()
+                    .rev()
+                    .take(3)
+                    .find_map(|word| match word.as_str() {
+                        "un" | "uno" | "1" => Some(1),
+                        "dos" | "2" => Some(2),
+                        "tres" | "3" => Some(3),
+                        "cuatro" | "4" => Some(4),
+                        "cinco" | "5" => Some(5),
+                        _ => None,
+                    })
+            })
+    };
+    let token = |word: &str| {
+        let color = match word {
+            "blanca" => "blanco",
+            "roja" => "rojo",
+            "amarilla" => "amarillo",
+            "negra" | "negro" => "carbon",
+            "morada" | "morado" => "violeta",
+            "anaranjada" | "anaranjado" => "naranja",
+            _ => word,
+        };
+        (matches!(
+            color,
+            "blanco"
+                | "celeste"
+                | "verde"
+                | "amarillo"
+                | "carbon"
+                | "violeta"
+                | "azul"
+                | "naranja"
+                | "rosa"
+                | "gris"
+                | "rojo"
+        ) && tokens.color(color).is_some())
+        .then(|| color.to_owned())
+    };
+    let color_after = |part: &str| {
+        voice
+            .iter()
+            .position(|word| word == part)
+            .and_then(|at| voice[at + 1..].iter().take(2).find_map(|word| token(word)))
+    };
+    let subject_color = color_after("piel").or_else(|| color_after(subject.as_str()));
+    let eyes = count_before("ojo");
+    let horns = has("cuerno");
+    let (recipe, body, detail) = if has("oval") && has("cupula") && (has("flot") || has("suspend"))
+    {
+        (
+            "suspended-oval",
+            subject_color.unwrap_or_else(|| "gris".into()),
+            color_after("cupula").unwrap_or_else(|| "celeste".into()),
+        )
+    } else if has("ondulad") && (has("desvanec") || has("vapor") || has("flot")) {
+        (
+            "draped-silhouette",
+            subject_color.unwrap_or_else(|| "blanco".into()),
+            "celeste".into(),
+        )
+    } else if eyes.is_some_and(|n| n != 2) || (eyes.is_some() && horns) {
+        (
+            "frontal-creature",
+            subject_color.unwrap_or_else(|| "verde".into()),
+            color_after("cuernos").unwrap_or_else(|| "beige".into()),
+        )
+    } else {
+        return None;
+    };
+    illustration(
+        &json!({"recipe":recipe,"body":body,"detail":detail,"features":{"eyes":eyes,"horns":horns}}),
+        tokens,
+        background,
+    )
+}
+
 pub(super) async fn fill_gap(
     ctx: &Ctx,
     brief: &SceneBrief,
@@ -307,7 +425,7 @@ pub(super) async fn fill_gap(
             a.source == ActionSource::User
                 || direction.is_none_or(|d| d.cast.is_empty())
                 || a.metaphor.as_deref() == Some(label)
-                || (!has_focal_prop
+                || ((!has_focal_prop || describes_subject(label))
                     && fold(&label.to_lowercase())
                         .split(|c: char| !c.is_alphanumeric())
                         .any(|word| word.chars().count() >= 4 && spoken.contains(&word)))
@@ -362,20 +480,55 @@ pub(super) async fn fill_gap(
         candidates.retain(|label| fold(label) != "suelo");
     }
     let requested = requested_subject
+        .cloned()
+        .or_else(|| {
+            missing_subject
+                .filter(|_| {
+                    action.is_some_and(|a| {
+                        a.source == ActionSource::Model
+                            && !(a.form.as_deref() == Some("metafora") && a.metaphor.is_some())
+                    })
+                })
+                .map(str::to_owned)
+        })
         .or_else(|| {
             candidates
                 .iter()
                 .find(|label| split_pin(label).1 == Some("dibujo"))
-        })
-        .cloned();
+                .cloned()
+        });
     if let Some(label) = &requested {
         candidates = vec![label.clone()];
     }
     candidates.truncate(6);
-    let recipes = if requested.is_some() {
-        json!(["free", "none"])
+    let structured_subject = requested.is_some()
+        && brief.beat.kind == BeatType::Prop
+        && action.is_some_and(|a| a.source == ActionSource::Model);
+    let route_recipe = action.is_some_and(|a| a.source == ActionSource::Model);
+    let recipes = if structured_subject {
+        json!([
+            "frontal-creature",
+            "draped-silhouette",
+            "suspended-oval",
+            "obstructed-route",
+            "free",
+            "none"
+        ])
+    } else if requested.is_some() {
+        if route_recipe {
+            json!(["obstructed-route", "free", "none"])
+        } else {
+            json!(["free", "none"])
+        }
     } else {
-        json!(["quadruped", "horn-base", "appliance", "free", "none"])
+        json!([
+            "quadruped",
+            "horn-base",
+            "appliance",
+            "obstructed-route",
+            "free",
+            "none"
+        ])
     };
     let tpl = AssetCatalog::embedded().template(spec.template);
     if candidates.is_empty() || tpl.props_max == 0 {
@@ -452,14 +605,27 @@ pub(super) async fn fill_gap(
         } else {
             ""
         };
-        illustrated_subject(label, subject, &action.verb, details)
-            .or_else(|| oriented_subject(label, subject, brief))
+        grounded_route(
+            &brief.beat.narration,
+            action.moment.as_deref().unwrap_or(subject),
+            &action.verb,
+        )
+        .and_then(|drawing| illustration(&drawing, tokens, &spec.bg.token))
+        .or_else(|| illustrated_subject(label, subject, &action.verb, details))
+        .or_else(|| oriented_subject(label, subject, brief))
+        .or_else(|| {
+            structured_subject
+                .then(|| {
+                    drawing_from_traits(&brief.beat.narration, subject, tokens, &spec.bg.token)
+                })
+                .flatten()
+        })
     });
     let selected = if let Some(fragment) = illustration_from_parts {
         Some((0, fragment, true))
     } else {
         let palette: Vec<_> = tokens.colors.keys().collect();
-        let required = if requested.is_some() {
+        let required = if requested.is_some() && !structured_subject {
             json!(["candidate", "recipe", "layers"])
         } else {
             json!([
@@ -480,7 +646,7 @@ pub(super) async fn fill_gap(
         } else {
             json!(action)
         };
-        let request = ChatRequest {
+        let mut request = ChatRequest {
             role: LlmRole::SceneIllustrator,
             system: system_prompt("dibujante_escena"),
             user: format!(
@@ -490,7 +656,9 @@ pub(super) async fn fill_gap(
                     "narracion": brief.beat.narration,
                     "accion_visual": context,
                     "indicacion_usuario": direction.and_then(|d| d.user_note.as_deref()),
-                    "dibujo_libre_solicitado": requested.is_some(),
+                    "recorrido_obstruido_disponible": route_recipe || requested.is_none(),
+                    "dibujo_libre_solicitado": requested.is_some() && !structured_subject,
+                    "silueta_protagonista": structured_subject,
                     "candidatos": candidates.iter().map(|label| split_pin(label).0).collect::<Vec<_>>(),
                     "paleta": tokens.colors,
                     "fondo": spec.bg.token,
@@ -504,7 +672,10 @@ pub(super) async fn fill_gap(
                         "muzzle":{"enum":["round","long","bill"]},
                         "tail":{"enum":["short","long","paddle"]},
                         "ears":{"type":"boolean"},
-                        "disc":{"type":"boolean"}
+                        "disc":{"type":"boolean"},
+                        "eyes":{"type":"integer","minimum":0,"maximum":5},
+                        "horns":{"type":"boolean"},
+                        "obstacle":{"enum":["branches","box","bar","round"]}
                     }},
                     "body":{"enum":palette},
                     "detail":{"enum":palette},
@@ -513,7 +684,7 @@ pub(super) async fn fill_gap(
                         "type":"object","additionalProperties":false,"required":["part","shape","xy","color"],
                         "properties":{
                             "part":{"type":"string","maxLength":32},
-                            "shape":{"enum":["ellipse","rect","polygon","line","curve","curve-line"]},
+                            "shape":{"enum":["ellipse","rect","polygon","strip","line","curve","curve-line"]},
                             "xy":{"type":"array","minItems":4,"maxItems":42,"items":{"type":"integer","minimum":0,"maximum":100}},
                             "color":{"enum":palette},
                             "width":{"type":"integer","minimum":1,"maximum":12}
@@ -526,24 +697,50 @@ pub(super) async fn fill_gap(
             thinking: Thinking::Off,
             stream_to: None,
         };
-        let result = ctx.inner.d.llm.chat(request, &ctx.cancel).await;
-        if ctx.cancelled() || matches!(result, Err(FerimentyError::Cancelled)) {
-            return Err(FerimentyError::Cancelled);
-        }
-        let drawing = result
-            .ok()
-            .filter(|r| !r.truncated)
-            .and_then(|r| serde_json::from_str::<Value>(&r.content).ok());
-        drawing.and_then(|drawing| {
+        let decode = |drawing: Value| {
             let index = drawing["candidate"]
                 .as_u64()
                 .and_then(|n| usize::try_from(n).ok())?;
-            if requested.is_some() && drawing["recipe"].as_str() != Some("free") {
+            candidates.get(index)?;
+            if requested.is_some()
+                && !structured_subject
+                && !matches!(
+                    drawing["recipe"].as_str(),
+                    Some("free" | "obstructed-route")
+                )
+            {
                 return None;
             }
             let fragment = illustration(&drawing, tokens, &spec.bg.token)?;
             Some((index, fragment, false))
-        })
+        };
+        let mut chosen = None;
+        for attempt in 0..=usize::from(requested.is_some()) {
+            if attempt == 1 {
+                request.user.push_str(
+                    "\nEl dibujo anterior no era utilizable. Elige una receta si representa la relación física. Para free usa pocos polígonos rellenos. Cada polígono lleva pares x,y y al menos tres vértices. Dibuja las piezas grandes y el contacto que explica la escena.",
+                );
+                request.temperature = 0.1;
+            }
+            let result = ctx.inner.d.llm.chat(request.clone(), &ctx.cancel).await;
+            if ctx.cancelled() || matches!(result, Err(FerimentyError::Cancelled)) {
+                return Err(FerimentyError::Cancelled);
+            }
+            let Ok(response) = result else {
+                break;
+            };
+            let drawing = (!response.truncated)
+                .then(|| serde_json::from_str::<Value>(&response.content).ok())
+                .flatten();
+            if drawing.as_ref().is_some_and(|d| d["recipe"] == "none") {
+                break;
+            }
+            chosen = drawing.and_then(decode);
+            if chosen.is_some() {
+                break;
+            }
+        }
+        chosen
     };
     if let Some((index, fragment, used_parts)) = selected
         && let Some(label) = candidates.get(index)
@@ -589,6 +786,11 @@ pub(super) async fn fill_gap(
                 composed.props[index] = prop;
             }
             if isolated {
+                if action.is_none_or(|a| a.source == ActionSource::Model)
+                    && direction.is_none_or(|d| d.user_note.is_none())
+                {
+                    super::scenes::justify_backdrop(&mut composed, &brief.beat.narration);
+                }
                 composed.cast.clear();
                 composed.marks.clear();
                 composed.motion = None;
@@ -653,6 +855,37 @@ pub(super) async fn fill_gap(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn described_traits_form_one_silhouette_and_keep_an_explicit_count() {
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let ghost = drawing_from_traits(
+            "Una silueta ondulada se desvanecía mientras flotaba.",
+            "silueta",
+            &tokens,
+            "arcilla",
+        )
+        .unwrap();
+        assert!(ghost.svg.contains("var(--tok-blanco)"));
+        let detailed = drawing_from_traits(
+            "La criatura tenía piel verde, tres ojos y dos cuernos.",
+            "criatura",
+            &tokens,
+            "pino",
+        )
+        .unwrap();
+        assert_eq!(detailed.svg.matches("var(--tok-blanco)").count(), 3);
+        assert!(detailed.svg.contains("var(--tok-verde)"));
+        assert!(
+            drawing_from_traits(
+                "Una taza quedó al lado de una luz.",
+                "taza",
+                &tokens,
+                "pino"
+            )
+            .is_none()
+        );
+    }
 
     #[test]
     fn object_parts_render_distinct_heads_and_preserve_the_bend() {
@@ -737,6 +970,74 @@ mod tests {
         layers[1]["width"] = json!(2);
         layers[1]["xy"] = json!([30, 40, 50, 15, 70]);
         assert!(fragment(&layers, &tokens, "teal").is_none());
+    }
+
+    #[test]
+    fn strip_keeps_both_edges_on_the_same_rows() {
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let mut layers = json!([{
+            "part": "recorrido", "shape": "strip", "color": "azul",
+            "xy": [18,46,57,49,35,63,84,18,76]
+        }]);
+        let artwork = fragment(&layers, &tokens, "blanco").unwrap();
+        assert!(
+            artwork
+                .svg
+                .contains("M 46 18 L 35 49 L 18 84 L 76 84 L 63 49 L 57 18 Z")
+        );
+        for invalid in [
+            json!([49, 35, 63, 18, 46, 57]),
+            json!([18, 57, 46, 49, 35, 63]),
+        ] {
+            layers[0]["xy"] = invalid;
+            assert!(fragment(&layers, &tokens, "blanco").is_none());
+        }
+    }
+
+    #[test]
+    fn obstructed_route_composes_the_surface_and_different_obstacles() {
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let mut drawing = json!({
+            "recipe":"obstructed-route", "body":"gris", "detail":"beige",
+            "features":{"obstacle":"box"}, "layers":[]
+        });
+        let with_box = illustration(&drawing, &tokens, "pino").unwrap();
+        drawing["features"]["obstacle"] = json!("branches");
+        let with_branches = illustration(&drawing, &tokens, "pino").unwrap();
+        assert_ne!(with_box.svg, with_branches.svg);
+        for artwork in [with_box, with_branches] {
+            assert!(artwork.svg.starts_with("<path "));
+            assert!(artwork.svg.contains("var(--tok-beige)"));
+            assert!(ferimenty_scene::sanitize_svg(&artwork.svg).is_ok());
+        }
+    }
+
+    #[test]
+    fn route_geometry_requires_an_obstacle_and_a_physical_path() {
+        let narration = "Una roca tapa el sendero y quedan cajas sobre el carro.";
+        let route = grounded_route(narration, "roca sobre el sendero", "bloquea").unwrap();
+        assert_eq!(route["features"]["obstacle"], "round");
+        assert!(grounded_route(narration, "", "bloquea").is_none());
+        assert!(grounded_route(narration, "roca", "no está bloqueado").is_none());
+        assert!(
+            grounded_route("Una roca le hizo perder el equilibrio.", "roca", "bloquea").is_none()
+        );
+        let branches = grounded_route(
+            "Las ramas bloquean el cauce del canal.",
+            "ramas",
+            "bloquean",
+        )
+        .unwrap();
+        for preset in ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS {
+            let tokens = StyleTokens::load(preset, None).unwrap();
+            assert!(
+                tokens
+                    .bgs
+                    .keys()
+                    .all(|background| illustration(&branches, &tokens, background).is_some()),
+                "no se pudo componer el dibujo con la paleta de {preset}"
+            );
+        }
     }
 
     #[test]
