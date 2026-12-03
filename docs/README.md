@@ -58,6 +58,7 @@ Contrato vigente del núcleo **v15** (`CONTRACT_VERSION` en `crates/ferimenty-do
 | v12 | [Composición de las escenas](contratos/CAMBIO-12.md) | Implementado (`c987e6c`): planos general, medio y primer plano con el héroe ≥ 40 % del alto, plantillas `flow-steps`, `data-figures`, `compare-split` y `trio-group`, hasta 3 personajes, respaldo ilustrado, `SceneSpec.motion`. Medición en [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md#estado-v12-composición) |
 | v13 | [Biblioteca de símbolos y cobertura](contratos/CAMBIO-13.md) | Implementado (`f78042e`): 821 iconos Tabler (MIT) saneados, recuperación léxica, reintento puntual por cobertura y composición determinista. Cobertura held-out 12/41 a 25/41 (una corrida por configuración); ver [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md#estado-v13-biblioteca-de-símbolos-y-cobertura). Avisos de terceros: [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES.md) |
 | - | [Fidelidad visual: guía de retoma](contratos/FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md) | Vivo (2026-11-25): requisitos del dueño, arquitectura real del pipeline de escenas, evidencia medida con sus límites, diagnóstico, propuesta de memoria extendida con entidades y plan por beat, optimización de cómo el LLM describe las escenas y ruta hacia un ajuste fino. Pensado para que otro LLM o persona retome el trabajo. |
+| - | [Protocolo de iteración de la fidelidad visual](contratos/FIDELIDAD-PROTOCOLO-DE-ITERACION.md) | Vivo (2026-12-02): meta y criterio de «fiel», línea base del 2026-12-01 con sujetos nuevos (1 de 6 escenas y 1 de 9 planos fieles), taxonomía de fallos F1 a F10, conjuntos de comprobación y regresión con reglas anti-sobreajuste, métricas, ciclo de iteración, niveles de capacidad para cualquier LLM local y catálogo de intervenciones. |
 | - | [Instrucciones para la siguiente IA](instrucciones-para-la-siguiente-ia.md) | Vivo (2026-11-26): punto de entrada del traspaso. Estado, decisiones del dueño ya tomadas, orden de trabajo (estilos y entidades E1 a E11), reglas aprendidas (destino de compilación propio, memoria, cuota por agente, disco), verificaciones pendientes y prompt de arranque. |
 | v14 | [Voz Qwen3-TTS y réplica](contratos/CAMBIO-14.md) | Implementado (`668c1c2`); ver la fila de voz arriba. MCP pasa a 32 herramientas |
 | v15 | [Densidad de escenas exacta](contratos/CAMBIO-15.md) | Implementado e integrado en `main`: modos cantidad exacta, ritmo (una imagen cada X s) y automático; reintento puntual y ajuste determinista de la segmentación; `nodos_objetivo` de 3 a 60 |
@@ -304,7 +305,7 @@ stateDiagram-v2
 ## Decisiones tomadas (2026-11-20, dueño; detalle en [18](18-plan-suscripcion-referidos-y-proteccion.md))
 
 - **DD-12, premium ilimitado en local:** sin ningún tope de videos, regeneraciones ni tickets en la app local y por MCP (el cómputo lo pone el usuario); los créditos mensuales existen solo en la web (Fase W). El gratis conserva 4 videos/día UTC, regeneración limitada y sin esfuerzo `high`. El anti-abuso del premium no usa cuotas.
-- **DD-13, cuenta y cobro por la web.** La app abre el navegador, se vincula con Authorization Code y PKCE por loopback o con código de dispositivo, y consulta el estado del servidor hasta la confirmación. DD-14 fija la distribución sin firma oficial.
+- **DD-13, cuenta y cobro por la web.** La app abre el navegador, se vincula mediante código de dispositivo sobre HTTPS, y consulta el estado del servidor hasta la confirmación. DD-14 fija la distribución sin firma oficial.
 
 ## Cloud, sitio y pagos (2026-11-21)
 
@@ -313,7 +314,7 @@ stateDiagram-v2
 
 | Tarea | Estado |
 |---|---|
-| X1 / X8 | [Router Cloud Rust](contratos/CLOUD-RUST.md) (`ferimenty-cloud-adapter-http`), integrado en `main`. Registro, login, alta y PKCE verificados por HTTP con dobles y por loopback con el cliente web; faltan correo y CAPTCHA reales y pruebas de recuperación y código de dispositivo. |
+| X1 / X8 | [Router Cloud Rust](contratos/CLOUD-RUST.md) (`ferimenty-cloud-adapter-http`), integrado en `main`. Registro, login, alta y enlace con código de dispositivo probados en Cloud local por HTTPS. Faltan cliente nativo de cuentas, correo y CAPTCHA de producción. |
 | X2a / X2b | X2a: adaptador Stripe en modo test y casos de uso de cobro integrados en `main` (`470c441`); el E2E con credenciales de sandbox corrió 15/15 el 2026-11-23 en otra máquina y no se repitió aquí. X2b: PayPal solo tiene diseño y el webhook sigue deshabilitado en el contrato; faltan el adaptador y los CT-PP en sandbox antes de habilitar cobros reales. |
 | X3 / X7 | Mongo local con transacciones, abort y restauración sintética verificado (X3, [runbook](../deploy/cloud/README.md)); el adaptador Mongo pasa la conformidad. Faltan recuperación con el journal, TLS y correo en un entorno real. [Opciones de hosting](23-hosting-barato-y-gratis.md). |
 | X4 | Borradores disponibles. Quedan integración de PayPal en textos, datos del titular y revisión jurídica. Las pantallas corresponden a W3. |

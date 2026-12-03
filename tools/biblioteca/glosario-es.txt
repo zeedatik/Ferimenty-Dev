@@ -25,7 +25,7 @@ egg | huevo
 egg-cracked | huevo roto ; romper
 leaf | hoja ; planta, naturaleza
 leaf-maple | hoja de arce ; otoño
-plant | planta ; maceta
+plant | planta, maceta
 seedling | brote, semilla, plántula ; crecimiento, crecer, empezar
 flower | flor ; polen
 tree | árbol
@@ -573,11 +573,11 @@ hat | sombrero
 # --- tecnología y comunicación
 device-laptop | computadora portátil, laptop ; ordenador, trabajar
 device-desktop | computadora de escritorio ; ordenador, pantalla
-device-mobile | teléfono móvil, celular ; smartphone
+device-mobile | teléfono móvil, celular, teléfono ; smartphone
 device-tv | televisión, televisor ; tele
 device-watch | reloj inteligente ; smartwatch
 device-gamepad | control de videojuegos ; videojuego, consola, jugar
-phone | teléfono ; llamar, llamada
+phone | teléfono fijo, auricular telefónico ; llamar, llamada
 phone-call | llamada ; llamar
 mail | correo, carta ; email, mensaje, sobre
 mail-opened | carta abierta ; leer correo
@@ -598,7 +598,7 @@ keyboard | teclado ; escribir, teclear
 mouse | ratón ; computadora
 cpu | procesador ; chip, computadora
 memory | memoria ; ram
-router | enrutador ; internet
+router | enrutador, router ; internet
 usb | usb ; memoria usb
 plug | enchufe ; electricidad, conectar
 battery | batería, pila ; energía, carga
@@ -864,7 +864,7 @@ loader | cargando ; espera
 live-photo | foto en vivo
 hexagon | hexágono
 star-half | media estrella
-wave-sine | onda ; vibración, sonido
+wave-sine | onda, onda de radio, señal de radio, ondas de radio ; vibración, sonido
 waveform | forma de onda ; audio, voz
 volume | volumen, altavoz ; sonido, ruido, escuchar
 volume-3 | sonido alto ; ruido

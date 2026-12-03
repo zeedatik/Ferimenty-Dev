@@ -40,7 +40,7 @@ Fuente de verdad del plan: `docs/contratos/ESTILOS-Y-ENTIDADES.md` §9 (rebanada
 5. **E4b** extractor de memoria ampliado (entidades estructuradas, respaldo determinista, `user_edited` no se pisa). **E4c** segmentación con `staging` por beat (quién, dónde, estado; «se acerca un carro» = misma entidad con otra escala en beats consecutivos).
 6. **E5** registro de entidades (clave = id de memoria, una entidad un dibujo, hash y revisiones en SQLite con la versión del guion). **E5b** cobertura contra la memoria.
 7. **E7** mundo persistente y estado entre escenas (barra 100 % a 69 %, fondo idéntico byte a byte). **E6** pantalla de entidades antes de generar imágenes (obligatoria u opcional: propuesta, visible con «usar tal cual» a un clic).
-8. Después: **E8** animación (con el motor v11), paquetes **E9a/b/c** (tipográfico ref 1, pixel ref 2, arquetipo ref 3 de `/Users/luis/Documents/Ferimenty-pruebas/referencias/`), **E10** selección sugerida y explicada, **E11** modo anfitrión (`entity.submit_svg`).
+8. Después: **E8** animación (con el motor v11), paquetes **E9a/b/c** (tipográfico ref 1, pixel ref 2, arquetipo ref 3 de `pruebas/referencias/`), **E10** selección sugerida y explicada, **E11** modo anfitrión (`entity.submit_svg`).
 
 Mejoras relacionadas que quedaron anotadas (no son parte de E1 a E11):
 
@@ -97,9 +97,9 @@ De `docs/contratos/ESTILOS-Y-ENTIDADES.md` §10: lista final de rasgos de person
 | Plan de estilos y entidades, rebanadas, decisiones | `docs/contratos/ESTILOS-Y-ENTIDADES.md` |
 | Problema visual, evidencia, fine-tuning | `docs/contratos/FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md` |
 | Densidad de escenas | `docs/contratos/CAMBIO-15.md`, `bench/densidad/` |
-| Prueba de viabilidad de entidades | `bench/entidades/` y hojas en `/Users/luis/Documents/Ferimenty-pruebas/entidades/` (fuera del repo) |
-| Banco de fidelidad | `bench/fidelidad/` y hojas en `/Users/luis/Documents/Ferimenty-pruebas/fidelidad/` |
-| Referencias visuales del dueño | `/Users/luis/Documents/Ferimenty-pruebas/referencias/` |
+| Prueba de viabilidad de entidades | `bench/entidades/` y hojas en `pruebas/entidades/` (en la carpeta local de pruebas) |
+| Banco de fidelidad | `bench/fidelidad/` y hojas en `pruebas/fidelidad/` |
+| Referencias visuales del dueño | `pruebas/referencias/` |
 | Voz Qwen3-TTS | `docs/contratos/VOZ-QWEN-TTS.md`, `docs/voz-clonacion-diseno.md`, `bench/voz/` |
 | Seguridad de entradas | `docs/contratos/SEGURIDAD-ENTRADAS.md`, `scripts/check-security.sh` |
 | Modo anfitrión | `docs/contratos/MCP-LLM-ANFITRION.md` |
@@ -108,3 +108,12 @@ De `docs/contratos/ESTILOS-Y-ENTIDADES.md` §10: lista final de rasgos de person
 ## 8. Prompt de arranque sugerido
 
 > Lee `AGENTS.md`, `docs/instrucciones-para-la-siguiente-ia.md`, el bloque «Estado actual» de `docs/continuidad.md`, `docs/contratos/FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md` y `docs/contratos/ESTILOS-Y-ENTIDADES.md`. Trabaja de uno en uno, con tu propio `CARGO_TARGET_DIR`, commits pequeños que compilen y los Markdown actualizados con cada cambio. Empieza por E1 y E2 del plan (sanitizador de entidades en Rust y contrato v16 aditivo) y sigue el orden de la sección 3. No subas a `origin` sin que el dueño lo autorice. Antes de cada entrega, corre la verificación mínima de la sección 4 y mira las imágenes que generes.
+
+## 9. Actualización del 2026-12-02 (léela antes que las secciones 1 y 3)
+
+- **Estado real:** el trabajo siguió con Codex después de este traspaso. Hay **20 commits más** (`b84c742` a `08b46be`) y **unos 180 archivos sin commitear** (código de escenas, nube, web, bundle, documentación; incluidas modificaciones de `AGENTS.md`). `CONTRACT_VERSION` sigue en 15. **Haz commit de ese trabajo** (revisándolo por áreas) antes de empezar algo nuevo, y repite la CI completa antes de subir. Nada de eso está en `origin`.
+- **Reglas nuevas del repositorio** (`AGENTS.md`): las entregas van a `releases/Mac/`, `releases/Web/` y `releases/Windows/` y las capturas y resultados locales a `pruebas/`.
+- **El enfoque cambió respecto a la sección 3:** Codex implementó el dibujo local por capas, presets y personas; las rebanadas E1 a E11 siguen siendo un plan válido, pero ahora hay que **reconciliarlas** con lo ya hecho (registro de entidades, plantillas por clase, estado por beat) en vez de empezar de cero. Léelo en `docs/continuidad.md` (entradas del 26 al 29 de noviembre) y en [ESCENAS-FIDELIDAD](contratos/ESCENAS-FIDELIDAD.md).
+- **Prioridad nueva, medida:** la verificación independiente del 2026-12-01 mostró que el sistema no representa sujetos que el LLM no conoce (se sustituyen por personas, iconos sin relación o cuadro vacío). **Empieza por el [protocolo de iteración](contratos/FIDELIDAD-PROTOCOLO-DE-ITERACION.md):** respaldo honesto (F1, F2 y F3), sujeto principal obligatorio, plantillas por clase. Mide siempre con el conjunto de comprobación nueva (`bench/fidelidad/fixtures/ideas-ineditas.json` e `inedito-escenas.json`) y no ajustes mirándolo.
+- **Herramientas nuevas:** `scripts/e2e-ideas-inedito.py` (recorrido completo desde la idea con casos del fixture) y los fixtures anteriores. El arnés `bench/fidelidad/run_fidelidad.py` solo ofrece un reparto fijo de cinco personajes y sus contadores de llamadas salen en 0.
+- **Meta del dueño:** una época de iteración constante hasta poder ayudar a cualquier LLM local a dibujar bien lo narrado. Prueba siempre con más de un modelo local antes de dar algo por logrado.

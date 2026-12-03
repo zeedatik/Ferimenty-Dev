@@ -7,7 +7,7 @@ dir = "./data"
 
 [llm]
 adapter = "ollama"
-base_url = "http://127.0.0.1:11434"
+base_url = "auto" # OLLAMA_HOST en loopback, o 127.0.0.1:11434
 writer_model = "qwen3:4b-instruct-2507-q4_K_M"
 planner_model = "qwen3:4b-instruct-2507-q4_K_M"
 scene_model = "qwen3:4b-instruct-2507-q4_K_M"

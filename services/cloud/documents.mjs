@@ -42,7 +42,7 @@ export function verifyLicense(token, trust, at) {
   valid(doc.exp > doc.iat, 'Vigencia inválida')
   if (doc.plan === 'gratis') {
     valid(doc.premium_hasta == null && doc.lease == null && doc.esfuerzo_max === 'medium' &&
-      doc.tope_dia === 4 && doc.regen_por_video === 6 && doc.exp <= doc.iat + 48 * HOURS, 'Licencia gratis inválida')
+      (doc.tope_dia === 4 || (doc.sub_tipo === 'instalacion' && doc.tope_dia === 1)) && doc.regen_por_video === 6 && doc.exp <= doc.iat + 48 * HOURS, 'Licencia gratis inválida')
   } else {
     valid(doc.sub_tipo === 'cuenta' && doc.premium_hasta != null && doc.premium_hasta > doc.iat &&
       doc.tope_dia == null && doc.regen_por_video == null && doc.lease != null, 'Licencia premium inválida')

@@ -164,20 +164,26 @@ def synthesize(text, language, voice):
     lang = LANGS.get(language.split("-")[0].lower(), "auto")
     pieces = []
     for seg in split_text(text):
-        chunk = None
-        for res in model.generate(
-            text=seg,
-            ref_audio=voice["wav"],
-            ref_text=voice.get("ref_text") if use_icl() else None,
-            lang_code=lang,
-            max_tokens=700,
-        ):
-            a = np.asarray(res.audio, dtype=np.float32)
-            chunk = a if chunk is None else np.concatenate([chunk, a])
-        if chunk is None or chunk.size == 0:
-            continue
-        mx.clear_cache()
-        chunk = trim_silence(np, chunk)
+        words = len(seg.split())
+        max_seconds = max(6, 3 + 1.2 * words)
+        for tokens in (min(700, int(max_seconds * 12.5) + 8), min(640, int(max_seconds * 12.5))):
+            results = list(model.generate(
+                text=seg,
+                ref_audio=voice["wav"],
+                ref_text=voice.get("ref_text") if use_icl() else None,
+                lang_code=lang,
+                max_tokens=tokens,
+            ))
+            chunks = [np.asarray(result.audio, dtype=np.float32) for result in results]
+            mx.clear_cache()
+            if (not chunks or sum(result.token_count for result in results) >= tokens
+                    or not any(chunk.size for chunk in chunks)):
+                continue
+            chunk = trim_silence(np, np.concatenate(chunks))
+            if 0 < chunk.size <= round(max_seconds * SAMPLE_RATE) and np.any(np.abs(chunk) > 0.004):
+                break
+        else:
+            raise ValueError("la voz produjo un tramo vacío o demasiado largo")
         pieces.append(chunk)
         pieces.append(np.zeros(int(PAUSE_SENTENCE * SAMPLE_RATE), dtype=np.float32))
     if not pieces:

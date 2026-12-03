@@ -14,7 +14,7 @@ Ferimenty convierte una idea en guion, voz, escenas (imágenes estáticas genera
 4. **Consistencia:** el mismo personaje, vehículo o lugar se ve igual en todas las escenas. Imágenes estáticas que acompañen lo narrado, no animación fluida: «no 20 imágenes en 2 s, sino 1 imagen cada 2 s», según configure el usuario.
 5. **Control de la cantidad de escenas:** el número que elige el usuario debe respetarse exacto (ni más ni menos), también para historias cortas.
 6. **Calidad antes que velocidad** en la autoría de escenas, pero medida y reportada.
-7. Referencias visuales que el dueño quiere poder producir (hojas de fotogramas en `/Users/luis/Documents/Ferimenty-pruebas/referencias/`, fuera del repo):
+7. Referencias visuales que el dueño quiere poder producir (hojas de fotogramas en `pruebas/referencias/`, copia local):
    - `ref1-tipografico-pictogramas.png`: fondo oscuro, siglas animadas, siluetas de color por rol que se revelan una a una, subtítulos con resalte por palabra.
    - `ref2-pixel-art-ciudad.png`: ciudad nocturna persistente en pixel art, personajes, ventana de navegador, estado que cambia entre escenas (barra de defensas 100 % a 69 %).
    - `ref3-plano-personaje-arquetipo.png`: ilustración plana con un personaje arquetipo de cuerpo entero (cavernícola) sobre una ciudad, con objetos que entran (cohete), llamadas con línea y etiqueta, y una barra de progreso.
@@ -75,7 +75,7 @@ Hallazgos cualitativos (miradas a mano de las hojas de contacto):
 - La pasada de crítica del director con LLM costó +83 % de tiempo y no mejoró cobertura: queda apagada (`FERIMENTY_SCENE_DIRECTION_REVIEW=1`).
 - Datos antiguos: Qwen3-4B tarda unos 56 s de LLM por escena en `two_stage` (440 tokens generados, 3366 de prompt); `single` falló 0/6 por un límite de 160 caracteres de `direction.composition`, no por la calidad de la imagen. TwIL-8B (otro modelo) fue entre 6 y 20 veces más lento y llegó a 5,4 GB de swap en esta Mac.
 
-Evidencia en disco (fuera del repo): `/Users/luis/Documents/Ferimenty-pruebas/fidelidad/` (`base-v9`, `v10-final`, `v10-revision`, `v11`, `v13` con las hojas `hoja-*.png`), y datos crudos en `bench/fidelidad/resultados/`.
+Evidencia en disco (en la carpeta local de pruebas): `pruebas/fidelidad/` (`base-v9`, `v10-final`, `v10-revision`, `v11`, `v13` con las hojas `hoja-*.png`), y datos crudos en `bench/fidelidad/resultados/`.
 
 ## 5. Diagnóstico: por qué lo dibujado no sigue a lo narrado
 
@@ -235,3 +235,11 @@ Decisiones abiertas: lista y orden de los paquetes de estilo; estrategia de dibu
 ## 12. Prompt de arranque sugerido para otro LLM
 
 > Lee `AGENTS.md`, `docs/continuidad.md` (bloque «Estado actual»), este documento y `docs/contratos/ESTILOS-Y-ENTIDADES.md` si existe. Objetivo: que lo narrado y lo dibujado sean congruentes para cualquier tema y estilo, usando la memoria extendida como fuente de entidades y un plan cerrado por beat. No cambies de modelo sin medirlo; no ejecutes el CLI de HyperFrames; compila con un `CARGO_TARGET_DIR` propio; mide en los conjuntos *held-out* y mira las imágenes. Antes de proponer ajuste fino, demuestra con datos la brecha entre el 4B con decodificación restringida y un modelo mayor.
+
+## 13. Actualización del 2026-12-02: qué cambió y qué mide ahora el trabajo
+
+- **Lo que hizo Codex entre el 26 y el 29 de noviembre** (20 commits y trabajo sin commitear; detalle en [continuidad](../continuidad.md)): el LLM local dibuja elementos fuera del catálogo como capas geométricas validadas por Rust (`SceneIllustrator`, recetas por familia, `@dibujo`), presets visuales (Stickman, Pixel retro…), personas con ropa y pelo en lugar de células, geometría de recorridos y obstáculos, y continuidad de audio. Es un enfoque distinto del de plantillas paramétricas de [ESTILOS-Y-ENTIDADES](ESTILOS-Y-ENTIDADES.md): conviene combinarlos (plantilla por clase cuando existe; capas libres solo cuando no).
+- **Verificación independiente (2026-12-01):** con sujetos nuevos, el sistema **no** los representa: el pulpo, el robot y el astronauta se sustituyen por personas, se rellenan con iconos sin relación o el plano queda vacío, aunque el propio sistema marca el hueco (`catalog_gap`, `local_drawing_unavailable`). Las pruebas automáticas pasan (151 de 151 en los crates de escenas), pero se diseñaron sobre los mismos casos. Detalle y evidencia en el [protocolo de iteración](FIDELIDAD-PROTOCOLO-DE-ITERACION.md) §2.
+- **Cambia la prioridad:** primero un **respaldo honesto** (nunca una persona ni un icono ajeno; nunca un cuadro vacío), después el sujeto principal obligatorio y las plantillas por clase. La sección 7 de esta guía sigue vigente; el orden de la sección 8 se reemplaza por el catálogo de intervenciones del protocolo.
+- **Cómo se itera ahora:** con el [protocolo](FIDELIDAD-PROTOCOLO-DE-ITERACION.md): conjuntos nuevos que no se usan para ajustar, taxonomía de fallos F1 a F10, métricas automáticas y rúbrica ciega, una variable por vuelta, ≥3 corridas, al menos dos modelos locales, registro de cada vuelta.
+- **Meta declarada por el dueño:** una época de iteración constante hasta poder ayudar a **cualquier** LLM local a generar bien las imágenes. Por eso el protocolo incluye niveles de capacidad (marcador honesto, plantillas, dibujo libre, LLM mayor) y una matriz de modelos.

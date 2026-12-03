@@ -21,6 +21,12 @@ El perfil `fake` completa el flujo con adaptadores deterministas y genera archiv
 
 `create_project` acepta `story_depth` (`low`, `medium`, `high`) para controlar el desarrollo y el objetivo de palabras del guion generado dentro de la duración solicitada. Puede combinarse con cualquier `effort`. [Profundidad de la historia](../../docs/contratos/GUION-ESFUERZO.md#profundidad-de-la-historia).
 
+## Conectar y guardar un Ollama asignado
+
+Cuando el usuario pida vincular su modelo, confirma qué servidor y qué modelos quiere usar. Si el cliente puede editar archivos, copia un perfil real en un TOML local. Conserva voz y render y actualiza `[llm]` con `adapter = "ollama"`, la `base_url` indicada y los nombres exactos de `writer_model`, `planner_model` y `scene_model`. Puedes fijar `illustration_model` y `thinking_model` por separado. Para resolver el puerto desde el entorno, usa `base_url = "auto"` y un `OLLAMA_HOST` de loopback. El valor por defecto es el puerto 11434.
+
+Ejecuta `ferimenty check-llm --profile RUTA_ABSOLUTA`. Si pasa, guarda esa ruta en los argumentos persistentes de `mcp-stdio` y reinicia el cliente para usar la nueva configuración. Para que Finder use el mismo perfil al abrir el bundle, guárdalo en `~/Library/Application Support/Ferimenty/perfil.toml` a partir de la plantilla incluida en `Contents/Resources/perfil-macos.toml`. Con `--profile` se puede elegir otro perfil para esa sesión. La configuración se edita en el perfil por el cliente que tenga acceso a archivos. Las herramientas MCP operan sobre los proyectos y modelos ya configurados. Consulta la [guía para usuarios](../../web/src/pages/modelo-local.html).
+
 ## Herramientas (32)
 
 Contrato vigente: v14 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 32 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_32_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)) y 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)). Todas llevan anotaciones MCP; las 11 de solo lectura son `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.

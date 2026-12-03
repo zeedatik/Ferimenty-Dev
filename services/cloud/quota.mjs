@@ -28,7 +28,7 @@ export class QuotaLedger {
     this.#tickets.set(request.tid, { request, reserve })
   }
 
-  decide(rights, request, now) {
+  decide(rights, request, now, subject = 'cuenta') {
     const previous = this.#requests.get(request.request_id)
     if (previous) return { decision: 'allow', reserve: previous, replayed: true }
     if ((request.kind === 'regen') !== (request.parent_tid != null)) return deny('bad_request')
@@ -71,7 +71,7 @@ export class QuotaLedger {
       return allow('regen', 1)
     }
     if (live.filter(({ request, reserve }) =>
-      request.kind === 'video' && reserve.source === 'dia' && reserve.day === day).length < 4) {
+      request.kind === 'video' && reserve.source === 'dia' && reserve.day === day).length < (subject === 'instalacion' ? 1 : 4)) {
       return allow('dia', 1)
     }
 
