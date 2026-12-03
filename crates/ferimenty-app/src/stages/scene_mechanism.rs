@@ -88,53 +88,6 @@ pub(super) fn closure_split(narration: &str) -> Option<VisualSplit> {
     None
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn paired_states_keep_the_narration_and_same_subject() {
-        let spoken =
-            "La escotilla de carga estaba abierta. Luego la cerró para detener la corriente.";
-        let split = closure_split(spoken).unwrap();
-        assert_eq!(split.after_word, 6);
-        assert!(
-            closure_split(
-                "La ventana del taller estaba abierta. Luego la puerta del patio se cerró."
-            )
-            .is_none()
-        );
-        assert!(
-            closure_split(
-                "La escotilla de carga estaba abierta. Pese al viento todavía no se cierra."
-            )
-            .is_none()
-        );
-    }
-
-    #[test]
-    fn seal_blocks_flow_and_an_obstructed_edge_shows_the_gap() {
-        let open = closure_illustration("La puerta está abierta.", "").unwrap();
-        let sealed = closure_illustration(
-            "La puerta se cierra y comprime la junta contra el aire cálido.",
-            "",
-        )
-        .unwrap();
-        let obstacle = closure_illustration(
-            "Un papel rojo queda atrapado en la junta y pasa el aire.",
-            "",
-        )
-        .unwrap();
-        assert!(open.svg.contains("67,14 93,24"));
-        assert!(sealed.svg.contains("M70 43 V55"));
-        assert!(obstacle.svg.contains("var(--tok-rojo)"));
-        assert!(obstacle.svg.contains("H42"));
-        for view in [open, sealed, obstacle] {
-            assert!(ferimenty_scene::sanitize_svg(&view.svg).is_ok());
-        }
-    }
-}
-
 /// Dibuja una hoja y su marco. El detalle del borde distingue contacto, paso y obstrucción.
 pub(super) fn closure_illustration(narration: &str, context: &str) -> Option<Fragment> {
     let words = terms(narration);
@@ -234,4 +187,51 @@ pub(super) fn closure_illustration(narration: &str, context: &str) -> Option<Fra
         viewbox: "0 0 100 100".into(),
         svg,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paired_states_keep_the_narration_and_same_subject() {
+        let spoken =
+            "La escotilla de carga estaba abierta. Luego la cerró para detener la corriente.";
+        let split = closure_split(spoken).unwrap();
+        assert_eq!(split.after_word, 6);
+        assert!(
+            closure_split(
+                "La ventana del taller estaba abierta. Luego la puerta del patio se cerró."
+            )
+            .is_none()
+        );
+        assert!(
+            closure_split(
+                "La escotilla de carga estaba abierta. Pese al viento todavía no se cierra."
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn seal_blocks_flow_and_an_obstructed_edge_shows_the_gap() {
+        let open = closure_illustration("La puerta está abierta.", "").unwrap();
+        let sealed = closure_illustration(
+            "La puerta se cierra y comprime la junta contra el aire cálido.",
+            "",
+        )
+        .unwrap();
+        let obstacle = closure_illustration(
+            "Un papel rojo queda atrapado en la junta y pasa el aire.",
+            "",
+        )
+        .unwrap();
+        assert!(open.svg.contains("67,14 93,24"));
+        assert!(sealed.svg.contains("M70 43 V55"));
+        assert!(obstacle.svg.contains("var(--tok-rojo)"));
+        assert!(obstacle.svg.contains("H42"));
+        for view in [open, sealed, obstacle] {
+            assert!(ferimenty_scene::sanitize_svg(&view.svg).is_ok());
+        }
+    }
 }
