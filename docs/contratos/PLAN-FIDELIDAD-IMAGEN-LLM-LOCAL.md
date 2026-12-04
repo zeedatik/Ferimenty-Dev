@@ -299,6 +299,7 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | petición B → A | Conectar el guardia B3 al punto de aceptación de `scenes.rs` y descartar `resolution` del LLM | A | B3 | A6 | Aceptación: con la bandera B3 activa y una respuesta simulada que propone una persona para un pulpo, se intenta corregir y al agotarse los intentos se mantiene el marcador del pulpo en `resolution` |
 | recurso B2 | Chromium para matriz B2 y S0 | B | — | — | 2026-12-04 UTC, 04:34:54–04:35:10 y 04:36:01–04:36:13; candado liberado, Ollama vacío |
 | recurso B2 | Ollama y Chromium para V01 de regresión | B | — | — | 2026-12-04 UTC, 04:36:45–04:38:35; candado liberado, Ollama vacío |
+| recurso F0.6 | Qwen en ajolote y pangolín, repetición 1 | B | — | A1 | 2026-12-04 UTC, 13:54:14–13:55:54 y 13:56:16–14:03:07; candado liberado y Ollama vacío tras cada caso. Siguientes turnos en `pruebas/fidelidad-f0/` por caso. |
 
 
 Lo que **no** se puede paralelizar: S0 (primero), y las dependencias cruzadas A6←B3 y B6←A7, donde el consumidor espera al productor. Esas dos esperas se amortiguan con el contrato S0 (el consumidor trabaja contra el tipo vacío y una prueba con datos simulados).
