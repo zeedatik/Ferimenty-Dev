@@ -210,6 +210,15 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Seguimiento. `pruebas/fidelidad-f0/watch_status.py` revisa cada minuto los procesos locales y exige los 12 casos y el informe de métricas en cada una de las seis repeticiones antes de avisar. Si se detiene un proceso, informa qué modelo quedó incompleto. El aviso local se solicita a macOS y se marca el espacio principal como no leído en Orca. Se verificaron los tres estados con datos simulados y la ejecución del monitor en la Mac. Consulta manual sin emitir avisos con `python3 -I -B pruebas/fidelidad-f0/watch_status.py --check`.
 - Pendiente. La ejecución de Llama queda en cola tras Qwen, bajo el mismo candado y con el perfil de esfuerzo bajo. Su memoria efectiva, contexto efectivo y resultados se registrarán durante la medición. B3 sigue esperando la línea base.
 
+## Agente B · prueba de dos solicitudes Qwen en la Mac (2026-12-04)
+
+- Decisión. Comparar la latencia total de dos solicitudes al mismo Qwen, en serie y con dos solicitudes simultáneas. Se usó un servidor Ollama aislado en loopback, con un solo modelo residente y máximo de dos solicitudes, sin cambiar el servidor ni el perfil de F0.6.
+- Entorno. MacBook Air M1 de 8 GiB, Ollama 0.40.18, Qwen3-4B instruct Q4_K_M, 8192 tokens de contexto por solicitud, caché KV f16. Cada par completo procesó dos entradas sintéticas de 2914 tokens y produjo 160 tokens por respuesta.
+- Resultado. Serie: 52,27 s y 54,35 s. Paralelo: 63,33 s en el primer par, un 21 % más que el mismo par en serie. Ollama confirmó dos secuencias, duplicó la caché KV de 1152 a 2304 MiB y pasó de 37 de 37 capas en GPU a 33 de 37. El supervisor detuvo el segundo par paralelo al superar el límite de 512 MiB de crecimiento de swap. El máximo observado fue 2069 MiB frente a los 1433 MiB al empezar ese modo. No se probó con tres solicitudes.
+- Comando. `python3 -I -B -u pruebas/fidelidad-f0/paralelo-qwen/probe.py`. Ejecutarlo en la Mac cuando pueda tomar el candado y Ollama esté vacío.
+- Evidencia local. `pruebas/fidelidad-f0/paralelo-qwen/results.json`, `probe.log`, `ollama-1.log`, `ollama-2.log` y `turn.json`. El servidor aislado se cerró y F0.6 retomó la corrida secuencial.
+- Pendiente. Completar F0.6. Esta prueba de inferencia no mide el efecto de cambiar el contexto o cuantizar la caché KV.
+
 ## Agente B · B1 · métricas de imagen
 
 - Decisión. Medir PNG fuera del flujo de producción. La novedad usa dHash de 64 bits con tolerancia de tres niveles de luminancia y una miniatura RGB de 9 × 8 para distinguir colores planos. La distancia es el máximo de la distancia de Hamming normalizada y la diferencia media RGB normalizada. Se cuenta cada par una vez si su distancia es menor de 0,08 en los cuatro planos previos de la misma secuencia. El 0,08 es provisional.
