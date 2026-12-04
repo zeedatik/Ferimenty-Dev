@@ -600,3 +600,192 @@ fn cancel_token_clones_share_state() {
     t.cancel();
     assert!(u.is_cancelled());
 }
+
+// ---- S0 del plan de fidelidad: contratos aditivos (los proyectos v14 y v15 abren sin cambios)
+
+fn schema_keys(schema: &serde_json::Value, def: &str) -> std::collections::BTreeSet<String> {
+    schema["$defs"][def]["properties"]
+        .as_object()
+        .unwrap_or_else(|| panic!("$defs/{def}/properties"))
+        .keys()
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn direction_without_s0_fields_reads_and_writes_identically() {
+    let raw = r#"{"action":"a","focal_point":"f","composition":"c","title":"T","props":["libro"]}"#;
+    let d: SceneDirection = serde_json::from_str(raw).unwrap();
+    assert!(d.subject.is_none() && d.facts.is_none());
+    let again: serde_json::Value = serde_json::from_str(&rt(&d)).unwrap();
+    assert_eq!(
+        again,
+        serde_json::from_str::<serde_json::Value>(raw).unwrap()
+    );
+}
+
+#[test]
+fn direction_with_subject_and_facts_round_trips() {
+    let raw = r#"{"action":"a","focal_point":"f","composition":"c",
+        "subject":{"name":"pulpo","class":"animal","verb":"tocar el piano","place":"escenario"},
+        "facts":{"subject":"pulpo","objects":["piano"],"absent":["llave"],
+          "attributes":[{"of":"piano","kind":"color","value":"negro"}],"changes":"entra el pulpo"}}"#;
+    let d: SceneDirection = serde_json::from_str(raw).unwrap();
+    assert_eq!(d.subject.as_ref().unwrap().name, "pulpo");
+    assert_eq!(d.facts.as_ref().unwrap().absent, ["llave"]);
+    rt(&d);
+}
+
+#[test]
+fn spec_without_resolution_is_unchanged_and_with_it_round_trips() {
+    let spec = sample_spec();
+    assert!(spec.resolution.is_none());
+    let value = serde_json::to_value(&spec).unwrap();
+    assert!(value.get("resolution").is_none(), "no se serializa vacío");
+    let mut with = spec;
+    with.resolution = Some(SceneResolution {
+        resolved_by: ResolvedBy::Placeholder,
+        placeholder: Some(Placeholder {
+            subject: "pulpo".into(),
+            reason: "sin plantilla de cefalópodo".into(),
+        }),
+    });
+    assert!(rt(&with).contains(r#""resolved_by":"placeholder""#));
+}
+
+#[test]
+fn scene_schema_declares_resolution_with_the_same_levels() {
+    let schema: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../ferimenty-playbook/assets/schemas/scene.schema.json"
+    ))
+    .unwrap();
+    let levels = &schema["properties"]["resolution"]["properties"]["resolved_by"]["enum"];
+    let declared: Vec<&str> = levels
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    let rust: Vec<String> = [
+        ResolvedBy::Catalog,
+        ResolvedBy::Symbol,
+        ResolvedBy::Template,
+        ResolvedBy::Free,
+        ResolvedBy::Placeholder,
+    ]
+    .iter()
+    .map(|r| {
+        serde_json::to_value(r)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string()
+    })
+    .collect();
+    assert_eq!(declared, rust);
+}
+
+#[test]
+fn brief_sequence_and_facts_are_optional_and_do_not_change_old_json() {
+    let seq = BriefSequence {
+        position: Some(BriefPosition {
+            index: 3,
+            total: 12,
+            phase: Some(Phase::Mecanismo),
+        }),
+        premise: Some("cómo el cuerpo reconoce un virus".into()),
+        previous: vec![BriefPrevious {
+            beat_id: "b02".into(),
+            narration: "Entra un virus.".into(),
+            shown: vec!["virus".into()],
+            ..Default::default()
+        }],
+        next: Some("las defensas responden".into()),
+        already_shown: Some(AlreadyShown {
+            subjects: vec!["virus".into()],
+            ..Default::default()
+        }),
+    };
+    rt(&seq);
+    // Un `BriefSequence` vacío no escribe nada: la parte de brief sin contexto conserva su hash.
+    assert_eq!(
+        serde_json::to_string(&BriefSequence::default()).unwrap(),
+        "{}"
+    );
+    assert_eq!(serde_json::to_string(&FactSheet::default()).unwrap(), "{}");
+}
+
+#[test]
+fn metrics_report_keys_match_the_json_schema() {
+    let schema: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../bench/fidelidad/metrics-report.schema.json"
+    ))
+    .unwrap();
+    let keys = |v: serde_json::Value| -> std::collections::BTreeSet<String> {
+        v.as_object().unwrap().keys().cloned().collect()
+    };
+    let shot = ShotMetrics {
+        subject_present: Some(true),
+        irrelevant_icon_rate: Some(0.0),
+        empty_frame: Some(false),
+        gap: Some(false),
+        drawing_unavailable: Some(false),
+        fallback_honest: Some(true),
+        fact_survival: [("spec".to_string(), 0.8)].into(),
+        negation_violations: Some(0),
+        attribute_match: Some(1.0),
+        place_fidelity: Some(1.0),
+        prompt_tokens: [("director".to_string(), [900, 700, 300])].into(),
+        context_utilization: Some(0.5),
+        first_try_valid: Some(true),
+        subject_area: Some(0.3),
+        sticker: Some(false),
+        frame_novelty: Some(12.0),
+        dup_in_window: Some(0),
+        entity_sha256: Some("a".repeat(64)),
+    };
+    assert_eq!(
+        keys(serde_json::to_value(&shot).unwrap()),
+        schema_keys(&schema, "shot")
+    );
+    let totals = RunMetrics {
+        subject_present: Some(0.5),
+        sticker_rate: Some(0.0),
+        irrelevant_icon_rate: Some(0.0),
+        empty_frame_rate: Some(0.0),
+        gap_rate: Some(0.1),
+        drawing_unavailable_rate: Some(0.1),
+        fallback_honest: Some(1.0),
+        fact_survival: [("direction".to_string(), 0.7)].into(),
+        negation_violations: Some(0),
+        attribute_match: Some(0.8),
+        place_fidelity: Some(0.6),
+        dup_in_window: Some(0),
+        frame_novelty_min: Some(8.0),
+        first_try_valid: Some(0.9),
+        context_utilization: Some(0.4),
+        prompt_tokens: [("autor".to_string(), [800, 1300, 500])].into(),
+    };
+    assert_eq!(
+        keys(serde_json::to_value(&totals).unwrap()),
+        schema_keys(&schema, "totals")
+    );
+    let report = MetricsReport {
+        metrics_version: METRICS_VERSION,
+        run: RunInfo {
+            case_set: "comprobacion-nueva".into(),
+            model: "qwen3:4b".into(),
+            run: 1,
+            ..Default::default()
+        },
+        shots: [("b01".to_string(), shot)].into(),
+        totals,
+    };
+    rt(&report);
+    for stage in FACT_STAGES {
+        let allowed = schema["$defs"]["fact_survival"]["propertyNames"]["enum"]
+            .as_array()
+            .unwrap();
+        assert!(allowed.iter().any(|a| a == stage));
+    }
+}

@@ -1,4 +1,4 @@
-use super::{BeatId, SceneSpec, ValidationReport, VoiceRef};
+use super::{BeatId, FactSheet, SceneSpec, ValidationReport, VoiceRef};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -232,6 +232,31 @@ pub struct SceneDirection {
     /// Acción visual (contrato v10): qué debe ver un espectador sin audio. Es el prompt de la imagen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visual_action: Option<VisualAction>,
+    /// Sujeto principal del plano (S0 del plan de fidelidad, F2.1). Opcional para que las
+    /// direcciones anteriores se lean igual; el director lo emitirá primero cuando se active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<DirectionSubject>,
+    /// Hechos visuales que el director declara mostrar (FI.2.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<FactSheet>,
+}
+
+/// Sujeto principal de un plano: una entidad de la memoria o una clase («pulpo»), con su verbo y lugar.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct DirectionSubject {
+    /// Nombre legible del sujeto (≤ 40 caracteres).
+    pub name: String,
+    /// Id de la entidad de la memoria, si existe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entity_id: Option<String>,
+    /// Clase (`persona`, `animal`, `vehiculo`, `maquina`…) cuando no hay entidad.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verb: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
 }
 
 /// Quién escribió la acción visual. `User` impide que una regeneración la reescriba.
@@ -336,6 +361,8 @@ impl SceneDirection {
             user_note: None,
             brief_hash: None,
             visual_action: None,
+            subject: None,
+            facts: None,
         }
     }
 }

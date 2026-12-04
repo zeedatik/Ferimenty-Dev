@@ -249,6 +249,8 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
             limits: BriefLimits::DEFAULT,
         },
         findings: findings.iter().take(MAX_FINDINGS).cloned().collect(),
+        sequence: None,
+        facts: None,
         hash: String::new(),
     };
     brief.hash = hash_json(&json!(brief));

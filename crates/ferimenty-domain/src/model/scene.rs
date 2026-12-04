@@ -54,6 +54,44 @@ pub struct SceneSpec {
     /// «N de cada M» con figuras resaltadas (`data-figures`, contrato v12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub figures: Option<Figures>,
+    /// Cómo se resolvió el sujeto principal (S0 del plan de fidelidad). Lo rellena el compilador de
+    /// escenas (agente B); el LLM no lo escribe y Rust descarta lo que traiga. Vacío en specs anteriores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution: Option<SceneResolution>,
+}
+
+/// Nivel de la cascada de resolución con el que se dibujó el sujeto (de más a menos fiable).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum ResolvedBy {
+    /// Catálogo del preset (personaje, atuendo, prop).
+    Catalog,
+    /// Biblioteca de símbolos.
+    Symbol,
+    /// Plantilla paramétrica por clase.
+    Template,
+    /// Dibujo libre por capas.
+    Free,
+    /// Marcador honesto: el sujeto no pudo dibujarse.
+    Placeholder,
+}
+
+/// Resolución del sujeto principal de una escena.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct SceneResolution {
+    pub resolved_by: ResolvedBy,
+    /// Presente solo con `resolved_by = placeholder`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<Placeholder>,
+}
+
+/// Marcador honesto: qué sujeto no se pudo representar y por qué (el editor lo muestra).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Placeholder {
+    pub subject: String,
+    pub reason: String,
 }
 
 /// Enum cerrado de plantillas del núcleo (v1). Amplía solo A + C (docs/14 §4.4).

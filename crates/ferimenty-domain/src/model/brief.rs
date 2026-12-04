@@ -47,6 +47,13 @@ pub struct SceneBrief {
     /// Hallazgos de un intento previo (regeneración).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub findings: Vec<ValidationIssue>,
+    /// Contexto de secuencia (plan de fidelidad S0, FI.2.1): dónde cae el plano, de qué trata el video
+    /// y qué se mostró antes. Opcional y aditivo: un brief sin él conserva su `hash` de siempre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sequence: Option<BriefSequence>,
+    /// Hoja de hechos del plano (FI.2.2): lo que la narración dice que debe verse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<FactSheet>,
     /// SHA-256 del JSON canónico del brief sin este campo.
     pub hash: String,
 }
@@ -150,4 +157,106 @@ impl BriefLimits {
         chip_max_chars: 28,
         scale_range: [0.6, 1.2],
     };
+}
+
+/// Contexto de secuencia del brief (S0 del plan de fidelidad). Todos los campos son opcionales para
+/// que los productores lo rellenen de forma incremental (FI.2.1) sin cambiar el contrato.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+pub struct BriefSequence {
+    /// Posición del plano en el video.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<BriefPosition>,
+    /// La idea del video resumida (≤ 200 caracteres).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub premise: Option<String>,
+    /// Los dos planos anteriores, del más reciente al más antiguo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub previous: Vec<BriefPrevious>,
+    /// Concepto del plano siguiente.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<String>,
+    /// Lo usado en los últimos 3 planos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub already_shown: Option<AlreadyShown>,
+}
+
+/// Plano `index` de `total` (desde 1) y la fase del guion.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct BriefPosition {
+    pub index: u32,
+    pub total: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<Phase>,
+}
+
+/// Un plano anterior: su narración corta y lo que de verdad se mostró (tomado de su spec).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+pub struct BriefPrevious {
+    pub beat_id: String,
+    /// Narración recortada (≤ 120 caracteres).
+    pub narration: String,
+    /// Plantilla o plano (`solo-reaction`, `detalle`…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// Elementos clave que se vieron.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown: Vec<String>,
+}
+
+/// Sujetos, lugares y objetos ya usados en la ventana reciente (para no repetirlos sin cambio).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+pub struct AlreadyShown {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subjects: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<String>,
+}
+
+/// Hoja de hechos de un plano (FI.1.3 y FI.2.2). Cada hecho debe encontrarse en la narración o ser
+/// derivable de ella; Rust descarta lo inventado. La comparten el brief (lo que se pide) y la
+/// dirección (lo que el director declara que mostrará).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct FactSheet {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attributes: Vec<FactAttribute>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// Negaciones de la narración («sin llave»): lo que NO debe aparecer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub absent: Vec<String>,
+    /// Qué cambia respecto del plano anterior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<String>,
+}
+
+/// Atributo de un objeto o sujeto: color, cantidad o tamaño.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FactAttribute {
+    /// Objeto o sujeto al que pertenece.
+    pub of: String,
+    pub kind: FactAttributeKind,
+    pub value: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum FactAttributeKind {
+    Color,
+    Count,
+    Size,
+    State,
 }

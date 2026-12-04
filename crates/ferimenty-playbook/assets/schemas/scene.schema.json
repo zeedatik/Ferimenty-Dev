@@ -158,6 +158,24 @@
         "icon": {"type": "string", "minLength": 1}
       }
     },
+    "resolution": {
+      "type": ["object", "null"],
+      "description": "Lo fija el compilador de escenas, no el LLM: nivel de resolucion del sujeto principal.",
+      "additionalProperties": false,
+      "required": ["resolved_by"],
+      "properties": {
+        "resolved_by": {"enum": ["catalog", "symbol", "template", "free", "placeholder"]},
+        "placeholder": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["subject", "reason"],
+          "properties": {
+            "subject": {"type": "string", "minLength": 1},
+            "reason": {"type": "string"}
+          }
+        }
+      }
+    },
     "seed": {"type": "integer", "minimum": 0},
     "html": {"type": "string", "description": "Solo modo HtmlExperimental (<= 80 lineas)."}
   },

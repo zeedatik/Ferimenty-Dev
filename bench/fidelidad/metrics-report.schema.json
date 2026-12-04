@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferimenty.local/schemas/metrics-report.schema.json",
+  "title": "MetricsReport v1",
+  "description": "Informe de metricas por plano y por corrida (S0 del plan de fidelidad). Refleja ferimenty_domain::MetricsReport. Cada agente rellena sus claves: spec/informacion (A) e imagen (B). Una clave sin medir se omite.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["metrics_version", "run"],
+  "properties": {
+    "metrics_version": {"const": 1},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_set", "model", "run"],
+      "properties": {
+        "case_set": {"type": "string"},
+        "model": {"type": "string"},
+        "model_digest": {"type": "string"},
+        "run": {"type": "integer", "minimum": 1},
+        "flags": {"type": "array", "items": {"type": "string"}},
+        "commit": {"type": "string"}
+      }
+    },
+    "shots": {"type": "object", "additionalProperties": {"$ref": "#/$defs/shot"}},
+    "totals": {"$ref": "#/$defs/totals"}
+  },
+  "$defs": {
+    "rate": {"type": "number", "minimum": 0, "maximum": 1},
+    "fact_survival": {
+      "type": "object",
+      "propertyNames": {"enum": ["concept", "direction", "spec", "image"]},
+      "additionalProperties": {"$ref": "#/$defs/rate"}
+    },
+    "prompt_tokens": {
+      "description": "Por rol: [sistema, usuario, salida] en tokens reales.",
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 3, "maxItems": 3}
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject_present": {"type": "boolean"},
+        "irrelevant_icon_rate": {"$ref": "#/$defs/rate"},
+        "empty_frame": {"type": "boolean"},
+        "gap": {"type": "boolean"},
+        "drawing_unavailable": {"type": "boolean"},
+        "fallback_honest": {"type": "boolean"},
+        "fact_survival": {"$ref": "#/$defs/fact_survival"},
+        "negation_violations": {"type": "integer", "minimum": 0},
+        "attribute_match": {"$ref": "#/$defs/rate"},
+        "place_fidelity": {"$ref": "#/$defs/rate"},
+        "prompt_tokens": {"$ref": "#/$defs/prompt_tokens"},
+        "context_utilization": {"$ref": "#/$defs/rate"},
+        "first_try_valid": {"type": "boolean"},
+        "subject_area": {"$ref": "#/$defs/rate"},
+        "sticker": {"type": "boolean"},
+        "frame_novelty": {"type": "number", "minimum": 0},
+        "dup_in_window": {"type": "integer", "minimum": 0},
+        "entity_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject_present": {"$ref": "#/$defs/rate"},
+        "sticker_rate": {"$ref": "#/$defs/rate"},
+        "irrelevant_icon_rate": {"$ref": "#/$defs/rate"},
+        "empty_frame_rate": {"$ref": "#/$defs/rate"},
+        "gap_rate": {"$ref": "#/$defs/rate"},
+        "drawing_unavailable_rate": {"$ref": "#/$defs/rate"},
+        "fallback_honest": {"$ref": "#/$defs/rate"},
+        "fact_survival": {"$ref": "#/$defs/fact_survival"},
+        "negation_violations": {"type": "integer", "minimum": 0},
+        "attribute_match": {"$ref": "#/$defs/rate"},
+        "place_fidelity": {"$ref": "#/$defs/rate"},
+        "dup_in_window": {"type": "integer", "minimum": 0},
+        "frame_novelty_min": {"type": "number", "minimum": 0},
+        "first_try_valid": {"$ref": "#/$defs/rate"},
+        "context_utilization": {"$ref": "#/$defs/rate"},
+        "prompt_tokens": {"$ref": "#/$defs/prompt_tokens"}
+      }
+    }
+  }
+}

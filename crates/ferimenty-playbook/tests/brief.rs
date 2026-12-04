@@ -615,3 +615,15 @@ fn colliding_prop_slots_move_to_a_free_slot_of_the_template() {
         .collect();
     assert_eq!(slots, ["grid-3", "grid-4", "grid-5"]);
 }
+
+/// S0: el contexto de secuencia y la hoja de hechos son opcionales. Mientras nadie los rellene, el
+/// brief no los escribe y su `hash` no cambia respecto de los proyectos v14 y v15.
+#[test]
+fn brief_without_sequence_or_facts_does_not_serialize_them() {
+    let brief = brief_for(&full_project(), &[]);
+    assert!(brief.sequence.is_none() && brief.facts.is_none());
+    let json = serde_json::to_value(&brief).unwrap();
+    assert!(json.get("sequence").is_none() && json.get("facts").is_none());
+    let again: SceneBrief = serde_json::from_value(json).unwrap();
+    assert_eq!(again, brief);
+}

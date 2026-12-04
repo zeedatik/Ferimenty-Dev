@@ -227,6 +227,44 @@ const INFO_CODES: &[&str] = &[
     "coverage_dropped",
 ];
 
+/// Hallazgos bloqueantes (S0 del plan de fidelidad): a diferencia de [`INFO_CODES`], un plano con
+/// uno de estos códigos no se da por bueno. Los emite el compilador de escenas (agente B) y la
+/// política de qué hacer con ellos (reintento, marcador honesto, «requiere atención») es de A.
+/// Hoy nada los consulta: la política queda tras una bandera apagada hasta medirla (F1.1, F2.3, F5.2).
+///
+/// - `subject_missing`: el sujeto principal no está en la spec (F2.2).
+/// - `subject_sticker`: el sujeto narrado se dibuja por debajo del piso de tamaño (F1.4).
+/// - `empty_frame`: tras componer solo queda el título (F1.5).
+/// - `irrelevant_icon`: icono sin término principal en la narración ni en la memoria (F1.3).
+/// - `repetition_blocked`: el plano repite al anterior en la ventana de variedad (F5.2).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "S0: la política se activa tras una bandera (F1.1, F2.3, F5.2)"
+    )
+)]
+pub const BLOCKING_CODES: &[&str] = &[
+    "subject_missing",
+    "subject_sticker",
+    "empty_frame",
+    "irrelevant_icon",
+    "repetition_blocked",
+];
+
+/// ¿Este código impide dar el plano por bueno?
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "S0: la política se activa tras una bandera (F1.1, F2.3, F5.2)"
+    )
+)]
+#[must_use]
+pub fn is_blocking(code: &str) -> bool {
+    BLOCKING_CODES.contains(&code)
+}
+
 /// Hallazgos de la última captura o validación de una escena (errores y avisos no triviales).
 pub(crate) fn prior_findings(scene: Option<&SceneState>) -> Vec<ValidationIssue> {
     let Some(report) = scene.and_then(|s| s.informe.as_ref()) else {
@@ -2973,6 +3011,18 @@ async fn capture_phase(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn blocking_and_info_codes_are_disjoint_and_known() {
+        for code in BLOCKING_CODES {
+            assert!(
+                !INFO_CODES.contains(code),
+                "{code} no puede ser a la vez bloqueante e informativo"
+            );
+            assert!(is_blocking(code));
+        }
+        assert!(!is_blocking("catalog_gap"));
+    }
+
     use super::*;
 
     #[test]
