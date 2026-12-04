@@ -287,14 +287,19 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | A6 | F2 sujeto primero y reintento guiado (usa `resolved_by` de B) | A | A4, B3 | B6 | pendiente |
 | A7 | F3 entidades, extractor ampliado, plan por beat | A | A5 | B7 | pendiente |
 | A8 | F6 esquemas JSON por rol | A | A5 | B7 | pendiente |
-| B1 | Métricas sobre la imagen: `subject_area`, `frame_novelty` (dHash/pHash), `dup_in_window`, vacío (F0.3) | B | S0 | A1, A2 | en curso (módulo y medición histórica verificados; revisión y matriz pendientes) |
-| B2 | Arnés: contadores de tokens, hoja de contacto **ciega**, rúbrica (F0.4, F0.5) | B | S0 | A1, A2 | pendiente |
-| B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | pendiente |
+| B1 | Métricas sobre la imagen: `subject_area`, `frame_novelty` (dHash/pHash), `dup_in_window`, vacío (F0.3) | B | S0 | A1, A2 | en curso (instrumentación, medición histórica y matriz verificadas; revisión de A y regresión completa pendientes) |
+| B2 | Arnés: contadores de tokens, hoja de contacto **ciega**, rúbrica (F0.4, F0.5) | B | S0 | A1, A2 | en curso (proxy, matriz y hojas verificados; evaluación y regresión completa pendientes) |
+| B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | bloqueado por F0.1 y F0.6; piso del 18 % confirmado |
 | B4 | F5.2–F5.4 y F5.6: bloqueo de repetición, presupuesto de variedad, hash perceptual sobre PNG, rótulos | B | B1, B3 | A4 | pendiente |
 | B5 | F4.1–F4.2 plantillas por clase y cascada de resolución | B | B3 | A4, A5 | pendiente |
 | B6 | F4.3–F4.5 registro de entidades por hash, escena integrada, más de un dibujo | B | B5, A7 (para ids de entidad) | A6 | pendiente |
 | B7 | F4.6–F4.7 ortografía, presets, y F7.1 verificación post-captura | B | B5 | A7, A8 | pendiente |
 | INT | **Integración y verificación conjunta** (§8.6) | A y B | A8, B7 | — | pendiente |
+| petición B → A | Entregar los casos F0.1 para congelar el conjunto y revisar los diffs de B1 y B2 | A | S0 | B2 | Aceptación: se identifican los 12 casos de 3 a 5 planos y B puede registrar su hash antes de cambiar el render; A registra la revisión de cada diff por separado |
+| petición B → A | Conectar el guardia B3 al punto de aceptación de `scenes.rs` y descartar `resolution` del LLM | A | B3 | A6 | Aceptación: con la bandera B3 activa y una respuesta simulada que propone una persona para un pulpo, se intenta corregir y al agotarse los intentos se mantiene el marcador del pulpo en `resolution` |
+| recurso B2 | Chromium para matriz B2 y S0 | B | — | — | 2026-12-04 UTC, 04:34:54–04:35:10 y 04:36:01–04:36:13; candado liberado, Ollama vacío |
+| recurso B2 | Ollama y Chromium para V01 de regresión | B | — | — | 2026-12-04 UTC, 04:36:45–04:38:35; candado liberado, Ollama vacío |
+
 
 Lo que **no** se puede paralelizar: S0 (primero), y las dependencias cruzadas A6←B3 y B6←A7, donde el consumidor espera al productor. Esas dos esperas se amortiguan con el contrato S0 (el consumidor trabaja contra el tipo vacío y una prueba con datos simulados).
 
