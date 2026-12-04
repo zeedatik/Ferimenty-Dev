@@ -18,6 +18,8 @@ OLLAMA = ("127.0.0.1", 11434)
 PROXY_PORT = 11435
 CALLS = []  # registro del proxy
 SCENE_THINKING_TOKENS = 0
+COUNTERS = ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration",
+            "load_duration", "total_duration")
 
 
 def ollama_json(path, payload):
@@ -37,7 +39,7 @@ def reasoned_scene(request, budget):
     first.pop("format", None)
     status, thought = ollama_json("/api/chat", first)
     if status != 200:
-        return status, thought, 0
+        return status, thought, 0, thought, 1
     partial = (thought.get("message") or {}).get("thinking", "")
     messages = "".join(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n"
                        for m in request["messages"])
@@ -48,7 +50,9 @@ def reasoned_scene(request, budget):
     status, answer = ollama_json("/api/generate", visible)
     if status == 200:
         answer["message"] = {"role": "assistant", "content": answer.pop("response", "")}
-    return status, answer, len(partial)
+    measured = {key: thought[key] + answer[key]
+                for key in COUNTERS if type(thought.get(key)) is int and type(answer.get(key)) is int}
+    return status, answer, len(partial), measured, 2
 
 # ---------------------------------------------------------------- historia de ejemplo
 MEMORY_SETTING = {"place": "Hospital del pueblo", "era": "Actual", "backdrop": "Pasillo azul con un ventanal y una alarma en la pared"}
@@ -95,27 +99,37 @@ class Proxy(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if n else b""
         rec = {"path": self.path, "t0": time.time()}
-        if self.path == "/api/chat" and body:
-            j = json.loads(body)
+        ollama_call = self.path in ("/api/chat", "/api/generate") and bool(body)
+        j = json.loads(body) if ollama_call else {}
+        generating = self.path == "/api/chat" or bool(j.get("prompt"))
+        if ollama_call:
+            rec.update(kind="generation" if generating else "control", upstream_calls=1)
+        if ollama_call and generating:
             rec.update(model=j.get("model"), think=bool(SCENE_THINKING_TOKENS or j.get("think")))
-            sys_txt = (j["messages"][0]["content"] if j.get("messages") else "")[:60]
-            usr = j["messages"][1]["content"] if len(j.get("messages", [])) > 1 else ""
+            if self.path == "/api/chat":
+                messages = {message["role"]: message["content"] for message in j.get("messages", [])}
+                system, usr = messages.get("system", ""), messages.get("user", "")
+            else:
+                raw = j["prompt"]
+                system = raw.partition("<|im_start|>system\n")[2].partition("<|im_end|>")[0]
+                usr = raw.partition("<|im_start|>user\n")[2].partition("<|im_end|>")[0]
+            sys_txt = system[:60]
             m = re.search(r"beat_id: (b\d+)", usr)
             h = re.search(r"HALLAZGOS[^\n]*\n?[^\n]*", usr)
             rec["hallazgos"] = h.group(0)[:700] if h else None
             rec.update(beat=m.group(1) if m else None, system=sys_txt, options=j.get("options"), user_chars=len(usr),
-                       system_chars=len(j["messages"][0]["content"]))
+                       system_chars=len(system))
             rec["role"] = ("director" if "director de escena" in sys_txt else
                            "dibujante" if "ilustrador vectorial" in sys_txt else
                            "autor2" if "autor de escenas" in sys_txt else
                            "autor1" if sys_txt.startswith("Diriges") else
                            "corrector" if sys_txt.startswith("Corriges") else "otro")
-            if SCENE_THINKING_TOKENS:
-                status, answer, thought_chars = reasoned_scene(j, SCENE_THINKING_TOKENS)
-                rec.update({k: answer.get(k) for k in ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration", "load_duration", "total_duration", "done_reason")})
+            if SCENE_THINKING_TOKENS and self.path == "/api/chat":
+                status, answer, thought_chars, measured, count = reasoned_scene(j, SCENE_THINKING_TOKENS)
+                rec.update({k: measured.get(k) for k in COUNTERS})
                 rec.update(content=(answer.get("message") or {}).get("content", "")[:6000],
-                           thought_chars=thought_chars, t1=time.time())
-                rec["total_duration"] = int((rec["t1"] - rec["t0"]) * 1e9)
+                           thought_chars=thought_chars, upstream_calls=count,
+                           done_reason=answer.get("done_reason"), t1=time.time())
                 CALLS.append(rec)
                 data = (json.dumps(answer) + "\n").encode()
                 self.send_response(status)
@@ -128,10 +142,12 @@ class Proxy(BaseHTTPRequestHandler):
         conn.request(self.command, self.path, body=body, headers={k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length")} | {"Content-Length": str(len(body))})
         r = conn.getresponse()
         self.send_response(r.status)
-        streaming = self.path == "/api/chat"
+        streaming = ollama_call and generating and j.get("stream", True)
         for k, v in r.getheaders():
             if k.lower() not in ("transfer-encoding", "content-length", "connection"): self.send_header(k, v)
         last = None
+        if ollama_call:
+            CALLS.append(rec)
         if streaming:
             self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
             buf = b""
@@ -142,22 +158,26 @@ class Proxy(BaseHTTPRequestHandler):
                 if not chunk: break
                 self.wfile.write(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n"); self.wfile.flush()
                 buf += chunk
-            self.wfile.write(b"0\r\n\r\n"); self.wfile.flush()
             for line in buf.splitlines():
                 try:
                     j = json.loads(line)
-                    text.append((j.get("message") or {}).get("content", ""))
-                    thought_chars += len((j.get("message") or {}).get("thinking", ""))
+                    message = j.get("message") or {}
+                    text.append(message.get("content", j.get("response", "")))
+                    thought_chars += len(message.get("thinking", j.get("thinking", "")))
                     if j.get("done"): last = j
                 except Exception: pass
             rec["content"] = "".join(text)[:6000]
             rec["thought_chars"] = thought_chars
             if last:
-                rec.update({k: last.get(k) for k in ("eval_count", "eval_duration", "prompt_eval_count", "prompt_eval_duration", "load_duration", "total_duration", "done_reason")})
+                rec.update({k: last.get(k) for k in (*COUNTERS, "done_reason")})
+            self.wfile.write(b"0\r\n\r\n"); self.wfile.flush()
         else:
-            data = r.read(); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+            data = r.read()
+            if generating and r.status == 200:
+                answer = json.loads(data)
+                rec.update({k: answer.get(k) for k in (*COUNTERS, "done_reason")})
+            self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
         rec["t1"] = time.time()
-        if self.path in ("/api/chat", "/api/generate"): CALLS.append(rec)
     do_GET = do_POST = do_DELETE = do_HEAD = _forward
 
 def start_proxy():
@@ -204,11 +224,45 @@ def inject(db, pid, prj):
     con.execute("UPDATE projects SET doc=?, estado=? WHERE id=?", (json.dumps(d, ensure_ascii=False), "AUDIO_LISTO", pid))
     con.commit(); con.close()
 
+def profile_with_proxy(profile, port):
+    section = re.search(r"^\[llm\][^\S\n]*\n((?:(?!^[ \t]*\[)[^\n]*\n?)*)", profile, re.MULTILINE)
+    if not section:
+        raise ValueError("el perfil no contiene [llm]")
+    config, count = re.subn(
+        r'^([ \t]*base_url[ \t]*=[ \t]*)"[^"\n]+"',
+        rf'\g<1>"http://127.0.0.1:{port}"',
+        section.group(1), flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError("el perfil debe declarar una sola base_url en [llm]")
+    return profile[:section.start(1)] + config + profile[section.end(1):]
+
+
+def call_metrics(calls):
+    def total(key):
+        values = [call.get(key) for call in calls]
+        return sum(values) if values and all(type(v) is int for v in values) else None
+
+    seconds = total("total_duration")
+    if seconds is not None:
+        seconds -= sum(call.get("load_duration") or 0 for call in calls)
+    evd = total("eval_duration")
+    ev = total("eval_count")
+    return {
+        "call_count": sum(call.get("upstream_calls", 1) for call in calls),
+        "llm_s": round(seconds / 1e9, 1) if seconds is not None else None,
+        "eval_tokens": ev,
+        "prompt_tokens": total("prompt_eval_count"),
+        "gen_tok_s": ev / (evd / 1e9) if ev is not None and evd else None,
+    }
+
+
 def run_one(bin_, key, mode, work, out, image_prompt=None):
     prj = PROJECTS[key]
     data = os.path.join(work, f"{key}_{mode}", "data"); os.makedirs(data)
     profile = os.path.join(work, f"{key}_{mode}", "profile.toml")
-    prof = open(os.path.join(REPO, "deploy/profiles/dev-mac.toml")).read().replace("http://127.0.0.1:11434", f"http://127.0.0.1:{PROXY_PORT}")
+    with open(os.path.join(REPO, "deploy/profiles/dev-mac.toml"), encoding="utf-8") as source:
+        prof = profile_with_proxy(source.read(), PROXY_PORT)
     if SCENE_THINKING_TOKENS:
         prof = prof.replace('scene_model = "qwen3:4b-instruct-2507-q4_K_M"',
                             'scene_model = "qwen3:4b-thinking-2507-q4_K_M"')
@@ -254,17 +308,13 @@ def run_one(bin_, key, mode, work, out, image_prompt=None):
     for test, nivel, b in prj["beats"]:
         final_beat = next(x for x in proj["beats"] if x["id"] == b["id"])
         esc = final_beat.get("escena")
-        mine = [c for c in calls if c.get("beat") == b["id"] and c["path"] == "/api/chat"]
-        llm_s = sum(((c.get("total_duration") or 0) - (c.get("load_duration") or 0)) / 1e9 for c in mine)
-        ev = sum(c.get("eval_count") or 0 for c in mine); evd = sum(c.get("eval_duration") or 0 for c in mine) / 1e9
-        pe = sum(c.get("prompt_eval_count") or 0 for c in mine)
+        mine = [c for c in calls if c.get("beat") == b["id"] and c.get("kind") == "generation"]
         row = {"test": f"{test}_{mode}", "prueba": test, "nivel": nivel, "proyecto": key, "estilo": prj["preset"], "aspecto": prj["aspecto"],
                "modo": mode, "beat": b["id"], "tipo": b["tipo"], "job_status": j["status"],
                "estado": esc and esc["estado"], "origen": esc and esc["origen"], "intentos": esc and esc["intentos"],
                "valida_1er_intento": bool(esc and esc["origen"] == "llm" and esc["intentos"] == 1 and esc["estado"] != "respaldo"),
                "fallback": bool(esc and esc["estado"] == "respaldo"),
-               "llamadas": [c["role"] for c in mine], "llm_s": round(llm_s, 1), "eval_tokens": ev, "gen_tok_s": round(ev / evd, 1) if evd else None,
-               "prompt_tokens": pe, "respuestas": [c.get("content") for c in mine], "hallazgos": [c.get("hallazgos") for c in mine], "spec": esc and esc["spec"], "direction": esc and esc.get("direction"),
+               "llamadas": [c["role"] for c in mine], **call_metrics(mine), "respuestas": [c.get("content") for c in mine], "hallazgos": [c.get("hallazgos") for c in mine], "spec": esc and esc["spec"], "direction": esc and esc.get("direction"),
                "informe": esc and esc.get("informe"), "brief_hash": briefs[b["id"]].get("brief", {}).get("hash") if isinstance(briefs[b["id"]], dict) else None,
                "direction_stale": briefs[b["id"]].get("direction_stale") if isinstance(briefs[b["id"]], dict) else None}
         png_ref = (esc or {}).get("png") or {}
@@ -278,8 +328,12 @@ def run_one(bin_, key, mode, work, out, image_prompt=None):
                     shutil.copyfile(source, os.path.join(out, "png", f"{test}_{mode}-after.png"))
         rows.append(row)
     loads = [round((c.get("load_duration") or 0) / 1e9, 1) for c in calls if c["path"] == "/api/chat" and (c.get("load_duration") or 0) > 1e8]
-    total = {"modo": mode, "proyecto": key, "wall_s": round(wall, 1), "cargas": loads, "llamadas": len([c for c in calls if c["path"] == "/api/chat"]),
-             "descargas": len([c for c in calls if c["path"] == "/api/generate"])}
+    generation = [c for c in calls if c.get("kind") == "generation"]
+    totals = call_metrics(generation)
+    total = {"modo": mode, "proyecto": key, "wall_s": round(wall, 1), "cargas": loads,
+             **totals, "llamadas": totals["call_count"],
+             "unattributed_calls": sum(c.get("beat") not in briefs for c in generation),
+             "descargas": sum(c.get("kind") == "control" for c in calls)}
     return rows, total
 
 def main():
