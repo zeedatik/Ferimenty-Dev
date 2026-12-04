@@ -715,3 +715,21 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
   - `ferimenty-app --test voice_clone` (`consent_is_recorded_without_ip_and_the_voice_is_listed`, `sample_too_short`) es **intermitente y preexistente**: falla también en `main` limpio (1 de 6 corridas) y en esta rama (2 de 3 la primera vez, 0 de 1 la segunda). No tiene relación con este cambio.
   - **Riesgo del directorio compartido con varios worktrees.** Tras compilar `main` desde otro worktree, el primer `cargo test` de esta rama usó un `ferimenty-domain` viejo (error `E0560: SceneBrief has no field named sequence`) porque la fecha de los fuentes era anterior a la del artefacto. Se arregló con `touch` de los fuentes de `ferimenty-domain`. Si ves un error de campo inexistente que no cuadra con el código, haz `touch` o `cargo clean -p <crate>` antes de investigar.
 - **Pendientes.** Fusionar a `main` (ver nota: `docs/README.md` y el plan tienen cambios sin commitear del dueño); avisar a B; seguir con A1 (FI.1.1 traza de mensajes y FI.1.2 medidor de tokens).
+
+## Agente A · conjunto F0.1 de 12 ideas nuevas (2026-12-03)
+
+- **Decisión.** `bench/fidelidad/fixtures/f01-ideas-nuevas.json`: 12 ideas de 3 a 5 planos (46 en total) escritas **antes** de cambiar el sistema: 2 animales raros (ajolote, pangolín), máquina (excavadora), 2 oficios (panadero con dato numérico; luthier con atributo y negación), 2 fenómenos (aurora, volcán), objeto histórico (imprenta), dato numérico (bosque), diálogo (estación), explicador abstracto (hormiga) y tres entidades nuevas (carruaje). Evitan los temas de `ideas-ineditas.json`, `inedito-escenas.json` y los ejemplos de aceptación del plan (carabelas, harina, faro).
+- **Cambio en el arnés.** `scripts/e2e-ideas-inedito.py` lee `meta[caso].planos` del fixture (3 si falta) en vez de fijar 3 planos; los fixtures anteriores se comportan igual.
+- **Congelación.** Lo congela B registrando el `sha256` del archivo (el de esta versión: `82c09506a29c1b7cc77a84f6b7bb6a7c47754b10b3b4f0803f27aa296c6fc118`). Nadie lo edita después de verlo; al quemarse se reemplaza.
+- **No medido.** Ninguna corrida con LLM real todavía; la línea base (F0.6, ≥3 corridas, 2 modelos) la ejecuta quien tome el candado.
+
+## Agente A · revisión cruzada de B1 y B2 (`plan/render-b2` hasta `674b602`, 2026-12-03)
+
+- **Qué se revisó.** Diff completo `6052b05...674b602`: `image_metrics.rs` y su ejemplo, `run_ronda4.py` (proxy), `hoja_ciega.py`, `test_proxy.py`, `resumen.py`, `snapshot_matrix.rs`, documentación.
+- **Comprobado.** En un worktree desechable de `674b602` (macOS arm64, `~/.cache/cargo-target`, `-j2`): `cargo test --locked` de domain, playbook, scene y app sin fallos; `cargo clippy --all-targets --examples` de scene y ferimenty sin avisos; `python3 -I -B bench/visual/test_proxy.py` OK (2 pruebas); `check-doc-links.py` OK.
+- **Hallazgos para B** (ninguno cambia el resultado de las pruebas):
+  1. `FIDELIDAD-PROTOCOLO-DE-ITERACION.md`: la fila nueva del registro §11 quedó **separada de la tabla por una línea en blanco**, así que Markdown la renderiza fuera de la tabla. Quitar la línea en blanco.
+  2. La rama commitea `PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md` y la fila de `docs/README.md`. En `main` esos dos archivos están **sin commitear** en el árbol del dueño (versión sin tablero actualizado): antes de fusionar, el dueño debe descartar sus copias locales o la fusión abortará.
+  3. `subject_area` y `sticker` solo se calculan con PNG de referencia alineados (sin sujeto / sin contenido); hoy nada los produce en el pipeline. Es lo que B declara; queda como condición de B3/F7.1, no de fusión. `sticker` usa la caja envolvente de los píxeles cambiados: un píxel suelto lejos del sujeto infla la altura (más permisivo, nunca marca de más).
+  4. `dup_in_window` compara contra los 4 anteriores, `frame_novelty` solo contra el último: coherente con el plan, conviene documentarlo en la métrica.
+- **Veredicto.** B1 y B2 **listos para fusionar** tras corregir el punto 1 (documental) y resolver el 2 con el dueño. Pendiente de la revisión: resultado de `scripts/check-security.sh`.

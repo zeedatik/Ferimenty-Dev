@@ -1,0 +1,67 @@
+{
+  "descripcion": "Conjunto F0.1 del plan de fidelidad (2026-12-03): 12 ideas nuevas de 3 a 5 planos (animales raros, máquinas, oficios, fenómenos, objeto histórico, dato numérico, diálogo, explicador abstracto, varias entidades nuevas). Escritas por el agente A ANTES de cambiar el sistema. Una vez congeladas (hash registrado por B) nadie las edita; al quemarse se reemplazan por un conjunto nuevo. No ajustar prompts mirándolas. Cada idea declara su número de planos en `meta`.",
+  "casos": {
+    "ajolote": "Una historia breve en un acuario de museo. Un ajolote rosado con branquias como plumas nada hacia una rama de coral, una tortuga lo observa desde una roca y un buzo con linterna lo fotografía.",
+    "pangolin": "Una historia breve en la sabana al atardecer. Un pangolín se enrolla como una bola cuando un leopardo se acerca entre la hierba alta, y el leopardo se aleja confundido.",
+    "excavadora": "Una historia breve en una obra. Una excavadora amarilla levanta una pala de tierra, la descarga en un camión volquete y un ingeniero con casco revisa el plano mientras amanece.",
+    "panadero": "Una historia breve en una panadería. Un panadero amasa la harina a las cuatro de la mañana, mete tres bandejas de pan en el horno de piedra y abre la puerta cuando sale el sol.",
+    "luthier": "Una historia breve en un taller de violines. Una luthier talla la caja de un violín de madera clara, no usa clavos sino solo cola, pone cuatro cuerdas rojas y toca la primera nota frente a su aprendiz.",
+    "aurora": "Una historia breve junto a un lago helado. Una aurora boreal verde se abre sobre las montañas, un zorro polar cruza el hielo y una cabaña enciende su ventana.",
+    "volcan": "Una historia breve en un pueblo de montaña. Un volcán lanza una columna de ceniza, las campanas de la iglesia suenan y los vecinos suben a un autobús que sale del pueblo.",
+    "imprenta": "Una historia breve en un taller del siglo quince. Un impresor coloca letras de plomo en la prensa, baja la palanca de madera y una hoja recién impresa sale con el grabado de un león.",
+    "bosque": "Una explicación breve sobre un bosque. De cada diez árboles de este bosque, tres desaparecen por incendios; una guardabosques marca el mapa y una avioneta vuela sobre las copas.",
+    "estacion": "Una conversación breve en una estación de tren. Una maquinista le dice a un niño con una maleta: «El tren sale a las seis». El niño pregunta si puede ver la locomotora, y ella le abre la cabina.",
+    "hormiga": "Una explicación breve del ahorro. Una hormiga guarda granos en su despensa durante el verano; cuando llega el invierno, la cigarra pide comida y la hormiga todavía tiene reservas.",
+    "carruaje": "Una historia breve en un valle. Un cochero guía un carruaje tirado por dos caballos blancos y cruza un puente de piedra sobre un río crecido, mientras una pastora con un perro los saluda desde la orilla."
+  },
+  "meta": {
+    "ajolote": {
+      "tema": "animal raro",
+      "planos": 3
+    },
+    "pangolin": {
+      "tema": "animal raro",
+      "planos": 3
+    },
+    "excavadora": {
+      "tema": "máquina",
+      "planos": 4
+    },
+    "panadero": {
+      "tema": "oficio y dato numérico",
+      "planos": 4
+    },
+    "luthier": {
+      "tema": "oficio, atributo y negación",
+      "planos": 5
+    },
+    "aurora": {
+      "tema": "fenómeno natural",
+      "planos": 3
+    },
+    "volcan": {
+      "tema": "fenómeno natural",
+      "planos": 4
+    },
+    "imprenta": {
+      "tema": "objeto histórico",
+      "planos": 4
+    },
+    "bosque": {
+      "tema": "dato numérico",
+      "planos": 4
+    },
+    "estacion": {
+      "tema": "diálogo",
+      "planos": 5
+    },
+    "hormiga": {
+      "tema": "explicador abstracto",
+      "planos": 3
+    },
+    "carruaje": {
+      "tema": "tres entidades nuevas",
+      "planos": 4
+    }
+  }
+}

@@ -122,7 +122,9 @@ with tempfile.TemporaryDirectory() as tmp:
             if ideas:
                 fixture_ideas = pathlib.Path(os.environ.get(
                     "FERIMENTY_PRUEBA_IDEAS_FIXTURE", root / "bench/fidelidad/fixtures/ideas-ineditas.json"))
-                cases = json.loads(fixture_ideas.read_text(encoding="utf-8"))["casos"]
+                fixture = json.loads(fixture_ideas.read_text(encoding="utf-8"))
+                cases = fixture["casos"]
+                case_meta = fixture.get("meta", {})
                 selected = os.environ.get("FERIMENTY_PRUEBA_CASO")
                 effort = os.environ.get("FERIMENTY_PRUEBA_ESFUERZO", "low")
                 if selected is not None and selected not in cases:
@@ -132,7 +134,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 for label, prompt in cases.items():
                     if selected not in (None, label):
                         continue
-                    pid = create(label, prompt, nodes=3, effort=effort)
+                    pid = create(label, prompt, nodes=int(case_meta.get(label, {}).get("planos", 3)), effort=effort)
                     version = script(pid, f"{label}-{effort}-guion")
                     api(f"/proyectos/{pid}/guion/aprobar", {"version": version})
                     for name in ("segmentar", "audio", "imagenes"):
