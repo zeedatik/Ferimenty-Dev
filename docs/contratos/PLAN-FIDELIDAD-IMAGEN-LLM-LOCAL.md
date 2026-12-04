@@ -300,6 +300,7 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | recurso B2 | Chromium para matriz B2 y S0 | B | — | — | 2026-12-04 UTC, 04:34:54–04:35:10 y 04:36:01–04:36:13; candado liberado, Ollama vacío |
 | recurso B2 | Ollama y Chromium para V01 de regresión | B | — | — | 2026-12-04 UTC, 04:36:45–04:38:35; candado liberado, Ollama vacío |
 | recurso F0.6 | Qwen en ajolote y pangolín, repetición 1 | B | — | A1 | 2026-12-04 UTC, 13:54:14–13:55:54 y 13:56:16–14:03:07; candado liberado y Ollama vacío tras cada caso. Siguientes turnos en `pruebas/fidelidad-f0/` por caso. |
+| recurso F0.6 | Prueba aislada de concurrencia en Qwen | B | — | — | 2026-12-04 UTC, 21:25:05–21:28:00; candado liberado. Dos solicitudes fueron más lentas y el supervisor cortó el segundo par por aumento de swap. La línea base retomó la ejecución secuencial. |
 
 
 Lo que **no** se puede paralelizar: S0 (primero), y las dependencias cruzadas A6←B3 y B6←A7, donde el consumidor espera al productor. Esas dos esperas se amortiguan con el contrato S0 (el consumidor trabaja contra el tipo vacío y una prueba con datos simulados).
