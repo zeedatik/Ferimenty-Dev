@@ -199,6 +199,15 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Entorno y comando. macOS arm64 y Python 3 del sistema. `shasum -a 256 bench/fidelidad/fixtures/f01-ideas-nuevas.json`.
 - Pendiente. Medición F0.6 en macOS con dos familias de modelos antes de activar cambios de B3.
 
+## Agente B · F0.6 · primer corte de la línea base (2026-12-04)
+
+- Decisión. Medir con el binario compilado de `771136e` y el conjunto F0.1 congelado. Un fallo de proyecto cuenta como resultado del caso. Se mantienen sus planos previstos y se informa si llegó a captura. Cada caso toma y libera el candado por separado.
+- Entorno. macOS arm64, perfil `dev-mac` con la voz `say`, esfuerzo `low`, Chromium real, Qwen3‑4B instruct Q4_K_M, digest `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`. La configuración solicita contexto 8192 y el proxy conserva el contexto efectivo en las opciones de cada llamada.
+- Resultado parcial. Dos casos de la primera repetición. Ajolote falló en segmentación con `dialogue_setup` al generar cuatro turnos de voz para tres planos. Pangolín generó tres PNG. Sus dos transiciones dieron 0,28125 y 0,1875 de novedad y cero pares bajo 0,08. Las capturas carecen de referencias alineadas para medir ocupación del sujeto. La rúbrica de esas tres capturas quedó preparada y sin puntuar.
+- Comando. `python3 -u -B pruebas/fidelidad-f0/run_round.py .claude/worktrees/render-f0 pruebas/fidelidad-f0 qwen3:4b-instruct-2507-q4_K_M repeticion-01`. El ejecutable de prueba se guardó en `pruebas/fidelidad-f0/ferimenty` tras compilar con `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo build -j2 --locked -p ferimenty`.
+- Evidencia local. `pruebas/fidelidad-f0/qwen3_4b-instruct-2507-q4_K_M/repeticion-01/`. El log, el perfil y las horas del candado se guardan por caso. `metricas-parciales.json` y `hojas-parciales/` corresponden a este corte de dos casos.
+- Pendiente. Concluir las repeticiones de Qwen y decidir si se autoriza el segundo modelo de otra familia para completar la matriz. B3 sigue esperando la línea base.
+
 ## Agente B · B1 · métricas de imagen
 
 - Decisión. Medir PNG fuera del flujo de producción. La novedad usa dHash de 64 bits con tolerancia de tres niveles de luminancia y una miniatura RGB de 9 × 8 para distinguir colores planos. La distancia es el máximo de la distancia de Hamming normalizada y la diferencia media RGB normalizada. Se cuenta cada par una vez si su distancia es menor de 0,08 en los cuatro planos previos de la misma secuencia. El 0,08 es provisional.
