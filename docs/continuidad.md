@@ -192,6 +192,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 8. **Seguridad**: prompt injection en el modo anfitrión (diferido con disparador); aislamiento en contenedor sin red del procesado de muestras de voz (VOZ-03) y revisión del abogado de la atestación. La validación de la subida de muestras (firma por contenido, tamaño, duración, consentimiento y decodificación segura con FFmpeg) **sí está implementada desde v14** y figuraba como diferida en [SEGURIDAD-ENTRADAS](contratos/SEGURIDAD-ENTRADAS.md).
 9. **Estilos y entidades (v16 reservado)**: [diseño y prueba](contratos/ESTILOS-Y-ENTIDADES.md); la plantilla paramétrica es la ruta recomendada, el SVG libre del 4B no es fiable; decisiones del dueño abiertas y plan E1 a E11.
 
+## Agente B · F0.1 · congelación del conjunto (2026-12-04)
+
+- Decisión. Se congela `bench/fidelidad/fixtures/f01-ideas-nuevas.json` en `771136e` con SHA-256 `82c09506a29c1b7cc77a84f6b7bb6a7c47754b10b3b4f0803f27aa296c6fc118`. La misma entrada se usa en cada corrida de F0.6 y en las comparaciones posteriores.
+- Verificación. El SHA-256 coincide con el comunicado por A. Se comprobaron los mismos 12 identificadores en ideas y metadatos, con 3 a 5 planos por caso y 46 en total.
+- Entorno y comando. macOS arm64 y Python 3 del sistema. `shasum -a 256 bench/fidelidad/fixtures/f01-ideas-nuevas.json`.
+- Pendiente. Medición F0.6 en macOS con dos familias de modelos antes de activar cambios de B3.
+
 ## Agente B · B1 · métricas de imagen
 
 - Decisión. Medir PNG fuera del flujo de producción. La novedad usa dHash de 64 bits con tolerancia de tres niveles de luminancia y una miniatura RGB de 9 × 8 para distinguir colores planos. La distancia es el máximo de la distancia de Hamming normalizada y la diferencia media RGB normalizada. Se cuenta cada par una vez si su distancia es menor de 0,08 en los cuatro planos previos de la misma secuencia. El 0,08 es provisional.
