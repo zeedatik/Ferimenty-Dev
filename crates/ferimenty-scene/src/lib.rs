@@ -7,6 +7,7 @@ mod compile;
 pub mod composition;
 pub mod continuity;
 mod fallback;
+pub mod image_metrics;
 mod info;
 mod layout;
 mod svg;

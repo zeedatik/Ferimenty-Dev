@@ -1253,9 +1253,11 @@ version = "0.1.0"
 dependencies = [
  "ferimenty-domain",
  "ferimenty-playbook",
+ "image",
  "jsonschema",
  "quick-xml",
  "regex",
+ "serde",
  "serde_json",
  "sha2",
 ]

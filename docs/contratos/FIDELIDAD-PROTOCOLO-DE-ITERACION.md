@@ -139,3 +139,5 @@ Añade aquí una fila por vuelta del ciclo (fecha, código de fallo atacado, cam
 | Fecha | Fallo | Cambio | Conjunto | Antes | Después | Decisión |
 |---|---|---|---|---|---|---|
 | 2026-12-01 | F1 a F10 | (línea base, sin cambio) | comprobación nueva | — | 1 de 6 escenas y 1 de 9 planos con sujeto presente y fiel; 1 plano vacío | punto de partida |
+
+| 2026-12-03 | F3, F4 y repetición | B1, métricas sobre PNG | 9 capturas históricas de tres ideas | Hoja histórica con sustituciones y cuadro vacío | 0 pares dHash/RGB a distancia menor de 0,08; novedad mínima 0,1875; área y vacío requieren referencias | Instrumentación sin cambios de render. Calibración pendiente. [Continuidad](../continuidad.md#agente-b--b1--métricas-de-imagen) |
