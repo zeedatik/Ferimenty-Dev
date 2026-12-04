@@ -94,7 +94,17 @@ PROJECTS = {
 # ---------------------------------------------------------------- proxy de registro
 class Proxy(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    def log_message(self, *a): pass
+
+    def log_message(self, *args):
+        pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            # Ferimenty cancela el stream al alcanzar el presupuesto de razonamiento.
+            self.close_connection = True
+
     def _forward(self):
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if n else b""
