@@ -206,7 +206,8 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Resultado parcial. Dos casos de la primera repetición. Ajolote falló en segmentación con `dialogue_setup` al generar cuatro turnos de voz para tres planos. Pangolín generó tres PNG. Sus dos transiciones dieron 0,28125 y 0,1875 de novedad y cero pares bajo 0,08. Las capturas carecen de referencias alineadas para medir ocupación del sujeto. La rúbrica de esas tres capturas quedó preparada y sin puntuar.
 - Comando. `python3 -u -B pruebas/fidelidad-f0/run_round.py .claude/worktrees/render-f0 pruebas/fidelidad-f0 qwen3:4b-instruct-2507-q4_K_M repeticion-01`. El ejecutable de prueba se guardó en `pruebas/fidelidad-f0/ferimenty` tras compilar con `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo build -j2 --locked -p ferimenty`.
 - Evidencia local. `pruebas/fidelidad-f0/qwen3_4b-instruct-2507-q4_K_M/repeticion-01/`. El log, el perfil y las horas del candado se guardan por caso. `metricas-parciales.json` y `hojas-parciales/` corresponden a este corte de dos casos.
-- Pendiente. Concluir las repeticiones de Qwen y decidir si se autoriza el segundo modelo de otra familia para completar la matriz. B3 sigue esperando la línea base.
+- Segundo modelo. El dueño autorizó descargar `llama3.2:3b` para comprobar una segunda familia en F0.6. Se instaló con `ollama pull llama3.2:3b`; `ollama show llama3.2:3b` y `ollama list` verificaron arquitectura Llama, Q4_K_M, 2,0 GB y digest `a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72`. Entorno: macOS arm64 y Ollama local. Evidencia en `pruebas/fidelidad-f0/llama3.2-3b-pull.log` y `ollama-models.json`.
+- Pendiente. La ejecución de Llama queda en cola tras Qwen, bajo el mismo candado y con el perfil de esfuerzo bajo. Su memoria efectiva, contexto efectivo y resultados se registrarán durante la medición. B3 sigue esperando la línea base.
 
 ## Agente B · B1 · métricas de imagen
 
