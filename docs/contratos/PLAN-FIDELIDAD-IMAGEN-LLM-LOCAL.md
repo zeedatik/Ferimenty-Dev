@@ -292,7 +292,7 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | B2 | Arnés: contadores de tokens, hoja de contacto **ciega**, rúbrica (F0.4, F0.5) | B | S0 | A1, A2 | fusionado (`1c29815`); revisado por A; evaluación ciega y regresión con modelo real pendientes |
 | B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | integrado con el guardia apagado por defecto; corrección de sujeto, paisaje y reparto revisada por A y fusionada (`42ded26`); comparación S1 pendiente |
 | B4 | F5.2–F5.4 y F5.6: bloqueo de repetición, presupuesto de variedad, hash perceptual sobre PNG, rótulos | B | B1, B3 | A4 | fusionado tras bandera; F0.7 medido con Qwen y Chromium: 2 → 0 pares repetidos, novedad mínima 0,1094 → 0,1250, costo de pared +67 % y ninguna recaptura ganadora; S1 en curso
-| B5 | F4.1–F4.2 plantillas por clase y cascada de resolución | B | B3 | A4, A5 | pendiente |
+| B5 | F4.1–F4.2 plantillas por clase y cascada de resolución | B | B3 | A4, A5 | en curso en `plan/render-b5`; cuatro clases detrás de bandera apagada; pendientes clases restantes, orden completo de resolución y medición |
 | B6 | F4.3–F4.5 registro de entidades por hash, escena integrada, más de un dibujo | B | B5, A7 (para ids de entidad) | A6 | pendiente |
 | B7 | F4.6–F4.7 ortografía, presets, y F7.1 verificación post-captura | B | B5 | A7, A8 | pendiente |
 | INT | **Integración y verificación conjunta** (§8.6) | A y B | A8, B7 | — | pendiente |
