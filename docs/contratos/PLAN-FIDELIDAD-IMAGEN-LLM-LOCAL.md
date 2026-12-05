@@ -287,9 +287,10 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | A6 | F2 sujeto primero y reintento guiado (usa `resolved_by` de B) | A | A4, B3 | B6 | pendiente |
 | A7 | F3 entidades, extractor ampliado, plan por beat | A | A5 | B7 | pendiente |
 | A8 | F6 esquemas JSON por rol | A | A5 | B7 | pendiente |
+| F0.6 | Línea base sobre el conjunto F0.1 congelado | B | B1, B2, F0.1 | A1, A2 | seis repeticiones verificadas, 265 PNG y tres fallos de proyecto; quedan la puntuación ciega y las referencias de sujeto |
 | B1 | Métricas sobre la imagen: `subject_area`, `frame_novelty` (dHash/pHash), `dup_in_window`, vacío (F0.3) | B | S0 | A1, A2 | fusionado (`1c29815`); revisado por A en `674b602`; falta que B produzca las PNG de referencia (condición de B3/F7.1) |
 | B2 | Arnés: contadores de tokens, hoja de contacto **ciega**, rúbrica (F0.4, F0.5) | B | S0 | A1, A2 | fusionado (`1c29815`); revisado por A; evaluación ciega y regresión con modelo real pendientes |
-| B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | bloqueado por F0.6; F0.1 congelado y piso del 18 % confirmado |
+| B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | pendiente de iniciar; F0.6 medido en los dos modelos y piso del 18 % confirmado |
 | B4 | F5.2–F5.4 y F5.6: bloqueo de repetición, presupuesto de variedad, hash perceptual sobre PNG, rótulos | B | B1, B3 | A4 | pendiente |
 | B5 | F4.1–F4.2 plantillas por clase y cascada de resolución | B | B3 | A4, A5 | pendiente |
 | B6 | F4.3–F4.5 registro de entidades por hash, escena integrada, más de un dibujo | B | B5, A7 (para ids de entidad) | A6 | pendiente |
@@ -301,6 +302,7 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | recurso B2 | Ollama y Chromium para V01 de regresión | B | — | — | 2026-12-04 UTC, 04:36:45–04:38:35; candado liberado, Ollama vacío |
 | recurso F0.6 | Qwen en ajolote y pangolín, repetición 1 | B | — | A1 | 2026-12-04 UTC, 13:54:14–13:55:54 y 13:56:16–14:03:07; candado liberado y Ollama vacío tras cada caso. Siguientes turnos en `pruebas/fidelidad-f0/` por caso. |
 | recurso F0.6 | Prueba aislada de concurrencia en Qwen | B | — | — | 2026-12-04 UTC, 21:25:05–21:28:00; candado liberado. Dos solicitudes fueron más lentas y el supervisor cortó el segundo par por aumento de swap. La línea base retomó la ejecución secuencial. |
+| recurso F0.6 | Cierre de las corridas de Qwen y Llama | B | — | A1 | Qwen: 2026-12-04 13:54:14 UTC a 2026-12-05 00:55:52 UTC. Llama: 2026-12-05 00:56:16 a 06:36:51 UTC. Se incluyen pausas de los procesos dentro de cada intervalo. Turnos por caso en la evidencia local. Candado liberado y Ollama vacío al cierre. |
 
 
 Lo que **no** se puede paralelizar: S0 (primero), y las dependencias cruzadas A6←B3 y B6←A7, donde el consumidor espera al productor. Esas dos esperas se amortiguan con el contrato S0 (el consumidor trabaja contra el tipo vacío y una prueba con datos simulados).
