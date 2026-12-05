@@ -260,7 +260,8 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 
 - Decisión. Tras la aclaración del dueño, se detuvo el barrido comparativo de S1 y se conservaron el control piloto de Ajolote y la evidencia del intento interrumpido. Se repiten solo los tres proyectos fallidos desde su idea original. Qwen, primera repetición de Ajolote y Luthier, falló en segmentación. Llama, segunda repetición de Aurora, falló al agotar el tope de generación del guion.
 - Comando y entorno. `python3 -I -B -u pruebas/fidelidad-s1/fallos-f06/launch.py orca_session_id:ID`. Perfil histórico `dev-mac`, Qwen3-4B y Llama 3.2, binario de `954f0a0` con el guardia y el reintento activos si se alcanza imágenes, en serie y con candado por proyecto. El fixture y los resultados originales se conservan.
-- Evidencia. Primer proyecto iniciado, Luthier con Qwen en guion. Estado, casos, trazas, avisos y turnos en `pruebas/fidelidad-s1/fallos-f06/`. Estas tres repeticiones comprueban si los fallos se reproducen; el corte comparativo S1 queda pausado.
+- Resultado. Los tres reintentos alcanzaron `IMAGENES_LISTAS`. Luthier generó 5 PNG y Ajolote 3 con Qwen; Aurora 3 con Llama. Se verificaron los 11 archivos contra sus escenas persistidas, con 4 marcadores honestos entre las capturas. Los tres fallos originales se conservan. Turnos entre 20:23:16 y 20:57:11 UTC, con candado liberado y Ollama vacío al cierre.
+- Evidencia. `pruebas/fidelidad-s1/fallos-f06/estado.json`, `worker.log` y `hoja-recuperados.png`, con trazas y turnos por caso. La repetición focalizada queda cerrada y el corte comparativo S1 queda pausado.
 
 ## Agente B · arranque de la medición S1 (2026-12-05)
 
