@@ -50,12 +50,7 @@ impl ImageSequence {
             .transpose()?;
 
         let fingerprint = Fingerprint::new(&frame);
-        let frame_novelty = self.previous.back().map(|last| last.distance(&fingerprint));
-        let pairs = self
-            .previous
-            .iter()
-            .filter(|previous| previous.distance(&fingerprint) < ALMOST_IDENTICAL)
-            .count() as u32;
+        let novelty = self.novelty(&fingerprint);
         if self.previous.len() == WINDOW - 1 {
             self.previous.pop_front();
         }
@@ -67,10 +62,28 @@ impl ImageSequence {
                 diff.pixels > 0 && (diff.height as f32 / frame.height() as f32) < floor
             }),
             empty_frame: content.map(|diff| diff.pixels == 0),
+            ..novelty
+        })
+    }
+
+    /// Comprueba una captura candidata sin añadirla a la ventana. Un segundo PNG del mismo
+    /// plano se compara contra los mismos cuatro cuadros aprobados.
+    pub fn preview_novelty(&self, png: &[u8]) -> Result<ShotMetrics, String> {
+        Ok(self.novelty(&Fingerprint::new(&decode(png)?)))
+    }
+
+    fn novelty(&self, fingerprint: &Fingerprint) -> ShotMetrics {
+        let frame_novelty = self.previous.back().map(|last| last.distance(fingerprint));
+        let pairs = self
+            .previous
+            .iter()
+            .filter(|previous| previous.distance(fingerprint) < ALMOST_IDENTICAL)
+            .count() as u32;
+        ShotMetrics {
             frame_novelty,
             dup_in_window: Some(pairs),
             ..ShotMetrics::default()
-        })
+        }
     }
 }
 
@@ -284,6 +297,39 @@ mod tests {
             .measure(&encode(gradient), PngReferences::default(), None)
             .unwrap();
         assert_eq!(repeated.dup_in_window, Some(1));
+    }
+
+    #[test]
+    fn png_guard_keeps_rejected_candidates_out_of_the_window() {
+        let original = encode(RgbImage::from_pixel(16, 9, Rgb([0; 3])));
+        let alternative = encode(RgbImage::from_pixel(16, 9, Rgb([255; 3])));
+        let mut sequence = ImageSequence::default();
+        sequence
+            .measure(&original, PngReferences::default(), None)
+            .unwrap();
+        for _ in 0..2 {
+            let issue = crate::continuity::png_repeat_finding(&sequence, &original)
+                .unwrap()
+                .unwrap();
+            assert_eq!(issue.code, "repetition_blocked");
+            assert_eq!(
+                sequence.preview_novelty(&original).unwrap().dup_in_window,
+                Some(1)
+            );
+        }
+        assert!(
+            crate::continuity::png_repeat_finding(&sequence, &alternative)
+                .unwrap()
+                .is_none()
+        );
+        assert!(crate::continuity::png_repeat_finding(&sequence, b"incorrecto").is_err());
+        assert_eq!(
+            sequence
+                .measure(&alternative, PngReferences::default(), None)
+                .unwrap()
+                .frame_novelty,
+            Some(1.0)
+        );
     }
 
     #[test]
