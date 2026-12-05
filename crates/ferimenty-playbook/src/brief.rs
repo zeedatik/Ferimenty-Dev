@@ -63,8 +63,14 @@ fn short(text: &str, max: usize) -> String {
     }
 }
 
-/// Compone el brief. Función pura: mismas entradas, mismo JSON y mismo `hash`.
+/// Compone el brief. Función pura: mismas entradas, mismo JSON y mismo `hash`. El contexto de
+/// secuencia (FI.2.1) solo entra con `FERIMENTY_SCENE_SEQUENCE_CONTEXT=1`.
 pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
+    compose_with(input, crate::sequence::enabled())
+}
+
+/// Como [`compose`], con el contexto de secuencia elegido por quien llama (pruebas y mediciones).
+pub fn compose_with(input: &BriefInput<'_>, sequence: bool) -> SceneBrief {
     let BriefInput {
         project,
         beat,
@@ -249,7 +255,11 @@ pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
             limits: BriefLimits::DEFAULT,
         },
         findings: findings.iter().take(MAX_FINDINGS).cloned().collect(),
-        sequence: None,
+        sequence: if sequence {
+            crate::sequence::context(project, beat.id.as_str(), shot)
+        } else {
+            None
+        },
         facts: None,
         hash: String::new(),
     };
@@ -408,6 +418,9 @@ pub fn render_director_input(brief: &SceneBrief) -> String {
     let c = &brief.catalog;
     let l = &c.limits;
     let mut s = context_text(brief);
+    if let Some(sequence) = &brief.sequence {
+        s.push_str(&crate::sequence::render(sequence));
+    }
     s.push_str(&format!(
         "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\natuendos: {}\nfondos ambientales (lugar): {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
         c.symbols.join(", "),

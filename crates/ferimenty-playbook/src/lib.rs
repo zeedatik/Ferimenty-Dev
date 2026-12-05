@@ -5,6 +5,7 @@ pub mod brief;
 mod catalog;
 pub mod fidelity;
 pub mod icons;
+pub mod sequence;
 mod style;
 
 pub use catalog::{
