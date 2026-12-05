@@ -79,6 +79,18 @@ class Survival(unittest.TestCase):
             self.assertEqual(report["run"]["flags"], [f"extractor={lh.EXTRACTOR_VERSION}"])
             self.assertIn("donde_muere_cada_hecho", json.loads((Path(d) / "out/libro-hechos.json").read_text()))
 
+    def test_projects_with_the_same_file_name_do_not_overwrite_each_other(self):
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for case in ("a", "b"):
+                path = Path(d) / case / "proyecto.json"
+                path.parent.mkdir()
+                path.write_text(json.dumps(Survival().project()))
+                paths.append(str(path))
+            report, book = lh.build(paths, "x", "m", 1)
+            self.assertEqual(sorted(report["shots"]), ["a/proyecto/b01", "b/proyecto/b01"])
+            self.assertEqual(sorted(book["idea_en_guion"]), ["a/proyecto", "b/proyecto"])
+
 
 if __name__ == "__main__":
     unittest.main()

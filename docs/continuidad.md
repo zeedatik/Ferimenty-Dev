@@ -824,3 +824,36 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - **Pruebas.** `python3 -I -B bench/fidelidad/test_libro_hechos.py` (6) y `test_trace_tokens.py` (4); no hay cambios de Rust. Entorno: macOS arm64, Python 3 del sistema.
 - **Comando.** `python3 -I bench/fidelidad/libro_hechos.py PROYECTO.json [...] --out DIR --case-set f01-ideas-nuevas --model M --run N` sobre los `pruebas/ideas-a-imagen/run-*/<caso>-low.json` que dejó la línea base F0.6 de B (6 corridas, 72 intentos; salidas locales en `pruebas/fidelidad-a/linea-base-info/<modelo>/<repeticion>/`, fuera de git).
 - **Límites declarados.** La extracción es léxica (determinantes + sustantivo, listas de colores, números y tamaños, «sin X»/«no usa X») y compara por raíz; no entiende gramática, sinónimos ni traducciones, y no mide la acción (verbo). Revisión manual de 10 planos (≈70 hechos): del orden de un 10 a 15 % de hechos dudosos (verbos como sustantivo, adverbios al inicio de oración); sirve para comparar versiones del sistema con la misma versión del extractor, no como verdad absoluta. La coincidencia del concepto es por cognados cuando está en inglés. Una corrida por modelo y repetición; las tres repeticiones están en la salida.
+
+## Agente A · A3: auditoría de prompts y línea base de información (2026-12-05)
+
+- **Decisión.** FI.1.4 y FI.1.5 sin cambiar ningún prompt ni el contexto. [FIDELIDAD-AUDITORIA-PROMPTS](contratos/FIDELIDAD-AUDITORIA-PROMPTS.md): tamaño real, 12 contradicciones con su corrección y la tarea de FI.2 que la aplica, sesgo de los ejemplos y módulos que no deberían ir siempre. `crates/ferimenty-playbook/tests/prompt_budget.rs`: trinquete que falla si un prompt de sistema crece por encima de su tamaño actual (el director se mide **compuesto**, con `criterio_visual`). Arreglo en `libro_hechos.py`: dos proyectos con el mismo nombre de archivo ya no se pisan.
+- **Línea base de información.** Dos fuentes: (1) los 6 informes de F0.6 de B (12 ideas × 3 repeticiones × Qwen3-4B instruct y Llama 3.2 3B, binario `771136e`) medidos con `libro_hechos.py`; (2) una corrida nueva con la traza activa (`FERIMENTY_LLM_TRACE`) de 3 casos F0.1 (`pangolin`, `bosque`, `luthier`; 12 planos) con Qwen3-4B instruct Q4_K_M, binario de `f0dd142`, perfil `dev-mac` con `say`, esfuerzo `low`, Chromium real. Candado `~/.cache/ferimenty-bench.lock` tomado por caso: 11:34:14 a 11:59:55 UTC del 2026-12-05; candado liberado y `ollama ps` vacío al terminar.
+- **Hechos de la narración que sobreviven** (rango de las 3 repeticiones; extractor `libro_hechos@1`, léxico y heurístico):
+
+  | Etapa o métrica | Qwen3-4B | Llama 3.2 3B |
+  |---|---|---|
+  | Concepto del segmentador | 0,20–0,30 | 0,26–0,33 |
+  | Dirección | 0,75–0,78 | 0,44–0,54 |
+  | Spec | 0,43–0,49 | 0,32–0,34 |
+  | Idea → guion | 0,78–0,85 | 0,80–0,90 |
+  | `subject_present` (dibujado, no solo nombrado) | 0,51 en las 3 | 0,56–0,64 |
+  | `first_try_valid` | 0,76–0,92 | 0,39–0,56 |
+  | `gap_rate` | 0,61–0,68 | 0,23–0,52 |
+  | `drawing_unavailable_rate` | 0,37–0,46 | 0,02–0,11 |
+  | `irrelevant_icon_rate` | 0,06–0,10 | 0,00–0,02 |
+  | `negation_violations` | 0 | 0 |
+  | `attribute_match`, `place_fidelity` | 0,12–0,67 y 0,33–0,40 | 0,12–0,36 y 0,21–0,37 |
+
+  `attribute_match` y `place_fidelity` se apoyan en pocas decenas de hechos por corrida y el rango es muy amplio: no se interpretan. Las cifras de Llama no se comparan con las de Qwen como «mejor o peor» (otro modelo, otro guion).
+- **Tokens reales** (traza de A1, 12 planos, Qwen3-4B, una corrida): entrada media del director **5 046** (máx. 5 181; 65 % de `num_ctx` 8192) frente a ≈ 2 100 documentados, en 14 de 14 llamadas; autor 3 088 (máx. 3 651; presupuesto ≈ 2 600) en 15 de 15; ilustrador 2 390; segmentador 2 592; extractor de memoria 1 293. Un plano consume ≈ 10 500 tokens de entrada entre director, autor e ilustrador. Salida del director 223 de media (tope 640). Ninguna llamada de escena se truncó.
+- **Dónde muere cada dato** (histograma de los 6 informes de F0.6): entre un 25 y un 48 % de los hechos de la narración no aparece en ninguna de las tres etapas siguientes; la mayor parte de lo que sobrevive llega a la dirección (≈ 31–36 % Qwen) y menos a la spec (≈ 37–43 % Qwen). El concepto de ≤ 8 palabras casi no conserva nada (0–1 % de los hechos mueren **ahí**: ya no están en él).
+- **Hallazgos nuevos** (no estaban en el plan):
+  1. **El sujeto se pierde en el guion.** Con la idea «Un pangolín se enrolla como una bola cuando un leopardo se acerca» el guion dice «Amalia se queda inmóvil… se desenrolla» (traza `pangolin`): `casting_hint` ordena dar nombre y género de persona al protagonista sin nombre y el modelo lo aplica al animal. El director y el dibujante nunca ven al pangolín (idea → guion del caso: 0,29).
+  2. **El sistema del director mide 15 273 caracteres**, no 10 391: `local_visual_prompt` antepone `criterio_visual.md`.
+  3. **El concepto sale en inglés** («leopard stops, sees only grass and dust, turns away confused») por la regla de `descripcion` «SIEMPRE en inglés» del mismo prompt (C12).
+  4. **La sustitución F1 la ordena el prompt**: el segmentador y el extractor deben elegir un `symbol_id` del catálogo (cinco humanos; «si ninguno encaja, usa cuerpo»); el «leopardo» se resolvió a `defensa` (C10).
+  5. El director no recibe plano anterior, siguiente ni premisa (confirmado en el mensaje real).
+- **Límites.** El extractor de hechos no entiende gramática ni sinónimos y mide si el dato está, no si está bien dibujado; no hay medición sobre el PNG (es de B); el concepto en inglés cuenta como pérdida salvo cognados. Una corrida con traza por caso; las tres repeticiones solo existen para los informes de F0.6, medidos después con el mismo extractor. Evidencia local (fuera de git): `pruebas/fidelidad-a/linea-base-info/` y `pruebas/fidelidad-a/trazas-a3/` (trazas JSONL, proyectos, `prompt_tokens.json`, `hechos/`).
+- **Comandos.** `FERIMENTY_LLM_TRACE=DIR` con `scripts/e2e-ideas-inedito.py` y el arnés `pruebas/fidelidad-f0/harness_f0.py` de B; `python3 -I bench/fidelidad/trace_tokens.py DIR --metrics SALIDA.json`; `python3 -I bench/fidelidad/libro_hechos.py PROYECTO.json… --out DIR`; `cargo test --locked -j2 -p ferimenty-playbook --test prompt_budget`.
+- **Pendientes.** Revisión de B del diff. FI.2.1 a FI.2.3 (contexto de secuencia, hoja de hechos, lugar libre) con una variable por vuelta y tras bandera; incluir C11 (casting del guion) en la primera vuelta de F2. S1 espera a B3.

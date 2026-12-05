@@ -47,7 +47,7 @@ NON_PLACES = {"manana", "tarde", "noche", "momento", "vez", "instante", "medio",
               "parte", "forma", "modo", "caso", "lugar", "segundo", "minuto", "hora", "dia", "ano", "mes"}
 NEGATION_VERBS = ("usa", "usan", "uso", "lleva", "llevan", "tiene", "tienen", "hay", "necesita", "necesitan", "quiere",
                   "puede", "pone", "ponen", "trae", "traen", "toca", "tocan", "abre", "abren", "come", "beben", "bebe")
-NOT_FACTS = {"despues", "antes", "finalmente", "entonces", "escena", "necesito", "ella", "ellos", "ellas", "nosotros", "tambien", "mientras", "asi", "por", "cada", "sigue", "ahora", "entonces", "luego", "hacia", "aqui", "alli", "cuyo", "mas", "nada", "ningun", "ninguna", "ninguno", "mucho", "poco", "se", "lo", "le", "que", "como", "si",
+NOT_FACTS = {"historia", "explicacion", "conversacion", "despues", "antes", "finalmente", "entonces", "escena", "necesito", "ella", "ellos", "ellas", "nosotros", "tambien", "mientras", "asi", "por", "cada", "sigue", "ahora", "entonces", "luego", "hacia", "aqui", "alli", "cuyo", "mas", "nada", "ningun", "ninguna", "ninguno", "mucho", "poco", "se", "lo", "le", "que", "como", "si",
              "ya", "mas", "tambien", "solo", "cuando", "donde", "porque", "pero", "y", "o", "no", "ni"}
 SENTENCE = re.compile(r"[.!?;¿¡\n]+|—|: ")
 
@@ -350,9 +350,12 @@ def idea_in_script(project):
 def build(projects, case_set, model, run):
     ideas = {}
     shots, book, histogram = {}, [], {"ninguna_etapa": 0, **{s: 0 for s in STAGES}}
+    stems = [Path(p).stem for p in projects]
     for path in projects:
         project = json.loads(Path(path).read_text(encoding="utf-8"))
-        label = Path(path).stem
+        # Dos proyectos con el mismo nombre de archivo (p. ej. `proyecto.json` en carpetas distintas)
+        # no deben pisarse: se antepone la carpeta solo cuando hay colisión.
+        label = Path(path).stem if stems.count(Path(path).stem) == 1 else f"{Path(path).parent.name}/{Path(path).stem}"
         ideas[label] = idea_in_script(project)
         for beat in project["beats"]:
             measured = measure_beat(project, beat)
