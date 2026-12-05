@@ -256,6 +256,12 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-b1/metricas.json` y `manifest.json`. Hoja de antes y después de instrumentar: `pruebas/verificacion-inedita/hoja-ideas.png`, las mismas capturas.
 - Pendientes. Calibración con el conjunto congelado F0.1, referencia de ≥20 planos, capturas alineadas automáticas y revisión del diff por A antes de la fusión. Las instantáneas, el chequeo de seguridad y las pruebas citadas en B2 también cubren esta rama.
 
+## Agente B · repetición focalizada de los fallos F0.6 (2026-12-05)
+
+- Decisión. Tras la aclaración del dueño, se detuvo el barrido comparativo de S1 y se conservaron el control piloto de Ajolote y la evidencia del intento interrumpido. Se repiten solo los tres proyectos fallidos desde su idea original. Qwen, primera repetición de Ajolote y Luthier, falló en segmentación. Llama, segunda repetición de Aurora, falló al agotar el tope de generación del guion.
+- Comando y entorno. `python3 -I -B -u pruebas/fidelidad-s1/fallos-f06/launch.py orca_session_id:ID`. Perfil histórico `dev-mac`, Qwen3-4B y Llama 3.2, binario de `954f0a0` con el guardia y el reintento activos si se alcanza imágenes, en serie y con candado por proyecto. El fixture y los resultados originales se conservan.
+- Evidencia. Primer proyecto iniciado, Luthier con Qwen en guion. Estado, casos, trazas, avisos y turnos en `pruebas/fidelidad-s1/fallos-f06/`. Estas tres repeticiones comprueban si los fallos se reproducen; el corte comparativo S1 queda pausado.
+
 ## Agente B · arranque de la medición S1 (2026-12-05)
 
 - Decisión. Se estudia solo la etapa de imágenes para fijar las entradas de la comparación. S1 reusa el guion, memoria, narración, beats y audio guardados de F0.1. Se retiran las escenas anteriores de una copia, se repite la autoría real y se conserva el proyecto original. El control usa las capturas F0.6 con una comprobación nueva. Guardia sola usa `6fb046e`; guardia más reintento usa `954f0a0`. Ambas variantes encienden `FERIMENTY_SCENE_SUBJECT_GUARD`. C7 queda fuera de los binarios de S1.
