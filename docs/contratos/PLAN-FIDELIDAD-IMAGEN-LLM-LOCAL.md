@@ -290,7 +290,7 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | F0.6 | Línea base sobre el conjunto F0.1 congelado | B | B1, B2, F0.1 | A1, A2 | seis repeticiones verificadas, 265 PNG y tres fallos de proyecto; quedan la puntuación ciega y las referencias de sujeto |
 | B1 | Métricas sobre la imagen: `subject_area`, `frame_novelty` (dHash/pHash), `dup_in_window`, vacío (F0.3) | B | S0 | A1, A2 | fusionado (`1c29815`); revisado por A en `674b602`; falta que B produzca las PNG de referencia (condición de B3/F7.1) |
 | B2 | Arnés: contadores de tokens, hoja de contacto **ciega**, rúbrica (F0.4, F0.5) | B | S0 | A1, A2 | fusionado (`1c29815`); revisado por A; evaluación ciega y regresión con modelo real pendientes |
-| B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | integrado con el guardia apagado por defecto; revisión de A atendida, 18 capturas y piso del 18 %; comparación S1 pendiente |
+| B3 | **F1** marcador honesto, piso de tamaño, umbral de iconos, cuadro vacío, personaje ajeno | B | S0 | A3 | integrado con el guardia apagado por defecto; corrección de sujeto, paisaje y reparto verificada en los casos recuperados y pendiente de revisión cruzada; comparación S1 pendiente |
 | B4 | F5.2–F5.4 y F5.6: bloqueo de repetición, presupuesto de variedad, hash perceptual sobre PNG, rótulos | B | B1, B3 | A4 | pendiente |
 | B5 | F4.1–F4.2 plantillas por clase y cascada de resolución | B | B3 | A4, A5 | pendiente |
 | B6 | F4.3–F4.5 registro de entidades por hash, escena integrada, más de un dibujo | B | B5, A7 (para ids de entidad) | A6 | pendiente |
