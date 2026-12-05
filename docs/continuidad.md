@@ -210,6 +210,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Seguimiento. `pruebas/fidelidad-f0/watch_status.py` revisa cada minuto los procesos locales y exige los 12 casos y el informe de métricas en cada una de las seis repeticiones antes de avisar. Si se detiene un proceso, informa qué modelo quedó incompleto. El aviso local se solicita a macOS y se marca el espacio principal como no leído en Orca. Se verificaron los tres estados con datos simulados y la ejecución del monitor en la Mac. Consulta manual sin emitir avisos con `python3 -I -B pruebas/fidelidad-f0/watch_status.py --check`.
 - Pendiente. La ejecución de Llama queda en cola tras Qwen, bajo el mismo candado y con el perfil de esfuerzo bajo. Su memoria efectiva, contexto efectivo y resultados se registrarán durante la medición. B3 sigue esperando la línea base.
 
+## Agente B · F0.6 · reanudación de Llama (2026-12-04)
+
+- Corte. Qwen cerró tres repeticiones con 130 PNG y dos fallos de segmentación. Llama cerró la primera con 46 PNG y completó siete de doce casos de la segunda, incluido un fallo con resultado registrado.
+- Incidencia. El POST de aprobación de imprenta agotó el timeout del cliente HTTPS. La base SQLite ya tenía la versión 2 aprobada y cero beats. Se conservó el intento original y se retomó el mismo proyecto desde segmentación, con el mismo binario, modelo y conjunto congelado.
+- Reproducción y evidencia. Se verificó el estado en SQLite en modo de solo lectura. `pruebas/fidelidad-f0/resume-imprenta.py` adapta el E2E local para abrir ese proyecto aprobado. `python3 -u -B pruebas/fidelidad-f0/run_model.py .claude/worktrees/render-f0 pruebas/fidelidad-f0 llama3.2:3b` retoma los casos pendientes. macOS arm64, perfil `dev-mac` con `say` y Ollama local. Registros en `pruebas/fidelidad-f0/intentos-infra/llama-repeticion-02-imprenta/` y `llama3.2_3b/repeticion-02/imprenta/run.log`.
+- Pendiente. Verificar el render reanudado y las dos repeticiones restantes. El monitor se reactivó y se comprobó con `python3 -I -B pruebas/fidelidad-f0/watch_status.py --check`.
+
 ## Agente B · prueba de dos solicitudes Qwen en la Mac (2026-12-04)
 
 - Decisión. Comparar la latencia total de dos solicitudes al mismo Qwen, en serie y con dos solicitudes simultáneas. Se usó un servidor Ollama aislado en loopback, con un solo modelo residente y máximo de dos solicitudes, sin cambiar el servidor ni el perfil de F0.6.
