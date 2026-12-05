@@ -62,6 +62,8 @@ python3 bench/entidades/run_entidades.py --estrategias plantilla,libre   # reanu
 python3 bench/entidades/resumen.py                                       # tablas de abajo
 ```
 
+**Primer tramo de B5 en Rust.** La bandera experimental `FERIMENTY_SCENE_CLASS_TEMPLATES=1` añade cuadrúpedo, avión, velero y cefalópodo como opciones del dibujante automático para el sujeto. Elige la clase y colores del preset y deja las capas vacías. Rust coloca la geometría cerrada y registra `resolved_by=template` si la spec valida. Quedan el resto del banco y la cascada completa.
+
 ### 2.2 Resultados
 
 | Estrategia | Estilo | Válido a la primera | Válido tras reintentos | Intentos medios | Tiempo medio por entidad | Tokens entrada / salida medios | Reconocible / dudoso / no |

@@ -512,7 +512,16 @@ pub fn apply(
             let resolved_by = match art {
                 SubjectArt::Cast(_) => ResolvedBy::Catalog,
                 SubjectArt::Prop(index) if spec.props[index].id == DRAWN_PROP_ID => {
-                    ResolvedBy::Free
+                    if drawing_label.is_some()
+                        && spec
+                            .resolution
+                            .as_ref()
+                            .is_some_and(|r| r.resolved_by == ResolvedBy::Template)
+                    {
+                        ResolvedBy::Template
+                    } else {
+                        ResolvedBy::Free
+                    }
                 }
                 SubjectArt::Prop(index) if spec.props[index].id.starts_with("ic-") => {
                     ResolvedBy::Symbol

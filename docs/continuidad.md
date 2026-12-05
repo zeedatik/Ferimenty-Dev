@@ -287,6 +287,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Comandos. `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo test --locked -j2 -p ferimenty-scene` y `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo clippy --locked -j2 -p ferimenty-scene --all-targets -- -D warnings`. Evidencia en `pruebas/fidelidad-b4/scene-final.log` y `clippy.log`.
 - Pendientes. Integración en la etapa de imágenes mediante la petición a A del tablero. La bandera `FERIMENTY_SCENE_REPEAT_GUARD=1` se reserva para esa conexión y se medirá separada de B3. Quedan la recaptura real, la prueba de aceptación por la ruta normal y el caso largo.
 
+## Agente B · B5 · primeras plantillas por clase (2026-12-05)
+
+- Decisión. `FERIMENTY_SCENE_CLASS_TEMPLATES=1` permite al dibujante automático escoger una clase cuando pide ilustrar el sujeto. La opción queda apagada por defecto. El modelo elige entre cuadrúpedo, avión, velero y cefalópodo y usa los colores del preset. Rust define las piezas y su geometría, y las valida como cualquier fragmento. La procedencia queda en `resolution.resolved_by=template` cuando se coloca el sujeto, incluso si se activa su guardia.
+- Resultado. macOS arm64, sin Ollama ni Chromium en esta prueba. Las cuatro plantillas producen fragmentos SVG válidos con cada uno de los seis presets. Las capas ajenas a la receta, la clase desconocida y el token de color inválido no llegan al SVG. Los tests de dibujo preservan la ruta de capas libres.
+- Comandos. `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo test --locked -j2 -p ferimenty-app --lib scene_drawing`. `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo test --locked -j2 -p ferimenty-scene --lib subject_guard`. Evidencia local en `pruebas/fidelidad-b5/`.
+- Pendientes. Completar las clases y sus variantes del banco de 14 entidades, la precedencia completa frente a iconos, la evaluación del parecido con PNG reales y la revisión cruzada. Este primer tramo no cambia los binarios fijados para B4 y S1.
+
 ## Agente B · B1 · métricas de imagen
 
 - Decisión. Medir PNG fuera del flujo de producción. La novedad usa dHash de 64 bits con tolerancia de tres niveles de luminancia y una miniatura RGB de 9 × 8 para distinguir colores planos. La distancia es el máximo de la distancia de Hamming normalizada y la diferencia media RGB normalizada. Se cuenta cada par una vez si su distancia es menor de 0,08 en los cuatro planos previos de la misma secuencia. El 0,08 es provisional.

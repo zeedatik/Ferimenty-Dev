@@ -158,6 +158,86 @@ pub(super) fn handled_object(head: &str, bent: bool, stain: Option<&str>) -> Opt
     ))
 }
 
+pub(super) const ENTITY_TEMPLATES: [&str; 4] = ["quadruped", "aircraft", "boat", "cephalopod"];
+
+/// La selección y los colores son datos. Las dimensiones, partes y uniones vienen del código.
+pub(super) fn entity_template_layers(
+    drawing: &Value,
+    body: &str,
+    detail: &str,
+    line: &str,
+) -> Option<Value> {
+    let ellipse = |xy: [u8; 4], color: &str| json!({"shape":"ellipse","xy":xy,"color":color});
+    let polygon = |xy: &[u8], color: &str| json!({"shape":"polygon","xy":xy,"color":color});
+    let stroke = |xy: &[u8], width: u8, color: &str| json!({"shape":"line","xy":xy,"width":width,"color":color});
+    let layers = match drawing["template"].as_str()? {
+        "quadruped" => {
+            return recipe_layers(
+                &json!({"recipe":"quadruped","features":drawing["features"]}),
+                body,
+                detail,
+                line,
+            );
+        }
+        // En planta, alas y estabilizador tienen posiciones distintas sobre el fuselaje.
+        "aircraft" => vec![
+            polygon(
+                &[
+                    38, 48, 8, 74, 11, 81, 46, 65, 54, 65, 89, 81, 92, 74, 62, 48,
+                ],
+                detail,
+            ),
+            polygon(
+                &[
+                    46, 69, 28, 87, 32, 92, 48, 84, 52, 84, 68, 92, 72, 87, 54, 69,
+                ],
+                detail,
+            ),
+            polygon(
+                &[
+                    50, 9, 56, 19, 59, 39, 56, 81, 50, 91, 44, 81, 41, 39, 44, 19,
+                ],
+                body,
+            ),
+            ellipse([50, 27, 4, 7], line),
+            ellipse([28, 63, 4, 8], body),
+            ellipse([72, 63, 4, 8], body),
+        ],
+        "boat" => vec![
+            stroke(&[49, 17, 49, 71], 4, line),
+            polygon(&[45, 20, 17, 62, 45, 62], body),
+            polygon(&[54, 28, 78, 64, 54, 64], detail),
+            polygon(&[10, 69, 91, 69, 75, 86, 24, 86], body),
+            stroke(&[22, 74, 78, 74], 2, detail),
+        ],
+        "cephalopod" => {
+            let mut layers = [
+                &[36, 51, 28, 63, 15, 66, 10, 57][..],
+                &[40, 54, 30, 72, 16, 80, 8, 72],
+                &[43, 54, 40, 76, 29, 88, 22, 84],
+                &[47, 56, 47, 77, 43, 90, 37, 93],
+                &[53, 56, 54, 76, 60, 86, 66, 88],
+                &[57, 54, 63, 72, 74, 88, 81, 83],
+                &[60, 53, 70, 68, 84, 78, 91, 70],
+                &[64, 50, 76, 61, 88, 65, 92, 56],
+            ]
+            .into_iter()
+            .map(|arm| stroke(arm, 7, body))
+            .collect::<Vec<_>>();
+            layers.extend([
+                ellipse([50, 36, 22, 25], body),
+                ellipse([42, 44, 5, 6], detail),
+                ellipse([58, 44, 5, 6], detail),
+                ellipse([42, 44, 2, 3], line),
+                ellipse([58, 44, 2, 3], line),
+            ]);
+            layers
+        }
+        _ => return None,
+    };
+    Some(Value::Array(layers))
+}
+
 pub(super) fn recipe_layers(
     drawing: &Value,
     body: &str,
