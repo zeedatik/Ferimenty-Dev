@@ -230,14 +230,18 @@ fn scene_symbol(id: &str, shapes: &[Shape]) -> String {
     s
 }
 
-/// Tabler a menudo vuelve al punto inicial sin escribir el comando Z.
-fn closed_path(path: &str) -> bool {
+fn path_tokens(path: &str) -> impl Iterator<Item = &str> {
     static TOKENS: OnceLock<regex::Regex> = OnceLock::new();
     let parser = TOKENS.get_or_init(|| {
         regex::Regex::new(r"[MmLlHhVvCcSsQqTtAaZz]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
             .expect("SVG path tokens")
     });
-    let mut tokens = parser.find_iter(path).map(|m| m.as_str());
+    parser.find_iter(path).map(|m| m.as_str())
+}
+
+/// Tabler a menudo vuelve al punto inicial sin escribir el comando Z.
+fn closed_path(path: &str) -> bool {
+    let mut tokens = path_tokens(path);
     let mut command = match tokens.next() {
         Some("M") => "L",
         Some("m") => "l",
@@ -287,6 +291,101 @@ fn closed_path(path: &str) -> bool {
         }
     }
     (point.0 - start.0).abs() < 0.001 && (point.1 - start.1).abs() < 0.001
+}
+
+/// Extremos de los segmentos visibles. Excluir los puntos de control da una cota inferior.
+fn path_y_endpoints(path: &str) -> Option<Vec<f32>> {
+    let mut tokens = path_tokens(path).peekable();
+    let mut point = [0.0f32; 2];
+    let mut start = point;
+    let mut endpoints = Vec::new();
+    let mut command = "";
+    while let Some(token) = tokens.peek().copied() {
+        if token.as_bytes()[0].is_ascii_alphabetic() {
+            command = tokens.next()?;
+        }
+        let count = match command.to_ascii_lowercase().as_str() {
+            "m" | "l" | "t" => 2,
+            "h" | "v" => 1,
+            "q" | "s" => 4,
+            "c" => 6,
+            "a" => 7,
+            "z" => {
+                point = start;
+                command = "";
+                continue;
+            }
+            _ => return None,
+        };
+        let mut args = [0.0f32; 7];
+        for arg in &mut args[..count] {
+            *arg = tokens.next()?.parse().ok()?;
+        }
+        let relative = command.as_bytes()[0].is_ascii_lowercase();
+        let origin = if relative { point } else { [0.0, 0.0] };
+        let target = match command {
+            "H" | "h" => [origin[0] + args[0], point[1]],
+            "V" | "v" => [point[0], origin[1] + args[0]],
+            _ => [origin[0] + args[count - 2], origin[1] + args[count - 1]],
+        };
+        if matches!(command, "M" | "m") {
+            start = target;
+            command = if relative { "l" } else { "L" };
+        } else {
+            endpoints.extend([point[1], target[1]]);
+        }
+        point = target;
+    }
+    Some(endpoints)
+}
+
+fn visible_height(shapes: &[Shape]) -> f32 {
+    let y_extents = shapes
+        .iter()
+        .filter_map(|shape| {
+            let attr = |key| {
+                shape
+                    .attrs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| v.as_str())
+            };
+            let number = |key| attr(key)?.parse::<f32>().ok();
+            if attr("opacity") == Some("0")
+                || (attr("stroke") == Some("none") && attr("fill") == Some("none"))
+            {
+                return None;
+            }
+            let extents = match shape.tag {
+                "path" => path_y_endpoints(attr("d")?)?,
+                "rect" => {
+                    let y = number("y").unwrap_or(0.0);
+                    vec![y, y + number("height")?]
+                }
+                "line" => vec![number("y1")?, number("y2")?],
+                "circle" | "ellipse" => {
+                    let y = number("cy").unwrap_or(0.0);
+                    let radius = number(if shape.tag == "circle" { "r" } else { "ry" })?;
+                    vec![y - radius, y + radius]
+                }
+                "polygon" | "polyline" => attr("points")?
+                    .split(|c: char| c.is_ascii_whitespace() || c == ',')
+                    .filter(|part| !part.is_empty())
+                    .skip(1)
+                    .step_by(2)
+                    .map(str::parse::<f32>)
+                    .collect::<Result<Vec<_>, _>>()
+                    .ok()?,
+                _ => return None,
+            };
+            Some(extents)
+        })
+        .flatten()
+        .map(|y| y.clamp(0.0, 24.0));
+    let (top, bottom) = y_extents.fold((24.0f32, 0.0f32), |(top, bottom), y| {
+        (top.min(y), bottom.max(y))
+    });
+    (bottom - top).max(0.0) / 24.0
 }
 
 fn fillable(shape: &Shape) -> bool {
@@ -402,6 +501,8 @@ pub struct LibIcon {
     pub symbol: String,
     /// Variante sin contenedor para planos narrativos.
     pub scene_symbol: String,
+    /// Cota inferior de la altura visible del trazo dentro del viewBox narrativo.
+    pub scene_height_ratio: f32,
     /// Términos normalizados: (fichas sin tilde ni plural, peso, texto original).
     terms: Vec<(Vec<String>, f32, String)>,
     /// Índice de su fila en `embeddings.bin` (el orden de `iconos.json`).
@@ -448,6 +549,15 @@ fn norm_tokens(text: &str) -> Vec<String> {
         .filter(|w| !FILLER.contains(&w.as_str()))
         .map(|w| stem(&w))
         .collect()
+}
+
+/// Busca una frase completa, sin tildes ni flexiones simples, en la evidencia del plano.
+pub fn mentions_term(term: &str, evidence: &str) -> bool {
+    let term = norm_tokens(term);
+    !term.is_empty()
+        && norm_tokens(evidence)
+            .windows(term.len())
+            .any(|tokens| tokens == term)
 }
 
 impl Library {
@@ -508,6 +618,7 @@ impl Library {
                     icons.push(LibIcon {
                         symbol: style_symbol(&r.id, &shapes),
                         scene_symbol: scene_symbol(&r.id, &shapes),
+                        scene_height_ratio: visible_height(&shapes),
                         id: r.id,
                         es: r.es,
                         alias: r.alias,
@@ -545,6 +656,21 @@ impl Library {
     /// Etiqueta legible de un símbolo (su primer término en español).
     pub fn label(&self, id: &str) -> Option<&str> {
         self.get(id).and_then(|i| i.es.first()).map(String::as_str)
+    }
+
+    /// La recuperación por alias es una sugerencia. La aceptación exige una glosa principal.
+    pub fn has_primary_term(&self, id: &str, evidence: &str) -> bool {
+        self.get(id)
+            .is_some_and(|icon| icon.es.iter().any(|term| mentions_term(term, evidence)))
+    }
+
+    /// Comprueba la identidad del sujeto, sin aceptar una glosa incluida en otra más específica.
+    pub fn matches_primary_term(&self, id: &str, evidence: &str) -> bool {
+        let evidence = norm_tokens(evidence);
+        !evidence.is_empty()
+            && self
+                .get(id)
+                .is_some_and(|icon| icon.es.iter().any(|term| norm_tokens(term) == evidence))
     }
 
     pub fn contains(&self, prop_id: &str) -> bool {

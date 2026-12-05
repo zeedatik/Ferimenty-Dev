@@ -342,6 +342,39 @@ pub(super) async fn fill_gap(
     spec: &mut SceneSpec,
     report: &mut ValidationReport,
 ) -> Result<(), FerimentyError> {
+    // El autor puede proponer arte. La resolución describe únicamente la decisión de Rust.
+    spec.resolution = None;
+    let drawing = draw_gap(ctx, brief, style, tokens, direction, spec, report).await?;
+    if ferimenty_scene::subject_guard::enabled()
+        && ferimenty_scene::subject_guard::is_automatic(direction)
+    {
+        report
+            .warnings
+            .extend(ferimenty_scene::subject_guard::apply(
+                spec,
+                brief,
+                direction,
+                drawing.as_deref(),
+                style,
+                tokens,
+            ));
+        let checked = validate_spec(&json!(spec), style);
+        if checked.ok {
+            report.metrics = checked.metrics;
+        }
+    }
+    Ok(())
+}
+
+async fn draw_gap(
+    ctx: &Ctx,
+    brief: &SceneBrief,
+    style: &StyleConfig,
+    tokens: &StyleTokens,
+    direction: Option<&SceneDirection>,
+    spec: &mut SceneSpec,
+    report: &mut ValidationReport,
+) -> Result<Option<String>, FerimentyError> {
     if spec.fragment.is_some()
         || spec
             .composition
@@ -349,7 +382,7 @@ pub(super) async fn fill_gap(
             .is_some_and(|c| c.staging.is_some())
         || ctx.inner.d.llm.describe().adapter == "fake"
     {
-        return Ok(());
+        return Ok(None);
     }
     let action = direction.and_then(|d| d.visual_action.as_ref());
     let fallback_subject = (action.is_none() && brief.beat.kind == BeatType::Prop)
@@ -532,7 +565,7 @@ pub(super) async fn fill_gap(
     };
     let tpl = AssetCatalog::embedded().template(spec.template);
     if candidates.is_empty() || tpl.props_max == 0 {
-        return Ok(());
+        return Ok(None);
     }
     let layout = if matches!(spec.aspect, ferimenty_domain::Aspect::Horizontal) {
         &tpl.h
@@ -586,7 +619,7 @@ pub(super) async fn fill_gap(
         }));
     }
     if slots.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
 
     let illustration_from_parts = requested_subject.and_then(|label| {
@@ -839,7 +872,7 @@ pub(super) async fn fill_gap(
                         None,
                     ));
                 }
-                return Ok(());
+                return Ok(Some(split_pin(label).0.trim().to_owned()));
             }
         }
     }
@@ -849,7 +882,7 @@ pub(super) async fn fill_gap(
         "El modelo local no entregó un dibujo que se pudiera colocar en esta escena.",
         Some("puedes precisar los rasgos en el prompt de imagen y regenerar"),
     ));
-    Ok(())
+    Ok(None)
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ mod fallback;
 pub mod image_metrics;
 mod info;
 mod layout;
+pub mod subject_guard;
 mod svg;
 mod validate;
 

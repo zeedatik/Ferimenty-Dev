@@ -1247,10 +1247,34 @@ pub fn compile_to_html_with_title(
         html,
         "<svg class=\"art\" id=\"{sid}-art\" width=\"{wu}\" height=\"{hu}\" viewBox=\"0 0 {wu} {hu}\">\n{art}</svg>"
     );
+    if let Some(marker) = spec.resolution.as_ref().and_then(|resolution| {
+        (resolution.resolved_by == ferimenty_domain::ResolvedBy::Placeholder)
+            .then_some(resolution.placeholder.as_ref())
+            .flatten()
+    }) {
+        let width = (0.78 * w).min(1.25 * h);
+        let _ = writeln!(
+            html,
+            r#"<section id="{sid}-placeholder" data-m="subject" style="position:absolute;left:{left}px;top:{top}px;width:{width}px;height:{height}px;border:3px dashed var(--fg);border-radius:{corner}px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6%;color:var(--fg);font-family:system-ui,sans-serif;overflow-wrap:anywhere"><strong style="max-width:100%;font-size:{name_size}px;line-height:1.12">{name}</strong><p style="margin-top:.8em;font-size:{note_size}px;line-height:1.18">Ilustración pendiente</p></section>"#,
+            left = n((w - width) * 0.5),
+            top = n(h * 0.26),
+            width = n(width),
+            height = n(h * 0.48),
+            corner = n(h * 0.026),
+            name_size = n((h * 0.060).min(width * 0.085)),
+            note_size = n((h * 0.024).min(width * 0.04)),
+            name = esc(&marker.subject),
+        );
+    }
     if !labels.is_empty() {
         html.push_str(&labels);
     }
-    if show_title {
+    if show_title
+        && spec
+            .resolution
+            .as_ref()
+            .is_none_or(|r| r.resolved_by != ferimenty_domain::ResolvedBy::Placeholder)
+    {
         let _ = writeln!(
             html,
             "<div class=\"t\" id=\"{sid}-title\" data-m=\"title\" style=\"top:{}px;font-size:{}px;line-height:{:.2}\">{lines}</div>",

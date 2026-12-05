@@ -138,6 +138,12 @@ HyperFrames (HeyGen, HTML a video) se leyó solo como fuente de método; no se e
 
 Opción a futuro (solo registrada): HyperFrames podría ser un motor de render con animación real (GSAP) en lugar de PNG estático más zoom de FFmpeg; no se evaluó.
 
+## B3 · verificación del sujeto en escenas automáticas
+
+La variable `FERIMENTY_SCENE_SUBJECT_GUARD=1` habilita la comprobación al terminar el dibujo local. Sin ella, el guardia permanece apagado. La comprobación usa el sujeto y los hechos del brief, la narración, el reparto y los términos principales de los iconos. Retira personajes sin respaldo y omite los iconos que solo coinciden por un alias secundario. Conserva hasta dos iconos decorativos pertinentes y reencuadra si estorban una cara. El horizonte de escala es el 18 % del alto del lienzo para el sujeto y los objetos clave. Si un objeto secundario no cabe a esa escala, el primer plano conserva el sujeto.
+
+Cuando falta un sujeto verificable, Rust guarda `resolution.resolved_by=placeholder` con el nombre y el motivo. El compilador muestra una tarjeta tipográfica al 48 % del alto. El informe de la escena conserva el hallazgo y el editor puede mostrar su estado con advertencias. La altura de arte se estima en la composición; la comprobación sistemática sobre capturas corresponde a F7. Los reintentos basados en hallazgos se conectan en el punto de aceptación de escenas, según la petición del tablero.
+
 ## 1. Diagnóstico
 
 ### 1.1 Qué puede dibujar hoy
