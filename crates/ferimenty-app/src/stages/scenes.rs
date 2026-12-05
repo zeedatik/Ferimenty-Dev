@@ -302,14 +302,18 @@ fn repeat_guard_applies(ctx: &Ctx, w: &Work) -> bool {
         && w.user_action.is_none()
 }
 
-/// Qué captura se conserva tras una recaptura reencuadrada: la alternativa solo gana si no trae
-/// errores de captura y repite estrictamente menos planos anteriores; si no, se queda la original.
+/// Qué captura se conserva tras una recaptura reencuadrada: la alternativa solo gana si se pudo leer
+/// (`Some`), no trae errores de captura y repite estrictamente menos planos anteriores que la
+/// original; si no, se queda la original. Una alternativa ilegible nunca vale «cero duplicados».
 fn keep_alternative(
-    original_repeats: u32,
-    alternative_repeats: u32,
+    original_repeats: Option<u32>,
+    alternative_repeats: Option<u32>,
     alternative_clean: bool,
 ) -> bool {
-    alternative_clean && alternative_repeats < original_repeats
+    match (original_repeats, alternative_repeats) {
+        (Some(original), Some(alternative)) => alternative_clean && alternative < original,
+        _ => false,
+    }
 }
 
 /// Los hallazgos bloqueantes de una lista de avisos, con la razón exacta que recibe el autor.
@@ -3073,7 +3077,7 @@ async fn capture_phase(
                 break;
             }
         };
-        let (errors, notes): (Vec<_>, Vec<_>) =
+        let (errors, mut notes): (Vec<_>, Vec<_>) =
             cap.issues.iter().cloned().partition(is_capture_error);
         let can_retry = !errors.is_empty()
             && w.origin == SceneOrigin::Llm
@@ -3108,12 +3112,12 @@ async fn capture_phase(
                 }
             }
             let original = tokio::fs::read(&out_png).await.unwrap_or_default();
+            // `None` = la captura no se pudo leer o decodificar: nunca cuenta como «cero duplicados».
             let repeats = |bytes: &[u8]| {
                 sequence
                     .preview_novelty(bytes)
                     .ok()
-                    .and_then(|m| m.dup_in_window)
-                    .unwrap_or(0)
+                    .map(|m| m.dup_in_window.unwrap_or(0))
             };
             if let Ok(Some(duplicate)) =
                 ferimenty_scene::continuity::png_repeat_finding(&sequence, &original)
@@ -3159,18 +3163,27 @@ async fn capture_phase(
                             break;
                         }
                         Ok(second) => {
-                            let bytes = tokio::fs::read(&alt_png).await.unwrap_or_default();
+                            let bytes = tokio::fs::read(&alt_png).await.ok();
                             let clean = !second.issues.iter().any(is_capture_error);
-                            if keep_alternative(repeats(&original), repeats(&bytes), clean) {
+                            let alt_repeats = bytes.as_deref().and_then(repeats);
+                            if keep_alternative(repeats(&original), alt_repeats, clean) {
                                 let _ = tokio::fs::remove_file(&out_png).await;
                                 remaining = ferimenty_scene::continuity::png_repeat_finding(
-                                    &sequence, &bytes,
+                                    &sequence,
+                                    bytes.as_deref().unwrap_or_default(),
                                 )
                                 .ok()
                                 .flatten();
                                 spec = alternative;
                                 cap = second;
                                 rel = alt_rel;
+                                // Los hallazgos de captura son los de la alternativa, no los de la original.
+                                notes = cap
+                                    .issues
+                                    .iter()
+                                    .filter(|i| !is_capture_error(i))
+                                    .cloned()
+                                    .collect();
                                 repeat_notes.push(issue(
                                     "repeat_reframed",
                                     "/composition/anchor",
@@ -3247,17 +3260,22 @@ mod tests {
 
     #[test]
     fn a_reframed_capture_wins_only_if_it_is_clean_and_repeats_strictly_less() {
-        assert!(keep_alternative(2, 1, true));
-        assert!(keep_alternative(1, 0, true));
+        assert!(keep_alternative(Some(2), Some(1), true));
+        assert!(keep_alternative(Some(1), Some(0), true));
         assert!(
-            !keep_alternative(1, 1, true),
+            !keep_alternative(Some(1), Some(1), true),
             "empate: se queda la original"
         );
-        assert!(!keep_alternative(1, 2, true));
+        assert!(!keep_alternative(Some(1), Some(2), true));
         assert!(
-            !keep_alternative(3, 0, false),
+            !keep_alternative(Some(3), Some(0), false),
             "con errores de captura no se usa"
         );
+        assert!(
+            !keep_alternative(Some(3), None, true),
+            "ilegible no es cero duplicados"
+        );
+        assert!(!keep_alternative(None, Some(0), true));
     }
 
     #[test]

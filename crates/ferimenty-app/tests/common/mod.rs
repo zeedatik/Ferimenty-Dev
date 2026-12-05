@@ -149,6 +149,8 @@ pub struct Opts {
     pub subject_guard: bool,
     /// Enciende la guardia de repetición (B4) sin depender del entorno del proceso.
     pub repeat_guard: bool,
+    /// Sustituye el capturador de escenas (pruebas con capturas controladas).
+    pub capturer: Option<Arc<dyn SceneCapturer>>,
 }
 
 impl Default for Opts {
@@ -163,6 +165,7 @@ impl Default for Opts {
             trace_dir: None,
             subject_guard: false,
             repeat_guard: false,
+            capturer: None,
         }
     }
 }
@@ -190,9 +193,11 @@ pub fn harness(o: Opts) -> Harness {
         },
         tts: tts.clone(),
         aligner: Arc::new(FakeAligner),
-        capturer: Arc::new(SpyCapturer {
-            inner: FakeCapturer::new(),
-            alive: alive.clone(),
+        capturer: o.capturer.clone().unwrap_or_else(|| {
+            Arc::new(SpyCapturer {
+                inner: FakeCapturer::new(),
+                alive: alive.clone(),
+            })
         }),
         motion: motion.clone(),
         assembler: Arc::new(FakeAssembler::new()),
