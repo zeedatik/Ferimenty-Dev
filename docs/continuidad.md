@@ -256,6 +256,12 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-b1/metricas.json` y `manifest.json`. Hoja de antes y después de instrumentar: `pruebas/verificacion-inedita/hoja-ideas.png`, las mismas capturas.
 - Pendientes. Calibración con el conjunto congelado F0.1, referencia de ≥20 planos, capturas alineadas automáticas y revisión del diff por A antes de la fusión. Las instantáneas, el chequeo de seguridad y las pruebas citadas en B2 también cubren esta rama.
 
+## Agente B · C7 · avisos de expresión (2026-12-05)
+
+- Decisión. Rust conserva el respaldo de expresión según la emoción y la narración. Si la expresión propuesta coincide con la que ya tiene el personaje, no escribe el campo ni emite el hallazgo `composition_imposed` de expresión.
+- Resultado. En macOS arm64, la prueba de composición verifica el aviso para el cambio a `determined`, el segundo pase sin aviso de expresión y el caso neutro sin cambio. Pasaron las pruebas de composición. Comando: `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo test --locked -j2 -p ferimenty-scene --test composition`. Evidencia local en `pruebas/fidelidad-b3/c7-composition.log`.
+- Pendientes. Revisión cruzada de este cambio y medición separada de B3. A revisa la instrucción redundante del autor en FI.2.4.
+
 ## Agente B · B3 · correcciones de la revisión cruzada (2026-12-05)
 
 - Decisión. El guardia actúa solo si se identifica un sujeto y la plantilla narra mediante arte. Las seis plantillas editoriales y los planos sin sujeto identificado conservan la spec sin hallazgos. En un plano que ya cumple, se conservan marcas, figuras y paneles. El reencuadre sigue componiendo un primer plano cuando el arte queda diminuto o invade una cara.
