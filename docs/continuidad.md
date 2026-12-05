@@ -222,6 +222,21 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Cuarto corte. Tras siete casos de la última repetición, los procesos de imprenta salieron sin traceback ni cierre de turno. SQLite conservaba el proyecto como borrador, sin una versión de guion guardada. Se comprobó que el servidor de esa corrida había terminado, se descargó el Llama residente y se liberó el candado que dejó ese proceso. El caso continúa en el mismo proyecto desde guion, con el intento original en `pruebas/fidelidad-f0/intentos-infra/llama-repeticion-03-imprenta/`. Se iniciaron la corrida y el monitor juntos desde el terminal de Orca con `pruebas/fidelidad-f0/continue_llama.py`. El motivo de la salida abrupta sigue sin confirmarse.
 - Pendiente. Cerrar la tercera repetición de Llama y verificar los seis informes. El monitor se reactivó y se comprobó con `python3 -I -B pruebas/fidelidad-f0/watch_status.py --check`.
 
+## Agente B · F0.6 · cierre de la línea base (2026-12-05)
+
+- Decisión. Se conserva como línea base el binario de `771136e` con el conjunto congelado F0.1. Los 72 intentos planificados (12 ideas, tres repeticiones, dos familias) produjeron 265 de 276 PNG previstos. Los tres casos fallidos siguen en el denominador y sus informes explican el fallo.
+- Entorno. MacBook Air M1 arm64 de 8 GB, Ollama 0.40.18, perfil `dev-mac` con `say`, esfuerzo `low`, Chromium real. Ambos modelos usaron Q4_K_M y contexto 8192. Los digest completos de Qwen y Llama constan arriba y en cada informe. Se conservó el mismo binario, perfil por modelo y fixture al reanudar.
+- Fallos de proyecto. Qwen perdió ajolote y luthier de la primera repetición por validaciones de diálogo en segmentación. Llama perdió aurora de la segunda porque el guion llegó al tope de tokens.
+- Incidencias de medición. Los timeouts de aprobación y la salida abrupta de imprenta se documentan arriba. Estación de la segunda vuelta y hormiga y carruaje de la última renderizaron tras fallar la recuperación de memoria. Imprenta de la segunda se retomó directamente en segmentación sin memoria persistida. Se conservan como resultados de la ruta de respaldo, con la incidencia identificada para las comparaciones de B3.
+- Alcance. La novedad y los pares casi idénticos se miden sobre el PNG completo. Estas métricas no califican fidelidad a la narración. Quedan pendientes la puntuación de las hojas ciegas y las referencias alineadas necesarias para medir área del sujeto, pegatinas y vacío.
+- Reproducción de la verificación. `python3 -I -B pruebas/fidelidad-f0/validar_cierre.py` valida los 12 casos por repetición, el hash del fixture y del binario, los SHA-256 y tamaños de los 265 PNG y recalcula los seis informes con `image_metrics`. Evidencia local en `pruebas/fidelidad-f0/resumen-validado.json`, las seis carpetas de repetición y `monitor-f0.log`.
+- Pendiente. B3 con el piso del 18 %. La medición conjunta S1 sigue tras A3 y B3.
+
+| Modelo | PNG por repetición | Pares casi idénticos por repetición | Novedad mínima por repetición |
+|---|---:|---:|---:|
+| Qwen3-4B instruct | 38 / 46 / 46 | 1 / 0 / 0 | 0,15625 / 0,125 / 0,09041 |
+| Llama 3.2 3B | 46 / 43 / 46 | 1 / 1 / 1 | 0,05036 / 0,140625 / 0,109375 |
+
 ## Agente B · prueba de dos solicitudes Qwen en la Mac (2026-12-04)
 
 - Decisión. Comparar la latencia total de dos solicitudes al mismo Qwen, en serie y con dos solicitudes simultáneas. Se usó un servidor Ollama aislado en loopback, con un solo modelo residente y máximo de dos solicitudes, sin cambiar el servidor ni el perfil de F0.6.
