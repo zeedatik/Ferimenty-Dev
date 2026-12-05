@@ -117,6 +117,8 @@ struct Work {
     coverage_retried: bool,
     /// Ya se hizo el único reintento por un hallazgo bloqueante de la guardia del sujeto.
     guard_retried: bool,
+    /// Ya se hizo el único reintento por repetición de un plano anterior (B4).
+    repeat_retried: bool,
 }
 
 impl Work {
@@ -144,6 +146,7 @@ impl Work {
             user_action: None,
             coverage_retried: false,
             guard_retried: false,
+            repeat_retried: false,
         }
     }
 
@@ -230,6 +233,8 @@ const INFO_CODES: &[&str] = &[
     "coverage_dropped",
     // La guardia del sujeto ya retiró ese icono: no queda nada que reintentar (acordado con B).
     "irrelevant_icon",
+    // La guardia de repetición reencuadró la captura para no copiar un plano anterior (B4).
+    "repeat_reframed",
 ];
 
 /// Hallazgos bloqueantes (S0 del plan de fidelidad): a diferencia de [`INFO_CODES`], un plano con
@@ -253,6 +258,58 @@ pub const BLOCKING_CODES: &[&str] = &[
 #[must_use]
 pub fn is_blocking(code: &str) -> bool {
     BLOCKING_CODES.contains(&code)
+}
+
+/// Los planos ya aprobados que preceden a `w` en el orden del video, hasta `limit` y del más antiguo
+/// al más reciente. Incluye los que se conservan al regenerar un plano y nunca la escena vigente del
+/// propio plano. Cada uno lleva si su título se dibuja de verdad (`editorial_title`).
+fn previous_shots<'a>(p: &'a Project, w: &Work, limit: usize) -> Vec<(&'a SceneState, bool)> {
+    let mut shots = Vec::new();
+    for (i, beat) in p.beats.iter().enumerate().take(w.idx + 1) {
+        let before_this = i < w.idx;
+        let mut push = |scene: Option<&'a SceneState>, after: bool| {
+            if let Some(scene) = scene {
+                let title = editorial_title(
+                    i == 0 && !after,
+                    beat,
+                    &scene.spec,
+                    scene.direction.as_ref(),
+                    scene.origen == SceneOrigin::Manual,
+                );
+                shots.push((scene, title));
+            }
+        };
+        if before_this || w.after {
+            push(beat.escena.as_ref(), false);
+        }
+        if before_this {
+            push(
+                beat.active_split()
+                    .and_then(|(split, _)| split.scene_after.as_ref()),
+                true,
+            );
+        }
+    }
+    let skip = shots.len().saturating_sub(limit);
+    shots.split_off(skip)
+}
+
+/// ¿Una escena automática? Las ediciones del usuario no pasan por la guardia de repetición.
+fn repeat_guard_applies(ctx: &Ctx, w: &Work) -> bool {
+    ctx.inner.cfg.repeat_guard
+        && w.origin != SceneOrigin::Manual
+        && !w.fixed_direction
+        && w.user_action.is_none()
+}
+
+/// Qué captura se conserva tras una recaptura reencuadrada: la alternativa solo gana si no trae
+/// errores de captura y repite estrictamente menos planos anteriores; si no, se queda la original.
+fn keep_alternative(
+    original_repeats: u32,
+    alternative_repeats: u32,
+    alternative_clean: bool,
+) -> bool {
+    alternative_clean && alternative_repeats < original_repeats
 }
 
 /// Los hallazgos bloqueantes de una lista de avisos, con la razón exacta que recibe el autor.
@@ -2865,6 +2922,46 @@ async fn llm_loop(
             continue;
         }
         super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
+        // B4: la spec candidata no puede copiar los cuatro planos anteriores. Un único reintento del
+        // autor con la razón exacta; si persiste, queda como advertencia y la escena sigue.
+        if repeat_guard_applies(ctx, w) {
+            let previous = previous_shots(p, w, 4);
+            let frames: Vec<_> = previous
+                .iter()
+                .map(
+                    |(scene, title)| ferimenty_scene::continuity::SequenceFrame {
+                        spec: &scene.spec,
+                        show_title: *title,
+                    },
+                )
+                .collect();
+            let candidate = ferimenty_scene::continuity::SequenceFrame {
+                spec: &spec,
+                show_title: editorial_title(
+                    w.idx == 0 && !w.after,
+                    &p.beats[w.idx],
+                    &spec,
+                    w.direction.as_ref(),
+                    false,
+                ),
+            };
+            let found = ferimenty_scene::continuity::repeat_findings(&frames, candidate);
+            if !found.is_empty() {
+                if !w.repeat_retried
+                    && w.origin == SceneOrigin::Llm
+                    && !w.fallback
+                    && w.attempts < ctx.inner.cfg.scene_max_attempts
+                {
+                    w.repeat_retried = true;
+                    w.issues = found;
+                    w.last_json = Some(json!(spec));
+                    w.need_llm = true;
+                    w.need_capture = false;
+                    continue;
+                }
+                w.report.warnings.extend(found);
+            }
+        }
         w.spec = Some(spec.clone());
         let slot = w.scene_slot(&mut p.beats[w.idx]);
         let prev_png = slot.as_ref().and_then(|s| s.png.clone());
@@ -2916,7 +3013,7 @@ async fn capture_phase(
         steps
             .next(ctx, format!("escena {bid}: capturando PNG"), &bid)
             .await;
-        let spec = w.spec.clone().expect("hay spec que capturar");
+        let mut spec = w.spec.clone().expect("hay spec que capturar");
         let show_title = editorial_title(
             w.idx == 0 && !w.after,
             &p.beats[w.idx],
@@ -2959,13 +3056,13 @@ async fn capture_phase(
                     width,
                     height,
                     scale: 1,
-                    out_png,
+                    out_png: out_png.clone(),
                     level: CaptureLevel::DomAndPixels,
                 },
                 &ctx.cancel,
             )
             .await;
-        let cap = match res {
+        let mut cap = match res {
             Ok(c) => c,
             Err(FerimentyError::Cancelled) => {
                 out = Ok(true);
@@ -2990,10 +3087,114 @@ async fn capture_phase(
             w.need_capture = false;
             continue;
         }
+        // B4: la captura no puede ser casi idéntica a una de los cuatro planos anteriores. Una única
+        // recaptura con otro anclaje (sin tocar arte, hechos ni texto); gana la que repite menos y,
+        // si el duplicado persiste, queda como advertencia.
+        let mut repeat_notes: Vec<ValidationIssue> = Vec::new();
+        if repeat_guard_applies(ctx, w) && errors.is_empty() {
+            let mut sequence = ferimenty_scene::image_metrics::ImageSequence::default();
+            for (scene, _) in previous_shots(p, w, 4) {
+                let Some(png) = scene.png.as_ref() else {
+                    continue;
+                };
+                if let Ok(path) = inner.path(&p.id, &png.ruta).await
+                    && let Ok(bytes) = tokio::fs::read(path).await
+                {
+                    let _ = sequence.measure(
+                        &bytes,
+                        ferimenty_scene::image_metrics::PngReferences::default(),
+                        None,
+                    );
+                }
+            }
+            let original = tokio::fs::read(&out_png).await.unwrap_or_default();
+            let repeats = |bytes: &[u8]| {
+                sequence
+                    .preview_novelty(bytes)
+                    .ok()
+                    .and_then(|m| m.dup_in_window)
+                    .unwrap_or(0)
+            };
+            if let Ok(Some(duplicate)) =
+                ferimenty_scene::continuity::png_repeat_finding(&sequence, &original)
+            {
+                let mut remaining = Some(duplicate);
+                if let Some(alternative) =
+                    ferimenty_scene::continuity::reframe_repeat(&spec, &p.ajustes.estilo)
+                {
+                    let alt_rel = format!("png/{}-{}.png", spec.scene_id, inner.d.ids.new_id());
+                    let alt_png = match inner.path(&p.id, &alt_rel).await {
+                        Ok(x) => x,
+                        Err(e) => {
+                            out = Err(e);
+                            break;
+                        }
+                    };
+                    let recompiled = compile_to_html_with_title(
+                        &alternative,
+                        tokens,
+                        catalog,
+                        p.ajustes.estilo.size(),
+                        show_title,
+                    );
+                    let again = inner
+                        .d
+                        .capturer
+                        .capture(
+                            CaptureRequest {
+                                html: recompiled.html,
+                                assets_dir: assets_dir.clone(),
+                                width,
+                                height,
+                                scale: 1,
+                                out_png: alt_png.clone(),
+                                level: CaptureLevel::DomAndPixels,
+                            },
+                            &ctx.cancel,
+                        )
+                        .await;
+                    match again {
+                        Err(FerimentyError::Cancelled) => {
+                            out = Ok(true);
+                            break;
+                        }
+                        Ok(second) => {
+                            let bytes = tokio::fs::read(&alt_png).await.unwrap_or_default();
+                            let clean = !second.issues.iter().any(is_capture_error);
+                            if keep_alternative(repeats(&original), repeats(&bytes), clean) {
+                                let _ = tokio::fs::remove_file(&out_png).await;
+                                remaining = ferimenty_scene::continuity::png_repeat_finding(
+                                    &sequence, &bytes,
+                                )
+                                .ok()
+                                .flatten();
+                                spec = alternative;
+                                cap = second;
+                                rel = alt_rel;
+                                repeat_notes.push(issue(
+                                    "repeat_reframed",
+                                    "/composition/anchor",
+                                    "Se reencuadró la captura para no copiar un plano anterior.",
+                                    Some("el arte, los hechos y el texto no cambian"),
+                                ));
+                            } else {
+                                let _ = tokio::fs::remove_file(&alt_png).await;
+                            }
+                        }
+                        // Una recaptura fallida no tumba la escena: se conserva la original.
+                        Err(_) => {
+                            let _ = tokio::fs::remove_file(&alt_png).await;
+                        }
+                    }
+                }
+                repeat_notes.extend(remaining);
+            }
+        }
         // Definitiva: los hallazgos de captura que sobran quedan como advertencias.
         let mut report = w.report.clone();
         report.warnings.extend(errors.iter().cloned());
         report.warnings.extend(notes);
+        report.warnings.extend(repeat_notes);
         let estado = if w.fallback {
             SceneStatus::Respaldo
         } else if report.warnings.is_empty() {
@@ -3043,6 +3244,21 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_reframed_capture_wins_only_if_it_is_clean_and_repeats_strictly_less() {
+        assert!(keep_alternative(2, 1, true));
+        assert!(keep_alternative(1, 0, true));
+        assert!(
+            !keep_alternative(1, 1, true),
+            "empate: se queda la original"
+        );
+        assert!(!keep_alternative(1, 2, true));
+        assert!(
+            !keep_alternative(3, 0, false),
+            "con errores de captura no se usa"
+        );
+    }
 
     #[test]
     fn a_prop_subject_can_replace_an_unrelated_catalog_figure() {

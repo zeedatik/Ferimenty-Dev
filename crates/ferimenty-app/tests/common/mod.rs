@@ -147,6 +147,8 @@ pub struct Opts {
     pub trace_dir: Option<std::path::PathBuf>,
     /// Enciende la guardia del sujeto visible (B3) sin depender del entorno del proceso.
     pub subject_guard: bool,
+    /// Enciende la guardia de repetición (B4) sin depender del entorno del proceso.
+    pub repeat_guard: bool,
 }
 
 impl Default for Opts {
@@ -160,6 +162,7 @@ impl Default for Opts {
             script_time_budget: None,
             trace_dir: None,
             subject_guard: false,
+            repeat_guard: false,
         }
     }
 }
@@ -207,6 +210,7 @@ pub fn harness(o: Opts) -> Harness {
             AppConfig {
                 script_time_budget: o.script_time_budget,
                 subject_guard: o.subject_guard,
+                repeat_guard: o.repeat_guard,
                 ..AppConfig::default()
             },
         ),
