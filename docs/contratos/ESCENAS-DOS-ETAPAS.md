@@ -58,6 +58,10 @@ Solo `SceneSpec`. Rust impone `title.text` desde la dirección, `phase`, `est_du
 - `crates/ferimenty-app/tests/two_stage.rs`: flujo feliz con una sola carga, etapa 1 inválida con reintento, etapa 2 corregida sin repetir la 1, degradación a `single` y respaldo, cancelación entre etapas, `single` intacto, vista del brief y dirección obsoleta, hallazgos previos en regeneración.
 - `v6_project_without_scene_authoring_opens_as_single` (SQLite), `scene_director_shares_the_author_context_so_the_model_is_not_reloaded` (Ollama simulado), e2e fake HTTP y MCP en ambos modos con lectura del recurso `brief`.
 
+## Traza de diagnóstico del LLM (FI.1.1 y FI.1.2)
+
+Con `FERIMENTY_LLM_TRACE=<directorio>` el adaptador de Ollama se envuelve en `TracingLlm` (`crates/ferimenty-app/src/llm_trace.rs`) y cada llamada añade una línea a `<directorio>/llm-trace.jsonl`: el mensaje **exacto** de sistema y de usuario, `json_schema`, temperatura, `max_tokens`, razonamiento, la respuesta cruda, los tokens reales (`prompt_eval_count` y `eval_count`), el uso del contexto, el tiempo y el plano (`scope`; `scope_source` dice si viene del ámbito de la etapa, del `beat_id:` del mensaje o si falta). Está **apagada por defecto**, no cambia lo que se envía, solo escribe en disco local con permisos 0600 y contiene el texto del guion del usuario: bórrala antes de exportar o compartir. `python3 -I bench/fidelidad/trace_tokens.py <directorio>` resume tokens por rol frente a este presupuesto (el reparto sistema/usuario es una estimación por caracteres; el total y la salida son reales) y con `--metrics` produce el `MetricsReport` con `prompt_tokens` por plano.
+
 ## Pendiente documentado
 
 - Edición de la dirección por el usuario antes de regenerar: no existe un `RegenMode` que la acepte; el front la muestra en solo lectura.

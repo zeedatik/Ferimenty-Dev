@@ -2734,7 +2734,7 @@ async fn llm_loop(
         steps
             .next(ctx, format!("escena {bid}: {verb} {what} con el LLM"), &bid)
             .await;
-        author(ctx, p, tokens, w).await?;
+        crate::llm_trace::with_trace_scope(bid.to_string(), author(ctx, p, tokens, w)).await?;
         // Se guarda la spec ya aceptada: si se cancela, no se pierde.
         let mut spec = w.spec.take().expect("author deja una spec");
         let beat = w.shot_beat(&p.beats[w.idx]);

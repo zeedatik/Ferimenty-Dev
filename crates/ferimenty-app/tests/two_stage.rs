@@ -381,3 +381,47 @@ async fn a_missing_drawable_object_gets_one_targeted_retry_and_then_a_determinis
     let report = b01.informe.as_ref().unwrap();
     assert!(report.warnings.iter().any(|w| w.code == "coverage_imposed"));
 }
+
+/// FI.1.1: con la traza activa, cada llamada de las escenas queda atribuida a su plano y el texto
+/// guardado es el que recibió el LLM (no cambia el comportamiento: mismo número de llamadas).
+#[tokio::test]
+async fn llm_trace_attributes_scene_calls_to_their_beat() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = harness(Opts {
+        trace_dir: Some(dir.path().to_path_buf()),
+        ..Opts::default()
+    });
+    let mut request = create_req(3);
+    request.ajustes.scene_authoring = SceneAuthoring::TwoStage;
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::AudioListo).await;
+    let before = h.llm_unloads.0.inner.call_count();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    let received = h.llm_unloads.0.inner.calls()[before..].to_vec();
+
+    let traced: Vec<Value> = std::fs::read_to_string(dir.path().join("llm-trace.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let scenes: Vec<&Value> = traced
+        .iter()
+        .filter(|l| {
+            matches!(
+                l["role"].as_str(),
+                Some("scene_director" | "scene_author" | "scene_fixer")
+            )
+        })
+        .collect();
+    assert_eq!(
+        scenes.len(),
+        received.len(),
+        "una línea por llamada de escena"
+    );
+    for (line, call) in scenes.iter().zip(&received) {
+        assert_eq!(line["request"]["system"], call.system);
+        assert_eq!(line["request"]["user"], call.user);
+        assert_eq!(line["scope_source"], "scope", "{line}");
+        assert!(line["scope"].as_str().unwrap().starts_with('b'));
+    }
+}

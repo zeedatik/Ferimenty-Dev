@@ -12,6 +12,7 @@ mod events;
 mod gate;
 mod ids;
 mod llm;
+pub mod llm_trace;
 mod memory;
 mod pipeline_svc;
 mod project_svc;

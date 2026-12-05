@@ -200,7 +200,12 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
                 .as_deref()
                 .filter(|model| !model.trim().is_empty())
                 .map(|_| c.thinking_budget_tokens);
-            Arc::new(OllamaBackend::new(c)?)
+            let num_ctx = c.num_ctx;
+            // Diagnóstico opt-in (`FERIMENTY_LLM_TRACE=<dir>`): guarda lo que entra y sale del LLM.
+            ferimenty_app::llm_trace::TracingLlm::from_env(
+                Arc::new(OllamaBackend::new(c)?),
+                num_ctx,
+            )?
         }
         _ => Arc::new(FakeLlm::new()),
     };

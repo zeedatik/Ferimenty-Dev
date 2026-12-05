@@ -143,6 +143,8 @@ pub struct Opts {
     pub cancel_after: Option<LlmRole>,
     /// Sustituye el presupuesto de tiempo suave del guion.
     pub script_time_budget: Option<Duration>,
+    /// Envuelve el LLM con la traza de diagnóstico (FI.1.1) en este directorio.
+    pub trace_dir: Option<std::path::PathBuf>,
 }
 
 impl Default for Opts {
@@ -154,6 +156,7 @@ impl Default for Opts {
             slots: 1,
             cancel_after: None,
             script_time_budget: None,
+            trace_dir: None,
         }
     }
 }
@@ -173,7 +176,12 @@ pub fn harness(o: Opts) -> Harness {
     let tts: Arc<dyn SpeechSynthesizer> = o.tts.unwrap_or_else(|| Arc::new(FakeTts::new()));
     let motion = Arc::new(FakeCapturer::new());
     let deps = AppDeps {
-        llm: llm.clone(),
+        llm: match &o.trace_dir {
+            Some(dir) => {
+                Arc::new(ferimenty_app::llm_trace::TracingLlm::new(llm.clone(), dir, 8192).unwrap())
+            }
+            None => llm.clone(),
+        },
         tts: tts.clone(),
         aligner: Arc::new(FakeAligner),
         capturer: Arc::new(SpyCapturer {
