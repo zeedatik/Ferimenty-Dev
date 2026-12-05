@@ -279,9 +279,9 @@ Cualquier cambio posterior a un contrato de S0 se anuncia en el tablero y se fus
 | ID | Paquete | Agente | Depende de | Se puede hacer a la vez que | Estado |
 |---|---|---|---|---|---|
 | WP0 | **S0**: contratos de interfaz y esquema de métricas (un solo commit) | A | — | — (es lo primero y lo único bloqueante) | fusionado en `main` (`6052b05`) |
-| A1 | FI.1.1 traza de mensajes y FI.1.2 medidor de tokens | A | S0 | B1, B2 | pendiente |
-| A2 | FI.1.3 libro de hechos y métricas de spec (`subject_present`, `irrelevant_icon_rate`, `fact_survival`…) | A | S0 | B2 | pendiente |
-| A3 | FI.1.4 auditoría de contradicciones y FI.1.5 línea base de información | A | A1, A2 | B3 | pendiente |
+| A1 | FI.1.1 traza de mensajes y FI.1.2 medidor de tokens | A | S0 | B1, B2 | fusionado (`b6f4c7e`); sin revisión de B todavía |
+| A2 | FI.1.3 libro de hechos y métricas de spec (`subject_present`, `irrelevant_icon_rate`, `fact_survival`…) | A | S0 | B2 | fusionado (`f0dd142`); sin revisión de B todavía |
+| A3 | FI.1.4 auditoría de contradicciones y FI.1.5 línea base de información | A | A1, A2 | B3 | listo para fusionar (rama `plan/info-a3`): auditoría, prueba de presupuesto y línea base; falta la revisión de B |
 | A4 | **FI.2.1** contexto de secuencia · **FI.2.2** hoja de hechos · **FI.2.3** lugar libre | A | A3 | B4, B5 | pendiente |
 | A5 | FI.2.4 higiene del prompt y ejemplos · FI.2.5 identidad · FI.2.6 reintento con razón | A | A4 | B5, B6 | pendiente |
 | A6 | F2 sujeto primero y reintento guiado (usa `resolved_by` de B) | A | A4, B3 | B6 | pendiente |
