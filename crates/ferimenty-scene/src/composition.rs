@@ -1260,8 +1260,11 @@ pub fn compose(
             .and_then(|p| p.cast.first())
             .map(|c| c.expression.as_str());
         for (i, c) in spec.cast.iter_mut().enumerate() {
+            if c.expression == e {
+                continue;
+            }
             let flat = matches!(c.expression.as_str(), "neutral" | "calm");
-            let same = i == 0 && prev == Some(c.expression.as_str()) && c.expression != e;
+            let same = i == 0 && prev == Some(c.expression.as_str());
             if (flat || same) && cat.expressions.iter().any(|x| x == e) {
                 notes.push(note(
                     &format!("/cast/{i}/expression"),

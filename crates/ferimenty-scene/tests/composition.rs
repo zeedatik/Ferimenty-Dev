@@ -205,7 +205,27 @@ fn bodies_expressions_and_motion_are_set() {
     assert_eq!(s.cast[0].body.as_deref(), Some("guardia"));
     assert_eq!(s.cast[0].expression, "determined");
     assert!(s.composition.is_some() && s.motion.is_some());
-    assert!(notes.iter().any(|n| n.code == "composition_imposed"));
+    let expression_changed = |n: &ferimenty_domain::ValidationIssue| {
+        n.code == "composition_imposed" && n.path == "/cast/0/expression"
+    };
+    assert_eq!(notes.iter().filter(|n| expression_changed(n)).count(), 1);
+
+    let notes = composition::compose(
+        &mut s,
+        &st,
+        &ctx("Se preparan para combatir.", None),
+        1080.0,
+        1920.0,
+    );
+    assert_eq!(s.cast[0].expression, "determined");
+    assert!(!notes.iter().any(expression_changed));
+
+    let mut neutral = spec(&base());
+    let mut calm = ctx("El personaje observa.", None);
+    calm.emotion = Some(Emotion::Calm);
+    let notes = composition::compose(&mut neutral, &st, &calm, 1080.0, 1920.0);
+    assert_eq!(neutral.cast[0].expression, "neutral");
+    assert!(!notes.iter().any(expression_changed));
 }
 
 #[test]
