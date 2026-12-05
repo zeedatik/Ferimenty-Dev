@@ -256,6 +256,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-b1/metricas.json` y `manifest.json`. Hoja de antes y después de instrumentar: `pruebas/verificacion-inedita/hoja-ideas.png`, las mismas capturas.
 - Pendientes. Calibración con el conjunto congelado F0.1, referencia de ≥20 planos, capturas alineadas automáticas y revisión del diff por A antes de la fusión. Las instantáneas, el chequeo de seguridad y las pruebas citadas en B2 también cubren esta rama.
 
+## Agente B · sujeto, paisaje y reparto dirigido (2026-12-05)
+
+- Decisión. Un lugar declarado, el nombre de un paisaje y una entidad ausente quedan fuera de la selección del sujeto. El nombre de un personaje en la narración ya no basta para asignarle el foco. El reparto aprobado en la dirección se resuelve con el mismo catálogo que usa el autor, incluidas las figuras episódicas que no figuran en `brief.cast`.
+- Resultado. Reproducción sin Ollama de las entradas guardadas de Luthier b05, Aurora b01 y Ajolote b03. Desaparecen los tres marcadores espurios. Luthier conserva la figura de Julia. Luthier y Ajolote usan el candidato guardado previo al reintento; en Aurora, que agotó sus intentos con JSON inválido, la prueba reconstruye el paisaje de respaldo con los datos de su dirección. El caso de pulpo sigue generando el marcador con la bandera activa.
+- Comandos y entorno. macOS arm64, caché de Cargo compartida, LLM simulado para la etapa de aplicación y datos guardados para la aceptación. `cargo test --locked -j2 -p ferimenty-scene --lib subject_guard`. `cargo test --locked -j2 -p ferimenty-app --test subject_guard`. Con `FERIMENTY_RECOVERED_PROJECTS=/ruta/al/repo/pruebas/fidelidad-s1/fallos-f06`, `cargo test --locked -j2 -p ferimenty-app --test subject_guard recovered_f06_projects_keep_their_scenic_content -- --ignored --nocapture`.
+- Evidencia. `pruebas/fidelidad-s1/fallos-f06/guardia-aceptacion.log`, `guardia-app.log` y `guardia-unit.log`. Las capturas históricas se conservan. Falta revisión cruzada y una medición de fidelidad sobre el conjunto congelado.
+
 ## Agente B · repetición focalizada de los fallos F0.6 (2026-12-05)
 
 - Decisión. Tras la aclaración del dueño, se detuvo el barrido comparativo de S1 y se conservaron el control piloto de Ajolote y la evidencia del intento interrumpido. Se repiten solo los tres proyectos fallidos desde su idea original. Qwen, primera repetición de Ajolote y Luthier, falló en segmentación. Llama, segunda repetición de Aurora, falló al agotar el tope de generación del guion.

@@ -7,7 +7,10 @@ use ferimenty_domain::{
     ActionSource, Anchor, Composition, Placeholder, ResolvedBy, SceneBrief, SceneDirection,
     SceneResolution, SceneSpec, ShotScale, StyleConfig, Template, ValidationIssue,
 };
-use ferimenty_playbook::icons::{Library, mentions_term};
+use ferimenty_playbook::{
+    brief::{directed_symbol, fold},
+    icons::{Library, mentions_term},
+};
 use quick_xml::{Reader, events::Event};
 use serde_json::json;
 
@@ -43,6 +46,26 @@ impl SubjectArt {
 
 fn same_term(left: &str, right: &str) -> bool {
     mentions_term(left, right) && mentions_term(right, left)
+}
+
+fn landscape_head(text: &str) -> bool {
+    let head = text
+        .split(|c: char| !c.is_alphanumeric())
+        .map(|word| fold(&word.to_lowercase()))
+        .find(|word| {
+            !matches!(
+                word.as_str(),
+                "" | "el" | "la" | "los" | "las" | "un" | "una" | "unos" | "unas"
+            )
+        });
+    head.is_some_and(|head| {
+        [
+            "acuario", "bosque", "desierto", "lago", "laguna", "mar", "montana", "oceano",
+            "paisaje", "playa", "rio", "selva", "taller", "valle",
+        ]
+        .iter()
+        .any(|place| same_term(&head, place))
+    })
 }
 
 fn clean_name(text: &str) -> String {
@@ -313,43 +336,78 @@ pub fn apply(
     let explicit = direction.and_then(|d| d.subject.as_ref());
     let facts = brief.facts.as_ref();
     let spoken = |name: &str| mentions_term(name, narration);
-    let cast_name = |name: &str| brief.cast.iter().any(|c| same_term(&c.name, name));
+    let absent = |term: &str| {
+        facts.is_some_and(|f| f.absent.iter().any(|a| same_term(a, term)))
+            || brief
+                .offscreen_cast
+                .iter()
+                .any(|name| same_term(name, term))
+    };
+    let directed_cast: Vec<_> = direction
+        .into_iter()
+        .flat_map(|d| &d.cast)
+        .filter_map(|figure| {
+            let name = figure.role.as_deref().unwrap_or(&figure.who);
+            if absent(name) {
+                return None;
+            }
+            Some((directed_symbol(brief, figure)?, name))
+        })
+        .collect();
+    let known_cast = |name: &str| {
+        brief.cast.iter().any(|c| same_term(&c.name, name))
+            || directed_cast.iter().any(|(_, who)| same_term(who, name))
+    };
+    let explicit_location = explicit.filter(|subject| {
+        subject.class.as_deref().is_some_and(|class| {
+            ["lugar", "paisaje", "place", "landscape", "escenario"]
+                .iter()
+                .any(|location| same_term(class, location))
+        })
+    });
+    let locations = [
+        explicit_location.map(|subject| subject.name.as_str()),
+        facts.and_then(|f| f.place.as_deref()),
+        action.and_then(|a| a.place.as_deref()),
+        explicit.and_then(|s| s.place.as_deref()),
+        brief.setting.as_ref().map(|setting| setting.place.as_str()),
+    ];
+    let eligible = |name: &str| {
+        !name.trim().is_empty()
+            && !absent(name)
+            && !landscape_head(name)
+            && !locations
+                .iter()
+                .flatten()
+                .any(|place| same_term(place, name))
+    };
+    let grounded = |name: &&str| eligible(name) && (spoken(name) || known_cast(name));
     let Some(subject) = facts
         .and_then(|f| f.subject.as_deref())
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| {
-            explicit
-                .map(|s| s.name.as_str())
-                .filter(|s| spoken(s) || cast_name(s))
-        })
-        .or_else(|| {
-            action
-                .map(|a| a.subject.as_str())
-                .filter(|s| spoken(s) || cast_name(s))
-        })
-        .or_else(|| {
-            let mut cast = brief.cast.iter().filter(|c| spoken(&c.name));
-            let primary = cast.next()?;
-            cast.next().is_none().then_some(primary.name.as_str())
-        })
+        .filter(|name| eligible(name))
+        .or_else(|| explicit.map(|s| s.name.as_str()).filter(grounded))
+        .or_else(|| action.map(|a| a.subject.as_str()).filter(grounded))
     else {
         return Vec::new();
     };
     let mut findings = Vec::new();
-    let absent = |term: &str| facts.is_some_and(|f| f.absent.iter().any(|a| same_term(a, term)));
 
     spec.cast.retain(|member| {
-        brief.cast.iter().any(|c| {
-            c.symbol_id == member.id
-                && !absent(&c.name)
-                && (spoken(&c.name) || same_term(&c.name, subject))
-        })
+        directed_cast.iter().any(|(id, _)| *id == member.id)
+            || brief.cast.iter().any(|c| {
+                c.symbol_id == member.id
+                    && !absent(&c.name)
+                    && (spoken(&c.name) || same_term(&c.name, subject))
+            })
     });
     let actor = spec.cast.iter().position(|member| {
-        brief
-            .cast
+        directed_cast
             .iter()
-            .any(|c| c.symbol_id == member.id && same_term(&c.name, subject))
+            .any(|(id, name)| *id == member.id && same_term(name, subject))
+            || brief
+                .cast
+                .iter()
+                .any(|c| c.symbol_id == member.id && same_term(&c.name, subject))
     });
     let prop_match = |id: &str, term: &str| {
         if id == DRAWN_PROP_ID {
@@ -763,6 +821,42 @@ mod tests {
                 ResolvedBy::Placeholder
             );
         }
+    }
+
+    #[test]
+    fn approved_episodic_figure_stays_when_missing_from_the_brief_cast() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let mut brief = brief(
+            "Ada abre la puerta mientras el vigía nocturno espera.",
+            "Ada",
+        );
+        brief.catalog.symbols = vec!["cuerpo".into(), "defensa".into()];
+        let mut direction = SceneDirection::basic("abre", "Ada", "dos figuras");
+        direction.cast = serde_json::from_value(json!([
+            {"who":"Ada","intent":"abre la puerta","size":"large"},
+            {"who":"defensa","role":"vigía nocturno","intent":"espera","size":"medium"}
+        ]))
+        .unwrap();
+        assert_eq!(directed_symbol(&brief, &direction.cast[1]), Some("defensa"));
+        let mut scene = spec(
+            &style,
+            &tokens,
+            json!([
+                {"id":"cuerpo","pose":"front","expression":"neutral","slot":"left","scale":1.0},
+                {"id":"defensa","pose":"front","expression":"neutral","slot":"right","scale":0.8}
+            ]),
+            json!([]),
+        );
+        scene.template = Template::DuoDialogue;
+        scene.hero = "cast.0".into();
+        let checked = validate_spec(&json!(scene), &style);
+        assert!(checked.ok, "{checked}");
+        let findings = apply(&mut scene, &brief, Some(&direction), None, &style, &tokens);
+        assert!(findings.is_empty(), "{findings:?}");
+        assert_eq!(scene.resolution.unwrap().resolved_by, ResolvedBy::Catalog);
+        assert_eq!(scene.cast.len(), 2);
+        assert_eq!(scene.cast[1].id, "defensa");
     }
 
     #[test]
