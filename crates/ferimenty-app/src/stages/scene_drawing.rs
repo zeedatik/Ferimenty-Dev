@@ -345,9 +345,7 @@ pub(super) async fn fill_gap(
     // El autor puede proponer arte. La resolución describe únicamente la decisión de Rust.
     spec.resolution = None;
     let drawing = draw_gap(ctx, brief, style, tokens, direction, spec, report).await?;
-    if ferimenty_scene::subject_guard::enabled()
-        && ferimenty_scene::subject_guard::is_automatic(direction)
-    {
+    if ctx.inner.cfg.subject_guard && ferimenty_scene::subject_guard::is_automatic(direction) {
         report
             .warnings
             .extend(ferimenty_scene::subject_guard::apply(

@@ -145,6 +145,8 @@ pub struct Opts {
     pub script_time_budget: Option<Duration>,
     /// Envuelve el LLM con la traza de diagnóstico (FI.1.1) en este directorio.
     pub trace_dir: Option<std::path::PathBuf>,
+    /// Enciende la guardia del sujeto visible (B3) sin depender del entorno del proceso.
+    pub subject_guard: bool,
 }
 
 impl Default for Opts {
@@ -157,6 +159,7 @@ impl Default for Opts {
             cancel_after: None,
             script_time_budget: None,
             trace_dir: None,
+            subject_guard: false,
         }
     }
 }
@@ -203,6 +206,7 @@ pub fn harness(o: Opts) -> Harness {
             deps,
             AppConfig {
                 script_time_budget: o.script_time_budget,
+                subject_guard: o.subject_guard,
                 ..AppConfig::default()
             },
         ),

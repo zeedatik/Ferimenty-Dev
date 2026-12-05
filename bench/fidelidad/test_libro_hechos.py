@@ -48,7 +48,7 @@ class Survival(unittest.TestCase):
                                                     "resolved": [{"text": "piano", "kind": "prop", "id": "ic-piano", "via": "library"},
                                                                  {"text": "partitura", "kind": "prop", "id": "ic-note", "via": "library"},
                                                                  {"text": "pulpo", "kind": "cast", "id": "defensa", "via": "catalog"}]}},
-                    "spec": {"title": {"text": "EL PULPO TOCA"}, "cast": [{"id": "defensa"}], "props": [{"id": "ic-piano"}]},
+                    "spec": {"title": {"text": "EL PULPO TOCA"}, "cast": [{"id": "defensa"}], "props": [{"id": "ic-piano"}, {"id": "ic-note"}]},
                     "informe": {"warnings": [{"code": "catalog_gap"}]}}}
         return {"personajes": [{"symbol_id": "defensa", "nombre": "Defensa"}], "beats": [beat]}
 
@@ -90,6 +90,40 @@ class Survival(unittest.TestCase):
             report, book = lh.build(paths, "x", "m", 1)
             self.assertEqual(sorted(report["shots"]), ["a/proyecto/b01", "b/proyecto/b01"])
             self.assertEqual(sorted(book["idea_en_guion"]), ["a/proyecto", "b/proyecto"])
+
+    def test_a_withdrawn_icon_no_longer_counts_as_drawn(self):
+        project = self.project()
+        scene = project["beats"][0]["escena"]
+        scene["spec"]["props"] = [{"id": "ic-piano"}]  # la guardia retiró «partitura» (ic-note)
+        measured = lh.measure_beat(project, project["beats"][0])
+        self.assertEqual(measured["negation_violations"], [], "lo retirado ya no viola la negación")
+        by_word = {f["word"]: f for f in measured["facts"]}
+        self.assertTrue(by_word["piano"]["spec"])
+        shown = lh.spec_evidence(project, scene)[0]
+        self.assertIn(lh.stem("piano"), shown)
+        self.assertNotIn(lh.stem("partitura"), shown, "sigue en visual_action.resolved pero ya no está en la spec")
+
+    def test_the_honest_marker_is_a_fallback_and_content_but_the_subject_is_not_drawn(self):
+        project = self.project()
+        scene = project["beats"][0]["escena"]
+        scene["spec"].update({"cast": [], "props": [], "fragment": None, "title": {"text": "Ilustración pendiente"},
+                              "resolution": {"resolved_by": "placeholder",
+                                             "placeholder": {"subject": "pulpo", "reason": "sin arte"}}})
+        measured = lh.measure_beat(project, project["beats"][0])
+        metrics = lh.shot_metrics(project, project["beats"][0], measured)
+        self.assertIs(metrics["fallback_honest"], True)
+        self.assertIs(metrics["subject_present"], False)
+        self.assertIs(metrics["empty_frame"], False)
+        self.assertEqual(lh.totals_of({"b01": metrics})["fallback_honest"], 1.0)
+
+    def test_a_missing_subject_without_marker_is_not_honest(self):
+        project = self.project()
+        scene = project["beats"][0]["escena"]
+        scene["spec"].update({"cast": [], "props": [], "title": {"text": "EL PLANO"}})
+        metrics = lh.shot_metrics(project, project["beats"][0], lh.measure_beat(project, project["beats"][0]))
+        self.assertIs(metrics["subject_present"], False)
+        self.assertIs(metrics["fallback_honest"], False)
+        self.assertIs(metrics["empty_frame"], True)
 
 
 if __name__ == "__main__":

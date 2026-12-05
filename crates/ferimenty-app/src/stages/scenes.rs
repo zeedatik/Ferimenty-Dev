@@ -115,6 +115,8 @@ struct Work {
     user_action: Option<VisualAction>,
     /// Ya se hizo el único reintento por cobertura (contrato v13).
     coverage_retried: bool,
+    /// Ya se hizo el único reintento por un hallazgo bloqueante de la guardia del sujeto.
+    guard_retried: bool,
 }
 
 impl Work {
@@ -141,6 +143,7 @@ impl Work {
             fixed_direction: false,
             user_action: None,
             coverage_retried: false,
+            guard_retried: false,
         }
     }
 
@@ -225,44 +228,40 @@ const INFO_CODES: &[&str] = &[
     "too_similar",
     "coverage_imposed",
     "coverage_dropped",
+    // La guardia del sujeto ya retiró ese icono: no queda nada que reintentar (acordado con B).
+    "irrelevant_icon",
 ];
 
 /// Hallazgos bloqueantes (S0 del plan de fidelidad): a diferencia de [`INFO_CODES`], un plano con
 /// uno de estos códigos no se da por bueno. Los emite el compilador de escenas (agente B) y la
 /// política de qué hacer con ellos (reintento, marcador honesto, «requiere atención») es de A.
-/// Hoy nada los consulta: la política queda tras una bandera apagada hasta medirla (F1.1, F2.3, F5.2).
+/// Con `AppConfig::subject_guard` encendida, `llm_loop` reintenta una vez al autor con estos hallazgos y,
+/// si no mejoran, conserva el marcador honesto (F2.3). Apagada, nada los consulta.
 ///
 /// - `subject_missing`: el sujeto principal no está en la spec (F2.2).
 /// - `subject_sticker`: el sujeto narrado se dibuja por debajo del piso de tamaño (F1.4).
 /// - `empty_frame`: tras componer solo queda el título (F1.5).
-/// - `irrelevant_icon`: icono sin término principal en la narración ni en la memoria (F1.3).
 /// - `repetition_blocked`: el plano repite al anterior en la ventana de variedad (F5.2).
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "S0: la política se activa tras una bandera (F1.1, F2.3, F5.2)"
-    )
-)]
 pub const BLOCKING_CODES: &[&str] = &[
     "subject_missing",
     "subject_sticker",
     "empty_frame",
-    "irrelevant_icon",
     "repetition_blocked",
 ];
 
 /// ¿Este código impide dar el plano por bueno?
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "S0: la política se activa tras una bandera (F1.1, F2.3, F5.2)"
-    )
-)]
 #[must_use]
 pub fn is_blocking(code: &str) -> bool {
     BLOCKING_CODES.contains(&code)
+}
+
+/// Los hallazgos bloqueantes de una lista de avisos, con la razón exacta que recibe el autor.
+fn blocking_findings(warnings: &[ValidationIssue]) -> Vec<ValidationIssue> {
+    warnings
+        .iter()
+        .filter(|w| is_blocking(&w.code))
+        .cloned()
+        .collect()
 }
 
 /// Hallazgos de la última captura o validación de una escena (errores y avisos no triviales).
@@ -2835,6 +2834,8 @@ async fn llm_loop(
                 ));
             }
         }
+        let authored_spec = spec.clone();
+        let warnings_before = w.report.warnings.len();
         super::scene_drawing::fill_gap(
             ctx,
             &brief,
@@ -2845,6 +2846,24 @@ async fn llm_loop(
             &mut w.report,
         )
         .await?;
+        // Un hallazgo bloqueante de la guardia (sujeto ausente, diminuto o cuadro vacío) provoca UN
+        // reintento del autor con la razón exacta. Si no mejora o ya no quedan intentos, se conserva
+        // el marcador honesto con su `resolution` (nunca una persona ni un icono ajeno).
+        let blocking = blocking_findings(&w.report.warnings[warnings_before..]);
+        if !blocking.is_empty()
+            && !w.guard_retried
+            && w.origin == SceneOrigin::Llm
+            && !w.fallback
+            && w.attempts < ctx.inner.cfg.scene_max_attempts
+        {
+            w.guard_retried = true;
+            w.issues = blocking;
+            w.last_json = Some(json!(authored_spec));
+            w.need_llm = true;
+            w.need_capture = false;
+            w.report.warnings.truncate(warnings_before);
+            continue;
+        }
         super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
         w.spec = Some(spec.clone());
         let slot = w.scene_slot(&mut p.beats[w.idx]);

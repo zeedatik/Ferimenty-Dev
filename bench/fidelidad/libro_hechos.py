@@ -25,7 +25,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-EXTRACTOR_VERSION = "libro_hechos@1"
+EXTRACTOR_VERSION = "libro_hechos@2"
 STAGES = ("concept", "direction", "spec")
 DETERMINERS = {"el", "la", "los", "las", "un", "una", "unos", "unas", "su", "sus", "este", "esta", "estos", "estas",
                "ese", "esa", "aquel", "aquella"}
@@ -201,6 +201,28 @@ def aliases(project, symbol_id):
     return out
 
 
+def present_ids(spec):
+    """Ids que la spec FINAL todavía dibuja: reparto, props, atuendos, poses y fondo ambiental.
+
+    `visual_action.resolved` es lo que se pidió; si la guardia del sujeto retiró un icono, ya no está en
+    `props` y deja de contar como dibujado aunque siga resuelto.
+    """
+    ids = {p.get("id") for p in spec.get("props") or []}
+    for member in spec.get("cast") or []:
+        ids |= {member.get("id"), member.get("outfit"), member.get("pose")}
+    ids.add((spec.get("bg") or {}).get("scene"))
+    ids.discard(None)
+    return ids
+
+
+def placeholder_of(scene):
+    """El marcador honesto de la spec final, o None."""
+    resolution = (scene.get("spec") or {}).get("resolution") or {}
+    if resolution.get("resolved_by") == "placeholder":
+        return resolution.get("placeholder") or {"subject": "", "reason": ""}
+    return None
+
+
 def spec_evidence(project, scene):
     """(dibujado, nombrado en texto, sustituido, iconos) de una escena.
 
@@ -211,8 +233,9 @@ def spec_evidence(project, scene):
     direction = scene.get("direction") or {}
     va = direction.get("visual_action") or {}
     shown, substituted, icons = set(), set(), []
+    still_there = present_ids(spec)
     for r in va.get("resolved", []):
-        if not r.get("id"):
+        if not r.get("id") or r["id"] not in still_there:
             continue
         text_stems = stems_of(r.get("text", ""))
         if r.get("kind") == "cast":
@@ -260,10 +283,12 @@ def measure_beat(project, beat):
     narration_stems = stems_of(beat["texto_narracion"])
     out["irrelevant_icons"] = sum(not any(covers(s, narration_stems) for s in icon) for icon in icons)
     out["icons"] = len(icons)
-    # Violación: lo negado está entre lo que se pide mostrar o se dibuja (no basta con nombrarlo al negarlo).
+    # Violación = lo negado está DIBUJADO en la spec final. Que el director lo pidiera y la guardia lo
+    # retirara no cuenta como violación (queda en `negation_requested` del libro, para diagnóstico).
     va = (scene.get("direction") or {}).get("visual_action") or {}
     requested = stems_of(" ".join(va.get("must_show", []) + (scene.get("direction") or {}).get("props", [])))
-    out["negation_violations"] = [a for a in sheet["absent"] if covers(stem(a), depicted | requested)]
+    out["negation_violations"] = [a for a in sheet["absent"] if covers(stem(a), depicted)]
+    out["negation_requested"] = [a for a in sheet["absent"] if covers(stem(a), requested)]
     return out
 
 
@@ -292,8 +317,15 @@ def shot_metrics(project, beat, measured):
         metrics["subject_present"] = covers(stem(words(subject)[-1] if words(subject) else subject), depicted)
     metrics["gap"] = "catalog_gap" in codes
     metrics["drawing_unavailable"] = "local_drawing_unavailable" in codes
+    marker = placeholder_of(scene)
+    # El marcador honesto es contenido: un cuadro con marcador no está vacío.
     metrics["empty_frame"] = not (spec.get("cast") or spec.get("props") or spec.get("fragment") or spec.get("panels")
-                                  or spec.get("figures"))
+                                  or spec.get("figures") or marker)
+    if marker is not None:
+        metrics["subject_present"] = False
+    # `fallback_honest` solo se informa cuando el sujeto no está dibujado: ¿se dijo con un marcador?
+    if metrics.get("subject_present") is False:
+        metrics["fallback_honest"] = marker is not None
     if measured["icons"]:
         metrics["irrelevant_icon_rate"] = round(measured["irrelevant_icons"] / measured["icons"], 3)
     else:
@@ -318,6 +350,9 @@ def mean(values):
 def totals_of(shots):
     rows = list(shots.values())
     totals = {}
+    holes = [float(r["fallback_honest"]) for r in rows if "fallback_honest" in r]
+    if holes:
+        totals["fallback_honest"] = mean(holes)
     for key in ("subject_present", "first_try_valid"):
         values = [float(r[key]) for r in rows if key in r]
         if values:
@@ -367,7 +402,8 @@ def build(projects, case_set, model, run):
                 histogram[lost_at(fact)] += 1
             book.append({"case": label, "beat": beat["id"], "narration": beat["texto_narracion"],
                          "concept": beat.get("concepto"), "sheet": measured["sheet"], "facts": measured["facts"],
-                         "negation_violations": measured["negation_violations"]})
+                         "negation_violations": measured["negation_violations"],
+                         "negation_requested": measured["negation_requested"]})
     report = {"metrics_version": 1, "run": {"case_set": case_set, "model": model, "run": run, "flags": [f"extractor={EXTRACTOR_VERSION}"]},
               "shots": shots, "totals": totals_of(shots)}
     return report, {"limites": __doc__.split("LÍMITES")[1].split("Uso:")[0].strip(),
