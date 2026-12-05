@@ -468,3 +468,95 @@ fn editorial_title_can_be_hidden_without_removing_the_drawing() {
     assert!(!without_title.contains(r#"data-m="title""#));
     assert!(without_title.contains(r#"<svg class="art""#));
 }
+
+#[test]
+fn repeat_guard_checks_visible_labels_and_reframes_without_changing_content() {
+    use ferimenty_scene::continuity::{SequenceFrame, reframe_repeat, repeat_findings};
+
+    let mut input = base();
+    input["props"] = json!([{"id":"ic-calculator","slot":"above-right"}]);
+    let mut original = spec(&input);
+    composition::compose(
+        &mut original,
+        &st(),
+        &ctx("El guardia espera.", None),
+        1080.0,
+        1920.0,
+    );
+    let style = StyleConfig::default();
+    let visible = SequenceFrame {
+        spec: &original,
+        show_title: true,
+    };
+    let hidden = SequenceFrame {
+        show_title: false,
+        ..visible
+    };
+    let previous = [visible; 4];
+    let findings = repeat_findings(&previous, visible);
+    for code in [
+        "repetition_blocked",
+        "shot_repeats",
+        "template_streak",
+        "expression_stuck",
+        "background_streak",
+        "decoration_repeats",
+        "label_repeats",
+    ] {
+        assert!(
+            findings.iter().any(|issue| issue.code == code),
+            "{code}: {findings:?}"
+        );
+    }
+    assert!(
+        !repeat_findings(&previous, hidden)
+            .iter()
+            .any(|issue| issue.code == "label_repeats")
+    );
+
+    let mut alternative = reframe_repeat(&original, &style).expect("reencuadre válido");
+    let old = original.composition.as_ref().unwrap();
+    let changed = alternative.composition.as_mut().unwrap();
+    assert_ne!(old.anchor, changed.anchor);
+    changed.anchor = old.anchor;
+    assert_eq!(alternative, original);
+}
+
+#[test]
+fn a_visible_change_of_time_allows_the_same_clock() {
+    use ferimenty_scene::continuity::{SequenceFrame, repeat_findings};
+    let mut before = spec(&base());
+    before.props = serde_json::from_value(json!([{"id":"reloj","slot":"above-right"}])).unwrap();
+    before.title.text = "07:30".into();
+    let mut after = before.clone();
+    after.title.text = "08:00".into();
+    let frame_before = SequenceFrame {
+        spec: &before,
+        show_title: true,
+    };
+    let frame_after = SequenceFrame {
+        spec: &after,
+        show_title: true,
+    };
+    assert!(
+        repeat_findings(&[frame_before], frame_before)
+            .iter()
+            .any(|issue| issue.code == "clock_repeats")
+    );
+    assert!(
+        !repeat_findings(&[frame_before], frame_after)
+            .iter()
+            .any(|issue| issue.code == "clock_repeats")
+    );
+    assert!(
+        repeat_findings(
+            &[frame_before],
+            SequenceFrame {
+                show_title: false,
+                ..frame_after
+            }
+        )
+        .iter()
+        .any(|issue| issue.code == "clock_repeats")
+    );
+}

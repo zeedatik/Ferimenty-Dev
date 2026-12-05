@@ -246,6 +246,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-f0/paralelo-qwen/results.json`, `probe.log`, `ollama-1.log`, `ollama-2.log` y `turn.json`. El servidor aislado se cerró y F0.6 retomó la corrida secuencial.
 - Pendiente. Completar F0.6. Esta prueba de inferencia no mide el efecto de cambiar el contexto o cuantizar la caché KV.
 
+## Agente B · B4 · comprobaciones de repetición (2026-12-05)
+
+- Decisión. La biblioteca evalúa los cuatro planos anteriores y el candidato. Reusa los avisos de plano, plantilla, expresión y paleta. Añade límites para fondo genérico y decoración, rótulos que se ven y relojes sin cambio de hora visible. Reusa la huella perceptual de B1 con umbral de 0,08. La vista previa del PNG no añade al historial un intento que aún puede descartarse. El reencuadre local propone otro anclaje y pasa el validador de spec.
+- Resultado. Pruebas de composición y PNG en macOS arm64, sin Ollama. En una secuencia sintética, un PNG repetido obtiene novedad 0,0 y se bloquea. Una alternativa distinta obtiene 1,0 frente al último PNG aprobado. Dos comprobaciones del intento repetido cuentan un solo antecesor. Un cambio de 07:30 a 08:00 evita el hallazgo de reloj repetido y un rótulo oculto no se compara.
+- Comandos. `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo test --locked -j2 -p ferimenty-scene` y `CARGO_TARGET_DIR="$HOME/.cache/cargo-target" cargo clippy --locked -j2 -p ferimenty-scene --all-targets -- -D warnings`. Evidencia en `pruebas/fidelidad-b4/scene-final.log` y `clippy.log`.
+- Pendientes. Integración en la etapa de imágenes mediante la petición a A del tablero. La bandera `FERIMENTY_SCENE_REPEAT_GUARD=1` se reserva para esa conexión y se medirá separada de B3. Quedan la recaptura real, la prueba de aceptación por la ruta normal y el caso largo.
+
 ## Agente B · B1 · métricas de imagen
 
 - Decisión. Medir PNG fuera del flujo de producción. La novedad usa dHash de 64 bits con tolerancia de tres niveles de luminancia y una miniatura RGB de 9 × 8 para distinguir colores planos. La distancia es el máximo de la distancia de Hamming normalizada y la diferencia media RGB normalizada. Se cuenta cada par una vez si su distancia es menor de 0,08 en los cuatro planos previos de la misma secuencia. El 0,08 es provisional.
