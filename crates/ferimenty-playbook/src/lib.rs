@@ -3,6 +3,7 @@
 
 pub mod brief;
 mod catalog;
+pub mod facts;
 pub mod fidelity;
 pub mod icons;
 pub mod sequence;

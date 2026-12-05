@@ -66,11 +66,12 @@ fn short(text: &str, max: usize) -> String {
 /// Compone el brief. Función pura: mismas entradas, mismo JSON y mismo `hash`. El contexto de
 /// secuencia (FI.2.1) solo entra con `FERIMENTY_SCENE_SEQUENCE_CONTEXT=1`.
 pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
-    compose_with(input, crate::sequence::enabled())
+    compose_with(input, crate::sequence::enabled(), crate::facts::enabled())
 }
 
-/// Como [`compose`], con el contexto de secuencia elegido por quien llama (pruebas y mediciones).
-pub fn compose_with(input: &BriefInput<'_>, sequence: bool) -> SceneBrief {
+/// Como [`compose`], con el contexto de secuencia (FI.2.1) y la hoja de hechos (FI.2.2) elegidos por
+/// quien llama (pruebas y mediciones).
+pub fn compose_with(input: &BriefInput<'_>, sequence: bool, facts: bool) -> SceneBrief {
     let BriefInput {
         project,
         beat,
@@ -263,6 +264,25 @@ pub fn compose_with(input: &BriefInput<'_>, sequence: bool) -> SceneBrief {
         facts: None,
         hash: String::new(),
     };
+    if facts {
+        let previous = project
+            .beats
+            .iter()
+            .position(|b| b.id == beat.id)
+            .filter(|_| shot != ShotKind::After)
+            .and_then(|i| i.checked_sub(1))
+            .map(|i| project.beats[i].texto_narracion.as_str());
+        let places: Vec<&str> = brief
+            .setting
+            .iter()
+            .map(|setting| setting.place.as_str())
+            .collect();
+        brief.facts = Some(crate::facts::sheet(
+            &brief.beat.narration,
+            previous,
+            &places,
+        ));
+    }
     brief.hash = hash_json(&json!(brief));
     brief
 }
@@ -420,6 +440,9 @@ pub fn render_director_input(brief: &SceneBrief) -> String {
     let mut s = context_text(brief);
     if let Some(sequence) = &brief.sequence {
         s.push_str(&crate::sequence::render(sequence));
+    }
+    if let Some(sheet) = &brief.facts {
+        s.push_str(&crate::facts::render(sheet));
     }
     s.push_str(&format!(
         "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\natuendos: {}\nfondos ambientales (lugar): {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",

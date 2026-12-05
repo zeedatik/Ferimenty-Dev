@@ -108,6 +108,7 @@ fn brief_of(p: &Project, idx: usize, on: bool) -> SceneBrief {
             findings: &[],
         },
         on,
+        false,
     )
 }
 
