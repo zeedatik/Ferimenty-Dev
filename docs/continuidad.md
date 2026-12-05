@@ -256,6 +256,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-b1/metricas.json` y `manifest.json`. Hoja de antes y después de instrumentar: `pruebas/verificacion-inedita/hoja-ideas.png`, las mismas capturas.
 - Pendientes. Calibración con el conjunto congelado F0.1, referencia de ≥20 planos, capturas alineadas automáticas y revisión del diff por A antes de la fusión. Las instantáneas, el chequeo de seguridad y las pruebas citadas en B2 también cubren esta rama.
 
+## Agente B · B3 · correcciones de la revisión cruzada (2026-12-05)
+
+- Decisión. El guardia actúa solo si se identifica un sujeto y la plantilla narra mediante arte. Las seis plantillas editoriales y los planos sin sujeto identificado conservan la spec sin hallazgos. En un plano que ya cumple, se conservan marcas, figuras y paneles. El reencuadre sigue componiendo un primer plano cuando el arte queda diminuto o invade una cara.
+- Resultado. En macOS arm64, validación Rust de las seis plantillas antes y después, y pruebas de preservación de contenido y de un plano sin sujeto. Con LLM y capturador simulados y la bandera activa, `two_stage` pasó 10 de 10, incluidos el título, la cobertura del faro y la vigencia del hash. El caso de aplicación siguió guardando el marcador para un pulpo identificado.
+- Comandos. Con `CARGO_TARGET_DIR="$HOME/.cache/cargo-target"`, `cargo test --locked -j2 -p ferimenty-scene --lib subject_guard` y `FERIMENTY_SCENE_SUBJECT_GUARD=1 cargo test --locked -j2 -p ferimenty-app --test two_stage --test subject_guard`. Evidencia local en `pruebas/fidelidad-b3/scene-revision.log` y `app-revision-on.log`.
+- Pendientes. En el corte de S1 se medirán las regresiones reales y F0.1 congelado. A conectará el reintento y el libro de hechos a la resolución definitiva. `irrelevant_icon` queda acordado como informativo porque el guardia retira el icono. C7 se cambia aparte.
+
 ## Agente B · B3 · guardia de sujeto (2026-12-05)
 
 - Decisión. Sobre `b6b6491`, comprobar el dibujo automático al terminar el dibujo local. `FERIMENTY_SCENE_SUBJECT_GUARD=1` activa el guardia, apagado por defecto. El piso del sujeto y del objeto clave es el 18 % del alto. El guardia conserva arte pertinente cuando puede probar la altura, usa un primer plano cuando hace falta y toma la resolución en Rust. Para sujetos sin representación verificable, usa una tarjeta rotulada del 48 % del alto. El conjunto F0.1 quedó intacto.

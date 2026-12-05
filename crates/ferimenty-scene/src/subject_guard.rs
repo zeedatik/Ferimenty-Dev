@@ -297,7 +297,16 @@ pub fn apply(
     style: &StyleConfig,
     tokens: &StyleTokens,
 ) -> Vec<ValidationIssue> {
-    let mut findings = Vec::new();
+    // Las tarjetas y las infografías cuentan el plano con sus propios elementos.
+    if composition::is_info(spec.template)
+        || matches!(
+            spec.template,
+            Template::QuoteCard | Template::CtaEnd | Template::TitleInfographic
+        )
+    {
+        return Vec::new();
+    }
+
     let narration = &brief.beat.narration;
     let catalog = AssetCatalog::embedded();
     let action = direction.and_then(|d| d.visual_action.as_ref());
@@ -305,7 +314,7 @@ pub fn apply(
     let facts = brief.facts.as_ref();
     let spoken = |name: &str| mentions_term(name, narration);
     let cast_name = |name: &str| brief.cast.iter().any(|c| same_term(&c.name, name));
-    let subject = facts
+    let Some(subject) = facts
         .and_then(|f| f.subject.as_deref())
         .filter(|s| !s.trim().is_empty())
         .or_else(|| {
@@ -322,30 +331,25 @@ pub fn apply(
             let mut cast = brief.cast.iter().filter(|c| spoken(&c.name));
             let primary = cast.next()?;
             cast.next().is_none().then_some(primary.name.as_str())
-        });
-    let label = subject.unwrap_or_else(|| {
-        if brief.beat.concept.trim().is_empty() {
-            "Sujeto del plano"
-        } else {
-            &brief.beat.concept
-        }
-    });
+        })
+    else {
+        return Vec::new();
+    };
+    let mut findings = Vec::new();
     let absent = |term: &str| facts.is_some_and(|f| f.absent.iter().any(|a| same_term(a, term)));
 
     spec.cast.retain(|member| {
         brief.cast.iter().any(|c| {
             c.symbol_id == member.id
                 && !absent(&c.name)
-                && (spoken(&c.name) || subject.is_some_and(|s| same_term(&c.name, s)))
+                && (spoken(&c.name) || same_term(&c.name, subject))
         })
     });
-    let actor = subject.and_then(|term| {
-        spec.cast.iter().position(|member| {
-            brief
-                .cast
-                .iter()
-                .any(|c| c.symbol_id == member.id && same_term(&c.name, term))
-        })
+    let actor = spec.cast.iter().position(|member| {
+        brief
+            .cast
+            .iter()
+            .any(|c| c.symbol_id == member.id && same_term(&c.name, subject))
     });
     let prop_match = |id: &str, term: &str| {
         if id == DRAWN_PROP_ID {
@@ -357,12 +361,11 @@ pub fn apply(
             )
         }
     };
-    let preferred_prop = subject.and_then(|term| {
-        spec.props
-            .iter()
-            .find(|prop| prop_match(&prop.id, term))
-            .map(|prop| prop.id.clone())
-    });
+    let preferred_prop = spec
+        .props
+        .iter()
+        .find(|prop| prop_match(&prop.id, subject))
+        .map(|prop| prop.id.clone());
     let needed = |id: &str| {
         facts.is_some_and(|f| f.objects.iter().any(|term| prop_match(id, term)))
             || action.is_some_and(|a| {
@@ -394,7 +397,7 @@ pub fn apply(
                 "irrelevant_icon",
                 "/props",
                 format!("Se omitió «{id}» por falta de respaldo en el plano."),
-                label,
+                subject,
             ));
             return false;
         }
@@ -406,12 +409,6 @@ pub fn apply(
     });
     if !spec.props.iter().any(|p| p.id == DRAWN_PROP_ID) {
         spec.fragment = None;
-    }
-    // Las figuras y paneles también pueden dibujar personajes aunque no estén en `cast`.
-    spec.marks.clear();
-    spec.figures = None;
-    for panel in &mut spec.panels {
-        panel.icon = None;
     }
     let main = actor.map(SubjectArt::Cast).or_else(|| {
         let id = preferred_prop.as_deref()?;
@@ -477,8 +474,8 @@ pub fn apply(
         "subject_sticker" => "El sujeto no alcanza una altura verificable del 18 % del lienzo.",
         _ => "El sujeto principal no tiene una representación respaldada por la narración.",
     };
-    findings.push(issue(missing, "/resolution", message.into(), label));
-    placeholder(spec, label, message);
+    findings.push(issue(missing, "/resolution", message.into(), subject));
+    placeholder(spec, subject, message);
     findings
 }
 
@@ -529,6 +526,110 @@ mod tests {
 
     fn actor() -> serde_json::Value {
         json!([{"id":"cuerpo","pose":"front","expression":"neutral","slot":"below-left","scale":1}])
+    }
+
+    #[test]
+    fn editorial_templates_keep_their_title_and_content() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        for (template, narration, subject) in [
+            (
+                Template::DataFigures,
+                "9 de cada 10 doctores revisan la alarma.",
+                "doctores",
+            ),
+            (Template::QuoteCard, "La paciencia lleva tiempo.", ""),
+            (Template::CtaEnd, "Comparte la historia con un amigo.", ""),
+            (
+                Template::TitleInfographic,
+                "Las mareas cambian cada día.",
+                "",
+            ),
+            (Template::FlowSteps, "Prepara y revisa el equipo.", "equipo"),
+            (
+                Template::CompareSplit,
+                "Compara el puerto con la estación.",
+                "puerto",
+            ),
+        ] {
+            let mut scene = spec(&style, &tokens, json!([]), json!([]));
+            scene.template = template;
+            match template {
+                Template::DataFigures => {
+                    scene.figures = Some(
+                        serde_json::from_value(json!({"total":10,"highlighted":9,"icon":"doctor"}))
+                            .unwrap(),
+                    );
+                }
+                Template::FlowSteps | Template::CompareSplit => {
+                    scene.panels = serde_json::from_value(
+                        json!([{"label":"ANTES","icon":"doctor"},{"label":"DESPUÉS"}]),
+                    )
+                    .unwrap();
+                }
+                _ => {}
+            }
+            let before = scene.clone();
+            let checked = validate_spec(&json!(scene), &style);
+            assert!(checked.ok, "{template:?}: {checked}");
+            let findings = apply(
+                &mut scene,
+                &brief(narration, subject),
+                None,
+                None,
+                &style,
+                &tokens,
+            );
+            assert!(findings.is_empty(), "{template:?}: {findings:?}");
+            assert_eq!(scene, before);
+        }
+    }
+
+    #[test]
+    fn scenic_template_without_identified_subject_is_untouched() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let mut scene = spec(&style, &tokens, json!([]), json!([]));
+        scene.template = Template::ThoughtMemory;
+        let before = scene.clone();
+        let findings = apply(
+            &mut scene,
+            &brief("A veces, todo cambia de golpe.", ""),
+            None,
+            None,
+            &style,
+            &tokens,
+        );
+        assert!(findings.is_empty());
+        assert_eq!(scene, before);
+    }
+
+    #[test]
+    fn sufficient_subject_keeps_editorial_elements() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let mut scene = spec(&style, &tokens, actor(), json!([]));
+        scene.template = Template::SoloReaction;
+        scene.cast[0].slot = "center".into();
+        scene.hero = "cast.0".into();
+        scene.marks = vec!["spark".into()];
+        scene.panels =
+            serde_json::from_value(json!([{"label":"REVISIÓN","icon":"doctor"}])).unwrap();
+        let before = scene.clone();
+        let findings = apply(
+            &mut scene,
+            &brief("Ada mira al frente.", "Ada"),
+            None,
+            None,
+            &style,
+            &tokens,
+        );
+        assert!(findings.is_empty());
+        assert_eq!(
+            scene.resolution.take().unwrap().resolved_by,
+            ResolvedBy::Catalog
+        );
+        assert_eq!(scene, before);
     }
 
     #[test]
