@@ -256,6 +256,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-b1/metricas.json` y `manifest.json`. Hoja de antes y después de instrumentar: `pruebas/verificacion-inedita/hoja-ideas.png`, las mismas capturas.
 - Pendientes. Calibración con el conjunto congelado F0.1, referencia de ≥20 planos, capturas alineadas automáticas y revisión del diff por A antes de la fusión. Las instantáneas, el chequeo de seguridad y las pruebas citadas en B2 también cubren esta rama.
 
+## Agente B · arranque de la medición S1 (2026-12-05)
+
+- Decisión. Se estudia solo la etapa de imágenes para fijar las entradas de la comparación. S1 reusa el guion, memoria, narración, beats y audio guardados de F0.1. Se retiran las escenas anteriores de una copia, se repite la autoría real y se conserva el proyecto original. El control usa las capturas F0.6 con una comprobación nueva. Guardia sola usa `6fb046e`; guardia más reintento usa `954f0a0`. Ambas variantes encienden `FERIMENTY_SCENE_SUBJECT_GUARD`. C7 queda fuera de los binarios de S1.
+- Diseño. Doce ideas por modelo y repetición, tres repeticiones con Qwen3-4B instruct y Llama 3.2 3B. F0.1 conserva el hash `82c09506a29c1b7cc77a84f6b7bb6a7c47754b10b3b4f0803f27aa296c6fc118`. Tres proyectos sin entrada completa en F0.6 reutilizan un guion de otra repetición del mismo caso y modelo. El manifiesto registra esas sustituciones, que no se consideran guiones independientes. Se conservan en todo momento los tres fallos de F0.6.
+- Comando y entorno. Binarios depurados de `cargo build --locked -j2 -p ferimenty --bin ferimenty` con caché compartida. macOS arm64, perfil histórico `dev-mac` con `say`, Chromium y un solo modelo residente. `python3 -I -B -u pruebas/fidelidad-s1/run_s1.py --historical-control`. El candado se toma por proyecto y se registra en `turn.json`; Ollama se libera y se verifica al final de cada turno.
+- Evidencia local. `pruebas/fidelidad-s1/plan.json`, `live-plan.json`, `bin/sha256.txt`, registros del proxy y trazas, PNG, `worker.log` y monitor en Orca. Medición en curso. Quedan el contraste, las hojas ciegas y el cierre de S1.
+
 ## Agente B · C7 · avisos de expresión (2026-12-05)
 
 - Decisión. Rust conserva el respaldo de expresión según la emoción y la narración. Si la expresión propuesta coincide con la que ya tiene el personaje, no escribe el campo ni emite el hallazgo `composition_imposed` de expresión.
