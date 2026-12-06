@@ -255,6 +255,7 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 ## Agente B · límite de uso de la Mac para S1 (2026-12-06)
 
 - Decisión. El dueño pidió pausar S1 al cumplir seis horas de piloto para usar la Mac. Desde el arranque a las 03:40:44 UTC, el corte queda programado para las 09:40:45 UTC, aproximadamente 03:40 en Ciudad de México. Si hay una celda activa, su proceso sale por la limpieza normal y se conserva la evidencia parcial.
+- Resultado. Corte a las 09:40:45 UTC del 2026-12-06. Se guardaron los 8 controles (31 PNG), los 24 casos de solo sujeto (92 PNG) y 23 de 24 de solo repetición (88 PNG), todos con éxito. Carruaje, Llama R1 y solo repetición, quedó interrumpido al preparar el cuarto plano y conserva evidencia parcial. Se verificó Ollama vacío y candado libre. El informe comparativo queda pendiente hasta retomar el piloto.
 - Evidencia. Verificado el límite de 21 600 segundos en `pruebas/fidelidad-s1/aislado-0ff906a/corte-6h.json`. El terminal de Orca ejecuta `cortar-a-las-6h.py`, que guarda un inventario de casos completos y pendientes, verifica candado y Ollama, y avisa al terminar. La reanudación queda pendiente de indicación del dueño.
 
 ## Agente B · S1 con control histórico (2026-12-06)
