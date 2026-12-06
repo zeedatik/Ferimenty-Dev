@@ -252,6 +252,11 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Lectura. Comparación preliminar contra el rango de las tres repeticiones F0.6 con las celdas comunes de cada modelo. Se mantienen los resultados de las 12 ideas por brazo, los incidentes R1 con su control nuevo y los tiempos de pared. Dentro del rango se informa como «no concluyente»; fuera del rango es una señal para decidir si ampliar. La equivalencia entre `771136e` y `0ff906a` con banderas apagadas sigue pendiente.
 - Comandos y evidencia. `python3 -I -B -u pruebas/fidelidad-s1/aislado-0ff906a/run.py --only s1 --historical-control --pilot`. Informe con `informe-piloto.py` de la misma carpeta. Verificados el manifiesto de 8 controles y 48 variantes y el criterio de rango con Python, sin compilar. Registros `plan-piloto.json`, `worker-piloto.log` y `turn.json` por celda.
 
+## Agente B · límite de uso de la Mac para S1 (2026-12-06)
+
+- Decisión. El dueño pidió pausar S1 al cumplir seis horas de piloto para usar la Mac. Desde el arranque a las 03:40:44 UTC, el corte queda programado para las 09:40:45 UTC, aproximadamente 03:40 en Ciudad de México. Si hay una celda activa, su proceso sale por la limpieza normal y se conserva la evidencia parcial.
+- Evidencia. Verificado el límite de 21 600 segundos en `pruebas/fidelidad-s1/aislado-0ff906a/corte-6h.json`. El terminal de Orca ejecuta `cortar-a-las-6h.py`, que guarda un inventario de casos completos y pendientes, verifica candado y Ollama, y avisa al terminar. La reanudación queda pendiente de indicación del dueño.
+
 ## Agente B · S1 con control histórico (2026-12-06)
 
 - Decisión. El dueño fijó F0.6 (`771136e`) como control histórico y `0ff906a` para las variantes y los controles de las ocho incidencias. La equivalencia con las banderas apagadas está pendiente de la prueba con LLM simulado que hará A al terminar S1, con el candado libre. Los planos nuevos parten del mismo guion, memoria y audio guardados en cada celda. Quedan apagados contexto de secuencia, hoja de hechos, lugar libre, casting y prompt v2.
