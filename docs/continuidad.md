@@ -246,6 +246,12 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-f0/paralelo-qwen/results.json`, `probe.log`, `ollama-1.log`, `ollama-2.log` y `turn.json`. El servidor aislado se cerró y F0.6 retomó la corrida secuencial.
 - Pendiente. Completar F0.6. Esta prueba de inferencia no mide el efecto de cambiar el contexto o cuantizar la caché KV.
 
+## Agente B · corte preliminar de S1 (2026-12-06)
+
+- Decisión. El dueño autorizó evaluar una repetición por modelo y variante antes de invertir en las otras dos. Se completan los ocho controles de incidencia ya programados y luego R1 de las 12 ideas con Qwen y Llama, primero solo sujeto y después solo repetición. El corte se detiene tras 48 ejecuciones de variante. No se activa ninguna guardia por defecto ni se lanzan las 96 ejecuciones restantes automáticamente.
+- Lectura. Comparación preliminar contra el rango de las tres repeticiones F0.6 con las celdas comunes de cada modelo. Se mantienen los resultados de las 12 ideas por brazo, los incidentes R1 con su control nuevo y los tiempos de pared. Dentro del rango se informa como «no concluyente»; fuera del rango es una señal para decidir si ampliar. La equivalencia entre `771136e` y `0ff906a` con banderas apagadas sigue pendiente.
+- Comandos y evidencia. `python3 -I -B -u pruebas/fidelidad-s1/aislado-0ff906a/run.py --only s1 --historical-control --pilot`. Informe con `informe-piloto.py` de la misma carpeta. Verificados el manifiesto de 8 controles y 48 variantes y el criterio de rango con Python, sin compilar. Registros `plan-piloto.json`, `worker-piloto.log` y `turn.json` por celda.
+
 ## Agente B · S1 con control histórico (2026-12-06)
 
 - Decisión. El dueño fijó F0.6 (`771136e`) como control histórico y `0ff906a` para las variantes y los controles de las ocho incidencias. La equivalencia con las banderas apagadas está pendiente de la prueba con LLM simulado que hará A al terminar S1, con el candado libre. Los planos nuevos parten del mismo guion, memoria y audio guardados en cada celda. Quedan apagados contexto de secuencia, hoja de hechos, lugar libre, casting y prompt v2.
