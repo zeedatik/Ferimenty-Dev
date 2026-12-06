@@ -246,6 +246,13 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 - Evidencia local. `pruebas/fidelidad-f0/paralelo-qwen/results.json`, `probe.log`, `ollama-1.log`, `ollama-2.log` y `turn.json`. El servidor aislado se cerró y F0.6 retomó la corrida secuencial.
 - Pendiente. Completar F0.6. Esta prueba de inferencia no mide el efecto de cambiar el contexto o cuantizar la caché KV.
 
+## Agente B · resultado de B4 en T4 (2026-12-06)
+
+- Decisión. Comparé los 24 mismos planos del T4, con idéntica narración, audio, memoria y preset `pixel-retro`. Se fijó `0ff906a`, Qwen3-4B instruct Q4_K_M (`0edcdef34593`), Chromium y perfil histórico `dev-mac` de macOS arm64. La única bandera distinta fue `FERIMENTY_SCENE_REPEAT_GUARD=1`.
+- Resultado. 24 PNG válidos por brazo. `dup_in_window` bajó de 2 a 0, con pares señalados en b15 y b24 en el control. `frame_novelty` mínima subió de 0,109375 a 0,125 y la media de 0,272418 a 0,275136. La mínima compara vecinos; los duplicados pueden quedar separados por hasta cuatro planos. Hubo 17 reintentos de autoría, cero recapturas ganadoras y cero avisos de duplicado PNG en el brazo activo. El tiempo de pared subió de 36 min 20 s a 60 min 41 s, aproximadamente 67 %.
+- Lectura. El contraste es una pareja de corridas de un solo modelo. No separa el efecto del reintento del modelo de su variación natural y no demuestra que una recaptura ayude en Chromium. La corrección posterior de la recaptura (`64e5f00)) tiene pruebas con capturador controlado y queda fuera del binario medido. La bandera permanece apagada por defecto.
+- Comando y evidencia. `python3 -I -B -u pruebas/fidelidad-s1/aislado-0ff906a/run.py --only largo` y `python3 -I -B -u pruebas/fidelidad-s1/aislado-0ff906a/informes.py largo`. Comparación en `pruebas/fidelidad-s1/aislado-0ff906a/largo/comparacion.json`, manifiestos, métricas, trazas y dos hojas de contacto por brazo. S1 arrancó a las 00:48:24 UTC y conserva el mismo binario, las fases aisladas y el candado por caso.
+
 ## Agente B · revisión B4 y arranque del contraste en Chromium (2026-12-05)
 
 - Revisión. Diff `0eb3047` de `scenes.rs`. La prueba `repeat_guard` pasó 3 de 3 en macOS arm64 para bandera apagada, un reintento de autor y una recaptura acotada. Encontré dos problemas en la selección final: una lectura o decodificación fallida del PNG candidato se convierte en cero duplicados y puede desplazar una captura válida. Al ganar la alternativa, la lista de advertencias de captura sigue siendo la de la original. Dejé pruebas de aceptación requeridas para A en el tablero. La medición conserva y valida los archivos persistidos antes de interpretar las métricas.
