@@ -11,8 +11,8 @@ use ferimenty_domain::logic::catalog::tone_directive;
 use ferimenty_domain::logic::hash::hash_json;
 use ferimenty_domain::{
     BRIEF_VERSION, Beat, BeatType, BriefBeat, BriefCanvas, BriefCast, BriefCatalog, BriefLimits,
-    BriefStyle, BriefTemplate, BriefTone, DirectedFigure, FigureSize, MemorySource, Project,
-    SceneBrief, SceneDirection, SceneSpec, ShotKind, ValidationIssue,
+    BriefPlace, BriefStyle, BriefTemplate, BriefTone, DirectedFigure, FigureSize, MemorySource,
+    Project, SceneBrief, SceneDirection, SceneSpec, ShotKind, ValidationIssue,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,12 +66,70 @@ fn short(text: &str, max: usize) -> String {
 /// Compone el brief. Función pura: mismas entradas, mismo JSON y mismo `hash`. El contexto de
 /// secuencia (FI.2.1) solo entra con `FERIMENTY_SCENE_SEQUENCE_CONTEXT=1`.
 pub fn compose(input: &BriefInput<'_>) -> SceneBrief {
-    compose_with(input, crate::sequence::enabled(), crate::facts::enabled())
+    compose_with(input, BriefOptions::from_env())
 }
 
-/// Como [`compose`], con el contexto de secuencia (FI.2.1) y la hoja de hechos (FI.2.2) elegidos por
-/// quien llama (pruebas y mediciones).
-pub fn compose_with(input: &BriefInput<'_>, sequence: bool, facts: bool) -> SceneBrief {
+/// Qué contexto opcional entra al brief (todo apagado por defecto; una variable por vuelta).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BriefOptions {
+    /// Contexto de secuencia (FI.2.1).
+    pub sequence: bool,
+    /// Hoja de hechos del plano (FI.2.2).
+    pub facts: bool,
+    /// Lugares de la historia (FI.2.3).
+    pub places: bool,
+}
+
+impl BriefOptions {
+    pub fn from_env() -> Self {
+        Self {
+            sequence: crate::sequence::enabled(),
+            facts: crate::facts::enabled(),
+            places: free_place_enabled(),
+        }
+    }
+}
+
+/// Variable de entorno que activa los lugares libres (FI.2.3).
+pub const FREE_PLACE_FLAG: &str = "FERIMENTY_SCENE_FREE_PLACE";
+
+pub fn free_place_enabled() -> bool {
+    std::env::var(FREE_PLACE_FLAG).is_ok_and(|v| v == "1")
+}
+
+/// Los lugares de la memoria enriquecida del guion aprobado (principal primero, hasta 3), con
+/// recortes: lo que escribió el LLM de la memoria no manda sobre el presupuesto del director.
+pub fn story_places(project: &Project) -> Vec<BriefPlace> {
+    let Some(continuity) = project
+        .guion
+        .approved_version()
+        .and_then(|version| version.continuity.as_ref())
+    else {
+        return Vec::new();
+    };
+    let mut locations: Vec<_> = continuity.locations.iter().collect();
+    locations.sort_by_key(|location| location.kind != "principal");
+    locations
+        .into_iter()
+        .filter(|location| !location.name.trim().is_empty())
+        .take(3)
+        .map(|location| BriefPlace {
+            name: short(&location.name, 40),
+            description: short(&location.description, 80),
+            light: short(&location.light, 20),
+            time_of_day: short(&location.time_of_day, 20),
+            weather: short(&location.weather, 20),
+        })
+        .collect()
+}
+
+/// Como [`compose`], con el contexto opcional elegido por quien llama (pruebas y mediciones).
+pub fn compose_with(input: &BriefInput<'_>, options: BriefOptions) -> SceneBrief {
+    let BriefOptions {
+        sequence,
+        facts,
+        places,
+    } = options;
     let BriefInput {
         project,
         beat,
@@ -256,6 +314,11 @@ pub fn compose_with(input: &BriefInput<'_>, sequence: bool, facts: bool) -> Scen
             limits: BriefLimits::DEFAULT,
         },
         findings: findings.iter().take(MAX_FINDINGS).cloned().collect(),
+        places: if places {
+            story_places(project)
+        } else {
+            Vec::new()
+        },
         sequence: if sequence {
             crate::sequence::context(project, beat.id.as_str(), shot)
         } else {
@@ -444,6 +507,7 @@ pub fn render_director_input(brief: &SceneBrief) -> String {
     if let Some(sheet) = &brief.facts {
         s.push_str(&crate::facts::render(sheet));
     }
+    s.push_str(&places_text(&brief.places));
     s.push_str(&format!(
         "CATÁLOGO\nsímbolos de personaje: {}\nprops: {}\nposes: {}\natuendos: {}\nfondos ambientales (lugar): {}\nexpresiones: {}\nLÍMITES: hasta {} personajes y {} props; título de hasta {} palabras y {} caracteres.\n",
         c.symbols.join(", "),
@@ -459,6 +523,29 @@ pub fn render_director_input(brief: &SceneBrief) -> String {
     ));
     s.push_str(&findings_text(brief));
     s
+}
+
+/// Los lugares de la historia como línea del director (vacío si no hay).
+pub fn places_text(places: &[BriefPlace]) -> String {
+    if places.is_empty() {
+        return String::new();
+    }
+    let list: Vec<String> = places
+        .iter()
+        .map(|p| {
+            let details: Vec<&str> = [&p.light, &p.time_of_day, &p.weather]
+                .into_iter()
+                .map(String::as_str)
+                .filter(|d| !d.is_empty())
+                .collect();
+            if details.is_empty() {
+                p.name.clone()
+            } else {
+                format!("{} ({})", p.name, details.join(", "))
+            }
+        })
+        .collect();
+    format!("lugares de la historia: {}\n", list.join("; "))
 }
 
 /// Entrada de usuario de la etapa 2 (autor): brief más la dirección aceptada.

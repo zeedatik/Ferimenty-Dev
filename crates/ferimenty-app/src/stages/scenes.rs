@@ -233,6 +233,8 @@ const INFO_CODES: &[&str] = &[
     "coverage_dropped",
     // La guardia del sujeto ya retiró ese icono: no queda nada que reintentar (acordado con B).
     "irrelevant_icon",
+    // El lugar que escribió el director no tiene un fondo propio en el catálogo (FI.2.3): queda visible.
+    "place_unmapped",
     // La guardia de repetición reencuadró la captura para no copiar un plano anterior (B4).
     "repeat_reframed",
 ];
@@ -314,6 +316,31 @@ fn keep_alternative(
         (Some(original), Some(alternative)) => alternative_clean && alternative < original,
         _ => false,
     }
+}
+
+/// El aviso informativo de un lugar libre que el catálogo no puede dibujar (FI.2.3).
+fn place_unmapped(direction: Option<&SceneDirection>) -> Option<ValidationIssue> {
+    let action = direction?.visual_action.as_ref()?;
+    let place = action
+        .place
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty())?;
+    if action
+        .resolved
+        .iter()
+        .any(|r| r.kind.as_deref() == Some("bg"))
+    {
+        return None;
+    }
+    Some(issue(
+        "place_unmapped",
+        "/visual_action/place",
+        format!(
+            "El lugar «{place}» no tiene un fondo propio en el catálogo; la escena usa el fondo de la fase."
+        ),
+        Some("el fondo dibujado por lugar llega con la cascada de resolución"),
+    ))
 }
 
 /// Los hallazgos bloqueantes de una lista de avisos, con la razón exacta que recibe el autor.
@@ -2926,6 +2953,13 @@ async fn llm_loop(
             continue;
         }
         super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
+        // FI.2.3: nada se pierde en silencio. Si el director escribió un lugar que el catálogo no puede
+        // dibujar, queda anotado (el fondo propio por lugar llega con F4.4/F5.5).
+        if ferimenty_playbook::brief::free_place_enabled()
+            && let Some(finding) = place_unmapped(w.direction.as_ref())
+        {
+            w.report.warnings.push(finding);
+        }
         // B4: la spec candidata no puede copiar los cuatro planos anteriores. Un único reintento del
         // autor con la razón exacta; si persiste, queda como advertencia y la escena sigue.
         if repeat_guard_applies(ctx, w) {
@@ -3257,6 +3291,36 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_place_the_catalog_cannot_draw_is_reported_and_a_mapped_one_is_not() {
+        let mut direction = SceneDirection::basic("a", "f", "c");
+        assert!(
+            place_unmapped(Some(&direction)).is_none(),
+            "sin acción visual"
+        );
+        direction.visual_action = Some(VisualAction {
+            place: Some("acuario de museo".into()),
+            ..VisualAction::default()
+        });
+        let finding = place_unmapped(Some(&direction)).expect("lugar sin fondo");
+        assert_eq!(finding.code, "place_unmapped");
+        assert!(finding.message.contains("acuario de museo"));
+        assert!(!is_blocking(&finding.code) && INFO_CODES.contains(&finding.code.as_str()));
+        direction.visual_action.as_mut().unwrap().resolved =
+            vec![ferimenty_domain::ResolvedElement {
+                text: "acuario de museo".into(),
+                kind: Some("bg".into()),
+                id: Some("interior-cuerpo".into()),
+                ..ferimenty_domain::ResolvedElement::default()
+            }];
+        assert!(place_unmapped(Some(&direction)).is_none(), "ya tiene fondo");
+        let action = direction.visual_action.as_mut().unwrap();
+        action.place = Some("  ".into());
+        action.resolved.clear();
+        assert!(place_unmapped(Some(&direction)).is_none(), "lugar vacío");
+        assert!(place_unmapped(None).is_none());
+    }
 
     #[test]
     fn a_reframed_capture_wins_only_if_it_is_clean_and_repeats_strictly_less() {

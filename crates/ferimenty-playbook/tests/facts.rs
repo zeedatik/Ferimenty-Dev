@@ -3,7 +3,9 @@
 
 use ferimenty_domain::*;
 use ferimenty_playbook::StyleTokens;
-use ferimenty_playbook::brief::{BriefInput, compose_with, estimate_tokens, render_director_input};
+use ferimenty_playbook::brief::{
+    BriefInput, BriefOptions, compose_with, estimate_tokens, render_director_input,
+};
 use ferimenty_playbook::facts::{self, extract, is_place, sheet};
 use serde_json::json;
 
@@ -149,8 +151,10 @@ fn brief_of(p: &Project, idx: usize, with_facts: bool) -> SceneBrief {
             tokens: &tokens,
             findings: &[],
         },
-        false,
-        with_facts,
+        BriefOptions {
+            facts: with_facts,
+            ..BriefOptions::default()
+        },
     )
 }
 

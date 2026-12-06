@@ -74,6 +74,14 @@ Con `FERIMENTY_SCENE_REPEAT_GUARD=1` (apagada por defecto, `AppConfig::repeat_gu
 
 Con `FERIMENTY_SCENE_FACT_SHEET=1` (apagada por defecto) el brief lleva `facts` (`crates/ferimenty-playbook/src/facts.rs`) y el director lee, antes del catálogo, una línea con los hechos de la narración del plano: `sujeto`, `objetos`, `atributos` (color, cantidad, tamaño), `lugar`, `ausentes (no mostrar)` y `cambia` (lo que aparece respecto de la narración del plano anterior). Es el port a Rust de `bench/fidelidad/libro_hechos.py` (`libro_hechos@2`); se comprobó que ambos extractores dan el mismo resultado en 297 textos reales de las corridas de F0.6. Es léxico y heurístico (determinantes y sustantivo, colores, números, tamaños, «sin X», «no usa X»): no entiende gramática ni sinónimos y **no extrae la acción**. **El sujeto nunca es un lugar ni algo negado**: es el primer sujeto de la narración que no es un sustantivo de lugar o paisaje ni un lugar que ya conoce la memoria del guion. Entra al `hash`; el autor no la recibe. La guardia del sujeto (B3) lee `facts.subject`, `facts.absent` y `facts.objects` cuando existen. Presupuesto: ≤ 150 tokens estimados añadidos (`crates/ferimenty-playbook/tests/facts.rs`, que además fija el mensaje exacto).
 
+## Lugares de la historia para el director (FI.2.3)
+
+Con `FERIMENTY_SCENE_FREE_PLACE=1` (apagada por defecto) el brief lleva `places` (hasta 3 lugares de la memoria enriquecida del guion aprobado, el principal primero, con luz, hora y clima recortados) y el director lee, antes del catálogo, `lugares de la historia: faro de la costa (cálida, noche, tormenta); …`. Es **solo contexto**: el prompt del director sigue diciendo que `place` es «un fondo ambiental del catálogo» y esa contradicción (C4 de la [auditoría](FIDELIDAD-AUDITORIA-PROMPTS.md)) se resuelve en FI.2.4, en otra vuelta. Sin memoria aprobada no hay lugares y el brief no cambia. Si el director escribe un lugar que el catálogo no puede dibujar (no se resolvió a un fondo `bg`), la escena lleva el aviso informativo `place_unmapped` en lugar de perder el dato en silencio. El **fondo dibujado por lugar** y que dos lugares distintos nunca compartan fondo son de B (F4.4 y F5.5).
+
+## Casting del guion que conserva al protagonista (C11)
+
+Con `FERIMENTY_SCRIPT_KEEP_SUBJECT=1` (apagada por defecto) el aviso `REPARTO:` del escritor distingue: una persona sin nombre recibe un nombre del reparto, pero **un animal, un objeto o una criatura se conserva como protagonista** y no se cambia por una persona ni recibe nombre de persona. Con la bandera apagada el texto es el de siempre (`script_prompts::casting_hint`). Es un cambio de prompt del escritor; se mide aparte del contexto del director.
+
 ## Pendiente documentado
 
 - Edición de la dirección por el usuario antes de regenerar: no existe un `RegenMode` que la acepte; el front la muestra en solo lectura.

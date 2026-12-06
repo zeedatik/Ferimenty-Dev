@@ -54,6 +54,10 @@ pub struct SceneBrief {
     /// Hoja de hechos del plano (FI.2.2): lo que la narración dice que debe verse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facts: Option<FactSheet>,
+    /// Lugares de la historia (FI.2.3), de la memoria enriquecida del guion: el director los lee y
+    /// escribe `place` libre en lugar de limitarse a los fondos del catálogo. Vacío si no hay memoria.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<BriefPlace>,
     /// SHA-256 del JSON canónico del brief sin este campo.
     pub hash: String,
 }
@@ -259,4 +263,18 @@ pub enum FactAttributeKind {
     Count,
     Size,
     State,
+}
+
+/// Un lugar de la memoria del guion con la luz, la hora y el clima que fija su continuidad.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+pub struct BriefPlace {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub light: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub time_of_day: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub weather: String,
 }

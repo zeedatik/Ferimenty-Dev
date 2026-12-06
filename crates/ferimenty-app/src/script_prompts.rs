@@ -190,7 +190,19 @@ fn story_depth_guide(p: &Project) -> &'static str {
     }
 }
 
+/// Variable de entorno que activa la corrección del casting (C11 de la auditoría de prompts): el
+/// escritor conserva un protagonista que no es una persona en vez de darle nombre y género humanos.
+pub const KEEP_SUBJECT_FLAG: &str = "FERIMENTY_SCRIPT_KEEP_SUBJECT";
+
+fn keep_subject_enabled() -> bool {
+    std::env::var(KEEP_SUBJECT_FLAG).is_ok_and(|v| v == "1")
+}
+
 fn casting_hint(p: &Project) -> String {
+    casting_hint_with(p, keep_subject_enabled())
+}
+
+fn casting_hint_with(p: &Project, keep_subject: bool) -> String {
     const ES: [(&str, &str); 16] = [
         ("Amalia", "Darío"),
         ("Inés", "Nicolás"),
@@ -213,12 +225,22 @@ fn casting_hint(p: &Project) -> String {
     let index = u8::from_str_radix(&hex[..2], 16).unwrap_or(0) as usize % ES.len();
     let (f, m) = ES[index];
     if p.ajustes.idioma.split('-').next() == Some("es") {
+        if keep_subject {
+            return format!(
+                "REPARTO: Conserva los nombres aportados por el usuario. Si el protagonista de la IDEA es una persona sin nombre, elige {f} si es mujer o {m} si es hombre. Si es un animal, un objeto o una criatura, conserva ese sujeto como protagonista: no lo cambies por una persona ni le pongas nombre de persona. Mantén la identidad y el género establecidos. No uses nombres de ejemplo de otras indicaciones.\n"
+            );
+        }
         format!(
             "REPARTO: Conserva los nombres aportados por el usuario. Para el personaje principal sin nombre, elige {f} si es mujer o {m} si es hombre, si encaja con el contexto. Mantén la identidad y el género establecidos. No uses nombres de ejemplo de otras indicaciones.\n"
         )
     } else {
+        let keep = if keep_subject {
+            " If the protagonist of the IDEA is an animal, an object or a creature, keep it as the protagonist; do not replace it with a person or give it a person's name."
+        } else {
+            ""
+        };
         format!(
-            "REPARTO: conserva los nombres aportados y usa nombres apropiados a la región y época para personajes sin nombre. La variante de reparto para este proyecto es {index}.\n"
+            "REPARTO: conserva los nombres aportados y usa nombres apropiados a la región y época para personajes sin nombre.{keep} La variante de reparto para este proyecto es {index}.\n"
         )
     }
 }
@@ -488,6 +510,26 @@ mod tests {
             "creado_en": "2026-11-19T00:00:00Z", "actualizado_en": "2026-11-19T00:00:00Z"
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn the_casting_hint_keeps_a_non_human_protagonist_only_with_the_flag() {
+        let p = project(60.0);
+        let off = casting_hint_with(&p, false);
+        let on = casting_hint_with(&p, true);
+        assert!(off.contains("Para el personaje principal sin nombre, elige"));
+        assert!(!off.contains("animal"), "apagada: el texto de siempre");
+        assert!(on.contains(
+            "Si es un animal, un objeto o una criatura, conserva ese sujeto como protagonista"
+        ));
+        assert!(on.contains("no lo cambies por una persona ni le pongas nombre de persona"));
+        // Los nombres aportados y la regla de no reutilizar ejemplos se conservan.
+        assert!(on.starts_with("REPARTO: Conserva los nombres aportados por el usuario."));
+        assert!(on.contains("No uses nombres de ejemplo de otras indicaciones."));
+        let mut english = project(60.0);
+        english.ajustes.idioma = "en".into();
+        assert!(!casting_hint_with(&english, false).contains("animal"));
+        assert!(casting_hint_with(&english, true).contains("keep it as the protagonist"));
     }
 
     #[test]
