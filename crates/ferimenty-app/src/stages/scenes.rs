@@ -1827,7 +1827,13 @@ async fn direct(
     base_hash: &str,
 ) -> Result<Option<SceneDirection>, FerimentyError> {
     let inner = &ctx.inner;
-    let mut system = local_visual_prompt("director_escena");
+    // FI.2.4: con `FERIMENTY_SCENE_PROMPT_V2=1` el director usa el núcleo estable, los ejemplos y solo
+    // los módulos que su brief pide; los módulos no dependen de los hallazgos, así que se calcula una vez.
+    let mut system = if ferimenty_playbook::prompts::v2_enabled() {
+        ferimenty_playbook::prompts::director_system_v2(&brief_for(p, beat, shot, tokens, &[]))
+    } else {
+        local_visual_prompt("director_escena")
+    };
     if informative(p) {
         system.push_str("\nEn una pieza informativa, el objeto o mecanismo puede protagonizar el plano. Usa las piezas, señales, mapas y cambios visibles que menciona la voz. Dibuja personas cuando su presencia o su acción aporten información al plano. No conviertas objetos en roles humanos.");
     }

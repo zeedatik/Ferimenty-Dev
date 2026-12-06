@@ -6,6 +6,7 @@ mod catalog;
 pub mod facts;
 pub mod fidelity;
 pub mod icons;
+pub mod prompts;
 pub mod sequence;
 mod style;
 

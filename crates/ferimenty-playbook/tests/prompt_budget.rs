@@ -33,6 +33,55 @@ const BUDGETS: &[Budget] = &[
     ("dibujante_escena", &["dibujante_escena"], 2150, None),
     ("critico_direccion", &["critico_direccion"], 600, None),
     ("criterio_visual", &["criterio_visual"], 1650, None),
+    // Prompt v2 del director (FI.2.4): núcleo, ejemplos y módulos se miden por separado.
+    (
+        "director_v2_nucleo",
+        &["director_v2_nucleo"],
+        800,
+        Some(600),
+    ),
+    (
+        "director_v2_ejemplos",
+        &["director_v2_ejemplos"],
+        1050,
+        None,
+    ),
+    (
+        "director_v2_mod_montaje",
+        &["director_v2_mod_montaje"],
+        150,
+        None,
+    ),
+    (
+        "director_v2_mod_elipsis",
+        &["director_v2_mod_elipsis"],
+        150,
+        None,
+    ),
+    (
+        "director_v2_mod_recorrido",
+        &["director_v2_mod_recorrido"],
+        150,
+        None,
+    ),
+    (
+        "director_v2_mod_criatura",
+        &["director_v2_mod_criatura"],
+        150,
+        None,
+    ),
+    (
+        "director_v2_mod_relacion",
+        &["director_v2_mod_relacion"],
+        150,
+        None,
+    ),
+    (
+        "director_v2_mod_continuidad",
+        &["director_v2_mod_continuidad"],
+        100,
+        None,
+    ),
 ];
 
 fn tokens_of(files: &[&str]) -> usize {

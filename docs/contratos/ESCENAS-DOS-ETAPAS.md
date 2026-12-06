@@ -82,6 +82,10 @@ Con `FERIMENTY_SCENE_FREE_PLACE=1` (apagada por defecto) el brief lleva `places`
 
 Con `FERIMENTY_SCRIPT_KEEP_SUBJECT=1` (apagada por defecto) el aviso `REPARTO:` del escritor distingue: una persona sin nombre recibe un nombre del reparto, pero **un animal, un objeto o una criatura se conserva como protagonista** y no se cambia por una persona ni recibe nombre de persona. Con la bandera apagada el texto es el de siempre (`script_prompts::casting_hint`). Es un cambio de prompt del escritor; se mide aparte del contexto del director.
 
+## Prompt v2 del director con módulos (FI.2.4)
+
+Con `FERIMENTY_SCENE_PROMPT_V2=1` (apagada por defecto) el sistema del director es `playbook::prompts::director_system_v2(brief)`: el núcleo (`director_v2_nucleo.md`), los módulos condicionales que pida el brief y seis ejemplos, en vez de `criterio_visual.md` + `director_escena.md` (≈ 5 100 tokens estimados). Detalle, disparadores y contradicciones que corrige: [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md#estado-de-las-correcciones-fi24). Es un cambio de **prompt** sin cambio de contexto: se mide en su propia vuelta, no junto a las banderas de contexto. Los tamaños los fija `crates/ferimenty-playbook/tests/prompt_budget.rs` y `prompt_v2.rs`. El autor y el crítico no cambian.
+
 ## Pendiente documentado
 
 - Edición de la dirección por el usuario antes de regenerar: no existe un `RegenMode` que la acepte; el front la muestra en solo lectura.
