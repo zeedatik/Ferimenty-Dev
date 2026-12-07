@@ -2,7 +2,6 @@
 
 use super::scene_drawing_shapes::{grounded_route, handled_head, handled_object, recipe_layers};
 use crate::core::Ctx;
-use crate::llm::system_prompt;
 use crate::stages::issue;
 use ferimenty_domain::{
     ActionSource, Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, SceneBrief,
@@ -679,7 +678,7 @@ async fn draw_gap(
         };
         let mut request = ChatRequest {
             role: LlmRole::SceneIllustrator,
-            system: system_prompt("dibujante_escena"),
+            system: ferimenty_playbook::prompts::drawer_system(),
             user: format!(
                 "beat_id: {}\n{}",
                 brief.beat.id,

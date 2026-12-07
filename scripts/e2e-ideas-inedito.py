@@ -117,6 +117,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 saved = next(row for row in p["guion"]["versiones"] if row["version"] == version)
                 (data / (label + ".json")).write_text(json.dumps(saved, ensure_ascii=False, indent=2))
                 print(label, saved["texto"].splitlines()[0], flush=True)
+                if os.environ.get("FERIMENTY_PRUEBA_HASTA") == "guion":
+                    raise SystemExit(0)  # mediciones cortas del escritor: solo el guion de un caso
                 return version
 
             if ideas:

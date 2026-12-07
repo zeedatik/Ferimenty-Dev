@@ -33,6 +33,7 @@ const BUDGETS: &[Budget] = &[
     ("dibujante_escena", &["dibujante_escena"], 2150, None),
     ("critico_direccion", &["critico_direccion"], 600, None),
     ("criterio_visual", &["criterio_visual"], 1650, None),
+    ("dibujante_escena_v2", &["dibujante_escena_v2"], 2150, None),
     // Prompt v2 del director (FI.2.4): núcleo, ejemplos y módulos se miden por separado.
     (
         "director_v2_nucleo",

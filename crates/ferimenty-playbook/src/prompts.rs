@@ -150,3 +150,25 @@ pub const V2_PARTS: &[&str] = &[
 pub fn v2_part(name: &str) -> &'static str {
     part(name)
 }
+
+/// Variable de entorno que activa el prompt v2 del dibujante (sin los ejemplos que el modelo copia).
+pub const DRAWER_V2_FLAG: &str = "FERIMENTY_SCENE_DRAWER_V2";
+
+pub fn drawer_v2_enabled() -> bool {
+    std::env::var(DRAWER_V2_FLAG).is_ok_and(|v| v == "1")
+}
+
+/// El prompt de sistema del dibujante local. La v2 quita la media luna y la franja de ejemplo (el
+/// 60 % de los dibujos libres del piloto S1 copiaba la ruta exacta de la media luna) y limita la
+/// receta `obstructed-route` a un recorrido detenido por un objeto (se elegía en el 49 % de las
+/// llamadas, también para un ajolote o una panadera).
+pub fn drawer_system() -> String {
+    let name = if drawer_v2_enabled() {
+        "dibujante_escena_v2"
+    } else {
+        "dibujante_escena"
+    };
+    asset_str(&format!("prompts/{name}.md"))
+        .unwrap_or_default()
+        .to_string()
+}
