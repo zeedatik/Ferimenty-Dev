@@ -1,0 +1,91 @@
+{
+  "descripcion": "Conjunto F0.2 del plan de fidelidad (2026-12-07): 12 sujetos NUEVOS (ninguno está en F0.1 ni en las fixtures de diseño) para la prueba de reconocimiento sin título: alguien ve el dibujo y debe decir «es un X». Cada idea es de 3 planos y tiene un sujeto no humano como protagonista, de clases distintas. Escrito por el agente A antes de cambiar la cascada de dibujo; lo congela B registrando su sha256. Nadie lo edita después de verlo; al quemarse se reemplaza. No ajustar prompts ni plantillas mirando estos casos: miden generalización.",
+  "casos": {
+    "pulpo": "Una historia breve en un escenario. Un pulpo de ocho brazos llega a un piano de cola, se sienta y toca una melodía mientras el público lo mira.",
+    "piano": "Una explicación breve de un instrumento. Un piano de cola negro espera en una sala vacía, una mano pulsa una tecla y el sonido llena la sala.",
+    "robot": "Una historia breve en un taller. Un robot pequeño de metal gris sale de una caja, mueve los brazos y barre el suelo del taller.",
+    "faro": "Una historia breve en la costa. Un faro blanco y rojo sobre un acantilado enciende su luz de noche mientras las olas golpean las rocas.",
+    "jirafa": "Una historia breve en la sabana. Una jirafa alta estira el cuello hasta la copa de un árbol y se come las hojas más verdes.",
+    "bicicleta": "Una historia breve en un parque. Una bicicleta roja cruza un camino de tierra, sube una pequeña cuesta y se detiene junto a un banco.",
+    "velero": "Una historia breve en el mar. Un velero de vela blanca sale del puerto al amanecer y navega con el viento hacia el horizonte.",
+    "avion": "Una historia breve en un aeropuerto. Un avión blanco recorre la pista, levanta el morro y despega sobre las nubes.",
+    "tortuga": "Una historia breve en una playa. Una tortuga marina sale del agua, camina despacio por la arena y deja sus huevos en un hoyo.",
+    "mariposa": "Una historia breve en un jardín. Una mariposa naranja con las alas abiertas se posa en una flor amarilla y luego vuela entre las plantas.",
+    "guitarra": "Una historia breve junto a una fogata. Una guitarra de madera apoyada en un tronco suena cuando una mano toca sus seis cuerdas bajo las estrellas.",
+    "cohete": "Una historia breve en una base espacial. Un cohete blanco con alas rojas se enciende, levanta una nube de humo y sube al cielo oscuro."
+  },
+  "meta": {
+    "pulpo": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "pulpo",
+      "clase": "cefalópodo"
+    },
+    "piano": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "piano",
+      "clase": "instrumento"
+    },
+    "robot": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "robot",
+      "clase": "máquina"
+    },
+    "faro": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "faro",
+      "clase": "edificio"
+    },
+    "jirafa": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "jirafa",
+      "clase": "mamífero"
+    },
+    "bicicleta": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "bicicleta",
+      "clase": "vehículo terrestre"
+    },
+    "velero": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "velero",
+      "clase": "vehículo acuático"
+    },
+    "avion": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "avion",
+      "clase": "vehículo aéreo"
+    },
+    "tortuga": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "tortuga",
+      "clase": "reptil"
+    },
+    "mariposa": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "mariposa",
+      "clase": "insecto"
+    },
+    "guitarra": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "guitarra",
+      "clase": "instrumento"
+    },
+    "cohete": {
+      "tema": "sujeto no humano",
+      "planos": 3,
+      "sujeto": "cohete",
+      "clase": "vehículo aéreo"
+    }
+  }
+}
