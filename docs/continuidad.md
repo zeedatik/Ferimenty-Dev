@@ -1117,3 +1117,9 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - Rebase sobre el director `4f3504b` y el contrato `84eca55`. Los conflictos se limitaron al registro y al contrato de clase.
 - **Prueba integrada en macOS arm64**, Cargo test, un trabajo, proveedor y capturador simulados. `FERIMENTY_SCENE_PROMPT_V2=1 FERIMENTY_SCENE_SUBJECT_CLASS=1 cargo test --locked -j1 -p ferimenty-app --test subject_guard director_class_reaches_template_for_a_named_animal -- --ignored`. Nadia llega a la dirección persistida como mamífero y a la spec como plantilla sin reparto. También pasaron `cargo test --locked -j1 -p ferimenty-app --test subject_guard`, las seis pruebas de `-p ferimenty-playbook --test subject_class` y las dos de `-p ferimenty-domain --lib ai_`.
 - **Hallazgos.** Una clase desconocida se guarda como `otro` sin el hallazgo informativo previsto. El contrato de IA conserva por omisión los proyectos previos y valida consentimiento, vía y presupuesto con `AiSettings::validate`. El validador general `validate_settings` todavía no invoca esas reglas; falta conectarlas antes de habilitar llamadas externas. F0.2 sigue pendiente de turno autorizado y evaluación del dueño.
+
+## Agente A · crate `ferimenty-hw` (2026-12-08)
+
+- **Qué.** Inventario del equipo (SO, CPU, RAM, GPU Metal/NVIDIA/AMD) y recomendación de un modelo de Ollama (`recommend`): GPU primero aunque sea antigua, memoria unificada en Mac, y CPU como último recurso con aviso de lentitud. Las sondas son inyectables (`Probe`); el binario `ferimenty-hw` y las sondas nativas van tras la característica `native-probes`.
+- **Origen.** Lo empezó Codex antes de agotar su uso; lo revisé, pasa 6 pruebas y clippy sin avisos, y lo integro tal cual.
+- **Pendiente.** Conectarlo a «Analizar mi equipo» en Configuración › Conexiones locales.

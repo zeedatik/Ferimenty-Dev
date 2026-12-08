@@ -1,0 +1,19 @@
+[package]
+name = "ferimenty-hw"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+native-probes = []
+
+[dependencies]
+serde_json.workspace = true
+
+[[bin]]
+name = "ferimenty-hw"
+path = "src/main.rs"
+required-features = ["native-probes"]
