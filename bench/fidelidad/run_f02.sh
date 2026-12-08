@@ -4,11 +4,12 @@
 # Toma el candado ~/.cache/ferimenty-bench.lock por caso y comprueba que `ollama ps` quede vacío.
 set -u
 arm=$1; shift
-bin=${FERIMENTY_PRUEBA_BIN:-$HOME/.cache/cargo-target/debug/ferimenty}
+bin=${FERIMENTY_PRUEBA_BIN:-$HOME/.cache/ferimenty-f02/ferimenty}
 dest=pruebas/fidelidad-f02/$arm
 mkdir -p "$dest"
 flags=()
-if [ "$arm" = on ]; then
+case "$arm" in on*) ;; *) arm_off=1;; esac
+if [ -z "${arm_off:-}" ]; then
   flags=(FERIMENTY_SCENE_PROMPT_V2=1 FERIMENTY_SCENE_DRAWER_V2=1 FERIMENTY_SCENE_FACT_SHEET=1
     FERIMENTY_SCENE_SEQUENCE_CONTEXT=1 FERIMENTY_SCENE_SUBJECT_CLASS=1 FERIMENTY_SCENE_CLASS_TEMPLATES=1
     FERIMENTY_SCENE_SUBJECT_GUARD=1 FERIMENTY_SCENE_REPEAT_GUARD=1 FERIMENTY_SCRIPT_KEEP_SUBJECT=1)
@@ -17,7 +18,7 @@ for caso in "$@"; do
   until mkdir "$HOME/.cache/ferimenty-bench.lock" 2>/dev/null; do sleep 30; done
   start=$(date -u +%H:%M:%S)
   mkdir -p "$dest/$caso"
-  env "${flags[@]}" FERIMENTY_LLM_TRACE="$dest/$caso/traza" FERIMENTY_PRUEBA_IDEAS=1 FERIMENTY_PRUEBA_CASO="$caso" \
+  env ${flags[@]+"${flags[@]}"} FERIMENTY_LLM_TRACE="$dest/$caso/traza" FERIMENTY_PRUEBA_IDEAS=1 FERIMENTY_PRUEBA_CASO="$caso" \
     FERIMENTY_PRUEBA_ESFUERZO=low FERIMENTY_PRUEBA_BIN="$bin" \
     FERIMENTY_PRUEBA_PERFIL=pruebas/ideas-a-imagen/dev-mac-say.toml \
     FERIMENTY_PRUEBA_IDEAS_FIXTURE=bench/fidelidad/fixtures/f02-sujetos-nuevos.json \
