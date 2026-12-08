@@ -556,6 +556,8 @@ async fn every_route_answers_with_its_status() {
     let cases: Vec<(Method, &str, Option<Value>, u16)> = vec![
         (Method::GET, "/api/salud", None, 200),
         (Method::GET, "/api/sistema", None, 200),
+        (Method::GET, "/api/equipo", None, 200),
+        (Method::GET, "/api/conexiones/sondeo", None, 200),
         (Method::GET, "/api/presets-estilo", None, 200),
         (Method::GET, "/api/tonos-guion", None, 200),
         (Method::GET, "/api/restricciones-guion", None, 200),
@@ -1135,4 +1137,37 @@ async fn voice_catalog_declares_cloning_unavailable_and_preview_is_wav() {
     // No hay ruta de subida: la clonación no existe hasta que haya motor y consentimiento.
     let r = call(&f, Method::POST, "/api/voces", Some(json!({})), &[]).await;
     assert_eq!(r.status(), 405);
+}
+
+#[tokio::test]
+async fn hardware_and_probe_report_only_what_the_screen_needs() {
+    let f = fx();
+    let hw = json_of(call(&f, Method::GET, "/api/equipo", None, &[]).await).await;
+    assert!(hw["sistema"].is_string() && hw["gpus"].is_array());
+    // Nada de identificadores del equipo: solo CPU, memoria y tarjetas con nombre y memoria.
+    for key in hw.as_object().unwrap().keys() {
+        assert!(
+            [
+                "sistema",
+                "cpu",
+                "nucleos",
+                "ram_gib",
+                "ram_libre_gib",
+                "gpus",
+                "recomendacion"
+            ]
+            .contains(&key.as_str()),
+            "{key}"
+        );
+    }
+    let probe = json_of(call(&f, Method::GET, "/api/conexiones/sondeo", None, &[]).await).await;
+    assert!(probe["servidores"].is_array());
+    for server in probe["servidores"].as_array().unwrap() {
+        assert!(
+            server["url"]
+                .as_str()
+                .unwrap()
+                .starts_with("http://127.0.0.1:")
+        );
+    }
 }

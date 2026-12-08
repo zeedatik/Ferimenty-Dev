@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/app.css">
   <script type="module" src="/js/pantallas/proyectos.js"></script>
+  <script type="module" src="/js/pantallas/conexiones.js"></script>
 </head>
 <body class="">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -40,6 +41,18 @@
     <section aria-labelledby="h-lista" class="section">
       <h2 id="h-lista" class="section-title">Proyectos</h2>
       <div id="lista" aria-busy="true"></div>
+    </section>
+    <section aria-labelledby="h-conexiones" class="section" id="conexiones">
+      <details id="conexiones-detalle">
+        <summary id="h-conexiones" class="section-title">Conexiones locales</summary>
+        <p class="text-soft">Conecta el modelo de lenguaje que escribe el guion y dirige las escenas. Puedes analizar tu equipo para saber qué modelo te conviene y buscar los programas de modelos que ya estén abiertos en esta máquina.</p>
+        <div class="row">
+          <button type="button" id="btn-equipo" class="button button--quiet">Analizar mi equipo</button>
+          <button type="button" id="btn-sondeo" class="button button--quiet">Buscar servidores de modelos</button>
+        </div>
+        <div id="equipo-resultado" class="services-report" aria-live="polite"></div>
+        <div id="sondeo-resultado" class="services-report" aria-live="polite"></div>
+      </details>
     </section>
     <section aria-labelledby="h-sistema" class="section" id="sistema">
       <h2 id="h-sistema" class="section-title">Estado del sistema</h2>

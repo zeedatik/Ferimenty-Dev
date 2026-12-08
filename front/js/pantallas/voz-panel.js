@@ -54,7 +54,7 @@ function pintarModelo() {
   const m = estado.motor;
   const cont = $("#f-voz-modelo");
   if (!m || m.estado === "no_aplica") return reemplazar(cont);
-  if (m.estado === "listo") return reemplazar(cont, h("p", { class: "field__help", role: "status" }, `Voces de calidad listas (${m.modelo}, en tu equipo).`));
+  if (m.estado === "listo") return reemplazar(cont, h("p", { class: "field__help", role: "status" }, "Voces de calidad listas, en tu equipo."));
   if (m.estado === "instalando") {
     const pct = m.bytes_total ? Math.round((100 * m.bytes_hechos) / m.bytes_total) : 0;
     return reemplazar(cont, h("div", { class: "notice notice--info", role: "status" },

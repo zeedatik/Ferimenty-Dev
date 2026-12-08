@@ -23,6 +23,7 @@ ferimenty-adapter-sqlite = { path = "crates/ferimenty-adapter-sqlite" }
 ferimenty-adapter-fs = { path = "crates/ferimenty-adapter-fs" }
 ferimenty-adapter-llm-ollama = { path = "crates/ferimenty-adapter-llm-ollama" }
 ferimenty-adapter-llm-openai = { path = "crates/ferimenty-adapter-llm-openai" }
+ferimenty-hw = { path = "crates/ferimenty-hw" }
 ferimenty-adapter-capture-chromium = { path = "crates/ferimenty-adapter-capture-chromium" }
 ferimenty-adapter-ffmpeg = { path = "crates/ferimenty-adapter-ffmpeg" }
 ferimenty-adapter-tts-say = { path = "crates/ferimenty-adapter-tts-say" }

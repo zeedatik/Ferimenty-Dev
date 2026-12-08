@@ -10,6 +10,8 @@ workspace = true
 [dependencies]
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
+ferimenty-adapter-llm-openai.workspace = true
+ferimenty-hw = { workspace = true, features = ["native-probes"] }
 axum.workspace = true
 tower-http.workspace = true
 tokio.workspace = true

@@ -1,6 +1,7 @@
 //! API local del núcleo de Ferimenty. Las rutas llaman a los mismos puertos que MCP y la CLI.
 
 mod api;
+mod equipo;
 mod events;
 mod media;
 mod problem;
@@ -36,6 +37,8 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
     let api = Router::new()
         .route("/salud", get(api::health))
         .route("/sistema", get(api::system))
+        .route("/equipo", get(equipo::hardware))
+        .route("/conexiones/sondeo", get(equipo::probe))
         .route("/presets-estilo", get(api::styles))
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))

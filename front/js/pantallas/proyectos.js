@@ -102,7 +102,7 @@ async function cargarSalud() {
       h("dl", { class: "facts" }, ...Object.entries(s.adapters || {}).flatMap(([k, v]) => [h("dt", null, ADAPTADORES[k] || k), h("dd", null, v)])),
       diagnosticoLlm(s.llm),
       voz && vozEstado[voz.estado] ? h("p", { class: "status-line" },
-        `Voz · ${vozEstado[voz.estado]}${voz.modelo ? ` · ${voz.modelo}` : ""}`) : null,
+        `Voz · ${vozEstado[voz.estado]}`) : null,
       h("h3", { class: "subhead" }, "Herramientas del perfil"),
       h("ul", { class: "tools", role: "list" }, tools.map(([k, activo]) =>
         h("li", { class: "tool" }, h("span", null, `${HERRAMIENTAS[k] || k}: ${activo ? "en uso" : "fuera de este perfil"}`)))));

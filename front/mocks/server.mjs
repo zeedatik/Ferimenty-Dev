@@ -432,6 +432,8 @@ async function api(req, res, url) {
   const m = req.method; const s = url.pathname.split("/").filter(Boolean); // ["api","proyectos",id,...]
   const q = url.searchParams;
   if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
+  if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
+  if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
   if (s[1] === "presets-estilo") return ok(res, json("presets-estilo.json"));
   if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
   if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));
