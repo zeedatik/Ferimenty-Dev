@@ -578,6 +578,7 @@ pub fn image_prompt(d: &SceneDirection) -> Option<String> {
 /// Rellena `action`, `focal_point` y `composition` en la respuesta del director si faltan: Rust los
 /// deriva de `visual_action` y del reparto (la salida del modelo es más corta).
 pub fn fill_derived_fields(raw: &mut Value) {
+    crate::subject_class::absorb(raw);
     let Some(obj) = raw.as_object_mut() else {
         return;
     };

@@ -1,6 +1,6 @@
 # Fidelidad de imagen: la clase del sujeto (campo cerrado del director)
 
-Estado: **diseño** (2026-12-07), sin implementar. Parte de lo medido en el piloto S1 y en los bloques cortos de A: de los sujetos no humanos, el 45 % se sustituye por una persona y el dibujo libre de un 3B o 4B no se reconoce nunca. La salida que sí está a su alcance es **elegir de una lista**: el modelo dice de qué clase es el sujeto y con qué rasgos, y Rust dibuja la forma (B5). Complementa el [plan](PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md) (F2, F4 y F6) y la [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md).
+Estado: **primer corte implementado tras bandera** (2026-12-08): el director escribe `subject_class` y Rust lo convierte en `subject.class`, que es lo que lee la cascada de B5. Falta medirlo con un modelo real. Parte de lo medido en el piloto S1 y en los bloques cortos de A: de los sujetos no humanos, el 45 % se sustituye por una persona y el dibujo libre de un 3B o 4B no se reconoce nunca. La salida que sí está a su alcance es **elegir de una lista**: el modelo dice de qué clase es el sujeto y con qué rasgos, y Rust dibuja la forma (B5). Complementa el [plan](PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md) (F2, F4 y F6) y la [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md).
 
 ## El campo
 

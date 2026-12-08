@@ -113,6 +113,9 @@ pub fn director_modules(brief: &SceneBrief) -> Vec<&'static str> {
     {
         modules.push("continuidad");
     }
+    if crate::subject_class::enabled() {
+        modules.push("clase");
+    }
     modules
 }
 
@@ -145,6 +148,7 @@ pub const V2_PARTS: &[&str] = &[
     "mod_criatura",
     "mod_relacion",
     "mod_continuidad",
+    "mod_clase",
 ];
 
 pub fn v2_part(name: &str) -> &'static str {

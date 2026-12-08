@@ -9,6 +9,7 @@ pub mod icons;
 pub mod prompts;
 pub mod sequence;
 mod style;
+pub mod subject_class;
 
 pub use catalog::{
     AssetCatalog, CastDef, GroundedPropDef, LayoutDef, MarkDef, PropDef, TemplateDef, TitleBox,
