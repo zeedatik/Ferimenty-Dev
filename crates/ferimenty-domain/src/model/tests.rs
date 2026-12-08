@@ -789,3 +789,108 @@ fn metrics_report_keys_match_the_json_schema() {
         assert!(allowed.iter().any(|a| a == stage));
     }
 }
+
+// ---- Modos de IA (plan de modos y conexiones): contrato aditivo
+
+#[test]
+fn project_settings_without_ia_are_read_and_written_identically() {
+    let settings = ProjectSettings::default();
+    let value = serde_json::to_value(&settings).unwrap();
+    assert!(
+        value.get("ia").is_none(),
+        "con valores por defecto no se serializa"
+    );
+    let back: ProjectSettings = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(back, settings);
+    assert!(back.ia.is_default() && back.ia.mode == AiMode::Hibrido && back.ia.route.is_none());
+    assert_eq!(
+        serde_json::to_value(&back).unwrap(),
+        value,
+        "el JSON no cambia (ni el hash de entrada)"
+    );
+}
+
+#[test]
+fn ai_settings_round_trip_and_only_serialize_when_they_differ() {
+    let ia = AiSettings {
+        mode: AiMode::Optimizado,
+        route: Some(ExternalRoute::Api),
+        third_party_consent: true,
+        marks: vec![
+            SceneMark {
+                beat_id: "b03".into(),
+                reason: MarkReason::Placeholder,
+                auto: true,
+            },
+            SceneMark {
+                beat_id: "b08".into(),
+                reason: MarkReason::Manual,
+                auto: false,
+            },
+        ],
+        ..AiSettings::default()
+    };
+    let settings = ProjectSettings {
+        ia,
+        ..ProjectSettings::default()
+    };
+    let json = rt(&settings);
+    assert!(json.contains(r#""mode":"optimizado""#) && json.contains(r#""route":"api""#));
+    assert!(json.contains(r#""reason":"placeholder""#));
+}
+
+#[test]
+fn ai_modes_state_what_is_missing_and_never_touch_the_network() {
+    let codes =
+        |s: &AiSettings| -> Vec<String> { s.validate().into_iter().map(|i| i.code).collect() };
+    // Híbrido sin nada externo es válido: no exige nada.
+    assert!(AiSettings::default().validate().is_empty() && !AiSettings::default().needs_external());
+    // Optimizado y detallado necesitan una IA externa vinculada.
+    for mode in [AiMode::Optimizado, AiMode::Detallado] {
+        let s = AiSettings {
+            mode,
+            ..AiSettings::default()
+        };
+        assert!(s.needs_external());
+        assert_eq!(codes(&s), ["ai_external_missing"]);
+    }
+    // Cualquier vía externa exige el consentimiento de enviar el texto a un tercero.
+    let api = AiSettings {
+        mode: AiMode::Detallado,
+        route: Some(ExternalRoute::Api),
+        ..AiSettings::default()
+    };
+    assert_eq!(codes(&api), ["ai_consent_missing"]);
+    assert!(
+        AiSettings {
+            third_party_consent: true,
+            ..api.clone()
+        }
+        .validate()
+        .is_empty()
+    );
+    // La vía CLI exige además el aviso de términos aceptado.
+    let cli = AiSettings {
+        route: Some(ExternalRoute::Cli),
+        third_party_consent: true,
+        ..AiSettings::default()
+    };
+    assert_eq!(codes(&cli), ["ai_cli_terms_missing"]);
+    assert!(
+        AiSettings {
+            cli_terms_acknowledged: true,
+            ..cli
+        }
+        .validate()
+        .is_empty()
+    );
+    assert_eq!(
+        codes(&AiSettings {
+            token_budget: Some(0),
+            ..AiSettings::default()
+        }),
+        ["ai_budget_zero"]
+    );
+    // Un campo desconocido en `ia` se rechaza: el contrato es cerrado.
+    assert!(serde_json::from_str::<AiSettings>(r#"{"mode":"hibrido","otro":1}"#).is_err());
+}

@@ -1,5 +1,6 @@
 //! Tipos de dominio (docs/14 §3.1). Propiedad: slice A.
 
+pub mod ai;
 pub mod beat;
 pub mod brief;
 pub mod ids;
@@ -14,6 +15,7 @@ pub mod script;
 pub mod status;
 pub mod voice;
 
+pub use ai::*;
 pub use beat::*;
 pub use brief::*;
 pub use ids::*;

@@ -1,4 +1,4 @@
-use super::{Beat, Character, ProjectId, Script};
+use super::{AiSettings, Beat, Character, ProjectId, Script};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -88,6 +88,10 @@ pub struct ProjectSettings {
     /// conservan `static_png`.
     #[serde(default)]
     pub render_engine: RenderEngine,
+    /// Modo de IA y vínculo con una IA externa (plan de modos de IA). No se serializa con sus valores
+    /// por defecto: los proyectos anteriores se guardan y se hashean igual.
+    #[serde(default, skip_serializing_if = "AiSettings::is_default")]
+    pub ia: AiSettings,
     /// Slugs del catálogo.
     pub tonos_guion: Vec<String>,
     pub restricciones_guion_catalogo: Vec<String>,
@@ -145,6 +149,7 @@ impl Default for ProjectSettings {
             profundidad_historia: None,
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             render_engine: RenderEngine::DEFAULT_FOR_NEW,
+            ia: AiSettings::default(),
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
             restricciones_guion: String::new(),
