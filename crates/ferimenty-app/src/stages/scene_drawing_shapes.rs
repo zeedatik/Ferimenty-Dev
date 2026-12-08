@@ -159,7 +159,8 @@ pub(super) fn handled_object(head: &str, bent: bool, stain: Option<&str>) -> Opt
 }
 
 #[cfg(test)]
-pub(super) const ENTITY_TEMPLATES: [&str; 19] = [
+pub(super) const ENTITY_TEMPLATES: [&str; 20] = [
+    "skateboard",
     "bicycle",
     "butterfly",
     "giraffe",
@@ -329,6 +330,14 @@ pub(super) fn entity_template_layers(
                 ellipse([46, 68, 3, 3], detail),
             ]
         }
+        "skateboard" => vec![
+            polygon(&[10, 58, 90, 58, 94, 66, 6, 66], body),
+            polygon(&[6, 66, 94, 66, 90, 70, 10, 70], detail),
+            ellipse([24, 76, 7, 7], line),
+            ellipse([76, 76, 7, 7], line),
+            ellipse([24, 76, 3, 3], detail),
+            ellipse([76, 76, 3, 3], detail),
+        ],
         "butterfly" => vec![
             polygon(&[48, 46, 20, 12, 7, 30, 13, 49, 48, 53], body),
             polygon(&[52, 46, 80, 12, 93, 30, 87, 49, 52, 53], body),

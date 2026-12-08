@@ -149,3 +149,86 @@ pub(super) async fn carry_story_subject(ctx: &Ctx, p: &Project, direction: &mut 
         });
     }
 }
+
+/// Especies que ya tienen una plantilla propia: sus rasgos no se piden.
+const OWN_TEMPLATE: [&str; 6] = [
+    "pangolin",
+    "jirafa",
+    "ajolote",
+    "tortuga",
+    "bicicleta",
+    "mariposa",
+];
+
+type Features = Mutex<HashMap<String, Value>>;
+
+fn features_cache() -> &'static Features {
+    static FEATURES: OnceLock<Features> = OnceLock::new();
+    FEATURES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[cfg(test)]
+pub(super) fn remember_features(name: &str, features: Value) {
+    if let Ok(mut cache) = features_cache().lock() {
+        cache.insert(name.to_lowercase(), features);
+    }
+}
+
+/// Rasgos de la silueta que el modelo eligió para este sustantivo (si los pidió `describe_features`).
+pub(super) fn features_for(name: &str) -> Option<Value> {
+    features_cache()
+        .lock()
+        .ok()?
+        .get(&name.to_lowercase())
+        .cloned()
+}
+
+/// Pide al modelo los RASGOS de un animal de cuatro patas o de un vehículo terrestre, de una lista cerrada, para
+/// que una misma plantilla dibuje especies distintas (pico y cola ancha, hocico largo, una tabla con ruedas…).
+pub(super) async fn describe_features(ctx: &Ctx, direction: &SceneDirection, narration: &str) {
+    if !subject_class::enabled() || !real_model(ctx) {
+        return;
+    }
+    let Some(subject) = direction.subject.as_ref() else {
+        return;
+    };
+    let Some(class) = subject.class.as_deref() else {
+        return;
+    };
+    let key = subject.name.to_lowercase();
+    let head = subject_class::head_word(&subject.name).unwrap_or_default();
+    if OWN_TEMPLATE.contains(&head.as_str())
+        || features_cache()
+            .lock()
+            .ok()
+            .is_some_and(|c| c.contains_key(&key))
+    {
+        return;
+    }
+    let (system, schema) = match class {
+        "mamifero" | "reptil_anfibio" => (
+            "Describes la silueta de un animal de cuatro patas para dibujarlo con formas simples. hocico: round (corto y redondo), long (alargado) o bill (pico plano como de pato). cola: short (corta), long (larga y fina) o paddle (ancha y plana). orejas: true si se ven orejas externas. Responde solo el objeto JSON.",
+            json!({"type":"object","additionalProperties":false,"required":["muzzle","tail","ears"],
+                   "properties":{"muzzle":{"enum":["round","long","bill"]},
+                                 "tail":{"enum":["short","long","paddle"]},
+                                 "ears":{"type":"boolean"}}}),
+        ),
+        "vehiculo_terrestre" => (
+            "Describes la forma de un vehículo terrestre para dibujarlo con formas simples. form: car (cabina cerrada con cuatro ruedas), two_wheeler (dos ruedas con manillar y cuadro) o board (una tabla plana con ruedas pequeñas y sin cabina). Responde solo el objeto JSON.",
+            json!({"type":"object","additionalProperties":false,"required":["form"],
+                   "properties":{"form":{"enum":["car","two_wheeler","board"]}}}),
+        ),
+        _ => return,
+    };
+    let narration: String = narration.chars().take(160).collect();
+    let answer = ask(
+        ctx,
+        system.to_owned(),
+        format!("Sujeto: {}\nFrase: {narration}", subject.name),
+        schema,
+    )
+    .await;
+    if let (Some(answer), Ok(mut cache)) = (answer, features_cache().lock()) {
+        cache.insert(key, answer);
+    }
+}

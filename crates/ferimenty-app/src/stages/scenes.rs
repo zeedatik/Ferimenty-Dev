@@ -1876,6 +1876,7 @@ async fn direct(
                 }
                 subject_llm::classify_subject(ctx, &mut direction, &brief.beat.narration).await?;
                 subject_llm::carry_story_subject(ctx, p, &mut direction).await;
+                subject_llm::describe_features(ctx, &direction, &brief.beat.narration).await;
                 complete_local_direction(&mut direction, &brief);
                 frame_informative_subject(p, &mut direction, &brief);
                 refine_resolution(ctx, &brief, &mut direction).await;

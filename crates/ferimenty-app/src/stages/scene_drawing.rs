@@ -212,6 +212,27 @@ fn subject_template(
         "instrumento" => "instrument",
         _ => return None,
     };
+    // Rasgos que eligió el modelo (lista cerrada): una misma plantilla dibuja especies distintas.
+    let mut template = template;
+    let mut features = Value::Null;
+    if let Some(chosen) = super::subject_llm::features_for(name) {
+        match inferred {
+            "mamifero" | "reptil_anfibio"
+                if !matches!(head.as_str(), "pangolin" | "jirafa" | "ajolote" | "tortuga") =>
+            {
+                template = "quadruped";
+                features = chosen;
+            }
+            "vehiculo_terrestre" if head != "bicicleta" => {
+                template = match chosen["form"].as_str() {
+                    Some("two_wheeler") => "bicycle",
+                    Some("board") => "skateboard",
+                    _ => template,
+                };
+            }
+            _ => {}
+        }
+    }
     let preferred = match template {
         "axolotl" => "rosa",
         "pangolin" => "beige",
@@ -237,7 +258,7 @@ fn subject_template(
         &tokens.bgs.get(bg)?.text
     };
     class_illustration(
-        &json!({"template":template, "body":body, "detail":detail}),
+        &json!({"template":template, "body":body, "detail":detail, "features":features}),
         tokens,
         bg,
     )
@@ -1187,6 +1208,50 @@ mod tests {
         assert_ne!(svg("coche rojo"), svg("coche azul"));
         // Un color que la paleta del preset no tiene no se aplica.
         assert!(subject_template("coche rojo", None, &tokens, &bg).is_some());
+    }
+
+    #[test]
+    fn model_chosen_features_make_one_template_draw_different_species() {
+        use super::super::subject_llm::remember_features;
+        use ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS;
+        let tokens = StyleTokens::load(CORE_STYLE_PRESETS[0], None).unwrap();
+        let bg = tokens.bgs.keys().next().unwrap().clone();
+        let svg = |name: &str, class: &str| {
+            subject_template(name, Some(class), &tokens, &bg).map(|f| f.svg)
+        };
+        let plain = svg("rasgo-sin", "mamifero").unwrap();
+        remember_features(
+            "rasgo-pico",
+            json!({"muzzle":"bill","tail":"paddle","ears":false}),
+        );
+        remember_features(
+            "rasgo-largo",
+            json!({"muzzle":"long","tail":"long","ears":true}),
+        );
+        let bill = svg("rasgo-pico", "mamifero").unwrap();
+        let long = svg("rasgo-largo", "reptil_anfibio").unwrap();
+        assert!(bill != plain && long != plain && bill != long);
+        // Los rasgos solo valen para su clase: un ave con rasgos de cuadrúpedo sigue siendo un ave.
+        remember_features(
+            "rasgo-ave",
+            json!({"muzzle":"bill","tail":"paddle","ears":false}),
+        );
+        assert_eq!(svg("rasgo-ave", "ave"), svg("rasgo-sin", "ave"));
+        // Vehículos: la forma elegida cambia la silueta.
+        remember_features("rasgo-tabla", json!({"form":"board"}));
+        remember_features("rasgo-dos", json!({"form":"two_wheeler"}));
+        remember_features("rasgo-coche", json!({"form":"car"}));
+        let board = svg("rasgo-tabla", "vehiculo_terrestre").unwrap();
+        let two = svg("rasgo-dos", "vehiculo_terrestre").unwrap();
+        let car = svg("rasgo-coche", "vehiculo_terrestre").unwrap();
+        assert!(board != two && two != car && board != car);
+        assert_eq!(car, svg("rasgo-sin2", "vehiculo_terrestre").unwrap());
+        // Las especies con plantilla propia no se tocan.
+        remember_features(
+            "tortuga",
+            json!({"muzzle":"bill","tail":"paddle","ears":false}),
+        );
+        assert_eq!(svg("tortuga", "reptil_anfibio"), svg("tortuga", "persona"));
     }
 
     #[test]
