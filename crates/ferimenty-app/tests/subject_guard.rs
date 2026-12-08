@@ -18,12 +18,12 @@ use std::{fs, path::Path};
 
 #[tokio::test]
 async fn subject_guard_flag_controls_the_persisted_scene() {
-    for enabled in [false, true] {
-        check_persisted_scene(enabled).await;
+    for (guard, templates) in [(false, false), (true, false), (false, true), (true, true)] {
+        check_persisted_scene(guard, templates).await;
     }
 }
 
-async fn check_persisted_scene(enabled: bool) {
+async fn check_persisted_scene(enabled: bool, templates: bool) {
     let mut replies = vec![Reply::Valid; 4]; // Guion, crítico y segmentador.
     replies.push(Reply::Text(
         json!({
@@ -34,7 +34,7 @@ async fn check_persisted_scene(enabled: bool) {
             "cast":[],
             "props":[],
             "emphasis":"El pulpo",
-            "subject":{"name":"pulpo","class":"animal"},
+            "subject":{"name":"pulpo","class":"cefalopodo"},
             "visual_action":{"subject":"pulpo","verb":"toca","must_show":["pulpo"],"shot":"medio"}
         })
         .to_string(),
@@ -42,6 +42,7 @@ async fn check_persisted_scene(enabled: bool) {
     let h = harness(Opts {
         llm: FakeLlm::scripted(replies),
         subject_guard: enabled,
+        class_templates: templates,
         ..Opts::default()
     });
     let mut request = create_req(8);
@@ -60,7 +61,14 @@ async fn check_persisted_scene(enabled: bool) {
     let saved = h.app.get(&id).await.unwrap();
     let scene = saved.beats[0].escena.as_ref().unwrap();
     assert!(scene.png.is_some());
-    if enabled {
+    if templates {
+        assert_eq!(
+            scene.spec.resolution.as_ref().unwrap().resolved_by,
+            ResolvedBy::Template
+        );
+        assert!(scene.spec.cast.is_empty());
+        assert_eq!(scene.spec.hero, "props.0");
+    } else if enabled {
         let resolution = scene.spec.resolution.as_ref().unwrap();
         assert_eq!(resolution.resolved_by, ResolvedBy::Placeholder);
         assert_eq!(resolution.placeholder.as_ref().unwrap().subject, "pulpo");

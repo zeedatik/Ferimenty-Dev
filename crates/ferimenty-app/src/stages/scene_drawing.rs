@@ -1,15 +1,13 @@
 //! Dibuja un elemento que quedó fuera del catálogo con capas de formas y colores del preset.
 
 use super::scene_drawing_shapes::{
-    ENTITY_TEMPLATES, entity_template_layers, grounded_route, handled_head, handled_object,
-    recipe_layers,
+    entity_template_layers, grounded_route, handled_head, handled_object, recipe_layers,
 };
 use crate::core::Ctx;
 use crate::stages::issue;
 use ferimenty_domain::{
-    ActionSource, Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, ResolvedBy,
-    SceneBrief, SceneDirection, SceneResolution, SceneSpec, ShotScale, ShotSize, StyleConfig,
-    ValidationReport,
+    ActionSource, Anchor, BeatType, Composition, FerimentyError, Fragment, PropRef, SceneBrief,
+    SceneDirection, SceneSpec, ShotScale, ShotSize, StyleConfig, ValidationReport,
 };
 use ferimenty_playbook::CharacterArt;
 use ferimenty_playbook::brief::fold;
@@ -161,19 +159,85 @@ fn line_width(layer: &Value) -> Option<u64> {
     }
 }
 
-const CLASS_TEMPLATES_FLAG: &str = "FERIMENTY_SCENE_CLASS_TEMPLATES";
-
-#[derive(Clone, Copy)]
-enum DrawingKind {
-    Recipe,
-    Free,
-    ClassTemplate,
+fn subject_template(
+    name: &str,
+    class: Option<&str>,
+    tokens: &StyleTokens,
+    bg: &str,
+) -> Option<Fragment> {
+    let normalized = fold(&name.to_lowercase());
+    let head = normalized
+        .split(|c: char| !c.is_alphanumeric())
+        .find(|w| !matches!(*w, "" | "el" | "la" | "un" | "una"))?;
+    let inferred = match head {
+        "pangolin" | "jirafa" | "perro" | "leopardo" => "mamifero",
+        "ajolote" | "rana" | "tortuga" | "salamandra" => "reptil_anfibio",
+        "tiburon" => "pez",
+        "pajaro" | "gallina" | "aguila" => "ave",
+        "pulpo" | "calamar" => "cefalopodo",
+        "hormiga" | "mariposa" | "abeja" => "insecto",
+        "bicicleta" | "carruaje" | "excavadora" | "coche" => "vehiculo_terrestre",
+        "avion" | "cohete" => "vehiculo_aereo",
+        "velero" | "barca" => "vehiculo_acuatico",
+        "robot" | "prensa" | "horno" => "maquina",
+        "casa" | "castillo" | "faro" => "edificio",
+        "piano" | "guitarra" | "violin" => "instrumento",
+        other => other,
+    };
+    let template = match class.unwrap_or(inferred) {
+        "mamifero" if head == "pangolin" => "pangolin",
+        "mamifero" => "quadruped",
+        "reptil_anfibio" if head == "ajolote" => "axolotl",
+        "reptil_anfibio" if head == "tortuga" => "turtle",
+        "reptil_anfibio" => "amphibian",
+        "pez" => "fish",
+        "ave" => "bird",
+        "insecto" => "insect",
+        "cefalopodo" => "cephalopod",
+        "vehiculo_terrestre" => "vehicle",
+        "vehiculo_aereo" => "aircraft",
+        "vehiculo_acuatico" => "boat",
+        "maquina" => "machine",
+        "edificio" => "building",
+        "instrumento" if head == "piano" => "keyboard",
+        "instrumento" => "instrument",
+        _ => return None,
+    };
+    let preferred = match template {
+        "axolotl" => "rosa",
+        "pangolin" => "beige",
+        _ => "",
+    };
+    let body = if tokens.color(preferred).is_some() {
+        preferred
+    } else {
+        tokens.accent_token(bg)?
+    };
+    let preferred_detail = match template {
+        "pangolin" => "beige-d",
+        "axolotl" => "rojo",
+        _ => "",
+    };
+    let detail = if tokens.color(preferred_detail).is_some() {
+        preferred_detail
+    } else {
+        &tokens.bgs.get(bg)?.text
+    };
+    class_illustration(
+        &json!({"template":template, "body":body, "detail":detail}),
+        tokens,
+        bg,
+    )
 }
 
 fn class_illustration(drawing: &Value, tokens: &StyleTokens, background: &str) -> Option<Fragment> {
     let body = drawing["body"].as_str()?;
     let detail = drawing["detail"].as_str()?;
-    let ink = tokens.bgs.get(background)?.text.as_str();
+    let ink = if tokens.color("ink").is_some() {
+        "ink"
+    } else {
+        tokens.bgs.get(background)?.text.as_str()
+    };
     fragment(
         &entity_template_layers(drawing, body, detail, ink)?,
         tokens,
@@ -367,6 +431,23 @@ pub(super) async fn fill_gap(
 ) -> Result<(), FerimentyError> {
     // El autor puede proponer arte. La resolución describe únicamente la decisión de Rust.
     spec.resolution = None;
+    if ctx.inner.cfg.class_templates && ferimenty_scene::subject_guard::is_automatic(direction) {
+        let background = spec.bg.token.clone();
+        let template =
+            |name: &str, class: Option<&str>| subject_template(name, class, tokens, &background);
+        report
+            .warnings
+            .extend(ferimenty_scene::subject_guard::apply_with(
+                spec,
+                brief,
+                direction,
+                ferimenty_scene::subject_guard::SubjectDrawing::Cascade(&template),
+                style,
+                tokens,
+            ));
+        report.metrics = validate_spec(&json!(spec), style).metrics;
+        return Ok(());
+    }
     let drawing = draw_gap(ctx, brief, style, tokens, direction, spec, report).await?;
     if ctx.inner.cfg.subject_guard && ferimenty_scene::subject_guard::is_automatic(direction) {
         report
@@ -559,37 +640,31 @@ async fn draw_gap(
         && brief.beat.kind == BeatType::Prop
         && action.is_some_and(|a| a.source == ActionSource::Model);
     let route_recipe = action.is_some_and(|a| a.source == ActionSource::Model);
-    let class_templates = requested.is_some()
-        && ferimenty_scene::subject_guard::is_automatic(direction)
-        && std::env::var(CLASS_TEMPLATES_FLAG).is_ok_and(|value| value == "1");
-    let mut recipes = if structured_subject {
-        vec![
+    let recipes = if structured_subject {
+        json!([
             "frontal-creature",
             "draped-silhouette",
             "suspended-oval",
             "obstructed-route",
             "free",
-            "none",
-        ]
+            "none"
+        ])
     } else if requested.is_some() {
         if route_recipe {
-            vec!["obstructed-route", "free", "none"]
+            json!(["obstructed-route", "free", "none"])
         } else {
-            vec!["free", "none"]
+            json!(["free", "none"])
         }
     } else {
-        vec![
+        json!([
             "quadruped",
             "horn-base",
             "appliance",
             "obstructed-route",
             "free",
-            "none",
-        ]
+            "none"
+        ])
     };
-    if class_templates {
-        recipes.push("class-template");
-    }
     let tpl = AssetCatalog::embedded().template(spec.template);
     if candidates.is_empty() || tpl.props_max == 0 {
         return Ok(None);
@@ -682,7 +757,7 @@ async fn draw_gap(
         })
     });
     let selected = if let Some(fragment) = illustration_from_parts {
-        Some((0, fragment, DrawingKind::Recipe))
+        Some((0, fragment, true))
     } else {
         let palette: Vec<_> = tokens.colors.keys().collect();
         let required = if requested.is_some() && !structured_subject {
@@ -757,29 +832,11 @@ async fn draw_gap(
             thinking: Thinking::Off,
             stream_to: None,
         };
-        if class_templates {
-            if let Some(schema) = &mut request.json_schema {
-                schema["properties"]["template"] = json!({"enum":ENTITY_TEMPLATES});
-            }
-            request.user.push_str(
-                "\nSi representa fielmente al sujeto, elige recipe=class-template y template=quadruped, aircraft, boat o cephalopod. Conserva los colores body y detail de la paleta y deja layers vacío. Si ninguna clase corresponde, usa una de las recetas anteriores.",
-            );
-        }
         let decode = |drawing: Value| {
             let index = drawing["candidate"]
                 .as_u64()
                 .and_then(|n| usize::try_from(n).ok())?;
             candidates.get(index)?;
-            if drawing["recipe"].as_str() == Some("class-template") {
-                if !class_templates || index != 0 {
-                    return None;
-                }
-                return Some((
-                    index,
-                    class_illustration(&drawing, tokens, &spec.bg.token)?,
-                    DrawingKind::ClassTemplate,
-                ));
-            }
             if requested.is_some()
                 && !structured_subject
                 && !matches!(
@@ -790,7 +847,7 @@ async fn draw_gap(
                 return None;
             }
             let fragment = illustration(&drawing, tokens, &spec.bg.token)?;
-            Some((index, fragment, DrawingKind::Free))
+            Some((index, fragment, false))
         };
         let mut chosen = None;
         for attempt in 0..=usize::from(requested.is_some()) {
@@ -820,7 +877,7 @@ async fn draw_gap(
         }
         chosen
     };
-    if let Some((index, fragment, kind)) = selected
+    if let Some((index, fragment, used_parts)) = selected
         && let Some(label) = candidates.get(index)
     {
         let is_subject = describes_subject(label);
@@ -900,19 +957,13 @@ async fn draw_gap(
                                 && w.message.contains(&format!("(prop {})", prop.id))
                         })
                 });
-                if matches!(kind, DrawingKind::ClassTemplate) && is_subject {
-                    composed.resolution = Some(SceneResolution {
-                        resolved_by: ResolvedBy::Template,
-                        placeholder: None,
-                    });
-                }
                 *spec = composed;
                 if let (Some(metrics), Some(updated)) =
                     (report.metrics.as_object_mut(), checked.metrics.as_object())
                 {
                     metrics.extend(updated.clone());
                 }
-                if matches!(kind, DrawingKind::Free) {
+                if !used_parts {
                     report.warnings.push(issue(
                         "local_drawing",
                         "/fragment",
@@ -989,6 +1040,101 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requiere los proyectos históricos de b2a-dibujante-v2"]
+    fn regenerate_b2a_templates() {
+        use ferimenty_domain::{Project, ResolvedBy, ShotKind};
+        use ferimenty_playbook::brief::{BriefInput, compose};
+        use ferimenty_scene::subject_guard::{SubjectDrawing, apply_with};
+        use std::{fs, path::PathBuf};
+
+        let root =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/fidelidad-a/bloques");
+        let out = root.join("b5-replay");
+        fs::create_dir_all(&out).unwrap();
+        for (name, focal) in [("pangolin", "b02"), ("ajolote", "b01")] {
+            let file = root.join(format!("b2a-dibujante-v2/{name}/{name}-low.json"));
+            let project: Project = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+            let style = &project.ajustes.estilo;
+            let tokens = StyleTokens::load(&style.preset, style.acento.as_deref()).unwrap();
+            assert!(project.beats.iter().any(|b| b.id.as_str() == focal));
+            for beat in &project.beats {
+                let scene = beat.escena.as_ref().unwrap();
+                let brief = compose(&BriefInput {
+                    project: &project,
+                    beat,
+                    shot: ShotKind::Single,
+                    tokens: &tokens,
+                    findings: &[],
+                });
+                let mut spec = scene.spec.clone();
+                spec.resolution = None;
+                let bg = spec.bg.token.clone();
+                let template =
+                    |name: &str, class: Option<&str>| subject_template(name, class, &tokens, &bg);
+                let findings = apply_with(
+                    &mut spec,
+                    &brief,
+                    scene.direction.as_ref(),
+                    SubjectDrawing::Cascade(&template),
+                    style,
+                    &tokens,
+                );
+                if beat.id.as_str() == focal {
+                    assert_eq!(
+                        spec.resolution.as_ref().map(|r| &r.resolved_by),
+                        Some(&ResolvedBy::Template),
+                        "{name}: {findings:?}"
+                    );
+                    assert!(spec.cast.is_empty());
+                    assert_eq!(spec.hero, "props.0");
+                }
+                assert!(validate_spec(&json!(spec), style).ok);
+                let html = ferimenty_scene::compile_to_html_with_title(
+                    &spec,
+                    &tokens,
+                    AssetCatalog::embedded(),
+                    style.size(),
+                    false,
+                )
+                .html;
+                let stem = format!("{name}-{}", beat.id.as_str());
+                fs::write(out.join(format!("{stem}.html")), html).unwrap();
+                fs::write(
+                    out.join(format!("{stem}.json")),
+                    serde_json::to_vec_pretty(&spec).unwrap(),
+                )
+                .unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn director_class_routes_unseen_names_and_overrides_the_legacy_noun() {
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        for class in [
+            "mamifero",
+            "ave",
+            "reptil_anfibio",
+            "pez",
+            "cefalopodo",
+            "insecto",
+            "vehiculo_terrestre",
+            "vehiculo_aereo",
+            "vehiculo_acuatico",
+            "maquina",
+            "instrumento",
+            "edificio",
+        ] {
+            let art = subject_template("Nadia", Some(class), &tokens, "teal").expect(class);
+            assert!(ferimenty_scene::sanitize_svg(&art.svg).is_ok(), "{class}");
+        }
+        for class in ["persona", "fenomeno_lugar", "otro", "inventada"] {
+            assert!(subject_template("ajolote", Some(class), &tokens, "teal").is_none());
+        }
+        assert!(subject_template("sujeto desconocido", None, &tokens, "teal").is_none());
+    }
+
+    #[test]
     fn class_templates_use_only_closed_geometry_and_palette_colors() {
         use ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS;
         for preset in CORE_STYLE_PRESETS {
@@ -996,7 +1142,7 @@ mod tests {
             let bg = tokens.bgs.keys().next().unwrap();
             let body = tokens.accent_token(bg).unwrap();
             let detail = &tokens.bgs[bg].text;
-            for template in ENTITY_TEMPLATES {
+            for template in super::super::scene_drawing_shapes::ENTITY_TEMPLATES {
                 let model = json!({
                     "template":template, "body":body, "detail":detail,
                     "layers":[{"shape":"script","xy":[0,0,90,90],"color":body}]

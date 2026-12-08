@@ -158,7 +158,25 @@ pub(super) fn handled_object(head: &str, bent: bool, stain: Option<&str>) -> Opt
     ))
 }
 
-pub(super) const ENTITY_TEMPLATES: [&str; 4] = ["quadruped", "aircraft", "boat", "cephalopod"];
+#[cfg(test)]
+pub(super) const ENTITY_TEMPLATES: [&str; 16] = [
+    "quadruped",
+    "aircraft",
+    "boat",
+    "cephalopod",
+    "pangolin",
+    "axolotl",
+    "turtle",
+    "keyboard",
+    "building",
+    "amphibian",
+    "fish",
+    "bird",
+    "vehicle",
+    "machine",
+    "instrument",
+    "insect",
+];
 
 /// La selección y los colores son datos. Las dimensiones, partes y uniones vienen del código.
 pub(super) fn entity_template_layers(
@@ -171,6 +189,161 @@ pub(super) fn entity_template_layers(
     let polygon = |xy: &[u8], color: &str| json!({"shape":"polygon","xy":xy,"color":color});
     let stroke = |xy: &[u8], width: u8, color: &str| json!({"shape":"line","xy":xy,"width":width,"color":color});
     let layers = match drawing["template"].as_str()? {
+        "pangolin" => {
+            let mut layers = vec![
+                polygon(
+                    &[
+                        4, 68, 16, 50, 26, 39, 39, 29, 51, 26, 62, 30, 73, 42, 81, 54, 90, 61, 98,
+                        63, 94, 68, 83, 67, 65, 59, 48, 62, 24, 61, 12, 70,
+                    ],
+                    body,
+                ),
+                stroke(&[36, 57, 37, 67, 32, 70], 4, detail),
+                stroke(&[54, 57, 58, 64, 55, 69], 4, detail),
+                stroke(&[31, 56, 27, 72, 21, 75], 6, body),
+                stroke(&[57, 56, 65, 72, 59, 76], 6, body),
+                ellipse([19, 58, 2, 2], line),
+            ];
+            for (x, y) in [
+                (29, 45),
+                (40, 38),
+                (51, 35),
+                (62, 39),
+                (35, 53),
+                (47, 48),
+                (59, 50),
+                (71, 52),
+                (79, 58),
+            ] {
+                layers.push(polygon(&[x - 5, y, x + 5, y, x + 7, y + 9], detail));
+            }
+            layers
+        }
+        "axolotl" => vec![
+            polygon(
+                &[43, 52, 59, 45, 76, 44, 95, 28, 88, 53, 66, 65, 46, 64],
+                body,
+            ),
+            stroke(&[49, 59, 57, 73, 65, 70], 4, body),
+            stroke(&[33, 57, 34, 72, 26, 75], 4, body),
+            stroke(&[25, 47, 12, 36, 7, 22], 5, detail),
+            stroke(&[24, 49, 9, 44, 3, 36], 5, detail),
+            stroke(&[25, 51, 12, 55, 4, 51], 5, detail),
+            stroke(&[38, 44, 43, 27, 41, 16], 5, detail),
+            stroke(&[39, 47, 51, 34, 52, 23], 5, detail),
+            stroke(&[40, 50, 54, 44, 60, 35], 5, detail),
+            stroke(&[6, 29, 11, 34, 11, 25], 2, detail),
+            stroke(&[3, 41, 10, 44, 9, 37], 2, detail),
+            stroke(&[37, 21, 42, 26, 46, 18], 2, detail),
+            stroke(&[49, 27, 51, 32, 57, 26], 2, detail),
+            ellipse([49, 55, 17, 9], body),
+            ellipse([33, 52, 19, 12], body),
+            ellipse([24, 50, 2, 2], line),
+            ellipse([39, 49, 2, 2], line),
+        ],
+        "turtle" => vec![
+            stroke(&[35, 60, 26, 74, 19, 74], 6, detail),
+            stroke(&[61, 60, 69, 73, 79, 71], 6, detail),
+            ellipse([23, 49, 13, 9], body),
+            ellipse([16, 47, 2, 2], line),
+            ellipse([54, 50, 29, 20], body),
+            polygon(&[36, 45, 46, 35, 58, 34, 66, 46, 58, 55, 42, 55], detail),
+            polygon(&[61, 56, 69, 47, 77, 48, 75, 58, 67, 63], detail),
+        ],
+        "keyboard" => {
+            let mut layers = vec![
+                polygon(&[13, 24, 86, 24, 89, 65, 10, 65], body),
+                polygon(&[17, 46, 82, 46, 85, 57, 14, 57], detail),
+                stroke(&[21, 63, 18, 82], 5, line),
+                stroke(&[80, 63, 83, 82], 5, line),
+            ];
+            for x in [22, 29, 42, 49, 56, 68, 75] {
+                layers.push(stroke(&[x, 46, x, 52], 3, line));
+            }
+            layers
+        }
+        "building" => {
+            let mut layers = vec![
+                polygon(&[23, 24, 77, 24, 77, 86, 23, 86], body),
+                polygon(&[18, 22, 50, 10, 82, 22, 82, 27, 18, 27], detail),
+                polygon(&[43, 68, 57, 68, 57, 86, 43, 86], line),
+            ];
+            for y in [35, 53] {
+                for x in [30, 46, 62] {
+                    layers.push(polygon(&[x, y, x + 8, y, x + 8, y + 8, x, y + 8], detail));
+                }
+            }
+            layers
+        }
+        "amphibian" => vec![
+            ellipse([51, 55, 25, 17], body),
+            ellipse([30, 43, 18, 14], body),
+            ellipse([23, 32, 6, 6], detail),
+            ellipse([23, 32, 2, 2], line),
+            stroke(&[62, 56, 81, 68, 65, 81, 87, 80], 7, body),
+            stroke(&[34, 54, 28, 69, 15, 72], 5, body),
+        ],
+        "fish" => vec![
+            polygon(&[58, 48, 90, 25, 85, 73], detail),
+            polygon(&[32, 42, 47, 18, 61, 47], detail),
+            ellipse([45, 52, 30, 18], body),
+            ellipse([26, 47, 3, 3], line),
+        ],
+        "bird" => vec![
+            stroke(&[42, 61, 38, 78, 29, 79], 3, line),
+            stroke(&[54, 62, 51, 80, 44, 82], 3, line),
+            polygon(&[36, 47, 7, 32, 23, 60, 45, 66], body),
+            ellipse([47, 52, 22, 16], body),
+            ellipse([65, 35, 12, 13], body),
+            polygon(&[75, 33, 91, 38, 75, 42], detail),
+            ellipse([67, 32, 2, 2], line),
+            polygon(&[56, 47, 27, 45, 42, 59], detail),
+        ],
+        "vehicle" => vec![
+            polygon(
+                &[9, 50, 29, 45, 41, 26, 65, 26, 78, 45, 91, 49, 93, 68, 7, 68],
+                body,
+            ),
+            polygon(&[36, 45, 45, 31, 61, 31, 71, 45], detail),
+            ellipse([26, 68, 11, 11], line),
+            ellipse([75, 68, 11, 11], line),
+            ellipse([26, 68, 5, 5], body),
+            ellipse([75, 68, 5, 5], body),
+        ],
+        "machine" => vec![
+            polygon(&[30, 36, 70, 36, 70, 73, 30, 73], body),
+            polygon(&[34, 13, 66, 13, 66, 33, 34, 33], body),
+            ellipse([43, 23, 3, 3], detail),
+            ellipse([57, 23, 3, 3], detail),
+            stroke(&[30, 41, 18, 52, 16, 66], 6, detail),
+            stroke(&[70, 41, 83, 51, 89, 42], 6, detail),
+            stroke(&[39, 73, 36, 88, 28, 88], 6, detail),
+            stroke(&[60, 73, 64, 88, 73, 88], 6, detail),
+        ],
+        "instrument" => vec![
+            ellipse([38, 69, 21, 19], body),
+            ellipse([46, 54, 14, 13], body),
+            stroke(&[46, 58, 73, 22], 7, body),
+            polygon(&[68, 24, 74, 11, 83, 14, 77, 29], detail),
+            ellipse([42, 62, 6, 6], line),
+            stroke(&[34, 73, 73, 21], 1, detail),
+        ],
+        "insect" => {
+            let mut layers = Vec::new();
+            for x in [33, 48, 64] {
+                layers.push(stroke(&[x, 47, x - 5, 31, x + 1, 19], 3, detail));
+                layers.push(stroke(&[x, 53, x + 6, 67, x + 1, 81], 3, detail));
+            }
+            layers.extend([
+                ellipse([30, 50, 18, 12], body),
+                ellipse([53, 50, 10, 9], body),
+                ellipse([71, 48, 10, 10], body),
+                stroke(&[75, 42, 84, 27, 93, 25], 2, detail),
+                stroke(&[78, 44, 91, 36, 96, 36], 2, detail),
+                ellipse([76, 46, 2, 2], line),
+            ]);
+            layers
+        }
         "quadruped" => {
             return recipe_layers(
                 &json!({"recipe":"quadruped","features":drawing["features"]}),

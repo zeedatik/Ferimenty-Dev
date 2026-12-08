@@ -55,6 +55,8 @@ pub struct AppConfig {
     /// narración no respalda y deja un marcador honesto si el sujeto no se puede dibujar. Con ella
     /// encendida, un hallazgo bloqueante provoca un único reintento del autor (`stages::scenes`).
     pub subject_guard: bool,
+    /// Cascada determinista de B5 para las escenas automáticas.
+    pub class_templates: bool,
     /// Guardia de repetición (B4, `FERIMENTY_SCENE_REPEAT_GUARD=1`): la spec candidata se compara con
     /// los cuatro planos anteriores (un único reintento del autor) y la captura con sus PNG (una
     /// única recaptura reencuadrada). Si persiste el duplicado, queda como advertencia.
@@ -83,6 +85,8 @@ impl Default for AppConfig {
             scene_max_attempts: 3,
             scene_direction_attempts: 2,
             scene_direction_review: std::env::var("FERIMENTY_SCENE_DIRECTION_REVIEW")
+                .is_ok_and(|v| v == "1"),
+            class_templates: std::env::var("FERIMENTY_SCENE_CLASS_TEMPLATES")
                 .is_ok_and(|v| v == "1"),
             subject_guard: ferimenty_scene::subject_guard::enabled(),
             repeat_guard: ferimenty_scene::continuity::repeat_guard_enabled(),

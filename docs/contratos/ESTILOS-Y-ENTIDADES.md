@@ -62,7 +62,7 @@ python3 bench/entidades/run_entidades.py --estrategias plantilla,libre   # reanu
 python3 bench/entidades/resumen.py                                       # tablas de abajo
 ```
 
-**Primer tramo de B5 en Rust.** La bandera experimental `FERIMENTY_SCENE_CLASS_TEMPLATES=1` añade cuadrúpedo, avión, velero y cefalópodo como opciones del dibujante automático para el sujeto. Elige la clase y colores del preset y deja las capas vacías. Rust coloca la geometría cerrada y registra `resolved_by=template` si la spec valida. Quedan el resto del banco y la cascada completa.
+**B5 en Rust.** `FERIMENTY_SCENE_CLASS_TEMPLATES=1` activa la cascada para el sujeto de los planos automáticos. Rust comprueba el catálogo, la plantilla de clase y el símbolo con glosa principal exacta, en ese orden. Si ninguna representación valida y alcanza el 18 % del alto, coloca un marcador con el sujeto. Las plantillas ocupan el lugar protagonista y retiran el reparto sustituto. El selector usa la clase en `direction.subject.class` si corresponde al sujeto y, para direcciones anteriores, el sustantivo principal. El [contrato de clase](FIDELIDAD-CLASE-DEL-SUJETO.md) enumera las formas y el campo previsto para el director. La bandera está apagada por defecto.
 
 ### 2.2 Resultados
 

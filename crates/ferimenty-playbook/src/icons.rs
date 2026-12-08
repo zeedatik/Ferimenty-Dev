@@ -561,7 +561,8 @@ pub fn mentions_term(term: &str, evidence: &str) -> bool {
 }
 
 impl Library {
-    pub(crate) fn literal_id(&self, query: &str) -> Option<String> {
+    /// Primer símbolo con una glosa principal exactamente igual al sujeto normalizado.
+    pub fn literal_id(&self, query: &str) -> Option<String> {
         let tokens = norm_tokens(query);
         self.icons
             .iter()

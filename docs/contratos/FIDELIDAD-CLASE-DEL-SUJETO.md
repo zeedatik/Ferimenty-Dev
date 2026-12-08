@@ -1,6 +1,6 @@
 # Fidelidad de imagen: la clase del sujeto (campo cerrado del director)
 
-Estado: **primer corte implementado tras bandera** (2026-12-08): el director escribe `subject_class` y Rust lo convierte en `subject.class`, que es lo que lee la cascada de B5. Falta medirlo con un modelo real. Parte de lo medido en el piloto S1 y en los bloques cortos de A: de los sujetos no humanos, el 45 % se sustituye por una persona y el dibujo libre de un 3B o 4B no se reconoce nunca. La salida que sí está a su alcance es **elegir de una lista**: el modelo dice de qué clase es el sujeto y con qué rasgos, y Rust dibuja la forma (B5). Complementa el [plan](PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md) (F2, F4 y F6) y la [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md).
+Estado: **director y cascada B5 implementados tras banderas independientes**. El director v2 emite `subject_class`, Rust lo guarda en `SceneDirection.subject.class` y B5 usa esa clase. Los rasgos siguen pendientes.
 
 ## El campo
 
@@ -10,17 +10,17 @@ Estado: **primer corte implementado tras bandera** (2026-12-08): el director esc
 |---|---|---|
 | `persona` | cualquier figura humana del catálogo | catálogo, no plantilla |
 | `mamifero` | pangolín, jirafa, perro, leopardo | cuadrúpedo (existe) |
-| `ave` | pájaro, gallina | por hacer |
-| `reptil_anfibio` | tortuga, ajolote, rana | por hacer |
-| `pez` | pez, tiburón | por hacer |
+| `ave` | pájaro, gallina | ave con alas y pico |
+| `reptil_anfibio` | tortuga, ajolote, rana | anfibio, ajolote con branquias o tortuga con caparazón |
+| `pez` | pez, tiburón | pez con aletas |
 | `cefalopodo` | pulpo, calamar | existe |
-| `insecto` | hormiga, mariposa | por hacer |
-| `vehiculo_terrestre` | bicicleta, carruaje, excavadora | por hacer |
+| `insecto` | hormiga, mariposa | insecto de seis patas |
+| `vehiculo_terrestre` | bicicleta, carruaje, excavadora | vehículo con ruedas |
 | `vehiculo_aereo` | avión, cohete | avión existe |
 | `vehiculo_acuatico` | velero, barca | velero existe |
-| `maquina` | robot, prensa, horno | por hacer |
-| `instrumento` | piano, guitarra, violín | por hacer |
-| `edificio` | faro, casa, castillo | por hacer |
+| `maquina` | robot, prensa, horno | máquina articulada |
+| `instrumento` | piano, guitarra, violín | instrumento de cuerda o teclado |
+| `edificio` | faro, casa, castillo | edificio con ventanas |
 | `fenomeno_lugar` | volcán, aurora, lago | **no es un sujeto**: va a `place` y al fondo |
 | `otro` | no encaja | marcador honesto |
 
@@ -39,6 +39,8 @@ Reglas: un valor fuera de la lista se registra como hallazgo informativo y se tr
 
 Sin dibujo libre para modelos de 3B a 4B.
 
+B5 se activa con `FERIMENTY_SCENE_CLASS_TEMPLATES=1`, independientemente de B3. La reproducción de una dirección antigua usa el nombre del sujeto y un vocabulario léxico acotado. Si se especifica la clase en `direction.subject.class`, tiene prioridad para ese mismo sujeto. Un nombre desconocido aún puede resolverse por catálogo o por símbolo. Los colores de las formas provienen del preset. La clase es genérica y el parecido con una especie o modelo concreto se evalúa aparte.
+
 ## Dónde se pide
 
 En el director v2 (`director_v2_nucleo.md`): una línea con la lista de clases y el campo en la salida, y los seis ejemplos actualizados (el pulpo `cefalopodo`, el faro `edificio`…). Un solo cambio de prompt, tras `FERIMENTY_SCENE_SUBJECT_CLASS=1` (apagada por defecto y, como todas, a pasar a configuración antes de servirla en web).
@@ -52,7 +54,7 @@ En el director v2 (`director_v2_nucleo.md`): una línea con la lista de clases y
 
 ## Cómo se prueba que funciona
 
-Prueba de reconocimiento sin título con [`f02-sujetos-nuevos.json`](../../bench/fidelidad/fixtures/f02-sujetos-nuevos.json) (12 sujetos que no están en F0.1: pulpo, piano, robot, faro, jirafa, bicicleta, velero, avión, tortuga, mariposa, guitarra, cohete): hoja ciega sin títulos, el dueño puntúa «lo reconozco» de 0 a 2, meta ≥ 70 %, cascada encendida frente a apagada, Qwen y Llama. La mitad de esas clases aún no tienen plantilla: caerán en marcador, y eso también es un resultado (cuánto cubre de verdad lo dibujado por clase).
+Prueba de reconocimiento sin título con [`f02-sujetos-nuevos.json`](../../bench/fidelidad/fixtures/f02-sujetos-nuevos.json) (12 sujetos que no están en F0.1: pulpo, piano, robot, faro, jirafa, bicicleta, velero, avión, tortuga, mariposa, guitarra, cohete): hoja ciega sin títulos, el dueño puntúa «lo reconozco» de 0 a 2, meta ≥ 70 %, cascada encendida frente a apagada, Qwen y Llama. El reconocimiento de cada sujeto por el dueño sigue pendiente. El archivo está congelado con SHA-256 `d0a34ebc406c280ec95e54b59da5ff930807bd299d0fdec70dce5bf7f8d14b68`.
 
 ## Plan de bloques de medición (cada uno exige tu autorización)
 

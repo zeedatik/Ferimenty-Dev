@@ -320,6 +320,30 @@ pub fn apply(
     style: &StyleConfig,
     tokens: &StyleTokens,
 ) -> Vec<ValidationIssue> {
+    apply_with(
+        spec,
+        brief,
+        direction,
+        SubjectDrawing::Legacy(drawing_label),
+        style,
+        tokens,
+    )
+}
+
+/// B5 recibe únicamente una fábrica de geometría de Rust para el sujeto seleccionado.
+pub enum SubjectDrawing<'a> {
+    Legacy(Option<&'a str>),
+    Cascade(&'a dyn Fn(&str, Option<&str>) -> Option<ferimenty_domain::Fragment>),
+}
+
+pub fn apply_with(
+    spec: &mut SceneSpec,
+    brief: &SceneBrief,
+    direction: Option<&SceneDirection>,
+    drawing: SubjectDrawing<'_>,
+    style: &StyleConfig,
+    tokens: &StyleTokens,
+) -> Vec<ValidationIssue> {
     // Las tarjetas y las infografías cuentan el plano con sus propios elementos.
     if composition::is_info(spec.template)
         || matches!(
@@ -360,9 +384,16 @@ pub fn apply(
     };
     let explicit_location = explicit.filter(|subject| {
         subject.class.as_deref().is_some_and(|class| {
-            ["lugar", "paisaje", "place", "landscape", "escenario"]
-                .iter()
-                .any(|location| same_term(class, location))
+            [
+                "lugar",
+                "paisaje",
+                "place",
+                "landscape",
+                "escenario",
+                "fenomeno_lugar",
+            ]
+            .iter()
+            .any(|location| same_term(class, location))
         })
     });
     let locations = [
@@ -387,7 +418,25 @@ pub fn apply(
         .filter(|name| eligible(name))
         .or_else(|| explicit.map(|s| s.name.as_str()).filter(grounded))
         .or_else(|| action.map(|a| a.subject.as_str()).filter(grounded))
+        .or_else(|| {
+            (matches!(drawing, SubjectDrawing::Cascade(_))
+                && brief.beat.kind == ferimenty_domain::BeatType::Prop)
+                .then_some(brief.beat.concept.as_str())
+                .filter(grounded)
+        })
     else {
+        if matches!(drawing, SubjectDrawing::Cascade(_))
+            && (spec.fragment.is_some() || spec.html.is_some())
+        {
+            let reason = "El dibujo propuesto carece de un sujeto identificado.";
+            placeholder(spec, "Sujeto sin identificar", reason);
+            return vec![issue(
+                "subject_missing",
+                "/resolution",
+                reason.into(),
+                "el sujeto del plano",
+            )];
+        }
         return Vec::new();
     };
     let mut findings = Vec::new();
@@ -409,6 +458,96 @@ pub fn apply(
                 .iter()
                 .any(|c| c.symbol_id == member.id && same_term(&c.name, subject))
     });
+    let drawing_label = match drawing {
+        SubjectDrawing::Legacy(label) => label,
+        SubjectDrawing::Cascade(template) => {
+            let class = explicit
+                .filter(|s| same_term(&s.name, subject))
+                .and_then(|s| s.class.as_deref());
+            let prop = catalog
+                .props
+                .iter()
+                .find(|(id, prop)| same_term(id, subject) || same_term(&prop.label, subject));
+            // Una clase animal explícita también puede tener un nombre humano en el reparto.
+            let fragment = template(subject, class);
+            let catalog_actor = if fragment.is_none() && class.is_none_or(|c| c == "persona") {
+                actor.or_else(|| {
+                    let id = brief
+                        .cast
+                        .iter()
+                        .find(|c| same_term(&c.name, subject))
+                        .map(|c| c.symbol_id.as_str())
+                        .or_else(|| {
+                            directed_cast
+                                .iter()
+                                .find(|(_, name)| same_term(name, subject))
+                                .map(|(id, _)| *id)
+                        })?;
+                    catalog.cast.get(id)?;
+                    spec.cast.push(ferimenty_domain::CastMember {
+                        id: id.into(),
+                        pose: "front".into(),
+                        expression: "neutral".into(),
+                        slot: "center".into(),
+                        scale: 1.0,
+                        outfit: None,
+                        body: None,
+                        look: None,
+                    });
+                    Some(spec.cast.len() - 1)
+                })
+            } else {
+                None
+            };
+            let fit = |mut candidate: SceneSpec, art, by| {
+                candidate.html = None;
+                let art = focus(&mut candidate, art);
+                candidate.resolution = Some(SceneResolution {
+                    resolved_by: by,
+                    placeholder: None,
+                });
+                (height_fraction(&candidate, art, style, tokens)
+                    .is_some_and(|h| h >= MIN_SUBJECT_HEIGHT)
+                    && validate_spec(&json!(candidate), style).ok)
+                    .then_some(candidate)
+            };
+            let fit_prop = |id: String, fragment, by| {
+                let mut candidate = spec.clone();
+                candidate.fragment = fragment;
+                candidate.props.push(ferimenty_domain::PropRef {
+                    id,
+                    slot: "center".into(),
+                    tint: None,
+                });
+                let art = SubjectArt::Prop(candidate.props.len() - 1);
+                fit(candidate, art, by)
+            };
+            let candidate = catalog_actor
+                .and_then(|i| fit(spec.clone(), SubjectArt::Cast(i), ResolvedBy::Catalog))
+                .or_else(|| fit_prop(prop?.0.clone(), None, ResolvedBy::Catalog))
+                .or_else(|| fit_prop(DRAWN_PROP_ID.into(), Some(fragment?), ResolvedBy::Template))
+                .or_else(|| {
+                    fit_prop(
+                        Library::embedded().literal_id(subject)?,
+                        None,
+                        ResolvedBy::Symbol,
+                    )
+                });
+            if let Some(candidate) = candidate {
+                *spec = candidate;
+                return findings;
+            }
+            let reason = "Falta una representación verificable del sujeto al tamaño requerido.";
+            placeholder(spec, subject, reason);
+            findings.push(issue(
+                "subject_missing",
+                "/resolution",
+                reason.into(),
+                subject,
+            ));
+            return findings;
+        }
+    };
     let prop_match = |id: &str, term: &str| {
         if id == DRAWN_PROP_ID {
             drawing_label.is_some_and(|drawing| same_term(drawing, term))
@@ -512,16 +651,7 @@ pub fn apply(
             let resolved_by = match art {
                 SubjectArt::Cast(_) => ResolvedBy::Catalog,
                 SubjectArt::Prop(index) if spec.props[index].id == DRAWN_PROP_ID => {
-                    if drawing_label.is_some()
-                        && spec
-                            .resolution
-                            .as_ref()
-                            .is_some_and(|r| r.resolved_by == ResolvedBy::Template)
-                    {
-                        ResolvedBy::Template
-                    } else {
-                        ResolvedBy::Free
-                    }
+                    ResolvedBy::Free
                 }
                 SubjectArt::Prop(index) if spec.props[index].id.starts_with("ic-") => {
                     ResolvedBy::Symbol
@@ -750,6 +880,56 @@ mod tests {
                     )));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn cascade_restores_the_identified_catalog_actor_even_if_the_author_omitted_it() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let mut scene = spec(&style, &tokens, json!([]), json!([]));
+        apply_with(
+            &mut scene,
+            &brief("Ada entra.", "Ada"),
+            None,
+            SubjectDrawing::Cascade(&|_, _| None),
+            &style,
+            &tokens,
+        );
+        assert_eq!(scene.resolution.unwrap().resolved_by, ResolvedBy::Catalog);
+        assert_eq!(scene.cast[0].id, "cuerpo");
+    }
+
+    #[test]
+    fn cascade_prefers_catalog_then_template_then_primary_symbol_then_placeholder() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let catalog = AssetCatalog::embedded();
+        let prop = catalog.props.get("flor").unwrap();
+        for (name, has_template, expected) in [
+            (prop.label.as_str(), true, ResolvedBy::Catalog),
+            ("calculadora", true, ResolvedBy::Template),
+            ("calculadora", false, ResolvedBy::Symbol),
+            ("sujeto inventado", false, ResolvedBy::Placeholder),
+        ] {
+            let mut scene = spec(&style, &tokens, actor(), json!([]));
+            let template = |_: &str, _: Option<&str>| {
+                has_template.then(|| ferimenty_domain::Fragment {
+                    slot: "center".into(),
+                    viewbox: "0 0 100 100".into(),
+                    svg: r#"<circle cx="50" cy="50" r="45" fill="currentColor"/>"#.into(),
+                })
+            };
+            apply_with(
+                &mut scene,
+                &brief(name, name),
+                None,
+                SubjectDrawing::Cascade(&template),
+                &style,
+                &tokens,
+            );
+            assert_eq!(scene.resolution.unwrap().resolved_by, expected, "{name}");
+            assert!(scene.cast.is_empty());
         }
     }
 
