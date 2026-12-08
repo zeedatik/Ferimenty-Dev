@@ -41,6 +41,13 @@ pub struct TransferenciaRespuesta {
     pub expira_en: String,
 }
 
+/// Cuerpo de «confirmar transferencia»: el importe que llegó, en centavos.
+#[derive(Debug, Clone, serde::Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TransferenciaConfirmacion {
+    pub importe_recibido_minor: i64,
+}
+
 fn code_key(code: &str) -> String {
     format!("transferencia_codigo:{code}")
 }
@@ -73,6 +80,9 @@ impl Cloud {
         session: &SessionCtx,
         body: CheckoutSolicitud,
     ) -> Result<TransferenciaRespuesta, ApiError> {
+        if !self.cfg.transfer_enabled {
+            return Err(ApiError::new(Code::NoEncontrado));
+        }
         self.hit_subject(
             "transferencia_crear",
             &session.cuenta_id,

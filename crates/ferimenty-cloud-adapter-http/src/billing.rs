@@ -20,6 +20,7 @@ const WEBHOOK_MAX_BYTES: usize = 256 * 1024;
 pub(super) fn routes() -> Router<Http> {
     Router::new()
         .route("/v1/suscripciones/checkout", post(checkout))
+        .route("/v1/suscripciones/transferencia", post(transfer))
         .route("/v1/suscripciones/portal", post(portal))
         .route("/v1/suscripciones/cancelar", post(cancel))
         .route("/v1/suscripciones/mia", get(mine))
@@ -37,6 +38,17 @@ async fn checkout(
 ) -> HttpResult {
     let ctx = h.session(&headers, true).await?;
     let reply = h.cloud.create_checkout(&ctx, input(body)?).await?;
+    Ok(no_store((StatusCode::CREATED, Json(reply)).into_response()))
+}
+
+/// Crea el intento de transferencia directa: devuelve el código y el concepto (sin URL de pago).
+async fn transfer(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    body: Result<Json<CheckoutSolicitud>, JsonRejection>,
+) -> HttpResult {
+    let ctx = h.session(&headers, true).await?;
+    let reply = h.cloud.transfer_create(&ctx, input(body)?).await?;
     Ok(no_store((StatusCode::CREATED, Json(reply)).into_response()))
 }
 

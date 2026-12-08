@@ -3,7 +3,7 @@ import { $, $$, h, aviso, ocultar, ocupado, mensajeError, exigirSesion, pintarAc
 
 const mem = almacen();
 const idValido = (id) => /^[0-9a-f]{32}$/.test(id ?? '');
-const nombres = { stripe: 'Stripe', paypal: 'PayPal' };
+const nombres = { stripe: 'Stripe', paypal: 'PayPal', transferencia: 'transferencia bancaria' };
 const hosts = {
   stripe: ['checkout.stripe.com'],
   paypal: ['www.paypal.com', 'www.sandbox.paypal.com'],
@@ -19,6 +19,18 @@ function destinoCheckout(response, proveedor, intento) {
     throw new Error('destino no permitido');
   }
   return url.href;
+}
+
+function mostrarTransferencia(out, form, r) {
+  form.hidden = true;
+  aviso(out, 'ok', 'Datos para tu transferencia', 'Tu Premium se activa cuando el equipo confirme el ingreso, normalmente entre 6 y 48 horas.');
+  out.append(h('dl', { class: 'kv' },
+    h('dt', { text: 'Importe' }), h('dd', { text: dinero(r.importe_visible_minor, r.moneda) }),
+    h('dt', { text: 'Concepto (cópialo tal cual)' }), h('dd', {}, h('code', { text: r.concepto })),
+    h('dt', { text: 'Vence' }), h('dd', { text: fecha(r.expira_en) })),
+  h('p', { class: 'hint', text: 'Los datos de la cuenta a la que se transfiere los publica el equipo de Ferimenty. Si tu banco corta el concepto, lo importante es el código ' + r.codigo + '. No hay renovación automática: te avisaremos antes de que venza.' }),
+  h('p', {}, h('a', { href: '/cuenta/', text: 'Ir a Mi cuenta' })));
+  out.focus();
 }
 
 async function suscripcion() {
@@ -59,6 +71,13 @@ async function suscripcion() {
     const plan = seleccionado('plan'), moneda = seleccionado('moneda'), proveedor = seleccionado('proveedor');
     const p = precios[moneda], monto = p[plan];
     const periodo = plan === 'mensual' ? 'mes' : 'año', avisoDias = plan === 'mensual' ? 7 : 30;
+    if (proveedor === 'transferencia') {
+      return {
+        plan, moneda, proveedor, minor: p[plan + '_minor'],
+        casilla: `Entiendo que pago una sola vez ${moneda} ${monto} por un ${plan === 'mensual' ? 'mes' : 'año'} de Premium, que no hay renovación automática y que mi acceso se activa cuando el equipo confirme la transferencia, normalmente entre 6 y 48 horas.`,
+        resumen: `Ferimenty Premium ${plan}. ${moneda} ${monto} en un solo pago por transferencia, sin renovación automática.`,
+      };
+    }
     return {
       plan, moneda, proveedor, minor: p[plan + '_minor'],
       casilla: `Autorizo el cobro por ${nombres[proveedor]} de ${moneda} ${monto} al aprobar el pago y cada ${periodo} hasta cancelar. Recibiré un aviso ${avisoDias} días antes de renovar. Puedo cancelar desde Mi cuenta y conservar Premium hasta el final del período pagado.`,
@@ -71,10 +90,12 @@ async function suscripcion() {
     $('#acepta-renovacion_automatica', cont).checked = false;
     $('label[for=acepta-renovacion_automatica]', cont).textContent = t.casilla;
     $('#resumen-pago').textContent = t.resumen;
-    $('#destino-pago').textContent = t.proveedor === 'paypal'
+    $('#destino-pago').textContent = t.proveedor === 'transferencia'
+      ? 'Te mostraremos un código y el concepto que debes poner en la transferencia. Tu Premium se activa al confirmar el ingreso.'
+      : t.proveedor === 'paypal'
       ? 'Irás a PayPal para aprobar el pago recurrente. Si no regresas aquí, puedes consultar el estado en Mi cuenta. PayPal puede convertir la moneda según tu cuenta.'
       : 'Irás a Stripe para completar el pago recurrente. Puedes consultar el estado al regresar.';
-    btn.textContent = t.proveedor === 'paypal' ? 'Pagar con PayPal' : 'Pagar con tarjeta';
+    btn.textContent = t.proveedor === 'transferencia' ? 'Pedir datos de transferencia' : t.proveedor === 'paypal' ? 'Pagar con PayPal' : 'Pagar con tarjeta';
   };
   $$('input[type=radio]', form).forEach((input) => input.addEventListener('change', refrescar));
   refrescar();
@@ -94,6 +115,19 @@ async function suscripcion() {
     campos.forEach((campo) => { campo.disabled = true; });
     ocupado(btn, true, 'Abriendo el pago…');
     try {
+      if (t.proveedor === 'transferencia') {
+        const r = await api.transferencia({
+          intento_id: intento,
+          plan: t.plan,
+          moneda: t.moneda,
+          oferta_id: `premium-${t.plan}-${t.moneda.toLowerCase()}`,
+          idioma: document.documentElement.lang,
+          aceptaciones: acept.envio(),
+          importe_visible_minor: t.minor,
+        });
+        mostrarTransferencia(out, form, r);
+        return;
+      }
       const response = await api.checkout({
         intento_id: intento,
         proveedor: t.proveedor,

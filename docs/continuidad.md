@@ -1147,3 +1147,9 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
   - **Jirafa.** El guion convirtió la jirafa en «Amalia» (persona) y en «sol»: el sujeto se perdió **antes** de las escenas, aunque `FERIMENTY_SCRIPT_KEEP_SUBJECT=1` estaba activa. Ningún plano muestra una jirafa.
 - **Clase del sujeto.** El director la emitió en 3 de 9 planos y en uno la puso a un sujeto equivocado («eco» como `fenomeno_lugar`). Con `cast` no vacío o sin clase, la cascada de B5 no se activa.
 - **Lectura.** Los tres fallos dominantes están antes de la plantilla: (1) el guion pierde el sujeto, (2) el director no escribe la clase de forma fiable y ensucia `cast`, (3) un plano vacío no genera aviso. Lanzar ahora las 24 corridas (12 casos × `off` y `on`, unas 2,6 h) repetiría esos fallos sin información nueva; primero se arreglan y se vuelve a medir en un bloque corto.
+
+## Agente A · transferencia directa: rutas HTTP, contrato y web (2026-12-08)
+
+- **Qué.** Rutas `POST /v1/suscripciones/transferencia` y `POST /v1/web/soporte/transferencias/{codigo}/(confirmar|rechazar)`, esquemas `TransferenciaSolicitud/Respuesta/Confirmacion` en el OpenAPI, `proveedores_habilitados` y `proveedor` en `mia`, interruptor `transfer_enabled` (`FERIMENTY_CLOUD_TRANSFER=1`), opción en la página de suscripción y bloque de soporte para confirmar o rechazar. Mock con `MOCK_TRANSFER=1`.
+- **Verificación.** `cargo test -p ferimenty-cloud-core -p ferimenty-cloud-testkit -p ferimenty-cloud-adapter-http -p ferimenty-cloud`, `node web/tests/contract.mjs` (428 comprobaciones, 0 fallos), `csp.mjs` y `links.mjs` sin fallos. No probado en un navegador ni con dinero real.
+- **Divergencias previas descubiertas** (detalle en el contrato): ofertas `-v1` y MXN, y `proveedor` en el cuerpo del checkout. No las toqué.

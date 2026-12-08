@@ -57,6 +57,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         social_networks: social_networks()?,
         site_origin: settings.site_origin.clone(),
         api_host: settings.api_host.clone(),
+        transfer_enabled: std::env::var("FERIMENTY_CLOUD_TRANSFER").is_ok_and(|v| v == "1"),
         ..CloudConfig::default()
     };
     let cloud = Cloud::new(Deps {

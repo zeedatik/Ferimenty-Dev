@@ -316,6 +316,12 @@ pub struct Derechos {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SuscripcionMia {
+    /// Métodos de pago que la web puede ofrecer hoy (`stripe`, `paypal`, `transferencia`).
+    #[serde(default)]
+    pub proveedores_habilitados: Vec<String>,
+    /// Método con el que se pagó la suscripción actual, si existe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proveedor: Option<String>,
     pub estado_proveedor: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<String>,

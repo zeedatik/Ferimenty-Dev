@@ -64,7 +64,7 @@ check(fetches === 1, `api.js debe tener exactamente un fetch (hay ${fetches})`);
 console.log('B. un unico fetch (api.js); sin localStorage, cookies por JS ni innerHTML');
 
 // ---- C. escenario contra el mock, validando contra el esquema
-const { server, outbox } = createMock({ confirmMs: 300, paypal: true });
+const { server, outbox } = createMock({ confirmMs: 300, paypal: true, transfer: true });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const jar = new Map(); const vistos = new Set(); let negativo = false;
@@ -146,6 +146,13 @@ try {
   const sub0 = await api.suscripcion(); check(sub0.derechos.plan_efectivo === 'gratis', 'cuenta nueva deberia ser gratis');
   const pago = await api.legalVigentes('pago', 'es');
   check(pago.some((x) => x.documento_codigo === 'renovacion_automatica'), 'el catalogo de pago debe incluir renovacion_automatica');
+  check(sub0.proveedores_habilitados.includes('transferencia'), 'la transferencia se anuncia solo si se habilita');
+  const tr = await api.transferencia({ plan: 'mensual', moneda: 'USD', oferta_id: 'premium-mensual-usd', idioma: 'es', aceptaciones: aceptar(pago), importe_visible_minor: 199 });
+  check(/^FER-[0-9A-F]{6}$/.test(tr.codigo) && tr.concepto.startsWith(tr.codigo), 'la transferencia devuelve código y concepto');
+  await esperar(() => api.transferencia({ plan: 'mensual', moneda: 'USD', oferta_id: 'premium-mensual-usd', idioma: 'es', aceptaciones: aceptar(pago), importe_visible_minor: 199 }), 409);
+  await esperar(() => api.adminTransferConfirm(tr.codigo, 199), 403);
+  await esperar(() => api.adminTransferReject(tr.codigo), 403);
+  check((await api.suscripcion()).derechos.plan_efectivo === 'gratis', 'una transferencia sin confirmar no concede Premium');
   const intento = 'a'.repeat(32);
   negativo = true;
   await esperar(() => api.checkout({ plan: 'mensual', moneda: 'USD', oferta_id: 'o', idioma: 'es', aceptaciones: aceptar(pago).slice(0, 2), importe_visible_minor: 199 }), 422);

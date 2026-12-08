@@ -21,6 +21,7 @@ export async function adminAccount() {
     h('h2', { id: 'h-soporte', text: 'Usuarios y actividad' }), message, grid, form, results,
     h('div', { class: 'actions' }, previous, next));
   $('#estado').closest('section').after(section);
+  section.after(transferSection());
   const cursors = [undefined];
   let cursorIndex = 0;
   let search;
@@ -118,4 +119,50 @@ export async function adminAccount() {
   next.addEventListener('click', () => navigate(cursorIndex + 1));
   try { await Promise.all([users(), metrics()]); }
   catch (e) { aviso(message, 'error', 'No pudimos cargar el panel', mensajeError(e)); }
+}
+
+/** Confirmar o rechazar una transferencia directa por su código. El importe se escribe en la moneda, p. ej. 1.99. */
+function transferSection() {
+  const message = h('div', { class: 'notice', hidden: true });
+  const code = h('input', { id: 'codigo-transferencia', type: 'text', maxlength: 10, pattern: 'FER-[0-9A-Fa-f]{6}', autocomplete: 'off', required: true, placeholder: 'FER-A1B2C3' });
+  const amount = h('input', { id: 'importe-transferencia', type: 'text', inputmode: 'decimal', autocomplete: 'off', required: true, placeholder: '1.99' });
+  const confirmButton = h('button', { type: 'submit', class: 'button', text: 'Confirmar ingreso' });
+  const rejectButton = h('button', { type: 'button', class: 'button button--outline', text: 'Rechazar intento' });
+  const form = h('form', { class: 'form' },
+    h('div', { class: 'field' }, h('label', { for: code.id, text: 'Código de la transferencia' }), code),
+    h('div', { class: 'field' }, h('label', { for: amount.id, text: 'Importe recibido' }), amount),
+    h('div', { class: 'actions' }, confirmButton, rejectButton));
+  const codigo = () => code.value.trim().toUpperCase();
+  const minor = () => {
+    const text = amount.value.trim().replace(',', '.');
+    return /^\d+(\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null;
+  };
+  async function run(button, task, done) {
+    ocupado(button, true);
+    try { await task(); aviso(message, 'ok', done); form.reset(); }
+    catch (e) { aviso(message, 'error', 'No se completó la operación', mensajeError(e, { 404: 'No existe un intento con ese código.', 422: 'El importe no coincide con el del intento.' })); }
+    finally { ocupado(button, false); }
+  }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = minor();
+    if (!/^FER-[0-9A-F]{6}$/.test(codigo()) || value === null) {
+      aviso(message, 'error', 'Revisa los datos', 'Escribe el código completo y el importe con hasta dos decimales.');
+      return;
+    }
+    if (!confirm(`¿Confirmas que llegó el pago de ${amount.value.trim()} con el código ${codigo()}? Se activará Premium.`)) return;
+    void run(confirmButton, () => api.adminTransferConfirm(codigo(), value), 'Transferencia confirmada');
+  });
+  rejectButton.addEventListener('click', () => {
+    if (!/^FER-[0-9A-F]{6}$/.test(codigo())) {
+      aviso(message, 'error', 'Revisa los datos', 'Escribe el código completo.');
+      return;
+    }
+    if (!confirm(`¿Rechazar el intento ${codigo()}?`)) return;
+    void run(rejectButton, () => api.adminTransferReject(codigo()), 'Intento rechazado');
+  });
+  return h('section', { id: 'transferencias', 'aria-labelledby': 'h-transf' },
+    h('h2', { id: 'h-transf', text: 'Transferencias directas' }),
+    h('p', { class: 'hint', text: 'Confirma solo cuando el dinero ya esté en la cuenta. El registro queda en auditoría con tu cuenta, el código y el importe.' }),
+    message, form);
 }

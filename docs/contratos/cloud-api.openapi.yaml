@@ -2217,6 +2217,90 @@ paths:
           "$ref": "#/components/responses/E429"
         "503":
           "$ref": "#/components/responses/E503"
+  "/v1/suscripciones/transferencia":
+    post:
+      operationId: "transferenciaCrear"
+      tags:
+        - "suscripciones"
+      summary: "Pedir los datos de una transferencia directa"
+      description: "Solo web. Método sin pasarela y sin renovación automática: crea un intento pendiente (7 días) y devuelve el código `FER-XXXXXX` y el concepto (código y correo de la cuenta) que debe ir en la transferencia. El derecho se concede cuando una persona administradora confirma el ingreso. Mismas reglas que Checkout (oferta del servidor, aceptaciones de pago, cuenta activa y ninguna suscripción vigente). 404 si el método no está habilitado. Ver docs/contratos/COBRO-TRANSFERENCIA-MANUAL.md."
+      security:
+        - sesionWeb: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/TransferenciaSolicitud"
+      responses:
+        "201":
+          description: "Intento creado"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TransferenciaRespuesta"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/v1/web/soporte/transferencias/{codigo}/confirmar":
+    post:
+      operationId: "webAdminTransferConfirm"
+      tags: ["web"]
+      summary: "Confirmar que llegó una transferencia"
+      description: "Solo rol administrador. Comprueba el importe, concede un periodo (30 o 365 días) sin renovación y deja un registro de auditoría. Repetirla no concede otro periodo."
+      security:
+        - sesionWeb: []
+      parameters:
+        - name: "codigo"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/TransferenciaConfirmacion"
+      responses:
+        "204":
+          description: "Confirmada"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/v1/web/soporte/transferencias/{codigo}/rechazar":
+    post:
+      operationId: "webAdminTransferReject"
+      tags: ["web"]
+      summary: "Rechazar un intento de transferencia"
+      description: "Solo rol administrador. Libera la cuenta para un intento nuevo y deja un registro de auditoría."
+      security:
+        - sesionWeb: []
+      parameters:
+        - name: "codigo"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "Rechazada"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
 components:
   securitySchemes:
     sesionWeb:
@@ -3262,6 +3346,72 @@ components:
         - "aceptaciones"
         - "importe_visible_minor"
       description: "Sin las aceptaciones obligatorias de `obligatorio_en=pago` (incluida `renovacion_automatica` con su ctx de importe) no se crea sesión de pago (H-14)."
+    TransferenciaSolicitud:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        plan:
+          "$ref": "#/components/schemas/Plan"
+        moneda:
+          "$ref": "#/components/schemas/Moneda"
+        oferta_id:
+          type: "string"
+        idioma:
+          type: "string"
+          enum:
+            - "es"
+            - "en"
+        aceptaciones:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AceptacionEnvio"
+        importe_visible_minor:
+          type: "integer"
+      additionalProperties: false
+      required:
+        - "plan"
+        - "moneda"
+        - "oferta_id"
+        - "idioma"
+        - "aceptaciones"
+        - "importe_visible_minor"
+    TransferenciaRespuesta:
+      type: "object"
+      properties:
+        intento_id:
+          type: "string"
+          pattern: "^[0-9a-f]{32}$"
+        codigo:
+          type: "string"
+          pattern: "^FER-[0-9A-F]{6}$"
+        concepto:
+          type: "string"
+          description: "Texto exacto del concepto: el código y el correo de la cuenta"
+        importe_visible_minor:
+          type: "integer"
+        moneda:
+          type: "string"
+        expira_en:
+          type: "string"
+          format: "date-time"
+      additionalProperties: false
+      required:
+        - "intento_id"
+        - "codigo"
+        - "concepto"
+        - "importe_visible_minor"
+        - "moneda"
+        - "expira_en"
+    TransferenciaConfirmacion:
+      type: "object"
+      properties:
+        importe_recibido_minor:
+          type: "integer"
+      additionalProperties: false
+      required:
+        - "importe_recibido_minor"
     CheckoutRespuesta:
       type: "object"
       properties:
@@ -3305,6 +3455,7 @@ components:
             enum:
               - "stripe"
               - "paypal"
+              - "transferencia"
           uniqueItems: true
           description: "Proveedores disponibles para el checkout de la cuenta, independientes del proveedor de su suscripción actual. Si se omite, el cliente conserva el carril Stripe y oculta PayPal."
         proveedor:
@@ -3312,6 +3463,7 @@ components:
           enum:
             - "stripe"
             - "paypal"
+            - "transferencia"
         estado_proveedor:
           type: "string"
         plan:

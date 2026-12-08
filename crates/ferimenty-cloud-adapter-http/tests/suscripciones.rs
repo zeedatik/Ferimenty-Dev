@@ -11,8 +11,8 @@ use ferimenty_cloud_core::ports::{
     Currency, InvoiceStatus, MailKind, PlanKind, ProviderInvoice, ProviderSubStatus,
     ProviderSubscription,
 };
-use ferimenty_cloud_core::records::WebhookEvent;
-use ferimenty_cloud_core::store::{self, lookup};
+use ferimenty_cloud_core::records::{Account, WebhookEvent};
+use ferimenty_cloud_core::store::{self, DocStore, lookup};
 use ferimenty_cloud_core::subscriptions::{
     Provider, VerificationError, VerifiedEvent, WebhookVerifier,
 };
@@ -582,5 +582,120 @@ async fn readyz_reflects_the_store() {
             .await
             .status,
         StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+#[tokio::test]
+async fn transfer_over_http_creates_a_code_and_only_an_admin_confirms_it() {
+    let (f, payments, http) = setup();
+    let (cookie, csrf, account_id) = login(&http, &f).await;
+    let headers = [
+        ("origin", ORIGIN),
+        ("cookie", cookie.as_str()),
+        ("x-csrf-token", csrf.as_str()),
+    ];
+    // Sin sesión ni CSRF no hay intento.
+    let anonymous = call(
+        &http,
+        web(
+            "POST",
+            "/v1/suscripciones/transferencia",
+            checkout_body(&f),
+            &[("origin", ORIGIN)],
+        ),
+    )
+    .await;
+    assert!(anonymous.status.is_client_error());
+    let created = call(
+        &http,
+        web(
+            "POST",
+            "/v1/suscripciones/transferencia",
+            checkout_body(&f),
+            &headers,
+        ),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json());
+    let reply = created.json();
+    let code = reply["codigo"].as_str().unwrap().to_owned();
+    assert!(code.starts_with("FER-"));
+    assert_eq!(reply["concepto"], format!("{code} cuenta@example.test"));
+    assert!(payments.checkouts().is_empty());
+    // Una persona sin rol de administrador no puede confirmar ni rechazar.
+    let confirm = format!("/v1/web/soporte/transferencias/{code}/confirmar");
+    let denied = call(
+        &http,
+        web(
+            "POST",
+            &confirm,
+            json!({"importe_recibido_minor": 199}),
+            &headers,
+        ),
+    )
+    .await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    let reject = format!("/v1/web/soporte/transferencias/{code}/rechazar");
+    assert_eq!(
+        call(&http, web("POST", &reject, json!({}), &headers))
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    // Se asciende la cuenta y entonces sí: un cuerpo con campos de más se rechaza, y el correcto concede Premium.
+    let mut account = store::load::<Account>(f.store.as_ref(), &account_id)
+        .await
+        .unwrap()
+        .unwrap();
+    account.rol = "admin".into();
+    f.store.transact(vec![store::put(&account)]).await.unwrap();
+    let extra = call(
+        &http,
+        web(
+            "POST",
+            &confirm,
+            json!({"importe_recibido_minor": 199, "otro": 1}),
+            &headers,
+        ),
+    )
+    .await;
+    assert!(extra.status.is_client_error(), "{:?}", extra.status);
+    let wrong = call(
+        &http,
+        web(
+            "POST",
+            &confirm,
+            json!({"importe_recibido_minor": 5}),
+            &headers,
+        ),
+    )
+    .await;
+    assert!(wrong.status.is_client_error());
+    let ok = call(
+        &http,
+        web(
+            "POST",
+            &confirm,
+            json!({"importe_recibido_minor": 199}),
+            &headers,
+        ),
+    )
+    .await;
+    assert_eq!(ok.status, StatusCode::NO_CONTENT);
+    let mia = call(
+        &http,
+        web(
+            "GET",
+            "/v1/suscripciones/mia",
+            Value::Null,
+            &[("cookie", &cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(mia.json()["derechos"]["plan_efectivo"], "premium");
+    assert_eq!(mia.json()["proveedor"], "transferencia");
+    assert_eq!(
+        mia.json()["proveedores_habilitados"],
+        json!(["stripe", "transferencia"])
     );
 }

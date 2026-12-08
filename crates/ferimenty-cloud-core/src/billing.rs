@@ -328,6 +328,8 @@ impl Cloud {
         };
         Ok(match sub {
             None => SuscripcionMia {
+                proveedores_habilitados: self.enabled_providers(),
+                proveedor: None,
                 estado_proveedor: "ninguna".into(),
                 plan: None,
                 moneda: None,
@@ -338,6 +340,8 @@ impl Cloud {
                 reembolso_elegible: Vec::new(),
             },
             Some(s) => SuscripcionMia {
+                proveedores_habilitados: self.enabled_providers(),
+                proveedor: Some(s.proveedor.clone()),
                 periodo_actual_fin: s
                     .facturas
                     .iter()
@@ -352,6 +356,20 @@ impl Cloud {
                 reembolso_elegible: Vec::new(),
             },
         })
+    }
+
+    /// Métodos de pago que hoy se pueden ofrecer: la pasarela configurada (si no está deshabilitada) y,
+    /// si está activada, la transferencia manual.
+    fn enabled_providers(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let gateway = self.payments.name();
+        if !gateway.starts_with("disabled") {
+            out.push(gateway.to_owned());
+        }
+        if self.cfg.transfer_enabled {
+            out.push(crate::transfer::PROVIDER.to_owned());
+        }
+        out
     }
 
     async fn current_subscription(&self, cuenta_id: &str) -> Result<Subscription, ApiError> {

@@ -149,6 +149,8 @@ pub struct CloudConfig {
     pub ledger_retention_secs: i64,
     /// Fase W (web con IA) aun no habilitada: `modo=web` se rechaza.
     pub web_phase_enabled: bool,
+    /// Cobro por transferencia directa con activación manual (apagado por defecto; ver COBRO-TRANSFERENCIA-MANUAL.md).
+    pub transfer_enabled: bool,
 
     pub social_networks: Vec<crate::social::SocialNetwork>,
     pub rates: RateRules,
@@ -195,6 +197,7 @@ impl Default for CloudConfig {
             ticket_retention_secs: 35 * 86_400,
             ledger_retention_secs: 400 * 86_400,
             web_phase_enabled: false,
+            transfer_enabled: false,
             social_networks: Vec::new(),
             rates: RateRules::default(),
         }
@@ -210,6 +213,7 @@ impl CloudConfig {
             argon2: Argon2Params::TEST,
             pow_bits: 4,
             login_latency_floor_ms: 0,
+            transfer_enabled: true,
             ..Self::default()
         }
     }

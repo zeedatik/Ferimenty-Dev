@@ -6,6 +6,7 @@ use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ferimenty_cloud_core::admin::AdminUpdate;
+use ferimenty_cloud_core::transfer::TransferenciaConfirmacion;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -20,6 +21,14 @@ pub(super) fn routes() -> Router<Http> {
         .route("/v1/web/soporte/metricas", get(metrics))
         .route("/v1/web/soporte/usuarios/{id}", post(update))
         .route("/v1/web/soporte/usuarios/{id}/recuperacion", post(recover))
+        .route(
+            "/v1/web/soporte/transferencias/{codigo}/confirmar",
+            post(confirm_transfer),
+        )
+        .route(
+            "/v1/web/soporte/transferencias/{codigo}/rechazar",
+            post(reject_transfer),
+        )
 }
 
 async fn users(
@@ -56,5 +65,29 @@ async fn update(
 async fn recover(State(h): State<Http>, headers: HeaderMap, Path(id): Path<String>) -> HttpResult {
     let session = h.session(&headers, true).await?;
     h.cloud.admin_recover(&session, &id).await?;
+    Ok(no_store(StatusCode::NO_CONTENT.into_response()))
+}
+
+async fn confirm_transfer(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    Path(codigo): Path<String>,
+    body: Result<Json<TransferenciaConfirmacion>, JsonRejection>,
+) -> HttpResult {
+    let session = h.session(&headers, true).await?;
+    let body = input(body)?;
+    h.cloud
+        .admin_transfer_confirm(&session, &codigo, body.importe_recibido_minor)
+        .await?;
+    Ok(no_store(StatusCode::NO_CONTENT.into_response()))
+}
+
+async fn reject_transfer(
+    State(h): State<Http>,
+    headers: HeaderMap,
+    Path(codigo): Path<String>,
+) -> HttpResult {
+    let session = h.session(&headers, true).await?;
+    h.cloud.admin_transfer_reject(&session, &codigo).await?;
     Ok(no_store(StatusCode::NO_CONTENT.into_response()))
 }
