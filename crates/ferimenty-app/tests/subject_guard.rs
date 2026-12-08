@@ -19,26 +19,36 @@ use std::{fs, path::Path};
 #[tokio::test]
 async fn subject_guard_flag_controls_the_persisted_scene() {
     for (guard, templates) in [(false, false), (true, false), (false, true), (true, true)] {
-        check_persisted_scene(guard, templates).await;
+        check_persisted_scene(guard, templates, "pulpo").await;
     }
 }
 
-async fn check_persisted_scene(enabled: bool, templates: bool) {
+#[tokio::test]
+#[ignore = "requiere las banderas de clase y director v2 en el proceso"]
+async fn director_class_reaches_template_for_a_named_animal() {
+    assert!(ferimenty_playbook::subject_class::enabled());
+    assert!(ferimenty_playbook::prompts::v2_enabled());
+    check_persisted_scene(false, true, "Nadia").await;
+}
+
+async fn check_persisted_scene(enabled: bool, templates: bool, subject: &str) {
     let mut replies = vec![Reply::Valid; 4]; // Guion, crítico y segmentador.
-    replies.push(Reply::Text(
-        json!({
-            "title":"PULPO AZUL",
-            "action":"El pulpo toca el piano",
-            "focal_point":"El pulpo",
-            "composition":"Pulpo en el centro",
-            "cast":[],
-            "props":[],
-            "emphasis":"El pulpo",
-            "subject":{"name":"pulpo","class":"cefalopodo"},
-            "visual_action":{"subject":"pulpo","verb":"toca","must_show":["pulpo"],"shot":"medio"}
-        })
-        .to_string(),
-    ));
+    let mut direction = json!({
+        "title":subject.to_uppercase(),
+        "action":format!("{subject} toca el piano"),
+        "focal_point":subject,
+        "composition":"Sujeto en el centro",
+        "cast":[],
+        "props":[],
+        "emphasis":subject,
+        "visual_action":{"subject":subject,"verb":"toca","must_show":[subject],"shot":"medio"}
+    });
+    if subject == "Nadia" {
+        direction["subject_class"] = json!("mamifero");
+    } else {
+        direction["subject"] = json!({"name":subject,"class":"cefalopodo"});
+    }
+    replies.push(Reply::Text(direction.to_string()));
     let h = harness(Opts {
         llm: FakeLlm::scripted(replies),
         subject_guard: enabled,
@@ -51,8 +61,8 @@ async fn check_persisted_scene(enabled: bool, templates: bool) {
     advance_to(&h.app, &id, PipelineState::AudioListo).await;
 
     let mut project = h.app.get(&id).await.unwrap();
-    project.beats[0].texto_narracion = "Un pulpo azul toca el piano en el teatro.".into();
-    project.beats[0].concepto = "pulpo".into();
+    project.beats[0].texto_narracion = format!("{subject} toca el piano en el teatro.");
+    project.beats[0].concepto = subject.into();
     project.beats[0].tipo = BeatType::Prop;
     project.beats[0].personajes_presentes.clear();
     h.repo.save(&project, project.version).await.unwrap();
@@ -61,6 +71,11 @@ async fn check_persisted_scene(enabled: bool, templates: bool) {
     let saved = h.app.get(&id).await.unwrap();
     let scene = saved.beats[0].escena.as_ref().unwrap();
     assert!(scene.png.is_some());
+    if subject == "Nadia" {
+        let saved_subject = scene.direction.as_ref().unwrap().subject.as_ref().unwrap();
+        assert_eq!(saved_subject.name, subject);
+        assert_eq!(saved_subject.class.as_deref(), Some("mamifero"));
+    }
     if templates {
         assert_eq!(
             scene.spec.resolution.as_ref().unwrap().resolved_by,

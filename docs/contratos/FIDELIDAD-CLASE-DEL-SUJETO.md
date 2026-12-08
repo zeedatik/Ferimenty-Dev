@@ -1,10 +1,10 @@
 # Fidelidad de imagen: la clase del sujeto (campo cerrado del director)
 
-Estado: **director y cascada B5 implementados tras banderas independientes**. El director v2 emite `subject_class`, Rust lo guarda en `SceneDirection.subject.class` y B5 usa esa clase. Los rasgos siguen pendientes.
+Estado: **director y cascada B5 implementados tras banderas independientes**. El director v2 emite `subject_class`, Rust lo guarda en `SceneDirection.subject.class` y B5 usa esa clase. Los rasgos siguen pendientes. Parte de lo medido en el piloto S1 y en los bloques cortos de A: de los sujetos no humanos, el 45 % se sustituye por una persona y el dibujo libre de un 3B o 4B no se reconoce nunca. La salida que sí está a su alcance es **elegir de una lista**: el modelo dice de qué clase es el sujeto y con qué rasgos, y Rust dibuja la forma (B5). Complementa el [plan](PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md) (F2, F4 y F6) y la [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md).
 
 ## El campo
 
-`visual_action.class`: opcional, de una lista cerrada. Contrato aditivo (`serde(default, skip_serializing_if)`): las direcciones anteriores se leen igual.
+La salida del director usa `subject_class`, opcional, de una lista cerrada. Se persiste en `SceneDirection.subject.class` junto al nombre de `visual_action.subject`. Contrato aditivo (`serde(default, skip_serializing_if)`): las direcciones anteriores se leen igual.
 
 | Clase | Qué cubre (ejemplos) | Plantilla de B5 |
 |---|---|---|
