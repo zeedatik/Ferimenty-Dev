@@ -159,7 +159,10 @@ pub(super) fn handled_object(head: &str, bent: bool, stain: Option<&str>) -> Opt
 }
 
 #[cfg(test)]
-pub(super) const ENTITY_TEMPLATES: [&str; 16] = [
+pub(super) const ENTITY_TEMPLATES: [&str; 19] = [
+    "bicycle",
+    "butterfly",
+    "giraffe",
     "quadruped",
     "aircraft",
     "boat",
@@ -298,6 +301,64 @@ pub(super) fn entity_template_layers(
             polygon(&[75, 33, 91, 38, 75, 42], detail),
             ellipse([67, 32, 2, 2], line),
             polygon(&[56, 47, 27, 45, 42, 59], detail),
+        ],
+        "bicycle" => {
+            let ring = |cx: f32, cy: f32, r: f32| {
+                let points: Vec<u8> = (0..=16)
+                    .flat_map(|i| {
+                        let a = i as f32 * std::f32::consts::TAU / 16.0;
+                        [
+                            (cx + r * a.cos()).round() as u8,
+                            (cy + r * a.sin()).round() as u8,
+                        ]
+                    })
+                    .collect();
+                stroke(&points, 3, line)
+            };
+            vec![
+                ring(24.0, 68.0, 17.0),
+                ring(76.0, 68.0, 17.0),
+                stroke(&[24, 68, 40, 40], 4, body),
+                stroke(&[40, 40, 66, 40], 4, body),
+                stroke(&[40, 40, 46, 68], 4, body),
+                stroke(&[46, 68, 66, 40], 4, body),
+                stroke(&[66, 40, 76, 68], 4, body),
+                stroke(&[24, 68, 46, 68], 4, body),
+                stroke(&[66, 40, 64, 30, 73, 30], 3, detail),
+                stroke(&[33, 36, 45, 36], 5, detail),
+                ellipse([46, 68, 3, 3], detail),
+            ]
+        }
+        "butterfly" => vec![
+            polygon(&[48, 46, 20, 12, 7, 30, 13, 49, 48, 53], body),
+            polygon(&[52, 46, 80, 12, 93, 30, 87, 49, 52, 53], body),
+            polygon(&[48, 53, 15, 57, 19, 77, 36, 82, 48, 62], body),
+            polygon(&[52, 53, 85, 57, 81, 77, 64, 82, 52, 62], body),
+            ellipse([22, 30, 5, 5], detail),
+            ellipse([78, 30, 5, 5], detail),
+            ellipse([29, 69, 4, 4], detail),
+            ellipse([71, 69, 4, 4], detail),
+            ellipse([50, 52, 3, 18], line),
+            stroke(&[49, 36, 41, 22], 2, line),
+            stroke(&[51, 36, 59, 22], 2, line),
+        ],
+        "giraffe" => vec![
+            stroke(&[26, 64, 25, 90], 5, body),
+            stroke(&[35, 66, 35, 90], 5, body),
+            stroke(&[52, 66, 52, 90], 5, body),
+            stroke(&[61, 64, 62, 90], 5, body),
+            ellipse([43, 56, 24, 13], body),
+            polygon(&[57, 52, 64, 20, 73, 22, 68, 58], body),
+            ellipse([75, 17, 9, 5], body),
+            stroke(&[72, 13, 71, 6], 2, detail),
+            stroke(&[78, 13, 80, 6], 2, detail),
+            ellipse([79, 16, 1, 1], line),
+            stroke(&[19, 52, 11, 66], 2, detail),
+            ellipse([34, 52, 4, 4], detail),
+            ellipse([46, 59, 4, 4], detail),
+            ellipse([54, 52, 3, 3], detail),
+            ellipse([65, 38, 3, 4], detail),
+            ellipse([68, 28, 2, 3], detail),
         ],
         "vehicle" => vec![
             polygon(

@@ -165,35 +165,24 @@ fn subject_template(
     tokens: &StyleTokens,
     bg: &str,
 ) -> Option<Fragment> {
-    let normalized = fold(&name.to_lowercase());
-    let head = normalized
-        .split(|c: char| !c.is_alphanumeric())
-        .find(|w| !matches!(*w, "" | "el" | "la" | "un" | "una"))?;
-    let inferred = match head {
-        "pangolin" | "jirafa" | "perro" | "leopardo" => "mamifero",
-        "ajolote" | "rana" | "tortuga" | "salamandra" => "reptil_anfibio",
-        "tiburon" => "pez",
-        "pajaro" | "gallina" | "aguila" => "ave",
-        "pulpo" | "calamar" => "cefalopodo",
-        "hormiga" | "mariposa" | "abeja" => "insecto",
-        "bicicleta" | "carruaje" | "excavadora" | "coche" => "vehiculo_terrestre",
-        "avion" | "cohete" => "vehiculo_aereo",
-        "velero" | "barca" => "vehiculo_acuatico",
-        "robot" | "prensa" | "horno" => "maquina",
-        "casa" | "castillo" | "faro" => "edificio",
-        "piano" | "guitarra" | "violin" => "instrumento",
-        other => other,
-    };
-    let template = match class.unwrap_or(inferred) {
+    let head = ferimenty_playbook::subject_class::head_word(name)?;
+    // Para un sustantivo conocido manda la clase del código sobre la que escribió el modelo.
+    let inferred = ferimenty_playbook::subject_class::infer(name)
+        .or(class)
+        .unwrap_or(head.as_str());
+    let template = match inferred {
         "mamifero" if head == "pangolin" => "pangolin",
+        "mamifero" if head == "jirafa" => "giraffe",
         "mamifero" => "quadruped",
         "reptil_anfibio" if head == "ajolote" => "axolotl",
         "reptil_anfibio" if head == "tortuga" => "turtle",
         "reptil_anfibio" => "amphibian",
         "pez" => "fish",
         "ave" => "bird",
+        "insecto" if head == "mariposa" => "butterfly",
         "insecto" => "insect",
         "cefalopodo" => "cephalopod",
+        "vehiculo_terrestre" if head == "bicicleta" => "bicycle",
         "vehiculo_terrestre" => "vehicle",
         "vehiculo_aereo" => "aircraft",
         "vehiculo_acuatico" => "boat",
@@ -1129,9 +1118,35 @@ mod tests {
             assert!(ferimenty_scene::sanitize_svg(&art.svg).is_ok(), "{class}");
         }
         for class in ["persona", "fenomeno_lugar", "otro", "inventada"] {
-            assert!(subject_template("ajolote", Some(class), &tokens, "teal").is_none());
+            // Un sustantivo desconocido con una clase que no es de especie no tiene plantilla; uno conocido
+            // (ajolote) la tiene aunque el modelo se equivoque de clase.
+            assert!(subject_template("sirena", Some(class), &tokens, "teal").is_none());
+            assert!(subject_template("ajolote", Some(class), &tokens, "teal").is_some());
         }
         assert!(subject_template("sujeto desconocido", None, &tokens, "teal").is_none());
+    }
+
+    #[test]
+    fn species_have_their_own_silhouette_and_the_code_class_wins() {
+        use ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS;
+        let tokens = StyleTokens::load(CORE_STYLE_PRESETS[0], None).unwrap();
+        let bg = tokens.bgs.keys().next().unwrap().clone();
+        let svg = |name: &str, class: Option<&str>| {
+            subject_template(name, class, &tokens, &bg).map(|f| f.svg)
+        };
+        let car = svg("coche", None).unwrap();
+        let bike = svg("bicicleta", None).unwrap();
+        let ant = svg("hormiga", None).unwrap();
+        let butterfly = svg("mariposa", None).unwrap();
+        let horse = svg("perro", None).unwrap();
+        let giraffe = svg("jirafa", None).unwrap();
+        assert!(bike != car && butterfly != ant && giraffe != horse);
+        // La clase equivocada del modelo no cambia la silueta de un sustantivo conocido.
+        assert_eq!(svg("tortuga", Some("persona")), svg("tortuga", None));
+        assert_eq!(svg("mariposa", Some("ave")), svg("mariposa", None));
+        // Un sujeto que no es una especie conocida respeta la clase del modelo y una persona no tiene plantilla.
+        assert!(svg("lila", Some("persona")).is_none());
+        assert!(svg("zzz", Some("mamifero")).is_some());
     }
 
     #[test]

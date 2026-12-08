@@ -44,6 +44,185 @@ pub fn normalize(text: &str) -> Option<&'static str> {
     CLASSES.iter().copied().find(|c| *c == key)
 }
 
+/// Sustantivos que el código conoce y su clase. Para estos, la clase del código manda sobre la del modelo
+/// (un 4B llama «persona» a una tortuga y «ave» a una mariposa). Sin tildes y en singular.
+const LEXICON: [(&str, &[&str]); 11] = [
+    (
+        "mamifero",
+        &[
+            "pangolin",
+            "jirafa",
+            "perro",
+            "gato",
+            "leopardo",
+            "tigre",
+            "elefante",
+            "caballo",
+            "vaca",
+            "oveja",
+            "cerdo",
+            "conejo",
+            "zorro",
+            "lobo",
+            "oso",
+            "mono",
+            "raton",
+            "ardilla",
+            "delfin",
+            "ballena",
+            "murcielago",
+            "burro",
+            "cabra",
+            "panda",
+            "canguro",
+            "cebra",
+            "camello",
+            "ciervo",
+            "foca",
+        ],
+    ),
+    (
+        "ave",
+        &[
+            "pajaro", "gallina", "aguila", "loro", "buho", "lechuza", "pato", "gallo", "cisne",
+            "pinguino", "flamenco", "colibri", "gaviota", "halcon", "cuervo", "pavo",
+        ],
+    ),
+    (
+        "reptil_anfibio",
+        &[
+            "ajolote",
+            "rana",
+            "tortuga",
+            "salamandra",
+            "lagarto",
+            "serpiente",
+            "culebra",
+            "cocodrilo",
+            "iguana",
+            "camaleon",
+            "sapo",
+        ],
+    ),
+    ("pez", &["tiburon", "pez", "atun", "salmon"]),
+    ("cefalopodo", &["pulpo", "calamar", "sepia"]),
+    (
+        "insecto",
+        &[
+            "hormiga",
+            "mariposa",
+            "abeja",
+            "mosca",
+            "mosquito",
+            "escarabajo",
+            "libelula",
+            "grillo",
+            "avispa",
+            "polilla",
+            "mariquita",
+        ],
+    ),
+    (
+        "vehiculo_terrestre",
+        &[
+            "bicicleta",
+            "carruaje",
+            "excavadora",
+            "coche",
+            "auto",
+            "carro",
+            "camion",
+            "moto",
+            "motocicleta",
+            "tren",
+            "autobus",
+            "tractor",
+            "patineta",
+        ],
+    ),
+    (
+        "vehiculo_aereo",
+        &["avion", "cohete", "helicoptero", "dron", "nave"],
+    ),
+    (
+        "vehiculo_acuatico",
+        &[
+            "velero",
+            "barca",
+            "barco",
+            "bote",
+            "submarino",
+            "canoa",
+            "lancha",
+            "yate",
+        ],
+    ),
+    (
+        "maquina",
+        &[
+            "robot",
+            "prensa",
+            "horno",
+            "lavadora",
+            "licuadora",
+            "impresora",
+            "grua",
+            "maquina",
+            "refrigerador",
+            "batidora",
+        ],
+    ),
+    (
+        "instrumento",
+        &[
+            "piano",
+            "guitarra",
+            "violin",
+            "tambor",
+            "trompeta",
+            "flauta",
+            "saxofon",
+            "arpa",
+            "bateria",
+            "violonchelo",
+            "acordeon",
+        ],
+    ),
+];
+const BUILDINGS: [&str; 9] = [
+    "casa", "castillo", "faro", "torre", "iglesia", "escuela", "edificio", "cabana", "molino",
+];
+
+/// Primera palabra con contenido del nombre, sin tildes ni artículos ni el rastro `@dibujo`.
+pub fn head_word(name: &str) -> Option<String> {
+    crate::facts::fold(&name.to_lowercase())
+        .split(|c: char| !c.is_alphanumeric())
+        .find(|w| {
+            !matches!(
+                *w,
+                "" | "el" | "la" | "los" | "las" | "un" | "una" | "unos" | "unas" | "dibujo"
+            )
+        })
+        .map(str::to_owned)
+}
+
+/// Clase de un sustantivo conocido (singular o plural), o `None` si el código no lo conoce.
+pub fn infer(name: &str) -> Option<&'static str> {
+    let head = head_word(name)?;
+    let lookup = |word: &str| {
+        LEXICON
+            .iter()
+            .find(|(_, words)| words.contains(&word))
+            .map(|(class, _)| *class)
+            .or_else(|| BUILDINGS.contains(&word).then_some("edificio"))
+    };
+    lookup(&head).or_else(|| {
+        head.strip_suffix("es")
+            .and_then(lookup)
+            .or_else(|| head.strip_suffix('s').and_then(lookup))
+    })
+}
+
 /// Clases cuyo sujeto no es una persona: el código dibuja la clase y el `cast` humano sobra.
 const NON_PERSON: [&str; 12] = [
     "mamifero",
@@ -85,6 +264,7 @@ pub fn absorb_with(raw: &mut Value, on: bool) {
         .and_then(|va| va.get("subject"))
         .and_then(Value::as_str)
         .unwrap_or("")
+        .replace("@dibujo", "")
         .trim()
         .chars()
         .take(40)
@@ -92,7 +272,9 @@ pub fn absorb_with(raw: &mut Value, on: bool) {
     if name.is_empty() {
         return;
     }
-    let class = given.map(|g| g.as_str().and_then(normalize).unwrap_or("otro"));
+    // Para un sustantivo conocido manda la clase del código; si no, la del modelo (o «otro» si no es válida).
+    let class =
+        infer(&name).or_else(|| given.map(|g| g.as_str().and_then(normalize).unwrap_or("otro")));
     let subject = match class {
         Some(class) => json!({"name": name, "class": class}),
         None => json!({"name": name}),

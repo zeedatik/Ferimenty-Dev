@@ -413,9 +413,15 @@ pub fn apply_with(
                 .any(|place| same_term(place, name))
     };
     let grounded = |name: &&str| eligible(name) && (spoken(name) || known_cast(name));
-    let Some(subject) = facts
-        .and_then(|f| f.subject.as_deref())
-        .filter(|name| eligible(name))
+    let Some(subject) = explicit
+        // Lo que el director declaró con una clase de no-persona manda sobre una palabra suelta de la ficha.
+        .filter(|s| s.class.as_deref().is_some_and(is_declared_class) && eligible(&s.name))
+        .map(|s| s.name.as_str())
+        .or_else(|| {
+            facts
+                .and_then(|f| f.subject.as_deref())
+                .filter(|name| eligible(name))
+        })
         .or_else(|| explicit.map(|s| s.name.as_str()).filter(grounded))
         // Un sujeto que el director declaró con una clase que no es persona no necesita nombrarse en
         // la narración de este plano (puede decir «se sentó» tras presentarlo antes).
