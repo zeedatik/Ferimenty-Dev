@@ -10,7 +10,9 @@ use crate::dto::{CheckoutRespuesta, CheckoutSolicitud, Derechos, PortalRespuesta
 use crate::entitlements::{EntitlementInput, entitlements, input_hash};
 use crate::error::{ApiError, Code};
 use crate::install::acceptance_rows;
-use crate::ports::{CheckoutRequest, Currency, InvoiceStatus, PlanKind, ProviderSubStatus};
+use crate::ports::{
+    CheckoutRequest, Currency, InvoiceStatus, PlanKind, ProviderSubStatus, ProviderSubscription,
+};
 use crate::records::{
     Account, EntitlementsRec, InvoiceRec, PaymentAttempt, SocialPeriod, Subscription, WebhookEvent,
 };
@@ -51,14 +53,14 @@ const EVENT_LEASE_SECS: i64 = 60;
 /// Tras estos intentos fallidos el evento queda `fallido` (sin trabajador completo).
 const MAX_EVENT_ATTEMPTS: u8 = 8;
 
-fn plan_name(plan: PlanKind) -> &'static str {
+pub(crate) fn plan_name(plan: PlanKind) -> &'static str {
     match plan {
         PlanKind::Mensual => "mensual",
         PlanKind::Anual => "anual",
     }
 }
 
-fn currency_name(c: Currency) -> &'static str {
+pub(crate) fn currency_name(c: Currency) -> &'static str {
     match c {
         Currency::USD => "USD",
         Currency::MXN => "MXN",
@@ -66,23 +68,23 @@ fn currency_name(c: Currency) -> &'static str {
 }
 
 /// Oferta, importe o identificador inválidos: el OpenAPI de `checkout` define 422 (no 400).
-fn invalid_offer() -> ApiError {
+pub(crate) fn invalid_offer() -> ApiError {
     ApiError::validation().with_status(422)
 }
 
-fn payable_key(cuenta_id: &str) -> String {
+pub(crate) fn payable_key(cuenta_id: &str) -> String {
     format!("intento_pagable:{cuenta_id}")
 }
 
-fn terminal_subscription(estado: &str) -> bool {
+pub(crate) fn terminal_subscription(estado: &str) -> bool {
     matches!(estado, "canceled" | "incomplete_expired")
 }
 
-fn terminal_attempt(estado: &str) -> bool {
+pub(crate) fn terminal_attempt(estado: &str) -> bool {
     matches!(estado, "confirmado" | "cancelado" | "expirado" | "fallido")
 }
 
-fn blocked(acc: &Account) -> bool {
+pub(crate) fn blocked(acc: &Account) -> bool {
     matches!(acc.estado.as_str(), "suspendida" | "cerrada")
 }
 
@@ -142,6 +144,7 @@ impl Cloud {
         // quedaría sin derechos. Las sucesoras están fuera de alcance (docs/contratos, H-20).
         if let Some(sub) = store::load::<Subscription>(store, &cuenta_id).await?
             && !terminal_subscription(&sub.estado_proveedor)
+            && !crate::transfer::lapsed(&sub, self.clock.now())
         {
             return Err(ApiError::new(Code::SuscripcionActiva));
         }
@@ -255,6 +258,9 @@ impl Cloud {
         )
         .await?;
         let sub = self.current_subscription(&session.cuenta_id).await?;
+        if sub.proveedor == crate::transfer::PROVIDER {
+            return Err(ApiError::unavailable());
+        }
         let url = self
             .payments
             .create_portal(&sub.customer_ref)
@@ -275,6 +281,10 @@ impl Cloud {
         )
         .await?;
         let sub = self.current_subscription(&session.cuenta_id).await?;
+        if sub.proveedor == crate::transfer::PROVIDER {
+            // Sin renovación automática: no hay nada que cancelar, vence sola.
+            return self.my_subscription(session).await;
+        }
         self.payments
             .cancel_at_period_end(&sub.sub_ref)
             .await
@@ -473,6 +483,18 @@ impl Cloud {
             Ok(None) => return Ok(Converged::Missing),
             Err(_) => return Err(ApiError::unavailable()),
         };
+        self.converge_remote(self.payments.name(), remote, extra)
+            .await
+    }
+
+    /// Escribe el estado ya leído de un proveedor (`proveedor` es el nombre que se guarda). Lo usa
+    /// la transferencia manual, cuyo «proveedor» es una confirmación de administrador.
+    pub(crate) async fn converge_remote(
+        &self,
+        proveedor: &str,
+        remote: ProviderSubscription,
+        extra: Vec<Op>,
+    ) -> Result<Converged, ApiError> {
         let store = self.store.as_ref();
         let now = self.clock.now();
         let Some(account) = store::load::<Account>(store, &remote.cuenta_id).await? else {
@@ -487,7 +509,7 @@ impl Cloud {
         }
         let sub = Subscription {
             cuenta_id: remote.cuenta_id.clone(),
-            proveedor: self.payments.name().into(),
+            proveedor: proveedor.into(),
             sub_ref: remote.sub_ref.clone(),
             customer_ref: remote.customer_ref.clone(),
             estado_proveedor: remote.estado.as_str().into(),

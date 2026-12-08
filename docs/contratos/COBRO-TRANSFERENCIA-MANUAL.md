@@ -1,6 +1,6 @@
 # Cobro por transferencia directa (activación manual)
 
-Estado: **propuesto** (2026-12-08), sin implementar. Hoy el Cloud cobra con Stripe (solo modo de prueba) y PayPal a través del puerto `PaymentProvider`; el recorrido de pago **no se ha probado de punta a punta con dinero real**. Para no depender de la aprobación de una pasarela, se añade un tercer método: **transferencia a la cuenta del negocio con activación manual**, que el dueño estima en 6 a 48 horas.
+Estado: **núcleo implementado** (2026-12-08): `ferimenty-cloud-core::transfer` y 7 pruebas en el testkit. Faltan las rutas HTTP, la tarjeta y la pantalla en la web y los datos reales de la cuenta. Hoy el Cloud cobra con Stripe (solo modo de prueba) y PayPal a través del puerto `PaymentProvider`; el recorrido de pago **no se ha probado de punta a punta con dinero real**. Para no depender de la aprobación de una pasarela, se añade un tercer método: **transferencia a la cuenta del negocio con activación manual**, que el dueño estima en 6 a 48 horas.
 
 ## Flujo
 1. El usuario elige «Transferencia» en `/planes/` y recibe los datos de la cuenta del negocio y una **referencia única**: su **correo asociado a la cuenta de Ferimenty** más un código corto del intento (`FER-XXXX`), que va en el concepto. El correo solo no basta para casar el pago (puede haber dos intentos o un cambio de correo); el código evita ambigüedades.

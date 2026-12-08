@@ -26,6 +26,7 @@ pub mod social;
 pub mod store;
 pub mod subscriptions;
 pub mod time;
+pub mod transfer;
 mod usage_ledger;
 pub mod util;
 pub mod waitlist;
