@@ -313,7 +313,7 @@ pub(super) fn entity_template_layers(
                         ]
                     })
                     .collect();
-                stroke(&points, 3, line)
+                stroke(&points, 3, detail)
             };
             vec![
                 ring(24.0, 68.0, 17.0),

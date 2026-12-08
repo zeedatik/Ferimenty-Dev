@@ -11,6 +11,7 @@ mod scene_staging;
 pub(crate) mod scenes;
 pub(crate) mod script;
 pub(crate) mod segment;
+mod subject_llm;
 pub(crate) mod voice;
 
 use crate::core::{Ctx, Inner, Outcome, Plan};

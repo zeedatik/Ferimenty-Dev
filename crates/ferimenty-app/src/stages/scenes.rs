@@ -6,6 +6,7 @@
 //! El LLM y Chromium NUNCA están vivos a la vez: fase LLM (puerta `llm`, `unload` al terminar) ->
 //! fase de captura (puerta `chromium`) -> (si hay correcciones) otra ronda.
 
+use super::subject_llm;
 use crate::core::{Ctx, Inner, Outcome};
 use crate::llm::{Generation, system_prompt};
 use crate::stages::{issue, validation};
@@ -1873,6 +1874,8 @@ async fn direct(
                     direction.action = action_prompt(&va).chars().take(160).collect();
                     direction.visual_action = Some(va);
                 }
+                subject_llm::classify_subject(ctx, &mut direction, &brief.beat.narration).await?;
+                subject_llm::carry_story_subject(ctx, p, &mut direction).await;
                 complete_local_direction(&mut direction, &brief);
                 frame_informative_subject(p, &mut direction, &brief);
                 refine_resolution(ctx, &brief, &mut direction).await;

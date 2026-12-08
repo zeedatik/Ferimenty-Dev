@@ -159,6 +159,26 @@ fn line_width(layer: &Value) -> Option<u64> {
     }
 }
 
+/// Token de color de un adjetivo de color que acompaña al nombre del sujeto, si lo hay.
+fn name_color(name: &str) -> Option<&'static str> {
+    fold(&name.to_lowercase())
+        .split(|c: char| !c.is_alphanumeric())
+        .find_map(|word| match word {
+            "blanco" | "blanca" => Some("blanco"),
+            "rojo" | "roja" => Some("rojo"),
+            "amarillo" | "amarilla" => Some("amarillo"),
+            "azul" => Some("azul"),
+            "verde" => Some("verde"),
+            "naranja" | "anaranjado" | "anaranjada" => Some("naranja"),
+            "negro" | "negra" => Some("carbon"),
+            "gris" | "plateado" | "plateada" => Some("gris"),
+            "morado" | "morada" | "violeta" => Some("violeta"),
+            "rosa" | "rosado" | "rosada" => Some("rosa"),
+            "celeste" => Some("celeste"),
+            _ => None,
+        })
+}
+
 fn subject_template(
     name: &str,
     class: Option<&str>,
@@ -197,7 +217,11 @@ fn subject_template(
         "pangolin" => "beige",
         _ => "",
     };
-    let body = if tokens.color(preferred).is_some() {
+    // Un color que el nombre del sujeto trae («avión blanco», «bicicleta roja») manda sobre el de la paleta.
+    let named = name_color(name).filter(|color| tokens.color(color).is_some());
+    let body = if let Some(color) = named {
+        color
+    } else if tokens.color(preferred).is_some() {
         preferred
     } else {
         tokens.accent_token(bg)?
@@ -1147,6 +1171,22 @@ mod tests {
         // Un sujeto que no es una especie conocida respeta la clase del modelo y una persona no tiene plantilla.
         assert!(svg("lila", Some("persona")).is_none());
         assert!(svg("zzz", Some("mamifero")).is_some());
+    }
+
+    #[test]
+    fn a_color_in_the_subject_name_colors_the_template() {
+        use ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS;
+        let tokens = StyleTokens::load(CORE_STYLE_PRESETS[0], None).unwrap();
+        let bg = tokens.bgs.keys().next().unwrap().clone();
+        let svg = |name: &str| subject_template(name, None, &tokens, &bg).unwrap().svg;
+        assert_eq!(name_color("Avión blanco @dibujo"), Some("blanco"));
+        assert_eq!(name_color("la bicicleta roja"), Some("rojo"));
+        assert_eq!(name_color("piano de cola negro"), Some("carbon"));
+        assert_eq!(name_color("pulpo"), None);
+        assert_ne!(svg("coche rojo"), svg("coche"));
+        assert_ne!(svg("coche rojo"), svg("coche azul"));
+        // Un color que la paleta del preset no tiene no se aplica.
+        assert!(subject_template("coche rojo", None, &tokens, &bg).is_some());
     }
 
     #[test]

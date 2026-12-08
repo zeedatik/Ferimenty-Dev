@@ -3,7 +3,9 @@
 
 use ferimenty_domain::SceneDirection;
 use ferimenty_playbook::fidelity::fill_derived_fields;
-use ferimenty_playbook::subject_class::{CLASSES, absorb_with, head_word, infer, normalize};
+use ferimenty_playbook::subject_class::{
+    CLASSES, absorb_with, head_word, infer, is_non_person, normalize,
+};
 use serde_json::{Value, json};
 
 fn raw(extra: Value) -> Value {
@@ -231,4 +233,12 @@ fn the_code_class_beats_the_model_class_for_a_known_noun() {
             .as_deref(),
         Some("mamifero")
     );
+}
+
+#[test]
+fn only_species_vehicles_machines_instruments_and_buildings_are_non_person() {
+    for class in CLASSES {
+        let expected = !matches!(class, "persona" | "fenomeno_lugar" | "otro");
+        assert_eq!(is_non_person(class), expected, "{class}");
+    }
 }

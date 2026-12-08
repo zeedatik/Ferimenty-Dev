@@ -223,6 +223,11 @@ pub fn infer(name: &str) -> Option<&'static str> {
     })
 }
 
+/// ¿La clase es de un sujeto que no es una persona ni un lugar (el código dibuja su silueta)?
+pub fn is_non_person(class: &str) -> bool {
+    NON_PERSON.contains(&class)
+}
+
 /// Clases cuyo sujeto no es una persona: el código dibuja la clase y el `cast` humano sobra.
 const NON_PERSON: [&str; 12] = [
     "mamifero",
