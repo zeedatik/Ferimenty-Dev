@@ -6,6 +6,7 @@ use ferimenty_adapter_capture_chromium::{ChromiumCapturer, ChromiumConfig};
 use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
 use ferimenty_adapter_fs::FsArtifactStore;
 use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig, RequestLimits};
+use ferimenty_adapter_llm_openai::{OpenAiBackend, OpenAiConfig};
 use ferimenty_adapter_sqlite::SqliteRepository;
 use ferimenty_adapter_tts_http::{HttpTts, HttpTtsConfig, QwenConfig, QwenTts};
 use ferimenty_adapter_tts_say::{SayConfig, SayTts};
@@ -134,6 +135,41 @@ pub fn ollama_config(l: &LlmConfig) -> OllamaConfig {
 
 /// Comprueba conectividad y modelos sin cargar pesos ni abrir una base de proyectos.
 pub async fn check_llm(cfg: &Config) -> Result<(), FerimentyError> {
+    if cfg.llm.adapter == "openai" {
+        let model = ferimenty_config::openai_model(&cfg.llm).unwrap_or_default();
+        let mut c = OpenAiConfig::local(cfg.llm.base_url.as_deref().unwrap_or_default(), model);
+        c.api_key = cfg
+            .llm
+            .api_key_env
+            .as_deref()
+            .and_then(|name| std::env::var(name).ok())
+            .filter(|key| !key.trim().is_empty());
+        let report = OpenAiBackend::new(c)?.diagnostics().await.ok_or_else(|| {
+            FerimentyError::Internal("el servidor no devolvió su diagnóstico".into())
+        })?;
+        if let Some(error) = report.error {
+            return Err(FerimentyError::ToolMissing(error));
+        }
+        println!(
+            "Servidor compatible con OpenAI disponible en {}",
+            report.endpoint
+        );
+        for model in report.models {
+            let status = if model.installed {
+                "disponible"
+            } else {
+                "no aparece en la lista"
+            };
+            println!("{}: {} ({status})", model.role, model.name);
+            if !model.installed {
+                return Err(FerimentyError::ToolMissing(format!(
+                    "Falta el modelo {}",
+                    model.name
+                )));
+            }
+        }
+        return Ok(());
+    }
     if cfg.llm.adapter != "ollama" {
         println!(
             "LLM: {} (sin servidor Ollama en este perfil)",
@@ -205,6 +241,21 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             ferimenty_app::llm_trace::TracingLlm::from_env(
                 Arc::new(OllamaBackend::new(c)?),
                 num_ctx,
+            )?
+        }
+        "openai" => {
+            let model = ferimenty_config::openai_model(&cfg.llm).unwrap_or_default();
+            let mut c = OpenAiConfig::local(cfg.llm.base_url.as_deref().unwrap_or_default(), model);
+            // La clave se lee del entorno por su nombre; si la variable no existe se sigue sin clave.
+            c.api_key = cfg
+                .llm
+                .api_key_env
+                .as_deref()
+                .and_then(|name| std::env::var(name).ok())
+                .filter(|key| !key.trim().is_empty());
+            ferimenty_app::llm_trace::TracingLlm::from_env(
+                Arc::new(OpenAiBackend::new(c)?),
+                cfg.llm.num_ctx.unwrap_or(4096),
             )?
         }
         _ => Arc::new(FakeLlm::new()),

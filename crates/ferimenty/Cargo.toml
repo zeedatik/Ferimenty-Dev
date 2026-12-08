@@ -24,6 +24,7 @@ ferimenty-testkit.workspace = true
 ferimenty-adapter-sqlite.workspace = true
 ferimenty-adapter-fs.workspace = true
 ferimenty-adapter-llm-ollama.workspace = true
+ferimenty-adapter-llm-openai.workspace = true
 ferimenty-adapter-capture-chromium.workspace = true
 ferimenty-adapter-ffmpeg.workspace = true
 ferimenty-adapter-tts-say.workspace = true

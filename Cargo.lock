@@ -887,6 +887,7 @@ dependencies = [
  "ferimenty-adapter-fs",
  "ferimenty-adapter-http",
  "ferimenty-adapter-llm-ollama",
+ "ferimenty-adapter-llm-openai",
  "ferimenty-adapter-mcp",
  "ferimenty-adapter-sqlite",
  "ferimenty-adapter-tts-http",

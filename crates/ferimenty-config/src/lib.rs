@@ -68,7 +68,7 @@ impl Default for DataConfig {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct LlmConfig {
-    /// "fake" | "ollama"
+    /// "fake" | "ollama" | "openai" (cualquier servidor con la API `/v1/chat/completions`)
     pub adapter: String,
     #[serde(default)]
     pub base_url: Option<String>,
@@ -91,6 +91,9 @@ pub struct LlmConfig {
     pub thinking_budget_tokens: Option<u32>,
     #[serde(default)]
     pub keep_alive: Option<String>,
+    /// Solo `openai`: NOMBRE de la variable de entorno con la clave de la API. La clave nunca va en el perfil.
+    #[serde(default)]
+    pub api_key_env: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
@@ -189,6 +192,15 @@ impl Default for McpConfig {
     }
 }
 
+/// Modelo único de un servidor `openai`: no hay roles de modelo como en Ollama.
+pub fn openai_model(llm: &LlmConfig) -> Option<&str> {
+    [&llm.scene_model, &llm.writer_model, &llm.planner_model]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .find(|m| !m.trim().is_empty())
+}
+
 impl Config {
     pub fn from_toml_str(s: &str) -> Result<Self, ConfigError> {
         let cfg: Config = toml::from_str(s)?;
@@ -215,7 +227,7 @@ impl Config {
                 )))
             }
         }
-        one_of("llm", &self.llm.adapter, &["fake", "ollama"])?;
+        one_of("llm", &self.llm.adapter, &["fake", "ollama", "openai"])?;
         one_of("tts", &self.tts.adapter, &["fake", "say", "http", "qwen"])?;
         one_of("align", &self.align.adapter, &["proportional"])?;
         one_of("capture", &self.capture.adapter, &["fake", "chromium"])?;
@@ -227,6 +239,17 @@ impl Config {
         }
         if self.llm.adapter == "ollama" && self.llm.base_url.is_none() {
             return Err(ConfigError::Invalid("[llm] ollama exige base_url".into()));
+        }
+        if self.llm.adapter == "openai" {
+            if self.llm.base_url.is_none() {
+                return Err(ConfigError::Invalid("[llm] openai exige base_url".into()));
+            }
+            if openai_model(&self.llm).is_none() {
+                return Err(ConfigError::Invalid(
+                    "[llm] openai exige un modelo (scene_model, writer_model o planner_model)"
+                        .into(),
+                ));
+            }
         }
         if self.tts.adapter == "http" && self.tts.base_url.is_none() {
             return Err(ConfigError::Invalid("[tts] http exige base_url".into()));
@@ -301,6 +324,28 @@ mod tests {
             let s = toml::to_string(&c).unwrap();
             assert_eq!(Config::from_toml_str(&s).unwrap(), c);
         }
+    }
+
+    #[test]
+    fn openai_adapter_needs_a_url_and_a_model_and_never_a_key_in_the_profile() {
+        for toml in [
+            "[llm]\nadapter=\"openai\"\nscene_model=\"m\"",
+            "[llm]\nadapter=\"openai\"\nbase_url=\"http://127.0.0.1:1234\"",
+        ] {
+            let mut c = Config::from_toml_str(DEV_MAC).unwrap();
+            let parsed: toml::Value = toml::from_str(toml).unwrap();
+            c.llm = parsed["llm"].clone().try_into().unwrap();
+            assert!(c.validate().is_err(), "{toml}");
+        }
+        let mut c = Config::from_toml_str(DEV_MAC).unwrap();
+        c.llm.adapter = "openai".into();
+        c.llm.base_url = Some("http://127.0.0.1:1234".into());
+        c.llm.scene_model = Some("modelo".into());
+        c.llm.api_key_env = Some("MI_CLAVE".into());
+        assert!(c.validate().is_ok());
+        assert_eq!(openai_model(&c.llm), Some("modelo"));
+        // Un campo `api_key` en el perfil no existe: el archivo lo rechazaría.
+        assert!(toml::from_str::<LlmConfig>("adapter=\"openai\"\napi_key=\"secreto\"").is_err());
     }
 
     #[test]
