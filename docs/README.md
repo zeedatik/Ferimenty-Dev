@@ -379,3 +379,4 @@ Técnicas (prioridades y comandos en el bloque «Estado actual» del registro de
 Legales y proveedores:
 - Revisión de abogado ([J] en 09, 13 y `legal/`; los borradores tienen campos `[POR COMPLETAR]`): jurisdicción y datos del titular; plazos de actualización (15/30 d), retención de aceptaciones (5/10 años), de reportes y de correos bloqueados (24 m); art. 50(2) AI Act (aviso de contenido generado por IA en el video); contenido sexual con menores; DMCA; atestación de la réplica de voz.
 - Proveedores: precios de 10 de fuentes secundarias (confirmar); Resend + respaldo de correo; licencia de TwIL si algún día se reconsiderara.
+| [manual-conectar-un-llm.md](manual-conectar-un-llm.md) | Guía de usuario para conectar un LLM local o externo (Configuración › Conexiones locales). |
