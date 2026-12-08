@@ -1123,3 +1123,10 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - **Qué.** Inventario del equipo (SO, CPU, RAM, GPU Metal/NVIDIA/AMD) y recomendación de un modelo de Ollama (`recommend`): GPU primero aunque sea antigua, memoria unificada en Mac, y CPU como último recurso con aviso de lentitud. Las sondas son inyectables (`Probe`); el binario `ferimenty-hw` y las sondas nativas van tras la característica `native-probes`.
 - **Origen.** Lo empezó Codex antes de agotar su uso; lo revisé, pasa 6 pruebas y clippy sin avisos, y lo integro tal cual.
 - **Pendiente.** Conectarlo a «Analizar mi equipo» en Configuración › Conexiones locales.
+
+## Agente A · conector compatible con OpenAI (2026-12-08)
+
+- **Qué.** Crate `ferimenty-adapter-llm-openai`: `OpenAiBackend` implementa `LlmBackend` sobre `/v1/chat/completions` (LM Studio, llama.cpp, Jan, vLLM, LocalAI, KoboldCpp, Ollama en `/v1` o una API externa con clave). `list_models` lee `/v1/models`; `probe` + `candidates(host)` sondean Ollama 11434, LM Studio 1234, llama.cpp o LocalAI 8080, Jan 1337, vLLM 8000 y KoboldCpp 5001 en paralelo.
+- **Decisiones.** Salida estructurada con `response_format: json_schema`; si el servidor responde 400 o 422, se repite una vez con el esquema escrito en el mensaje de sistema y se recuerda para las siguientes llamadas. Cancelable (sondeo de 50 ms). La clave solo viaja por HTTPS o a la propia máquina y no aparece en los errores. Sin razonamiento por presupuesto (`Thinking` se ignora): es el comportamiento más simple y portable.
+- **Pruebas.** 7 con servidor simulado (contenido y tokens, respaldo del esquema, errores sin filtrar la clave, clave por HTTP rechazada, cancelación, listado y sondeo, diagnóstico). Clippy sin avisos. No se ha probado contra un LM Studio o llama.cpp reales.
+- **Pendiente.** Conectarlo en `ferimenty` (elegir el adaptador por la conexión del proyecto) y a la pantalla de Conexiones.

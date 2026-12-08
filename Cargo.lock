@@ -997,6 +997,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferimenty-adapter-llm-openai"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ferimenty-domain",
+ "ferimenty-ports",
+ "reqwest",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
 name = "ferimenty-adapter-mcp"
 version = "0.1.0"
 dependencies = [
