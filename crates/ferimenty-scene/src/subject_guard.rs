@@ -417,6 +417,13 @@ pub fn apply_with(
         .and_then(|f| f.subject.as_deref())
         .filter(|name| eligible(name))
         .or_else(|| explicit.map(|s| s.name.as_str()).filter(grounded))
+        // Un sujeto que el director declaró con una clase que no es persona no necesita nombrarse en
+        // la narración de este plano (puede decir «se sentó» tras presentarlo antes).
+        .or_else(|| {
+            explicit
+                .filter(|s| s.class.as_deref().is_some_and(is_declared_class) && eligible(&s.name))
+                .map(|s| s.name.as_str())
+        })
         .or_else(|| action.map(|a| a.subject.as_str()).filter(grounded))
         .or_else(|| {
             (matches!(drawing, SubjectDrawing::Cascade(_))
@@ -434,6 +441,21 @@ pub fn apply_with(
                 "subject_missing",
                 "/resolution",
                 reason.into(),
+                "el sujeto del plano",
+            )];
+        }
+        // Nada que mostrar y ningún sujeto identificado: que no pase por una captura válida.
+        if matches!(drawing, SubjectDrawing::Cascade(_))
+            && action.is_some_and(|a| !a.subject.trim().is_empty())
+            && spec.cast.is_empty()
+            && spec.props.is_empty()
+            && spec.fragment.is_none()
+            && spec.html.is_none()
+        {
+            return vec![issue(
+                "empty_frame",
+                "/resolution",
+                "El plano quedó sin contenido narrativo.".into(),
                 "el sujeto del plano",
             )];
         }
@@ -677,6 +699,25 @@ pub fn apply_with(
 }
 
 /// Protege el contenido automático; las decisiones que el usuario editó pasan por su propio flujo.
+/// Clases cerradas del director cuyo sujeto no es una persona ni un lugar.
+fn is_declared_class(class: &str) -> bool {
+    [
+        "mamifero",
+        "ave",
+        "reptil_anfibio",
+        "pez",
+        "cefalopodo",
+        "insecto",
+        "vehiculo_terrestre",
+        "vehiculo_aereo",
+        "vehiculo_acuatico",
+        "maquina",
+        "instrumento",
+        "edificio",
+    ]
+    .contains(&class)
+}
+
 pub fn is_automatic(direction: Option<&SceneDirection>) -> bool {
     direction.is_none_or(|d| {
         d.user_note.is_none()
@@ -931,6 +972,61 @@ mod tests {
             assert_eq!(scene.resolution.unwrap().resolved_by, expected, "{name}");
             assert!(scene.cast.is_empty());
         }
+    }
+
+    fn pulpo_direction(declared: bool) -> ferimenty_domain::SceneDirection {
+        let mut value = json!({
+            "action": "el pulpo se sienta", "focal_point": "el pulpo", "composition": "centrada",
+            "visual_action": {"subject": "pulpo", "verb": "sentarse", "must_show": ["pulpo @dibujo"]}
+        });
+        if declared {
+            value["subject"] = json!({"name": "pulpo", "class": "cefalopodo"});
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_declared_non_person_subject_is_drawn_even_if_the_narration_does_not_name_it() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let template = |_: &str, class: Option<&str>| {
+            assert_eq!(class, Some("cefalopodo"));
+            Some(ferimenty_domain::Fragment {
+                slot: "center".into(),
+                viewbox: "0 0 100 100".into(),
+                svg: r#"<circle cx="50" cy="50" r="45" fill="currentColor"/>"#.into(),
+            })
+        };
+        let mut scene = spec(&style, &tokens, json!([]), json!([]));
+        apply_with(
+            &mut scene,
+            &brief("Se sentó en el tablero.", ""),
+            Some(&pulpo_direction(true)),
+            SubjectDrawing::Cascade(&template),
+            &style,
+            &tokens,
+        );
+        assert_eq!(scene.resolution.unwrap().resolved_by, ResolvedBy::Template);
+    }
+
+    #[test]
+    fn an_unnamed_undeclared_subject_with_nothing_on_screen_is_reported_as_empty() {
+        let style = StyleConfig::default();
+        let tokens = StyleTokens::load(&style.preset, None).unwrap();
+        let template = |_: &str, _: Option<&str>| None;
+        let mut scene = spec(&style, &tokens, json!([]), json!([]));
+        let findings = apply_with(
+            &mut scene,
+            &brief("Se sentó en el tablero.", ""),
+            Some(&pulpo_direction(false)),
+            SubjectDrawing::Cascade(&template),
+            &style,
+            &tokens,
+        );
+        assert!(
+            findings.iter().any(|f| f.code == "empty_frame"),
+            "{findings:?}"
+        );
     }
 
     #[test]

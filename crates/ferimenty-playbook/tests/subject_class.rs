@@ -116,3 +116,40 @@ fn the_prompt_module_lists_exactly_the_closed_classes() {
     // Sin la bandera (las pruebas), el módulo no se inyecta.
     assert!(!ferimenty_playbook::subject_class::enabled());
 }
+
+#[test]
+fn a_missing_class_still_declares_the_subject_so_the_cascade_can_infer_it() {
+    let mut value = raw(json!({}));
+    absorb_with(&mut value, true);
+    let subject = serde_json::from_value::<SceneDirection>(value)
+        .unwrap()
+        .subject
+        .unwrap();
+    assert_eq!((subject.name.as_str(), subject.class), ("pulpo", None));
+    // Sin sujeto en la acción visual no se inventa uno.
+    let mut empty = raw(json!({"visual_action": {"subject": "", "verb": "x", "must_show": []}}));
+    absorb_with(&mut empty, true);
+    assert!(
+        serde_json::from_value::<SceneDirection>(empty)
+            .unwrap()
+            .subject
+            .is_none()
+    );
+}
+
+#[test]
+fn a_non_person_class_empties_the_cast_and_a_person_or_place_keeps_it() {
+    let cast = json!([{"who": "cuerpo", "intent": "de pie", "size": "large"}]);
+    for (class, kept) in [
+        ("cefalopodo", false),
+        ("instrumento", false),
+        ("persona", true),
+        ("fenomeno_lugar", true),
+        ("otro", true),
+    ] {
+        let mut value = raw(json!({"subject_class": class, "cast": cast}));
+        absorb_with(&mut value, true);
+        let d = serde_json::from_value::<SceneDirection>(value).unwrap();
+        assert_eq!(!d.cast.is_empty(), kept, "{class}");
+    }
+}

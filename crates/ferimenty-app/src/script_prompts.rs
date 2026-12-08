@@ -198,6 +198,48 @@ fn keep_subject_enabled() -> bool {
     std::env::var(KEEP_SUBJECT_FLAG).is_ok_and(|v| v == "1")
 }
 
+/// Palabras que indican que la idea habla de una persona (con ellas se sigue ofreciendo un nombre).
+fn idea_mentions_a_person(idea: &str) -> bool {
+    const CUES: [&str; 28] = [
+        "persona",
+        "hombre",
+        "mujer",
+        "niño",
+        "niña",
+        "nino",
+        "nina",
+        "chico",
+        "chica",
+        "joven",
+        "anciano",
+        "anciana",
+        "abuelo",
+        "abuela",
+        "madre",
+        "padre",
+        "mamá",
+        "papá",
+        "doctor",
+        "doctora",
+        "maestro",
+        "maestra",
+        "estudiante",
+        "vendedor",
+        "vendedora",
+        "se llama",
+        "llamada",
+        "llamado",
+    ];
+    let idea = idea.to_lowercase();
+    idea.split(|c: char| !c.is_alphabetic() && c != ' ')
+        .collect::<String>()
+        .split_whitespace()
+        .any(|word| CUES.iter().any(|cue| !cue.contains(' ') && *cue == word))
+        || CUES
+            .iter()
+            .any(|cue| cue.contains(' ') && idea.contains(cue))
+}
+
 fn casting_hint(p: &Project) -> String {
     casting_hint_with(p, keep_subject_enabled())
 }
@@ -225,6 +267,11 @@ fn casting_hint_with(p: &Project, keep_subject: bool) -> String {
     let index = u8::from_str_radix(&hex[..2], 16).unwrap_or(0) as usize % ES.len();
     let (f, m) = ES[index];
     if p.ajustes.idioma.split('-').next() == Some("es") {
+        if keep_subject && !idea_mentions_a_person(&p.prompt_inicial) {
+            // Sin ninguna persona en la idea, ofrecer «Amalia» o «Darío» hace que un modelo pequeño
+            // convierta al animal o al objeto en una persona (jirafa → Amalia en la medición M1).
+            return "REPARTO: Conserva los nombres aportados por el usuario. El protagonista de la IDEA no es una persona: conserva ese sujeto (animal, objeto, máquina o criatura) y llámalo por su nombre común, por ejemplo «la jirafa» o «el pulpo». No lo cambies por una persona, no le pongas nombre de persona y no añadas personajes humanos con nombre.\n".to_owned();
+        }
         if keep_subject {
             return format!(
                 "REPARTO: Conserva los nombres aportados por el usuario. Si el protagonista de la IDEA es una persona sin nombre, elige {f} si es mujer o {m} si es hombre. Si es un animal, un objeto o una criatura, conserva ese sujeto como protagonista: no lo cambies por una persona ni le pongas nombre de persona. Mantén la identidad y el género establecidos. No uses nombres de ejemplo de otras indicaciones.\n"
@@ -530,6 +577,23 @@ mod tests {
         english.ajustes.idioma = "en".into();
         assert!(!casting_hint_with(&english, false).contains("animal"));
         assert!(casting_hint_with(&english, true).contains("keep it as the protagonist"));
+    }
+
+    #[test]
+    fn without_a_person_in_the_idea_the_hint_offers_no_person_names() {
+        let mut p = project(60.0);
+        p.prompt_inicial = "Una jirafa alta estira el cuello hasta la copa de un árbol".into();
+        let on = casting_hint_with(&p, true);
+        assert!(on.contains("no es una persona") && on.contains("«la jirafa»"));
+        for (f, m) in ["Amalia", "Darío", "Lía", "León", "Isabel", "Tadeo"].map(|n| (n, n)) {
+            assert!(!on.contains(f) && !on.contains(m), "{f}");
+        }
+        // Con la bandera apagada el texto de siempre no cambia, y con una persona se siguen ofreciendo nombres.
+        assert!(casting_hint_with(&p, false).contains("Para el personaje principal sin nombre"));
+        p.prompt_inicial = "Una mujer encuentra un pulpo".into();
+        assert!(casting_hint_with(&p, true).contains("elige"));
+        assert!(idea_mentions_a_person("El abuelo, con su perro"));
+        assert!(!idea_mentions_a_person("El piano de cola toca solo"));
     }
 
     #[test]

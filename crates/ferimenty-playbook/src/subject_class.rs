@@ -44,9 +44,29 @@ pub fn normalize(text: &str) -> Option<&'static str> {
     CLASSES.iter().copied().find(|c| *c == key)
 }
 
+/// Clases cuyo sujeto no es una persona: el código dibuja la clase y el `cast` humano sobra.
+const NON_PERSON: [&str; 12] = [
+    "mamifero",
+    "ave",
+    "reptil_anfibio",
+    "pez",
+    "cefalopodo",
+    "insecto",
+    "vehiculo_terrestre",
+    "vehiculo_aereo",
+    "vehiculo_acuatico",
+    "maquina",
+    "instrumento",
+    "edificio",
+];
+
 /// Saca `subject_class` de la respuesta cruda del director (siempre: el esquema de la dirección es
-/// cerrado y una clave desconocida la rechazaría) y, con la bandera encendida, la guarda como
-/// `subject.class`. Una clase que no está en la lista se guarda como `otro` para que quede rastro.
+/// cerrado y una clave desconocida la rechazaría) y, con la bandera encendida:
+/// - la guarda como `subject.class` (una clase que no está en la lista se guarda como `otro`);
+/// - si el modelo la omitió, declara igualmente `subject` con el nombre de `visual_action.subject` y sin
+///   clase, para que la cascada de B5 pueda inferirla por el nombre;
+/// - si la clase es de un sujeto que no es persona, vacía `cast` (un 4B ignora la instrucción del prompt
+///   y dibuja una persona con el título del sujeto).
 pub fn absorb(raw: &mut Value) {
     absorb_with(raw, enabled());
 }
@@ -56,20 +76,29 @@ pub fn absorb_with(raw: &mut Value, on: bool) {
     let Some(object) = raw.as_object_mut() else {
         return;
     };
-    let Some(given) = object.remove("subject_class") else {
-        return;
-    };
+    let given = object.remove("subject_class");
     if !on || object.contains_key("subject") {
         return;
     }
-    let class = given.as_str().and_then(normalize).unwrap_or("otro");
     let name = object
         .get("visual_action")
         .and_then(|va| va.get("subject"))
         .and_then(Value::as_str)
         .unwrap_or("")
+        .trim()
         .chars()
         .take(40)
         .collect::<String>();
-    object.insert("subject".into(), json!({"name": name, "class": class}));
+    if name.is_empty() {
+        return;
+    }
+    let class = given.map(|g| g.as_str().and_then(normalize).unwrap_or("otro"));
+    let subject = match class {
+        Some(class) => json!({"name": name, "class": class}),
+        None => json!({"name": name}),
+    };
+    object.insert("subject".into(), subject);
+    if class.is_some_and(|c| NON_PERSON.contains(&c)) {
+        object.insert("cast".into(), json!([]));
+    }
 }
