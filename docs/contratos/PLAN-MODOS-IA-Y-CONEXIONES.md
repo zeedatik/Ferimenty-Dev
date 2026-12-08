@@ -15,7 +15,7 @@ Además, al crear el proyecto, una casilla **«video semi-animado con muchas im�
 Si no hay IA de pago vinculada, solo está disponible el Híbrido con IA local (sin el paso final de mejora) y los otros dos modos se muestran desactivados con el motivo.
 
 ### Lo que añade el flujo híbrido a la interfaz
-Una selección múltiple de escenas con «enviar a mejorar», una **sugerencia automática** de cuáles marcar (marcadores honestos, sujeto no dibujado, repetidas, baja cobertura: ya las medimos), y la vista previa del proyecto antes de arrancar con **«local» o «suscripción externa»** claramente a la vista.
+Una selección múltiple de escenas con «enviar a mejorar» y una **marcación automática aprobada por el dueño**: la app preselecciona sola las escenas con marcador honesto, sujeto no dibujado, repetición de un plano anterior o baja cobertura (ya las medimos), con el motivo visible en cada una y la posibilidad de desmarcar o añadir otras a mano. Además, la vista previa del proyecto antes de arrancar con **«local» o «suscripción externa»** claramente a la vista.
 
 ## 2. Conexiones (en Configuración, sección «Conexiones locales», fuera de la vista principal)
 
@@ -27,10 +27,10 @@ Una selección múltiple de escenas con «enviar a mejorar», una **sugerencia a
 
 ### IA externa (de pago o de suscripción), tres vías
 1. **MCP (el cliente usa Ferimenty):** Claude Desktop, Claude Code y Codex CLI son clientes MCP. Ferimenty ya expone un servidor MCP (32 herramientas); falta el **modo anfitrión** ya diseñado en [MCP-LLM-ANFITRION](MCP-LLM-ANFITRION.md): herramientas para entregar la dirección o el dibujo de una escena. Se comprobó en esta Mac que `claude mcp` y `codex mcp` existen.
-2. **CLI (Ferimenty usa el cliente):** Ferimenty lanza `claude -p` o `codex exec` en modo no interactivo con el brief de la escena. **Hay que revisar los términos de cada proveedor antes de ofrecerlo con una suscripción de consumo**; Ferimenty nunca guarda ni toca las credenciales de esas herramientas.
+2. **CLI (Ferimenty usa el cliente), opción avanzada del usuario:** Ferimenty lanza `claude -p` o `codex exec` en modo no interactivo con el brief de la escena. **Los términos de cada suscripción son responsabilidad del usuario, no de Ferimenty**: al activar esta vía la interfaz muestra un aviso obligatorio («verifica que los términos de tu suscripción permiten este uso») que hay que aceptar, y el manual de usuario lo repite. Ferimenty nunca guarda ni toca las credenciales de esas herramientas, y no promociona esta vía como una función garantizada.
 3. **Clave de API:** Anthropic, OpenAI, Google (Gemini ofrece un endpoint compatible con OpenAI), Mistral, OpenRouter y otros. Es la vía más limpia en términos y la más predecible en consumo.
 
-Conectores que se pueden dejar armados para que el usuario solo diga «aquí está el modelo» o pulse «detectar»: **Ollama, compatible con OpenAI (cubre LM Studio, llama.cpp, vLLM, Jan, LocalAI, KoboldCpp y los de pago compatibles), Anthropic y la ruta MCP/CLI**. Pendiente de verificar al integrar cada uno: soporte de salida estructurada (`json_schema`) — varía entre servidores y habrá que sondearlo y tener respaldo — y los términos de las suscripciones.
+Conectores que se pueden dejar armados para que el usuario solo diga «aquí está el modelo» o pulse «detectar»: **Ollama, compatible con OpenAI (cubre LM Studio, llama.cpp, vLLM, Jan, LocalAI, KoboldCpp y los de pago compatibles), Anthropic y la ruta MCP/CLI**. Pendiente de verificar al integrar cada uno: soporte de salida estructurada (`json_schema`), que varía entre servidores y habrá que sondear con respaldo.
 
 ## 3. Seguridad y privacidad (no negociables)
 - Todo HTML o SVG que devuelva una IA externa es **entrada no confiable**: pasa por el saneador existente, la CSP por hash y Chromium sin acceso a archivos ni a la red (ya está en ENT-1 a ENT-3). Solo se aceptan etiquetas y atributos de una lista blanca.
@@ -54,6 +54,9 @@ Estado verificado hoy (solo lectura, por SSH): alcanzable, 14 GB de RAM, 207 GB 
 Lo que existe de la web: un sitio estático (`web/`) con inicio, entrar, registro, cuenta, planes, descarga, vincular y «conectar un modelo local», que hoy corre contra un Cloud simulado; el Cloud real (autenticación, vinculación, pagos) está pendiente de E2E. Por tanto **hoy se puede ver la landing y el flujo de inicio de sesión en local con el simulado, pero no está publicado ni conectado a un Cloud real**.
 
 **Decisión que necesito del dueño:** qué es «la web» para el producto: (a) solo el sitio (landing, cuenta, descarga) y la app sigue siendo de escritorio; o (b) también una versión web que ejecute el flujo en el servidor. La (b) cambia el reparto de costes (Chromium, FFmpeg y el LLM correrían en el servidor) y no se debe empezar sin decidirla.
+
+### Evaluación del servidor como base de la infraestructura de Ferimenty
+**Sirve para la fase de beta y los primeros usuarios, con condiciones.** A favor: 14 GB de RAM y 207 GB libres alcanzan de sobra para el Cloud (cuentas, suscripciones, descargas) y el sitio, que son ligeros; Docker, el túnel de Cloudflare y WARP ya están; el patrón del servidor (un único frontend publicado, el backend y la base de datos internos) coincide con la arquitectura de Ferimenty, que pone el sitio estático y el proxy a `/v1/*` en el frontend y deja Cloud y MongoDB en la red interna. En contra: es un equipo de casa, **un solo punto de fallo** (corriente, internet, temperatura sin monitoreo), sin UPS, sin GPU, y los cambios de sistema necesitan al humano porque no hay `sudo`. Antes de cobrar a usuarios reales: copias de seguridad cifradas **fuera** del equipo (por ejemplo a S3 con los créditos) con una restauración probada, un monitor externo de disponibilidad, un UPS, y un plan de mudanza a un VPS cuando haya clientes que paguen. No es el lugar para ejecutar la IA de los usuarios. Ajuste del borde: la única regla de tasa gratuita de Cloudflare apunta hoy a `/api/v1/auth/*` del proyecto anterior; Ferimenty usa `/v1/...`, así que se reconfigura al retirar el proyecto anterior.
 
 ## 6. Windows
 Se compila y prueba en el PC Windows con el release. Lista de comprobación: rutas y candado (sin `mkdir` de shell), detección de Chromium y FFmpeg, la voz (hoy `say` es solo de Mac; en Windows va el motor local de voz o `http`), permisos de la traza, y el detector de hardware con WMI.
