@@ -37,7 +37,7 @@ Conectores que se pueden dejar armados para que el usuario solo diga «aquí est
 - El texto del guion sale a un tercero solo con **consentimiento por proyecto**, y la interfaz dice exactamente qué se envía.
 - Un **presupuesto de uso** opcional por proyecto y un contador de tokens estimado antes de arrancar (ya medimos tokens reales con la traza).
 - Un caché de ilustraciones por hash: no se paga dos veces por la misma entidad en el mismo estilo (y da consistencia entre escenas).
-- Las banderas de fidelidad pasan a configuración de perfil y de proyecto (ver [banderas por configuración](FIDELIDAD-CONFIG-BANDERAS.md)); la traza del LLM nunca se activa en un servidor compartido.
+- Las banderas de fidelidad pasan a configuración de perfil y de proyecto (diseño en la rama `plan/info-config`, aún sin fusionar porque incluye una prueba sin compilar); la traza del LLM nunca se activa en un servidor compartido.
 
 ## 4. Hardware primero
 Un módulo en Rust (`ferimenty-hw`) que detecta, sin dependencias pesadas: sistema operativo, núcleos y modelo de CPU, RAM, y GPU:
