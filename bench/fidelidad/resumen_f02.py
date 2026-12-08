@@ -7,7 +7,8 @@ import sys
 import unicodedata
 
 raiz = pathlib.Path(sys.argv[1])
-fixture = json.loads(pathlib.Path("bench/fidelidad/fixtures/f02-sujetos-nuevos.json").read_text())["meta"]
+import os
+fixture = json.loads(pathlib.Path(os.environ.get("FIXTURE", "bench/fidelidad/fixtures/f02-sujetos-nuevos.json")).read_text())["meta"]
 
 
 def plano(texto):

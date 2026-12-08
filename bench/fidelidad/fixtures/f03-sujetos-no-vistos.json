@@ -1,0 +1,91 @@
+{
+  "descripcion": "Conjunto F0.3 (desarrollo sobre sujetos no vistos) del plan de fidelidad (2026-12-08): 12 sujetos que NO están en el léxico del código ni en F0.1 ni en F0.2, para medir si el método generaliza a sustantivos nuevos y no solo a los que se usaron para desarrollarlo. Escrito por el agente A antes de medir.",
+  "casos": {
+    "ornitorrinco": "Una historia breve en un río. Un ornitorrinco nada contra la corriente, sale a la orilla y se seca al sol sobre una piedra.",
+    "tucan": "Una historia breve en la selva. Un tucán de pico enorme se posa en una rama, abre las alas y come una fruta madura.",
+    "gecko": "Una historia breve en una casa. Un gecko verde trepa por la pared, se queda quieto junto a la lámpara y atrapa un mosquito.",
+    "caballito": "Una explicación breve del mar. Un caballito de mar se agarra con la cola a un alga y se mece con la corriente.",
+    "saltamontes": "Una historia breve en un campo. Un saltamontes verde salta de una hoja a otra y se detiene frente a una flor amarilla.",
+    "monopatin": "Una historia breve en la ciudad. Un monopatín rueda solo por una calle inclinada, pasa junto a un banco y se detiene en la esquina.",
+    "dirigible": "Una historia breve en el cielo. Un dirigible plateado se eleva sobre una ciudad, cruza una nube y aterriza en un campo.",
+    "kayak": "Una historia breve en un lago. Un kayak rojo avanza por un lago tranquilo, esquiva una roca y llega a una playa pequeña.",
+    "taladro": "Una explicación breve de una herramienta. Un taladro eléctrico muerde una pared, levanta polvo y deja un agujero limpio.",
+    "granero": "Una historia breve en el campo. Un granero rojo se ve al amanecer, se abre su puerta grande y sale un tractor viejo.",
+    "xilofono": "Una explicación breve de un instrumento. Un xilófono de madera espera en un aula, dos baquetas golpean las láminas y suenan las notas.",
+    "paraguas": "Una historia breve bajo la lluvia. Un paraguas amarillo se abre en una esquina, la lluvia golpea la tela y alguien lo cierra al entrar en casa."
+  },
+  "meta": {
+    "ornitorrinco": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "ornitorrinco",
+      "clase": "mamífero"
+    },
+    "tucan": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "tucán",
+      "clase": "ave"
+    },
+    "gecko": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "gecko",
+      "clase": "reptil"
+    },
+    "caballito": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "caballito de mar",
+      "clase": "pez"
+    },
+    "saltamontes": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "saltamontes",
+      "clase": "insecto"
+    },
+    "monopatin": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "monopatín",
+      "clase": "vehículo terrestre"
+    },
+    "dirigible": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "dirigible",
+      "clase": "vehículo aéreo"
+    },
+    "kayak": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "kayak",
+      "clase": "vehículo acuático"
+    },
+    "taladro": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "taladro",
+      "clase": "máquina"
+    },
+    "granero": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "granero",
+      "clase": "edificio"
+    },
+    "xilofono": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "xilófono",
+      "clase": "instrumento"
+    },
+    "paraguas": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "paraguas",
+      "clase": "objeto"
+    }
+  }
+}

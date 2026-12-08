@@ -1,0 +1,91 @@
+{
+  "descripcion": "Conjunto F0.4 (reserva final: no se ejecuta ni se mira hasta el cierre de la ronda) del plan de fidelidad (2026-12-08): 12 sujetos que NO están en el léxico del código ni en F0.1 ni en F0.2, para medir si el método generaliza a sustantivos nuevos y no solo a los que se usaron para desarrollarlo. Escrito por el agente A antes de medir.",
+  "casos": {
+    "zarigueya": "Una historia breve de noche. Una zarigüeya cruza un jardín, trepa a un árbol y se cuelga de la cola.",
+    "pelicano": "Una historia breve en la costa. Un pelícano vuela sobre el mar, se lanza al agua y sale con un pez en el pico.",
+    "lagartija": "Una historia breve en un muro. Una lagartija toma el sol sobre una piedra, mueve la cabeza y se esconde en una grieta.",
+    "medusa": "Una explicación breve del océano. Una medusa transparente sube despacio, abre su campana y deja caer sus tentáculos.",
+    "ciempies": "Una historia breve en un jardín. Un ciempiés marrón sale de debajo de una maceta, camina por la tierra y se mete en una grieta.",
+    "ambulancia": "Una historia breve en la ciudad. Una ambulancia blanca arranca con la sirena encendida, cruza un semáforo y llega a la puerta de un hospital.",
+    "paracaidas": "Una historia breve en el aire. Un paracaídas naranja se abre sobre un valle, desciende despacio y toca un prado verde.",
+    "balsa": "Una historia breve en un río. Una balsa de troncos baja por un río, pasa bajo un puente y se detiene en un remanso.",
+    "tostadora": "Una explicación breve de la cocina. Una tostadora plateada calienta dos rebanadas de pan, salta el resorte y salen tostadas.",
+    "pagoda": "Una historia breve en la montaña. Una pagoda de tejados curvos aparece entre la niebla, se enciende un farol y suena una campana.",
+    "ocarina": "Una explicación breve de un instrumento. Una ocarina de barro descansa en una mesa, unos dedos tapan los agujeros y sale un sonido suave.",
+    "telescopio": "Una historia breve de noche. Un telescopio apunta al cielo desde un tejado, gira hacia la luna y muestra sus cráteres."
+  },
+  "meta": {
+    "zarigueya": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "zarigüeya",
+      "clase": "mamífero"
+    },
+    "pelicano": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "pelícano",
+      "clase": "ave"
+    },
+    "lagartija": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "lagartija",
+      "clase": "reptil"
+    },
+    "medusa": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "medusa",
+      "clase": "pez"
+    },
+    "ciempies": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "ciempiés",
+      "clase": "insecto"
+    },
+    "ambulancia": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "ambulancia",
+      "clase": "vehículo terrestre"
+    },
+    "paracaidas": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "paracaídas",
+      "clase": "vehículo aéreo"
+    },
+    "balsa": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "balsa",
+      "clase": "vehículo acuático"
+    },
+    "tostadora": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "tostadora",
+      "clase": "máquina"
+    },
+    "pagoda": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "pagoda",
+      "clase": "edificio"
+    },
+    "ocarina": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "ocarina",
+      "clase": "instrumento"
+    },
+    "telescopio": {
+      "tema": "sujeto no humano nuevo",
+      "planos": 3,
+      "sujeto": "telescopio",
+      "clase": "objeto"
+    }
+  }
+}
