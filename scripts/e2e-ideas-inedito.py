@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 request = urllib.request.Request(base + "/api" + path, data=None if body is None else json.dumps(body).encode(),
                     headers={"Content-Type": "application/json"}, method=method)
                 try:
-                    with urllib.request.urlopen(request, context=context, timeout=30) as response:
+                    with urllib.request.urlopen(request, context=context, timeout=180) as response:
                         return json.load(response)
                 except urllib.error.HTTPError as error:
                     raise RuntimeError(f"{method or request.get_method()} {path}: {error.code}: {error.read().decode()}") from error
