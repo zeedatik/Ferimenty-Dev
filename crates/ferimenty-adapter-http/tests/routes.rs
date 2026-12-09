@@ -23,6 +23,8 @@ use tower::ServiceExt;
 struct Mock {
     fail: Mutex<Option<FerimentyError>>,
     root: PathBuf,
+    /// Proyecto con estado propio (las pruebas de las referencias de estilo lo ajustan y lo leen).
+    state: Mutex<Option<Project>>,
 }
 
 impl Mock {
@@ -47,6 +49,9 @@ impl Mock {
         self.check()?;
         if id.as_str() == "missing" {
             return Err(FerimentyError::NotFound("missing".into()));
+        }
+        if let Some(p) = self.state.lock().unwrap().as_ref().filter(|p| p.id == *id) {
+            return Ok(p.clone());
         }
         Ok(builders::sample_project(
             id.as_str(),
@@ -86,16 +91,24 @@ impl ProjectService for Mock {
     async fn update(
         &self,
         id: &ProjectId,
-        _: ProjectPatch,
+        patch: ProjectPatch,
         expected: Option<u64>,
     ) -> Result<Project, FerimentyError> {
-        let p = self.project(id)?;
+        let mut p = self.project(id)?;
         match expected {
             Some(e) if e != p.version => Err(FerimentyError::Conflict {
                 expected: e,
                 actual: p.version,
             }),
-            _ => Ok(p),
+            _ => {
+                let tracked = self.state.lock().unwrap().is_some();
+                if let (Some(ajustes), true) = (patch.ajustes, tracked) {
+                    p.ajustes = ajustes;
+                    p.version += 1;
+                    *self.state.lock().unwrap() = Some(p.clone());
+                }
+                Ok(p)
+            }
         }
     }
     async fn delete(&self, id: &ProjectId) -> Result<(), FerimentyError> {
@@ -464,8 +477,21 @@ impl ArtifactStore for Mock {
         }
         Ok(self.root.join(id.as_str()).join(rel))
     }
-    async fn put_bytes(&self, _: &ProjectId, _: &str, _: &[u8]) -> Result<String, FerimentyError> {
-        unimplemented!()
+    async fn put_bytes(
+        &self,
+        id: &ProjectId,
+        rel: &str,
+        bytes: &[u8],
+    ) -> Result<String, FerimentyError> {
+        let path = self.resolve(id, rel).await?;
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+        Ok(ferimenty_domain::logic::hash::sha256_hex(bytes))
+    }
+    async fn remove_file(&self, id: &ProjectId, rel: &str) -> Result<(), FerimentyError> {
+        let path = self.resolve(id, rel).await?;
+        let _ = std::fs::remove_file(path);
+        Ok(())
     }
     async fn exists(&self, _: &ProjectId, _: &str) -> bool {
         true
@@ -505,6 +531,7 @@ fn fx() -> Fx {
     let mock = Arc::new(Mock {
         fail: Mutex::new(None),
         root: dir.path().join("data"),
+        state: Mutex::new(None),
     });
     let state = HttpState {
         projects: mock.clone(),
@@ -1170,4 +1197,191 @@ async fn hardware_and_probe_report_only_what_the_screen_needs() {
                 .starts_with("http://127.0.0.1:")
         );
     }
+}
+
+// ------------------------------------------------------------------ referencias del estilo propio
+
+fn png(extra: u8) -> Vec<u8> {
+    let mut b = b"\x89PNG\r\n\x1a\n".to_vec();
+    b.extend(std::iter::repeat_n(extra, 64));
+    b
+}
+
+async fn upload(f: &Fx, id: &str, name: &str, bytes: Vec<u8>) -> Response {
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri(format!(
+            "/api/proyectos/{id}/estilo/referencias?nombre={name}"
+        ))
+        .header(header::HOST, "127.0.0.1:8787")
+        .body(Body::from(bytes))
+        .unwrap();
+    f.app.clone().oneshot(req).await.unwrap()
+}
+
+fn style_project(f: &Fx, mode: ferimenty_domain::AiMode) {
+    let mut p = builders::sample_project("p1", "demo", FixedClock::default_instant());
+    p.ajustes.ia.mode = mode;
+    *f.mock.state.lock().unwrap() = Some(p);
+}
+
+fn references(f: &Fx) -> Vec<ferimenty_domain::StyleReference> {
+    f.mock
+        .state
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|p| p.ajustes.ia.style.clone())
+        .map(|s| s.references)
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn style_references_accept_real_images_once_and_store_them_in_the_project() {
+    let f = fx();
+    style_project(&f, ferimenty_domain::AiMode::Optimizado);
+    let first = upload(&f, "p1", "mi%20estilo.png", png(1)).await;
+    assert_eq!(first.status(), 201);
+    let body = json_of(first).await;
+    assert_eq!(body["mime"], "image/png");
+    assert_eq!(body["name"], "mi estilo.png");
+    assert_eq!(body["id"].as_str().unwrap().len(), 32);
+    // La misma imagen otra vez es la misma referencia (id = huella), no una cuarta.
+    assert_eq!(upload(&f, "p1", "otra", png(1)).await.status(), 200);
+    assert_eq!(references(&f).len(), 1);
+    let on_disk = f._dir.path().join(format!(
+        "data/p1/estilo/{}.png",
+        body["id"].as_str().unwrap()
+    ));
+    assert!(on_disk.is_file());
+    // Se sirve desde el origen del propio proyecto, con tipo de imagen y sin interpretarse.
+    let served = call(
+        &f,
+        Method::GET,
+        &format!(
+            "/media/proyectos/p1/estilo/{}.png",
+            body["id"].as_str().unwrap()
+        ),
+        None,
+        &[],
+    )
+    .await;
+    assert_eq!(served.status(), 200);
+    assert_eq!(served.headers()["content-type"], "image/png");
+    assert_eq!(served.headers()["x-content-type-options"], "nosniff");
+    // JPEG y WebP también se aceptan, por sus primeros bytes.
+    let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0];
+    jpeg.extend([0u8; 32]);
+    assert_eq!(upload(&f, "p1", "foto", jpeg).await.status(), 201);
+    let mut webp = b"RIFF\x20\x00\x00\x00WEBPVP8 ".to_vec();
+    webp.extend([0u8; 32]);
+    assert_eq!(upload(&f, "p1", "web", webp).await.status(), 201);
+    assert_eq!(references(&f).len(), 3);
+}
+
+#[tokio::test]
+async fn style_references_reject_what_is_not_a_small_png_jpeg_or_webp() {
+    let f = fx();
+    style_project(&f, ferimenty_domain::AiMode::Detallado);
+    for (name, bytes) in [
+        (
+            "svg",
+            b"<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>".to_vec(),
+        ),
+        ("html", b"<html><script>alert(1)</script></html>".to_vec()),
+        ("png-falso", b"GIF89a....".to_vec()),
+        ("vacio", Vec::new()),
+        ("enorme", {
+            let mut b = png(0);
+            b.resize(5 * 1024 * 1024 + 1, 0);
+            b
+        }),
+    ] {
+        let r = upload(&f, "p1", name, bytes).await;
+        assert!(
+            r.status() == 400 || r.status() == 413,
+            "{name}: {}",
+            r.status()
+        );
+    }
+    assert!(references(&f).is_empty());
+    // El nombre nunca llega a la ruta: una ruta como nombre queda como texto inocuo.
+    let r = upload(&f, "p1", "..%2F..%2Fsecreto", png(9)).await;
+    assert_eq!(r.status(), 201);
+    let reference = &references(&f)[0];
+    assert!(
+        !reference.name.contains('/') && !reference.name.contains(".."),
+        "{}",
+        reference.name
+    );
+}
+
+#[tokio::test]
+async fn style_references_need_a_paid_ai_mode_and_at_most_four() {
+    let f = fx();
+    style_project(&f, ferimenty_domain::AiMode::Hibrido);
+    let r = upload(&f, "p1", "a", png(1)).await;
+    assert_eq!(
+        r.status(),
+        422,
+        "en modo híbrido no se usa un estilo de IA de pago"
+    );
+    assert!(references(&f).is_empty());
+    assert!(
+        !f._dir.path().join("data/p1/estilo").exists(),
+        "una imagen rechazada no deja archivos"
+    );
+    style_project(&f, ferimenty_domain::AiMode::Optimizado);
+    for n in 0..4 {
+        assert_eq!(upload(&f, "p1", "r", png(n)).await.status(), 201);
+    }
+    assert_eq!(upload(&f, "p1", "quinta", png(50)).await.status(), 422);
+    assert_eq!(references(&f).len(), 4);
+}
+
+#[tokio::test]
+async fn removing_a_reference_deletes_the_file_and_an_empty_style_disappears() {
+    let f = fx();
+    style_project(&f, ferimenty_domain::AiMode::Optimizado);
+    let id = json_of(upload(&f, "p1", "a", png(7)).await).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let file = f._dir.path().join(format!("data/p1/estilo/{id}.png"));
+    assert!(file.is_file());
+    for bad in ["no-es-un-id", "..%2F..", "0123456789abcdef0123456789abcdeg"] {
+        let r = call(
+            &f,
+            Method::DELETE,
+            &format!("/api/proyectos/p1/estilo/referencias/{bad}"),
+            None,
+            &[],
+        )
+        .await;
+        assert!(r.status().is_client_error(), "{bad}: {}", r.status());
+    }
+    let r = call(
+        &f,
+        Method::DELETE,
+        &format!("/api/proyectos/p1/estilo/referencias/{id}"),
+        None,
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    assert!(!file.exists());
+    let state = f.mock.state.lock().unwrap().clone().unwrap();
+    assert!(
+        state.ajustes.ia.style.is_none(),
+        "sin descripción ni imágenes no queda un estilo vacío"
+    );
+    let again = call(
+        &f,
+        Method::DELETE,
+        &format!("/api/proyectos/p1/estilo/referencias/{id}"),
+        None,
+        &[],
+    )
+    .await;
+    assert_eq!(again.status(), 404);
 }

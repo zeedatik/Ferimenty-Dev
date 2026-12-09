@@ -894,3 +894,138 @@ fn ai_modes_state_what_is_missing_and_never_touch_the_network() {
     // Un campo desconocido en `ia` se rechaza: el contrato es cerrado.
     assert!(serde_json::from_str::<AiSettings>(r#"{"mode":"hibrido","otro":1}"#).is_err());
 }
+
+fn style_reference(n: u8) -> StyleReference {
+    StyleReference {
+        id: format!("{:032x}", u128::from(n) + 1),
+        mime: "image/png".into(),
+        bytes: 1024,
+        sha256: format!("{:064x}", u128::from(n) + 1),
+        name: format!("referencia-{n}.png"),
+    }
+}
+
+fn style_codes(s: &AiSettings) -> Vec<String> {
+    s.validate_shape().into_iter().map(|i| i.code).collect()
+}
+
+#[test]
+fn custom_style_is_additive_and_accepts_text_only_images_only_or_both() {
+    // Los ajustes sin estilo se serializan igual que antes: el campo no aparece.
+    let plain = AiSettings {
+        mode: AiMode::Optimizado,
+        ..AiSettings::default()
+    };
+    assert!(!serde_json::to_string(&plain).unwrap().contains("style"));
+    let with = |style: StyleRequest| AiSettings {
+        mode: AiMode::Optimizado,
+        style: Some(style),
+        ..AiSettings::default()
+    };
+    let text = StyleRequest {
+        description: Some("acuarela suave, trazos finos, fondo crema".into()),
+        references: vec![],
+    };
+    let images = StyleRequest {
+        description: None,
+        references: vec![style_reference(1), style_reference(2)],
+    };
+    let both = StyleRequest {
+        description: Some("como la referencia pero más oscuro".into()),
+        references: vec![style_reference(1)],
+    };
+    for style in [text, images, both] {
+        let settings = with(style);
+        assert!(style_codes(&settings).is_empty(), "{settings:?}");
+        let again: AiSettings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(again, settings);
+        assert!(!settings.is_default());
+    }
+    // Ninguna de las dos: vacío no es un estilo.
+    for empty in [
+        StyleRequest::default(),
+        StyleRequest {
+            description: Some("   ".into()),
+            references: vec![],
+        },
+    ] {
+        assert_eq!(style_codes(&with(empty)), ["ai_style_empty"]);
+    }
+    // Un campo desconocido dentro del estilo se rechaza.
+    assert!(
+        serde_json::from_str::<StyleRequest>(r#"{"description":"x","url":"http://x"}"#).is_err()
+    );
+}
+
+#[test]
+fn custom_style_needs_a_paid_ai_mode_and_respects_its_limits() {
+    let style = StyleRequest {
+        description: Some("trazo de tinta".into()),
+        references: vec![],
+    };
+    // En modo híbrido (IA local) el estilo propio no se usa: se avisa en vez de ignorarlo.
+    let hybrid = AiSettings {
+        style: Some(style.clone()),
+        ..AiSettings::default()
+    };
+    assert_eq!(style_codes(&hybrid), ["ai_style_needs_external"]);
+    let detailed = AiSettings {
+        mode: AiMode::Detallado,
+        style: Some(style),
+        ..AiSettings::default()
+    };
+    assert!(style_codes(&detailed).is_empty());
+    let mut s = detailed.clone();
+    s.style.as_mut().unwrap().description = Some("x".repeat(STYLE_DESCRIPTION_MAX + 1));
+    assert_eq!(style_codes(&s), ["ai_style_too_long"]);
+    let mut s = detailed.clone();
+    s.style.as_mut().unwrap().references = (0..=STYLE_REFERENCES_MAX as u8)
+        .map(style_reference)
+        .collect();
+    assert_eq!(style_codes(&s), ["ai_style_too_many_references"]);
+    let bad = |edit: &dyn Fn(&mut StyleReference)| {
+        let mut s = detailed.clone();
+        let mut r = style_reference(1);
+        edit(&mut r);
+        s.style.as_mut().unwrap().references = vec![r];
+        style_codes(&s)
+    };
+    assert_eq!(
+        bad(&|r| r.mime = "image/svg+xml".into()),
+        ["ai_style_reference_type"]
+    );
+    assert_eq!(
+        bad(&|r| r.mime = "text/html".into()),
+        ["ai_style_reference_type"]
+    );
+    assert_eq!(
+        bad(&|r| r.bytes = STYLE_REFERENCE_MAX_BYTES + 1),
+        ["ai_style_reference_size"]
+    );
+    assert_eq!(bad(&|r| r.bytes = 0), ["ai_style_reference_size"]);
+    assert_eq!(
+        bad(&|r| r.id = "../../etc/passwd".into()),
+        ["ai_style_reference_invalid"]
+    );
+    assert_eq!(
+        bad(&|r| r.name = "../secreto.png".into()),
+        ["ai_style_reference_invalid"]
+    );
+    assert_eq!(
+        bad(&|r| r.name = "a\nb.png".into()),
+        ["ai_style_reference_invalid"]
+    );
+}
+
+#[test]
+fn saving_settings_validates_the_shape_of_the_style_but_not_the_link() {
+    use crate::logic::validate::validate_settings;
+    let mut settings = ProjectSettings::default();
+    // Elegir un modo de pago sin IA vinculada todavía no impide guardar los ajustes: eso se exige al ilustrar.
+    settings.ia.mode = AiMode::Optimizado;
+    assert!(validate_settings(&settings, 60.0).ok);
+    settings.ia.style = Some(StyleRequest::default());
+    let report = validate_settings(&settings, 60.0);
+    assert!(!report.ok && report.errors.iter().any(|e| e.code == "ai_style_empty"));
+}

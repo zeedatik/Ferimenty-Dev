@@ -60,6 +60,48 @@ pub struct SceneMark {
     pub auto: bool,
 }
 
+/// Máximo de caracteres de la descripción del estilo propio.
+pub const STYLE_DESCRIPTION_MAX: usize = 800;
+/// Máximo de imágenes de referencia.
+pub const STYLE_REFERENCES_MAX: usize = 4;
+/// Tamaño máximo de cada imagen de referencia (5 MiB).
+pub const STYLE_REFERENCE_MAX_BYTES: u32 = 5 * 1024 * 1024;
+/// Tipos de imagen admitidos como referencia.
+pub const STYLE_REFERENCE_MIMES: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
+
+/// Una imagen de referencia del estilo. El archivo vive en el almacén del proyecto (`estilo/<id>.<ext>`).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct StyleReference {
+    /// 32 caracteres hexadecimales.
+    pub id: String,
+    pub mime: String,
+    pub bytes: u32,
+    pub sha256: String,
+    /// Nombre para mostrar (≤ 60 caracteres); nunca una ruta.
+    pub name: String,
+}
+
+/// Estilo propio de las ilustraciones para los modos que las hace una IA de pago: una descripción, imágenes
+/// de referencia o ambas. Ninguna de las dos es obligatoria por separado, pero debe haber al menos una.
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct StyleRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<StyleReference>,
+}
+
+impl StyleRequest {
+    pub fn is_empty(&self) -> bool {
+        self.description
+            .as_deref()
+            .is_none_or(|d| d.trim().is_empty())
+            && self.references.is_empty()
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq, Eq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct AiSettings {
@@ -80,6 +122,9 @@ pub struct AiSettings {
     /// Escenas marcadas para mejorar (modo híbrido).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<SceneMark>,
+    /// Estilo propio de las ilustraciones (solo con IA de pago). Ausente = el estilo del proyecto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<StyleRequest>,
 }
 
 impl AiSettings {
@@ -94,7 +139,8 @@ impl AiSettings {
     }
 
     /// Reglas del contrato. No toca la red: solo dice qué falta para que el modo sea válido.
-    pub fn validate(&self) -> Vec<ValidationIssue> {
+    /// Reglas de FORMA que valen siempre que se guardan los ajustes: no dependen de que ya haya una IA vinculada.
+    pub fn validate_shape(&self) -> Vec<ValidationIssue> {
         let issue = |code: &str, path: &str, message: &str, hint: &str| ValidationIssue {
             code: code.into(),
             path: path.into(),
@@ -103,6 +149,102 @@ impl AiSettings {
             fix: None,
         };
         let mut found = Vec::new();
+        if self.token_budget == Some(0) {
+            found.push(issue(
+                "ai_budget_zero",
+                "/ajustes/ia/token_budget",
+                "El tope de tokens no puede ser cero.",
+                "quita el tope o fija un valor positivo",
+            ));
+        }
+        if let Some(style) = &self.style {
+            if !self.needs_external() {
+                found.push(issue(
+                    "ai_style_needs_external",
+                    "/ajustes/ia/style",
+                    "El estilo propio solo se usa cuando una IA de pago hace las ilustraciones.",
+                    "elige el modo optimizado o el detallado, o quita el estilo propio",
+                ));
+            }
+            if style.is_empty() {
+                found.push(issue(
+                    "ai_style_empty",
+                    "/ajustes/ia/style",
+                    "El estilo propio no tiene ni descripción ni imágenes de referencia.",
+                    "escribe cómo quieres las imágenes, sube una referencia o ambas",
+                ));
+            }
+            if style
+                .description
+                .as_deref()
+                .is_some_and(|d| d.chars().count() > STYLE_DESCRIPTION_MAX)
+            {
+                found.push(issue(
+                    "ai_style_too_long",
+                    "/ajustes/ia/style/description",
+                    "La descripción del estilo es demasiado larga.",
+                    "resúmela en 800 caracteres o menos",
+                ));
+            }
+            if style.references.len() > STYLE_REFERENCES_MAX {
+                found.push(issue(
+                    "ai_style_too_many_references",
+                    "/ajustes/ia/style/references",
+                    "Hay demasiadas imágenes de referencia.",
+                    "usa 4 como máximo",
+                ));
+            }
+            for (i, reference) in style.references.iter().enumerate() {
+                let path = format!("/ajustes/ia/style/references/{i}");
+                let hex =
+                    |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
+                if !hex(&reference.id, 32) || !hex(&reference.sha256, 64) {
+                    found.push(issue(
+                        "ai_style_reference_invalid",
+                        &path,
+                        "La referencia no tiene un identificador válido.",
+                        "vuelve a subir la imagen",
+                    ));
+                } else if !STYLE_REFERENCE_MIMES.contains(&reference.mime.as_str()) {
+                    found.push(issue(
+                        "ai_style_reference_type",
+                        &path,
+                        "El tipo de imagen no está admitido.",
+                        "usa PNG, JPEG o WebP",
+                    ));
+                } else if reference.bytes == 0 || reference.bytes > STYLE_REFERENCE_MAX_BYTES {
+                    found.push(issue(
+                        "ai_style_reference_size",
+                        &path,
+                        "La imagen es demasiado grande o está vacía.",
+                        "usa una de hasta 5 MB",
+                    ));
+                } else if reference.name.chars().count() > 60
+                    || reference.name.contains(['/', '\\'])
+                    || reference.name.chars().any(char::is_control)
+                {
+                    found.push(issue(
+                        "ai_style_reference_invalid",
+                        &path,
+                        "El nombre de la referencia no es válido.",
+                        "usa un nombre corto, sin rutas",
+                    ));
+                }
+            }
+        }
+        found
+    }
+
+    /// Forma más lo necesario para empezar a ilustrar con la IA externa (ruta, consentimiento, aviso de la CLI).
+    pub fn validate(&self) -> Vec<ValidationIssue> {
+        let issue = |code: &str, path: &str, message: &str, hint: &str| ValidationIssue {
+            code: code.into(),
+            path: path.into(),
+            message: message.into(),
+            hint: Some(hint.into()),
+            fix: None,
+        };
+        let mut found = self.validate_shape();
         if self.needs_external() && self.route.is_none() {
             found.push(issue(
                 "ai_external_missing",
@@ -125,14 +267,6 @@ impl AiSettings {
                 "/ajustes/ia/cli_terms_acknowledged",
                 "Falta el aviso aceptado: verifica que los términos de tu suscripción permiten este uso.",
                 "los términos de la suscripción son responsabilidad del usuario",
-            ));
-        }
-        if self.token_budget == Some(0) {
-            found.push(issue(
-                "ai_budget_zero",
-                "/ajustes/ia/token_budget",
-                "El tope de tokens no puede ser cero.",
-                "quita el tope o fija un valor positivo",
             ));
         }
         found

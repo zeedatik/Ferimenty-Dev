@@ -88,6 +88,15 @@ pub async fn file(
         "png" => "png",
         "audio" => "wav",
         "renders" => "mp4",
+        // Referencias del estilo propio: `<32 hex>.<png|jpg|webp>`; nunca SVG ni HTML.
+        "estilo" => match name.rsplit_once('.').map(|(_, e)| e) {
+            Some(e @ ("png" | "jpg" | "webp")) => e,
+            _ => {
+                return Err(Problem::forbidden(
+                    "Nombre de archivo de medio no permitido",
+                ));
+            }
+        },
         _ => return Err(FerimentyError::NotFound("tipo de medio".into()).into()),
     };
     if !valid_name(&name, ext) {

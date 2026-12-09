@@ -5,6 +5,7 @@ mod equipo;
 mod events;
 mod media;
 mod problem;
+mod style_refs;
 
 use axum::{
     Router,
@@ -76,6 +77,17 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/proyectos/{id}/etapas/{stage}", post(api::run_stage))
         .route("/proyectos/{id}/correr-automatico", post(api::run_all))
         .route("/proyectos/{id}/cancelar", post(api::cancel))
+        .route(
+            "/proyectos/{id}/estilo/referencias",
+            // Cada imagen lleva su propio tope (5 MiB); el resto de la API sigue en 128 KiB.
+            post(style_refs::add).layer(DefaultBodyLimit::max(
+                ferimenty_domain::STYLE_REFERENCE_MAX_BYTES as usize + 1024,
+            )),
+        )
+        .route(
+            "/proyectos/{id}/estilo/referencias/{reference}",
+            delete(style_refs::remove),
+        )
         .route("/proyectos/{id}/guion/aprobar", post(api::approve))
         .route(
             "/proyectos/{id}/guion/memoria",

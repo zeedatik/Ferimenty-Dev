@@ -74,6 +74,7 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
         ));
     }
     e.extend(super::density::validate_density(s));
+    e.extend(s.ia.validate_shape());
     if !(0.0..=10.0).contains(&s.umbral_aprobacion_guion) {
         e.push(issue(
             "out_of_range",

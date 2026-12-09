@@ -296,6 +296,15 @@ impl ArtifactStore for MemoryArtifactStore {
         self.target(id, rel).map(|p| p.exists()).unwrap_or(false)
     }
 
+    async fn remove_file(&self, id: &ProjectId, rel: &str) -> Result<(), FerimentyError> {
+        let t = self.target(id, rel)?;
+        match std::fs::remove_file(t) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(io_err(e)),
+        }
+    }
+
     async fn remove_project(&self, id: &ProjectId) -> Result<(), FerimentyError> {
         Self::check_id(id)?;
         let dir = self.root.join(id.as_str());

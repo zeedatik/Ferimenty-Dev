@@ -119,6 +119,15 @@ impl ArtifactStore for FsArtifactStore {
         }
     }
 
+    async fn remove_file(&self, id: &ProjectId, rel: &str) -> Result<(), FerimentyError> {
+        let t = self.target(id, rel)?;
+        match tokio::fs::remove_file(t).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(io_err(e)),
+        }
+    }
+
     async fn remove_project(&self, id: &ProjectId) -> Result<(), FerimentyError> {
         let dir = self.project_dir(id)?;
         match tokio::fs::remove_dir_all(dir).await {

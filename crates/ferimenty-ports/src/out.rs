@@ -357,6 +357,11 @@ pub trait ArtifactStore: Send + Sync {
         bytes: &[u8],
     ) -> Result<String, FerimentyError>;
     async fn exists(&self, id: &ProjectId, rel: &str) -> bool;
+    /// Borra un archivo del proyecto (no falla si ya no existe). Los almacenes que no guardan archivos propios
+    /// pueden dejar el comportamiento por omisión.
+    async fn remove_file(&self, _id: &ProjectId, _rel: &str) -> Result<(), FerimentyError> {
+        Ok(())
+    }
     async fn remove_project(&self, id: &ProjectId) -> Result<(), FerimentyError>;
     /// mtime desc.
     async fn list_renders(&self, id: &ProjectId) -> Result<Vec<RenderFile>, FerimentyError>;
