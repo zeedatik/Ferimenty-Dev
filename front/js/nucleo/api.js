@@ -179,3 +179,9 @@ export function mediaUrl(id, tipo, archivo, version) {
   const q = version ? `?t=${enc(version)}` : "";
   return `/media/proyectos/${enc(id)}/${tipo}/${enc(archivo)}${q}`;
 }
+
+/** Imagen de referencia del estilo propio (modos de IA de pago): el cuerpo es el archivo; el servidor valida el tipo. */
+export const subirReferenciaEstilo = (id, archivo) =>
+  req("POST", `/api/proyectos/${enc(id)}/estilo/referencias`, { crudo: archivo, query: "?nombre=" + enc(archivo.name || "referencia") });
+export const quitarReferenciaEstilo = (id, referencia) =>
+  req("DELETE", `/api/proyectos/${enc(id)}/estilo/referencias/${enc(referencia)}`);

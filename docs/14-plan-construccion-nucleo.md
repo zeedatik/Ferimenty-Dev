@@ -502,6 +502,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 |---|---|---|
 | `GET /api/salud` | `{status:"ok", version, adapters:{llm:"ollama:qwen3:4b-instruct-2507-q4_K_M", tts:"say", align:"proportional", capture:"chromium", assembler:"ffmpeg"}, tools:{ffmpeg:true, chromium:true, ollama:true}}` | `tools` indica qué herramientas usa el perfil activo. La respuesta indica que el servidor está disponible. |
 | `GET /api/sistema` | Campos de `/api/salud`, con `llm` opcional | Ollama añade `endpoint`, `connected`, `models` por función y `error`. El sondeo consulta el catálogo instalado sin cargar los modelos. |
+| `POST /api/proyectos/{id}/estilo/referencias` | `{id,mime,bytes,sha256,name}` (201; 200 si ya estaba) | cuerpo = imagen PNG, JPEG o WebP de hasta 5 MiB, tipo por los primeros bytes; hasta 4; solo con `ajustes.ia.mode` optimizado o detallado |
+| `DELETE /api/proyectos/{id}/estilo/referencias/{ref}` | `{ok}` | quita la referencia de los ajustes y borra el archivo |
 | `GET /api/equipo` | `{sistema,cpu,nucleos,ram_gib,ram_libre_gib,gpus[{nombre,tipo,memoria_gib}],recomendacion:{modelo,contexto,usa_gpu,aviso}|null}` | `ferimenty-hw`; solo lectura, no carga modelos |
 | `GET /api/conexiones/sondeo` | `{servidores:[{nombre,url,modelos[]}]}` | sondea Ollama, LM Studio, llama.cpp o LocalAI, Jan, vLLM y KoboldCpp en 127.0.0.1 |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |

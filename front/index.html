@@ -103,6 +103,43 @@
         <p id="f-dens-resultado" class="field__help" aria-live="polite"></p>
       </fieldset>
 
+      <fieldset class="field" id="f-modo-ia" aria-describedby="f-modo-ia-ayuda">
+        <legend>Quién hace las imágenes</legend>
+        <p id="f-modo-ia-ayuda" class="field__help">Pulsa «?» para ver qué hace cada modo. Si no tienes una IA de pago vinculada, usa el híbrido.</p>
+        <div class="choices choices--stack">
+          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="hibrido" checked><span>Híbrido: todo con la IA local</span></label><button type="button" class="help-button" data-ayuda="ayuda-hibrido" aria-expanded="false" aria-controls="ayuda-hibrido" aria-label="Qué es el modo híbrido">?</button></div>
+          <p id="ayuda-hibrido" class="field__help help-text" hidden>Todo se hace con la IA local de tu equipo. Después puedes marcar (o dejar que la app marque, con su motivo) las escenas que salieron mal para que tu IA de pago las mejore con la memoria del proyecto.</p>
+          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="optimizado"><span>Optimizado: tu IA de pago solo ilustra</span></label><button type="button" class="help-button" data-ayuda="ayuda-optimizado" aria-expanded="false" aria-controls="ayuda-optimizado" aria-label="Qué es el modo optimizado">?</button></div>
+          <p id="ayuda-optimizado" class="field__help help-text" hidden>La IA local escribe el guion, la voz y la estructura; tu IA de pago solo hace las ilustraciones como HTML o SVG, que la app revisa antes de mostrarlas. Gasta pocos tokens.</p>
+          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="detallado"><span>Detallado: tu IA de pago escribe y dibuja</span></label><button type="button" class="help-button" data-ayuda="ayuda-detallado" aria-expanded="false" aria-controls="ayuda-detallado" aria-label="Qué es el modo detallado">?</button></div>
+          <p id="ayuda-detallado" class="field__help help-text" hidden>Tu IA de pago escribe y critica el guion y hace las imágenes. Es la calidad más alta y la que más tokens gasta.</p>
+        </div>
+        <div id="f-estilo-propio" hidden>
+          <div class="notice notice--info" role="note"><p>Estas opciones usan tu IA de pago. Todavía no hay una vinculada: puedes preparar el estilo ahora y vincularla después en «Conexiones locales». Mientras tanto el proyecto se hace con la IA local.</p></div>
+          <p class="field__help">Elige otro estilo de imágenes más allá de los predefinidos. Puedes describirlo, subir imágenes de referencia o hacer las dos cosas; ninguna es obligatoria por separado.</p>
+          <div class="field">
+            <label for="f-estilo-texto">Descripción del estilo <span class="text-soft">(opcional)</span></label>
+            <textarea id="f-estilo-texto" rows="3" maxlength="800" aria-describedby="f-estilo-texto-cuenta"></textarea>
+            <p id="f-estilo-texto-cuenta" class="field__help"><span id="f-estilo-cuenta">0</span> / 800 · Por ejemplo: acuarela suave, trazos finos y fondo crema.</p>
+          </div>
+          <div class="field">
+            <label for="f-estilo-archivos">Imágenes de referencia <span class="text-soft">(opcional, hasta 4, PNG, JPEG o WebP de hasta 5 MB)</span></label>
+            <input id="f-estilo-archivos" type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="f-estilo-archivos-ayuda">
+            <p id="f-estilo-archivos-ayuda" class="field__help">Tu IA las verá, las analizará y hará las imágenes nuevas con ese estilo.</p>
+            <ul id="f-estilo-lista" class="reference-list" role="list"></ul>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="field" id="f-modo-voz">
+        <legend>Formato de la voz</legend>
+        <div class="choices choices--stack">
+          <label class="choice"><input type="radio" name="modo-voz" value="narrador" checked><span>Un narrador: cuenta la historia o presenta el tema</span></label>
+          <label class="choice"><input type="radio" name="modo-voz" value="personajes"><span>Una voz por personaje, como una conversación</span></label>
+        </div>
+        <p class="field__help">Con un narrador, si los personajes hablan, él cuenta lo que dicen, como un cuentacuentos. Las voces distintas piden un guion con diálogo.</p>
+      </fieldset>
+
       <div class="field">
         <label for="f-estilo">Estilo visual</label>
         <select id="f-estilo" name="estilo"></select>

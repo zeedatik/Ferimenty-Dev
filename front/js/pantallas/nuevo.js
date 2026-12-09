@@ -151,6 +151,49 @@ function aplicarDensidad() {
   reemplazar($("#f-dens-resultado"), r.texto, ...r.avisos.map((a) => h("span", { class: "field__warn", role: "status" }, " Aviso: " + a)));
 }
 
+const modoIa = () => form.querySelector("input[name=modo-ia]:checked").value;
+const LIMITE_REFERENCIAS = 4;
+const LIMITE_BYTES = 5 * 1024 * 1024;
+const TIPOS_REFERENCIA = ["image/png", "image/jpeg", "image/webp"];
+/** Archivos elegidos como referencia: se suben al crear el proyecto, cuando ya existe su carpeta. */
+let referencias = [];
+
+function pintarReferencias() {
+  const lista = $("#f-estilo-lista");
+  reemplazar(lista, ...referencias.map((archivo, i) => {
+    const miniatura = h("img", { src: URL.createObjectURL(archivo), alt: "" });
+    miniatura.addEventListener("load", () => URL.revokeObjectURL(miniatura.src), { once: true });
+    return h("li", null, miniatura, h("span", null, `${archivo.name} · ${(archivo.size / 1048576).toFixed(1)} MB`),
+      boton("Quitar", { clase: "button--quiet", onclick: () => { referencias.splice(i, 1); pintarReferencias(); } }));
+  }));
+}
+
+function elegirReferencias(archivos) {
+  const rechazados = [];
+  for (const archivo of archivos) {
+    if (referencias.length >= LIMITE_REFERENCIAS) { rechazados.push(`${archivo.name}: ya hay ${LIMITE_REFERENCIAS} imágenes`); continue; }
+    if (!TIPOS_REFERENCIA.includes(archivo.type)) { rechazados.push(`${archivo.name}: usa PNG, JPEG o WebP`); continue; }
+    if (archivo.size > LIMITE_BYTES) { rechazados.push(`${archivo.name}: pesa más de 5 MB`); continue; }
+    if (referencias.some((r) => r.name === archivo.name && r.size === archivo.size)) continue;
+    referencias.push(archivo);
+  }
+  pintarReferencias();
+  if (rechazados.length) anunciar("No se añadieron: " + rechazados.join("; "));
+  return rechazados;
+}
+
+/** El bloque de estilo propio solo existe cuando una IA de pago ilustra (modos optimizado y detallado). */
+function aplicarModoIa() {
+  $("#f-estilo-propio").hidden = modoIa() === "hibrido";
+}
+
+function ajustesIa() {
+  const modo = modoIa();
+  if (modo === "hibrido") return {};
+  const descripcion = $("#f-estilo-texto").value.trim();
+  return { ia: { mode: modo, ...(descripcion ? { style: { description: descripcion } } : {}) } };
+}
+
 function cuerpo() {
   return {
     nombre: $("#f-nombre").value.trim(),
@@ -177,6 +220,8 @@ function cuerpo() {
       incluir_subtitulos: $("#f-subs").checked,
       partes_video: num("#f-partes"),
       voz: { builtin: $("#f-voz").value },
+      modo_voz: form.querySelector("input[name=modo-voz]:checked").value,
+      ...ajustesIa(),
       idioma: "es",
       modo_imagen: "spec",
     },
@@ -192,6 +237,16 @@ export function iniciarNuevo() {
   form.querySelectorAll("input[name=densidad]").forEach((i) => i.addEventListener("change", aplicarDensidad));
   ["#f-nodos", "#f-ritmo", "#f-ritmo-otro", "#f-min", "#f-seg"].forEach((sel) => $(sel).addEventListener("input", aplicarDensidad));
   aplicarDensidad();
+  form.querySelectorAll("input[name=modo-ia]").forEach((i) => i.addEventListener("change", aplicarModoIa));
+  aplicarModoIa();
+  form.querySelectorAll(".help-button").forEach((b) => b.addEventListener("click", () => {
+    const panel = document.getElementById(b.dataset.ayuda);
+    const abierto = b.getAttribute("aria-expanded") === "true";
+    b.setAttribute("aria-expanded", String(!abierto));
+    panel.hidden = abierto;
+  }));
+  $("#f-estilo-texto").addEventListener("input", (e) => { $("#f-estilo-cuenta").textContent = String(e.target.value.length); });
+  $("#f-estilo-archivos").addEventListener("change", (e) => { elegirReferencias(Array.from(e.target.files)); e.target.value = ""; });
   $("#f-motor").addEventListener("change", aplicarMotor);
   aplicarMotor();
   form.querySelectorAll('input[name=modo-formato]').forEach((input) => input.addEventListener("change", () => {
@@ -206,7 +261,7 @@ export function iniciarNuevo() {
   });
   $("#btn-cancelar-nuevo").addEventListener("click", () => dlg.close());
   $("#f-prompt").addEventListener("input", (e) => { $("#f-prompt-cuenta").textContent = String(e.target.value.length); });
-  dlg.addEventListener("close", () => $("#btn-nuevo").focus());
+  dlg.addEventListener("close", () => { referencias = []; pintarReferencias(); $("#btn-nuevo").focus(); });
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const errs = validar();
@@ -216,6 +271,19 @@ export function iniciarNuevo() {
     btn.disabled = true; btn.textContent = "Creando...";
     try {
       const r = await api.crearProyecto(cuerpo());
+      // Las imágenes de referencia se suben al proyecto ya creado, una a una; si alguna falla se avisa sin perder el proyecto.
+      const fallidas = [];
+      if (modoIa() !== "hibrido") {
+        for (const archivo of referencias) {
+          try { await api.subirReferenciaEstilo(r.id, archivo); } catch (e) { fallidas.push(archivo.name); }
+        }
+      }
+      if (fallidas.length) {
+        reemplazar($("#nuevo-errores"), aviso("error", `El proyecto se creó, pero no se pudieron subir: ${fallidas.join(", ")}.`,
+          h("a", { class: "button", href: `/proyecto.html?id=${encodeURIComponent(r.id)}` }, "Abrir el proyecto")));
+        btn.disabled = false; btn.textContent = "Crear y abrir";
+        return;
+      }
       location.href = `/proyecto.html?id=${encodeURIComponent(r.id)}`;
     } catch (e) {
       const detalle = e.status === 400 || e.status === 422 ? "El servidor rechazó algún dato. Revísalos e inténtalo de nuevo." : mensajeError(e);

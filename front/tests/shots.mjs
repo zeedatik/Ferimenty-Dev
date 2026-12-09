@@ -194,6 +194,44 @@ async function verificarMocks(b) {
     await b.esperar("document.querySelectorAll('#f-tonos input').length > 0");
   });
 
+  console.log("Modos de IA, formato de voz y estilo propio");
+  await b.ancho(1100); await b.ir(`${BASE}/`);
+  await b.clic("#btn-nuevo"); await b.esperar("document.querySelectorAll('#f-tonos input').length > 0");
+  ok(await b.evaluar("document.querySelector('input[name=modo-ia]:checked').value === 'hibrido' && document.querySelector('#f-estilo-propio').hidden"), "el modo híbrido es el predeterminado y no muestra el estilo propio");
+  ok(await b.evaluar("document.querySelector('input[name=modo-voz]:checked').value === 'narrador'"), "el formato de voz predeterminado es un narrador");
+  await b.clic("[data-ayuda=ayuda-optimizado]");
+  ok(await b.evaluar("!document.querySelector('#ayuda-optimizado').hidden && document.querySelector('[data-ayuda=ayuda-optimizado]').getAttribute('aria-expanded') === 'true' && document.querySelector('#ayuda-optimizado').textContent.includes('HTML o SVG')"), "el «?» del modo optimizado abre su explicación");
+  await b.clic("[data-ayuda=ayuda-optimizado]");
+  ok(await b.evaluar("document.querySelector('#ayuda-optimizado').hidden"), "el «?» se cierra al pulsarlo otra vez");
+  await b.clic("input[name=modo-ia][value=optimizado]");
+  ok(await b.evaluar("!document.querySelector('#f-estilo-propio').hidden"), "el modo optimizado muestra el estilo propio");
+  await b.clic("input[name=modo-ia][value=detallado]");
+  ok(await b.evaluar("!document.querySelector('#f-estilo-propio').hidden"), "el modo detallado también lo muestra");
+  await b.clic("input[name=modo-ia][value=hibrido]");
+  ok(await b.evaluar("document.querySelector('#f-estilo-propio').hidden"), "volver al híbrido lo oculta");
+  await b.clic("input[name=modo-ia][value=optimizado]");
+  // Una imagen de referencia válida y una que no lo es.
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(200, 7)]);
+  const rutaPng = join(OUT, "referencia-prueba.png"); writeFileSync(rutaPng, png);
+  const rutaTxt = join(OUT, "no-es-imagen.txt"); writeFileSync(rutaTxt, "hola");
+  const doc = await b.s("DOM.getDocument", {});
+  const nodo = await b.s("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "#f-estilo-archivos" });
+  await b.s("DOM.setFileInputFiles", { nodeId: nodo.nodeId, files: [rutaPng, rutaTxt] });
+  await b.esperar("document.querySelectorAll('#f-estilo-lista li').length >= 1");
+  ok(await b.evaluar("document.querySelectorAll('#f-estilo-lista li').length === 1 && document.querySelector('#f-estilo-lista').textContent.includes('referencia-prueba.png')"), "se lista la imagen válida y se descarta la que no es imagen");
+  ok(await b.evaluar("document.querySelector('#f-estilo-lista img').getAttribute('alt') === ''"), "la miniatura es decorativa (alt vacío) y el nombre va en el texto");
+  await b.evaluar("document.querySelector('#f-estilo-texto').value = 'acuarela suave, trazos finos'; document.querySelector('#f-estilo-texto').dispatchEvent(new Event('input'))");
+  await b.evaluar("document.querySelector('#f-estilo-propio').scrollIntoView({ block: 'center' })");
+  const estiloFoto = await b.s("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(OUT, "02c-estilo-propio.png"), Buffer.from(estiloFoto.data, "base64"));
+  await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Con estilo propio'; document.querySelector('#f-prompt').value = 'Una idea con estilo.'; document.querySelector('input[name=modo-voz][value=personajes]').click(); })()`);
+  await b.clic("#btn-crear");
+  await b.esperar("location.pathname === '/proyecto.html'");
+  const estiloId = new URL(await b.evaluar("location.href")).searchParams.get("id");
+  const conEstilo = await (await fetch(`${BASE}/api/proyectos/${estiloId}`)).json();
+  ok(conEstilo.ajustes.ia?.mode === "optimizado" && conEstilo.ajustes.ia?.style?.description === "acuarela suave, trazos finos", "el alta envía el modo de IA y la descripción del estilo");
+  ok(conEstilo.ajustes.modo_voz === "personajes", "el alta envía el formato de voz elegido");
+
   console.log("Validacion y alta");
   await b.ancho(1100); await b.ir(`${BASE}/`);
   await b.clic("#btn-nuevo"); await b.esperar("document.querySelectorAll('#f-tonos input').length > 0");

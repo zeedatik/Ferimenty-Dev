@@ -332,3 +332,12 @@ kbd { background: var(--fer-surface); padding: 0 var(--space-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Ayuda «?» de los modos de IA y lista de imágenes de referencia */
+.choice-help { display: flex; align-items: center; gap: var(--space-2); }
+.help-button { inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%; border: 1px solid var(--color-control-border); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; flex: none; }
+.help-button[aria-expanded="true"] { background: var(--color-action); color: var(--color-on-action); }
+.help-text { margin-inline-start: 1.5rem; }
+.reference-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.reference-list li { display: flex; align-items: center; gap: .75rem; }
+.reference-list img { inline-size: 3.5rem; block-size: 3.5rem; object-fit: cover; border-radius: .25rem; }

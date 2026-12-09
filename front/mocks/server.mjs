@@ -379,6 +379,8 @@ const TOTAL_MODELO = 1_309_000_000;
 let motor = { estado: "no_instalado", motor: "Qwen3-TTS (local, MLX)", modelo: "Qwen3-TTS-12Hz-0.6B-Base-8bit", bytes_hechos: 0, bytes_total: TOTAL_MODELO, clonacion: true };
 let temporizador = null;
 const vocesPropias = [];
+const referenciasEstilo = [];
+async function crudo(req) { const trozos = []; let n = 0; for await (const t of req) { n += t.length; if (n > 6 * 1024 * 1024) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "imagen demasiado grande"); trozos.push(t); } return Buffer.concat(trozos); }
 
 function vocesMock(req, res, m, s, q) {
   if (s[2] === "atestacion") return ok(res, { version: ATEST_VERSION, sha256: ATEST_SHA, titulo: ATEST_TITULO, declaraciones: ATEST_ITEMS, texto: ATEST_TEXTO, minimo_seg: 3, maximo_seg: 60, recomendado_seg: 30, tamano_maximo_bytes: 25 * 1024 * 1024, maximo_voces_propias: 3 });
@@ -431,6 +433,23 @@ async function cuerpo(req) { const trozos = []; for await (const t of req) trozo
 async function api(req, res, url) {
   const m = req.method; const s = url.pathname.split("/").filter(Boolean); // ["api","proyectos",id,...]
   const q = url.searchParams;
+  if (s[1] === "proyectos" && s[3] === "estilo" && s[4] === "referencias") {
+    if (m === "POST") {
+      const datos = await crudo(req);
+      const png = datos.subarray(0, 8).toString("latin1") === "\x89PNG\r\n\x1a\n";
+      if (!datos.length || datos.length > 5 * 1024 * 1024 || !(png || datos[0] === 0xff)) throw new HttpError(400, "SCHEMA_INVALID", "el archivo no es una imagen PNG, JPEG o WebP");
+      if (referenciasEstilo.length >= 4) throw new HttpError(422, "VALIDATION_FAILED", "demasiadas referencias");
+      const ref = { id: sha(datos).slice(0, 32), mime: png ? "image/png" : "image/jpeg", bytes: datos.length, sha256: sha(datos), name: (q.get("nombre") || "referencia").slice(0, 60) };
+      if (!referenciasEstilo.some((r) => r.id === ref.id)) referenciasEstilo.push(ref);
+      return ok(res, ref, 201);
+    }
+    if (m === "DELETE") {
+      const i = referenciasEstilo.findIndex((r) => r.id === s[5]);
+      if (i < 0) throw new HttpError(404, "NOT_FOUND", "referencia no encontrada");
+      referenciasEstilo.splice(i, 1);
+      return ok(res, { ok: true });
+    }
+  }
   if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
   if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
   if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
