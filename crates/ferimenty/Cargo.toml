@@ -25,6 +25,7 @@ ferimenty-adapter-sqlite.workspace = true
 ferimenty-adapter-fs.workspace = true
 ferimenty-adapter-llm-ollama.workspace = true
 ferimenty-adapter-llm-openai.workspace = true
+ferimenty-hw = { workspace = true, features = ["native-probes"] }
 ferimenty-adapter-capture-chromium.workspace = true
 ferimenty-adapter-ffmpeg.workspace = true
 ferimenty-adapter-tts-say.workspace = true
@@ -32,16 +33,16 @@ ferimenty-adapter-tts-http.workspace = true
 ferimenty-adapter-align-proportional.workspace = true
 ferimenty-adapter-http.workspace = true
 ferimenty-adapter-mcp.workspace = true
+async-trait.workspace = true
 chrono.workspace = true
 clap.workspace = true
 tokio.workspace = true
+serde_json.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-serde_json.workspace = true
 wiremock.workspace = true
-async-trait.workspace = true
 
 [[bin]]
 name = "ferimenty"

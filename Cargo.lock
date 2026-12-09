@@ -895,6 +895,7 @@ dependencies = [
  "ferimenty-app",
  "ferimenty-config",
  "ferimenty-domain",
+ "ferimenty-hw",
  "ferimenty-playbook",
  "ferimenty-ports",
  "ferimenty-render-plan",
@@ -969,9 +970,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
- "ferimenty-adapter-llm-openai",
  "ferimenty-domain",
- "ferimenty-hw",
  "ferimenty-ports",
  "ferimenty-testkit",
  "futures",

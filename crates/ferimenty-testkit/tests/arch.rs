@@ -54,6 +54,8 @@ const INTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-adapter-sqlite", &["domain", "ports"]),
     ("ferimenty-adapter-fs", &["domain", "ports"]),
     ("ferimenty-adapter-llm-ollama", &["domain", "ports"]),
+    ("ferimenty-adapter-llm-openai", &["domain", "ports"]),
+    ("ferimenty-hw", &[]),
     ("ferimenty-adapter-capture-chromium", &["domain", "ports"]),
     (
         "ferimenty-adapter-ffmpeg",
@@ -77,6 +79,8 @@ const INTERNAL: &[(&str, &[&str])] = &[
             "adapter-sqlite",
             "adapter-fs",
             "adapter-llm-ollama",
+            "adapter-llm-openai",
+            "hw",
             "adapter-capture-chromium",
             "adapter-ffmpeg",
             "adapter-tts-say",
@@ -128,6 +132,8 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "regex",
             "sha2",
             "serde_json",
+            // Métricas de imagen de las capturas (B): lectura de PNG, sin red ni disco propio.
+            "image",
         ],
     ),
     ("ferimenty-render-plan", &["serde_json"]),
@@ -251,6 +257,11 @@ const EXTERNAL: &[(&str, &[&str])] = &[
         &["reqwest", "tokio", "serde_json", "futures", "async-trait"],
     ),
     (
+        "ferimenty-adapter-llm-openai",
+        &["reqwest", "tokio", "serde_json", "async-trait"],
+    ),
+    ("ferimenty-hw", &["serde_json"]),
+    (
         "ferimenty-adapter-capture-chromium",
         &[
             "tokio",
@@ -305,7 +316,14 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty",
-        &["clap", "tokio", "tracing-subscriber", "chrono"],
+        &[
+            "clap",
+            "tokio",
+            "tracing-subscriber",
+            "chrono",
+            "async-trait",
+            "serde_json",
+        ],
     ),
 ];
 

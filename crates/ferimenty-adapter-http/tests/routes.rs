@@ -510,6 +510,20 @@ impl ArtifactStore for Mock {
     }
 }
 
+#[async_trait]
+impl ferimenty_ports::LocalEnvironment for Mock {
+    async fn hardware(&self) -> Result<Value, FerimentyError> {
+        self.check()?;
+        Ok(
+            json!({"sistema": "macos", "cpu": "Apple M2", "nucleos": 8, "ram_gib": 8.0, "ram_libre_gib": 2.0,
+                  "gpus": [], "recomendacion": null}),
+        )
+    }
+    async fn probe_servers(&self) -> Value {
+        json!({"servidores": [{"nombre": "Ollama", "url": "http://127.0.0.1:11434", "modelos": ["m"]}]})
+    }
+}
+
 struct Fx {
     app: Router,
     mock: Arc<Mock>,
@@ -540,6 +554,7 @@ fn fx() -> Fx {
         catalog: mock.clone(),
         events: mock.clone(),
         artifacts: mock.clone(),
+        environment: mock.clone(),
     };
     Fx {
         app: router(state, &front),

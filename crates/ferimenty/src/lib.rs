@@ -3,6 +3,7 @@
 //! pruebas de integración usan esta librería.
 
 pub mod compose;
+pub mod environment;
 pub mod run;
 
 pub use compose::{Built, SystemClock, build, load_profile};

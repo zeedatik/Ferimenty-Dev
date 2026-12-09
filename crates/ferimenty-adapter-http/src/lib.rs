@@ -16,7 +16,8 @@ use axum::{
     routing::{delete, get, patch, post, put},
 };
 use ferimenty_ports::{
-    ArtifactStore, CatalogService, EventQuery, PipelineService, ProjectService, SceneEditService,
+    ArtifactStore, CatalogService, EventQuery, LocalEnvironment, PipelineService, ProjectService,
+    SceneEditService,
 };
 use problem::Problem;
 use std::{path::Path, sync::Arc, time::Duration};
@@ -29,6 +30,7 @@ pub struct HttpState {
     pub catalog: Arc<dyn CatalogService>,
     pub events: Arc<dyn EventQuery>,
     pub artifacts: Arc<dyn ArtifactStore>,
+    pub environment: Arc<dyn LocalEnvironment>,
 }
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";

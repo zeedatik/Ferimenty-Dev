@@ -367,6 +367,16 @@ pub trait ArtifactStore: Send + Sync {
     async fn list_renders(&self, id: &ProjectId) -> Result<Vec<RenderFile>, FerimentyError>;
 }
 
+/// El equipo y los servidores de modelos que hay en esta máquina («Conexiones locales»). Solo lectura: no carga
+/// modelos ni guarda nada. Lo implementa la raíz de composición, que sí conoce los adaptadores.
+#[async_trait]
+pub trait LocalEnvironment: Send + Sync {
+    /// Resumen del equipo (CPU, memoria, tarjetas) y el modelo recomendado, listo para la pantalla.
+    async fn hardware(&self) -> Result<serde_json::Value, FerimentyError>;
+    /// Servidores con la API de OpenAI que responden en esta máquina y sus modelos.
+    async fn probe_servers(&self) -> serde_json::Value;
+}
+
 #[async_trait]
 pub trait JobRepository: Send + Sync {
     async fn upsert(&self, j: &Job) -> Result<(), FerimentyError>;
