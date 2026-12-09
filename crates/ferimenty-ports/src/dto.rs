@@ -2,9 +2,9 @@
 
 use chrono::{DateTime, Utc};
 use ferimenty_domain::{
-    Aspect, Beat, BeatId, BeatType, Emotion, FrameSize, JobId, Phase, PngArtifact, ProjectSettings,
-    SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin, SceneSpec, SceneStatus,
-    ValidationIssue, ValidationReport,
+    AiMode, Aspect, Beat, BeatId, BeatType, Emotion, FrameSize, JobId, MarkReason, Phase,
+    PngArtifact, ProjectSettings, SceneAuthoring, SceneBrief, SceneDirection, SceneOrigin,
+    SceneSpec, SceneStatus, StyleRequest, ValidationIssue, ValidationReport,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -322,4 +322,49 @@ pub struct VoiceAttestation {
     pub recomendado_seg: f32,
     pub tamano_maximo_bytes: u64,
     pub maximo_voces_propias: usize,
+}
+
+/// Reglas del dibujo que entrega una IA externa (lo que el saneador acepta).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct IllustrationRules {
+    /// Lienzo del fragmento: se escala al hueco de la escena.
+    pub viewbox: String,
+    pub max_bytes: usize,
+    pub max_nodes: usize,
+    pub allowed_elements: Vec<String>,
+    /// Los colores van como `var(--tok-NOMBRE)` con uno de estos nombres (la paleta del estilo del proyecto).
+    pub palette: Vec<String>,
+    pub notes: Vec<String>,
+}
+
+/// Una escena que la IA externa debe ilustrar.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct IllustrationTask {
+    pub beat_id: String,
+    pub scene_id: String,
+    /// Posición en la línea de tiempo (desde 1).
+    pub order: u32,
+    /// Por qué se pide (modo híbrido); `None` en los modos donde la IA externa ilustra todo.
+    pub reason: Option<MarkReason>,
+    /// La marca la puso la app (`true`) o la persona (`false`).
+    pub auto: Option<bool>,
+    pub narration: String,
+    pub concept: String,
+    /// Sujeto que la dirección de la escena quiere ver, si lo hay.
+    pub subject: Option<String>,
+    /// La escena ya tiene spec y se puede sustituir su arte (si no, hay que generar las escenas antes).
+    pub ready: bool,
+    /// Ruta de la imagen actual, si la hay.
+    pub current_png: Option<String>,
+}
+
+/// Lo que debe ilustrar la IA externa, con el estilo propio si la persona lo dio.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct IllustrationTasks {
+    pub mode: AiMode,
+    pub style: Option<StyleRequest>,
+    pub width: u32,
+    pub height: u32,
+    pub rules: IllustrationRules,
+    pub tasks: Vec<IllustrationTask>,
 }

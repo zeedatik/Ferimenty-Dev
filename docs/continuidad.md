@@ -168,7 +168,7 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 | Ventana nativa y smoke del bundle | macOS arm64 | Entrada de la ventana propia (`quit` por Apple Events y captura de pantalla) |
 | Docker: build, voz eSpeak y medios, web | macOS arm64, Docker Desktop | Entradas Docker (2026-11-23); Ollama CPU medido a medias |
 | Stripe modo test, Mongo local y E2E (15/15) | Linux x86_64 (CachyOS) y macOS arm64 con Docker | Entradas X2 y X3 (el E2E no se repitió en macOS por falta de credenciales) |
-| MCP: 32 herramientas, 7 prompts | macOS arm64, perfil `fake` | `cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools` y [guía MCP](../deploy/mcp/README.md#herramientas-32) |
+| MCP: 32 herramientas, 7 prompts | macOS arm64, perfil `fake` | `cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools` y [guía MCP](../deploy/mcp/README.md#herramientas-36) |
 | Documentación: enlaces, anclas, índice y Mermaid | macOS arm64, Python 3.9.6, Node 26.13.1 | Entrada de conciliación |
 
 ### No verificado
@@ -1248,3 +1248,10 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - **No incluido.** El video sin voz tipo anuncio queda como beta futura, solo con la IA de pago.
 - **Arquitectura corregida.** El adaptador HTTP dependía de `ferimenty-hw` y del conector OpenAI, lo que la prueba `arch.rs` prohíbe (un adaptador no depende de otro). Ahora hay un puerto `LocalEnvironment` en `ferimenty-ports`, implementado en la raíz de composición (`ferimenty::environment`). La prueba de arquitectura conoce además los crates nuevos y la dependencia legítima de `ferimenty-scene` en `image`. Antes nadie había corrido el workspace completo desde que se integraron esos crates.
 - **Verificación global.** `cargo test --workspace --no-fail-fast`: 136 grupos de pruebas sin fallos; `cargo clippy --workspace --all-targets -D warnings` limpio; la suite de UI en Brave (`front/scripts/e2e-ui.sh`) y los contratos de la web y del front pasan; el humo del MCP (`scripts/mcp-smoke.mjs --profile fake`) completa el flujo hasta `ENSAMBLADO`. Dos enlaces rotos de `docs/continuidad.md` (capturas locales de una entrada anterior) no son de esta ronda.
+
+## Agente A · ilustración con una IA externa y enlaces rotos (2026-12-09)
+
+- **Enlaces.** Las dos capturas que enlazaba la continuidad (ajolote y pangolín de B5) se versionaron en `docs/evidencia/fidelidad-a/`; `scripts/check-doc-links.py` pasa.
+- **Flujo con la IA externa.** Puerto `IllustrationService` (implementado en la app) con marcas automáticas y manuales, tareas por modo (híbrido: solo lo marcado; optimizado y detallado: todo) con el estilo propio y las reglas del dibujo, entrega de un SVG saneado que se compone como protagonista y se captura de nuevo, y lectura de las imágenes de referencia. 4 herramientas MCP nuevas (36 en total, el prompt `illustrate_scenes`), 3 rutas HTTP y la sección «Escenas para mejorar con tu IA» en la pantalla del proyecto. [Contrato](contratos/IA-EXTERNA-ILUSTRACION.md).
+- **Verificación.** 7 pruebas de integración de la app (tareas por modo, marcas, dibujo válido y hostil, referencias), 1 de las rutas HTTP, 3 de la lógica de marcas, la suite de UI en Brave (con una captura de la sección) y el humo del MCP con un escenario de punta a punta: una IA simulada crea el proyecto en modo optimizado con estilo propio, pide las tareas, prueba un dibujo con `<script>` (rechazado), entrega un dibujo por escena, comprueba la vista previa, marca escenas y reensambla el video v2. Con el perfil de Chromium y voz reales las escenas salen con el dibujo centrado y su título; con el perfil `fake` el PNG es liso a propósito. Los dibujos de la prueba son óvalos de ejemplo: **no** se midió cómo ilustra una IA grande real.
+- **Un fallo que no era un fallo.** El PNG crema liso de la primera revisión venía del capturador simulado del perfil `fake`; la spec guardada era correcta.

@@ -77,6 +77,41 @@ pub trait PipelineService: Send + Sync {
     async fn get_job(&self, job: &JobId) -> Result<Job, FerimentyError>;
 }
 
+/// Ilustración con una IA externa (modos híbrido, optimizado y detallado): qué escenas le tocan, el estilo propio
+/// y la entrega de cada dibujo, que se sanea y se vuelve a capturar. No llama a ninguna IA: la IA externa viene
+/// a por las tareas (por MCP o por HTTP) y las entrega.
+#[async_trait]
+pub trait IllustrationService: Send + Sync {
+    /// Recalcula las marcas automáticas (motivo visible) y devuelve todas, automáticas y manuales.
+    async fn refresh_marks(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::SceneMark>, FerimentyError>;
+    /// Sustituye las marcas MANUALES por las escenas indicadas y devuelve todas las marcas.
+    async fn set_manual_marks(
+        &self,
+        id: &ProjectId,
+        beats: Vec<BeatId>,
+    ) -> Result<Vec<ferimenty_domain::SceneMark>, FerimentyError>;
+    /// Las escenas que debe ilustrar la IA externa según el modo del proyecto.
+    async fn illustration_tasks(&self, id: &ProjectId)
+    -> Result<IllustrationTasks, FerimentyError>;
+    /// Entrega el dibujo (SVG) de una escena: se sanea, se compone como protagonista, se captura y se quita su marca.
+    async fn submit_illustration(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        svg: String,
+        expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError>;
+    /// Bytes y tipo de una imagen de referencia del estilo propio, para que la IA externa la vea.
+    async fn style_reference(
+        &self,
+        id: &ProjectId,
+        reference_id: &str,
+    ) -> Result<(String, Vec<u8>), FerimentyError>;
+}
+
 #[async_trait]
 pub trait SceneEditService: Send + Sync {
     async fn list_scenes(&self, id: &ProjectId) -> Result<Vec<SceneSummary>, FerimentyError>;

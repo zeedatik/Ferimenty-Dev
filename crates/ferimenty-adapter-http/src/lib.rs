@@ -3,6 +3,7 @@
 mod api;
 mod equipo;
 mod events;
+mod illustration;
 mod media;
 mod problem;
 mod style_refs;
@@ -16,8 +17,8 @@ use axum::{
     routing::{delete, get, patch, post, put},
 };
 use ferimenty_ports::{
-    ArtifactStore, CatalogService, EventQuery, LocalEnvironment, PipelineService, ProjectService,
-    SceneEditService,
+    ArtifactStore, CatalogService, EventQuery, IllustrationService, LocalEnvironment,
+    PipelineService, ProjectService, SceneEditService,
 };
 use problem::Problem;
 use std::{path::Path, sync::Arc, time::Duration};
@@ -31,6 +32,7 @@ pub struct HttpState {
     pub events: Arc<dyn EventQuery>,
     pub artifacts: Arc<dyn ArtifactStore>,
     pub environment: Arc<dyn LocalEnvironment>,
+    pub illustration: Arc<dyn IllustrationService>,
 }
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -79,6 +81,11 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/proyectos/{id}/etapas/{stage}", post(api::run_stage))
         .route("/proyectos/{id}/correr-automatico", post(api::run_all))
         .route("/proyectos/{id}/cancelar", post(api::cancel))
+        .route(
+            "/proyectos/{id}/marcas",
+            get(illustration::marks).put(illustration::set_marks),
+        )
+        .route("/proyectos/{id}/ilustraciones", get(illustration::tasks))
         .route(
             "/proyectos/{id}/estilo/referencias",
             // Cada imagen lleva su propio tope (5 MiB); el resto de la API sigue en 128 KiB.

@@ -27,9 +27,9 @@ Cuando el usuario pida vincular su modelo, confirma qué servidor y qué modelos
 
 Ejecuta `ferimenty check-llm --profile RUTA_ABSOLUTA`. Si pasa, guarda esa ruta en los argumentos persistentes de `mcp-stdio` y reinicia el cliente para usar la nueva configuración. Para que Finder use el mismo perfil al abrir el bundle, guárdalo en `~/Library/Application Support/Ferimenty/perfil.toml` a partir de la plantilla incluida en `Contents/Resources/perfil-macos.toml`. Con `--profile` se puede elegir otro perfil para esa sesión. La configuración se edita en el perfil por el cliente que tenga acceso a archivos. Las herramientas MCP operan sobre los proyectos y modelos ya configurados. Consulta la [guía para usuarios](../../web/src/pages/modelo-local.html).
 
-## Herramientas (32)
+## Herramientas (36)
 
-Contrato vigente: v14 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 32 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_32_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)) y 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)). Todas llevan anotaciones MCP; las 11 de solo lectura son `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.
+Contrato vigente: v14 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 36 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_36_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)), 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)) y 36 con la ilustración por una IA externa ([IA-EXTERNA-ILUSTRACION](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md)). `create_project` exige `decisions` (`confirmed_by_user` o `delegated_by_user`): la IA debe preguntar antes a la persona. Todas llevan anotaciones MCP; las 13 de solo lectura son `get_illustration_tasks`, `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_style_reference`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.
 
 | Grupo | Herramientas |
 | --- | --- |
@@ -38,6 +38,7 @@ Contrato vigente: v14 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs
 | Guion | `write_script`, `read_script`, `approve_script`, `define_beats` |
 | Escenas | `list_scenes`, `list_scene_templates`, `submit_scene_spec`, `validate_scene`, `capture_scene_png`, `get_scene_preview`, `regenerate_scene` |
 | Editor por escena (v9) | `get_scene_prompt`, `edit_scene_prompt`, `edit_scene_narration`, `set_scene_voice`, `redo_scene`, `revert_scene_image` |
+| Ilustración con IA externa | `get_illustration_tasks`, `submit_scene_illustration`, `mark_scenes`, `get_style_reference` |
 | Voz | `list_voices`, `generate_voice`, `get_voice_engine` (v14), `forget_voice` (v14, exige `confirm: true`) |
 | Video | `assemble_video`, `export_project` |
 

@@ -185,3 +185,9 @@ export const subirReferenciaEstilo = (id, archivo) =>
   req("POST", `/api/proyectos/${enc(id)}/estilo/referencias`, { crudo: archivo, query: "?nombre=" + enc(archivo.name || "referencia") });
 export const quitarReferenciaEstilo = (id, referencia) =>
   req("DELETE", `/api/proyectos/${enc(id)}/estilo/referencias/${enc(referencia)}`);
+
+/** Escenas marcadas para que la IA de pago las mejore: las automáticas (con su motivo) y las de la persona. */
+export const marcas = (id) => req("GET", `/api/proyectos/${enc(id)}/marcas`);
+export const guardarMarcas = (id, escenas) => req("PUT", `/api/proyectos/${enc(id)}/marcas`, { body: { escenas } });
+/** Lo que debe ilustrar la IA externa según el modo del proyecto (solo lectura). */
+export const ilustraciones = (id) => req("GET", `/api/proyectos/${enc(id)}/ilustraciones`);

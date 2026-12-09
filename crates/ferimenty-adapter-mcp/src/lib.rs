@@ -9,7 +9,8 @@ pub use transport::{http_router, serve_stdio};
 
 use ferimenty_domain::{FerimentyError, ValidationIssue};
 use ferimenty_ports::{
-    ArtifactStore, CatalogService, CreateProject, PipelineService, ProjectService, SceneEditService,
+    ArtifactStore, CatalogService, CreateProject, IllustrationService, PipelineService,
+    ProjectService, SceneEditService,
 };
 use rmcp::model::*;
 use rmcp::service::{RequestContext, RoleServer};
@@ -57,7 +58,12 @@ impl<T> Clone for McpServer<T> {
 
 impl<T> ServerHandler for McpServer<T>
 where
-    T: ProjectService + PipelineService + SceneEditService + CatalogService + 'static,
+    T: ProjectService
+        + PipelineService
+        + SceneEditService
+        + CatalogService
+        + IllustrationService
+        + 'static,
 {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().enable_prompts().build())

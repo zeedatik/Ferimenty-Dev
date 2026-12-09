@@ -7,6 +7,7 @@ pub mod effort;
 pub mod hash;
 pub mod input;
 pub mod llm_text;
+pub mod marks;
 pub mod memory_checks;
 pub mod rubric;
 pub mod script_checks;

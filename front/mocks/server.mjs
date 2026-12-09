@@ -380,6 +380,7 @@ let motor = { estado: "no_instalado", motor: "Qwen3-TTS (local, MLX)", modelo: "
 let temporizador = null;
 const vocesPropias = [];
 const referenciasEstilo = [];
+const marcasManuales = new Map();
 async function crudo(req) { const trozos = []; let n = 0; for await (const t of req) { n += t.length; if (n > 6 * 1024 * 1024) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "imagen demasiado grande"); trozos.push(t); } return Buffer.concat(trozos); }
 
 function vocesMock(req, res, m, s, q) {
@@ -433,6 +434,17 @@ async function cuerpo(req) { const trozos = []; for await (const t of req) trozo
 async function api(req, res, url) {
   const m = req.method; const s = url.pathname.split("/").filter(Boolean); // ["api","proyectos",id,...]
   const q = url.searchParams;
+  if (s[1] === "proyectos" && s[3] === "marcas") {
+    if (m === "PUT") {
+      const datos = await cuerpo(req);
+      marcasManuales.set(s[2], (datos.escenas || []).map(String));
+    }
+    const lista = (marcasManuales.get(s[2]) || []).map((beat_id) => ({ beat_id, reason: "manual", auto: false }));
+    // Una escena de ejemplo con un defecto detectado por la app, para ver el aviso con su motivo.
+    const demo = s[2].endsWith("2") ? [{ beat_id: "b02", reason: "subject_missing", auto: true }] : [];
+    return ok(res, { marcas: [...demo.filter((d) => !lista.some((l) => l.beat_id === d.beat_id)), ...lista] });
+  }
+  if (s[1] === "proyectos" && s[3] === "ilustraciones" && m === "GET") return ok(res, { mode: "hibrido", style: null, width: 1080, height: 1920, rules: { viewbox: "0 0 100 100", max_bytes: 16384, max_nodes: 40, allowed_elements: ["path"], palette: ["ink"], notes: [] }, tasks: [] });
   if (s[1] === "proyectos" && s[3] === "estilo" && s[4] === "referencias") {
     if (m === "POST") {
       const datos = await crudo(req);

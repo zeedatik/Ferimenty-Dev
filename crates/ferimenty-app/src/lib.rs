@@ -11,6 +11,7 @@ mod edit_svc;
 mod events;
 mod gate;
 mod ids;
+mod illustration_svc;
 mod llm;
 pub mod llm_trace;
 mod memory;

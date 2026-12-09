@@ -191,6 +191,11 @@ fn push_start(
     out.push_str(if empty { "/>" } else { ">" });
 }
 
+/// Elementos SVG admitidos en un fragmento (para decírselo a quien lo dibuja).
+pub fn allowed_tags() -> &'static [&'static str] {
+    TAGS
+}
+
 /// Valida y normaliza un fragmento SVG. Acepta el contenido interno o un `<svg>...</svg>` completo.
 pub fn sanitize_svg(svg: &str) -> Result<String, Vec<ValidationIssue>> {
     let mut errs: Vec<ValidationIssue> = Vec::new();

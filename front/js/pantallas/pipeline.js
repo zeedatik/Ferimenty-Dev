@@ -1,4 +1,5 @@
 // proyecto.html: cabecera, estado del pipeline en tiempo real (SSE + respaldo), momentos clave y resultado.
+import { pintarMejorar } from "./mejorar.js";
 import * as api from "../nucleo/api.js";
 import { seguir } from "../nucleo/sse.js";
 import { $, h, icono, reemplazar, vaciar, aviso, boton, confirmar, dialogo, anunciar, parametro, cambiarTitulo } from "../nucleo/dom.js";
@@ -466,6 +467,7 @@ function pintar() {
   pintarPanel();
   renderGuion($("#guion"), proyecto, estado, { aprobar: aprobarVersion, reescribir: () => lanzar("script"), generar: () => lanzar("script"), reextraer: reextraerMemoria });
   pintarMomentos();
+  pintarMejorar(proyecto);
   pintarResultado();
 }
 

@@ -18,6 +18,7 @@ const { values: options } = parseArgs({
     'token-file': { type: 'string' },
     legacy: { type: 'boolean', default: false },
     'comparison-only': { type: 'boolean', default: false },
+    'external-only': { type: 'boolean', default: false },
     'ollama-tools': { type: 'boolean', default: false },
     'ollama-url': { type: 'string', default: 'http://127.0.0.1:11434' },
     'data-dir': { type: 'string' },
@@ -39,10 +40,11 @@ const metadata = {
 const expectedTools = [
   'approve_script', 'assemble_video', 'cancel_job', 'capture_scene_png', 'create_project',
   'define_beats', 'delete_project', 'edit_scene_narration', 'edit_scene_prompt', 'export_project',
-  'forget_voice', 'generate_voice', 'get_job', 'get_project_status', 'get_scene_preview', 'get_scene_prompt',
-  'get_voice_engine', 'list_projects', 'list_scene_templates', 'list_scenes', 'list_voices', 'read_script',
-  'redo_scene', 'regenerate_scene', 'reopen_from', 'revert_scene_image', 'run_all', 'run_stage',
-  'set_scene_voice', 'submit_scene_spec', 'validate_scene', 'write_script',
+  'forget_voice', 'generate_voice', 'get_illustration_tasks', 'get_job', 'get_project_status',
+  'get_scene_preview', 'get_scene_prompt', 'get_style_reference', 'get_voice_engine', 'list_projects',
+  'list_scene_templates', 'list_scenes', 'list_voices', 'mark_scenes', 'read_script', 'redo_scene',
+  'regenerate_scene', 'reopen_from', 'revert_scene_image', 'run_all', 'run_stage', 'set_scene_voice',
+  'submit_scene_illustration', 'submit_scene_spec', 'validate_scene', 'write_script',
 ];
 
 async function stdio() {
@@ -260,6 +262,52 @@ async function manual() {
   const master = JSON.parse((await resource(`projects/${project_id}/video`)).text);
   assert(master.path.endsWith('/video_v1.mp4'));
 
+  return project_id;
+}
+
+
+// Una IA externa ilustra el proyecto por MCP: pide las tareas (modo optimizado, con estilo propio), prueba un dibujo
+// malo, entrega uno bueno por escena, comprueba que se vea y deja marcadas las escenas que la persona elige.
+async function externalIllustration() {
+  const { project_id } = await call('create_project', {
+    ...common, decisions: 'delegated_by_user', ai_mode: 'optimizado', voice_mode: 'narrador',
+    style_description: 'acuarela suave, trazos finos', client_request_id: `mcp-ext-${Date.now()}`,
+  });
+  const settings = JSON.parse((await resource(`projects/${project_id}`)).text).settings;
+  assert.equal(settings.ia.mode, 'optimizado');
+  assert.equal(settings.modo_voz, 'narrador');
+  assert(settings.ia.style.description.includes('acuarela'));
+  await wait((await call('run_all', { project_id, force_approve: true })).job_id, 240_000);
+  const tasks = await call('get_illustration_tasks', { project_id });
+  assert.equal(tasks.mode, 'optimizado');
+  assert.equal(tasks.style.description, 'acuarela suave, trazos finos');
+  assert(tasks.tasks.length >= 3 && tasks.tasks.every((t) => t.ready && t.narration && t.scene_id));
+  assert(tasks.rules.allowed_elements.includes('path') && !tasks.rules.allowed_elements.includes('script'));
+  assert(tasks.rules.palette.length > 0 && tasks.rules.viewbox === '0 0 100 100');
+  const [first] = tasks.tasks;
+  const hostile = await call('submit_scene_illustration', { project_id, scene_id: first.scene_id, svg: '<g><script>alert(1)</script></g>' }, true);
+  assert(hostile.errors.length > 0 && hostile.ok === false);
+  const color = tasks.rules.palette[0];
+  for (const [i, task] of tasks.tasks.entries()) {
+    const svg = `<g><ellipse cx="50" cy="${50 + (i % 3)}" rx="30" ry="22" fill="var(--tok-${color})"/><circle cx="42" cy="46" r="4" fill="var(--tok-${color})"/></g>`;
+    const delivered = await call('submit_scene_illustration', { project_id, scene_id: task.scene_id, svg });
+    assert(delivered.ok && delivered.png_resource, JSON.stringify(delivered));
+  }
+  const preview = await tool('get_scene_preview', { project_id, scene_id: first.scene_id, max_px: 256 });
+  assert(preview.content.some((item) => item.type === 'image' && item.mimeType === 'image/png'));
+  const prompt = await call('get_scene_prompt', { project_id, scene_id: first.scene_id });
+  assert(prompt.spec.fragment, 'la escena quedó con el dibujo de la IA externa');
+  const marked = await call('mark_scenes', { project_id, scene_ids: ['s01', 's03'] });
+  assert.deepEqual(marked.marks.map((m) => [m.beat_id, m.reason, m.auto]), [['b01', 'manual', false], ['b03', 'manual', false]]);
+  const missing = await tool('get_style_reference', { project_id, reference_id: '0123456789abcdef0123456789abcdef' }, true);
+  assert.equal(missing.structuredContent.errors[0].code, 'NOT_FOUND');
+  const refused = await tool('mark_scenes', { project_id, scene_ids: ['s99'] }, true);
+  assert.equal(refused.structuredContent.errors[0].code, 'NOT_FOUND');
+  await wait((await call('assemble_video', { project_id })).job_id, 240_000);
+  // Reensamblar tras editar deja el proyecto en EDITADO (ya hay un MP4 de antes); lo que cuenta es el video nuevo.
+  assert(['ENSAMBLADO', 'EDITADO'].includes((await call('get_project_status', { project_id })).estado));
+  const video = JSON.parse((await resource(`projects/${project_id}/video`)).text);
+  assert(/video_v[2-9]\.mp4$/.test(video.path), `video nuevo con las ilustraciones: ${video.path}`);
   return project_id;
 }
 
@@ -493,15 +541,22 @@ try {
   const schemaError = await call('list_projects', { extra: true }, true);
   assert.equal(schemaError.errors[0].code, 'schema');
   const { prompts } = await rpc('prompts/list');
-  assert.equal(prompts.length, 7);
+  assert.equal(prompts.length, 8);
   const mentor = await rpc('prompts/get', { name: 'small_model_mode' });
   assert(mentor.messages.some(({ content }) => content.type === 'resource'));
   const { resources } = await rpc('resources/list');
   assert(resources.some(({ uri }) => uri === 'ferimenty://schemas/scene'));
+  if (options['external-only']) {
+    const external_project_id = await externalIllustration();
+    console.log(JSON.stringify({ protocol, tool_count: tools.length, external_project_id }));
+    await transport.close();
+    process.exit(0);
+  }
   const manual_project_id = options['comparison-only'] || options['ollama-tools'] ? null : await manual();
   if (manual_project_id) await remaining(manual_project_id);
+  const external_project_id = options['comparison-only'] || options['ollama-tools'] ? null : await externalIllustration();
   const output = options['ollama-tools'] ? await ollamaPipeline(tools) : await comparison();
-  console.log(JSON.stringify({ protocol, tool_count: tools.length, manual_project_id, ...output }));
+  console.log(JSON.stringify({ protocol, tool_count: tools.length, manual_project_id, external_project_id, ...output }));
 } finally {
   await transport.close();
 }

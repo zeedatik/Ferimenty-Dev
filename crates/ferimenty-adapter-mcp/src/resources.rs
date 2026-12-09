@@ -6,7 +6,9 @@ use ferimenty_domain::{FerimentyError, ProjectId, ShotKind};
 use ferimenty_playbook::{
     ASSETS, AssetCatalog, SCENE_SCHEMA, asset_str, invalid_examples, stage_guide, valid_examples,
 };
-use ferimenty_ports::{CatalogService, PipelineService, ProjectService, SceneEditService};
+use ferimenty_ports::{
+    CatalogService, IllustrationService, PipelineService, ProjectService, SceneEditService,
+};
 use rmcp::ErrorData;
 use rmcp::model::*;
 use serde_json::{Value, json};
@@ -173,6 +175,13 @@ const PROMPTS: &[PromptDef] = &[
         resources: &["playbook/e5"],
     },
     PromptDef {
+        name: "illustrate_scenes",
+        description: "Ilustra con tu propio dibujo las escenas que te toquen según el modo del proyecto.",
+        required: &["project_id"],
+        optional: &[],
+        resources: &["playbook/index"],
+    },
+    PromptDef {
         name: "make_story_video",
         description: "Guía el flujo desde el tema hasta el video.",
         required: &["topic"],
@@ -280,7 +289,7 @@ pub(crate) fn render_prompt(request: GetPromptRequestParams) -> Result<GetPrompt
 
 impl<T> McpServer<T>
 where
-    T: ProjectService + PipelineService + SceneEditService + CatalogService,
+    T: ProjectService + PipelineService + SceneEditService + CatalogService + IllustrationService,
 {
     pub(crate) async fn project_resource(
         &self,

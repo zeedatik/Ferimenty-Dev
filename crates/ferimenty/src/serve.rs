@@ -55,6 +55,7 @@ pub async fn run(
         events: app.clone(),
         artifacts: built.artifacts.clone(),
         environment: Arc::new(ferimenty::environment::HostEnvironment),
+        illustration: app.clone(),
     };
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let addr = listener.local_addr()?;

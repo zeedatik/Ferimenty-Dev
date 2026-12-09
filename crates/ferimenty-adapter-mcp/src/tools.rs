@@ -256,7 +256,7 @@ fn captured_png(beat: &Beat) -> Result<&PngArtifact, FerimentyError> {
 
 impl<T> McpServer<T>
 where
-    T: ProjectService + PipelineService + SceneEditService + CatalogService,
+    T: ProjectService + PipelineService + SceneEditService + CatalogService + IllustrationService,
 {
     pub(crate) async fn run_tool(
         &self,
@@ -427,6 +427,62 @@ where
                     "width":png.ancho,"height":png.alto,"sha256":png.sha256,"metrics":report.metrics}),
                     "PNG capturado.",
                 )
+            }
+            "get_illustration_tasks" => {
+                let tasks = self.app.illustration_tasks(&project()?).await?;
+                (
+                    json!(tasks),
+                    "Escenas que debe ilustrar la IA externa, con el estilo propio y las reglas del dibujo.",
+                )
+            }
+            "mark_scenes" => {
+                let id = project()?;
+                let ids: Vec<String> = arg(args, "scene_ids")?;
+                let beats = ids
+                    .iter()
+                    .map(|s| beat_id(s))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let marks = self.app.set_manual_marks(&id, beats).await?;
+                (
+                    json!({"marks": marks}),
+                    "Marcas actualizadas: las escenas marcadas son las que la IA externa debe mejorar.",
+                )
+            }
+            "submit_scene_illustration" => {
+                let (id, beat) = (project()?, scene()?);
+                let report = self
+                    .app
+                    .submit_illustration(
+                        &id,
+                        &beat,
+                        arg(args, "svg")?,
+                        arg(args, "expected_version")?,
+                    )
+                    .await?;
+                let mut body = json!({"ok":report.ok,"validation":report.validation,"spec_hash":report.spec_hash,
+                    "auto_fixes_applied":report.auto_fixes_applied});
+                if !report.ok {
+                    body["errors"] = body["validation"]["errors"].clone();
+                    return Ok(failure(
+                        body,
+                        "Corrige el dibujo según los errores y vuelve a entregarlo.",
+                    ));
+                }
+                body["png_resource"] = json!(scene_uri(&id, &beat, "png"));
+                (body, "Ilustración guardada y escena capturada de nuevo.")
+            }
+            "get_style_reference" => {
+                let id = project()?;
+                let reference: String = arg(args, "reference_id")?;
+                let (mime, bytes) = self.app.style_reference(&id, &reference).await?;
+                let mut result = success(
+                    json!({"reference_id":reference,"mime":mime,"bytes":bytes.len()}),
+                    "Imagen de referencia del estilo.",
+                );
+                result
+                    .content
+                    .push(ContentBlock::image(STANDARD.encode(bytes), mime));
+                return Ok(result);
             }
             "get_scene_preview" => {
                 let id = project()?;

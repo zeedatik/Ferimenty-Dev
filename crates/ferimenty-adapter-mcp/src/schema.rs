@@ -30,6 +30,9 @@ fn object(required: &[&str], properties: &[(&str, Value)]) -> Value {
     json!({"type": "object", "additionalProperties": false, "required": required, "properties": properties})
 }
 
+/// Tope del SVG de una ilustración: el mismo del saneador de fragmentos de la escena (16 KiB).
+const SVG_MAX_BYTES: u32 = 16 * 1024;
+
 fn text(max: u32) -> Value {
     json!({"type": "string", "minLength": 1, "maxLength": max})
 }
@@ -508,6 +511,52 @@ fn build() -> Catalog {
         &[("scale", integer(1, 2))],
     );
     add(
+        "get_illustration_tasks",
+        "Lista las escenas que debes ilustrar según el modo del proyecto (híbrido: solo las marcadas, con su motivo; optimizado y detallado: todas), con el estilo propio de la persona y las reglas del dibujo.",
+        Read,
+        true,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "mark_scenes",
+        "Marca las escenas que la persona quiere mejorar (reemplaza las marcas manuales; las automáticas las pone la app con su motivo).",
+        RepeatableWrite,
+        true,
+        false,
+        &["scene_ids"],
+        &[(
+            "scene_ids",
+            json!({"type":"array","maxItems":60,"uniqueItems":true,
+                   "items":{"type":"string","pattern":"^s[0-9]{1,10}$"}}),
+        )],
+    );
+    add(
+        "submit_scene_illustration",
+        "Entrega el dibujo de una escena como SVG (solo formas básicas y colores var(--tok-NOMBRE) de la paleta; sin texto ni scripts). Se sanea, se compone como protagonista, se captura de nuevo y se quita su marca.",
+        Write,
+        true,
+        true,
+        &["svg"],
+        &[
+            ("svg", text(SVG_MAX_BYTES)),
+            ("expected_version", version()),
+        ],
+    );
+    add(
+        "get_style_reference",
+        "Devuelve una imagen de referencia del estilo propio de la persona para que la veas y la analices antes de dibujar.",
+        Read,
+        true,
+        false,
+        &["reference_id"],
+        &[(
+            "reference_id",
+            json!({"type":"string","pattern":"^[0-9a-fA-F]{32}$"}),
+        )],
+    );
+    add(
         "get_scene_preview",
         "Devuelve una vista previa PNG del artefacto capturado. Con revision muestra una versión anterior de la imagen (get_scene_prompt las lista).",
         Read,
@@ -694,7 +743,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 32] = [
+    const EXPECTED: [&str; 36] = [
         "approve_script",
         "assemble_video",
         "cancel_job",
@@ -707,15 +756,18 @@ mod tests {
         "export_project",
         "forget_voice",
         "generate_voice",
+        "get_illustration_tasks",
         "get_job",
         "get_project_status",
         "get_scene_preview",
         "get_scene_prompt",
+        "get_style_reference",
         "get_voice_engine",
         "list_projects",
         "list_scene_templates",
         "list_scenes",
         "list_voices",
+        "mark_scenes",
         "read_script",
         "redo_scene",
         "regenerate_scene",
@@ -724,13 +776,14 @@ mod tests {
         "run_all",
         "run_stage",
         "set_scene_voice",
+        "submit_scene_illustration",
         "submit_scene_spec",
         "validate_scene",
         "write_script",
     ];
 
     #[test]
-    fn closed_list_of_32_tools() {
+    fn closed_list_of_36_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());

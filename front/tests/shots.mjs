@@ -266,6 +266,21 @@ async function verificarMocks(b) {
   await enTodosLosAnchos(b, "03-proyecto-video", `${BASE}/proyecto.html?id=${idVideo}`, "document.querySelectorAll('.stage').length === 5 && document.querySelector('.png-grid img')");
   ok(await b.evaluar("document.querySelector('video') && document.querySelector('a[download]')"), "video y descargas MP4/PNG presentes");
 
+  console.log("Escenas para mejorar con tu IA");
+  await b.ancho(1100); await b.ir(`${BASE}/proyecto.html?id=${idVideo}`);
+  await b.esperar("document.querySelector('#seccion-mejorar') && !document.querySelector('#seccion-mejorar').hidden && document.querySelectorAll('#mejorar input[name=mejorar]').length > 0");
+  ok(await b.evaluar("document.querySelector('#mejorar').textContent.includes('Tu IA de pago mejorará solo las escenas marcadas') && document.querySelector('#mejorar').textContent.includes('Todavía no hay una IA de pago vinculada')"), "la sección explica el modo híbrido y que aún no hay IA vinculada");
+  await b.evaluar("document.querySelector('#mejorar input[name=mejorar]:not(:disabled)').click()");
+  const marcado = await b.evaluar("document.querySelector('#mejorar input[name=mejorar]:not(:disabled)').value");
+  await b.clic("#mejorar .row button");
+  await b.esperar(`document.querySelector('#mejorar input[value="${marcado}"]')?.checked && document.querySelector('#mejorar').textContent.includes('La marcaste tú')`);
+  ok(true, "marcar una escena y guardar la deja marcada «La marcaste tú»");
+  const guardadas = await (await fetch(`${BASE}/api/proyectos/${idVideo}/marcas`)).json();
+  ok(guardadas.marcas.some((m) => m.beat_id === marcado && m.reason === "manual" && m.auto === false), "la marca llega al servidor como manual");
+  const caja = await b.evaluar("(() => { const r = document.querySelector('#seccion-mejorar').getBoundingClientRect(); return { x: 0, y: r.top + window.scrollY, width: document.documentElement.clientWidth, height: Math.min(r.height + 40, 1200) }; })()");
+  const marcasFoto = await b.s("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { ...caja, scale: 1 } });
+  writeFileSync(join(OUT, "03b-escenas-para-mejorar.png"), Buffer.from(marcasFoto.data, "base64"));
+
   console.log("Guion por aprobar");
   const idGuion = await idPorNombre("sistema inmune");
   await enTodosLosAnchos(b, "04-proyecto-guion", `${BASE}/proyecto.html?id=${idGuion}`, "document.querySelector('.carousel')");

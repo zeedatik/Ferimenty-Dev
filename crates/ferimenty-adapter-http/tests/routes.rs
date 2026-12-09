@@ -524,6 +524,76 @@ impl ferimenty_ports::LocalEnvironment for Mock {
     }
 }
 
+#[async_trait]
+impl ferimenty_ports::IllustrationService for Mock {
+    async fn refresh_marks(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::SceneMark>, FerimentyError> {
+        self.project(id)?;
+        Ok(vec![ferimenty_domain::SceneMark {
+            beat_id: "b01".into(),
+            reason: ferimenty_domain::MarkReason::SubjectMissing,
+            auto: true,
+        }])
+    }
+    async fn set_manual_marks(
+        &self,
+        id: &ProjectId,
+        beats: Vec<ferimenty_domain::BeatId>,
+    ) -> Result<Vec<ferimenty_domain::SceneMark>, FerimentyError> {
+        self.project(id)?;
+        if beats.iter().any(|b| b.as_str() == "b99") {
+            return Err(FerimentyError::NotFound("beat b99".into()));
+        }
+        Ok(beats
+            .iter()
+            .map(|b| ferimenty_domain::SceneMark {
+                beat_id: b.as_str().into(),
+                reason: ferimenty_domain::MarkReason::Manual,
+                auto: false,
+            })
+            .collect())
+    }
+    async fn illustration_tasks(
+        &self,
+        id: &ProjectId,
+    ) -> Result<ferimenty_ports::IllustrationTasks, FerimentyError> {
+        self.project(id)?;
+        Ok(ferimenty_ports::IllustrationTasks {
+            mode: ferimenty_domain::AiMode::Hibrido,
+            style: None,
+            width: 1080,
+            height: 1920,
+            rules: ferimenty_ports::IllustrationRules {
+                viewbox: "0 0 100 100".into(),
+                max_bytes: 16384,
+                max_nodes: 40,
+                allowed_elements: vec!["path".into()],
+                palette: vec!["ink".into()],
+                notes: vec![],
+            },
+            tasks: vec![],
+        })
+    }
+    async fn submit_illustration(
+        &self,
+        _: &ProjectId,
+        _: &ferimenty_domain::BeatId,
+        _: String,
+        _: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        unimplemented!()
+    }
+    async fn style_reference(
+        &self,
+        _: &ProjectId,
+        _: &str,
+    ) -> Result<(String, Vec<u8>), FerimentyError> {
+        unimplemented!()
+    }
+}
+
 struct Fx {
     app: Router,
     mock: Arc<Mock>,
@@ -555,6 +625,7 @@ fn fx() -> Fx {
         events: mock.clone(),
         artifacts: mock.clone(),
         environment: mock.clone(),
+        illustration: mock.clone(),
     };
     Fx {
         app: router(state, &front),
@@ -1399,4 +1470,85 @@ async fn removing_a_reference_deletes_the_file_and_an_empty_style_disappears() {
     )
     .await;
     assert_eq!(again.status(), 404);
+}
+
+// ------------------------------------------------------------------ marcas e ilustraciones
+
+#[tokio::test]
+async fn marks_and_illustration_tasks_are_served_and_validated() {
+    let f = fx();
+    let r = call(&f, Method::GET, "/api/proyectos/p1/marcas", None, &[]).await;
+    assert_eq!(r.status(), 200);
+    let body = json_of(r).await;
+    assert_eq!(body["marcas"][0]["reason"], "subject_missing");
+    assert_eq!(body["marcas"][0]["auto"], true);
+    let put = call(
+        &f,
+        Method::PUT,
+        "/api/proyectos/p1/marcas",
+        Some(json!({"escenas": ["b02", "b03"]})),
+        &[],
+    )
+    .await;
+    assert_eq!(put.status(), 200);
+    let marks = json_of(put).await["marcas"].clone();
+    assert_eq!(marks.as_array().unwrap().len(), 2);
+    assert!(
+        marks
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| m["reason"] == "manual" && m["auto"] == false)
+    );
+    // El contrato es cerrado: un campo de más, un beat que no existe o demasiadas escenas se rechazan.
+    let extra = call(
+        &f,
+        Method::PUT,
+        "/api/proyectos/p1/marcas",
+        Some(json!({"escenas": [], "otro": 1})),
+        &[],
+    )
+    .await;
+    assert!(extra.status().is_client_error(), "{}", extra.status());
+    let missing = call(
+        &f,
+        Method::PUT,
+        "/api/proyectos/p1/marcas",
+        Some(json!({"escenas": ["b99"]})),
+        &[],
+    )
+    .await;
+    assert_eq!(missing.status(), 404);
+    let many: Vec<String> = (0..61).map(|i| format!("b{i:02}")).collect();
+    let too_many = call(
+        &f,
+        Method::PUT,
+        "/api/proyectos/p1/marcas",
+        Some(json!({"escenas": many})),
+        &[],
+    )
+    .await;
+    assert!(too_many.status().is_client_error());
+    let tasks = call(
+        &f,
+        Method::GET,
+        "/api/proyectos/p1/ilustraciones",
+        None,
+        &[],
+    )
+    .await;
+    assert_eq!(tasks.status(), 200);
+    let body = json_of(tasks).await;
+    assert_eq!(body["mode"], "hibrido");
+    assert_eq!(body["rules"]["viewbox"], "0 0 100 100");
+    for path in [
+        "/api/proyectos/missing/marcas",
+        "/api/proyectos/missing/ilustraciones",
+    ] {
+        assert_eq!(
+            call(&f, Method::GET, path, None, &[]).await.status(),
+            404,
+            "{path}"
+        );
+    }
 }
