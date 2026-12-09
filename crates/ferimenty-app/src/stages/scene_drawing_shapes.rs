@@ -330,13 +330,17 @@ pub(super) fn entity_template_layers(
                 ellipse([46, 68, 3, 3], detail),
             ]
         }
+        // Una tabla plana es demasiado baja para el tamaño mínimo del sujeto: se dibuja en perspectiva, con
+        // la cubierta inclinada hacia quien mira y las ruedas grandes.
         "skateboard" => vec![
-            polygon(&[10, 58, 90, 58, 94, 66, 6, 66], body),
-            polygon(&[6, 66, 94, 66, 90, 70, 10, 70], detail),
-            ellipse([24, 76, 7, 7], line),
-            ellipse([76, 76, 7, 7], line),
-            ellipse([24, 76, 3, 3], detail),
-            ellipse([76, 76, 3, 3], detail),
+            polygon(&[14, 38, 86, 38, 96, 54, 4, 54], body),
+            polygon(&[4, 54, 96, 54, 92, 61, 8, 61], detail),
+            ellipse([22, 78, 12, 12], line),
+            ellipse([78, 78, 12, 12], line),
+            ellipse([22, 78, 5, 5], detail),
+            ellipse([78, 78, 5, 5], detail),
+            stroke(&[22, 66, 22, 61], 4, line),
+            stroke(&[78, 66, 78, 61], 4, line),
         ],
         "butterfly" => vec![
             polygon(&[48, 46, 20, 12, 7, 30, 13, 49, 48, 53], body),

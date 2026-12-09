@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-const CLASS_GUIDE: &str = "Clases: persona (un ser humano o su rol: niña, doctor, público), mamifero, ave, reptil_anfibio, pez (animales que viven en el agua), cefalopodo, insecto (insectos, arañas y bichos pequeños), vehiculo_terrestre, vehiculo_aereo, vehiculo_acuatico, maquina (aparato o herramienta con partes: lavadora, grúa), instrumento (de música), edificio (una construcción), fenomeno_lugar (clima, paisaje o lugar), otro (cualquier objeto o idea que no encaje). Elige la clase por la FORMA física de lo que hay que dibujar.";
+const CLASS_GUIDE: &str = "Clases: persona (un ser humano o su rol: niña, doctor, público), mamifero, ave, reptil_anfibio, pez (animales que viven en el agua), cefalopodo, insecto (insectos, arañas y bichos pequeños), vehiculo_terrestre, vehiculo_aereo, vehiculo_acuatico, maquina (aparato con motor o mecanismo: lavadora, grúa), instrumento (de música), edificio (una construcción), fenomeno_lugar (clima, paisaje o lugar), otro (utensilios y objetos simples sin motor, como una taza o una silla, y cualquier cosa que no encaje). Elige la clase por la FORMA física de lo que hay que dibujar.";
 
 type Cache = Mutex<HashMap<String, Option<(String, String)>>>;
 
