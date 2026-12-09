@@ -62,33 +62,9 @@ pub fn clean_submitted_paragraph(paragraph: &str) -> String {
     }
 }
 
-/// ¿La idea pide una conversación o varias voces? Sin esto, las marcas `[voz …]` que escribe el modelo son un
-/// error del escritor (un 4B convierte una explicación en una charla entre «Ana» y «Carlos»).
-pub fn idea_asks_for_dialogue(idea: &str) -> bool {
-    let idea = fold(idea);
-    [
-        "dialog",
-        "conversa",
-        "charla",
-        "platica",
-        "entrevista",
-        "discusion",
-        "discut",
-        "debate",
-        "interview",
-        "two voices",
-        "dos voces",
-        "varias voces",
-        "habla con",
-        "hablan",
-    ]
-    .iter()
-    .any(|cue| idea.contains(cue))
-}
-
-/// ¿El guion trae marcas de voz de al menos dos personajes?
-pub fn uses_voice_marks(script: &str) -> bool {
-    matches!(Dialogue::from_script(script), Ok(Some(_)))
+/// ¿Alguna línea del guion trae una marca `[voz …: NOMBRE]` válida? (Con un narrador no debe haber ninguna.)
+pub fn has_voice_marks(script: &str) -> bool {
+    script.lines().any(|line| turn(line.trim()).0.is_some())
 }
 
 pub fn check_script(script: &str, band: WordsBand, protagonist: Option<&str>) -> ScriptFindings {
@@ -314,16 +290,15 @@ mod tests {
     }
 
     #[test]
-    fn voice_marks_without_a_requested_conversation_are_detected_and_long_ones_raise_the_images() {
-        assert!(idea_asks_for_dialogue(
-            "Una conversación entre dos amigos en un café"
+    fn voice_marks_are_detected_and_long_conversations_raise_the_images() {
+        // Una sola marca ya es una marca (con un narrador no debe haber ninguna), aunque no sea una conversación.
+        assert!(has_voice_marks("[voz femenina: Ana] Hola, bienvenidos."));
+        assert!(!has_voice_marks(
+            "Hola, bienvenidos. Entre corchetes [así] no es una marca."
         ));
-        assert!(idea_asks_for_dialogue("Un DIÁLOGO breve en la cocina"));
-        assert!(!idea_asks_for_dialogue(
-            "Una explicación breve de una herramienta: un taladro muerde una pared."
-        ));
+        assert!(!has_voice_marks("[sonido: viento] El mar se calma."));
         let script = "[voz femenina: Ana]\n¿Sabías que un taladro hace agujeros?\n\n[voz masculina: Carlos]\nNo lo hace con fuerza.\n\nEl final es sin marca.";
-        assert!(uses_voice_marks(script));
+        assert!(matches!(Dialogue::from_script(script), Ok(Some(_))));
         // Una conversación de nueve turnos cabe en un proyecto de tres imágenes (se suben a nueve).
         let long: String = (0..9)
             .map(|i| {

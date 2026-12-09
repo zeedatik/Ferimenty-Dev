@@ -92,6 +92,10 @@ pub struct ProjectSettings {
     /// por defecto: los proyectos anteriores se guardan y se hashean igual.
     #[serde(default, skip_serializing_if = "AiSettings::is_default")]
     pub ia: AiSettings,
+    /// Formato de voz del guion: un narrador (que también cuenta lo que dicen los personajes) o voces
+    /// distintas por personaje. Falta en los proyectos anteriores, que conservan lo que su guion traiga.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modo_voz: Option<VoiceMode>,
     /// Slugs del catálogo.
     pub tonos_guion: Vec<String>,
     pub restricciones_guion_catalogo: Vec<String>,
@@ -150,6 +154,7 @@ impl Default for ProjectSettings {
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             render_engine: RenderEngine::DEFAULT_FOR_NEW,
             ia: AiSettings::default(),
+            modo_voz: Some(VoiceMode::DEFAULT_FOR_NEW),
             tonos_guion: Vec::new(),
             restricciones_guion_catalogo: Vec::new(),
             restricciones_guion: String::new(),
@@ -160,6 +165,22 @@ impl Default for ProjectSettings {
             modo_imagen: ImageMode::Spec,
         }
     }
+}
+
+/// Cómo suena el guion. `Narrator`: una sola voz en off, como quien cuenta un cuento o presenta un producto;
+/// si hay personajes que hablan, el narrador cuenta lo que dicen. `Characters`: cada personaje con su propia
+/// voz, con marcas `[voz femenina: NOMBRE]` en el guion.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum VoiceMode {
+    #[serde(rename = "narrador")]
+    Narrator,
+    #[serde(rename = "personajes")]
+    Characters,
+}
+
+impl VoiceMode {
+    /// Formato de los proyectos nuevos: un narrador.
+    pub const DEFAULT_FOR_NEW: Self = Self::Narrator;
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]

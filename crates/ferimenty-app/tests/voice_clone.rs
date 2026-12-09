@@ -13,13 +13,22 @@ use ferimenty_testkit::{FakeTts, write_wav};
 use std::sync::Arc;
 
 fn wav_bytes(seconds: f32, tone: f32) -> Vec<u8> {
-    let p = std::env::temp_dir().join(format!("vc-{}-{seconds}-{tone}.wav", std::process::id()));
+    // Un archivo propio por llamada: las pruebas corren en paralelo dentro del mismo proceso y un nombre
+    // compartido hacía que una truncara el archivo mientras otra lo leía («la muestra está vacía»).
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n_file = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let p = std::env::temp_dir().join(format!(
+        "vc-{}-{n_file}-{seconds}-{tone}.wav",
+        std::process::id()
+    ));
     let n = (seconds * 24_000.0) as usize;
     let s: Vec<i16> = (0..n)
         .map(|i| ((i as f32 * tone).sin() * 9000.0) as i16)
         .collect();
     write_wav(&p, &s, 24_000).unwrap();
-    std::fs::read(p).unwrap()
+    let bytes = std::fs::read(&p).unwrap();
+    let _ = std::fs::remove_file(&p);
+    bytes
 }
 
 fn upload(data: Vec<u8>) -> VoiceCloneUpload {

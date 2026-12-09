@@ -138,18 +138,30 @@ pub(crate) fn unprovided_documentary_numbers(idea: &str, script: &str) -> Vec<St
         .collect()
 }
 
+/// Instrucción de voz cuando el proyecto pide un narrador: una sola voz que también cuenta lo que dicen los personajes.
+const NARRATOR_VOICE: &str = "VOZ: una sola voz en off, como alguien que cuenta la historia o presenta el tema (un cuentacuentos, un presentador). Si los personajes hablan, el narrador cuenta lo que dicen («—Ven —dijo Inés—.») o lo resume. No uses marcas [voz …], no empieces líneas con el nombre de quien habla y no escribas dos voces.";
+
+fn narrator_mode(p: &Project) -> bool {
+    p.ajustes.modo_voz == Some(ferimenty_domain::VoiceMode::Narrator)
+}
+
 pub(crate) fn writer_system(policy: &EffortPolicy, p: &Project) -> String {
     let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let paragraphs = (band.target as f32 / 45.0).round().max(3.0) as u32;
     let purpose = editorial(&p.prompt_inicial);
     if purpose != Editorial::Story {
         return format!(
-            "Eres guionista de videos cortos en {}. {} Engancha en los primeros 3–6 segundos. Cada párrafo agrega información, una decisión o un paso relevante. Conserva los hechos y nombres de la idea. Evita inventar personas, citas o cifras para ilustrar información real. Escribe entre {} y {} palabras (objetivo {}) en párrafos separados por una línea en blanco. Entrega solo voz en off. Si es ficción con diálogo directo, marca cada turno [voz femenina: NOMBRE] o [voz masculina: NOMBRE].",
+            "Eres guionista de videos cortos en {}. {} Engancha en los primeros 3–6 segundos. Cada párrafo agrega información, una decisión o un paso relevante. Conserva los hechos y nombres de la idea. Evita inventar personas, citas o cifras para ilustrar información real. Escribe entre {} y {} palabras (objetivo {}) en párrafos separados por una línea en blanco. Entrega solo voz en off. {}",
             language_name(&p.ajustes.idioma),
             purpose.guide(),
             band.min,
             band.max,
-            band.target
+            band.target,
+            if narrator_mode(p) {
+                NARRATOR_VOICE
+            } else {
+                "Si es ficción con diálogo directo, marca cada turno [voz femenina: NOMBRE] o [voz masculina: NOMBRE]."
+            }
         );
     }
     system_prompt(policy.writer_prompt)
@@ -158,7 +170,12 @@ pub(crate) fn writer_system(policy: &EffortPolicy, p: &Project) -> String {
         .replace("{{palabras_max}}", &band.max.to_string())
         .replace("{{palabras_objetivo}}", &band.target.to_string())
         .replace("{{parrafos_aprox}}", &paragraphs.to_string())
-        + "\nRETENCIÓN: En 3–6 segundos abre una pregunta con un hecho concreto. Cada párrafo añade una pista, decisión o consecuencia. Cierra la pregunta con una imagen o acción.\nDIÁLOGO: Solo para conversaciones, separa las intervenciones en párrafos. Empieza cada uno con [voz femenina: NOMBRE] o [voz masculina: NOMBRE]. Conserva nombre y voz por personaje. La narración general va sin marca."
+        + "\nRETENCIÓN: En 3–6 segundos abre una pregunta con un hecho concreto. Cada párrafo añade una pista, decisión o consecuencia. Cierra la pregunta con una imagen o acción.\n"
+        + if narrator_mode(p) {
+            NARRATOR_VOICE
+        } else {
+            "DIÁLOGO: Solo para conversaciones, separa las intervenciones en párrafos. Empieza cada uno con [voz femenina: NOMBRE] o [voz masculina: NOMBRE]. Conserva nombre y voz por personaje. La narración general va sin marca."
+        }
 }
 
 fn story_depth_guide(p: &Project) -> &'static str {
@@ -607,6 +624,46 @@ mod tests {
             choices.insert(casting_hint(&p));
         }
         assert!(choices.len() >= 8);
+    }
+
+    #[test]
+    fn the_writer_is_told_to_use_one_narrator_unless_the_project_asks_for_character_voices() {
+        use ferimenty_domain::VoiceMode;
+        let policy = EffortPolicy::for_effort(ScriptEffort::Low);
+        for (idea, story) in [
+            ("Una niña llamada Lía encuentra una llave", true),
+            ("Una explicación breve de un taladro eléctrico", false),
+        ] {
+            let mut narrator = project(60.0);
+            narrator.prompt_inicial = idea.into();
+            assert_eq!(
+                narrator.ajustes.modo_voz,
+                Some(VoiceMode::Narrator),
+                "los proyectos nuevos arrancan con un narrador"
+            );
+            let text = writer_system(&policy, &narrator);
+            assert!(
+                text.contains("una sola voz en off") && text.contains("cuenta lo que dicen"),
+                "{idea}"
+            );
+            assert!(
+                !text.contains("[voz femenina: NOMBRE]"),
+                "con un narrador no se piden marcas: {idea} ({story})"
+            );
+            let mut characters = narrator.clone();
+            characters.ajustes.modo_voz = Some(VoiceMode::Characters);
+            assert!(
+                writer_system(&policy, &characters).contains("[voz femenina: NOMBRE]"),
+                "{idea}"
+            );
+            // Un proyecto anterior (sin el ajuste) conserva el prompt de siempre.
+            let mut legacy = narrator.clone();
+            legacy.ajustes.modo_voz = None;
+            assert!(
+                writer_system(&policy, &legacy).contains("[voz femenina: NOMBRE]"),
+                "{idea}"
+            );
+        }
     }
 
     #[test]

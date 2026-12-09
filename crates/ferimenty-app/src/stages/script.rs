@@ -243,12 +243,12 @@ async fn iterate(
                 .errors
                 .retain(|f| f.code != "sin_protagonista_nombrado");
         }
-        if crate::dialogue::uses_voice_marks(&texto)
-            && !crate::dialogue::idea_asks_for_dialogue(&p.prompt_inicial)
+        if p.ajustes.modo_voz == Some(ferimenty_domain::VoiceMode::Narrator)
+            && crate::dialogue::has_voice_marks(&texto)
         {
             findings.errors.push(ferimenty_domain::logic::script_checks::Finding {
-                code: "dialogue_not_requested".into(),
-                message: "El guion usa marcas de voz [voz …: NOMBRE], pero la idea no pide una conversación. Reescríbelo como una sola voz en off, sin marcas ni personajes que hablen entre sí.".into(),
+                code: "voice_marks_in_narrator_mode".into(),
+                message: "El proyecto pide un narrador y el guion trae marcas de voz [voz …: NOMBRE]. Reescríbelo como una sola voz en off, sin marcas: si los personajes hablan, el narrador cuenta lo que dicen.".into(),
             });
         }
         if purpose == Editorial::Documentary {
