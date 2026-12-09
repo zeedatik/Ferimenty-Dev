@@ -62,6 +62,35 @@ pub fn clean_submitted_paragraph(paragraph: &str) -> String {
     }
 }
 
+/// ¿La idea pide una conversación o varias voces? Sin esto, las marcas `[voz …]` que escribe el modelo son un
+/// error del escritor (un 4B convierte una explicación en una charla entre «Ana» y «Carlos»).
+pub fn idea_asks_for_dialogue(idea: &str) -> bool {
+    let idea = fold(idea);
+    [
+        "dialog",
+        "conversa",
+        "charla",
+        "platica",
+        "entrevista",
+        "discusion",
+        "discut",
+        "debate",
+        "interview",
+        "two voices",
+        "dos voces",
+        "varias voces",
+        "habla con",
+        "hablan",
+    ]
+    .iter()
+    .any(|cue| idea.contains(cue))
+}
+
+/// ¿El guion trae marcas de voz de al menos dos personajes?
+pub fn uses_voice_marks(script: &str) -> bool {
+    matches!(Dialogue::from_script(script), Ok(Some(_)))
+}
+
 pub fn check_script(script: &str, band: WordsBand, protagonist: Option<&str>) -> ScriptFindings {
     let spoken = script
         .lines()
@@ -136,13 +165,21 @@ impl Dialogue {
         language: &str,
         cast: &[CastAnchor],
     ) -> Result<SegmentProposal, String> {
-        if self.turns.len() > target.max as usize {
+        // Una conversación pedida tiene una imagen por turno como mínimo: si hay más turnos que imágenes se
+        // suben las imágenes (la segmentación avisa) hasta un tope; más allá, el guion es demasiado partido.
+        let limit = (target.max as usize * 3).max(12);
+        if self.turns.len() > limit {
             return Err(format!(
-                "El guion tiene {} turnos de voz y el proyecto permite {} imágenes. Sube el límite o une intervenciones.",
+                "El guion tiene {} turnos de voz y el proyecto permite {} imágenes (hasta {limit} con una conversación). Une intervenciones.",
                 self.turns.len(),
                 target.max,
             ));
         }
+        let target = if self.turns.len() > target.max as usize {
+            SegmentTarget::exact(self.turns.len() as u32)
+        } else {
+            target
+        };
         let mut selected = BTreeMap::new();
         let mut characters = Vec::new();
         for (key, speaker) in &self.speakers {
@@ -257,10 +294,14 @@ mod tests {
         assert_eq!(beats[2].voz, Some(VoiceRef::Builtin("qwen-es-m".into())));
         assert_eq!(beats[3].voz, beats[1].voz);
         assert_eq!(beats[1].texto_narracion, "¿Trajiste la llave?");
-        assert!(
+        // Más turnos que imágenes: se suben las imágenes en vez de rechazar el guion.
+        assert_eq!(
             dialogue
                 .segment(SegmentTarget::exact(3), &voices, "es", &[])
-                .is_err()
+                .unwrap()
+                .beats
+                .len(),
+            4
         );
         assert!(
             Dialogue::from_script("[voz femenina: Inés] Hola.\n[voz masculina: Inés] Hola.")
@@ -270,5 +311,58 @@ mod tests {
         let checked = check_script(script, band, None);
         assert!(!checked.has_code("corchetes_en_linea"));
         assert!(!checked.has_code("sin_protagonista_nombrado"));
+    }
+
+    #[test]
+    fn voice_marks_without_a_requested_conversation_are_detected_and_long_ones_raise_the_images() {
+        assert!(idea_asks_for_dialogue(
+            "Una conversación entre dos amigos en un café"
+        ));
+        assert!(idea_asks_for_dialogue("Un DIÁLOGO breve en la cocina"));
+        assert!(!idea_asks_for_dialogue(
+            "Una explicación breve de una herramienta: un taladro muerde una pared."
+        ));
+        let script = "[voz femenina: Ana]\n¿Sabías que un taladro hace agujeros?\n\n[voz masculina: Carlos]\nNo lo hace con fuerza.\n\nEl final es sin marca.";
+        assert!(uses_voice_marks(script));
+        // Una conversación de nueve turnos cabe en un proyecto de tres imágenes (se suben a nueve).
+        let long: String = (0..9)
+            .map(|i| {
+                format!(
+                    "[voz {}: {}] Frase número {i}.\n\n",
+                    if i % 2 == 0 { "femenina" } else { "masculina" },
+                    if i % 2 == 0 { "Ana" } else { "Carlos" }
+                )
+            })
+            .collect();
+        let voices = [("qwen-es-f", "f"), ("qwen-es-m", "m")].map(|(id, gender)| {
+            let mut v = VoiceInfo::new(id, id, "es-MX", "builtin");
+            v.genero = Some(gender.into());
+            v
+        });
+        let dialogue = Dialogue::from_script(&long).unwrap().unwrap();
+        assert_eq!(
+            dialogue
+                .segment(SegmentTarget::exact(3), &voices, "es", &[])
+                .unwrap()
+                .beats
+                .len(),
+            9
+        );
+        // Pero un guion de cuarenta turnos para tres imágenes se rechaza: no es una conversación, es ruido.
+        let absurd: String = (0..40)
+            .map(|i| {
+                format!(
+                    "[voz {}: {}] Frase {i}.\n\n",
+                    if i % 2 == 0 { "femenina" } else { "masculina" },
+                    if i % 2 == 0 { "Ana" } else { "Carlos" }
+                )
+            })
+            .collect();
+        let dialogue = Dialogue::from_script(&absurd).unwrap().unwrap();
+        assert!(
+            dialogue
+                .segment(SegmentTarget::exact(3), &voices, "es", &[])
+                .is_err()
+        );
     }
 }

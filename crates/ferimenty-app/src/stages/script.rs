@@ -243,6 +243,14 @@ async fn iterate(
                 .errors
                 .retain(|f| f.code != "sin_protagonista_nombrado");
         }
+        if crate::dialogue::uses_voice_marks(&texto)
+            && !crate::dialogue::idea_asks_for_dialogue(&p.prompt_inicial)
+        {
+            findings.errors.push(ferimenty_domain::logic::script_checks::Finding {
+                code: "dialogue_not_requested".into(),
+                message: "El guion usa marcas de voz [voz …: NOMBRE], pero la idea no pide una conversación. Reescríbelo como una sola voz en off, sin marcas ni personajes que hablen entre sí.".into(),
+            });
+        }
         if purpose == Editorial::Documentary {
             let numbers = unprovided_documentary_numbers(&p.prompt_inicial, &texto);
             if !numbers.is_empty() {

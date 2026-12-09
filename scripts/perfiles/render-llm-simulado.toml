@@ -1,0 +1,32 @@
+# Perfil de la verificación de render (scripts/e2e-render-matriz.py): LLM simulado, voz, Chromium y ffmpeg reales.
+[server]
+bind = "127.0.0.1:8787"
+
+[data]
+dir = "./data"
+
+[llm]
+adapter = "fake"
+
+[tts]
+adapter = "say"
+
+[align]
+adapter = "proportional"
+
+[capture]
+adapter = "chromium"
+binary = "auto"   # tools/browsers/chrome-headless-shell, luego Brave, luego Chrome
+
+[assembler]
+brand_watermark = true
+adapter = "ffmpeg"
+binary = "ffmpeg"
+
+[resources]
+heavy_slots = 1
+host_lock = "auto"
+
+[mcp]
+stdio = true
+http = false

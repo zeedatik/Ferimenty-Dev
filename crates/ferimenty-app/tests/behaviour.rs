@@ -701,6 +701,51 @@ async fn dialogue_from_the_approved_script_reaches_audio_with_distinct_voices() 
     }
 }
 
+/// Regresión de F0.3 y F0.4: el escritor local convirtió una explicación en una charla de nueve turnos y la
+/// segmentación rechazaba el proyecto de tres imágenes (`dialogue_setup`). Ahora usa una imagen por turno y avisa.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_conversation_with_more_turns_than_images_still_reaches_audio_and_warns() {
+    let h = harness(Opts::default());
+    let id = new_project(&h.app, 3).await;
+    let paragraphs = (0..9)
+        .map(|i| {
+            let (kind, name) = if i % 2 == 0 {
+                ("femenina", "Inés")
+            } else {
+                ("masculina", "Darío")
+            };
+            ScriptParagraph {
+                text: format!("[voz {kind}: {name}] Esta es la frase número {i} de la conversación, dicha con calma."),
+                emotion: Emotion::Tension,
+                phase: Phase::Concepto,
+                emphasis: None,
+            }
+        })
+        .collect();
+    assert!(h.app.submit_script(&id, paragraphs, None).await.unwrap().ok);
+    h.app.approve_script(&id, 1).await.unwrap();
+    run_stage_ok(&h.app, &id, Stage::Segment).await;
+    run_stage_ok(&h.app, &id, Stage::Voice).await;
+    let p = h.app.get(&id).await.unwrap();
+    assert_eq!(p.beats.len(), 9, "una imagen por turno de voz");
+    assert!(p.beats.iter().all(|beat| beat.audio.is_some()));
+    // Las voces alternan entre las dos personas.
+    let mut voices: Vec<_> = p.beats.iter().filter_map(|b| b.voz.clone()).collect();
+    voices.dedup();
+    assert!(
+        voices.len() >= 2
+            && voices
+                .iter()
+                .all(|v| voices.iter().filter(|x| *x == v).count() >= 1)
+    );
+    let distinct = voices
+        .iter()
+        .enumerate()
+        .filter(|(i, v)| voices[..*i].iter().all(|u| u != *v))
+        .count();
+    assert_eq!(distinct, 2);
+}
+
 // ------------------------------------------------------------------ autocorrección de escenas
 
 /// Prefijo del guion de Scripted: escritor, crítico, extractor de memoria y segmentador válidos.

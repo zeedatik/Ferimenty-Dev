@@ -48,6 +48,19 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         let proposal = dialogue
             .segment(target, &voices, &p.ajustes.idioma, cast)
             .map_err(dialogue_error)?;
+        if proposal.beats.len() > target.max as usize {
+            ctx.warn(
+                Stage::Segment,
+                "dialogue_images_raised",
+                format!(
+                    "la conversación tiene {} turnos de voz y el proyecto pedía {} imágenes; se usan {} para dar a cada turno la suya",
+                    proposal.beats.len(),
+                    target.max,
+                    proposal.beats.len()
+                ),
+            )
+            .await;
+        }
         p.personajes = proposal.personajes;
         p.beats.clear();
         for mut beat in proposal.beats {
