@@ -1202,6 +1202,38 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
   | `off` (control; salió así por un error de nombre del brazo y se conserva) | 36 | 0 % | 0 % | 0 % | 91 % | 2 % |
   | `on-h0` (pila encendida) | 36 | 58 % | 61 % | 19 % | 11 % | 25 % |
 
-- **Lectura visual del plano 1** (`/tmp` → `pruebas/fidelidad-f03/`; no ciega, la hace la misma IA). Solo 4 de 12 salen con la clase correcta y siempre genéricos: caballito de mar (un pez cualquiera), saltamontes (una hormiga), dirigible (un avión en planta) y kayak (un velero). Fallan 8: **ornitorrinco y gecko** caen al marcador «ilustración pendiente», **tucán y monopatín** salen como una persona, **taladro y granero** como un coche, el **xilófono** como una guitarra y el **paraguas también como una guitarra** (el director lo llamó «instrumento»). Con los sujetos de desarrollo el mismo método daba 11 de 12: la mayor parte de aquella mejora se debía al léxico y a plantillas hechas a la medida, no a una capacidad general.
+- **Lectura visual del plano 1** (hojas en `pruebas/fidelidad-f03/`; no ciega, la hace la misma IA). Solo 4 de 12 salen con la clase correcta y siempre genéricos: caballito de mar (un pez cualquiera), saltamontes (una hormiga), dirigible (un avión en planta) y kayak (un velero). Fallan 8: **ornitorrinco y gecko** caen al marcador «ilustración pendiente», **tucán y monopatín** salen como una persona, **taladro y granero** como un coche, el **xilófono** como una guitarra y el **paraguas también como una guitarra** (el director lo llamó «instrumento»). Con los sujetos de desarrollo el mismo método daba 11 de 12: la mayor parte de aquella mejora se debía al léxico y a plantillas hechas a la medida, no a una capacidad general.
 - **Qué falla de fondo.** (1) La clase la escribe el director junto con muchas otras cosas y se equivoca con sustantivos que no conoce (paraguas → instrumento, tucán → persona). (2) Cuando no hay clase, no hay plantilla y el plano cae al marcador o a una persona. (3) Las plantillas son por clase, no por especie: un monopatín no tiene plantilla de «vehículo de una tabla». (4) Los objetos que no son ninguna de las clases (paraguas, telescopio) no tienen ruta de dibujo.
 - **Cambios de esta ronda** (misma bandera, apagada por defecto): clasificación del sustantivo con una llamada propia de salida cerrada (`enum` de las clases) cuando el código no lo conoce, en lugar de fiarse de la clase del director; protagonista de la historia como respaldo cuando el sujeto del plano no es una especie; color tomado del nombre del sujeto; y ruedas de bicicleta con el color de detalle. Los ejemplos de los prompts nuevos no son sustantivos de F0.3 ni de F0.4.
+
+## Agente A · F0.3 y F0.4: resultado de la generalización (2026-12-09)
+
+- **Pasos sobre F0.3** (sujetos no vistos usados para desarrollar; misma pila, Qwen3-4B, una corrida por caso; `taladro` falla en todos los brazos con pila por un guion con 9 turnos de voz para 3 imágenes, y `paraguas` falló en dos de las corridas por lo mismo):
+
+  | brazo | plantilla o catálogo | marcador | persona en caso no humano | clase de dibujo correcta (lectura no ciega) |
+  |---|---|---|---|---|
+  | `off` | 0 % | 0 % | 91 % | 0 |
+  | `on-h0` (antes) | 61 % | 19 % | 11 % | 4 de 11 |
+  | `on-h1` (+ clasificador con el modelo, color del nombre, protagonista de la historia) | 90 % | 0 % | 6 % | 5 de 11 |
+  | `on-h2` (+ rasgos de lista cerrada para cuadrúpedos y vehículos terrestres) | 78 % | 12 % | 6 % | 8 de 11 |
+
+  En `on-h2` el ornitorrinco sale con pico y cola ancha, el gecko como lagarto de cola larga, el tucán como pájaro, el kayak rojo y el dirigible como aeronave. Siguen mal: monopatín (cayó al marcador; se rediseñó la tabla en perspectiva y en `on-h3` sale como una tabla con ruedas), granero (el director eligió un tractor y el modelo lo marcó como bicicleta), xilófono (guitarra: la clase correcta, no la especie) y paraguas (robot; se ajustó la guía de clases).
+- **F0.4, la reserva** (SHA-256 `fee2d6e1…`, ejecutada una sola vez con el binario `d042af7`, después de congelar los cambios): 11 de 12 casos corrieron (la ocarina falló por el guion con demasiados turnos de voz). Plantilla o catálogo **84 %**, marcador 3 %, persona en caso no humano 3 %, clase emitida 100 %.
+
+  | sujeto | qué salió en el plano 1 | clase correcta | se lee como el sujeto |
+  |---|---|---|---|
+  | zarigüeya | cuadrúpedo con orejas en un parque | sí | un mamífero pequeño |
+  | pelícano | un pez | no | no |
+  | lagartija | lagarto de cola larga | sí | sí |
+  | medusa | un pulpo | cercana (animal marino) | no |
+  | ciempiés | insecto de muchas patas | sí | aproximado |
+  | ambulancia | coche blanco con una cruz en una calle | sí | sí |
+  | paracaídas | un avión | sí (aéreo) | no |
+  | balsa | un velero | sí (acuático) | no |
+  | tostadora | un robot | sí (máquina) | no |
+  | pagoda | edificio con tejado en una montaña | sí | sí |
+  | ocarina | no corrió | - | - |
+  | telescopio | una guitarra | no (objeto) | no |
+
+  **Lectura:** de 11 casos válidos, la clase de dibujo es correcta en 9 (82 %), igual que en F0.3 (8 de 11): el método **generaliza a nivel de clase** a sustantivos que no vio. A nivel de **especie** no: solo 4 o 5 se leen como el sujeto (lagartija, ambulancia, pagoda, y de forma aproximada ciempiés y zarigüeya). Los dos casos totalmente mal son los de siempre: un objeto que no es de ninguna clase (telescopio) y el director o el clasificador cambiando de sujeto (pelícano → pez). Lectura hecha por la misma IA que cambió el código y no es ciega; la evaluación con una persona sigue pendiente.
+- **Hallazgos de producto.** (1) Guion con más turnos de voz que imágenes (`dialogue_setup`): falló en piano, taladro, paraguas y ocarina; el escritor debería recibir como hallazgo el número de imágenes. (2) `guion/aprobar` devuelve 408 de forma intermitente. (3) El arnés usaba mal el nombre del brazo (`h0` salió apagado); el prefijo `on` es el que enciende la pila. (4) Las plantillas por clase tienen un techo: para llegar a «es una tostadora» hace falta dibujo libre o un modelo de imagen, no más plantillas.
