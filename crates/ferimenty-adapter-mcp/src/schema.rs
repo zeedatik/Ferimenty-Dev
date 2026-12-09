@@ -276,12 +276,28 @@ fn build() -> Catalog {
     let level = || choice(&["schema", "full"]);
     add(
         "create_project",
-        "Crea un proyecto local y devuelve su identificador y el siguiente paso.",
+        "Crea un proyecto local y devuelve su identificador y el siguiente paso. ANTES de llamarla, pregunta a la persona las decisiones del proyecto (duración, formato de voz: un narrador o voces por personaje, relación de aspecto, estilo de las imágenes, subtítulos, cuántas imágenes y si el modo es híbrido, optimizado o detallado) y envía decisions=confirmed_by_user. Si la persona te dijo que decidas tú, envía decisions=delegated_by_user y cuéntale después qué elegiste.",
         Add,
         false,
         false,
-        &["title", "target_seconds", "aspect"],
+        &["title", "target_seconds", "aspect", "decisions"],
         &[
+            (
+                "decisions",
+                json!({"type":"string","enum":["confirmed_by_user","delegated_by_user"],
+                "description":"confirmed_by_user: la persona respondió las preguntas del proyecto. delegated_by_user: la persona te pidió que decidieras tú. No la envíes sin haber preguntado."}),
+            ),
+            (
+                "voice_mode",
+                json!({"type":"string","enum":["narrador","personajes"],
+                "description":"narrador: una sola voz en off, como un cuentacuentos o un presentador, que también cuenta lo que dicen los personajes. personajes: cada personaje con su propia voz."}),
+            ),
+            (
+                "ai_mode",
+                json!({"type":"string","enum":["hibrido","optimizado","detallado"],"default":"hibrido",
+                "description":"hibrido: todo con la IA local y mejoras tú las escenas que la persona marque. optimizado: la IA local hace casi todo y tú ilustras. detallado: tú escribes el guion y haces las imágenes."}),
+            ),
+            ("style_description", text(800)),
             ("title", text(300)),
             ("topic", text(8000)),
             ("tone", text(100)),
@@ -722,7 +738,7 @@ mod tests {
 
     #[test]
     fn scene_density_arguments_of_create_project_have_closed_ranges() {
-        let base = json!({"title":"t","target_seconds":60,"aspect":"9:16"});
+        let base = json!({"title":"t","target_seconds":60,"aspect":"9:16","decisions":"delegated_by_user"});
         let with = |extra: Value| {
             let mut args = base.clone();
             args.as_object_mut()
@@ -839,5 +855,34 @@ mod tests {
         for name in ["get_scene_prompt", "redo_scene"] {
             assert!(!ok(name, json!({"project_id":"p1"})), "{name}");
         }
+    }
+
+    #[test]
+    fn create_project_cannot_be_called_without_declaring_who_decided() {
+        let ok = |extra: Value| {
+            let mut args = json!({"title":"t","target_seconds":60,"aspect":"9:16"});
+            args.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            check("create_project", &args).unwrap().is_ok()
+        };
+        assert!(!ok(json!({})), "sin decisions no se crea el proyecto");
+        assert!(!ok(json!({"decisions": "yes"})));
+        assert!(ok(json!({"decisions": "confirmed_by_user"})));
+        assert!(ok(
+            json!({"decisions": "delegated_by_user", "voice_mode": "narrador", "ai_mode": "optimizado"})
+        ));
+        assert!(!ok(
+            json!({"decisions": "delegated_by_user", "voice_mode": "dos voces"})
+        ));
+        assert!(!ok(
+            json!({"decisions": "delegated_by_user", "ai_mode": "gratis"})
+        ));
+        assert!(ok(
+            json!({"decisions": "confirmed_by_user", "style_description": "acuarela suave"})
+        ));
+        assert!(!ok(
+            json!({"decisions": "confirmed_by_user", "style_description": "x".repeat(801)})
+        ));
     }
 }

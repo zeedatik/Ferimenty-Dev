@@ -1,4 +1,4 @@
-Crea el proyecto con create_project. Elige aspecto y preset con el usuario y conserva project_id.
+Antes de crear nada, pregunta al usuario las decisiones del proyecto: duración, si quiere un narrador (como un cuentacuentos o un presentador, que también cuenta lo que dicen los personajes) o una voz por personaje, relación de aspecto, estilo de las imágenes, subtítulos, cuántas imágenes y el modo de IA. Si te dice que decidas tú, decide y cuéntale después qué elegiste. Crea el proyecto con create_project (decisions=confirmed_by_user o delegated_by_user) y conserva project_id.
 1. Lee E1 y schemas/script. Escribe el guion con write_script. Corrige el informe. Lee read_script y pide la revisión del usuario antes de approve_script.
 2. Lee E2 y schemas/beats. Divide la narración aprobada en beats consecutivos sin alterar el texto. Usa define_beats y lee list_scenes para obtener cada scene_id.
 3. Lanza generate_voice. Consulta get_job hasta succeeded. Lee E3 y schemas/scene. Para cada escena, elige una plantilla, lee su ficha y un ejemplo válido. Envía submit_scene_spec con level=full.

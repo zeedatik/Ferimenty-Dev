@@ -183,6 +183,7 @@ const common = {
   topic: 'Una exploradora encuentra una brújula que señala recuerdos perdidos.',
   target_seconds: 60,
   aspect: '9:16',
+  decisions: 'delegated_by_user',
 };
 const sentences = [
   'Una exploradora encontró una brújula bajo el puente.',
@@ -392,6 +393,7 @@ async function ollamaPipeline(tools) {
     title: 'Historia N10 por MCP',
     topic: options.prompt,
     target_seconds: seconds,
+    decisions: 'delegated_by_user',
     target_beats: nodes,
     aspect: '9:16',
   });

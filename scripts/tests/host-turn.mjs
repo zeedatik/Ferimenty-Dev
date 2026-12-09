@@ -127,7 +127,7 @@ try {
     return reply.result.structuredContent;
   }
   const other = await tool('create_project', {
-    title: 'MCP', topic: 'Recuerdos de una viajera', target_seconds: 30, aspect: '9:16',
+    title: 'MCP', topic: 'Recuerdos de una viajera', target_seconds: 30, aspect: '9:16', decisions: 'delegated_by_user',
   });
   async function scriptJob() {
     const job = await tool('run_stage', { project_id: other.project_id, stage: 'script' });

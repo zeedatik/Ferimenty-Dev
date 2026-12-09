@@ -684,6 +684,18 @@ where
         if let Some(language) = args["language"].as_str() {
             settings.idioma = language.into();
         }
+        if let Some(mode) = arg::<Option<ferimenty_domain::VoiceMode>>(args, "voice_mode")? {
+            settings.modo_voz = Some(mode);
+        }
+        if let Some(mode) = arg::<Option<ferimenty_domain::AiMode>>(args, "ai_mode")? {
+            settings.ia.mode = mode;
+        }
+        if let Some(description) = args["style_description"].as_str() {
+            settings.ia.style = Some(ferimenty_domain::StyleRequest {
+                description: Some(description.into()),
+                references: Vec::new(),
+            });
+        }
         if let Some(tone) = args["tone"].as_str() {
             settings.tonos_guion.push(tone.into());
         }
@@ -714,7 +726,16 @@ where
             return Ok(response.clone());
         }
         let p = self.app.create(request.clone()).await?;
-        let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,
+        // Lo que quedó decidido, para que quien llama se lo cuente a la persona (sobre todo si delegó).
+        let chosen = json!({
+            "aspect": request.ajustes.estilo.aspecto,
+            "voice_mode": request.ajustes.modo_voz,
+            "ai_mode": request.ajustes.ia.mode,
+            "subtitles": request.ajustes.incluir_subtitulos,
+            "target_seconds": request.duracion_objetivo_seg,
+            "decisions": args["decisions"],
+        });
+        let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,"settings":chosen,
             "next_steps":["Lee ferimenty://playbook/e1 y escribe el guion con write_script."]});
         if let (Some(requests), Some(key)) = (requests.as_mut(), key) {
             requests.insert(key.into(), (request, response.clone()));

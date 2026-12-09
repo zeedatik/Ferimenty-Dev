@@ -152,7 +152,7 @@ try {
     assert.equal(reply.id, id);
     return reply.result ?? { transportError: reply.error };
   };
-  const create = { title: 'MCP', topic: 'tema', target_seconds: 60, aspect: '9:16' };
+  const create = { title: 'MCP', topic: 'tema', target_seconds: 60, aspect: '9:16', decisions: 'delegated_by_user' };
   for (const carga of inertes) {
     const r = await tool('create_project', { ...create, title: carga, topic: carga });
     check(!r.isError && r.structuredContent?.project_id, `MCP crea con ${JSON.stringify(carga.slice(0, 24))}`);
