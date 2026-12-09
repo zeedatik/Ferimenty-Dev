@@ -107,6 +107,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 settings = api(f"/proyectos/{pid}")["ajustes"]
                 settings.update(nodos_objetivo=nodes, densidad={"modo": "cantidad"}, max_iteraciones_guion=2,
                                 esfuerzo=effort, profundidad_historia="low", umbral_aprobacion_guion=7)
+                modo_voz = os.environ.get("FERIMENTY_PRUEBA_MODO_VOZ")
+                if modo_voz == "ninguno":
+                    settings.pop("modo_voz", None)  # como un proyecto anterior: sin formato de voz
+                elif modo_voz:
+                    settings["modo_voz"] = modo_voz
                 api(f"/proyectos/{pid}", {"ajustes": settings}, method="PATCH")
                 return pid
 
@@ -118,6 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 (data / (label + ".json")).write_text(json.dumps(saved, ensure_ascii=False, indent=2))
                 print(label, saved["texto"].splitlines()[0], flush=True)
                 if os.environ.get("FERIMENTY_PRUEBA_HASTA") == "guion":
+                    print(f"Evidencia: {data}", flush=True)
                     raise SystemExit(0)  # mediciones cortas del escritor: solo el guion de un caso
                 return version
 
