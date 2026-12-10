@@ -1,0 +1,43 @@
+/* Documentos legales de Ferimenty. Reutiliza los tokens de color de /css/tokens.css
+   (modo claro y oscuro con data-theme, que pone /js/nucleo/tema.js). Sin estilos en línea. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+a { color: var(--color-action); text-underline-offset: 0.2em; }
+a:hover { color: var(--color-action-hover); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.skip-link { position: absolute; left: -999px; top: 0; background: var(--color-action); color: var(--color-on-action); padding: var(--space-3); }
+.skip-link:focus { left: var(--space-3); top: var(--space-3); z-index: 10; }
+.legal-header { border-bottom: 1px solid var(--color-ink-soft); }
+.legal-header__row, .legal-main, .legal-footer { width: 100%; max-width: 46rem; margin: 0 auto; padding-left: var(--gutter); padding-right: var(--gutter); }
+.legal-header__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-4); padding-bottom: var(--space-4); }
+.wordmark { font-weight: var(--weight-strong); text-decoration: none; color: var(--color-ink); }
+.wordmark span { font-weight: var(--weight-regular); color: var(--color-ink-soft); }
+.legal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--text-small); }
+.theme-toggle { font: inherit; font-size: var(--text-small); color: var(--color-ink); background: transparent; border: 1px solid var(--color-control-border); padding: var(--space-2) var(--space-3); min-height: 2.75rem; cursor: pointer; }
+.theme-message { position: absolute; left: -999px; }
+.legal-main { padding-top: var(--space-6); padding-bottom: var(--space-8); }
+h1 { font-size: clamp(1.75rem, 1.2rem + 2.5vw, 2.5rem); line-height: var(--leading-heading); letter-spacing: var(--tracking-heading); margin: 0 0 var(--space-3); }
+h2 { font-size: 1.375rem; line-height: 1.25; margin: var(--space-7) 0 var(--space-3); }
+h3 { font-size: 1.125rem; margin: var(--space-5) 0 var(--space-2); }
+p, ul, ol { margin: 0 0 var(--space-4); }
+li { margin-bottom: var(--space-2); }
+.version { color: var(--color-ink-soft); font-size: var(--text-small); margin-bottom: var(--space-5); }
+.aviso-borrador { border: 2px solid var(--color-ink); background: var(--color-ground-raised); padding: var(--space-4); margin: 0 0 var(--space-5); font-weight: var(--weight-strong); }
+.pendiente { background: var(--color-pending); color: #1e2026; padding: 0 0.25em; font-weight: var(--weight-medium); }
+.indice { background: var(--color-ground-raised); padding: var(--space-4) var(--space-5); margin: 0 0 var(--space-5); }
+.indice ol { margin: 0; padding-left: 1.25rem; font-size: var(--text-small); }
+.otros-documentos { margin-top: var(--space-7); padding-top: var(--space-4); border-top: 1px solid var(--color-ink-soft); font-size: var(--text-small); }
+.tabla-envolvente { overflow-x: auto; margin: 0 0 var(--space-4); }
+table { border-collapse: collapse; width: 100%; min-width: 30rem; font-size: var(--text-small); }
+th, td { text-align: left; vertical-align: top; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-ink-soft); }
+th { background: var(--color-ground-raised); }
+.legal-footer { padding-top: var(--space-5); padding-bottom: var(--space-7); color: var(--color-ink-soft); font-size: var(--text-small); }

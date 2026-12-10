@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avisos de terceros · Ferimenty</title>
+  <meta name="description" content="Avisos de terceros de Ferimenty, versión 2026-12-10.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <script src="/js/nucleo/tema.js"></script>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/legal/legal.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="legal-header">
+    <div class="legal-header__row">
+      <a class="wordmark" href="/legal/">Ferimenty <span>by Zeedatik · Legal</span></a>
+      <nav class="legal-nav" aria-label="Documentos legales">
+        <a href="/legal/">Todos los documentos</a>
+        <button type="button" id="tema-oscuro" class="theme-toggle" aria-pressed="false">Modo oscuro</button>
+        <span id="tema-mensaje" class="theme-message" role="status"></span>
+      </nav>
+    </div>
+  </header>
+  <main id="contenido" class="legal-main">
+    <h1>Avisos de terceros</h1>
+    <p class="version">Versión 2026-12-10</p>
+    <p class="aviso-borrador" role="note">Borrador sin revisión de abogado</p>
+    <p>Lista de los componentes de terceros que usa Ferimenty, con sus licencias y la forma en que llegan a tu equipo.</p>
+    <nav class="indice" aria-label="Contenido de este documento"><ol><li><a href="#s1">Para qué sirve este documento</a></li><li><a href="#s2">Se distribuye con Ferimenty</a></li><li><a href="#s3">Se descarga al instalar la voz de calidad</a></li><li><a href="#s4">Programas que tú instalas aparte</a></li><li><a href="#s5">Reconocimiento de marcas</a></li></ol></nav>
+<section aria-labelledby="s1"><h2 id="s1">1. Para qué sirve este documento</h2>
+
+<p>Ferimenty usa software y modelos de otras personas y empresas. Aquí decimos cuáles, con qué licencia y si los distribuimos nosotros o los instalas tú. Los datos vienen del archivo <code>THIRD-PARTY-NOTICES.md</code> del proyecto, con estado al 2026-11-25. Lo marcado como «no verificado» no se pudo comprobar en el archivo original de la licencia y debe revisarse antes de publicar un instalador.</p>
+</section>
+<section aria-labelledby="s2"><h2 id="s2">2. Se distribuye con Ferimenty</h2>
+
+<div class="tabla-envolvente"><table>
+<thead><tr><th>Componente</th><th>Licencia</th><th>Nota</th></tr></thead>
+<tbody>
+<tr><td>312 bibliotecas de Rust enlazadas en el programa</td><td>Permisivas: sobre todo MIT y Apache-2.0, además de BSD, ISC, Zlib, Unicode-3.0, 0BSD y otras. Dos ofrecen LGPL-2.1+ como tercera opción; usamos la opción MIT o Apache-2.0</td><td>Verificado con <code>cargo deny</code> el 2026-11-25. <span class="pendiente">[PENDIENTE: generar el archivo con los avisos de copyright de cada biblioteca antes de publicar el instalador]</span></td></tr>
+<tr><td>Tabler Icons 3.53.0, © Paweł Kuna (821 iconos)</td><td>MIT</td><td><a href="https://tabler.io/icons">tabler.io/icons</a></td></tr>
+<tr><td>Inter, © The Inter Project Authors (tipografía)</td><td>SIL Open Font License 1.1</td><td><a href="https://github.com/rsms/inter">github.com/rsms/inter</a></td></tr>
+<tr><td>Voces incluidas «Lucía» y «Mateo»</td><td>Audio generado con Qwen3-TTS VoiceDesign (Apache-2.0)</td><td>Sintéticas, no copian a personas. Sin opinión legal sobre la titularidad del audio sintético: revisión pendiente</td></tr>
+<tr><td>Embeddings de la biblioteca de símbolos</td><td>Calculados con <code>nomic-embed-text</code> (Nomic AI, Apache-2.0)</td><td>El modelo no se distribuye</td></tr>
+</tbody></table></div>
+</section>
+<section aria-labelledby="s3"><h2 id="s3">3. Se descarga al instalar la voz de calidad</h2>
+
+<p>Nada de esto viene dentro del instalador. La aplicación lo descarga cuando tú lo pides, con versión y huella SHA-256 fijadas.</p>
+<div class="tabla-envolvente"><table>
+<thead><tr><th>Componente</th><th>Licencia</th><th>Nota</th></tr></thead>
+<tbody>
+<tr><td>Qwen3-TTS-12Hz-0.6B-Base, © Qwen / Alibaba Cloud (modelo de voz)</td><td>Apache-2.0</td><td>Se usa la conversión <code>mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit</code> (© mlx-community, Apache-2.0). La carpeta descargada no trae archivo de licencia; se tomó de las fichas de Hugging Face</td></tr>
+<tr><td>MLX (Apple y colaboradores) y mlx-audio</td><td>MIT</td><td>Motor de cómputo para Apple silicon; se instalan desde PyPI</td></tr>
+<tr><td><code>uv</code> (Astral) 0.13.7</td><td>MIT o Apache-2.0 según su proyecto</td><td>No verificado</td></tr>
+<tr><td>CPython 3.12 (build independiente)</td><td>PSF License 2.0 y licencias de sus componentes</td><td>Texto en la carpeta instalada</td></tr>
+<tr><td>42 paquetes de Python (transformers, huggingface_hub, numpy, scipy, pydantic y otros)</td><td>Mayoría MIT, BSD, Apache-2.0 o ISC</td><td><code>tqdm</code> (MPL-2.0 y MIT) y <code>regex</code> (Apache-2.0 y CNRI-Python) tienen términos propios. No los modificamos ni los redistribuimos: se instalan desde PyPI en tu equipo</td></tr>
+</tbody></table></div>
+</section>
+<section aria-labelledby="s4"><h2 id="s4">4. Programas que tú instalas aparte</h2>
+
+<p>Ferimenty los ejecuta como procesos o por HTTP local, pero no los incluye ni los redistribuye.</p>
+<div class="tabla-envolvente"><table>
+<thead><tr><th>Componente</th><th>Licencia</th><th>Nota</th></tr></thead>
+<tbody>
+<tr><td>Ollama</td><td>MIT según su proyecto</td><td>No verificado. Sirve los modelos locales en <code>127.0.0.1:11434</code></td></tr>
+<tr><td>Qwen3-4B instruct 2507 y thinking 2507 (Qwen / Alibaba Cloud)</td><td>Apache-2.0</td><td>Verificado con <code>ollama show --license</code> el 2026-11-25</td></tr>
+<tr><td><code>nomic-embed-text</code> (Nomic AI)</td><td>Apache-2.0</td><td>Verificado el 2026-11-25. Opcional</td></tr>
+<tr><td>Brave, Chrome o Chromium</td><td>Propia de cada navegador</td><td>No verificado. Se usa como proceso para capturar las escenas</td></tr>
+<tr><td>FFmpeg y FFprobe</td><td>La compilación probada declara GPL-3.0 o posterior</td><td>Proceso aparte, no se incluye. Si algún día se empaqueta con el instalador, aplicará la GPL-3.0 a esa copia y habrá que ofrecer su código fuente</td></tr>
+<tr><td><code>say</code> y <code>afconvert</code> de macOS; eSpeak NG (imagen Docker)</td><td>Software de Apple; eSpeak NG es GPL-3.0 o posterior según su proyecto</td><td>eSpeak no verificado</td></tr>
+</tbody></table></div>
+<p>Los modelos de IA locales o de terceros que elijas usar tienen sus propias condiciones de uso; léelas antes de usar sus resultados con fines comerciales.</p>
+</section>
+<section aria-labelledby="s5"><h2 id="s5">5. Reconocimiento de marcas</h2>
+
+<p>Qwen es marca de Alibaba Cloud; Hugging Face, GitHub, PyPI, Ollama, Apple, macOS, Brave, Chrome y demás nombres pertenecen a sus dueños. Ferimenty no está afiliada ni respaldada por ellos. Para dudas sobre estos avisos: <span class="pendiente">[PENDIENTE: correo de contacto legal]</span>.</p>
+</section>
+
+    <nav class="otros-documentos" aria-label="Otros documentos legales"><p>Otros documentos:</p><ul><li><a href="acuerdo-de-usuario.html">Acuerdo de usuario</a></li><li><a href="terminos-y-condiciones.html">Términos y condiciones</a></li><li><a href="aviso-de-privacidad.html">Aviso de privacidad</a></li></ul></nav>
+  </main>
+  <footer class="legal-footer">Ferimenty by Zeedatik · Avisos de terceros · Versión 2026-12-10</footer>
+</body>
+</html>

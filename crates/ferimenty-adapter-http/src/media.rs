@@ -31,6 +31,8 @@ pub fn static_front(dir: &FsPath) -> Router<HttpState> {
             "/assets",
             ServeDir::new(dir.join("assets")).append_index_html_on_directories(false),
         )
+        // Documentos legales estáticos (`front/legal/`); `/legal/` sirve su index.html.
+        .nest_service("/legal", ServeDir::new(dir.join("legal")))
 }
 
 #[derive(Serialize)]
