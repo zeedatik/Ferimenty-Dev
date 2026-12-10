@@ -163,6 +163,132 @@ async function verificarReal(b) {
   ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
 }
 
+// Recorrido del primer arranque (mocks con /__mock/arranque): una pasada por ancho; la primera descarga el modelo, las demás lo saltan.
+const hook = (q) => fetch(`${BASE}/__mock/arranque?${q}`).then((r) => r.json());
+const botonTexto = (t) => `[...document.querySelectorAll('#paso button, #paso a')].find((x) => x.textContent.includes(${JSON.stringify(t)}))`;
+const clicTexto = (b, t) => b.evaluar(`${botonTexto(t)}.click()`);
+const hayTexto = (t) => `${botonTexto(t)} !== undefined`;
+const tituloPaso = (n) => `document.querySelector('#paso-titulo')?.textContent.startsWith('Paso ${n} de 6')`;
+
+async function recorrido(b, w, descargarModelo, tema) {
+  const n = `${w}px ${descargarModelo ? "con modelo" : "saltando el modelo"}`;
+  console.log(`Primer arranque @${w} (${descargarModelo ? "descarga el modelo" : "salta el modelo"})`);
+  await hook("modo=primer&espacio_gib=2&ollama=no_instalado");
+  await b.ancho(w);
+  await b.ir(`${BASE}/arranque.html`);
+  await b.evaluar(`localStorage.setItem('ferimenty.tema', '${tema}')`);
+  await b.ir(`${BASE}/arranque.html`);
+  await b.esperar("document.querySelector('#acepto')");
+  const f = (nombre) => b.foto(`11-arranque-${nombre}-${w}`);
+
+  // 1: no deja avanzar sin aceptar
+  ok(await b.evaluar("document.querySelector('#btn-aceptar').disabled"), `${n}: sin aceptar, el botón de continuar está desactivado`);
+  await b.evaluar("document.querySelector('#btn-aceptar').click()");
+  await dormir(200);
+  ok(await b.evaluar(tituloPaso(1)), `${n}: sin aceptar no se pasa del paso 1`);
+  ok(await b.evaluar("[...document.querySelectorAll('#paso a')].map((a) => a.getAttribute('href')).join() === '/legal/acuerdo-de-usuario.html,/legal/terminos-y-condiciones.html,/legal/aviso-de-privacidad.html'"), `${n}: enlaces a los tres documentos legales`);
+  await f("1-bienvenida"); await revisar(b, `arranque 1 @${w}`);
+  await b.clic("#acepto");
+  ok(!(await b.evaluar("document.querySelector('#btn-aceptar').disabled")), `${n}: con la casilla marcada se puede continuar`);
+  await b.clic("#btn-aceptar");
+  await b.esperar(tituloPaso(2));
+  ok(await b.evaluar("document.activeElement.id === 'paso-titulo'"), `${n}: el foco pasa al título del nuevo paso`);
+  ok(await b.evaluar("document.querySelector('.steps__item[aria-current=step]').textContent.includes('2.')"), `${n}: la barra de pasos marca el paso actual`);
+
+  // 2: equipo y espacio insuficiente
+  await b.esperar("document.querySelector('#recomendacion')");
+  ok(await b.evaluar("/te faltan/.test(document.querySelector('#paso').textContent)"), `${n}: avisa cuando el espacio no alcanza`);
+  await f("2-equipo"); await revisar(b, `arranque 2 @${w}`);
+  await b.clic("#btn-equipo-sig");
+  await b.esperar(tituloPaso(3));
+
+  // 3: voz obligatoria, sin saltar
+  ok(await b.evaluar("!document.querySelector('#btn-voz-descargar')"), `${n}: con poco espacio no se ofrece descargar la voz`);
+  ok(await b.evaluar("!/saltar|omitir|ahora no|después|despues/i.test([...document.querySelectorAll('#paso button, #paso a')].map((x) => x.textContent).join('|'))"), `${n}: la voz no tiene botón de saltar`);
+  ok(await b.evaluar("/Sin esto no se puede continuar/.test(document.querySelector('#paso').textContent) && document.querySelector('#btn-voz-sig').disabled"), `${n}: la voz dice que es obligatoria y no deja continuar`);
+  await f("3-voz-sin-espacio"); await revisar(b, `arranque 3 sin espacio @${w}`);
+  await hook("espacio_gib=180");
+  await clicTexto(b, "Volver a medir");
+  await b.esperar("document.querySelector('#btn-voz-descargar')");
+  await f("3-voz");
+  await b.clic("#btn-voz-descargar");
+  await b.esperar("document.querySelector('progress.bar')");
+  ok(await b.evaluar("document.querySelector('#btn-voz-cancelar') !== null && !!document.querySelector('progress.bar').getAttribute('aria-label')"), `${n}: la descarga muestra progreso con nombre accesible y se puede cancelar`);
+  // el mock corta la primera descarga a la mitad
+  await b.esperar(hayTexto("Reintentar la descarga"), 20000);
+  ok(await b.evaluar("document.querySelector('#paso [role=alert]') !== null"), `${n}: el error de descarga se anuncia`);
+  await f("3-voz-error"); await revisar(b, `arranque 3 error @${w}`);
+  await clicTexto(b, "Reintentar la descarga");
+  await b.esperar("document.querySelector('progress.bar')");
+  await b.esperar("!document.querySelector('#btn-voz-sig').disabled", 30000);
+  ok(true, `${n}: tras reintentar la voz queda lista y se puede continuar`);
+  await b.clic("#btn-voz-sig");
+  await b.esperar(tituloPaso(4));
+
+  // 4: modelo local opcional
+  ok(await b.evaluar("document.querySelector('#btn-modelo-saltar') !== null"), `${n}: el modelo local se puede saltar`);
+  await b.esperar("document.querySelector('#enlace-ollama')");
+  ok(await b.evaluar("document.querySelector('#enlace-ollama').getAttribute('href') === 'https://ollama.com/download' && document.querySelector('#enlace-ollama').rel.includes('noopener') && !document.querySelector('#btn-modelo-descargar')"), `${n}: sin Ollama se ofrece su página oficial en lugar de descargar`);
+  await f("4-modelo-sin-ollama"); await revisar(b, `arranque 4 sin Ollama @${w}`);
+  await hook("ollama=instalado");
+  await b.esperar("document.querySelector('#btn-modelo-descargar')", 10000);
+  ok(true, `${n}: al instalarse Ollama la pantalla lo detecta sola`);
+  await f("4-modelo"); await revisar(b, `arranque 4 @${w}`);
+  if (descargarModelo) {
+    await b.clic("#btn-modelo-descargar");
+    await b.esperar("document.querySelector('#btn-modelo-cancelar')");
+    await f("4-modelo-progreso"); await revisar(b, `arranque 4 progreso @${w}`);
+    await b.esperar("!document.querySelector('#btn-modelo-sig').disabled", 30000);
+    ok(true, `${n}: el modelo local se descarga con progreso y deja continuar`);
+    await b.clic("#btn-modelo-sig");
+  } else {
+    await b.clic("#btn-modelo-saltar");
+    await b.esperar(tituloPaso(5));
+    const e = await (await fetch(`${BASE}/api/arranque`)).json();
+    ok(e.modelo_local.estado === "omitido", `${n}: saltar llama a /omitir (estado ${e.modelo_local.estado})`);
+  }
+  await b.esperar(tituloPaso(5));
+
+  // 5: IA de pago
+  await b.clic("#btn-conectar");
+  await b.esperar("document.querySelector('.arranque__lista')");
+  ok(await b.evaluar("/Reinicia Codex/.test(document.querySelector('#paso').textContent) && /Claude Code: Ya estaba conectado/.test(document.querySelector('#paso').textContent) && /Claude Desktop: No pudimos conectarlo/.test(document.querySelector('#paso').textContent)"), `${n}: lista por cliente lo que pasó y pide reiniciar`);
+  await f("5-ia"); await revisar(b, `arranque 5 @${w}`);
+  await b.clic("#btn-ia-sig");
+  await b.esperar(tituloPaso(6));
+
+  // 6: listo -> Proyectos
+  await b.esperar("document.querySelector('#btn-a-proyectos')");
+  ok((await (await fetch(`${BASE}/api/arranque`)).json()).completo === true, `${n}: el arranque queda completo`);
+  await f("6-listo"); await revisar(b, `arranque 6 @${w}`);
+  await b.clic("#btn-a-proyectos");
+  await b.esperar("location.pathname === '/' && document.querySelectorAll('.project').length >= 1");
+  await dormir(600);
+  ok(await b.evaluar("location.pathname === '/'"), `${n}: el estado final lleva a Proyectos sin volver al arranque`);
+}
+
+async function verificarArranque(b) {
+  console.log("Primer arranque");
+  await hook("modo=primer");
+  await b.ancho(1100);
+  await b.ir(`${BASE}/`);
+  await b.esperar("location.pathname === '/arranque.html'");
+  ok(true, "con el arranque incompleto, la pantalla principal redirige a /arranque.html");
+  await recorrido(b, 390, true, "light");
+  await recorrido(b, 1100, false, "light");
+  await recorrido(b, 1280, false, "dark");
+  await hook("modo=completo");
+  await b.evaluar("localStorage.setItem('ferimenty.tema', 'light')");
+  await b.ir(`${BASE}/`);
+  await b.esperar("document.querySelector('#enlace-repetir')");
+  await dormir(500);
+  ok(await b.evaluar("location.pathname === '/'"), "con el arranque completo no hay redirección");
+  ok(await b.evaluar("document.querySelector('#enlace-repetir').getAttribute('href') === '/arranque.html?repetir=1'"), "hay un enlace «Repetir configuración inicial»");
+  await b.ir(`${BASE}/arranque.html?repetir=1`);
+  await b.esperar(tituloPaso(1));
+  ok(await b.evaluar("document.querySelector('#acepto').checked"), "repetir la configuración empieza en el paso 1");
+}
+
 async function verificarMocks(b) {
   console.log("Lista de proyectos");
   await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelectorAll('.project').length >= 3 && !document.querySelector('.skeleton')");
@@ -398,6 +524,8 @@ async function verificarMocks(b) {
   await b.s("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await b.s("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   ok(await b.evaluar("document.activeElement.classList.contains('skip-link')"), "el primer Tab lleva al enlace 'Saltar al contenido'");
+
+  await verificarArranque(b);
 
   if (BASE_VACIO) {
     console.log("Estados vacio");

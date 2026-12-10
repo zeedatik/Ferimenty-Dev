@@ -1,0 +1,386 @@
+// arranque.html: configuración inicial en seis pasos (docs/contratos/PRIMER-ARRANQUE.md).
+// 1 Bienvenida y documentos · 2 Tu equipo · 3 Voz (obligatoria) · 4 Modelo local (opcional) · 5 Tu IA de pago · 6 Listo.
+import * as api from "../nucleo/api.js";
+import { $, h, icono, reemplazar, aviso, boton, anunciar, parametro } from "../nucleo/dom.js";
+import { mensajeError } from "../nucleo/errores.js";
+
+const GIB = 1024 ** 3;
+// Lo que ocupan las descargas, en palabras de la persona (voz 2 GB + entorno 1 GB; modelo local aproximado).
+const VOZ_NECESITA = 3 * GIB;
+const MODELO_APROX = 3 * GIB;
+const NOMBRES_PASOS = ["Bienvenida", "Tu equipo", "Voz", "Modelo local", "Tu IA de pago", "Listo"];
+const DOCUMENTOS = [
+  ["Acuerdo de usuario", "/legal/acuerdo-de-usuario.html"],
+  ["Términos y condiciones", "/legal/terminos-y-condiciones.html"],
+  ["Aviso de privacidad", "/legal/aviso-de-privacidad.html"],
+];
+const CLIENTES = { codex: "Codex", "claude-code": "Claude Code", "claude-desktop": "Claude Desktop" };
+const RESULTADOS = {
+  registrado: "Quedó conectado.",
+  actualizado: "Actualizamos la conexión.",
+  ya_estaba: "Ya estaba conectado.",
+  distinto: "Ya tenías otra configuración con ese nombre y la dejamos como estaba para no pisarla.",
+  error: "No pudimos conectarlo.",
+};
+
+const zonaPaso = $("#paso");
+const listaPasos = $("#pasos");
+let est = null; // último GET /api/arranque
+let paso = 1;
+let vista = null; // {actualizar(est)} del paso en pantalla
+let sondeo = null;
+let equipoInfo = null;
+
+// ---------------------------------------------------------------- utilidades
+function tam(b) {
+  const v = Number(b) || 0;
+  if (v >= GIB) return `${(v / GIB).toFixed(1).replace(".", ",")} GB`;
+  return `${(v / 1024 / 1024).toFixed(0)} MB`;
+}
+const gbRedondeado = (b) => `${Math.max(0.1, Math.ceil((b / GIB) * 10) / 10).toFixed(1).replace(".", ",")} GB`;
+const pct = (hechos, total) => (total ? Math.min(100, Math.round((100 * hechos) / total)) : 0);
+const modeloListoOSaltado = () => ["listo", "omitido"].includes(est.modelo_local.estado);
+const vozPreparando = (v) => v.estado === "instalando" && ((v.bytes_total > 0 && v.bytes_hechos >= v.bytes_total) || /prepar/i.test(v.fase || ""));
+
+function espacio() {
+  const libre = est.espacio_libre_bytes;
+  const vozFalta = est.voz.estado === "listo" ? 0 : Math.max(0, VOZ_NECESITA - libre);
+  const vozYModelo = (est.voz.estado === "listo" ? 0 : VOZ_NECESITA) + (modeloListoOSaltado() ? 0 : MODELO_APROX);
+  return { libre, vozFalta, modeloFalta: Math.max(0, MODELO_APROX - libre), alcanzaTodo: libre >= vozYModelo };
+}
+
+async function refrescar() {
+  est = await api.arranque();
+  if (vista) vista.actualizar(est);
+  pintarPasos();
+}
+
+function necesitaVigilar() {
+  if (!est) return false;
+  if (est.voz.estado === "instalando" || est.modelo_local.estado === "instalando") return true;
+  return paso === 4 && est.modelo_local.ollama === "no_instalado" && est.modelo_local.estado === "pendiente";
+}
+function vigilar() {
+  if (sondeo) return;
+  sondeo = setInterval(async () => {
+    if (document.hidden) return;
+    if (!necesitaVigilar()) { clearInterval(sondeo); sondeo = null; return; }
+    try { await refrescar(); } catch { /* sin conexión un momento: se vuelve a intentar */ }
+  }, 1000);
+}
+
+function pintarPasos() {
+  reemplazar(listaPasos, ...NOMBRES_PASOS.map((nombre, i) => {
+    const n = i + 1;
+    const hecho = n < paso;
+    return h("li", { class: "steps__item" + (hecho ? " steps__item--hecho" : ""), "aria-current": n === paso ? "step" : null },
+      hecho ? icono("hecha") : null,
+      h("span", null, `${n}. ${nombre}`),
+      hecho ? h("span", { class: "sr-only" }, " (hecho)") : null);
+  }));
+}
+
+// Un panel de progreso que solo se vuelve a construir cuando cambia de situación (conserva el foco en los botones).
+function zona() {
+  const cont = h("div", { class: "arranque__progreso", tabindex: "-1" });
+  let clave = null;
+  let refs = {};
+  return {
+    nodo: cont,
+    pintar(k, construir, actualizar) {
+      if (k !== clave) {
+        clave = k;
+        const tenia = cont.contains(document.activeElement);
+        refs = {};
+        reemplazar(cont, ...construir(refs));
+        if (tenia && (!document.activeElement || document.activeElement === document.body || !cont.contains(document.activeElement))) cont.focus();
+      }
+      if (actualizar) actualizar(refs);
+    },
+  };
+}
+
+function barra(etiqueta, hechos, total) {
+  return h("progress", { class: "bar bar--light", "aria-label": etiqueta, max: total ? String(total) : null, value: total ? String(hechos) : null });
+}
+
+// Anuncia el avance cada 25 % para no saturar al lector de pantalla.
+function anunciaAvance(nombre, hechos, total, previo) {
+  const p = Math.floor(pct(hechos, total) / 25);
+  if (p !== previo.v) { previo.v = p; if (p > 0) anunciar(`${nombre}: ${pct(hechos, total)} %`); }
+}
+
+function ir(n, { foco = true } = {}) {
+  paso = n;
+  vista = RENDER[n]();
+  zonaPaso.setAttribute("aria-busy", "false");
+  reemplazar(zonaPaso, h("h2", { id: "paso-titulo", class: "arranque__titulo", tabindex: "-1" }, `Paso ${n} de 6: ${TITULOS[n]}`), ...vista.nodos);
+  pintarPasos();
+  document.title = `${TITULOS[n]} · Primer arranque · Ferimenty`;
+  if (foco) { $("#paso-titulo").focus(); anunciar(`Paso ${n} de 6: ${TITULOS[n]}`); }
+  vista.actualizar(est);
+  vigilar();
+}
+const TITULOS = { 1: "Bienvenida y documentos", 2: "Tu equipo", 3: "La voz de calidad", 4: "Modelo local (opcional)", 5: "Tu IA de pago (opcional)", 6: "Todo listo" };
+
+function errorEn(err, e) {
+  reemplazar(cont, aviso("error", mensajeError(e)));
+}
+const atras = (n) => boton("Atrás", { clase: "button--quiet", onclick: () => ir(n) });
+
+// ---------------------------------------------------------------- pasos
+function paso1() {
+  const err = h("div", { "aria-live": "polite" });
+  const caja = h("input", { type: "checkbox", id: "acepto", "aria-describedby": "acepto-ayuda" });
+  const siguiente = boton("Aceptar y continuar", { id: "btn-aceptar", disabled: true });
+  const sinAceptar = h("p", { id: "acepto-ayuda", class: "field__help" }, "Marca la casilla para continuar.");
+  const fecha = h("p", { class: "text-soft" });
+  const sync = () => {
+    siguiente.disabled = !caja.checked;
+    sinAceptar.hidden = caja.checked;
+  };
+  caja.addEventListener("change", sync);
+  siguiente.addEventListener("click", async () => {
+    siguiente.disabled = true;
+    try {
+      if (!est.terminos.aceptados || est.terminos.version !== est.version_documentos) est = await api.arranqueAceptarTerminos(est.version_documentos);
+      ir(2);
+    } catch (e) {
+      errorEn(err, e);
+      sync();
+    }
+  });
+  return {
+    nodos: [
+      h("p", null, "Ferimenty convierte tu idea en un guion, una voz, escenas y un video, todo en tu propio equipo. Antes de empezar, lee estos tres documentos. Se abren en otra pestaña, así no pierdes tu lugar aquí."),
+      h("ul", { class: "arranque__docs" }, DOCUMENTOS.map(([nombre, url]) =>
+        h("li", null, h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, nombre, h("span", { class: "sr-only" }, " (se abre en otra pestaña)"))))),
+      fecha,
+      h("label", { class: "choice", for: "acepto" }, caja, h("span", { class: "choice__label" }, "He leído y acepto el Acuerdo de usuario, los Términos y condiciones y el Aviso de privacidad.")),
+      sinAceptar,
+      err,
+      h("div", { class: "arranque__acciones" }, siguiente),
+    ],
+    actualizar(e) {
+      const ya = e.terminos.aceptados && e.terminos.version === e.version_documentos;
+      if (ya && !caja.checked) caja.checked = true;
+      if (ya) fecha.textContent = `Ya aceptaste estos documentos${e.terminos.aceptados_en ? " el " + new Date(e.terminos.aceptados_en).toLocaleDateString("es-MX") : ""}.`;
+      siguiente.firstChild.textContent = ya ? "Continuar" : "Aceptar y continuar";
+      sync();
+    },
+  };
+}
+
+function paso2() {
+  const cuerpo = h("div", { class: "stack" });
+  const avisos = h("div", { class: "stack" });
+  const medir = boton("Volver a medir el espacio", { clase: "button--quiet", onclick: async () => { try { await refrescar(); anunciar("Espacio medido de nuevo"); } catch (e) { errorEn(avisos, e); } } });
+  let cargado = false;
+  const pintarEquipo = () => {
+    const r = equipoInfo;
+    const rec = r.recomendacion;
+    reemplazar(cuerpo,
+      h("dl", { class: "facts" },
+        h("dt", null, "Memoria"), h("dd", null, `${r.ram_gib} GB (${r.ram_libre_gib} GB libres ahora)`),
+        h("dt", null, "Espacio libre en disco"), h("dd", { id: "espacio-libre" }, tam(est.espacio_libre_bytes))),
+      h("p", { id: "recomendacion" }, rec
+        ? `Tu equipo puede con un modelo local pequeño y rápido (${rec.modelo}). ${rec.aviso ? rec.aviso : "Te recomendamos instalarlo si quieres trabajar sin conexión."}`
+        : "Tu equipo tiene poca memoria para un modelo local. Te conviene usar solo tu IA de pago; la voz sí funcionará bien."),
+      h("p", null, "Qué se descarga: la voz de calidad ocupa unos 3 GB (2 GB de la voz y 1 GB de lo que necesita para funcionar). El modelo local es opcional y ocupa unos 3 GB más."));
+  };
+  api.equipo().then((r) => { equipoInfo = r; cargado = true; pintarEquipo(); }).catch((e) => errorEn(cuerpo, e));
+  return {
+    nodos: [cuerpo, avisos, h("div", { class: "arranque__acciones" }, atras(1), medir, boton("Continuar", { id: "btn-equipo-sig", onclick: () => ir(3) }))],
+    actualizar() {
+      if (cargado) { const el = $("#espacio-libre"); if (el) el.textContent = tam(est.espacio_libre_bytes); }
+      const sp = espacio();
+      const nodos = [];
+      if (sp.vozFalta > 0) nodos.push(aviso("error", `No hay espacio suficiente para la voz: te faltan ${gbRedondeado(sp.vozFalta)}. Libera espacio en tu disco y vuelve a medir. Sin la voz no se puede continuar.`));
+      else if (!sp.alcanzaTodo) nodos.push(aviso("warn", "Hay espacio para la voz, pero no para el modelo local. Puedes saltar ese paso y usar solo tu IA de pago."));
+      reemplazar(avisos, ...nodos);
+    },
+  };
+}
+
+function paso3() {
+  const z = zona();
+  const err = h("div");
+  const previo = { v: 0 };
+  const sig = boton("Continuar", { id: "btn-voz-sig", disabled: true, onclick: () => ir(4) });
+  const descargar = async () => {
+    try { est.voz = await api.vozModeloDescargar(); anunciar("Empezó la descarga de la voz"); vigilar(); vista.actualizar(est); }
+    catch (e) { errorEn(err, e); }
+  };
+  return {
+    nodos: [
+      h("p", null, "Ferimenty narra tus videos con una voz de calidad que se descarga una sola vez y vive en tu equipo. Sin esto no se puede continuar."),
+      z.nodo,
+      err,
+      h("div", { class: "arranque__acciones" }, atras(2), sig),
+    ],
+    actualizar(e) {
+      const v = e.voz;
+      const sp = espacio();
+      sig.disabled = v.estado !== "listo";
+      if (v.estado === "listo") {
+        z.pintar("listo", () => [aviso("info", "La voz está lista.")]);
+      } else if (vozPreparando(v)) {
+        z.pintar("prep", () => [h("p", { role: "status" }, "Preparando la voz…"), barra("Preparando la voz", 0, 0)]);
+      } else if (v.estado === "instalando") {
+        z.pintar("desc", (r) => {
+          r.texto = h("p", { id: "voz-texto" });
+          r.barra = barra("Progreso de la descarga de la voz", 0, 1);
+          return [h("p", { role: "status" }, "Descargando la voz…"), r.barra, r.texto,
+            boton("Cancelar la descarga", { clase: "button--quiet", id: "btn-voz-cancelar", onclick: async () => { try { await api.vozModeloCancelar(); await refrescar(); anunciar("Descarga cancelada"); } catch (x) { errorEn(err, x); } } })];
+        }, (r) => {
+          r.barra.max = v.bytes_total || 1; r.barra.value = v.bytes_hechos;
+          r.texto.textContent = `${tam(v.bytes_hechos)} de ${tam(v.bytes_total)} (${pct(v.bytes_hechos, v.bytes_total)} %)`;
+          anunciaAvance("Descargando la voz", v.bytes_hechos, v.bytes_total, previo);
+        });
+      } else if (v.estado === "no_aplica") {
+        z.pintar("noaplica", () => [aviso("error", "Este equipo no puede usar la voz de calidad, así que no es posible continuar.")]);
+      } else {
+        const falla = v.estado === "error";
+        const falta = sp.vozFalta > 0;
+        z.pintar((falla ? "error" : "pend") + (falta ? "-sinsitio" : ""), (r) => {
+          const nodos = [];
+          if (falla) nodos.push(aviso("error", "No se pudo terminar la descarga de la voz. Revisa tu conexión y vuelve a intentarlo: continúa donde se quedó."));
+          if (falta) nodos.push(aviso("error", `No hay espacio suficiente: te faltan ${gbRedondeado(sp.vozFalta)}. Libera espacio y mide de nuevo.`),
+            boton("Volver a medir el espacio", { clase: "button--quiet", onclick: async () => { try { await refrescar(); } catch (x) { errorEn(err, x); } } }));
+          else nodos.push(boton(falla ? "Reintentar la descarga" : "Descargar la voz", { id: "btn-voz-descargar", onclick: descargar }));
+          return nodos;
+        });
+      }
+    },
+  };
+}
+
+function paso4() {
+  const z = zona();
+  const err = h("div");
+  const previo = { v: 0 };
+  const sig = boton("Continuar", { id: "btn-modelo-sig", disabled: true, onclick: () => ir(5) });
+  const saltar = async () => {
+    try { est = await api.arranqueOmitirModelo(); ir(5); } catch (e) { errorEn(err, e); }
+  };
+  const instalar = async () => {
+    try { est.modelo_local = (await api.arranqueInstalarModelo()).modelo_local || est.modelo_local; anunciar("Empezó la descarga del modelo"); await refrescar(); vigilar(); }
+    catch (e) { errorEn(err, e); }
+  };
+  const btnSaltar = () => boton("Saltar: usaré solo mi IA de pago", { clase: "button--quiet", id: "btn-modelo-saltar", onclick: saltar });
+  return {
+    nodos: [
+      h("p", null, "Un modelo local escribe guiones sin internet y sin costo por uso, pero ocupa espacio y memoria. Es opcional: si ya usas una IA de pago, puedes saltarlo y cambiarlo después en Conexiones."),
+      z.nodo,
+      err,
+      h("div", { class: "arranque__acciones" }, atras(3), sig),
+    ],
+    actualizar(e) {
+      const m = e.modelo_local;
+      const sp = espacio();
+      sig.disabled = !modeloListoOSaltado();
+      if (m.estado === "listo") {
+        z.pintar("listo", () => [aviso("info", "El modelo local está listo.")]);
+      } else if (m.estado === "instalando") {
+        z.pintar("inst", (r) => {
+          r.texto = h("p", { id: "modelo-texto" });
+          r.barra = barra("Progreso de la descarga del modelo", 0, 1);
+          return [h("p", { role: "status" }, "Descargando el modelo…"), r.barra, r.texto,
+            boton("Cancelar la descarga", { clase: "button--quiet", id: "btn-modelo-cancelar", onclick: async () => { try { await api.arranqueCancelarModelo(); await refrescar(); anunciar("Descarga cancelada"); } catch (x) { errorEn(err, x); } } })];
+        }, (r) => {
+          r.barra.max = m.bytes_total || 1; r.barra.value = m.bytes_hechos;
+          r.texto.textContent = `${tam(m.bytes_hechos)} de ${tam(m.bytes_total)} (${pct(m.bytes_hechos, m.bytes_total)} %)`;
+          anunciaAvance("Descargando el modelo", m.bytes_hechos, m.bytes_total, previo);
+        });
+      } else {
+        const omitido = m.estado === "omitido";
+        const sinOllama = m.ollama === "no_instalado";
+        const falta = sp.modeloFalta > 0;
+        const clave = [m.estado, sinOllama ? "sinollama" : "conollama", falta ? "sinsitio" : "sitio"].join("-");
+        z.pintar(clave, () => {
+          const nodos = [];
+          if (omitido) nodos.push(aviso("info", "Elegiste usar solo tu IA de pago. Si cambias de opinión, puedes descargar el modelo ahora."));
+          if (m.estado === "error") nodos.push(aviso("error", "No se pudo descargar el modelo. Puedes reintentar o saltar este paso."));
+          if (falta) nodos.push(aviso("warn", `No hay espacio suficiente para el modelo: te faltan ${gbRedondeado(sp.modeloFalta)}. Puedes saltar este paso.`));
+          else if (sinOllama) nodos.push(
+            h("p", null, "Para usar un modelo local necesitas Ollama, un programa gratuito que lo ejecuta. Instálalo desde su página oficial; cuando termines, vuelve aquí y esta pantalla lo detecta sola."),
+            h("a", { class: "button", id: "enlace-ollama", href: "https://ollama.com/download", target: "_blank", rel: "noopener noreferrer" }, "Instalar Ollama (abre su página oficial)"),
+            h("p", { class: "text-soft", role: "status" }, "Buscando Ollama en tu equipo…"));
+          else nodos.push(boton("Descargar el modelo recomendado", { id: "btn-modelo-descargar", onclick: instalar }));
+          nodos.push(omitido ? null : btnSaltar());
+          return nodos;
+        });
+      }
+    },
+  };
+}
+
+function paso5() {
+  const salida = h("div", { class: "stack", "aria-live": "polite" });
+  const conectar = boton("Conectar mi IA", { id: "btn-conectar", onclick: async () => {
+    conectar.disabled = true;
+    reemplazar(salida, h("p", { role: "status" }, "Buscando tus aplicaciones…"));
+    try {
+      const r = await api.arranqueConectarIa("auto");
+      const filas = (r.resultados || []).map((x) => h("li", null, h("strong", null, CLIENTES[x.cliente] || x.cliente), ": ", RESULTADOS[x.resultado] || "Sin cambios."));
+      const reiniciar = (r.reiniciar || []).map((c) => CLIENTES[c] || c);
+      reemplazar(salida,
+        filas.length ? h("ul", { class: "arranque__lista" }, ...filas) : aviso("warn", "No encontramos Codex, Claude Code ni Claude Desktop en este equipo. Puedes conectar tu IA más tarde."),
+        reiniciar.length ? aviso("info", `Reinicia ${reiniciar.join(" y ")} para que reconozca la conexión.`) : null);
+      conectar.lastChild.textContent = "Volver a intentar";
+      sig.lastChild.textContent = "Continuar";
+      anunciar("Conexión terminada");
+    } catch (e) { errorEn(salida, e); }
+    conectar.disabled = false;
+  } });
+  const sig = boton("Ahora no", { clase: "button--quiet", id: "btn-ia-sig", onclick: () => ir(6) });
+  return {
+    nodos: [
+      h("p", null, "Si usas Codex, Claude Code o Claude Desktop, Ferimenty puede conectarse con ellos con un solo botón para que escriban tus guiones. Es opcional."),
+      h("div", { class: "arranque__acciones" }, atras(4), conectar, sig),
+      salida,
+    ],
+    actualizar() {},
+  };
+}
+
+function paso6() {
+  const listo = h("div", { class: "stack" });
+  return {
+    nodos: [listo],
+    actualizar(e) {
+      if (!e.completo) {
+        reemplazar(listo, aviso("warn", "Todavía falta algo obligatorio: aceptar los documentos y descargar la voz."), boton("Volver a lo que falta", { onclick: () => ir(!e.terminos.aceptados ? 1 : 3) }));
+        return;
+      }
+      reemplazar(listo,
+        h("p", null, "Tu voz está lista y Ferimenty ya puede trabajar en tu equipo."),
+        h("ul", { class: "arranque__lista" },
+          h("li", null, "Documentos aceptados."),
+          h("li", null, "Voz de calidad lista."),
+          h("li", null, e.modelo_local.estado === "listo" ? "Modelo local listo." : "Usarás tu IA de pago (puedes añadir un modelo local después, en Conexiones).")),
+        h("div", { class: "arranque__acciones" }, h("a", { class: "button", id: "btn-a-proyectos", href: "/" }, "Ir a mis proyectos")));
+    },
+  };
+}
+const RENDER = { 1: paso1, 2: paso2, 3: paso3, 4: paso4, 5: paso5, 6: paso6 };
+
+// ---------------------------------------------------------------- arranque
+function pasoInicial() {
+  if (parametro("repetir")) return 1;
+  if (!est.terminos.aceptados) return 1;
+  if (est.voz.estado !== "listo") return 2;
+  if (!modeloListoOSaltado()) return 4;
+  return 5;
+}
+
+async function iniciar() {
+  try {
+    est = await api.arranque();
+    ir(pasoInicial(), { foco: false });
+  } catch (e) {
+    zonaPaso.setAttribute("aria-busy", "false");
+    reemplazar(zonaPaso, h("h2", { id: "paso-titulo", class: "arranque__titulo" }, "No pudimos leer el estado"), aviso("error", mensajeError(e)), boton("Reintentar", { onclick: () => location.reload() }));
+  }
+}
+iniciar();

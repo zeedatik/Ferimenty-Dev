@@ -1,5 +1,7 @@
 // Servidor de mocks de Ferimenty: sirve front/ y simula la API de docs/14 §3.8 (incluido SSE).
-// Sin dependencias. Uso: node front/mocks/server.mjs [--port 8787] [--vacio] [--rapido]
+// Sin dependencias. Uso: node front/mocks/server.mjs [--port 8787] [--vacio] [--rapido] [--primer-arranque]
+//   --primer-arranque: arranca sin aceptar documentos, sin voz y sin modelo (por defecto el arranque ya está completo).
+//   GET /__mock/arranque?modo=primer|completo&espacio_gib=N&ollama=no_instalado|instalado reconfigura el arranque en caliente.
 //   MOCK_SPEED=0.2 acelera los pasos; --vacio arranca sin proyectos.
 //   GET /__mock/sse?off=1 hace que /eventos falle (prueba del respaldo por polling); off=0 lo restaura.
 import { createServer } from "node:http";
@@ -337,7 +339,7 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 function estatico(req, res, ruta) {
   if (ruta === "/") ruta = "/index.html";
   const rel = normalize(decodeURIComponent(ruta)).replace(/^([/\\])+/, "");
-  const permitido = /^(index\.html|proyecto\.html|editor\.html|css\/|js\/|assets\/)/.test(rel.split(sep).join("/"));
+  const permitido = /^(index\.html|proyecto\.html|editor\.html|arranque\.html|legal\/|css\/|js\/|assets\/)/.test(rel.split(sep).join("/"));
   const f = join(FRONT, rel);
   if (!permitido || !f.startsWith(FRONT) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("No encontrado"); }
   res.writeHead(200, { "Content-Type": MIME[extname(f)] || "application/octet-stream", "Cache-Control": "no-store", "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff" });
@@ -383,15 +385,82 @@ const referenciasEstilo = [];
 const marcasManuales = new Map();
 async function crudo(req) { const trozos = []; let n = 0; for await (const t of req) { n += t.length; if (n > 6 * 1024 * 1024) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "imagen demasiado grande"); trozos.push(t); } return Buffer.concat(trozos); }
 
+// ---------------- primer arranque (docs/contratos/PRIMER-ARRANQUE.md) ----------------
+const GIB = 1024 ** 3;
+const VERSION_DOCS = "2026-12-10";
+const MODELO_LOCAL = { nombre: "qwen3:4b", total: 2_500_000_000 };
+let arr = {};
+let temporizadorModelo = null;
+function reiniciarArranque({ primer = false, espacioGib = 180, ollama = "no_instalado" } = {}) {
+  clearInterval(temporizador); clearInterval(temporizadorModelo);
+  motor = { estado: "no_instalado", motor: "Qwen3-TTS (local, MLX)", modelo: "Qwen3-TTS-12Hz-0.6B-Base-8bit", bytes_hechos: 0, bytes_total: TOTAL_MODELO, clonacion: true };
+  arr = {
+    // Sin `primer`, las demás pantallas parten de un arranque ya hecho (completo fijo) y el motor de voz sigue en su estado propio.
+    legado: !primer, fallarVozUnaVez: primer, vozFallo: false,
+    terminos: primer ? { aceptados: false, version: null, aceptados_en: null } : { aceptados: true, version: VERSION_DOCS, aceptados_en: ahora() },
+    modelo: { estado: primer ? "pendiente" : "omitido", modelo: null, bytes_hechos: 0, bytes_total: 0, ollama, mensaje: "" },
+    espacio: Math.round(espacioGib * GIB),
+  };
+}
+function estadoArranque() {
+  const completo = arr.legado || (arr.terminos.aceptados && motor.estado === "listo" && ["listo", "omitido"].includes(arr.modelo.estado));
+  return { version_documentos: VERSION_DOCS, terminos: arr.terminos, voz: motor, modelo_local: arr.modelo, espacio_libre_bytes: arr.espacio, completo };
+}
+async function arranqueMock(req, res, m, s) {
+  if (s.length === 2 && m === "GET") return ok(res, estadoArranque());
+  if (s[2] === "terminos" && m === "POST") {
+    const c = await cuerpo(req);
+    if (c.version !== VERSION_DOCS) throw new HttpError(422, "SCHEMA_INVALID", "versión de documentos no vigente");
+    arr.terminos = { aceptados: true, version: c.version, aceptados_en: ahora() };
+    return ok(res, estadoArranque());
+  }
+  if (s[2] === "modelo-local" && m === "POST") {
+    if (s[3] === "omitir") { arr.modelo = { ...arr.modelo, estado: "omitido", mensaje: "" }; return ok(res, estadoArranque()); }
+    if (s[3] === "cancelar") { clearInterval(temporizadorModelo); if (arr.modelo.estado === "instalando") arr.modelo = { ...arr.modelo, estado: "pendiente", bytes_hechos: 0, mensaje: "" }; return ok(res, { ok: true }); }
+    if (s[3] === "instalar") {
+      if (arr.modelo.ollama === "no_instalado") throw new HttpError(409, "TOOL_MISSING", "Ollama no está instalado");
+      if (arr.modelo.estado !== "instalando") {
+        arr.modelo = { ...arr.modelo, estado: "instalando", modelo: MODELO_LOCAL.nombre, bytes_hechos: 0, bytes_total: MODELO_LOCAL.total, ollama: "corriendo", mensaje: "Descargando el modelo" };
+        temporizadorModelo = setInterval(() => {
+          arr.modelo.bytes_hechos = Math.min(MODELO_LOCAL.total, arr.modelo.bytes_hechos + MODELO_LOCAL.total / 10);
+          if (arr.modelo.bytes_hechos >= MODELO_LOCAL.total) { clearInterval(temporizadorModelo); arr.modelo = { ...arr.modelo, estado: "listo", mensaje: "" }; }
+        }, 350 * SPEED);
+      }
+      return ok(res, estadoArranque(), 202);
+    }
+  }
+  if (s[2] === "conectar-ia" && m === "POST") {
+    const c = await cuerpo(req);
+    if (!["auto", "codex", "claude-code", "claude-desktop"].includes(c.client)) throw new HttpError(422, "SCHEMA_INVALID", "cliente desconocido");
+    return ok(res, { resultados: [
+      { cliente: "codex", resultado: "registrado", mensaje: "Quedó conectado." },
+      { cliente: "claude-code", resultado: "ya_estaba", mensaje: "Ya estaba conectado." },
+      { cliente: "claude-desktop", resultado: "error", mensaje: "No se pudo escribir la configuración." },
+    ], reiniciar: ["codex"] });
+  }
+  throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
+}
+reiniciarArranque({ primer: process.argv.includes("--primer-arranque") });
+
 function vocesMock(req, res, m, s, q) {
   if (s[2] === "atestacion") return ok(res, { version: ATEST_VERSION, sha256: ATEST_SHA, titulo: ATEST_TITULO, declaraciones: ATEST_ITEMS, texto: ATEST_TEXTO, minimo_seg: 3, maximo_seg: 60, recomendado_seg: 30, tamano_maximo_bytes: 25 * 1024 * 1024, maximo_voces_propias: 3 });
   if (s[2] === "modelo") {
     if (s[3] === "descargar" && m === "POST") {
       if (motor.estado === "no_instalado" || motor.estado === "error") {
-        motor = { ...motor, estado: "instalando", fase: "Descargando los pesos del modelo", archivo: "model.safetensors" };
+        motor = { ...motor, estado: "instalando", fase: "Descargando los pesos del modelo", archivo: "model.safetensors", mensaje: "" };
         temporizador = setInterval(() => {
           motor.bytes_hechos = Math.min(TOTAL_MODELO, motor.bytes_hechos + TOTAL_MODELO / 12);
-          if (motor.bytes_hechos >= TOTAL_MODELO) { clearInterval(temporizador); motor = { ...motor, estado: "listo", fase: "", archivo: "" }; }
+          if (arr.fallarVozUnaVez && !arr.vozFallo && motor.bytes_hechos >= TOTAL_MODELO / 2) {
+            clearInterval(temporizador); arr.vozFallo = true;
+            motor = { ...motor, estado: "error", fase: "", archivo: "", mensaje: "Se cortó la conexión a mitad de la descarga." };
+            return;
+          }
+          if (motor.bytes_hechos >= TOTAL_MODELO) {
+            clearInterval(temporizador);
+            // Precalentamiento: con los pesos completos, el motor aún no está listo.
+            motor = { ...motor, estado: "instalando", fase: "Preparando la voz", archivo: "", mensaje: "" };
+            setTimeout(() => { if (motor.estado === "instalando" && motor.bytes_hechos >= TOTAL_MODELO) motor = { ...motor, estado: "listo", fase: "", archivo: "" }; }, 900 * SPEED);
+          }
         }, 400 * SPEED);
       }
       return ok(res, motor, 202);
@@ -462,6 +531,7 @@ async function api(req, res, url) {
       return ok(res, { ok: true });
     }
   }
+  if (s[1] === "arranque") return arranqueMock(req, res, m, s);
   if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
   if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
   if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
@@ -692,6 +762,12 @@ createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   try {
     if (url.pathname === "/__mock/sse") { sseApagado = url.searchParams.get("off") === "1"; return ok(res, { sseApagado }); }
+    if (url.pathname === "/__mock/arranque") {
+      const q = url.searchParams;
+      if (q.get("modo")) reiniciarArranque({ primer: q.get("modo") === "primer", espacioGib: Number(q.get("espacio_gib") || 180), ollama: q.get("ollama") || "no_instalado" });
+      else { if (q.get("espacio_gib")) arr.espacio = Math.round(Number(q.get("espacio_gib")) * GIB); if (q.get("ollama")) arr.modelo.ollama = q.get("ollama"); }
+      return ok(res, estadoArranque());
+    }
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
     if (url.pathname.startsWith("/media/proyectos/")) return media(req, res, url.pathname.split("/").slice(1), url.searchParams);
     if (req.method !== "GET") throw new HttpError(405, "INTERNAL", "método no permitido");
