@@ -860,6 +860,11 @@ fn ai_modes_state_what_is_missing_and_never_touch_the_network() {
         route: Some(ExternalRoute::Api),
         ..AiSettings::default()
     };
+    assert_eq!(codes(&api), ["ai_provider_missing", "ai_consent_missing"]);
+    let api = AiSettings {
+        provider: Some("Claude".into()),
+        ..api
+    };
     assert_eq!(codes(&api), ["ai_consent_missing"]);
     assert!(
         AiSettings {
@@ -872,6 +877,7 @@ fn ai_modes_state_what_is_missing_and_never_touch_the_network() {
     // La vía CLI exige además el aviso de términos aceptado.
     let cli = AiSettings {
         route: Some(ExternalRoute::Cli),
+        provider: Some("Codex".into()),
         third_party_consent: true,
         ..AiSettings::default()
     };
@@ -884,12 +890,13 @@ fn ai_modes_state_what_is_missing_and_never_touch_the_network() {
         .validate()
         .is_empty()
     );
-    assert_eq!(
-        codes(&AiSettings {
-            token_budget: Some(0),
-            ..AiSettings::default()
-        }),
-        ["ai_budget_zero"]
+    // Proyectos antiguos con `token_budget` se leen sin error y el campo no se vuelve a escribir.
+    let old: AiSettings = serde_json::from_str(r#"{"mode":"hibrido","token_budget":0}"#).unwrap();
+    assert!(old.validate().is_empty());
+    assert!(
+        !serde_json::to_string(&old)
+            .unwrap()
+            .contains("token_budget")
     );
     // Un campo desconocido en `ia` se rechaza: el contrato es cerrado.
     assert!(serde_json::from_str::<AiSettings>(r#"{"mode":"hibrido","otro":1}"#).is_err());

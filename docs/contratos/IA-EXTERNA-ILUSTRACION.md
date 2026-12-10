@@ -26,6 +26,6 @@ El SVG pasa por el mismo saneador que el dibujo local (`sanitize_svg`). Si se re
 
 ## Qué falta
 - **Vincular la IA** (MCP, CLI o clave de API) y su consentimiento: hoy el modo se guarda y la sección dice que aún no hay IA vinculada. Una IA por MCP ya puede trabajar sin vínculo porque es ella quien llama.
-- **Tope de tokens** (`token_budget`): se guarda pero no se descuenta.
+- Sin tope de tokens: cada persona decide cuánto gasta su IA (el campo antiguo `token_budget` se lee y se ignora).
 - **Entrega por HTTP** (`submit_illustration` solo existe por MCP).
 - **Calidad de los dibujos reales**: la prueba usa óvalos de ejemplo; no se ha medido qué tan bien ilustra una IA grande real con este flujo.

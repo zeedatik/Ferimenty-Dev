@@ -1263,4 +1263,5 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - Salientes: `[llm]`/`[tts]` `base_url` solo `https://` salvo loopback (`is_secure_url`); el adaptador openai rechaza http no-loopback incluso sin clave.
 - Scripts e2e/seguridad/host-turn actualizados para confiar en el certificado local. El lanzador macOS ya fija un certificado por sesión.
 - MCP: sin prompts renderizados (`director_prompt`/`author_prompt`); auditoría `scripts/mcp-smoke.mjs --audit-leaks`: 76 fuentes, 0 hallazgos de prosa interna.
-- Pendiente: quitar `token_budget`; selección explícita de IA y consentimiento (proveedor); Docker/compose y README MCP con `https://`; revisor de los 3 proyectos de Codex y su prompt; pagos al final.
+- Hecho después: `token_budget` eliminado (se lee y se ignora en proyectos antiguos); `AiSettings.provider` (IA elegida por la persona) y `ai_provider_missing` junto a consentimiento y términos CLI. Falta la UI de selección y que MCP registre proveedor/consentimiento al conectar.
+- Pendiente: Docker/compose y README MCP con `https://`; revisor de los 3 proyectos de Codex y su prompt; pagos al final.

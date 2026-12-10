@@ -110,15 +110,19 @@ pub struct AiSettings {
     /// `None`: no hay IA externa vinculada.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub route: Option<ExternalRoute>,
+    /// La IA de pago que la persona eligió (texto libre y corto: «Claude», «Codex», «Gemini», otra).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
     /// La persona aceptó que el texto del proyecto salga a un tercero (obligatorio con IA externa).
     #[serde(default)]
     pub third_party_consent: bool,
     /// La persona aceptó el aviso de verificar los términos de su suscripción (obligatorio con la vía CLI).
     #[serde(default)]
     pub cli_terms_acknowledged: bool,
-    /// Tope opcional de tokens de la IA externa para este proyecto.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub token_budget: Option<u32>,
+    /// Solo lectura de proyectos antiguos: el tope de tokens ya no existe (cada persona decide cuánto gasta).
+    #[doc(hidden)]
+    #[serde(default, rename = "token_budget", skip_serializing)]
+    pub legacy_token_budget: Option<u32>,
     /// Escenas marcadas para mejorar (modo híbrido).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<SceneMark>,
@@ -149,14 +153,6 @@ impl AiSettings {
             fix: None,
         };
         let mut found = Vec::new();
-        if self.token_budget == Some(0) {
-            found.push(issue(
-                "ai_budget_zero",
-                "/ajustes/ia/token_budget",
-                "El tope de tokens no puede ser cero.",
-                "quita el tope o fija un valor positivo",
-            ));
-        }
         if let Some(style) = &self.style {
             if !self.needs_external() {
                 found.push(issue(
@@ -251,6 +247,19 @@ impl AiSettings {
                 "/ajustes/ia/route",
                 "Este modo necesita una IA externa vinculada.",
                 "vincula una (MCP, CLI o clave de API) o elige el modo híbrido con IA local",
+            ));
+        }
+        if self.route.is_some()
+            && self
+                .provider
+                .as_deref()
+                .is_none_or(|p| p.trim().is_empty() || p.chars().count() > 60)
+        {
+            found.push(issue(
+                "ai_provider_missing",
+                "/ajustes/ia/provider",
+                "Falta elegir qué IA ilustrará el proyecto.",
+                "elige tu IA de la lista o escribe su nombre (hasta 60 caracteres)",
             ));
         }
         if self.route.is_some() && !self.third_party_consent {
