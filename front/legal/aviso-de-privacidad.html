@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aviso de privacidad · Ferimenty</title>
+  <meta name="description" content="Aviso de privacidad de Ferimenty, versión 2026-12-10.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <script src="/js/nucleo/tema.js"></script>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/legal/legal.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="legal-header">
+    <div class="legal-header__row">
+      <a class="wordmark" href="/legal/">Ferimenty <span>by Zeedatik · Legal</span></a>
+      <nav class="legal-nav" aria-label="Documentos legales">
+        <a href="/legal/">Todos los documentos</a>
+        <button type="button" id="tema-oscuro" class="theme-toggle" aria-pressed="false">Modo oscuro</button>
+        <span id="tema-mensaje" class="theme-message" role="status"></span>
+      </nav>
+    </div>
+  </header>
+  <main id="contenido" class="legal-main">
+    <h1>Aviso de privacidad</h1>
+    <p class="version">Versión 2026-12-10</p>
+    <p class="aviso-borrador" role="note">Borrador sin revisión de abogado</p>
+    <p>Aquí te decimos qué datos se quedan en tu equipo, cuáles salen, hacia dónde y cuándo, y cómo ejercer tus derechos.</p>
+    <nav class="indice" aria-label="Contenido de este documento"><ol><li><a href="#s1">Quién es responsable de tus datos</a></li><li><a href="#s2">La idea general: tus datos se quedan en tu equipo</a></li><li><a href="#s3">Qué se queda en tu equipo</a></li><li><a href="#s4">Qué sale de tu equipo y cuándo</a></li><li><a href="#s5">Datos del Cloud (licencia y cuenta)</a></li><li><a href="#s6">Para qué usamos los datos</a></li><li><a href="#s7">Con quién los compartimos</a></li><li><a href="#s8">Tus derechos ARCO</a></li><li><a href="#s9">Menores de edad</a></li><li><a href="#s10">Cambios a este aviso y contacto</a></li></ol></nav>
+<section aria-labelledby="s1"><h2 id="s1">1. Quién es responsable de tus datos</h2>
+
+<p>El responsable del tratamiento de tus datos personales es Zeedatik (razón social: <span class="pendiente">[PENDIENTE: razón social completa de Zeedatik]</span>; domicilio: <span class="pendiente">[PENDIENTE: domicilio legal]</span>; contacto de privacidad: <span class="pendiente">[PENDIENTE: correo de privacidad]</span>). Este aviso se hace conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP) de México.</p>
+</section>
+<section aria-labelledby="s2"><h2 id="s2">2. La idea general: tus datos se quedan en tu equipo</h2>
+
+<p>Ferimenty es una aplicación «local primero». Tus proyectos (historias, guiones, imágenes, audios, videos y voces) se guardan en tu equipo, no en un servidor nuestro. La aplicación <strong>no envía telemetría ni estadísticas de uso</strong> a Zeedatik. Todas las conexiones que la aplicación hace a internet usan HTTPS y el servidor local de la aplicación también funciona con HTTPS; las únicas conexiones sin cifrado son las internas de tu propio equipo (por ejemplo a Ollama, en <code>127.0.0.1</code>).</p>
+</section>
+<section aria-labelledby="s3"><h2 id="s3">3. Qué se queda en tu equipo</h2>
+
+<ul>
+<li>Tus proyectos y todo lo que generas con modelos locales.</li>
+<li>Las grabaciones de referencia y las voces que creas. Si usas modelos locales (Ollama, Qwen3-TTS), el texto y el audio se procesan en tu equipo.</li>
+<li>Tus llaves de acceso a proveedores de IA, guardadas en tu equipo.</li>
+</ul>
+</section>
+<section aria-labelledby="s4"><h2 id="s4">4. Qué sale de tu equipo y cuándo</h2>
+
+<div class="tabla-envolvente"><table>
+<thead><tr><th>Qué sale</th><th>A quién</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>El texto de tu proyecto (historia, guion, descripciones de escenas) y, según el proveedor, las instrucciones para generar imágenes</td><td>El proveedor de IA de pago que tú elegiste</td><td>Solo si activas ese proveedor y autorizas el envío; cada vez que pides generar algo con él. Lo que haga el proveedor con esos datos se rige por su propio aviso de privacidad.</td></tr>
+<tr><td>Solicitudes de descarga de modelos y componentes (sin datos de tu proyecto)</td><td>Los servidores públicos de Hugging Face, GitHub y PyPI</td><td>Cuando pides instalar la voz de calidad u otro modelo. Esos servidores ven, como cualquier sitio web, tu dirección IP y la solicitud. Los archivos se verifican con una huella (SHA-256) fijada en la aplicación.</td></tr>
+<tr><td>Datos de licencia y de cuenta (ver sección siguiente)</td><td>El Cloud de Ferimenty</td><td>Solo si usas el plan gratuito con licencia por instalación, o si creas una cuenta o contratas Premium.</td></tr>
+</tbody></table></div>
+<p>Si no activas ningún proveedor de IA externo y no usas cuenta, tus proyectos no salen de tu equipo, salvo las descargas de modelos que tú pidas.</p>
+</section>
+<section aria-labelledby="s5"><h2 id="s5">5. Datos del Cloud (licencia y cuenta)</h2>
+
+<p>Para controlar las cuotas del plan gratuito, la aplicación genera un identificador aleatorio de instalación (no se calcula con datos de tu hardware) y pide una licencia firmada al Cloud. Si creas una cuenta o contratas Premium, tratamos además:</p>
+<ul>
+<li>tu correo electrónico y los datos de tu suscripción (plan, periodo, estado);</li>
+<li>el registro de tus aceptaciones legales: fecha en UTC, versión del documento y huella del texto;</li>
+<li>los datos de pago los procesa el proveedor de pagos o el banco; Zeedatik no guarda los datos completos de tu tarjeta. Si pagas por transferencia, vemos la referencia, el importe y la fecha;</li>
+<li>registros técnicos de seguridad, donde la dirección IP se guarda transformada con una función irreversible (hash con sal que rota) y por un tiempo corto. <span class="pendiente">[PENDIENTE: plazos de conservación de aceptaciones, registros e IP]</span>;</li>
+<li>reportes de denuncia (por ejemplo, de réplica de voz) y los datos que tú nos envíes al contactarnos.</li>
+</ul>
+<p>El Cloud no recibe el contenido de tus proyectos.</p>
+</section>
+<section aria-labelledby="s6"><h2 id="s6">6. Para qué usamos los datos</h2>
+
+<p>Para dar el servicio y la licencia, cobrar y activar tu plan, aplicar límites de uso, mantener la seguridad y prevenir fraude y abuso, atender denuncias, cumplir obligaciones legales y fiscales, y responderte cuando nos escribes. No vendemos tus datos ni los usamos para publicidad. <span class="pendiente">[PENDIENTE: confirmar finalidades y bases con abogado]</span>.</p>
+</section>
+<section aria-labelledby="s7"><h2 id="s7">7. Con quién los compartimos</h2>
+
+<p>Solo con quienes hacen posible el servicio: proveedores de pagos, de alojamiento del Cloud y de correo (<span class="pendiente">[PENDIENTE: lista de encargados y su ubicación]</span>), y con autoridades cuando la ley lo exija. Los proveedores de IA que tú eliges reciben datos por decisión tuya (sección 4), no por intermediación nuestra.</p>
+</section>
+<section aria-labelledby="s8"><h2 id="s8">8. Tus derechos ARCO</h2>
+
+<p>Tienes derecho a <strong>Acceder</strong> a tus datos, <strong>Rectificarlos</strong>, <strong>Cancelarlos</strong> y <strong>Oponerte</strong> a su tratamiento, y a revocar tu consentimiento. Para ejercerlos escribe a <span class="pendiente">[PENDIENTE: correo de privacidad]</span> con tu nombre, un medio para responderte, la descripción clara de lo que pides y un documento que acredite tu identidad. Responderemos en un máximo de <span class="pendiente">[PENDIENTE: plazo legal de respuesta]</span> días y, si procede, haremos efectiva tu solicitud en el plazo que marque la ley. Si no estás conforme, puedes acudir a la autoridad de protección de datos que corresponda (<span class="pendiente">[PENDIENTE: autoridad vigente conforme a la ley aplicable]</span>).</p>
+<p>Como tus proyectos están en tu equipo, tú mismo puedes ver, corregir y borrar casi todo directamente desde la aplicación o borrando sus carpetas.</p>
+</section>
+<section aria-labelledby="s9"><h2 id="s9">9. Menores de edad</h2>
+
+<p>Ferimenty no está dirigida a menores de edad y no pedimos sus datos a propósito. Si crees que un menor nos dio datos, avísanos para borrarlos. <span class="pendiente">[PENDIENTE: edad mínima y tratamiento de menores definidos por el abogado]</span>.</p>
+</section>
+<section aria-labelledby="s10"><h2 id="s10">10. Cambios a este aviso y contacto</h2>
+
+<p>Si cambia este aviso, publicaremos la nueva versión con su fecha y, si el cambio es importante, te lo diremos en la aplicación. Contacto de privacidad: <span class="pendiente">[PENDIENTE: correo de privacidad]</span>. Fecha de entrada en vigor: <span class="pendiente">[PENDIENTE: fecha de entrada en vigor]</span>.</p>
+</section>
+
+    <nav class="otros-documentos" aria-label="Otros documentos legales"><p>Otros documentos:</p><ul><li><a href="acuerdo-de-usuario.html">Acuerdo de usuario</a></li><li><a href="terminos-y-condiciones.html">Términos y condiciones</a></li><li><a href="avisos-de-terceros.html">Avisos de terceros</a></li></ul></nav>
+  </main>
+  <footer class="legal-footer">Ferimenty by Zeedatik · Aviso de privacidad · Versión 2026-12-10</footer>
+</body>
+</html>

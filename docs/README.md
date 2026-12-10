@@ -21,6 +21,7 @@ Contrato vigente del núcleo **v15** (`CONTRACT_VERSION` en `crates/ferimenty-do
 | 07 | [Plan del front y marca](07-plan-front-y-marca.md) | Hecho (fase 2) |
 | 08 | [Plan de benchmarks](08-plan-de-benchmarks.md) | Hecho (fase 1). Sin medir un VPS |
 | 09 | [Legal: menores y términos](09-legal-menores-y-terminos.md) + [borradores](legal/) | Borrador; revisar con abogado |
+| - | [Páginas legales de la app (`front/legal/`): marcadores pendientes y cómo subir la versión](legal/LEEME.md) | Borrador sin revisión de abogado, versión 2026-12-10 |
 | 10 | [Almacenamiento, costos y proveedores](10-almacenamiento-costos-y-proveedores.md) | Hecho; confirmar precios |
 | 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Diseño (fase 3) con el modo local y el MCP **de 32 herramientas** implementados (contrato v14; la cifra sale de `tools/list`, ver la guía). El modo «LLM anfitrión» sigue solo diseñado |
 | 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Actualizado con Qwen3-TTS (v14): «Lucía» y «Mateo» incluidas; prueba auditiva pendiente |

@@ -336,8 +336,9 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 
 function estatico(req, res, ruta) {
   if (ruta === "/") ruta = "/index.html";
+  if (ruta === "/legal" || ruta === "/legal/") ruta = "/legal/index.html";
   const rel = normalize(decodeURIComponent(ruta)).replace(/^([/\\])+/, "");
-  const permitido = /^(index\.html|proyecto\.html|editor\.html|css\/|js\/|assets\/)/.test(rel.split(sep).join("/"));
+  const permitido = /^(index\.html|proyecto\.html|editor\.html|css\/|js\/|assets\/|legal\/)/.test(rel.split(sep).join("/"));
   const f = join(FRONT, rel);
   if (!permitido || !f.startsWith(FRONT) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("No encontrado"); }
   res.writeHead(200, { "Content-Type": MIME[extname(f)] || "application/octet-stream", "Cache-Control": "no-store", "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff" });
