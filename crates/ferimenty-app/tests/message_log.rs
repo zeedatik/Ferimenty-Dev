@@ -66,6 +66,7 @@ async fn write_the_llm_messages_and_scenes_when_asked() {
     };
     let two_stage = scenario(SceneAuthoring::TwoStage).await;
     let single = scenario(SceneAuthoring::Single).await;
-    let text = serde_json::to_string_pretty(&json!({"two_stage": two_stage, "single": single})).unwrap();
+    let text =
+        serde_json::to_string_pretty(&json!({"two_stage": two_stage, "single": single})).unwrap();
     std::fs::write(out, text + "\n").unwrap();
 }
