@@ -341,6 +341,7 @@ fn may_dev_depend_on_testkit(krate: &str) -> bool {
 const DEV_EXTRA: &[&str] = &[
     "proptest",
     "insta",
+    "toml",
     "wiremock",
     "tower",
     "tempfile",

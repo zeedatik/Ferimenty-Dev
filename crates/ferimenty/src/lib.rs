@@ -3,6 +3,7 @@
 //! pruebas de integración usan esta librería.
 
 pub mod compose;
+pub mod connect;
 pub mod environment;
 pub mod run;
 

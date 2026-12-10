@@ -9,6 +9,122 @@ use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 mod serve;
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum ConnectClient {
+    Auto,
+    Codex,
+    ClaudeCode,
+    ClaudeDesktop,
+}
+
+fn run_connect(
+    client: ConnectClient,
+    profile: &str,
+    data_dir: Option<PathBuf>,
+    force: bool,
+    dry_run: bool,
+) -> bool {
+    use ferimenty::connect::{self as c, Client, Outcome};
+    let Some(home) = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+    else {
+        eprintln!("ferimenty connect: no encuentro tu carpeta de usuario");
+        return false;
+    };
+    let command = match std::env::current_exe() {
+        Ok(p) => p.to_string_lossy().into_owned(),
+        Err(e) => {
+            eprintln!("ferimenty connect: {e}");
+            return false;
+        }
+    };
+    let profile = std::fs::canonicalize(profile)
+        .map_or_else(|_| profile.to_owned(), |p| p.to_string_lossy().into_owned());
+    let mut args = vec!["mcp-stdio".to_owned(), "--profile".into(), profile];
+    if let Some(dir) = data_dir {
+        let dir = std::path::absolute(&dir).unwrap_or(dir);
+        args.push("--data-dir".into());
+        args.push(dir.to_string_lossy().into_owned());
+    }
+    let entry = c::Entry { command, args };
+    let chosen: Vec<Client> = match client {
+        ConnectClient::Auto => c::ALL
+            .into_iter()
+            .filter(|k| c::detected(*k, &home))
+            .collect(),
+        ConnectClient::Codex => vec![Client::Codex],
+        ConnectClient::ClaudeCode => vec![Client::ClaudeCode],
+        ConnectClient::ClaudeDesktop => vec![Client::ClaudeDesktop],
+    };
+    if chosen.is_empty() {
+        println!("No detecté Codex, Claude Code ni Claude Desktop. Instala alguno o usa --client.");
+        return true;
+    }
+    let mut ok = true;
+    for k in chosen {
+        let result = match k {
+            Client::Codex => c::apply_codex(&c::config_path(k, &home), &entry, force, dry_run),
+            Client::ClaudeDesktop => {
+                c::apply_json(&c::config_path(k, &home), &entry, force, dry_run)
+            }
+            Client::ClaudeCode => {
+                let list = std::process::Command::new("claude")
+                    .args(["mcp", "get", c::SERVER_NAME])
+                    .output();
+                if list.as_ref().is_ok_and(|o| o.status.success()) && !force {
+                    Ok(Outcome::Unchanged)
+                } else if dry_run {
+                    println!(
+                        "  (simulación) claude {}",
+                        c::claude_code_args(&entry).join(" ")
+                    );
+                    Ok(Outcome::Added)
+                } else {
+                    if list.is_ok_and(|o| o.status.success()) {
+                        let _ = std::process::Command::new("claude")
+                            .args(["mcp", "remove", "--scope", "user", c::SERVER_NAME])
+                            .status();
+                    }
+                    match std::process::Command::new("claude")
+                        .args(c::claude_code_args(&entry))
+                        .status()
+                    {
+                        Ok(s) if s.success() => Ok(Outcome::Added),
+                        Ok(s) => Err(format!("`claude mcp add` terminó con {s}")),
+                        Err(e) => Err(format!("no pude ejecutar `claude`: {e}")),
+                    }
+                }
+            }
+        };
+        match result {
+            Ok(Outcome::Added) => println!(
+                "{}: {}registrado",
+                k.label(),
+                if dry_run { "se " } else { "" }
+            ),
+            Ok(Outcome::Updated) => println!(
+                "{}: {}actualizado",
+                k.label(),
+                if dry_run { "se " } else { "" }
+            ),
+            Ok(Outcome::Unchanged) => println!("{}: ya estaba configurado", k.label()),
+            Ok(Outcome::Different) => println!(
+                "{}: ya hay un `ferimenty` distinto; usa --force para reemplazarlo",
+                k.label()
+            ),
+            Err(e) => {
+                eprintln!("{}: {e}", k.label());
+                ok = false;
+            }
+        }
+    }
+    if !dry_run {
+        println!("Reinicia esas aplicaciones para que carguen el servidor MCP.");
+    }
+    ok
+}
+
 #[derive(Parser, Debug)]
 #[command(
     name = "ferimenty",
@@ -119,6 +235,24 @@ enum Command {
         /// Clave privada PEM para servir HTTPS.
         #[arg(long, requires = "tls_cert")]
         tls_key: Option<PathBuf>,
+    },
+    /// Detecta tus IA instaladas (Codex, Claude Code, Claude Desktop) y registra a Ferimenty como MCP.
+    Connect {
+        /// Cuál configurar: `auto` (las que detecte), o una en concreto.
+        #[arg(long, value_enum, default_value = "auto")]
+        client: ConnectClient,
+        /// Perfil embebido (fake, media, media-voz, dev-mac) o ruta a un TOML.
+        #[arg(long, default_value = "dev-mac")]
+        profile: String,
+        /// Carpeta de datos (por defecto, la del perfil).
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Reemplaza una entrada `ferimenty` que ya exista y sea distinta.
+        #[arg(long)]
+        force: bool,
+        /// Muestra qué haría sin escribir nada.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Servidor MCP por stdio, para Claude Desktop (N7).
     #[command(alias = "mcp-stdio")]
@@ -238,6 +372,19 @@ async fn main() -> std::process::ExitCode {
                 std::process::ExitCode::FAILURE
             }
         },
+        Command::Connect {
+            client,
+            profile,
+            data_dir,
+            force,
+            dry_run,
+        } => {
+            if run_connect(client, &profile, data_dir, force, dry_run) {
+                std::process::ExitCode::SUCCESS
+            } else {
+                std::process::ExitCode::FAILURE
+            }
+        }
         Command::Mcp { profile, data_dir } => {
             let built = match load_profile(&profile)
                 .and_then(|config| build(&config, data_dir.as_deref()))

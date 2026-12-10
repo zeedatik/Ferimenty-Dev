@@ -90,3 +90,15 @@ node scripts/mcp-smoke.mjs --url http://127.0.0.1:8787/mcp --token-file data/mcp
 La prueba imprime un resumen JSON con `tool_count` (32 en el contrato v14; comprobado el 2026-11-25 en macOS arm64 con el perfil `fake`). Con `--bin RUTA` se elige otro binario. La prueba moderna usa `server/discover` y metadatos por petición de MCP 2026-07-28. La prueba `--legacy` usa `initialize` de MCP 2025-11-25. El flujo manual verifica una spec rechazada, una corrección, la vista previa y el ensamble. El segundo proyecto comprueba el pipeline automático con el mismo caso que el smoke HTTP de Ferimenty.
 
 El smoke opcional `scripts/e2e.sh --profile real --mcp` usa Ollama como cliente y los adaptadores reales de Mac. Arranca un proyecto nuevo y verifica el MP4 y los recursos. Consulta el [procedimiento y su alcance](../../docs/15-verificacion-medios.md#proyecto-nuevo-conducido-por-ollama-vía-mcp).
+
+
+## Conectar tu IA sin editar archivos
+
+`ferimenty connect` detecta Codex, Claude Code y Claude Desktop y registra a Ferimenty como servidor MCP por stdio.
+
+- `ferimenty connect --dry-run` muestra qué haría sin escribir nada.
+- `ferimenty connect` configura las que detecte; `--client codex|claude-code|claude-desktop` elige una.
+- `--profile` (por defecto `dev-mac`) y `--data-dir` fijan el perfil y la carpeta de datos del servidor.
+- Es idempotente. Hace copia de seguridad (`*.bak-ferimenty`) antes de tocar un archivo y conserva el resto de la configuración. Si ya hay un `ferimenty` distinto no lo pisa sin `--force`.
+- Codex: edita `~/.codex/config.toml`. Claude Desktop: su JSON. Claude Code: ejecuta `claude mcp add --scope user`, porque su `~/.claude.json` está vivo y no se edita a mano.
+- Reinicia la aplicación después. El servidor usa stdio, sin red.
