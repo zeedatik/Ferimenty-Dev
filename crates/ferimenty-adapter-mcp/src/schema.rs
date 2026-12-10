@@ -218,6 +218,11 @@ pub(crate) fn check(name: &str, arguments: &Value) -> Option<Result<(), Vec<Vali
 enum Effect {
     Read,
     Add,
+    /// Cambia el proyecto sin borrar nada (guarda una versión nueva o rehace una etapa): no es destructiva.
+    Change,
+    /// Como `Change`, pero repetirla con los mismos argumentos deja el mismo resultado.
+    Set,
+    /// Puede invalidar o reemplazar trabajo hecho: los clientes piden aprobación.
     Write,
     RepeatableWrite,
 }
@@ -269,7 +274,7 @@ fn build() -> Catalog {
         let annotations = ToolAnnotations::new()
             .read_only(matches!(effect, Read))
             .destructive(matches!(effect, Write | RepeatableWrite))
-            .idempotent(matches!(effect, Read | RepeatableWrite))
+            .idempotent(matches!(effect, Read | Set | RepeatableWrite))
             .open_world(false);
         let tool = Tool::new(name, description, schema.as_object().unwrap().clone())
             .with_annotations(annotations);
@@ -303,7 +308,12 @@ fn build() -> Catalog {
             ("style_description", text(800)),
             ("title", text(300)),
             ("topic", text(8000)),
-            ("tone", text(100)),
+            (
+                "tone",
+                json!({"type":"string","maxLength":100,
+                "description": format!("Tono del guion, uno de: {}. Si ninguno encaja, omítelo y describe el tono en topic.",
+                    ferimenty_domain::logic::catalog::SCRIPT_TONES.iter().map(|(slug, _)| *slug).collect::<Vec<_>>().join(", "))}),
+            ),
             (
                 "target_seconds",
                 json!({"type":"number", "minimum":30, "maximum":600}),
@@ -390,7 +400,7 @@ fn build() -> Catalog {
     add(
         "run_stage",
         "Lanza una etapa con los adaptadores de Ferimenty; para guion, segmentación y escenas usa su LLM. Con stage=script y memory_only=true vuelve a extraer la memoria del guion sin cambiar el texto.",
-        Write,
+        Change,
         true,
         false,
         &["stage"],
@@ -406,7 +416,7 @@ fn build() -> Catalog {
     add(
         "run_all",
         "Lanza el pipeline con los adaptadores de Ferimenty y devuelve un trabajo.",
-        Write,
+        Change,
         true,
         false,
         &[],
@@ -421,7 +431,7 @@ fn build() -> Catalog {
         (
             "cancel_job",
             "Solicita la cancelación cooperativa del trabajo indicado.",
-            RepeatableWrite,
+            Set,
         ),
     ] {
         add(
@@ -437,7 +447,7 @@ fn build() -> Catalog {
     add(
         "write_script",
         "Guarda y valida un guion escrito por el cliente. Revisa el informe antes de aprobarlo.",
-        Write,
+        Change,
         true,
         false,
         &["paragraphs"],
@@ -464,7 +474,7 @@ fn build() -> Catalog {
     add(
         "define_beats",
         "Entrega beats en orden con la narración aprobada y dentro del máximo de imágenes del proyecto.",
-        Write,
+        Change,
         true,
         false,
         &["beats"],
@@ -482,7 +492,7 @@ fn build() -> Catalog {
     add(
         "submit_scene_spec",
         "Valida y guarda la SceneSpec del cliente. Usa full para validar el render y capturar el PNG.",
-        Write,
+        Change,
         true,
         true,
         &["spec"],
@@ -504,7 +514,7 @@ fn build() -> Catalog {
     add(
         "capture_scene_png",
         "Captura la escena guardada; scale=1 guarda el PNG que utilizará el ensamble.",
-        Write,
+        Change,
         true,
         true,
         &[],
@@ -522,7 +532,7 @@ fn build() -> Catalog {
     add(
         "mark_scenes",
         "Marca las escenas que la persona quiere mejorar (reemplaza las marcas manuales; las automáticas las pone la app con su motivo).",
-        RepeatableWrite,
+        Set,
         true,
         false,
         &["scene_ids"],
@@ -535,7 +545,7 @@ fn build() -> Catalog {
     add(
         "submit_scene_illustration",
         "Entrega el dibujo de una escena como SVG (solo formas básicas y colores var(--tok-NOMBRE) de la paleta; sin texto ni scripts). Se sanea, se compone como protagonista, se captura de nuevo y se quita su marca.",
-        Write,
+        Change,
         true,
         true,
         &["svg"],
@@ -580,7 +590,7 @@ fn build() -> Catalog {
     add(
         "edit_scene_prompt",
         "Edita la dirección (prompt) de una escena y regenera SOLO su imagen con ella; la imagen anterior queda como revisión. Las demás escenas no cambian. Con dry_run solo normaliza y valida (los hallazgos son avisos). Reensambla después con assemble_video.",
-        Write,
+        Change,
         true,
         true,
         &["direction"],
@@ -592,7 +602,7 @@ fn build() -> Catalog {
     add(
         "edit_scene_narration",
         "Cambia el texto narrado de una escena. Invalida solo su audio; la imagen se conserva salvo regenerate_image=true.",
-        Write,
+        Change,
         true,
         true,
         &["text"],
@@ -608,7 +618,7 @@ fn build() -> Catalog {
     add(
         "set_scene_voice",
         "Fija la voz de una sola escena con una voz de list_voices (voice_id null devuelve la escena a la voz del proyecto) y regenera su audio.",
-        Write,
+        Change,
         true,
         true,
         &["voice_id"],
@@ -623,7 +633,7 @@ fn build() -> Catalog {
     add(
         "redo_scene",
         "Rehace una escena completa en orden: narración (opcional, con el LLM), dirección e imagen, y voz. Las demás escenas no se tocan.",
-        Write,
+        Change,
         true,
         true,
         &[],
@@ -645,7 +655,7 @@ fn build() -> Catalog {
     add(
         "regenerate_scene",
         "Regenera una escena con el LLM, una plantilla o la spec del cliente.",
-        Write,
+        Change,
         true,
         true,
         &["mode"],
@@ -684,7 +694,7 @@ fn build() -> Catalog {
     add(
         "generate_voice",
         "Lanza síntesis de voz y alineación. Consulta el trabajo con get_job.",
-        Write,
+        Change,
         true,
         false,
         &[],
@@ -814,6 +824,30 @@ mod tests {
         assert!(with(json!({"rhythm_seconds": 1.5})) && with(json!({"rhythm_seconds": 30})));
         assert!(!with(json!({"rhythm_seconds": 1.4})) && !with(json!({"rhythm_seconds": 31})));
         assert!(with(json!({"auto_scenes": true})) && !with(json!({"auto_scenes": "si"})));
+    }
+
+    #[test]
+    fn only_really_destructive_tools_ask_for_approval() {
+        let mut destructive: Vec<String> = tools()
+            .iter()
+            .filter(|t| {
+                serde_json::to_value(t.annotations.as_ref().unwrap()).unwrap()["destructiveHint"]
+                    == true
+            })
+            .map(|t| t.name.to_string())
+            .collect();
+        destructive.sort();
+        assert_eq!(
+            destructive,
+            [
+                "approve_script",
+                "delete_project",
+                "forget_voice",
+                "reopen_from",
+                "revert_scene_image"
+            ],
+            "el flujo de crear un video no debe pedir aprobación en cada paso"
+        );
     }
 
     #[test]

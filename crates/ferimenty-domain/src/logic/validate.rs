@@ -123,7 +123,14 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
             "unknown_tone",
             "/ajustes/tonos_guion",
             format!("tono desconocido: {t}"),
-            Some("usa un slug de GET /api/tonos-guion"),
+            Some(&format!(
+                "usa uno de estos tonos: {}",
+                catalog::SCRIPT_TONES
+                    .iter()
+                    .map(|(slug, _)| *slug)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
         ));
     }
     for c in catalog::unknown_constraints(&s.restricciones_guion_catalogo) {
