@@ -273,7 +273,7 @@ impl QwenTts {
             .take()
             .ok_or_else(|| ext("sin salida del servicio"))?;
         let mut lines = BufReader::new(stdout).lines();
-        let port = tokio::time::timeout(Duration::from_secs(60), async {
+        let port = tokio::time::timeout(Duration::from_secs(120), async {
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Some(p) = line.strip_prefix("FERIMENTY_TTS_READY ") {
                     return p.trim().parse::<u16>().ok();
@@ -296,6 +296,21 @@ impl QwenTts {
             tts: tts.clone(),
         });
         Ok(tts)
+    }
+
+    /// Calienta el servicio: arranca el sidecar y sintetiza una frase corta que se descarta.
+    /// Los errores se ignoran a propósito (es solo una optimización de la primera síntesis).
+    pub async fn warm_up(&self) {
+        let out_wav = self.cfg().paths.runtime_dir.join("warmup.wav");
+        let _ = tokio::fs::create_dir_all(&self.cfg().paths.runtime_dir).await;
+        let req = SpeechRequest {
+            text: "Hola.".into(),
+            voice: VoiceRef::Builtin(DEFAULT_QWEN_VOICE.into()),
+            language: "es".into(),
+            out_wav: out_wav.clone(),
+        };
+        let _ = self.synthesize(req, &CancelToken::default()).await;
+        let _ = tokio::fs::remove_file(&out_wav).await;
     }
 
     async fn stop(&self) {
@@ -521,19 +536,27 @@ impl SpeechSynthesizer for QwenTts {
                 Ok::<(), FerimentyError>(())
             }
             .await;
-            let mut sh = inner.shared.lock().unwrap();
-            match r {
-                Ok(()) => sh.estado = String::new(),
-                Err(FerimentyError::Cancelled) => {
-                    sh.estado = String::new();
-                    sh.mensaje = "descarga cancelada; lo descargado se conserva".into();
-                }
-                Err(e) => {
-                    sh.estado = "error".into();
-                    sh.mensaje = e.to_string();
+            let succeeded = r.is_ok();
+            {
+                let mut sh = inner.shared.lock().unwrap();
+                match r {
+                    Ok(()) => sh.estado = String::new(),
+                    Err(FerimentyError::Cancelled) => {
+                        sh.estado = String::new();
+                        sh.mensaje = "descarga cancelada; lo descargado se conserva".into();
+                    }
+                    Err(e) => {
+                        sh.estado = "error".into();
+                        sh.mensaje = e.to_string();
+                    }
                 }
             }
             inner.installing.store(false, Ordering::SeqCst);
+            // Con el motor listo se calienta el servicio para que la primera síntesis real no
+            // pague la carga del modelo (si falla no pasa nada: la síntesis real lo reintenta).
+            if succeeded && me.is_ready() {
+                me.warm_up().await;
+            }
         });
         Ok(())
     }

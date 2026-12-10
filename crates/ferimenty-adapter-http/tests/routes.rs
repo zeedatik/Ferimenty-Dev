@@ -25,6 +25,59 @@ struct Mock {
     root: PathBuf,
     /// Proyecto con estado propio (las pruebas de las referencias de estilo lo ajustan y lo leen).
     state: Mutex<Option<Project>>,
+    /// Llamadas recibidas por el primer arranque, en orden.
+    first: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl ferimenty_ports::FirstRun for Mock {
+    async fn status(&self, voice_state: &str) -> Value {
+        let accepted = self.first.lock().unwrap().iter().any(|c| c == "terminos");
+        json!({
+            "version_documentos": "2026-12-10",
+            "terminos": {"aceptados": accepted, "version": null, "aceptados_en": null},
+            "modelo_local": {"estado": "pendiente", "modelo": "qwen3:4b", "bytes_hechos": 0,
+                "bytes_total": 0, "ollama": "no_instalado", "mensaje": ""},
+            "espacio_libre_bytes": 1u64,
+            "completo": accepted && voice_state == "listo",
+        })
+    }
+    async fn accept_terms(&self, version: &str) -> Result<(), FerimentyError> {
+        self.check()?;
+        if version != "2026-12-10" {
+            return Err(FerimentyError::Validation(ValidationReport {
+                ok: false,
+                errors: vec![],
+                warnings: vec![],
+                metrics: Value::Null,
+                auto_fixes: vec![],
+            }));
+        }
+        self.first.lock().unwrap().push("terminos".into());
+        Ok(())
+    }
+    async fn install_local_model(&self) -> Result<(), FerimentyError> {
+        self.check()?;
+        self.first.lock().unwrap().push("instalar".into());
+        Ok(())
+    }
+    async fn cancel_local_model(&self) {
+        self.first.lock().unwrap().push("cancelar".into());
+    }
+    async fn skip_local_model(&self) -> Result<(), FerimentyError> {
+        self.first.lock().unwrap().push("omitir".into());
+        Ok(())
+    }
+    async fn connect_ai(&self, client: &str) -> Result<Value, FerimentyError> {
+        self.first
+            .lock()
+            .unwrap()
+            .push(format!("conectar:{client}"));
+        Ok(
+            json!({"resultados": [{"cliente": "Codex", "resultado": "registrado", "mensaje": "ok"}],
+                  "reiniciar": ["Codex"]}),
+        )
+    }
 }
 
 impl Mock {
@@ -616,8 +669,10 @@ fn fx() -> Fx {
         fail: Mutex::new(None),
         root: dir.path().join("data"),
         state: Mutex::new(None),
+        first: Mutex::new(Vec::new()),
     });
     let state = HttpState {
+        first_run: mock.clone(),
         projects: mock.clone(),
         pipeline: mock.clone(),
         scenes: mock.clone(),
@@ -671,6 +726,49 @@ async fn every_route_answers_with_its_status() {
         (Method::GET, "/api/sistema", None, 200),
         (Method::GET, "/api/equipo", None, 200),
         (Method::GET, "/api/conexiones/sondeo", None, 200),
+        (Method::GET, "/api/arranque", None, 200),
+        (
+            Method::POST,
+            "/api/arranque/terminos",
+            Some(json!({"version": "2026-12-10"})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/terminos",
+            Some(json!({"version": "1999"})),
+            422,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/modelo-local/instalar",
+            Some(json!({})),
+            202,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/modelo-local/cancelar",
+            Some(json!({})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/modelo-local/omitir",
+            Some(json!({})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/conectar-ia",
+            Some(json!({"client": "auto"})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/conectar-ia",
+            Some(json!({"client": "otro"})),
+            400,
+        ),
         (Method::GET, "/api/presets-estilo", None, 200),
         (Method::GET, "/api/tonos-guion", None, 200),
         (Method::GET, "/api/restricciones-guion", None, 200),
@@ -1250,6 +1348,79 @@ async fn voice_catalog_declares_cloning_unavailable_and_preview_is_wav() {
     // No hay ruta de subida: la clonación no existe hasta que haya motor y consentimiento.
     let r = call(&f, Method::POST, "/api/voces", Some(json!({})), &[]).await;
     assert_eq!(r.status(), 405);
+}
+
+#[tokio::test]
+async fn first_run_merges_the_voice_state_and_forwards_each_action() {
+    let f = fx();
+    let v = json_of(call(&f, Method::GET, "/api/arranque", None, &[]).await).await;
+    // La voz sale del catálogo (el simulado no tiene motor) y `completo` la usa.
+    assert_eq!(v["voz"]["estado"], "no_aplica");
+    assert_eq!(v["completo"], false);
+    assert_eq!(v["version_documentos"], "2026-12-10");
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/arranque/terminos",
+        Some(json!({"version": "2026-12-10"})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let v = json_of(r).await;
+    assert_eq!(v["terminos"]["aceptados"], true);
+    assert!(v["voz"].is_object());
+    let bad = call(
+        &f,
+        Method::POST,
+        "/api/arranque/terminos",
+        Some(json!({"version": "x"})),
+        &[],
+    )
+    .await;
+    assert_eq!(bad.status(), 422);
+    // El cuerpo es obligatorio en términos y el cliente se valida.
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/arranque/terminos",
+        Some(json!({})),
+        &[],
+    )
+    .await;
+    assert!(r.status().is_client_error());
+    for path in ["instalar", "cancelar", "omitir"] {
+        call(
+            &f,
+            Method::POST,
+            &format!("/api/arranque/modelo-local/{path}"),
+            Some(json!({})),
+            &[],
+        )
+        .await;
+    }
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/arranque/conectar-ia",
+        Some(json!({})),
+        &[],
+    )
+    .await;
+    let c = json_of(r).await;
+    assert_eq!(c["resultados"][0]["resultado"], "registrado");
+    assert_eq!(c["reiniciar"][0], "Codex");
+    let log = f.mock.first.lock().unwrap().clone();
+    assert_eq!(
+        log,
+        [
+            "terminos",
+            "instalar",
+            "cancelar",
+            "omitir",
+            "conectar:auto"
+        ]
+    );
 }
 
 #[tokio::test]

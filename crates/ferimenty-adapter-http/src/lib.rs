@@ -1,6 +1,7 @@
 //! API local del núcleo de Ferimenty. Las rutas llaman a los mismos puertos que MCP y la CLI.
 
 mod api;
+mod arranque;
 mod equipo;
 mod events;
 mod illustration;
@@ -17,7 +18,7 @@ use axum::{
     routing::{delete, get, patch, post, put},
 };
 use ferimenty_ports::{
-    ArtifactStore, CatalogService, EventQuery, IllustrationService, LocalEnvironment,
+    ArtifactStore, CatalogService, EventQuery, FirstRun, IllustrationService, LocalEnvironment,
     PipelineService, ProjectService, SceneEditService,
 };
 use problem::Problem;
@@ -33,6 +34,7 @@ pub struct HttpState {
     pub artifacts: Arc<dyn ArtifactStore>,
     pub environment: Arc<dyn LocalEnvironment>,
     pub illustration: Arc<dyn IllustrationService>,
+    pub first_run: Arc<dyn FirstRun>,
 }
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -44,6 +46,18 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/sistema", get(api::system))
         .route("/equipo", get(equipo::hardware))
         .route("/conexiones/sondeo", get(equipo::probe))
+        .route("/arranque", get(arranque::status))
+        .route("/arranque/terminos", post(arranque::accept_terms))
+        .route(
+            "/arranque/modelo-local/instalar",
+            post(arranque::install_model),
+        )
+        .route(
+            "/arranque/modelo-local/cancelar",
+            post(arranque::cancel_model),
+        )
+        .route("/arranque/modelo-local/omitir", post(arranque::skip_model))
+        .route("/arranque/conectar-ia", post(arranque::connect_ai))
         .route("/presets-estilo", get(api::styles))
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))
@@ -163,6 +177,15 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .with_state(state)
 }
 
+/// Espera máxima de un handler. La vista previa de una voz puede pagar la carga en frío del
+/// modelo neuronal (decenas de segundos): solo esa ruta tiene un margen mayor.
+fn request_timeout(path: &str) -> Duration {
+    let cold_voice = path.strip_prefix("/api/voces/").is_some_and(|rest| {
+        rest.ends_with("/preview") && !rest.trim_end_matches("/preview").contains('/')
+    });
+    Duration::from_secs(if cold_voice { 150 } else { 30 })
+}
+
 async fn local_headers(req: Request, next: Next) -> Result<Response, Problem> {
     let host = match req.headers().get(header::HOST) {
         Some(value) => Some(
@@ -195,7 +218,8 @@ async fn local_headers(req: Request, next: Next) -> Result<Response, Problem> {
         return Err(Problem::forbidden("Origen distinto al servicio local"));
     }
     // La espera límite solo cubre el handler hasta las cabeceras, no el stream de medios o SSE.
-    let response = tokio::time::timeout(Duration::from_secs(30), next.run(req))
+    let limit = request_timeout(req.uri().path());
+    let response = tokio::time::timeout(limit, next.run(req))
         .await
         .map_err(|_| Problem::timeout())?;
     let (mut parts, body) = response.into_parts();
@@ -242,6 +266,22 @@ mod tests {
             )
             .layer(DefaultBodyLimit::max(128 * 1024))
             .layer(middleware::from_fn(local_headers))
+    }
+
+    #[test]
+    fn only_the_voice_preview_waits_for_a_cold_model() {
+        assert_eq!(
+            request_timeout("/api/voces/qwen-es-f/preview").as_secs(),
+            150
+        );
+        for path in [
+            "/api/salud",
+            "/api/voces",
+            "/api/voces/modelo",
+            "/api/voces/a/b/preview",
+        ] {
+            assert_eq!(request_timeout(path).as_secs(), 30, "{path}");
+        }
     }
 
     #[tokio::test]

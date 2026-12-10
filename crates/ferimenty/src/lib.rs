@@ -2,6 +2,7 @@
 //! adaptadores del perfil elegido y los inyecta en `ferimenty-app`. El binario (`main.rs`) y las
 //! pruebas de integración usan esta librería.
 
+pub mod arranque;
 pub mod compose;
 pub mod connect;
 pub mod environment;
