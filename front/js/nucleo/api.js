@@ -87,6 +87,16 @@ export const olvidarVoz = (id) => req("DELETE", `/api/voces/${enc(id)}`);
 export const bibliotecaBuscar = (q, limite = 6) => req("GET", "/api/biblioteca", { query: `?q=${enc(q)}&limite=${limite}` });
 export const bibliotecaSvgUrl = (id) => `/api/biblioteca/${enc(id)}/svg`;
 
+// ---- primer arranque (docs/contratos/PRIMER-ARRANQUE.md) ----
+/** Estado del primer arranque: documentos, voz, modelo local y si todo está `completo`. */
+export const arranque = () => req("GET", "/api/arranque");
+export const arranqueAceptarTerminos = (version) => req("POST", "/api/arranque/terminos", { body: { version } });
+export const arranqueInstalarModelo = () => req("POST", "/api/arranque/modelo-local/instalar", { body: {} });
+export const arranqueCancelarModelo = () => req("POST", "/api/arranque/modelo-local/cancelar", { body: {} });
+export const arranqueOmitirModelo = () => req("POST", "/api/arranque/modelo-local/omitir", { body: {} });
+/** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop". */
+export const arranqueConectarIa = (cliente = "auto") => req("POST", "/api/arranque/conectar-ia", { body: { client: cliente } });
+
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");
 export const crearProyecto = (cuerpo) => req("POST", "/api/proyectos", { body: cuerpo });

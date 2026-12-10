@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Primer arranque · Ferimenty</title>
+  <meta name="description" content="Configuración inicial de Ferimenty.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/nucleo/tema.js"></script>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/arranque.css">
+  <script type="module" src="/js/pantallas/arranque.js"></script>
+</head>
+<body class="">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="container site-header__row">
+      <span class="wordmark">Ferimenty <span class="wordmark__credit">by Zeedatik</span></span>
+      <nav class="site-header__nav" aria-label="Preferencias"><button type="button" id="tema-oscuro" class="button button--quiet theme-toggle" aria-pressed="false">Modo oscuro</button><span id="tema-mensaje" class="theme-message" role="status"></span></nav>
+    </div>
+  </header>
+  <main id="contenido" class="container page arranque">
+    <h1 class="page-title">Vamos a dejar todo listo</h1>
+    <nav aria-label="Pasos de la configuración inicial">
+      <ol id="pasos" class="steps"></ol>
+    </nav>
+    <section id="paso" class="arranque__paso" aria-labelledby="paso-titulo" aria-busy="true">
+      <p class="text-soft">Cargando…</p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container site-footer__row">
+      <p class="text-small text-soft">Ferimenty es un producto de Zeedatik.<br>&copy; 2026 Zeedatik. Todos los derechos reservados.</p>
+      <img class="site-footer__logo" src="/assets/logos/Zeedatik-logo-claro.svg" alt="Zeedatik" width="120" height="42">
+    </div>
+  </footer>
+  <div id="anuncios" class="sr-only" role="status" aria-live="polite"></div>
+  <noscript><p class="container">Ferimenty necesita JavaScript para funcionar.</p></noscript>
+</body>
+</html>

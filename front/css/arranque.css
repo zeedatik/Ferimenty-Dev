@@ -1,0 +1,17 @@
+/* Primer arranque: solo tokens, sin sombras ni degradados. */
+.arranque { max-width: 46rem; }
+.steps { list-style: none; margin: var(--space-4) 0 var(--space-5); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.steps__item { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border: var(--fer-edge-width) solid var(--fer-edge); color: var(--fer-muted); min-width: 0; }
+.steps__item[aria-current="step"] { color: var(--color-ink); font-weight: var(--weight-strong); border-width: var(--fer-edge-strong); }
+.steps__item--hecho { color: var(--color-ink); }
+.steps__item .icon { width: 1rem; height: 1rem; }
+.arranque__paso { display: grid; gap: var(--space-4); }
+.arranque__paso:focus, .arranque__titulo:focus { outline: none; }
+.arranque__titulo { font-size: var(--text-h3); margin: 0; }
+.arranque__paso p { margin: 0; }
+.arranque__docs { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+.arranque__progreso { display: grid; gap: var(--space-2); }
+.arranque__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.arranque__lista li { overflow-wrap: anywhere; }
+.arranque__acciones { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.arranque__repetir { margin-top: var(--space-5); }
