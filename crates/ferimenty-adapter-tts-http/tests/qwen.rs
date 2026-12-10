@@ -365,6 +365,39 @@ async fn download_verifies_hash_reports_progress_and_marks_ready() {
 }
 
 #[tokio::test]
+async fn finishing_the_download_warms_up_the_service_in_the_background() {
+    let d = tempfile::tempdir().unwrap();
+    let f = files();
+    let mut cfg = QwenConfig::new(d.path());
+    cfg.manifest = manifest_for(&f);
+    cfg.launch_override = Some(LaunchOverride {
+        python: PY.into(),
+        script: fixture(d.path()),
+    });
+    cfg.download_base_url = Some(
+        serve(
+            f.iter().map(|(p, b)| ((*p).into(), b.clone())).collect(),
+            None,
+        )
+        .await,
+    );
+    let log = cfg.paths.runtime_dir.join("sidecar.log");
+    let tts = QwenTts::new(cfg);
+    assert!(!log.exists());
+    tts.install_engine().await.unwrap();
+    assert_eq!(wait_install(&tts).await.estado, "listo");
+    // El calentamiento arranca el servicio sin que nadie pida una síntesis.
+    for _ in 0..100 {
+        if log.exists() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(log.exists(), "el servicio debió arrancar solo");
+    tts.unload().await.unwrap();
+}
+
+#[tokio::test]
 async fn corrupt_download_is_discarded_and_reported() {
     let d = tempfile::tempdir().unwrap();
     let f = files();

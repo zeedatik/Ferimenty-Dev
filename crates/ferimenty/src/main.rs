@@ -63,40 +63,7 @@ fn run_connect(
     }
     let mut ok = true;
     for k in chosen {
-        let result = match k {
-            Client::Codex => c::apply_codex(&c::config_path(k, &home), &entry, force, dry_run),
-            Client::ClaudeDesktop => {
-                c::apply_json(&c::config_path(k, &home), &entry, force, dry_run)
-            }
-            Client::ClaudeCode => {
-                let list = std::process::Command::new("claude")
-                    .args(["mcp", "get", c::SERVER_NAME])
-                    .output();
-                if list.as_ref().is_ok_and(|o| o.status.success()) && !force {
-                    Ok(Outcome::Unchanged)
-                } else if dry_run {
-                    println!(
-                        "  (simulación) claude {}",
-                        c::claude_code_args(&entry).join(" ")
-                    );
-                    Ok(Outcome::Added)
-                } else {
-                    if list.is_ok_and(|o| o.status.success()) {
-                        let _ = std::process::Command::new("claude")
-                            .args(["mcp", "remove", "--scope", "user", c::SERVER_NAME])
-                            .status();
-                    }
-                    match std::process::Command::new("claude")
-                        .args(c::claude_code_args(&entry))
-                        .status()
-                    {
-                        Ok(s) if s.success() => Ok(Outcome::Added),
-                        Ok(s) => Err(format!("`claude mcp add` terminó con {s}")),
-                        Err(e) => Err(format!("no pude ejecutar `claude`: {e}")),
-                    }
-                }
-            }
-        };
+        let result = c::apply_client(k, &entry, &home, force, dry_run);
         match result {
             Ok(Outcome::Added) => println!(
                 "{}: {}registrado",

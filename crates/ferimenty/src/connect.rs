@@ -207,6 +207,49 @@ pub fn apply_json(
     Ok(outcome)
 }
 
+/// Registra a Ferimenty en un cliente (lo usan `ferimenty connect` y el primer arranque).
+pub fn apply_client(
+    client: Client,
+    entry: &Entry,
+    home: &Path,
+    force: bool,
+    dry_run: bool,
+) -> Result<Outcome, String> {
+    match client {
+        Client::Codex => apply_codex(&config_path(client, home), entry, force, dry_run),
+        Client::ClaudeDesktop => apply_json(&config_path(client, home), entry, force, dry_run),
+        Client::ClaudeCode => {
+            let list = std::process::Command::new("claude")
+                .args(["mcp", "get", SERVER_NAME])
+                .output();
+            let exists = list.as_ref().is_ok_and(|o| o.status.success());
+            if exists && !force {
+                Ok(Outcome::Unchanged)
+            } else if dry_run {
+                println!(
+                    "  (simulación) claude {}",
+                    claude_code_args(entry).join(" ")
+                );
+                Ok(Outcome::Added)
+            } else {
+                if exists {
+                    let _ = std::process::Command::new("claude")
+                        .args(["mcp", "remove", "--scope", "user", SERVER_NAME])
+                        .status();
+                }
+                match std::process::Command::new("claude")
+                    .args(claude_code_args(entry))
+                    .status()
+                {
+                    Ok(s) if s.success() => Ok(Outcome::Added),
+                    Ok(s) => Err(format!("`claude mcp add` terminó con {s}")),
+                    Err(e) => Err(format!("no pude ejecutar `claude`: {e}")),
+                }
+            }
+        }
+    }
+}
+
 /// Argumentos de `claude mcp add` (Claude Code guarda su estado vivo en `~/.claude.json`: no se edita a mano).
 pub fn claude_code_args(entry: &Entry) -> Vec<String> {
     let mut v: Vec<String> = [

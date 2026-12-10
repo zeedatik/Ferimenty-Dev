@@ -14,9 +14,11 @@
 //! - `unload()` confirma por `/api/ps` la descarga de los modelos administrados.
 
 mod config;
+mod pull;
 mod stream;
 
 pub use config::{ModelProfile, OllamaConfig, RequestLimits};
+pub use pull::{PullLine, PullUpdate, is_running, parse_pull_line, pull_model};
 
 use async_trait::async_trait;
 use ferimenty_domain::{BackendInfo, CancelToken, FerimentyError};

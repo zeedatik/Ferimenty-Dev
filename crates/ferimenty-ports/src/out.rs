@@ -377,6 +377,23 @@ pub trait LocalEnvironment: Send + Sync {
     async fn probe_servers(&self) -> serde_json::Value;
 }
 
+/// Primer arranque: documentos aceptados, modelo local opcional y conexión de la IA de pago. Lo implementa la
+/// raíz de composición (conoce Ollama, el disco y `connect`); el adaptador HTTP solo traduce.
+#[async_trait]
+pub trait FirstRun: Send + Sync {
+    /// Estado del contrato (docs/contratos/PRIMER-ARRANQUE.md) sin el campo `voz`. `voice_state` es el `estado`
+    /// del motor de voz y entra en `completo`.
+    async fn status(&self, voice_state: &str) -> serde_json::Value;
+    /// Guarda la aceptación; `Validation` si `version` no es la vigente.
+    async fn accept_terms(&self, version: &str) -> Result<(), FerimentyError>;
+    /// Empieza a descargar el modelo recomendado (segundo plano). Falla si falta espacio o ya hay una descarga.
+    async fn install_local_model(&self) -> Result<(), FerimentyError>;
+    async fn cancel_local_model(&self);
+    async fn skip_local_model(&self) -> Result<(), FerimentyError>;
+    /// `client`: `auto`, `codex`, `claude-code` o `claude-desktop`.
+    async fn connect_ai(&self, client: &str) -> Result<serde_json::Value, FerimentyError>;
+}
+
 #[async_trait]
 pub trait JobRepository: Send + Sync {
     async fn upsert(&self, j: &Job) -> Result<(), FerimentyError>;
