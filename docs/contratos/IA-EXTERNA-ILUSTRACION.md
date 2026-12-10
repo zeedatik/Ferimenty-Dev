@@ -20,7 +20,7 @@ Reglas del dibujo: un solo sujeto grande y centrado, `viewBox 0 0 100 100`, hast
 El SVG pasa por el mismo saneador que el dibujo local (`sanitize_svg`). Si se rechaza, la respuesta lleva los errores con pistas y no se guarda nada. Si se acepta: la escena pasa a plantilla `prop-focus` con el dibujo como protagonista (`resolved_by = free`), sin personajes ni otros objetos; se valida, se captura de nuevo (la versión anterior queda en el historial), se quita su marca y el proyecto queda `EDITADO`. `expected_version` aplica concurrencia optimista. Si la escena todavía no tiene spec se pide generar las escenas antes (`scene_not_ready`).
 
 ## Superficie
-- **MCP** (36 herramientas): `get_illustration_tasks`, `submit_scene_illustration`, `mark_scenes`, `get_style_reference`; prompt `illustrate_scenes`. `create_project` exige `decisions` y acepta `voice_mode`, `ai_mode` y `style_description`.
+- **MCP** (37 herramientas): `get_illustration_tasks`, `submit_scene_illustration`, `mark_scenes`, `get_style_reference`; prompt `illustrate_scenes`. `create_project` exige `decisions` y acepta `voice_mode`, `ai_mode` y `style_description`.
 - **HTTP**: `GET` y `PUT /api/proyectos/{id}/marcas`, `GET /api/proyectos/{id}/ilustraciones`, y la subida de referencias (`/estilo/referencias`).
 - **Interfaz**: «Escenas para mejorar con tu IA» en la pantalla del proyecto (las automáticas con su motivo y no editables; las demás se marcan a mano).
 

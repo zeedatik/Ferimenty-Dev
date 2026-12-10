@@ -604,6 +604,10 @@ where
                     .collect();
                 (json!(voices), "Voces disponibles.")
             }
+            "get_video_options" => (
+                self.video_options(args).await?,
+                "Propuesta de video lista para confirmar con la persona.",
+            ),
             "get_voice_engine" => (
                 json!(self.app.voice_engine_status().await),
                 "Estado del motor de voz.",
@@ -689,6 +693,95 @@ where
             }
         };
         Ok(success(body, summary))
+    }
+
+    /// Propuesta completa para que la IA pregunte UNA sola vez, con lo que de verdad hay disponible.
+    async fn video_options(&self, args: &Value) -> Result<Value, FerimentyError> {
+        let idea = args["idea"].as_str().unwrap_or("").to_lowercase();
+        let has = |words: &[&str]| words.iter().any(|w| idea.contains(w));
+        let (aspect, aspect_why) = if has(&[
+            "tiktok",
+            "reels",
+            "shorts",
+            "vertical",
+            "stories",
+            "historia de instagram",
+        ]) {
+            ("9:16", "la idea suena a redes verticales")
+        } else {
+            ("16:9", "horizontal es lo más compatible")
+        };
+        let voices = self.app.voices().await?;
+        let usable: Vec<_> = voices.iter().filter(|v| !v.requiere_modelo).collect();
+        let best = usable
+            .iter()
+            .find(|v| v.calidad.as_deref() == Some("alta"))
+            .or_else(|| usable.first());
+        let high_quality = usable.iter().any(|v| v.calidad.as_deref() == Some("alta"));
+        let engine = self.app.voice_engine_status().await;
+        let mut warnings = Vec::new();
+        if !high_quality {
+            warnings.push(
+                "Solo hay voces de calidad baja (voz del sistema). La voz de alta calidad no está instalada y no puede instalarse desde aquí: dile a la persona que se instala desde la pantalla Voz de la app, y ofrécele seguir con la voz disponible.",
+            );
+        }
+        let voice_mode = if has(&[
+            "diálogo",
+            "dialogo",
+            "conversación",
+            "conversacion",
+            "entre dos",
+            "personajes",
+        ]) {
+            "personajes"
+        } else {
+            "narrador"
+        };
+        let styles: Vec<Value> = self
+            .app
+            .styles()
+            .await
+            .into_iter()
+            .map(|s| json!({"style_preset": s.id, "name": s.nombre}))
+            .collect();
+        Ok(json!({
+            "proposal": {
+                "target_seconds": 40,
+                "aspect": aspect,
+                "aspect_reason": aspect_why,
+                "voice_mode": voice_mode,
+                "voice_id": best.map(|v| v.id.clone()),
+                "voice_name": best.map(|v| v.nombre.clone()),
+                "voice_quality": best.and_then(|v| v.calidad.clone()),
+                "ai_mode": "detallado",
+                "subtitles": "karaoke",
+                "scenes": "auto_scenes",
+                "style": "elígelo tú según el tono de la historia y varíalo entre videos; la persona puede pedir otro o dar una imagen de referencia",
+            },
+            "options": {
+                "aspect": {"16:9": "horizontal (YouTube, presentaciones)", "9:16": "vertical (TikTok, Reels, Shorts)", "1:1": "cuadrado", "4:5": "retrato (Instagram)"},
+                "voice_mode": {"narrador": "una voz en off, como un cuentacuentos, que también cuenta lo que dicen los personajes", "personajes": "una voz distinta por personaje"},
+                "ai_mode": {
+                    "detallado": "tú escribes el guion y haces los dibujos: el más rápido de punta a punta y el de mejor calidad; usa más de tu IA",
+                    "optimizado": "la IA local escribe el guion y tú solo haces los dibujos; es más lento porque el guion sale de un modelo pequeño",
+                    "hibrido": "todo con la IA local (gratis) y tú mejoras solo las escenas que la persona marque",
+                },
+                "subtitles": {"karaoke": "con subtítulos palabra por palabra", "none": "sin subtítulos"},
+                "styles": styles,
+            },
+            "readiness": {
+                "voice_engine": engine,
+                "high_quality_voice": high_quality,
+                "warnings": warnings,
+            },
+            "how_to_ask": [
+                "Muestra la propuesta en 4 o 5 líneas, ya adaptada a la idea de la persona (cambia lo que se deduzca de lo que dijo: duración, formato, tono). No hagas una pregunta por cada decisión.",
+                "Pregunta una sola vez: «¿Va así o cambias algo?». Si dijo «decide tú» o «adelante», crea el proyecto con decisions=delegated_by_user y cuéntale después qué elegiste.",
+                "Si usas modo optimizado o detallado, di qué IA eres (tu proveedor) y pide el visto bueno para que tu proveedor procese el texto del proyecto al ilustrar. Es la única pregunta que no se puede omitir.",
+                "Si hay avisos en readiness.warnings, dilos en una frase, sin bloquear.",
+            ],
+            "next": "create_project con los valores aceptados (ai_mode, voice_mode, style_description, subtitles, aspect, target_seconds) y luego sigue el prompt make_story_video.",
+        }))
     }
 
     async fn create_project(&self, args: &Value) -> Result<Value, FerimentyError> {

@@ -299,7 +299,7 @@ Prioridad: **MVP** = antes del primer cobro; **P2** = hasta ~3 meses después; *
 
 ### 5.1 Clasificación de las 24 herramientas (decidida)
 
-> **Nota de conciliación 2026-11-25.** El MCP implementado tiene hoy **32** herramientas (contrato v14; [guía](../deploy/mcp/README.md#herramientas-36)). Las 8 posteriores a esta clasificación no están decididas. Propuesta para que el dueño la confirme: `get_scene_prompt` y `get_voice_engine` **R**; `revert_scene_image` y `set_scene_voice` **W**; `edit_scene_prompt`, `edit_scene_narration` y `redo_scene` **C** (regeneran con el LLM o la voz del usuario y, con `[CA-1]`, acuñarían ticket); `forget_voice` **D** con confirmación fuera de banda. `register_voice` sigue sin implementarse: la réplica de voz solo se hace desde la interfaz, con atestación de una persona.
+> **Nota de conciliación 2026-11-25.** El MCP implementado tiene hoy **32** herramientas (contrato v14; [guía](../deploy/mcp/README.md#herramientas-37)). Las 8 posteriores a esta clasificación no están decididas. Propuesta para que el dueño la confirme: `get_scene_prompt` y `get_voice_engine` **R**; `revert_scene_image` y `set_scene_voice` **W**; `edit_scene_prompt`, `edit_scene_narration` y `redo_scene` **C** (regeneran con el LLM o la voz del usuario y, con `[CA-1]`, acuñarían ticket); `forget_voice` **D** con confirmación fuera de banda. `register_voice` sigue sin implementarse: la réplica de voz solo se hace desde la interfaz, con atestación de una persona.
 
 Clases: **R** lectura; **W** escritura local acotada; **C** costosa (consume cómputo del usuario o acuña ticket); **D** destructiva o sobrescritura; **E** exporta datos fuera del almacén de trabajo.
 

@@ -70,14 +70,14 @@ where
             .with_server_info(Implementation::new("ferimenty", env!("CARGO_PKG_VERSION")))
             .with_instructions(
                 concat!(
-                    "Usa el prompt make_story_video para el flujo completo o small_model_mode para un modelo pequeño. ",
+                    "Si la persona te pide un video, aunque solo diga la idea, llama primero a get_video_options: devuelve una propuesta completa y lo que hay disponible en este equipo. ",
+                    "Muestra esa propuesta adaptada a su idea y pregunta UNA sola vez si va así o qué cambia; no hagas una pregunta por decisión. ",
+                    "Con modo optimizado o detallado, di qué IA eres y pide su visto bueno para que tu proveedor procese el texto del proyecto. ",
+                    "Luego crea el proyecto con create_project (decisions=confirmed_by_user si respondió, delegated_by_user si te dijo que decidas) ",
+                    "y sigue el prompt make_story_video; small_model_mode es para modelos pequeños. ",
                     "Lee ferimenty://playbook/index y consulta get_project_status entre etapas. ",
                     "Solicita la revisión del usuario antes de approve_script o delete_project. ",
                     "Las etapas largas devuelven job_id: consulta get_job antes de continuar. ",
-                    "Antes de create_project, pregunta siempre a la persona las decisiones del proyecto (duración, ",
-                    "narrador o voces por personaje, relación de aspecto, estilo, subtítulos, cantidad de imágenes y ",
-                    "modo de IA) y envía decisions=confirmed_by_user; si te pidió que decidas tú, envía ",
-                    "decisions=delegated_by_user y dile después qué elegiste. ",
                     "Si el usuario te pide conectar su Ollama y tienes acceso a sus archivos, guarda un perfil TOML ",
                     "local con [llm], base_url y los modelos elegidos, según deploy/mcp/README.md. Verifícalo con ",
                     "ferimenty check-llm --profile RUTA, configura mcp-stdio con esa misma ruta y reinicia el cliente."

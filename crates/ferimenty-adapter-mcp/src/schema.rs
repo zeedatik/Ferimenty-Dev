@@ -279,7 +279,7 @@ fn build() -> Catalog {
     let level = || choice(&["schema", "full"]);
     add(
         "create_project",
-        "Crea un proyecto local y devuelve su identificador y el siguiente paso. ANTES de llamarla, pregunta a la persona las decisiones del proyecto (duración, formato de voz: un narrador o voces por personaje, relación de aspecto, estilo de las imágenes, subtítulos, cuántas imágenes y si el modo es híbrido, optimizado o detallado) y envía decisions=confirmed_by_user. Si la persona te dijo que decidas tú, envía decisions=delegated_by_user y cuéntale después qué elegiste.",
+        "Crea un proyecto local y devuelve su identificador y el siguiente paso. ANTES de llamarla, llama a get_video_options y confirma con la persona la propuesta en una sola pregunta (no una pregunta por decisión). Envía decisions=confirmed_by_user si respondió, o decisions=delegated_by_user si te dijo que decidas tú y cuéntale después qué elegiste.",
         Add,
         false,
         false,
@@ -664,6 +664,15 @@ fn build() -> Catalog {
         &[],
     );
     add(
+        "get_video_options",
+        "EMPIEZA AQUÍ cuando la persona te pida un video, aunque solo diga la idea («hazme un video de X con Ferimenty»). Devuelve en una sola llamada una propuesta completa y lista (duración, formato, voz, modo, estilo, subtítulos), lo que de verdad está disponible en este equipo (voz de alta o baja calidad, avisos) y la pregunta única que debes mostrar. No interrogues a la persona con una lista de preguntas: muestra la propuesta adaptada a su idea, pregunta solo lo que no se deduzca de lo que ya dijo y pide su visto bueno. Después llama a create_project.",
+        Read,
+        false,
+        false,
+        &[],
+        &[("idea", text(2000))],
+    );
+    add(
         "list_voices",
         "Lista las voces instaladas disponibles en el adaptador.",
         Read,
@@ -743,7 +752,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 36] = [
+    const EXPECTED: [&str; 37] = [
         "approve_script",
         "assemble_video",
         "cancel_job",
@@ -762,6 +771,7 @@ mod tests {
         "get_scene_preview",
         "get_scene_prompt",
         "get_style_reference",
+        "get_video_options",
         "get_voice_engine",
         "list_projects",
         "list_scene_templates",
@@ -783,7 +793,7 @@ mod tests {
     ];
 
     #[test]
-    fn closed_list_of_36_tools() {
+    fn closed_list_of_37_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());

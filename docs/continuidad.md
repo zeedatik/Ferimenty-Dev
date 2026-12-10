@@ -168,7 +168,7 @@ El resto de las ramas de funcionalidad (`feat/*`, `docs/fidelidad-escenas-y-llm-
 | Ventana nativa y smoke del bundle | macOS arm64 | Entrada de la ventana propia (`quit` por Apple Events y captura de pantalla) |
 | Docker: build, voz eSpeak y medios, web | macOS arm64, Docker Desktop | Entradas Docker (2026-11-23); Ollama CPU medido a medias |
 | Stripe modo test, Mongo local y E2E (15/15) | Linux x86_64 (CachyOS) y macOS arm64 con Docker | Entradas X2 y X3 (el E2E no se repitió en macOS por falta de credenciales) |
-| MCP: 32 herramientas, 7 prompts | macOS arm64, perfil `fake` | `cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools` y [guía MCP](../deploy/mcp/README.md#herramientas-36) |
+| MCP: 32 herramientas, 7 prompts | macOS arm64, perfil `fake` | `cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools` y [guía MCP](../deploy/mcp/README.md#herramientas-37) |
 | Documentación: enlaces, anclas, índice y Mermaid | macOS arm64, Python 3.9.6, Node 26.13.1 | Entrada de conciliación |
 
 ### No verificado
@@ -1277,3 +1277,10 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 
 - Comando que detecta Codex, Claude Code y Claude Desktop y deja registrado el MCP (idempotente, con copia de seguridad, `--dry-run`, `--force`). Pruebas en `crates/ferimenty/src/connect.rs` (3). Codex ya quedó configurado a mano en `~/.codex/config.toml` con perfil `dev-mac-say` y datos en `pruebas/codex-local/data` (ignorada por git).
 - No probé el registro real en Claude Code ni en Claude Desktop (solo simulación). Falta botón equivalente en la pantalla Conexiones.
+
+## Inicio rápido por MCP: `get_video_options` (2026-12-10)
+
+- Hallazgo de la prueba con Codex: la IA hacía cuatro rondas de preguntas decisión por decisión y la persona tenía que dárselo todo; el prompt de la prueba hacía trampa al dictar las reglas. Ahora el propio MCP lleva el método: las `instructions` del servidor, `create_project`, el prompt `make_story_video` y la herramienta nueva **`get_video_options`** (37 herramientas) mandan a la IA a pedir una propuesta completa adaptada a la idea («hazme un video de X») y a preguntar **una sola vez**, más el visto bueno de proveedor para el modo optimizado o detallado.
+- La herramienta devuelve propuesta (40 s, formato según la idea, voz disponible, modo `detallado`, subtítulos, escenas automáticas), opciones con nombres claros, avisos de preparación (hoy: solo voces de calidad baja; Qwen no está instalado y el disco estaba al 99 %) y cómo preguntar.
+- Probado: lista cerrada de 37, smoke completo y auditoría de fugas (0 hallazgos), llamada real por stdio. **No medido:** cómo se comporta una IA real (Codex) con este flujo; falta repetir la prueba pidiendo solo la idea.
+- Pendiente: instalar la voz de alta calidad por MCP o dejarla decidida en el arranque, y la pantalla de selección de IA.

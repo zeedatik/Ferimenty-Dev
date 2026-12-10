@@ -42,7 +42,7 @@ const expectedTools = [
   'approve_script', 'assemble_video', 'cancel_job', 'capture_scene_png', 'create_project',
   'define_beats', 'delete_project', 'edit_scene_narration', 'edit_scene_prompt', 'export_project',
   'forget_voice', 'generate_voice', 'get_illustration_tasks', 'get_job', 'get_project_status',
-  'get_scene_preview', 'get_scene_prompt', 'get_style_reference', 'get_voice_engine', 'list_projects',
+  'get_scene_preview', 'get_scene_prompt', 'get_style_reference', 'get_video_options', 'get_voice_engine', 'list_projects',
   'list_scene_templates', 'list_scenes', 'list_voices', 'mark_scenes', 'read_script', 'redo_scene',
   'regenerate_scene', 'reopen_from', 'revert_scene_image', 'run_all', 'run_stage', 'set_scene_voice',
   'submit_scene_illustration', 'submit_scene_spec', 'validate_scene', 'write_script',
