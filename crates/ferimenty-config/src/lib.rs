@@ -193,6 +193,27 @@ impl Default for McpConfig {
 }
 
 /// Modelo único de un servidor `openai`: no hay roles de modelo como en Ollama.
+/// `https://…` siempre; `http://` solo hacia loopback (esta misma máquina).
+pub fn is_secure_url(url: &str) -> bool {
+    let url = url.trim();
+    if url.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?']).next().unwrap_or("");
+    let host = if let Some(v6) = host.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        host.split(':').next().unwrap_or("")
+    };
+    host == "localhost"
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 pub fn openai_model(llm: &LlmConfig) -> Option<&str> {
     [&llm.scene_model, &llm.writer_model, &llm.planner_model]
         .into_iter()
@@ -253,6 +274,20 @@ impl Config {
         }
         if self.tts.adapter == "http" && self.tts.base_url.is_none() {
             return Err(ConfigError::Invalid("[tts] http exige base_url".into()));
+        }
+        // Entrega segura siempre: fuera de loopback solo se admite https.
+        for (section, url) in [
+            ("llm", self.llm.base_url.as_deref()),
+            ("tts", self.tts.base_url.as_deref()),
+        ] {
+            if let Some(url) = url
+                && url != "auto"
+                && !is_secure_url(url)
+            {
+                return Err(ConfigError::Invalid(format!(
+                    "[{section}] base_url debe usar https:// (http solo en loopback)"
+                )));
+            }
         }
         Ok(())
     }
@@ -324,6 +359,33 @@ mod tests {
             let s = toml::to_string(&c).unwrap();
             assert_eq!(Config::from_toml_str(&s).unwrap(), c);
         }
+    }
+
+    #[test]
+    fn remote_urls_must_be_https() {
+        for ok in [
+            "https://api.ejemplo.com",
+            "http://127.0.0.1:1234",
+            "http://localhost:8765",
+            "http://[::1]:1/v1",
+        ] {
+            assert!(is_secure_url(ok), "{ok}");
+        }
+        for bad in [
+            "http://10.0.0.5:1234",
+            "http://ejemplo.com",
+            "http://127.0.0.1.evil.com",
+            "ftp://x",
+            "ejemplo.com",
+        ] {
+            assert!(!is_secure_url(bad), "{bad}");
+        }
+        let mut c = Config::from_toml_str(DEV_MAC).unwrap();
+        c.tts.adapter = "http".into();
+        c.tts.base_url = Some("http://10.0.0.5:8765".into());
+        assert!(c.validate().is_err());
+        c.tts.base_url = Some("https://10.0.0.5:8765".into());
+        assert!(c.validate().is_ok());
     }
 
     #[test]

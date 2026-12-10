@@ -157,8 +157,9 @@ fn prompt_view(id: &ProjectId, beat: &BeatId, view: &ScenePromptView) -> Value {
         "brief_hash": view.brief.hash,
         "brief_resource": scene_uri(id, beat, "brief"),
         "spec": view.spec,
-        "director_prompt": view.director_prompt,
-        "author_prompt": view.author_prompt,
+        // Los textos renderizados que recibe el LLM interno (`director_prompt` y `author_prompt`) NO salen por MCP:
+        // enseñan cómo se alimenta al modelo. Quien ilustra usa el brief y la dirección estructurados; el dueño los
+        // ve en su interfaz local.
         "png_sha256": view.png.as_ref().map(|p| &p.sha256),
         "png_resource": scene_uri(id, beat, "png"),
         "warnings": view.warnings,
@@ -506,7 +507,7 @@ where
                     let check = self.app.check_direction(&id, &beat, direction).await?;
                     (
                         json!({"scene_id":beat.scene_id(),"direction":check.direction,
-                        "warnings":check.warnings,"author_prompt":check.author_prompt,
+                        "warnings":check.warnings,
                         "next_steps":["Repite sin dry_run para regenerar la imagen con esta dirección."]}),
                         "Dirección normalizada y validada; no se guardó.",
                     )

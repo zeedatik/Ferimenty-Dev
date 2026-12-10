@@ -11,7 +11,14 @@ import subprocess
 import tempfile
 import time
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+import ssl
+from urllib.request import Request, urlopen as _urlopen
+
+CTX = None
+
+
+def urlopen(req, timeout=5):
+    return _urlopen(req, timeout=timeout, context=CTX)
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -224,6 +231,8 @@ def main():
                 assert process.poll() is None, logfile.read_text()
                 time.sleep(0.1)
             assert url, logfile.read_text()
+            global CTX
+            CTX = ssl.create_default_context(cafile=str(data / "ferimenty-local.crt"))
             smoke(url, data, ffmpeg_tool(args.ffmpeg_dir, "ffmpeg"), ffmpeg_tool(args.ffmpeg_dir, "ffprobe"), legacy_id,
                   args.render_engine, not args.no_subtitle_pixels)
         finally:

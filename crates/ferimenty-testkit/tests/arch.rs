@@ -163,7 +163,7 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-config", &["serde", "toml", "thiserror"]),
     (
         "ferimenty-transport-tls",
-        &["axum", "tokio", "tokio-rustls"],
+        &["axum", "tokio", "tokio-rustls", "rcgen"],
     ),
     (
         "ferimenty-licensing",

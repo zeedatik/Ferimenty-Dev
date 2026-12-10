@@ -89,15 +89,12 @@ impl OpenAiBackend {
                 "Ejemplo: http://127.0.0.1:1234",
             ));
         }
-        if cfg.api_key.is_some()
-            && cfg.base_url.starts_with("http://")
-            && !is_loopback(&cfg.base_url)
-        {
+        if cfg.base_url.starts_with("http://") && !is_loopback(&cfg.base_url) {
             return Err(FerimentyError::invalid(
-                "llm_key_insecure",
+                "llm_url_insecure",
                 "/conexion/url",
-                "No se envía una clave por HTTP a otra máquina.",
-                "Usa https:// o quita la clave.",
+                "No se usa HTTP hacia otra máquina: la entrega debe ir cifrada.",
+                "Usa https://.",
             ));
         }
         Ok(Self {

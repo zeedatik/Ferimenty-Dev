@@ -47,6 +47,7 @@ thiserror = "2.0.21"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
 sha2 = "0.11.1"
 hex = "0.4.3"
+rcgen = { version = "0.14.12", default-features = false, features = ["pem", "ring"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 regex = "1.13.1"

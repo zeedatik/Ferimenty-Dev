@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Concurrencia entre los procesos reales serve y mcp-stdio con Ollama simulado.
+// Prueba local: el servidor propio usa certificado autofirmado en loopback.
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -82,7 +84,7 @@ try {
   const httpLines = createInterface({ input: http.child.stderr });
   const base = await bounded((async () => {
     for await (const line of httpLines) {
-      const address = line.match(/^Ferimenty disponible en (http:\/\/\S+)$/);
+      const address = line.match(/^Ferimenty disponible en (https:\/\/\S+)$/);
       if (address) return address[1];
     }
     throw new Error('HTTP terminó sin anunciar su dirección');

@@ -8,3 +8,7 @@ publish.workspace = true
 axum.workspace = true
 tokio = { workspace = true, features = ["net"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+rcgen.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "io-util", "net"] }

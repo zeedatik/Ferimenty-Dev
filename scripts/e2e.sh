@@ -118,7 +118,7 @@ server=$!
 base=""
 for _ in $(seq 1 100); do
   base="$(sed -n 's/^Ferimenty disponible en //p' "$work/server.log" | head -n 1)"
-  if [ -n "$base" ] && curl -fsS "$base/api/salud" > /dev/null; then break; fi
+  if [ -n "$base" ] && curl --cacert "$work/data/ferimenty-local.crt" -fsS "$base/api/salud" > /dev/null; then break; fi
   kill -0 "$server" 2>/dev/null || fail "El servidor no arrancó"
   sleep 0.1
 done
@@ -126,25 +126,25 @@ done
 
 body='{"nombre":"Historia de prueba E2E","prompt_inicial":"Una exploradora encuentra una brújula que señala recuerdos perdidos.","duracion_objetivo_seg":60}'
 json_field() { node -e 'const data = JSON.parse(require("node:fs").readFileSync(0, "utf8")); process.stdout.write(String(data[process.argv[1]] ?? ""))' "$1"; }
-id="$(curl -fsS -H 'Content-Type: application/json' -d "$body" "$base/api/proyectos" | json_field id)"
+id="$(curl --cacert "$work/data/ferimenty-local.crt" -fsS -H 'Content-Type: application/json' -d "$body" "$base/api/proyectos" | json_field id)"
 [ -n "$id" ] || fail "No se creó el proyecto"
 project="$base/api/proyectos/$id"
 if [ -n "$scene_authoring" ]; then
-  curl -fsS "$project" | node -e '
+  curl --cacert "$work/data/ferimenty-local.crt" -fsS "$project" | node -e '
     const p = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     p.ajustes.scene_authoring = process.argv[1];
     p.ajustes.render_engine = process.argv[2];
     process.stdout.write(JSON.stringify({ ajustes: p.ajustes }));' "$scene_authoring" "$render_engine" > "$work/patch.json"
-  curl -fsS -X PATCH -H 'Content-Type: application/json' -d @"$work/patch.json" "$project" > /dev/null
+  curl --cacert "$work/data/ferimenty-local.crt" -fsS -X PATCH -H 'Content-Type: application/json' -d @"$work/patch.json" "$project" > /dev/null
 fi
-job="$(curl -fsS -H 'Content-Type: application/json' -d '{"force_approve":true}' "$project/correr-automatico" | json_field job_id)"
+job="$(curl --cacert "$work/data/ferimenty-local.crt" -fsS -H 'Content-Type: application/json' -d '{"force_approve":true}' "$project/correr-automatico" | json_field job_id)"
 [ -n "$job" ] || fail "El servidor no devolvió el trabajo"
 
 assemble_completed() {
   awk '/^data: / && /"type":"stage_completed"/ && /"stage":"assemble"/ { found = 1 } END { exit !found }' "$work/events"
 }
 # Sigue el SSE en directo con curl y corta la conexión al recibir el evento terminal.
-curl -fsSN --max-time 120 "$project/eventos" > "$work/events" &
+curl --cacert "$work/data/ferimenty-local.crt" -fsSN --max-time 120 "$project/eventos" > "$work/events" &
 stream=$!
 for _ in $(seq 1 1200); do
   if assemble_completed; then break; fi
@@ -156,34 +156,34 @@ wait "$stream" 2>/dev/null || true
 stream=""
 assemble_completed || fail "SSE no notificó el ensamblado"
 for _ in $(seq 1 50); do
-  status="$(curl -fsS "$base/api/trabajos/$job" | json_field status)"
+  status="$(curl --cacert "$work/data/ferimenty-local.crt" -fsS "$base/api/trabajos/$job" | json_field status)"
   [ "$status" != failed ] || fail "Falló el ensamblado"
   [ "$status" != succeeded ] || break
   sleep 0.1
 done
 [ "$status" = succeeded ] || fail "El trabajo no terminó"
 
-curl -fsS "$project" > "$work/project.json"
-curl -fsS "$project/renders" > "$work/renders.json"
+curl --cacert "$work/data/ferimenty-local.crt" -fsS "$project" > "$work/project.json"
+curl --cacert "$work/data/ferimenty-local.crt" -fsS "$project/renders" > "$work/renders.json"
 render="$(node -e 'const r = require(process.argv[1]); if (r.length !== 1 || !r[0].url.endsWith(".mp4")) process.exit(1); process.stdout.write(r[0].url)' "$work/renders.json")"
-code="$(curl -fsS -r 0-15 -w '%{http_code}' -D "$work/range-headers" -o "$work/range" "$base$render")"
+code="$(curl --cacert "$work/data/ferimenty-local.crt" -fsS -r 0-15 -w '%{http_code}' -D "$work/range-headers" -o "$work/range" "$base$render")"
 [ "$code" = 206 ] && [ "$(wc -c < "$work/range")" -eq 16 ] \
   && grep -iq '^content-range: bytes 0-15/' "$work/range-headers" || fail "El MP4 no se entregó por rango"
 
 # Identificadores y fechas varían. El resumen conserva los campos comparables entre transportes.
-curl -fsS "$project/escenas/b01/brief" > "$work/brief.json"
-curl -fsS "$project/guion/memoria" > "$work/memoria.json"
+curl --cacert "$work/data/ferimenty-local.crt" -fsS "$project/escenas/b01/brief" > "$work/brief.json"
+curl --cacert "$work/data/ferimenty-local.crt" -fsS "$project/guion/memoria" > "$work/memoria.json"
 # Contrato v8: «Volver a extraer» es un job de la etapa guion que no cambia el texto.
-refresh="$(curl -fsS -H 'Content-Type: application/json' -d '{}' "$project/guion/memoria" | json_field job_id)"
+refresh="$(curl --cacert "$work/data/ferimenty-local.crt" -fsS -H 'Content-Type: application/json' -d '{}' "$project/guion/memoria" | json_field job_id)"
 [ -n "$refresh" ] || fail "La extracción manual de memoria no devolvió un trabajo"
 for _ in $(seq 1 100); do
-  status="$(curl -fsS "$base/api/trabajos/$refresh" | json_field status)"
+  status="$(curl --cacert "$work/data/ferimenty-local.crt" -fsS "$base/api/trabajos/$refresh" | json_field status)"
   [ "$status" != failed ] || fail "Falló la extracción manual de memoria"
   [ "$status" != succeeded ] || break
   sleep 0.1
 done
 [ "$status" = succeeded ] || fail "La extracción manual de memoria no terminó"
-curl -fsS "$project/guion/memoria" > "$work/memoria2.json"
+curl --cacert "$work/data/ferimenty-local.crt" -fsS "$project/guion/memoria" > "$work/memoria2.json"
 node - "$work/project.json" "$work/renders.json" "$work/brief.json" "$scene_authoring" "$work/memoria.json" "$work/memoria2.json" "$render_engine" <<'JS'
 const project = require(process.argv[2]);
 const renders = require(process.argv[3]);
@@ -246,5 +246,5 @@ console.log(`MCP ${mcp.protocol}: ${mcp.tool_count} herramientas. HTTP y MCP coi
 JS
 fi
 # Contrato v9: edición por escena (prompt, narración, voz, rehacer, revertir) y reensamblado parcial.
-node scripts/e2e-escenas.mjs "$base" "$id"
-node crates/ferimenty-adapter-http/tests/routes.mjs "$base" "$id"
+NODE_EXTRA_CA_CERTS="$work/data/ferimenty-local.crt" node scripts/e2e-escenas.mjs "$base" "$id"
+NODE_EXTRA_CA_CERTS="$work/data/ferimenty-local.crt" node crates/ferimenty-adapter-http/tests/routes.mjs "$base" "$id"

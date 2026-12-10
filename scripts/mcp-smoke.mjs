@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -19,6 +19,7 @@ const { values: options } = parseArgs({
     legacy: { type: 'boolean', default: false },
     'comparison-only': { type: 'boolean', default: false },
     'external-only': { type: 'boolean', default: false },
+    'audit-leaks': { type: 'boolean', default: false },
     'ollama-tools': { type: 'boolean', default: false },
     'ollama-url': { type: 'string', default: 'http://127.0.0.1:11434' },
     'data-dir': { type: 'string' },
@@ -311,6 +312,96 @@ async function externalIllustration() {
   return project_id;
 }
 
+
+// Auditoría de «ingeniería inversa» por MCP: recorre TODO lo que un LLM conectado puede leer (herramientas, recursos,
+// plantillas con datos reales, prompts y errores) y comprueba que no salgan los prompts de sistema internos, ni
+// secretos, ni rutas del código. Falla si encuentra algo.
+async function leakAudit() {
+  const seen = [];
+  const add = (source, value) => seen.push([source, typeof value === 'string' ? value : JSON.stringify(value)]);
+  const { tools } = await rpc('tools/list');
+  add('tools/list', tools);
+  const { resources } = await rpc('resources/list');
+  for (const { uri } of resources) add(uri, (await rpc('resources/read', { uri })).contents.map((c) => c.text ?? '').join('\n'));
+  const { resourceTemplates } = await rpc('resources/templates/list');
+  const { prompts } = await rpc('prompts/list');
+  for (const { name, arguments: argList = [] } of prompts) {
+    const args = Object.fromEntries(argList.filter((a) => a.required).map((a) => [a.name, a.name === 'scene_id' ? 's01' : 'x']));
+    const got = await rpc('prompts/get', { name, arguments: args }).catch((error) => ({ error: String(error) }));
+    add(`prompts/get ${name}`, got);
+  }
+  const { project_id } = await call('create_project', { ...common, decisions: 'delegated_by_user', client_request_id: `mcp-audit-${Date.now()}` });
+  await wait((await call('run_all', { project_id, force_approve: true })).job_id, 240_000);
+  for (const { uriTemplate } of resourceTemplates) {
+    const uri = uriTemplate.replace('{project_id}', project_id).replace('{scene_id}', 's01');
+    if (uri.endsWith('/png') || uri.endsWith('/png/2') || uri.endsWith('after-png')) continue;
+    const read = await rpc('resources/read', { uri }).catch((error) => ({ contents: [{ text: String(error) }] }));
+    add(uri, read.contents.map((c) => c.text ?? '').join('\n'));
+  }
+  for (const [name, args] of [
+    ['get_scene_prompt', { project_id, scene_id: 's01' }], ['list_scenes', { project_id }], ['read_script', { project_id }],
+    ['get_project_status', { project_id }], ['validate_scene', { project_id, scene_id: 's01', level: 'full' }],
+    ['get_illustration_tasks', { project_id }], ['list_scene_templates', {}], ['list_voices', {}], ['get_voice_engine', {}],
+    ['list_projects', {}], ['get_job', { job_id: '00000000-0000-4000-8000-000000000000' }],
+  ]) {
+    const r = await rpc('tools/call', { name, arguments: args });
+    add(`tool ${name}`, [r.structuredContent, r.content.map((c) => c.text ?? '')]);
+  }
+  const scenePrompt = seen.find(([source]) => source === 'tool get_scene_prompt');
+  assert(scenePrompt && !/"director_prompt"|"author_prompt"/.test(scenePrompt[1]), 'get_scene_prompt entrega prompts renderizados del LLM interno');
+  // Errores: lo que devuelven no debe revelar rutas del código ni del equipo más allá de lo necesario.
+  for (const [name, args] of [
+    ['get_scene_prompt', { project_id, scene_id: 's99' }], ['read_script', { project_id: '../../etc/passwd' }],
+    ['submit_scene_spec', { project_id, scene_id: 's01', spec: { x: 1 }, level: 'full' }],
+    ['submit_scene_illustration', { project_id, scene_id: 's01', svg: '<g><script>x</script></g>' }],
+    ['edit_scene_prompt', { project_id, scene_id: 's99', direction: {} }],
+  ]) {
+    const r = await rpc('tools/call', { name, arguments: args }).catch((error) => ({ structuredContent: String(error), content: [] }));
+    add(`error ${name}`, [r.structuredContent, r.content?.map((c) => c.text ?? '')]);
+  }
+  // Frases de los prompts de sistema internos: ventanas de 7 palabras que no pueden aparecer en nada de lo anterior.
+  const norm = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim().split(' ').filter(Boolean);
+  const WINDOW = 7;
+  // Solo cuenta la prosa: una ventana de listas de valores o de JSON («title solo duo prop…») no es una instrucción.
+  const FUNCTION_WORDS = new Set(['de', 'la', 'el', 'que', 'y', 'en', 'un', 'una', 'para', 'con', 'se', 'por', 'no', 'los', 'las', 'del', 'al', 'es', 'si', 'lo', 'su', 'como', 'mas', 'a', 'o']);
+  const isProse = (window) => window.filter((word) => FUNCTION_WORDS.has(word)).length >= 3;
+  const forbidden = new Map();
+  const dir = 'crates/ferimenty-playbook/assets/prompts';
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    const words = norm(await readFile(join(dir, entry.name), 'utf8'));
+    for (let i = 0; i + WINDOW <= words.length; i += 1) { const w = words.slice(i, i + WINDOW); if (isProse(w)) forbidden.set(w.join(' '), entry.name); }
+  }
+  const copied = (text) => {
+    const words = norm(text);
+    for (let i = 0; i + WINDOW <= words.length; i += 1) {
+      const file = forbidden.get(words.slice(i, i + WINDOW).join(' '));
+      if (file) return `copia de ${file}: «${words.slice(i, i + WINDOW + 3).join(' ')}»`;
+    }
+    return null;
+  };
+  // Control negativo: si se pegara una frase real de un prompt interno, el detector TIENE que saltar.
+  const [sample] = forbidden.keys();
+  assert(sample && copied(`texto cualquiera ${sample} más texto`), 'el detector no reconoce una frase real de un prompt interno');
+  assert(!copied('una frase cualquiera que no sale de ningún prompt interno de la aplicación'), 'el detector da falsos positivos');
+  const findings = [];
+  for (const [source, text] of seen) {
+    const leak = copied(text);
+    if (leak) findings.push(`${source}: ${leak}`);
+    for (const [label, pattern] of [
+      ['clave o secreto', /(sk-[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]+|BEGIN [A-Z ]*PRIVATE KEY|api[_-]?key["':= ]+[A-Za-z0-9]{12,})/],
+      ['variable de entorno interna', /FERIMENTY_[A-Z_]{4,}/],
+      ['ruta del código', /(crates\/ferimenty|\.rs:\d+|src\/stages|\/assets\/prompts)/],
+      ['traza', /(stack backtrace|panicked at|RUST_BACKTRACE)/],
+    ]) {
+      const m = text.match(pattern);
+      if (m) findings.push(`${source}: ${label}: ${m[0].slice(0, 80)}`);
+    }
+  }
+  console.log(JSON.stringify({ revisados: seen.length, ventanas_de_prompts: forbidden.size, hallazgos: findings }, null, 1));
+  return findings;
+}
+
 async function comparison() {
   const scene_authoring = options['scene-authoring'];
   assert(['single', 'two_stage'].includes(scene_authoring));
@@ -460,11 +551,12 @@ async function sceneEdits(project_id) {
   const before = await listScenes(project_id);
   const scene_id = 's03';
   const prompt = await call('get_scene_prompt', { project_id, scene_id });
-  assert(prompt.director_prompt.includes('CATÁLOGO') && prompt.png_sha256 && prompt.revisions.length === 0);
+  assert(prompt.brief_resource && prompt.png_sha256 && prompt.revisions.length === 0);
+  assert(!('director_prompt' in prompt) && !('author_prompt' in prompt), 'el MCP no entrega los prompts renderizados del LLM interno');
   const direction = { action: 'Se ve el giro', focal_point: 'La figura principal', composition: 'Centrada',
     title: 'Título editado por MCP', user_note: 'Que mire a la derecha' };
   const dry = await call('edit_scene_prompt', { project_id, scene_id, direction, dry_run: true });
-  assert(dry.author_prompt.includes('INDICACIÓN DEL USUARIO') && dry.direction.title === 'TÍTULO EDITADO POR MCP');
+  assert(dry.direction.title === 'TÍTULO EDITADO POR MCP' && !('author_prompt' in dry), 'el dry_run no entrega el prompt del autor');
   await wait((await call('edit_scene_prompt', { project_id, scene_id, direction })).job_id);
   const after = await listScenes(project_id);
   for (const [i, scene] of after.entries()) {
@@ -546,6 +638,11 @@ try {
   assert(mentor.messages.some(({ content }) => content.type === 'resource'));
   const { resources } = await rpc('resources/list');
   assert(resources.some(({ uri }) => uri === 'ferimenty://schemas/scene'));
+  if (options['audit-leaks']) {
+    const findings = await leakAudit();
+    await transport.close();
+    process.exit(findings.length ? 1 : 0);
+  }
   if (options['external-only']) {
     const external_project_id = await externalIllustration();
     console.log(JSON.stringify({ protocol, tool_count: tools.length, external_project_id }));

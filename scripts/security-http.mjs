@@ -5,7 +5,8 @@
 //   node scripts/security-http.mjs [--bin target/debug/ferimenty]
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import http from 'node:http';
+import https from 'node:https';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -39,13 +40,14 @@ const base = await new Promise((done, fail) => {
   setTimeout(() => fail(new Error(`el servidor no arrancó\n${log}`)), 30_000);
 });
 const origin = new URL(base);
+const ca = readFileSync(join(dir, 'data', 'ferimenty-local.crt'));
 
 /** Petición con la ruta tal cual (sin que `fetch` normalice `..` ni `%2f`). */
 function raw(method, path, body, headers = {}) {
   return new Promise((done, fail) => {
     const payload = body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body));
-    const req = http.request({
-      host: origin.hostname, port: origin.port, method, path,
+    const req = https.request({
+      host: origin.hostname, port: origin.port, method, path, ca,
       headers: { host: origin.host, ...(payload ? { 'content-type': 'application/json',
         'content-length': Buffer.byteLength(payload) } : {}), ...headers },
     }, (res) => {

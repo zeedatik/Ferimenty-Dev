@@ -41,9 +41,6 @@ pub async fn run(
         .into());
     }
 
-    let tls = tls
-        .map(|(cert, key)| ferimenty_transport_tls::load(cert, key))
-        .transpose()?;
     let built = build(&config, data_dir)?;
     built.app.mark_interrupted_on_boot().await?;
     let app = Arc::new(built.app);
@@ -64,17 +61,18 @@ pub async fn run(
         let mcp = McpServer::new(app, built.artifacts, built.data_dir.clone());
         router = router.merge(http_router(mcp, addr, &built.data_dir)?);
     }
-    if let Some(acceptor) = tls {
-        eprintln!("Ferimenty disponible en https://{addr}");
-        http::serve(
-            ferimenty_transport_tls::Listener::new(listener, acceptor),
-            router,
-        )
-        .await?;
-    } else {
-        eprintln!("Ferimenty disponible en http://{addr}");
-        http::serve(listener, router).await?;
-    }
+    // HTTPS siempre: sin certificado propio se usa la identidad local autofirmada.
+    let (cert, key) = match tls {
+        Some((c, k)) => (c.to_path_buf(), k.to_path_buf()),
+        None => ferimenty_transport_tls::local_identity(&built.data_dir)?,
+    };
+    let acceptor = ferimenty_transport_tls::load(&cert, &key)?;
+    eprintln!("Ferimenty disponible en https://{addr}");
+    http::serve(
+        ferimenty_transport_tls::Listener::new(listener, acceptor),
+        router,
+    )
+    .await?;
     Ok(())
 }
 
