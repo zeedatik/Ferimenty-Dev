@@ -434,7 +434,7 @@ async function arranqueMock(req, res, m, s) {
     const c = await cuerpo(req);
     if (!["auto", "codex", "claude-code", "claude-desktop"].includes(c.client)) throw new HttpError(422, "SCHEMA_INVALID", "cliente desconocido");
     return ok(res, { resultados: [
-      { cliente: "codex", resultado: "registrado", mensaje: "Quedó conectado." },
+      { cliente: "codex", resultado: c.replace ? "actualizado" : "distinto", mensaje: c.replace ? "Quedó actualizado." : "Ya hay un `ferimenty` distinto; no lo cambié." },
       { cliente: "claude-code", resultado: "ya_estaba", mensaje: "Ya estaba conectado." },
       { cliente: "claude-desktop", resultado: "error", mensaje: "No se pudo escribir la configuración." },
     ], reiniciar: ["codex"] });

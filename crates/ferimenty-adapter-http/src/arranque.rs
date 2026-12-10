@@ -63,6 +63,9 @@ pub async fn skip_model(State(s): State<HttpState>) -> Result<Json<Value>, Probl
 pub struct Connect {
     #[serde(default = "auto")]
     client: String,
+    /// Reemplaza una conexión `ferimenty` anterior y distinta.
+    #[serde(default)]
+    replace: bool,
 }
 
 fn auto() -> String {
@@ -79,5 +82,7 @@ pub async fn connect_ai(
             "client debe ser auto, codex, claude-code o claude-desktop",
         ));
     }
-    Ok(Json(s.first_run.connect_ai(&body.client).await?))
+    Ok(Json(
+        s.first_run.connect_ai(&body.client, body.replace).await?,
+    ))
 }

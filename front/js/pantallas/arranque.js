@@ -317,22 +317,27 @@ function paso4() {
 
 function paso5() {
   const salida = h("div", { class: "stack", "aria-live": "polite" });
-  const conectar = boton("Conectar mi IA", { id: "btn-conectar", onclick: async () => {
+  const intentar = async (reemplazo) => {
     conectar.disabled = true;
     reemplazar(salida, h("p", { role: "status" }, "Buscando tus aplicaciones…"));
     try {
-      const r = await api.arranqueConectarIa("auto");
+      const r = await api.arranqueConectarIa("auto", reemplazo);
       const filas = (r.resultados || []).map((x) => h("li", null, h("strong", null, CLIENTES[x.cliente] || x.cliente), ": ", RESULTADOS[x.resultado] || "Sin cambios."));
       const reiniciar = (r.reiniciar || []).map((c) => CLIENTES[c] || c);
+      const hayDistinto = (r.resultados || []).some((x) => x.resultado === "distinto");
       reemplazar(salida,
         filas.length ? h("ul", { class: "arranque__lista" }, ...filas) : aviso("warn", "No encontramos Codex, Claude Code ni Claude Desktop en este equipo. Puedes conectar tu IA más tarde."),
-        reiniciar.length ? aviso("info", `Reinicia ${reiniciar.join(" y ")} para que reconozca la conexión.`) : null);
+        reiniciar.length ? aviso("info", `Reinicia ${reiniciar.join(" y ")} para que reconozca la conexión.`) : null,
+        hayDistinto ? h("div", { class: "stack" },
+          h("p", null, "Ya tenías una conexión anterior con ese nombre. Si quieres que Ferimenty la deje apuntando a esta app, reemplázala."),
+          boton("Reemplazar la conexión anterior", { id: "btn-reemplazar", onclick: () => intentar(true) })) : null);
       conectar.lastChild.textContent = "Volver a intentar";
       sig.lastChild.textContent = "Continuar";
       anunciar("Conexión terminada");
     } catch (e) { errorEn(salida, e); }
     conectar.disabled = false;
-  } });
+  };
+  const conectar = boton("Conectar mi IA", { id: "btn-conectar", onclick: () => intentar(false) });
   const sig = boton("Ahora no", { clase: "button--quiet", id: "btn-ia-sig", onclick: () => ir(6) });
   return {
     nodos: [

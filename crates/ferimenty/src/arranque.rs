@@ -611,16 +611,16 @@ impl FirstRun for FirstRunService {
         }
     }
 
-    async fn connect_ai(&self, client: &str) -> Result<Value, FerimentyError> {
+    async fn connect_ai(&self, client: &str, replace: bool) -> Result<Value, FerimentyError> {
         let host = self.host.clone();
         let client = client.to_owned();
-        tokio::task::spawn_blocking(move || connect_clients(host.as_ref(), &client))
+        tokio::task::spawn_blocking(move || connect_clients(host.as_ref(), &client, replace))
             .await
             .map_err(|_| FerimentyError::Internal("conectar la IA".into()))?
     }
 }
 
-fn connect_clients(host: &dyn Host, client: &str) -> Result<Value, FerimentyError> {
+fn connect_clients(host: &dyn Host, client: &str, replace: bool) -> Result<Value, FerimentyError> {
     let home = host
         .home()
         .ok_or_else(|| FerimentyError::Internal("sin carpeta de usuario".into()))?;
@@ -639,7 +639,7 @@ fn connect_clients(host: &dyn Host, client: &str) -> Result<Value, FerimentyErro
     let mut results = Vec::new();
     let mut restart = Vec::new();
     for k in chosen {
-        let (resultado, mensaje) = match connect::apply_client(k, &entry, &home, false, false) {
+        let (resultado, mensaje) = match connect::apply_client(k, &entry, &home, replace, false) {
             Ok(Outcome::Added) => ("registrado", "Quedó registrado.".to_owned()),
             Ok(Outcome::Updated) => ("actualizado", "Quedó actualizado.".to_owned()),
             Ok(Outcome::Unchanged) => ("ya_estaba", "Ya estaba configurado.".to_owned()),
@@ -971,9 +971,9 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let s = service(d.path(), DEAD, None, false);
         // Nada detectado en `auto`: respuesta vacía, no error.
-        let none = s.connect_ai("auto").await.unwrap();
+        let none = s.connect_ai("auto", false).await.unwrap();
         assert_eq!(none["resultados"].as_array().unwrap().len(), 0);
-        let first = s.connect_ai("codex").await.unwrap();
+        let first = s.connect_ai("codex", false).await.unwrap();
         assert_eq!(first["resultados"][0]["cliente"], "Codex");
         assert_eq!(first["resultados"][0]["resultado"], "registrado");
         assert_eq!(first["reiniciar"][0], "Codex");
@@ -983,12 +983,17 @@ mod tests {
                 .unwrap()
                 .contains("mcp_servers.ferimenty")
         );
-        let again = s.connect_ai("codex").await.unwrap();
+        let again = s.connect_ai("codex", false).await.unwrap();
         assert_eq!(again["resultados"][0]["resultado"], "ya_estaba");
         assert_eq!(again["reiniciar"].as_array().unwrap().len(), 0);
         // Una entrada distinta no se pisa.
         std::fs::write(&cfg, "[mcp_servers.ferimenty]\ncommand = \"otro\"\n").unwrap();
-        let diff = s.connect_ai("codex").await.unwrap();
+        let diff = s.connect_ai("codex", false).await.unwrap();
         assert_eq!(diff["resultados"][0]["resultado"], "distinto");
+        // Con `replace` (botón «Reemplazar») sí se actualiza, y el resto del archivo se conserva.
+        let fixed = s.connect_ai("codex", true).await.unwrap();
+        assert_eq!(fixed["resultados"][0]["resultado"], "actualizado");
+        assert_eq!(fixed["reiniciar"][0], "Codex");
+        assert!(std::fs::read_to_string(&cfg).unwrap().contains("mcp-stdio"));
     }
 }

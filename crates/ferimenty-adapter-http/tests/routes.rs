@@ -68,11 +68,11 @@ impl ferimenty_ports::FirstRun for Mock {
         self.first.lock().unwrap().push("omitir".into());
         Ok(())
     }
-    async fn connect_ai(&self, client: &str) -> Result<Value, FerimentyError> {
+    async fn connect_ai(&self, client: &str, replace: bool) -> Result<Value, FerimentyError> {
         self.first
             .lock()
             .unwrap()
-            .push(format!("conectar:{client}"));
+            .push(format!("conectar:{client}:{replace}"));
         Ok(
             json!({"resultados": [{"cliente": "Codex", "resultado": "registrado", "mensaje": "ok"}],
                   "reiniciar": ["Codex"]}),
@@ -1416,6 +1416,15 @@ async fn first_run_merges_the_voice_state_and_forwards_each_action() {
     let c = json_of(r).await;
     assert_eq!(c["resultados"][0]["resultado"], "registrado");
     assert_eq!(c["reiniciar"][0], "Codex");
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/arranque/conectar-ia",
+        Some(json!({"client": "codex", "replace": true})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::OK);
     let log = f.mock.first.lock().unwrap().clone();
     assert_eq!(
         log,
@@ -1424,7 +1433,8 @@ async fn first_run_merges_the_voice_state_and_forwards_each_action() {
             "instalar",
             "cancelar",
             "omitir",
-            "conectar:auto"
+            "conectar:auto:false",
+            "conectar:codex:true"
         ]
     );
 }

@@ -251,7 +251,10 @@ async function recorrido(b, w, descargarModelo, tema) {
 
   // 5: IA de pago
   await b.clic("#btn-conectar");
-  await b.esperar("document.querySelector('.arranque__lista')");
+  await b.esperar("document.querySelector('#btn-reemplazar')");
+  ok(await b.evaluar("/otra configuración/.test(document.querySelector('#paso').textContent)"), `${n}: si ya había una conexión distinta se explica y se ofrece reemplazarla`);
+  await b.clic("#btn-reemplazar");
+  await b.esperar("document.querySelector('.arranque__lista') && /Reinicia Codex/.test(document.querySelector('#paso').textContent)");
   ok(await b.evaluar("/Reinicia Codex/.test(document.querySelector('#paso').textContent) && /Claude Code: Ya estaba conectado/.test(document.querySelector('#paso').textContent) && /Claude Desktop: No pudimos conectarlo/.test(document.querySelector('#paso').textContent)"), `${n}: lista por cliente lo que pasó y pide reiniciar`);
   await f("5-ia"); await revisar(b, `arranque 5 @${w}`);
   await b.clic("#btn-ia-sig");

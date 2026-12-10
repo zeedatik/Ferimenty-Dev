@@ -95,7 +95,7 @@ export const arranqueInstalarModelo = () => req("POST", "/api/arranque/modelo-lo
 export const arranqueCancelarModelo = () => req("POST", "/api/arranque/modelo-local/cancelar", { body: {} });
 export const arranqueOmitirModelo = () => req("POST", "/api/arranque/modelo-local/omitir", { body: {} });
 /** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop". */
-export const arranqueConectarIa = (cliente = "auto") => req("POST", "/api/arranque/conectar-ia", { body: { client: cliente } });
+export const arranqueConectarIa = (cliente = "auto", reemplazar = false) => req("POST", "/api/arranque/conectar-ia", { body: { client: cliente, ...(reemplazar ? { replace: true } : {}) } });
 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");

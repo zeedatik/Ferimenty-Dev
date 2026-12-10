@@ -219,7 +219,8 @@ pub fn apply_client(
         Client::Codex => apply_codex(&config_path(client, home), entry, force, dry_run),
         Client::ClaudeDesktop => apply_json(&config_path(client, home), entry, force, dry_run),
         Client::ClaudeCode => {
-            let list = std::process::Command::new("claude")
+            let claude = claude_bin(home);
+            let list = std::process::Command::new(&claude)
                 .args(["mcp", "get", SERVER_NAME])
                 .output();
             let exists = list.as_ref().is_ok_and(|o| o.status.success());
@@ -233,11 +234,11 @@ pub fn apply_client(
                 Ok(Outcome::Added)
             } else {
                 if exists {
-                    let _ = std::process::Command::new("claude")
+                    let _ = std::process::Command::new(&claude)
                         .args(["mcp", "remove", "--scope", "user", SERVER_NAME])
                         .status();
                 }
-                match std::process::Command::new("claude")
+                match std::process::Command::new(&claude)
                     .args(claude_code_args(entry))
                     .status()
                 {
@@ -248,6 +249,19 @@ pub fn apply_client(
             }
         }
     }
+}
+
+/// Una app abierta desde Finder no hereda el PATH de la terminal: se buscan los lugares habituales de `claude`.
+pub fn claude_bin(home: &Path) -> PathBuf {
+    [
+        home.join(".local/bin/claude"),
+        PathBuf::from("/opt/homebrew/bin/claude"),
+        PathBuf::from("/usr/local/bin/claude"),
+        home.join(".claude/local/claude"),
+    ]
+    .into_iter()
+    .find(|p| p.is_file())
+    .unwrap_or_else(|| PathBuf::from("claude"))
 }
 
 /// Argumentos de `claude mcp add` (Claude Code guarda su estado vivo en `~/.claude.json`: no se edita a mano).

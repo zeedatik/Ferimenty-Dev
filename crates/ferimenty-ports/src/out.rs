@@ -391,7 +391,11 @@ pub trait FirstRun: Send + Sync {
     async fn cancel_local_model(&self);
     async fn skip_local_model(&self) -> Result<(), FerimentyError>;
     /// `client`: `auto`, `codex`, `claude-code` o `claude-desktop`.
-    async fn connect_ai(&self, client: &str) -> Result<serde_json::Value, FerimentyError>;
+    async fn connect_ai(
+        &self,
+        client: &str,
+        replace: bool,
+    ) -> Result<serde_json::Value, FerimentyError>;
 }
 
 #[async_trait]
