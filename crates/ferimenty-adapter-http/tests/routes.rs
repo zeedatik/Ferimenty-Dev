@@ -658,9 +658,12 @@ fn fx() -> Fx {
     let front = dir.path().join("front");
     std::fs::create_dir_all(front.join("js")).unwrap();
     std::fs::write(front.join("index.html"), "<html>ok</html>").unwrap();
-    for f in ["proyecto.html", "editor.html"] {
+    for f in ["proyecto.html", "editor.html", "arranque.html"] {
         std::fs::write(front.join(f), "x").unwrap();
     }
+    std::fs::create_dir_all(front.join("legal")).unwrap();
+    std::fs::write(front.join("legal/index.html"), "legal").unwrap();
+    std::fs::write(front.join("legal/acuerdo-de-usuario.html"), "acuerdo").unwrap();
     std::fs::write(front.join("js/a.js"), "1").unwrap();
     let media = dir.path().join("data/p1/renders");
     std::fs::create_dir_all(&media).unwrap();
@@ -1032,6 +1035,9 @@ async fn every_route_answers_with_its_status() {
         (Method::GET, "/", None, 200),
         (Method::GET, "/proyecto.html", None, 200),
         (Method::GET, "/editor.html", None, 200),
+        (Method::GET, "/arranque.html", None, 200),
+        (Method::GET, "/legal/", None, 200),
+        (Method::GET, "/legal/acuerdo-de-usuario.html", None, 200),
         (Method::GET, "/js/a.js", None, 200),
         (Method::GET, "/js/../index.html", None, 404),
         (

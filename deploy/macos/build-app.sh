@@ -54,8 +54,8 @@ xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macosx14.
 install -m 0644 deploy/macos/Ferimenty.icns "$resources/Ferimenty.icns"
 install -m 0755 "$bin" "$resources/ferimenty"
 install -m 0644 deploy/profiles/dev-mac.toml "$resources/perfil-macos.toml"
-cp front/index.html front/proyecto.html front/editor.html "$resources/front"
-cp -R front/assets front/css front/js "$resources/front"
+cp front/index.html front/proyecto.html front/editor.html front/arranque.html "$resources/front"
+cp -R front/assets front/css front/js front/legal "$resources/front"
 mkdir -- "$out"
 if ! mv "$bundle" "$out/Contents"; then
   rmdir "$out"
