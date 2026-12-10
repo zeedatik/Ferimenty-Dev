@@ -115,7 +115,29 @@
           <p id="ayuda-detallado" class="field__help help-text" hidden>Tu IA de pago escribe y critica el guion y hace las imágenes. Es la calidad más alta y la que más tokens gasta.</p>
         </div>
         <div id="f-estilo-propio" hidden>
-          <div class="notice notice--info" role="note"><p>Estas opciones usan tu IA de pago. Todavía no hay una vinculada: puedes preparar el estilo ahora y vincularla después en «Conexiones locales». Mientras tanto el proyecto se hace con la IA local.</p></div>
+          <fieldset class="field" id="f-ia-pago" aria-describedby="f-ia-pago-ayuda">
+            <legend>Tu IA de pago</legend>
+            <p id="f-ia-pago-ayuda" class="field__help">Tú decides qué IA ilustra y qué le autorizas. Ferimenty no limita lo que gasta: eso lo controlas tú en tu IA.</p>
+            <div class="field">
+              <label for="f-ia-proveedor">¿Cuál usarás?</label>
+              <select id="f-ia-proveedor" aria-describedby="f-ia-error">
+                <option value="">Elige una…</option>
+                <option value="Claude">Claude (Anthropic)</option>
+                <option value="Codex">Codex / ChatGPT (OpenAI)</option>
+                <option value="Gemini">Gemini (Google)</option>
+                <option value="otra">Otra…</option>
+              </select>
+              <input id="f-ia-otra" type="text" maxlength="60" placeholder="Nombre de tu IA" aria-label="Nombre de tu IA" hidden>
+            </div>
+            <div class="choices choices--stack" role="radiogroup" aria-label="Cómo se conecta">
+              <label class="choice"><input type="radio" name="ia-ruta" value="mcp" checked><span>Por MCP: tu IA se conecta a Ferimenty y la abre ella misma (la más simple)</span></label>
+              <label class="choice"><input type="radio" name="ia-ruta" value="cli"><span>Por línea de comandos de tu suscripción</span></label>
+              <label class="choice"><input type="radio" name="ia-ruta" value="api"><span>Con una clave de API</span></label>
+            </div>
+            <label class="choice"><input type="checkbox" id="f-ia-consentimiento"><span>Autorizo que esa IA reciba el texto de este proyecto (guion, escenas y referencias de estilo) para hacer las ilustraciones.</span></label>
+            <label class="choice" id="f-ia-terminos-fila" hidden><input type="checkbox" id="f-ia-terminos"><span>Verifiqué que los términos de mi suscripción permiten usar su línea de comandos de esta forma.</span></label>
+            <p id="f-ia-error" class="field__warn" role="alert" hidden></p>
+          </fieldset>
           <p class="field__help">Elige otro estilo de imágenes más allá de los predefinidos. Puedes describirlo, subir imágenes de referencia o hacer las dos cosas; ninguna es obligatoria por separado.</p>
           <div class="field">
             <label for="f-estilo-texto">Descripción del estilo <span class="text-soft">(opcional)</span></label>

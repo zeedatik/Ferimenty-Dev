@@ -225,11 +225,25 @@ async function verificarMocks(b) {
   const estiloFoto = await b.s("Page.captureScreenshot", { format: "png" });
   writeFileSync(join(OUT, "02c-estilo-propio.png"), Buffer.from(estiloFoto.data, "base64"));
   await b.evaluar(`(() => { document.querySelector('#f-nombre').value = 'Con estilo propio'; document.querySelector('#f-prompt').value = 'Una idea con estilo.'; document.querySelector('input[name=modo-voz][value=personajes]').click(); })()`);
+  // Sin elegir IA ni autorizar no se crea: se explica qué falta y no se navega.
+  await b.clic("#btn-crear");
+  await b.esperar("!document.querySelector('#f-ia-error').hidden");
+  ok(await b.evaluar("location.pathname !== '/proyecto.html' && document.querySelector('#f-ia-error').textContent.includes('Elige qué IA')"), "el modo de pago pide elegir la IA antes de crear");
+  await b.evaluar("(() => { const p = document.querySelector('#f-ia-proveedor'); p.value = 'Codex'; p.dispatchEvent(new Event('input')); })()");
+  await b.clic("#btn-crear");
+  await b.esperar("document.querySelector('#f-ia-error').textContent.includes('Autoriza')");
+  ok(await b.evaluar("location.pathname !== '/proyecto.html'"), "sin autorización tampoco se crea");
+  await b.clic("input[name=ia-ruta][value=cli]");
+  ok(await b.evaluar("!document.querySelector('#f-ia-terminos-fila').hidden"), "la vía de línea de comandos pide confirmar los términos");
+  await b.clic("input[name=ia-ruta][value=mcp]");
+  ok(await b.evaluar("document.querySelector('#f-ia-terminos-fila').hidden"), "por MCP no pide los términos de la línea de comandos");
+  await b.clic("#f-ia-consentimiento");
   await b.clic("#btn-crear");
   await b.esperar("location.pathname === '/proyecto.html'");
   const estiloId = new URL(await b.evaluar("location.href")).searchParams.get("id");
   const conEstilo = await (await fetch(`${BASE}/api/proyectos/${estiloId}`)).json();
   ok(conEstilo.ajustes.ia?.mode === "optimizado" && conEstilo.ajustes.ia?.style?.description === "acuarela suave, trazos finos", "el alta envía el modo de IA y la descripción del estilo");
+  ok(conEstilo.ajustes.ia?.provider === "Codex" && conEstilo.ajustes.ia?.route === "mcp" && conEstilo.ajustes.ia?.third_party_consent === true, "el alta envía la IA elegida, la vía y la autorización");
   ok(conEstilo.ajustes.modo_voz === "personajes", "el alta envía el formato de voz elegido");
 
   console.log("Validacion y alta");

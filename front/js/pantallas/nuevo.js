@@ -187,11 +187,42 @@ function aplicarModoIa() {
   $("#f-estilo-propio").hidden = modoIa() === "hibrido";
 }
 
+const rutaIa = () => form.querySelector("input[name=ia-ruta]:checked").value;
+const proveedorIa = () => ($("#f-ia-proveedor").value === "otra" ? $("#f-ia-otra").value.trim() : $("#f-ia-proveedor").value);
+
+/** Qué falta para que la IA de pago pueda empezar; vacío si todo está elegido y autorizado. */
+export function faltaIa({ modo, proveedor, ruta, consentimiento, terminos }) {
+  if (modo === "hibrido") return "";
+  if (!proveedor) return "Elige qué IA de pago usarás.";
+  if (!consentimiento) return "Autoriza que esa IA reciba el texto del proyecto, o cambia al modo híbrido.";
+  if (ruta === "cli" && !terminos) return "Confirma que los términos de tu suscripción permiten la línea de comandos.";
+  return "";
+}
+
+function faltaIaForm() {
+  return faltaIa({ modo: modoIa(), proveedor: proveedorIa(), ruta: rutaIa(),
+    consentimiento: $("#f-ia-consentimiento").checked, terminos: $("#f-ia-terminos").checked });
+}
+
 function ajustesIa() {
   const modo = modoIa();
   if (modo === "hibrido") return {};
   const descripcion = $("#f-estilo-texto").value.trim();
-  return { ia: { mode: modo, ...(descripcion ? { style: { description: descripcion } } : {}) } };
+  const ruta = rutaIa();
+  return { ia: {
+    mode: modo, route: ruta, provider: proveedorIa(),
+    third_party_consent: $("#f-ia-consentimiento").checked,
+    ...(ruta === "cli" ? { cli_terms_acknowledged: $("#f-ia-terminos").checked } : {}),
+    ...(descripcion ? { style: { description: descripcion } } : {}),
+  } };
+}
+
+function aplicarIaPago() {
+  $("#f-ia-otra").hidden = $("#f-ia-proveedor").value !== "otra";
+  $("#f-ia-terminos-fila").hidden = rutaIa() !== "cli";
+  const aviso = $("#f-ia-error");
+  aviso.hidden = true;
+  aviso.textContent = "";
 }
 
 function cuerpo() {
@@ -239,6 +270,9 @@ export function iniciarNuevo() {
   aplicarDensidad();
   form.querySelectorAll("input[name=modo-ia]").forEach((i) => i.addEventListener("change", aplicarModoIa));
   aplicarModoIa();
+  ["#f-ia-proveedor", "#f-ia-otra", "#f-ia-consentimiento", "#f-ia-terminos"].forEach((sel) => $(sel).addEventListener("input", aplicarIaPago));
+  form.querySelectorAll("input[name=ia-ruta]").forEach((i) => i.addEventListener("change", aplicarIaPago));
+  aplicarIaPago();
   form.querySelectorAll(".help-button").forEach((b) => b.addEventListener("click", () => {
     const panel = document.getElementById(b.dataset.ayuda);
     const abierto = b.getAttribute("aria-expanded") === "true";
@@ -267,6 +301,13 @@ export function iniciarNuevo() {
     const errs = validar();
     pintarErrores(errs);
     if (errs.length) return;
+    const falta = faltaIaForm();
+    if (falta) {
+      const aviso = $("#f-ia-error");
+      aviso.textContent = falta; aviso.hidden = false;
+      aviso.scrollIntoView({ block: "center" });
+      return;
+    }
     const btn = $("#btn-crear");
     btn.disabled = true; btn.textContent = "Creando...";
     try {
