@@ -2,6 +2,7 @@ import * as api from "../nucleo/api.js";
 import { anunciar, aviso, boton, h, icono, reemplazar } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
 import { FORMATOS } from "../nucleo/formatos.js";
+import { nombreArchivo } from "../nucleo/formato.js";
 
 function configurar(proyecto, alEncolar) {
   const checks = Object.entries(FORMATOS).map(([aspecto, formato]) => ({
@@ -51,12 +52,13 @@ export function controlesExportacion(proyecto, renders, ocupado, alEncolar) {
     if (!match) return [];
     const subtitulos = render.incluir_subtitulos === true ? "Con subtítulos"
       : render.incluir_subtitulos === false ? "Sin subtítulos" : "Subtítulos sin registro";
-    return [{ render, etiqueta: `Descargar MP4 ${match[1]}×${match[2]} · ${subtitulos}` }];
+    return [{ render, etiqueta: `Descargar MP4 ${match[1]}×${match[2]} · ${subtitulos}`,
+      guardarComo: nombreArchivo(proyecto.nombre, "mp4", `${match[1]}x${match[2]}`, render.incluir_subtitulos === true ? "con subtítulos" : render.incluir_subtitulos === false ? "sin subtítulos" : "") }];
   });
   return h("section", { class: "versions" },
     h("h3", { class: "subhead" }, "Exportaciones"),
     boton("Exportar formatos", { id: "btn-exportar-formatos", ic: "descarga", disabled: ocupado, onclick: () => configurar(proyecto, alEncolar) }),
     archivos.length ? h("ul", { class: "downloads", role: "list" },
-      ...archivos.map(({ render, etiqueta }) => h("li", null,
-        h("a", { class: "text-link", href: render.url, download: render.nombre }, icono("descarga"), h("span", null, etiqueta))))) : null);
+      ...archivos.map(({ render, etiqueta, guardarComo }) => h("li", null,
+        h("a", { class: "text-link", href: render.url, download: guardarComo }, icono("descarga"), h("span", null, etiqueta))))) : null);
 }

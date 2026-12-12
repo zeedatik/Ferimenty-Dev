@@ -113,3 +113,18 @@ export function nombreVoz(voz) {
   if (typeof voz === "string") return voz;
   return voz.builtin || voz.sample || "predeterminada";
 }
+
+/**
+ * Nombre con el que se sugiere guardar un archivo: el del proyecto, sin los caracteres que un sistema de archivos
+ * no admite, con un sufijo opcional («v2», «parte 2», «1080x1920»). Siempre termina en `.extension`.
+ */
+export function nombreArchivo(nombreProyecto, extension, ...sufijos) {
+  const base = String(nombreProyecto ?? "")
+    .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s-]+|[.\s-]+$/g, "")
+    .slice(0, 80)
+    .trim() || "video";
+  const extra = sufijos.filter(Boolean).join(" ");
+  return `${base}${extra ? " " + extra : ""}.${extension}`;
+}

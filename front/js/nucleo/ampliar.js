@@ -38,7 +38,7 @@ export function abrirVisor(lista, inicio) {
     titulo.textContent = item.archivo || "Imagen";
     cuenta.textContent = `${i + 1} de ${lista.length}`;
     descarga.href = item.bajar || item.url;
-    descarga.download = item.archivo || "";
+    descarga.download = item.guardarComo || item.archivo || "";
     ant.hidden = i === 0;
     sig.hidden = i === lista.length - 1;
     [].forEach.call(tira.children, (b, n) => {

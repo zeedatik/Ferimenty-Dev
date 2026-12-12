@@ -15,6 +15,7 @@ import { renderGuion } from "./guion.js";
 import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
 import { controlesExportacion } from "./exportaciones.js";
 import { miniaturaAmpliable } from "../nucleo/ampliar.js";
+import { nombreArchivo } from "../nucleo/formato.js";
 
 const id = parametro("id");
 const ETIQUETA_ESFUERZO = { low: "rápido", medium: "equilibrado", high: "a fondo" };
@@ -465,7 +466,7 @@ function pintarResultado() {
         h("p", null, h("span", { class: "ai-label" }, "Generado con IA")),
         h("p", { class: "text-small text-soft" }, "Este video usa voz sintética. No lo presentes como una grabación real."),
         h("ul", { class: "downloads", role: "list" }, elegida.partes.map((p) => h("li", null,
-          h("a", { class: "button", href: p.url, download: p.nombre }, icono("descarga"), h("span", null, `Descargar MP4 maestro${elegida.partes.length > 1 ? " parte " + p.parte : ""} · ${bytes(p.bytes)}`))))),
+          h("a", { class: "button", href: p.url, download: nombreArchivo(proyecto.nombre, "mp4", elegida.v > 1 ? "v" + elegida.v : "", elegida.partes.length > 1 ? "parte " + p.parte : "") }, icono("descarga"), h("span", null, `Descargar MP4 maestro${elegida.partes.length > 1 ? " parte " + p.parte : ""} · ${bytes(p.bytes)}`))))),
         vids.length > 1 ? h("div", { class: "versions" }, h("h3", { class: "subhead" }, "Versiones"),
           h("div", { class: "row" }, vids.map((x) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": x.v === elegida.v ? "true" : "false", onclick: () => { versionVideo = x.v; pintarResultado(); } }, "v" + x.v)))) : null)));
   }
@@ -482,6 +483,7 @@ function pintarResultado() {
       alt: text.length > 80 ? text.slice(0, 77) + "..." : text,
       archivo: file,
       bajar: api.mediaUrl(id, "png", file),
+      guardarComo: nombreArchivo(proyecto.nombre, "png", file.replace(/\.png$/, "")),
     }));
     partes.push(h("div", { class: "pngs" },
       h("h3", { class: "subhead" }, `${conPng.length} PNG · ${proyecto.beats.length} momentos clave`),
@@ -490,7 +492,7 @@ function pintarResultado() {
         const alt = text.length > 80 ? text.slice(0, 77) + "..." : text;
         return h("li", { class: "png" },
           miniaturaAmpliable(h("img", { src: url, alt, width: png.ancho, height: png.alto, loading: "lazy", class: aspecto }), listaVisor, n),
-          h("a", { class: "text-link", href: api.mediaUrl(id, "png", file), download: file }, icono("descarga"), h("span", null, `Descargar ${file}`)));
+          h("a", { class: "text-link", href: api.mediaUrl(id, "png", file), download: nombreArchivo(proyecto.nombre, "png", file.replace(/\.png$/, "")) }, icono("descarga"), h("span", null, `Descargar ${file}`)));
       }))));
   }
   reemplazar(cont, partes);
