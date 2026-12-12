@@ -24,7 +24,7 @@ const PREVIEW_STORE: &str = "_voces";
 #[async_trait]
 impl CatalogService for App {
     async fn video_quota_status(&self) -> Option<serde_json::Value> {
-        Some(self.video_quota()?.status().await)
+        Some(self.video_quota()?.quota_status().await)
     }
 
     async fn styles(&self) -> Vec<StylePresetInfo> {

@@ -438,7 +438,7 @@ pub trait VideoQuota: Send + Sync {
     /// Reserva un video para el proyecto (idempotente por proyecto). `QuotaExceeded` si no quedan. Sin licencia
     /// firmada vigente no aplica límites y devuelve `Ok`.
     async fn reserve_video(&self, project: &ProjectId) -> Result<(), FerimentyError>;
-    async fn status(&self) -> serde_json::Value;
+    async fn quota_status(&self) -> serde_json::Value;
 }
 
 #[async_trait]

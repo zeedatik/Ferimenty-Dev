@@ -804,7 +804,16 @@ where
             .or_else(|| usable.first());
         let high_quality = usable.iter().any(|v| v.calidad.as_deref() == Some("alta"));
         let engine = self.app.voice_engine_status().await;
+        let account_quota = self.app.video_quota_status().await;
         let mut warnings = Vec::new();
+        if let Some(q) = &account_quota
+            && q["aplicada"] == true
+            && q["restan"] == 0
+        {
+            warnings.push(
+                "A la persona ya no le quedan videos hoy en su plan: dile que se renueva a medianoche UTC (cuota.reinicia_en) y que puede ver sus planes desde la app; create_project y run_all fallarán con quota_exceeded.",
+            );
+        }
         if !high_quality {
             warnings.push(
                 "Solo hay voces de calidad baja (voz del sistema). La voz de alta calidad no está instalada y no puede instalarse desde aquí: dile a la persona que se instala desde la pantalla Voz de la app, y ofrécele seguir con la voz disponible.",
@@ -876,6 +885,7 @@ where
             ],
             "readiness": {
                 "voice_engine": engine,
+                "quota": account_quota,
                 "high_quality_voice": high_quality,
                 "warnings": warnings,
             },

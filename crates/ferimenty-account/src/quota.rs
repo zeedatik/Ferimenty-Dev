@@ -8,7 +8,7 @@
 use ferimenty_licensing::eval::{EvalEnv, LicenseState, evaluate_verified};
 use ferimenty_licensing::license::{LeaseSource, License};
 use ferimenty_licensing::quota::{
-    Decision, DenyReason, GUEST_VIDEOS_PER_DAY, FREE_VIDEOS_PER_DAY, Ledger, LedgerEvent,
+    Decision, DenyReason, FREE_VIDEOS_PER_DAY, GUEST_VIDEOS_PER_DAY, Ledger, LedgerEvent,
     PremiumSource, PremiumSourceKind, Request, Reserve, Rights, decide_for,
 };
 use ferimenty_licensing::time::{Instant, day_index, next_day_start};

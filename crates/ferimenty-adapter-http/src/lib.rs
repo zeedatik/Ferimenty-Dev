@@ -2,6 +2,7 @@
 
 mod api;
 mod arranque;
+mod cuenta;
 mod equipo;
 mod events;
 mod illustration;
@@ -19,8 +20,8 @@ use axum::{
     routing::{delete, get, patch, post, put},
 };
 use ferimenty_ports::{
-    ArtifactStore, CatalogService, EventQuery, FirstRun, IllustrationService, LocalEnvironment,
-    PipelineService, ProjectService, SceneEditService,
+    Account, ArtifactStore, CatalogService, EventQuery, FirstRun, IllustrationService,
+    LocalEnvironment, PipelineService, ProjectService, SceneEditService,
 };
 use problem::Problem;
 use std::{path::Path, sync::Arc, time::Duration};
@@ -36,6 +37,7 @@ pub struct HttpState {
     pub environment: Arc<dyn LocalEnvironment>,
     pub illustration: Arc<dyn IllustrationService>,
     pub first_run: Arc<dyn FirstRun>,
+    pub account: Arc<dyn Account>,
 }
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -59,6 +61,17 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         )
         .route("/arranque/modelo-local/omitir", post(arranque::skip_model))
         .route("/arranque/conectar-ia", post(arranque::connect_ai))
+        .route("/cuenta", get(cuenta::status))
+        .route(
+            "/cuenta/vincular",
+            get(cuenta::link_status).post(cuenta::start_link),
+        )
+        .route(
+            "/cuenta/continuar-sin-cuenta",
+            post(cuenta::continue_without),
+        )
+        .route("/cuenta/cerrar-sesion", post(cuenta::sign_out))
+        .route("/cuenta/abrir-web", post(cuenta::open_web))
         .route(
             "/configuracion/modelo-local",
             get(arranque::local_model)

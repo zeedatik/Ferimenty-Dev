@@ -943,6 +943,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "clap",
+ "ferimenty-account",
  "ferimenty-adapter-align-proportional",
  "ferimenty-adapter-capture-chromium",
  "ferimenty-adapter-ffmpeg",
@@ -969,6 +970,29 @@ dependencies = [
  "tokio",
  "toml",
  "tracing-subscriber",
+ "wiremock",
+]
+
+[[package]]
+name = "ferimenty-account"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "ed25519-dalek",
+ "ferimenty-config",
+ "ferimenty-domain",
+ "ferimenty-licensing",
+ "ferimenty-ports",
+ "getrandom 0.4.3",
+ "hex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
  "wiremock",
 ]
 
@@ -1186,12 +1210,16 @@ dependencies = [
  "async-trait",
  "axum",
  "ed25519-dalek",
+ "ferimenty-account",
  "ferimenty-cloud-core",
  "ferimenty-cloud-testkit",
+ "ferimenty-domain",
  "ferimenty-licensing",
+ "ferimenty-ports",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "tokio",
  "tower",
 ]

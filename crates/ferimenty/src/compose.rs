@@ -44,6 +44,8 @@ pub struct Built {
     pub artifacts: Arc<FsArtifactStore>,
     pub data_dir: PathBuf,
     pub config: Config,
+    /// Cuenta de la persona; el `App` ya usa su cuota. `serve` arranca su mantenimiento en segundo plano.
+    pub account: Arc<ferimenty_account::AccountService>,
 }
 
 fn cfg_err(e: ferimenty_config::ConfigError) -> FerimentyError {
@@ -350,10 +352,14 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         ids: Arc::new(RandomIdGen::default()),
         gate: Arc::new(gate),
     };
+    let app = App::new(deps, app_cfg);
+    let account = crate::cuenta::build_account(&cfg.cloud, &data_dir)?;
+    app.set_video_quota(Arc::new(ferimenty_account::AccountHandle(account.clone())));
     Ok(Built {
-        app: App::new(deps, app_cfg),
+        app,
         artifacts,
         data_dir,
         config: cfg.clone(),
+        account,
     })
 }

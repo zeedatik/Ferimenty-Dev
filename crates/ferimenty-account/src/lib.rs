@@ -17,5 +17,15 @@ pub mod service;
 pub mod state;
 
 pub use service::{
-    AccountHandle, AccountService, AccountSettings, BUILT_IN_ROOT_KEY, BrowserOpener, DEFAULT_ORIGIN,
+    AccountHandle, AccountService, AccountSettings, BUILT_IN_ROOT_KEY, BrowserOpener,
+    DEFAULT_ORIGIN,
 };
+
+/// Reloj a partir de una función que devuelve segundos Unix (útil en pruebas y en composiciones sin `chrono`).
+pub struct FnClock(pub std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
+
+impl ferimenty_domain::Clock for FnClock {
+    fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::from_timestamp((self.0)(), 0).unwrap_or_default()
+    }
+}

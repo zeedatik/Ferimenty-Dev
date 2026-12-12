@@ -88,8 +88,9 @@ impl AccountSettings {
         if let Some(root) = &root {
             trust = TrustStore::root_only(*root);
             if let Some(path) = keyset_path {
-                let token = std::fs::read_to_string(&path)
-                    .map_err(|e| format!("no pude leer el conjunto de claves {}: {e}", path.display()))?;
+                let token = std::fs::read_to_string(&path).map_err(|e| {
+                    format!("no pude leer el conjunto de claves {}: {e}", path.display())
+                })?;
                 trust
                     .apply_keyset(token.trim(), root, now_unix())
                     .map_err(|e| format!("conjunto de claves inválido: {e}"))?;
@@ -270,10 +271,10 @@ impl AccountService {
         if let Some(id) = &g.identity {
             return Ok(id.clone());
         }
-        let id = Arc::new(
-            Identity::load_or_create(self.store.dir())
-                .map_err(|e| FerimentyError::Internal(format!("identidad de la instalación: {e}")))?,
-        );
+        let id =
+            Arc::new(Identity::load_or_create(self.store.dir()).map_err(|e| {
+                FerimentyError::Internal(format!("identidad de la instalación: {e}"))
+            })?);
         g.identity = Some(id.clone());
         Ok(id)
     }
@@ -299,14 +300,6 @@ impl AccountService {
                 g.saved.ultimo_visto = Some(g.saved.ultimo_visto.unwrap_or(0).max(t));
             });
         }
-    }
-
-    fn license(&self) -> Option<License> {
-        let (token, trust) = {
-            let g = self.inner.lock().unwrap();
-            (g.saved.licencia.clone()?, g.trust.clone())
-        };
-        verify_license(&token, &trust, self.server_now()).ok()
     }
 
     // ---------------------------------------------------------------- red
@@ -524,7 +517,8 @@ impl AccountService {
             None
         };
         let _guard = self.net.lock().await;
-        let body = json!({"install_id": identity.install_id, "integridad": {"build_id": self.build_id}});
+        let body =
+            json!({"install_id": identity.install_id, "integridad": {"build_id": self.build_id}});
         match self
             .post("/v1/licencia/renovar", Some(&body), bearer.as_deref())
             .await
@@ -605,14 +599,18 @@ impl AccountService {
     }
 
     fn apply_token_response(&self, body: &Value, identity: &Identity) -> Result<(), Fail> {
-        let missing = || FerimentyError::Unavailable("La respuesta de tu cuenta está incompleta.".into());
+        let missing =
+            || FerimentyError::Unavailable("La respuesta de tu cuenta está incompleta.".into());
         let refresh = body["token_actualizacion"].as_str().ok_or_else(missing)?;
         let access = body["token_acceso"].as_str().ok_or_else(missing)?;
         let expires = body["token_acceso_expira_en"]
             .as_str()
             .and_then(parse_rfc3339)
             .unwrap_or(self.server_now() + 600);
-        self.adopt_license(body["licencia"]["frl1"].as_str().unwrap_or_default(), identity)?;
+        self.adopt_license(
+            body["licencia"]["frl1"].as_str().unwrap_or_default(),
+            identity,
+        )?;
         let user = body["cuenta"]["usuario"].as_str().map(str::to_owned);
         self.update(|g| {
             g.saved.vinculada = true;
@@ -739,11 +737,12 @@ impl AccountService {
     pub async fn start_link_arc(self: &Arc<Self>) -> Result<Value, Fail> {
         self.cloud()?;
         // Un código vivo se reutiliza: el servidor limita los intentos por código.
+        let now = self.server_now();
         let reuse = {
             let g = self.inner.lock().unwrap();
             g.link
                 .as_ref()
-                .filter(|l| l.state == LinkState::Pending && l.expires_at > self.server_now())
+                .filter(|l| l.state == LinkState::Pending && l.expires_at > now)
                 .map(|l| (l.code.clone(), l.expires_at))
         };
         let (code, expires_at) = match reuse {
@@ -949,8 +948,7 @@ fn allowed_web_url(origin: &str, url: &str) -> bool {
     match rest {
         "/cuenta/" | "/planes/" => true,
         _ => rest.strip_prefix("/activar/?codigo=").is_some_and(|c| {
-            (1..=16).contains(&c.len())
-                && c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            (1..=16).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         }),
     }
 }
@@ -1102,7 +1100,7 @@ impl VideoQuota for AccountHandle {
         })
     }
 
-    async fn status(&self) -> Value {
+    async fn quota_status(&self) -> Value {
         self.0.status_json()["cuota"].clone()
     }
 }
@@ -1156,7 +1154,8 @@ mod tests {
         assert_eq!(s.origin, "http://127.0.0.1:9999");
         assert!(!s.enabled);
 
-        let bad_origin = |k: &str| (k == "FERIMENTY_CLOUD_ORIGIN").then(|| "http://ferimenty.com".to_owned());
+        let bad_origin =
+            |k: &str| (k == "FERIMENTY_CLOUD_ORIGIN").then(|| "http://ferimenty.com".to_owned());
         assert!(AccountSettings::from_config(&cfg, &bad_origin).is_err());
         let bad_key = |k: &str| (k == "FERIMENTY_CLOUD_ROOT_KEY").then(|| "00".to_owned());
         assert!(AccountSettings::from_config(&cfg, &bad_key).is_err());

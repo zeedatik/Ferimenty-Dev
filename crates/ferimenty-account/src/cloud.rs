@@ -19,7 +19,10 @@ pub enum CloudError {
     /// La respuesta no trae una firma válida de una llave de confianza.
     Unverified(String),
     /// Respuesta de error del servicio (`problem+json`) con su `code` estable.
-    Problem { status: u16, code: String },
+    Problem {
+        status: u16,
+        code: String,
+    },
     Malformed(String),
 }
 
@@ -136,8 +139,8 @@ impl CloudClient {
             None => Vec::new(),
         };
         let op = new_operation_id();
-        let dest = http_destination(&self.host, path)
-            .map_err(|e| CloudError::Malformed(e.to_string()))?;
+        let dest =
+            http_destination(&self.host, path).map_err(|e| CloudError::Malformed(e.to_string()))?;
         let proof = sign_possession(
             identity.signing(),
             "POST",
