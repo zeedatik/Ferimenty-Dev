@@ -14,6 +14,7 @@ import { renderGuion } from "./guion.js";
 
 import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
 import { controlesExportacion } from "./exportaciones.js";
+import { miniaturaAmpliable } from "../nucleo/ampliar.js";
 
 const id = parametro("id");
 const ETIQUETA_ESFUERZO = { low: "rápido", medium: "equilibrado", high: "a fondo" };
@@ -129,6 +130,7 @@ function pintarCabecera() {
   const info = infoEstado(proyecto.estado);
   const acciones = h("div", { class: "row head-actions" },
     puedeAutomatico() ? boton("Correr todo automático", { disabled: activo, onclick: correrAutomatico }) : null,
+    versionesVideo().length ? boton("Ver video final", { clase: "button--quiet", ic: "descarga", onclick: irAlResultado }) : null,
     proyecto.beats.length ? h("a", { class: "button button--quiet", href: `/editor.html?id=${encodeURIComponent(id)}` }, "Editor de escenas") : null,
     boton("Editar detalles", { clase: "button--quiet", disabled: activo, onclick: editarDetalles }),
     boton("Borrar", { clase: "button--quiet", ic: "borrar", disabled: activo, onclick: borrar }));
@@ -415,6 +417,26 @@ function versionesVideo() {
   return [...mapa.entries()].sort((a, b) => a[0] - b[0]).map(([v, partes]) => ({ v, partes: partes.sort((a, b) => a.parte - b.parte) }));
 }
 
+// Tamaño del video en «Resultado»: normal, grande (más visible a la izquierda) o cine (todo el ancho, fondo oscuro).
+const TAMANOS_VIDEO = [["normal", "Normal"], ["grande", "Grande"], ["cine", "Cine"]];
+let tamanoVideo = (() => { try { const v = localStorage.getItem("fer-video-tamano"); return TAMANOS_VIDEO.some(([k]) => k === v) ? v : "grande"; } catch { return "grande"; } })();
+function elegirTamanoVideo(k) {
+  tamanoVideo = k;
+  try { localStorage.setItem("fer-video-tamano", k); } catch { /* sin almacenamiento: vale solo en esta vista */ }
+  pintarResultado();
+}
+function pantallaCompleta() {
+  const v = document.querySelector("#resultado video");
+  if (v?.requestFullscreen) v.requestFullscreen().catch(() => {});
+  else if (v?.webkitEnterFullscreen) v.webkitEnterFullscreen();
+}
+function irAlResultado() {
+  const sec = $("#seccion-resultado");
+  if (!sec || sec.hidden) return;
+  sec.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  sec.querySelector("h2")?.focus?.({ preventScroll: true });
+}
+
 function pintarResultado() {
   const sec = $("#seccion-resultado");
   const vids = versionesVideo();
@@ -433,8 +455,12 @@ function pintarResultado() {
   const partes = [];
   if (elegida) {
     const principal = elegida.partes[0];
-    partes.push(h("div", { class: "result-video" },
-      h("div", { class: "viewer viewer--light" }, h("video", { controls: true, preload: "metadata", src: principal.url, "aria-label": `Video ${proyecto.nombre}, versión ${elegida.v}`, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })),
+    partes.push(h("div", { class: "result-tools row", role: "group", "aria-label": "Tamaño del video" },
+      h("span", { class: "text-small text-soft" }, "Tamaño"),
+      ...TAMANOS_VIDEO.map(([k, nombre]) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": k === tamanoVideo ? "true" : "false", onclick: () => elegirTamanoVideo(k) }, nombre)),
+      h("button", { type: "button", class: "button button--quiet", onclick: pantallaCompleta }, "Pantalla completa")));
+    partes.push(h("div", { class: "result-video result-video--" + tamanoVideo },
+      h("div", { class: "viewer " + (tamanoVideo === "cine" ? "viewer--cine" : "viewer--light") }, h("video", { controls: true, preload: "metadata", src: principal.url, "aria-label": `Video ${proyecto.nombre}, versión ${elegida.v}`, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })),
       h("div", { class: "result-video__side" },
         h("p", null, h("span", { class: "ai-label" }, "Generado con IA")),
         h("p", { class: "text-small text-soft" }, "Este video usa voz sintética. No lo presentes como una grabación real."),
@@ -451,12 +477,19 @@ function pintarResultado() {
   }
   if (conPng.length) {
     const aspecto = FORMATOS[proyecto.ajustes.estilo.aspecto].vista;
+    const listaVisor = conPng.map(({ png, file, text }) => ({
+      url: api.mediaUrl(id, "png", file, png.sha256.slice(0, 10)),
+      alt: text.length > 80 ? text.slice(0, 77) + "..." : text,
+      archivo: file,
+      bajar: api.mediaUrl(id, "png", file),
+    }));
     partes.push(h("div", { class: "pngs" },
       h("h3", { class: "subhead" }, `${conPng.length} PNG · ${proyecto.beats.length} momentos clave`),
-      h("ul", { class: "png-grid", role: "list" }, conPng.map(({ png, file, text }) => {
+      h("ul", { class: "png-grid", role: "list" }, conPng.map(({ png, file, text }, n) => {
         const url = api.mediaUrl(id, "png", file, png.sha256.slice(0, 10));
+        const alt = text.length > 80 ? text.slice(0, 77) + "..." : text;
         return h("li", { class: "png" },
-          h("img", { src: url, alt: text.length > 80 ? text.slice(0, 77) + "..." : text, width: png.ancho, height: png.alto, loading: "lazy", class: aspecto }),
+          miniaturaAmpliable(h("img", { src: url, alt, width: png.ancho, height: png.alto, loading: "lazy", class: aspecto }), listaVisor, n),
           h("a", { class: "text-link", href: api.mediaUrl(id, "png", file), download: file }, icono("descarga"), h("span", null, `Descargar ${file}`)));
       }))));
   }

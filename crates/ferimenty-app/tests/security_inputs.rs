@@ -400,7 +400,7 @@ async fn scene_direction_and_spec_are_bounded() {
     let check = h.app.check_direction(&id, &beat, d).await.unwrap();
     assert_eq!(check.direction.user_note.as_deref(), Some("{\\an8\\fs500}"));
     // Una spec gigante se rechaza antes de parsear.
-    let spec = json!({"beat_id": beat.as_str(), "pad": "x".repeat(70_000)});
+    let spec = json!({"beat_id": beat.as_str(), "pad": "x".repeat(140_000)});
     let e = h
         .app
         .submit_scene_spec(&id, &beat, spec, None)

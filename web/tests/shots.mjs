@@ -17,7 +17,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const PAGES = [
   ['inicio', '/'], ['planes', '/planes/'], ['descarga', '/descarga/'], ['registro', '/registro/'], ['entrar', '/entrar/'],
   ['cuenta', '/cuenta/'], ['admin', '/cuenta/'], ['suscripcion', '/cuenta/suscripcion/'], ['exito', '/cuenta/suscripcion/estado/'],
-  ['activar', '/activar/'], ['app-acceso', '/app/acceso/'], ['lista', '/lista-de-espera/'],
+  ['activar', '/activar/'], ['activar-codigo', '/activar/?codigo=WDJB-MJHT'], ['activar-listo', '/activar/listo/?ok=1'], ['app-acceso', '/app/acceso/'], ['lista', '/lista-de-espera/'],
   ['legal-terminos', '/legal/terminos/'], ['instalacion', '/instalacion/'], ['404', '/nada/'],
 ];
 const WIDTHS = [390, 1100, 1280];
@@ -86,6 +86,26 @@ try {
       if (nombre === 'admin') {
         await esperarExpresion("document.querySelector('#gestionar-cuentas tbody')?.rows.length === 2 && document.querySelector('#gestionar-cuentas').offsetHeight > 0", 'El soporte no cargó las cuentas en /cuenta/');
       }
+      if (nombre === 'activar-codigo') {
+        // Traspaso desde la app: el código llega en ?codigo=, rellena el campo y desaparece de la barra de direcciones.
+        await esperarExpresion("document.querySelector('#user_code')?.value === 'WDJB-MJHT' && !document.querySelector('#desde-app').hidden", 'El código de ?codigo= no rellenó el campo');
+        if (await evaluar("location.search !== ''")) throw new Error('El código debe quitarse de la barra de direcciones');
+        if (w === 1100) {
+          await evaluar("document.querySelector('#form-codigo button[type=submit]').click()");
+          await esperarExpresion("!document.querySelector('#consentimiento').hidden", 'No apareció la pantalla de consentimiento');
+          await evaluar("document.querySelector('#acciones button').click()");
+          await esperarExpresion("location.pathname === '/activar/listo/' && location.search === '?ok=1'", 'Tras aprobar no se llegó a /activar/listo/?ok=1');
+          console.log('Navegador: ?codigo= rellena el campo, se confirma el equipo y se llega a la página de éxito');
+        }
+      }
+      if (nombre === 'activar-listo') {
+        await esperarExpresion("!document.querySelector('#cuenta-regresiva').hidden && /segundo/.test(document.querySelector('#segundos').textContent)", 'No hay cuenta regresiva visible');
+        if (w === 390) {
+          await dormir(5200);
+          if (!await evaluar("document.querySelector('#cuenta-regresiva').textContent.includes('Si Ferimenty no se abrió') && document.querySelector('#abrir-app').href === 'ferimenty://cuenta-vinculada'")) throw new Error('La cuenta regresiva no terminó con elegancia');
+          console.log('Navegador: cuenta regresiva de 5 s termina, intenta abrir la app y el botón sigue disponible');
+        }
+      }
       if (nombre === 'cuenta') {
         await esperarExpresion("document.querySelectorAll('.promo-option').length === 2 && document.querySelector('#promos').offsetHeight > 0", 'No apareció el catálogo de redes');
         if (!await evaluar(`(() => {
@@ -98,7 +118,7 @@ try {
         })()`)) throw new Error('La selección múltiple debe mostrar dos contornos y dos campos activos');
       }
       const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const de = document.documentElement; const anchos = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap,pre')).slice(0,3).map(e => e.tagName + '.' + e.className); return { sw: de.scrollWidth, iw: innerWidth, h: de.scrollHeight, anchos, pequeno: [...document.querySelectorAll('body *')].filter(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).slice(0,3).map(e => e.tagName + ':' + getComputedStyle(e).fontSize) }; })()` }, sessionId);
-      const v = result.value; const errs = eventos.filter((e) => (e.method === 'Runtime.exceptionThrown') || (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/status of 40[149]|status of 429/.test(e.params.entry.text)));
+      const v = result.value; const errs = eventos.filter((e) => (e.method === 'Runtime.exceptionThrown') || (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/status of 40[149]|status of 429|Failed to launch .ferimenty:./.test(e.params.entry.text)));
       const desborda = v.sw > v.iw;
       if (desborda || v.pequeno.length || errs.length) { fallos++; console.error(`  FALLO ${nombre}@${w}: sw=${v.sw} iw=${v.iw} anchos=${JSON.stringify(v.anchos)} pequeno=${JSON.stringify(v.pequeno)} errs=${JSON.stringify(errs.map((e) => e.params.exceptionDetails?.text || e.params.entry?.text))}`); }
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: Math.min(v.h, 4000), scale: 1 } }, sessionId);

@@ -1,6 +1,6 @@
 ---
 title: Vincular la app con un código
-description: Escribe el código que muestra la app de Ferimenty para vincular tu equipo con tu cuenta.
+description: Confirma el código que muestra la app de Ferimenty para vincular tu equipo con tu cuenta. La contraseña solo se escribe en este sitio.
 path: /activar/
 nav: cuenta
 page: activar
@@ -10,12 +10,14 @@ scripts: pages/link.js
 <section class="section">
   <div class="container prose">
     <h1>Vincular tu app con un código</h1>
-    <p class="lead">Úsalo cuando la app no pudo abrir tu navegador, o quieres iniciar desde otro equipo.</p>
+    <p class="lead">Ferimenty te trajo aquí para conectar tu cuenta con la app de este equipo. La contraseña se escribe solo en este sitio; la app nunca la pide.</p>
+    <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
+    <div id="desde-app" class="notice" hidden></div>
     <form id="form-codigo" class="form" novalidate>
       <div class="field">
         <label for="user_code">Código de la app</label>
         <input id="user_code" class="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" required aria-describedby="uc-ayuda">
-        <p id="uc-ayuda" class="hint">Tiene 8 caracteres, por ejemplo WDJB-MJHT. Vale 10 minutos.</p>
+        <p id="uc-ayuda" class="hint">Tiene 8 caracteres, por ejemplo WDJB-MJHT. Vale 10 minutos. Si la app no te trajo aquí con el código ya escrito, cópialo de la pantalla de Ferimenty.</p>
       </div>
       <button class="button" type="submit">Continuar</button>
     </form>
@@ -26,5 +28,6 @@ scripts: pages/link.js
       <div id="acciones"></div>
     </div>
     <div id="resultado" class="notice" hidden></div>
+    <p class="hint">¿Aún no tienes cuenta? <a href="/registro/">Créala aquí</a>. Es gratis y con ella tienes 4 videos al día en lugar de 1.</p>
   </div>
 </section>

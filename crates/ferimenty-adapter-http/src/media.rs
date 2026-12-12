@@ -20,6 +20,10 @@ pub fn static_front(dir: &FsPath) -> Router<HttpState> {
         .route_service("/proyecto.html", ServeFile::new(dir.join("proyecto.html")))
         .route_service("/editor.html", ServeFile::new(dir.join("editor.html")))
         .route_service("/arranque.html", ServeFile::new(dir.join("arranque.html")))
+        .route_service(
+            "/configuracion.html",
+            ServeFile::new(dir.join("configuracion.html")),
+        )
         .nest_service(
             "/css",
             ServeDir::new(dir.join("css")).append_index_html_on_directories(false),

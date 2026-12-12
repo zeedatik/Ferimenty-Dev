@@ -9,7 +9,7 @@ use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-const CLIENTS: [&str; 4] = ["auto", "codex", "claude-code", "claude-desktop"];
+const CLIENTS: [&str; 5] = ["auto", "estado", "codex", "claude-code", "claude-desktop"];
 
 async fn snapshot(s: &HttpState) -> Value {
     let voice = s.catalog.voice_engine_status().await;
@@ -79,10 +79,45 @@ pub async fn connect_ai(
 ) -> Result<Json<Value>, Problem> {
     if !CLIENTS.contains(&body.client.as_str()) {
         return Err(Problem::bad_request(
-            "client debe ser auto, codex, claude-code o claude-desktop",
+            "client debe ser auto, estado, codex, claude-code o claude-desktop",
         ));
     }
     Ok(Json(
         s.first_run.connect_ai(&body.client, body.replace).await?,
     ))
+}
+
+/// `GET /configuracion/modelo-local`: lo que hay abierto en esta máquina y la elección actual.
+pub async fn local_model(State(s): State<HttpState>) -> Json<Value> {
+    let found = s.environment.probe_servers().await;
+    Json(json!({
+        "actual": s.first_run.local_model_choice().await,
+        "servidores": found["servidores"],
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LocalModel {
+    adapter: String,
+    base_url: String,
+    model: String,
+}
+
+/// `PUT /configuracion/modelo-local`
+pub async fn set_local_model(
+    State(s): State<HttpState>,
+    Payload(body): Payload<LocalModel>,
+) -> Result<Json<Value>, Problem> {
+    s.first_run
+        .set_local_model_choice(&body.adapter, &body.base_url, &body.model)
+        .await?;
+    Ok(Json(
+        json!({"actual": s.first_run.local_model_choice().await}),
+    ))
+}
+
+/// `DELETE /configuracion/modelo-local`
+pub async fn clear_local_model(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
+    s.first_run.clear_local_model_choice().await?;
+    Ok(Json(json!({"actual": Value::Null})))
 }

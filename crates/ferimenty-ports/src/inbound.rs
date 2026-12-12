@@ -104,6 +104,63 @@ pub trait IllustrationService: Send + Sync {
         svg: String,
         expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError>;
+    /// Entrega la escena completa (SVG a lienzo entero con grupos de primer nivel que se animan): se sanea,
+    /// sustituye al arte de la plantilla, se captura y se quita su marca. La escena debe tener ya su spec.
+    async fn submit_scene_art(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        svg: String,
+        motion: Option<ferimenty_domain::ArtMotion>,
+        expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError>;
+    /// Biblioteca de estilos de dibujo de la persona (global, no de un proyecto). Solo la usa una IA de pago.
+    async fn style_library(&self) -> Result<Vec<StyleLibraryItem>, FerimentyError> {
+        Ok(Vec::new())
+    }
+    /// Crea (`id` vacío) o actualiza un estilo. `Validation` si el nombre o la descripción no valen.
+    async fn style_library_save(
+        &self,
+        _id: Option<&str>,
+        _name: &str,
+        _description: &str,
+    ) -> Result<StyleLibraryItem, FerimentyError> {
+        Err(FerimentyError::NotFound("biblioteca de estilos".into()))
+    }
+    /// Añade una imagen (PNG, JPEG o WebP, hasta 5 MiB) a un estilo; devuelve el estilo actualizado.
+    async fn style_library_add_image(
+        &self,
+        _id: &str,
+        _bytes: Vec<u8>,
+    ) -> Result<StyleLibraryItem, FerimentyError> {
+        Err(FerimentyError::NotFound("biblioteca de estilos".into()))
+    }
+    async fn style_library_remove_image(
+        &self,
+        _id: &str,
+        _image_id: &str,
+    ) -> Result<StyleLibraryItem, FerimentyError> {
+        Err(FerimentyError::NotFound("biblioteca de estilos".into()))
+    }
+    async fn style_library_delete(&self, _id: &str) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("biblioteca de estilos".into()))
+    }
+    /// Bytes y tipo de una imagen de un estilo guardado.
+    async fn style_library_image(
+        &self,
+        _id: &str,
+        _image_id: &str,
+    ) -> Result<(String, Vec<u8>), FerimentyError> {
+        Err(FerimentyError::NotFound("imagen de estilo".into()))
+    }
+    /// Copia un estilo guardado (descripción e imágenes) a los ajustes de un proyecto.
+    async fn style_library_apply(
+        &self,
+        _project: &ProjectId,
+        _id: &str,
+    ) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("biblioteca de estilos".into()))
+    }
     /// Bytes y tipo de una imagen de referencia del estilo propio, para que la IA externa la vea.
     async fn style_reference(
         &self,

@@ -158,6 +158,7 @@ function paso1() {
       h("p", null, "Ferimenty convierte tu idea en un guion, una voz, escenas y un video, todo en tu propio equipo. Antes de empezar, lee estos tres documentos. Se abren en otra pestaña, así no pierdes tu lugar aquí."),
       h("ul", { class: "arranque__docs" }, DOCUMENTOS.map(([nombre, url]) =>
         h("li", null, h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, nombre, h("span", { class: "sr-only" }, " (se abre en otra pestaña)"))))),
+      h("p", { class: "text-small text-soft" }, "Also in English: ", h("a", { href: "/legal/en/", hreflang: "en", lang: "en" }, "Legal documents (English, courtesy translation)")),
       fecha,
       h("label", { class: "choice", for: "acepto" }, caja, h("span", { class: "choice__label" }, "He leído y acepto el Acuerdo de usuario, los Términos y condiciones y el Aviso de privacidad.")),
       sinAceptar,
@@ -381,7 +382,7 @@ function pasoIa() {
   const sig = boton("Ahora no", { clase: "button--quiet", id: "btn-ia-sig", onclick: () => ir(7) });
   return {
     nodos: [
-      h("p", null, "Si usas Codex, Claude Code o Claude Desktop, Ferimenty puede conectarse con ellos con un solo botón para que escriban tus guiones. Es opcional."),
+      h("p", null, "Si usas Codex, Claude Code o Claude Desktop, Ferimenty puede conectarse con ellos con un solo botón para que escriban tus guiones, y deja instaladas sus skills para que sepan hacer videos con movimiento. Es opcional."),
       h("div", { class: "arranque__acciones" }, atras(5), conectar, sig),
       salida,
     ],

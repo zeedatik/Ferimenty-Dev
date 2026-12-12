@@ -1,6 +1,6 @@
 ---
 title: Crear cuenta
-description: Crea tu cuenta de Ferimenty. Solo necesitas correo, usuario y contraseña. La cuenta es obligatoria únicamente para Premium.
+description: Crea tu cuenta de Ferimenty con correo, usuario y contraseña. Con cuenta tienes 4 videos al día gratis y puedes contratar Premium.
 path: /registro/
 nav: registro
 page: registro
@@ -10,7 +10,8 @@ scripts: pages/auth.js
 <section class="section">
   <div class="container">
     <h1>Crear cuenta</h1>
-    <p class="lead">La cuenta es necesaria solo para Premium. El plan gratis funciona sin ella.</p>
+    <p class="lead">El plan gratis funciona sin cuenta, con 1 video al día. Con cuenta gratis tienes 4 al día, y la cuenta es necesaria para contratar Premium.</p>
+    <div id="nota-desde-app" class="notice" role="note" hidden><strong>Vienes de la app de Ferimenty</strong><p>Crea tu cuenta, confirma tu correo e inicia sesión. Después te llevaremos a vincular tu app.</p></div>
     <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
     <form id="form-registro" class="form" novalidate>
       <div class="notice notice--error" data-resumen hidden></div>
@@ -30,7 +31,7 @@ scripts: pages/auth.js
       </div>
       <div id="aceptaciones"><p class="hint">Cargando documentos legales…</p></div>
       <button class="button" type="submit">Crear cuenta</button>
-      <p class="hint">¿Ya tienes cuenta? <a href="/entrar/">Inicia sesión</a>.</p>
+      <p class="hint">¿Ya tienes cuenta? <a href="/entrar/" data-a-entrar>Inicia sesión</a>.</p>
     </form>
     <div id="resultado" class="notice" hidden></div>
   </div>

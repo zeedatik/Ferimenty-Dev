@@ -236,5 +236,6 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         panels: Vec::new(),
         figures: None,
         resolution: None,
+        art: None,
     }
 }

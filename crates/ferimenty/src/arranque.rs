@@ -611,6 +611,82 @@ impl FirstRun for FirstRunService {
         }
     }
 
+    async fn local_model_choice(&self) -> Value {
+        load_local_choice(&self.data_dir).map_or(Value::Null, |c| c.to_json())
+    }
+
+    async fn set_local_model_choice(
+        &self,
+        adapter: &str,
+        base_url: &str,
+        model: &str,
+    ) -> Result<(), FerimentyError> {
+        let bad = |path: &str, msg: &str| {
+            FerimentyError::Validation(ValidationReport {
+                ok: false,
+                errors: vec![ValidationIssue {
+                    code: "local_model_rejected".into(),
+                    path: path.into(),
+                    message: msg.into(),
+                    hint: None,
+                    fix: None,
+                }],
+                ..Default::default()
+            })
+        };
+        if !["ollama", "openai"].contains(&adapter) {
+            return Err(bad(
+                "/adapter",
+                "el tipo de servidor debe ser ollama u openai",
+            ));
+        }
+        let base_url = base_url.trim().trim_end_matches('/').to_owned();
+        if !ferimenty_config::is_secure_url(&base_url) {
+            return Err(bad(
+                "/base_url",
+                "la dirección debe ser https:// o apuntar a esta misma máquina (http://127.0.0.1…)",
+            ));
+        }
+        let model = model.trim();
+        if model.is_empty() || model.chars().count() > 200 || model.chars().any(char::is_control) {
+            return Err(bad("/model", "el nombre del modelo no es válido"));
+        }
+        // Se comprueba que el servidor responde y que de verdad tiene ese modelo.
+        let available = ferimenty_adapter_llm_openai::list_models(&base_url, None)
+            .await
+            .map_err(|_| {
+                bad(
+                    "/base_url",
+                    "no se pudo conectar con ese servidor de modelos",
+                )
+            })?;
+        if !available.iter().any(|m| m == model) {
+            return Err(bad(
+                "/model",
+                "ese servidor no tiene un modelo con ese nombre",
+            ));
+        }
+        let choice = LocalModelChoice {
+            adapter: adapter.into(),
+            base_url,
+            model: model.into(),
+        };
+        let text = serde_json::to_string_pretty(&choice.to_json())
+            .map_err(|e| FerimentyError::Internal(format!("modelo local: {e}")))?;
+        std::fs::write(self.data_dir.join(LOCAL_MODEL_FILE), text)
+            .map_err(|e| FerimentyError::Internal(format!("guardar el modelo local: {e}")))
+    }
+
+    async fn clear_local_model_choice(&self) -> Result<(), FerimentyError> {
+        match std::fs::remove_file(self.data_dir.join(LOCAL_MODEL_FILE)) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(FerimentyError::Internal(format!(
+                "quitar el modelo local: {e}"
+            ))),
+        }
+    }
+
     async fn connect_ai(&self, client: &str, replace: bool) -> Result<Value, FerimentyError> {
         let host = self.host.clone();
         let client = client.to_owned();
@@ -620,6 +696,49 @@ impl FirstRun for FirstRunService {
     }
 }
 
+/// Archivo (en la carpeta de datos) con el modelo local que eligió la persona.
+pub const LOCAL_MODEL_FILE: &str = "modelo-local.json";
+
+/// Modelo local elegido entre los que ya hay en el equipo: `adapter` es `ollama` u `openai` (LM Studio,
+/// llama.cpp, Jan y cualquier servidor con la API de OpenAI).
+#[derive(Clone, PartialEq, Debug)]
+pub struct LocalModelChoice {
+    pub adapter: String,
+    pub base_url: String,
+    pub model: String,
+}
+
+impl LocalModelChoice {
+    fn to_json(&self) -> Value {
+        json!({"adapter": self.adapter, "base_url": self.base_url, "model": self.model})
+    }
+
+    fn from_json(v: &Value) -> Option<Self> {
+        let field = |k: &str| v.get(k)?.as_str().map(str::to_owned);
+        Some(Self {
+            adapter: field("adapter")?,
+            base_url: field("base_url")?,
+            model: field("model")?,
+        })
+    }
+}
+
+pub fn load_local_choice(data_dir: &Path) -> Option<LocalModelChoice> {
+    let text = std::fs::read_to_string(data_dir.join(LOCAL_MODEL_FILE)).ok()?;
+    LocalModelChoice::from_json(&serde_json::from_str::<Value>(&text).ok()?)
+}
+
+/// Aplica la elección al perfil: el mismo modelo hace de escritor, planificador y director de escenas.
+pub fn apply_local_choice(cfg: &mut ferimenty_config::Config, choice: &LocalModelChoice) {
+    cfg.llm.adapter = choice.adapter.clone();
+    cfg.llm.base_url = Some(choice.base_url.clone());
+    cfg.llm.writer_model = Some(choice.model.clone());
+    cfg.llm.planner_model = Some(choice.model.clone());
+    cfg.llm.scene_model = Some(choice.model.clone());
+    cfg.llm.illustration_model = None;
+    cfg.llm.thinking_model = None;
+}
+
 fn connect_clients(host: &dyn Host, client: &str, replace: bool) -> Result<Value, FerimentyError> {
     let home = host
         .home()
@@ -627,6 +746,29 @@ fn connect_clients(host: &dyn Host, client: &str, replace: bool) -> Result<Value
     let entry = host
         .mcp_entry()
         .map_err(|e| FerimentyError::Internal(format!("conectar la IA: {e}")))?;
+    // «estado»: qué clientes hay y si ya están conectados, sin tocar ninguna configuración (pantalla Configuración).
+    if client == "estado" {
+        let ids = ["codex", "claude-code", "claude-desktop"];
+        let items: Vec<Value> = connect::ALL
+            .into_iter()
+            .zip(ids)
+            .map(|(k, id)| {
+                let installed = connect::detected(k, &home);
+                let state = if !installed {
+                    "no_instalado"
+                } else {
+                    match connect::apply_client(k, &entry, &home, false, true) {
+                        Ok(Outcome::Unchanged) => "conectado",
+                        Ok(Outcome::Added) | Ok(Outcome::Updated) => "sin_conectar",
+                        Ok(Outcome::Different) => "distinto",
+                        Err(_) => "error",
+                    }
+                };
+                json!({"id": id, "cliente": k.label(), "instalado": installed, "estado": state})
+            })
+            .collect();
+        return Ok(json!({ "clientes": items }));
+    }
     let chosen: Vec<Client> = match client {
         "codex" => vec![Client::Codex],
         "claude-code" => vec![Client::ClaudeCode],
@@ -967,12 +1109,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_local_model_that_already_exists_can_be_chosen_checked_and_dropped() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"data": [{"id": "llama3.1:8b"}]})),
+            )
+            .mount(&server)
+            .await;
+        let d = tempfile::tempdir().unwrap();
+        let s = service(d.path(), DEAD, None, false);
+        assert!(s.local_model_choice().await.is_null());
+        // Un modelo que el servidor no tiene, una dirección insegura y un tipo desconocido se rechazan.
+        assert!(
+            s.set_local_model_choice("openai", &server.uri(), "otro")
+                .await
+                .is_err()
+        );
+        assert!(
+            s.set_local_model_choice("openai", "http://ejemplo.com", "llama3.1:8b")
+                .await
+                .is_err()
+        );
+        assert!(
+            s.set_local_model_choice("nube", &server.uri(), "llama3.1:8b")
+                .await
+                .is_err()
+        );
+        assert!(!d.path().join(LOCAL_MODEL_FILE).exists());
+        s.set_local_model_choice("openai", &server.uri(), "llama3.1:8b")
+            .await
+            .unwrap();
+        assert_eq!(s.local_model_choice().await["model"], "llama3.1:8b");
+        let mut cfg = ferimenty_config::Config::from_toml_str(include_str!(
+            "../../../deploy/profiles/dev-mac.toml"
+        ))
+        .unwrap();
+        apply_local_choice(&mut cfg, &load_local_choice(d.path()).unwrap());
+        assert_eq!(cfg.llm.adapter, "openai");
+        assert_eq!(cfg.llm.writer_model.as_deref(), Some("llama3.1:8b"));
+        assert!(cfg.llm.thinking_model.is_none());
+        s.clear_local_model_choice().await.unwrap();
+        assert!(s.local_model_choice().await.is_null());
+    }
+
+    #[tokio::test]
     async fn connect_registers_in_a_temporary_home_only() {
         let d = tempfile::tempdir().unwrap();
         let s = service(d.path(), DEAD, None, false);
         // Nada detectado en `auto`: respuesta vacía, no error.
         let none = s.connect_ai("auto", false).await.unwrap();
         assert_eq!(none["resultados"].as_array().unwrap().len(), 0);
+        // «estado» no toca nada: sin clientes instalados, todos figuran como no instalados.
+        let none = s.connect_ai("estado", false).await.unwrap();
+        assert!(
+            none["clientes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|c| c["estado"] == "no_instalado")
+        );
+        assert!(!d.path().join("home/.codex").exists());
         let first = s.connect_ai("codex", false).await.unwrap();
         assert_eq!(first["resultados"][0]["cliente"], "Codex");
         assert_eq!(first["resultados"][0]["resultado"], "registrado");
@@ -983,6 +1181,9 @@ mod tests {
                 .unwrap()
                 .contains("mcp_servers.ferimenty")
         );
+        let status = s.connect_ai("estado", false).await.unwrap();
+        assert_eq!(status["clientes"][0]["id"], "codex");
+        assert_eq!(status["clientes"][0]["estado"], "conectado");
         let again = s.connect_ai("codex", false).await.unwrap();
         assert_eq!(again["resultados"][0]["resultado"], "ya_estaba");
         assert_eq!(again["reiniciar"].as_array().unwrap().len(), 0);
@@ -990,6 +1191,8 @@ mod tests {
         std::fs::write(&cfg, "[mcp_servers.ferimenty]\ncommand = \"otro\"\n").unwrap();
         let diff = s.connect_ai("codex", false).await.unwrap();
         assert_eq!(diff["resultados"][0]["resultado"], "distinto");
+        let status = s.connect_ai("estado", false).await.unwrap();
+        assert_eq!(status["clientes"][0]["estado"], "distinto");
         // Con `replace` (botón «Reemplazar») sí se actualiza, y el resto del archivo se conserva.
         let fixed = s.connect_ai("codex", true).await.unwrap();
         assert_eq!(fixed["resultados"][0]["resultado"], "actualizado");

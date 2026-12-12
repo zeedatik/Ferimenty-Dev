@@ -34,12 +34,18 @@
         <h1 class="page-title">Tus proyectos</h1>
         <p class="text-soft">Cada proyecto convierte una idea en un guion, una voz, escenas en PNG y un video.</p>
       </div>
-      <div class="page-head__acciones">
-        <button type="button" id="btn-nuevo" class="button">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
-          <span>Nuevo proyecto</span>
+      <div class="row page-head__actions">
+        <button type="button" id="btn-refrescar" class="button button--quiet">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#refrescar"/></svg>
+          <span>Actualizar</span>
         </button>
-        <p id="cuota-hoy" class="cuota-hoy text-small text-soft" hidden></p>
+        <div class="page-head__acciones">
+          <button type="button" id="btn-nuevo" class="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
+            <span>Nuevo proyecto</span>
+          </button>
+          <p id="cuota-hoy" class="cuota-hoy text-small text-soft" hidden></p>
+        </div>
       </div>
     </div>
     <div id="aviso-lista"></div>

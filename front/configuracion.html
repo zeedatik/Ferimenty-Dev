@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Configuración · Ferimenty</title>
-  <meta name="description" content="Tu cuenta y ajustes de Ferimenty.">
+  <meta name="description" content="Conecta tu IA de pago, el modelo local y la voz de Ferimenty.">
   <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
   <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
@@ -18,8 +18,9 @@
   <link rel="stylesheet" href="/css/cuenta.css">
   <script type="module" src="/js/nucleo/guardia-arranque.js"></script>
   <script type="module" src="/js/pantallas/configuracion.js"></script>
+  <script type="module" src="/js/pantallas/cuenta-config.js"></script>
 </head>
-<body class="">
+<body class="" data-pagina="configuracion">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
   <header class="site-header">
     <div class="container site-header__row">
@@ -31,24 +32,51 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">Configuración</h1>
-        <p class="text-soft">Tu cuenta y cómo usas Ferimenty.</p>
+        <p class="text-soft">Conecta tu IA de pago, elige si usas un modelo local y revisa tu voz y tus documentos. Todo esto se puede cambiar cuando quieras.</p>
       </div>
     </div>
+
     <section aria-labelledby="h-cuenta" class="section" id="cuenta">
       <h2 id="h-cuenta" class="section-title">Tu cuenta</h2>
       <div id="cuenta-zona" class="cuenta" aria-busy="true"><p class="text-soft">Cargando…</p></div>
     </section>
-    <section aria-labelledby="h-otros" class="section">
-      <h2 id="h-otros" class="section-title">Otros ajustes</h2>
-      <ul class="stack">
-        <li><a href="/#conexiones">Conexiones locales y estado del sistema</a></li>
-        <li><a href="/arranque.html?repetir=1">Repetir la configuración inicial</a></li>
-      </ul>
+
+    <section aria-labelledby="h-ia" class="section">
+      <h2 id="h-ia" class="section-title">Tu IA de pago</h2>
+      <p class="text-soft">Si tienes Codex, Claude Code o Claude Desktop, conéctalos aquí con un botón para que hagan tus videos con Ferimenty. Usan tu propia cuenta y tu plan: tú los pagas a tu proveedor, y Ferimenty no te cobra por ellos. Al conectar Codex o Claude Code también se instalan las skills de Ferimenty (hacer videos, ganchos, movimiento y guion visual), para que sepan hacerlos bien. Si ya tenías una skill con el mismo nombre escrita por ti, no se toca. En cada proyecto tú eliges si trabaja solo tu IA de pago, ambas o solo el modelo local, y autorizas qué texto se le envía.</p>
+      <div id="ia" aria-busy="true"></div>
+    </section>
+
+    <section aria-labelledby="h-modelo" class="section">
+      <h2 id="h-modelo" class="section-title">Modelo local</h2>
+      <p class="text-soft">Escribe guiones sin internet y sin costo por uso. Es opcional si usas tu IA de pago.</p>
+      <div id="mis-modelos" aria-busy="true"></div>
+      <h3 class="subhead">Descargar el modelo recomendado por Ferimenty</h3>
+      <div id="modelo" aria-busy="true"></div>
+    </section>
+
+    <section aria-labelledby="h-voz" class="section">
+      <h2 id="h-voz" class="section-title">Mis voces</h2>
+      <p class="text-soft">Aquí replicas tu voz (o la de alguien que te dio permiso) y la dejas guardada: queda disponible en todos tus proyectos y tu IA de pago también la ve. Se guarda en este equipo hasta que la olvides.</p>
+      <select id="f-voz" hidden aria-hidden="true"></select>
+      <div id="f-voz-modelo"></div>
+      <div id="f-voz-clonar"></div>
+    </section>
+
+    <section aria-labelledby="h-estilos" class="section">
+      <h2 id="h-estilos" class="section-title">Mis estilos de dibujo</h2>
+      <p class="text-soft">Deja aquí el estilo de dibujo que te gusta: un nombre, una descripción y hasta 4 imágenes de referencia. Tu IA de pago puede consultarlos, verlos y dibujar siguiéndolos. Solo los usa una IA de pago; el modelo local no.</p>
+      <div id="estilos" aria-busy="true"></div>
+    </section>
+
+    <section aria-labelledby="h-legal" class="section">
+      <h2 id="h-legal" class="section-title">Documentos legales</h2>
+      <div id="legal"></div>
     </section>
   </main>
   <footer class="site-footer">
     <div class="container site-footer__row">
-      <p class="text-small text-soft">Ferimenty es un producto de Zeedatik.<br>&copy; 2026 Zeedatik. Todos los derechos reservados.</p>
+      <p class="text-small text-soft">Ferimenty es un producto de Zeedatik.<br>&copy; 2026 Zeedatik. Todos los derechos reservados.<br>Biblioteca de símbolos: Tabler Icons, &copy; Paweł Kuna, licencia MIT.</p>
       <img class="site-footer__logo" src="/assets/logos/Zeedatik-logo-claro.svg" alt="Zeedatik" width="120" height="42">
     </div>
   </footer>

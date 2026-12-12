@@ -58,6 +58,105 @@ pub struct SceneSpec {
     /// escenas (agente B); el LLM no lo escribe y Rust descarta lo que traiga. Vacío en specs anteriores.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution: Option<SceneResolution>,
+    /// Escena completa dibujada por una IA de pago (`submit_scene_art`). Ya saneada. Si existe, sustituye
+    /// a todo el arte de la plantilla; el título y el movimiento siguen igual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<SceneArt>,
+}
+
+/// Dibujo de escena completa: `viewbox` (`0 0 ancho alto`, con la proporción del lienzo) y SVG interior.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct SceneArt {
+    pub viewbox: String,
+    pub svg: String,
+    /// Movimiento que la IA le pone a las piezas del dibujo (ver `ArtMotion`). Sin él, entran escalonadas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<ArtMotion>,
+}
+
+/// Cómo entran los grupos de primer nivel del dibujo cuando la IA no mueve cada pieza a mano.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtEntrance {
+    /// Todo está en su sitio desde el primer fotograma; solo se mueve lo que dicen las pistas.
+    #[default]
+    None,
+    Fade,
+    Rise,
+    Pop,
+}
+
+/// Curva de una pista entre fotogramas clave.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackEase {
+    Linear,
+    /// Arranca rápido y frena al llegar.
+    #[default]
+    Out,
+    InOut,
+    /// Se pasa un poco y vuelve (rebote corto).
+    Back,
+    /// Oscila y se asienta, como un resorte.
+    Spring,
+}
+
+fn one() -> f32 {
+    1.0
+}
+fn one_u8() -> u8 {
+    1
+}
+
+/// Un instante de una pista. `t` va de 0 a 1 (fracción de la duración de la escena); lo demás es relativo a la
+/// posición original de la pieza: `x`/`y` en unidades del `viewBox`, `r` en grados, `s` escala, `o` opacidad y `d`
+/// cuánto del trazo está dibujado (0 a 1; solo para líneas y formas con contorno).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct MotionKey {
+    pub t: f32,
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    #[serde(default)]
+    pub r: f32,
+    #[serde(default = "one")]
+    pub s: f32,
+    #[serde(default = "one")]
+    pub o: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub d: Option<f32>,
+}
+
+/// Movimiento de una pieza del dibujo (el elemento con ese `id`): entra, cruza la escena, gira, se agita…
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct MotionTrack {
+    /// `id` de un elemento del SVG.
+    pub target: String,
+    pub keys: Vec<MotionKey>,
+    #[serde(default)]
+    pub ease: TrackEase,
+    /// Veces que se repite la pista dentro de la escena (movimientos continuos: nubes, líneas de carretera, llamas).
+    #[serde(default = "one_u8")]
+    pub repeat: u8,
+    /// Al repetir, ir y volver en vez de saltar al inicio.
+    #[serde(default)]
+    pub yoyo: bool,
+    /// Punto fijo del giro y la escala dentro de la pieza (0 a 1, `[0.5, 0.5]` es el centro). Un brazo gira desde el hombro.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivot: Option<[f32; 2]>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ArtMotion {
+    #[serde(default)]
+    pub entrance: ArtEntrance,
+    #[serde(default)]
+    pub tracks: Vec<MotionTrack>,
 }
 
 /// Nivel de la cascada de resolución con el que se dibujó el sujeto (de más a menos fiable).

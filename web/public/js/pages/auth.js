@@ -4,6 +4,17 @@ import { $, aviso, ocultar, ocupado, errorCampo, mensajeError, pintarAceptacione
 const pagina = document.body.dataset.page;
 const mem = almacen();
 
+// Si la persona llegó desde la app (activar con código), `next` viaja entre entrar, registro y verificación
+// para volver a /activar/ al terminar. Solo se aceptan rutas internas conocidas (nextSeguro).
+function nextDeLaUrl() { return nextSeguro(new URLSearchParams(location.search).get('next')); }
+function conservarNext(selector, ruta) {
+  const next = nextDeLaUrl();
+  if (!next) return;
+  for (const a of document.querySelectorAll(selector)) a.setAttribute('href', ruta + '?next=' + encodeURIComponent(next));
+  const nota = document.getElementById('nota-desde-app');
+  if (nota) nota.hidden = !/^\/(activar|vincular|app\/acceso)\//.test(next);
+}
+
 function resumen(form, mensajes) {
   const el = $('[data-resumen]', form);
   if (!mensajes.length) { ocultar(el); return; }
@@ -12,6 +23,7 @@ function resumen(form, mensajes) {
 }
 
 async function registro() {
+  conservarNext('[data-a-entrar]', '/entrar/');
   const form = $('#form-registro');
   const cont = $('#aceptaciones');
   const btn = $('button[type=submit]', form);
@@ -40,7 +52,9 @@ async function registro() {
       form.hidden = true;
       aviso($('#resultado'), 'ok', 'Revisa tu correo',
         'Si los datos son válidos, te enviamos un mensaje para confirmar tu correo. Después podrás iniciar sesión. Por seguridad, esta respuesta es la misma aunque el correo ya tuviera cuenta.');
-      $('#resultado').append(h('p', {}, h('a', { class: 'button', href: '/entrar/', text: 'Ir a iniciar sesión' })));
+      const sig = nextDeLaUrl();
+      $('#resultado').append(h('p', {}, h('a', { class: 'button', href: '/entrar/' + (sig ? '?next=' + encodeURIComponent(sig) : ''), text: 'Ir a iniciar sesión' })));
+      if (sig) $('#resultado').append(h('p', { class: 'hint', text: 'Después de iniciar sesión te llevaremos de vuelta a vincular tu app. Si el código de la app venció (dura 10 minutos), genera uno nuevo en Ferimenty.' }));
       $('#resultado').setAttribute('tabindex', '-1'); $('#resultado').focus();
     } catch (e) {
       resumen(form, [mensajeError(e, { 422: 'Falta alguna aceptación obligatoria o el formato no es válido.' })]);
@@ -49,6 +63,7 @@ async function registro() {
 }
 
 function entrar() {
+  conservarNext('[data-a-registro]', '/registro/');
   const form = $('#form-entrar');
   const btn = $('button[type=submit]', form);
   const next = nextSeguro(new URLSearchParams(location.search).get('next'));
@@ -103,6 +118,7 @@ async function verificarCorreo() {
     await api.verificarCorreo({ token });
     aviso(out, 'ok', 'Correo verificado', 'Ya puedes iniciar sesión.');
     out.append(h('p', {}, h('a', { class: 'button', href: '/entrar/', text: 'Iniciar sesión' })));
+    out.append(h('p', { class: 'hint', text: 'Si vienes de la app de Ferimenty: inicia sesión y vuelve a iniciar la vinculación desde la app para generar un código nuevo.' }));
   } catch (e) {
     aviso(out, 'error', 'No pudimos verificar el correo', e instanceof ApiError && e.status === 410
       ? 'El enlace venció o ya se usó. Si tu cuenta no está verificada, crea la cuenta de nuevo o inicia sesión.' : mensajeError(e));

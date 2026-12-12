@@ -7,6 +7,7 @@ mod events;
 mod illustration;
 mod media;
 mod problem;
+mod style_library;
 mod style_refs;
 
 use axum::{
@@ -58,6 +59,12 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         )
         .route("/arranque/modelo-local/omitir", post(arranque::skip_model))
         .route("/arranque/conectar-ia", post(arranque::connect_ai))
+        .route(
+            "/configuracion/modelo-local",
+            get(arranque::local_model)
+                .put(arranque::set_local_model)
+                .delete(arranque::clear_local_model),
+        )
         .route("/presets-estilo", get(api::styles))
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))
@@ -110,6 +117,24 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route(
             "/proyectos/{id}/estilo/referencias/{reference}",
             delete(style_refs::remove),
+        )
+        .route(
+            "/estilos",
+            get(style_library::list).post(style_library::create),
+        )
+        .route(
+            "/estilos/{id}",
+            put(style_library::update).delete(style_library::delete),
+        )
+        .route(
+            "/estilos/{id}/imagenes",
+            post(style_library::add_image).layer(DefaultBodyLimit::max(
+                ferimenty_domain::STYLE_REFERENCE_MAX_BYTES as usize + 1024,
+            )),
+        )
+        .route(
+            "/estilos/{id}/imagenes/{image}",
+            get(style_library::image).delete(style_library::remove_image),
         )
         .route("/proyectos/{id}/guion/aprobar", post(api::approve))
         .route(

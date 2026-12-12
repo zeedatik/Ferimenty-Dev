@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Notice · Ferimenty</title>
+  <meta name="description" content="Privacy Notice of Ferimenty, version 2026-12-10.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <script src="/js/nucleo/tema.js"></script>
+  <script src="/legal/volver.js" defer></script>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/legal/legal.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Skip to content</a>
+  <p class="legal-volver"><a id="volver" class="legal-volver__link" href="/arranque.html">← Back</a></p>
+  <header class="legal-header">
+    <div class="legal-header__row">
+      <a class="wordmark" href="/legal/en/">Ferimenty <span>by Zeedatik · Legal</span></a>
+      <nav class="legal-nav" aria-label="Legal documents">
+        <a href="/legal/en/">All documents</a>
+        <a href="/legal/aviso-de-privacidad.html" hreflang="es" lang="es">Español</a>
+        <button type="button" id="tema-oscuro" class="theme-toggle" aria-pressed="false">Dark mode</button>
+        <span id="tema-mensaje" class="theme-message" role="status"></span>
+      </nav>
+    </div>
+  </header>
+  <main id="contenido" class="legal-main">
+    <h1>Privacy Notice</h1>
+    <p class="version">Version 2026-12-10</p>
+    <p class="aviso-borrador" role="note">Draft, not reviewed by a lawyer. Courtesy translation: the Spanish text prevails.</p>
+    <p>Here we tell you what data stays on your computer, what leaves, where to and when, and how to exercise your rights.</p>
+    <nav class="indice" aria-label="Contents of this document"><ol><li><a href="#s1">Who is responsible for your data</a></li><li><a href="#s2">The general idea: your data stays on your computer</a></li><li><a href="#s3">What stays on your computer</a></li><li><a href="#s4">What leaves your computer and when</a></li><li><a href="#s5">Cloud data (license and account)</a></li><li><a href="#s6">What we use the data for</a></li><li><a href="#s7">Who we share it with</a></li><li><a href="#s8">Your ARCO rights</a></li><li><a href="#s9">Minors</a></li><li><a href="#s10">Changes to this notice and contact</a></li></ol></nav>
+<section aria-labelledby="s1"><h2 id="s1">1. Who is responsible for your data</h2>
+
+<p>The data controller for your personal data is Zeedatik (legal name: <span class="pendiente">[PENDING: full legal name of Zeedatik]</span>; address: <span class="pendiente">[PENDING: legal address]</span>; privacy contact: <span class="pendiente">[PENDING: privacy email]</span>). This notice is made under Mexico's Federal Law on Protection of Personal Data Held by Private Parties (LFPDPPP).</p>
+</section>
+<section aria-labelledby="s2"><h2 id="s2">2. The general idea: your data stays on your computer</h2>
+
+<p>Ferimenty is a "local first" application. Your projects (stories, scripts, images, audio, videos and voices) are stored on your computer, not on a server of ours. The application <strong>sends no telemetry or usage statistics</strong> to Zeedatik. All connections the application makes to the internet use HTTPS, and the application's local server also runs over HTTPS; the only unencrypted connections are internal to your own computer (for example to Ollama, at <code>127.0.0.1</code>).</p>
+</section>
+<section aria-labelledby="s3"><h2 id="s3">3. What stays on your computer</h2>
+
+<ul>
+<li>Your projects and everything you generate with local models.</li>
+<li>Reference recordings and the voices you create. If you use local models (Ollama, Qwen3-TTS), text and audio are processed on your computer.</li>
+<li>Your access keys to AI providers, stored on your computer.</li>
+</ul>
+</section>
+<section aria-labelledby="s4"><h2 id="s4">4. What leaves your computer and when</h2>
+
+<div class="tabla-envolvente"><table>
+<thead><tr><th>What leaves</th><th>To whom</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>The text of your project (story, script, scene descriptions) and, depending on the provider, the instructions to generate images</td><td>The paid AI provider you chose</td><td>Only if you enable that provider and authorize the sending; each time you ask to generate something with it. What the provider does with that data is governed by its own privacy notice.</td></tr>
+<tr><td>Requests to download models and components (without your project data)</td><td>The public servers of Hugging Face, GitHub and PyPI</td><td>When you ask to install the quality voice or another model. Those servers see, like any website, your IP address and the request. Files are verified with a fingerprint (SHA-256) fixed in the application.</td></tr>
+<tr><td>License and account data (see next section)</td><td>The Ferimenty Cloud</td><td>Only if you use the free plan with a per-installation license, or if you create an account or subscribe to Premium.</td></tr>
+</tbody></table></div>
+<p>If you do not enable any external AI provider and do not use an account, your projects do not leave your computer, apart from model downloads that you request.</p>
+</section>
+<section aria-labelledby="s5"><h2 id="s5">5. Cloud data (license and account)</h2>
+
+<p>To control free-plan quotas, the application generates a random installation identifier (it is not computed from your hardware data) and requests a signed license from the Cloud. If you create an account or subscribe to Premium, we also process:</p>
+<ul>
+<li>your email address and your subscription data (plan, period, status);</li>
+<li>the record of your legal acceptances: date in UTC, document version and fingerprint of the text;</li>
+<li>payment data is processed by the payment provider or the bank; Zeedatik does not store your full card data. If you pay by transfer, we see the reference, amount and date;</li>
+<li>technical security logs, where the IP address is stored transformed with an irreversible function (hash with a rotating salt) and for a short time. <span class="pendiente">[PENDING: retention periods for acceptances, logs and IP]</span>;</li>
+<li>report records (for example, about voice cloning) and the data you send us when you contact us.</li>
+</ul>
+<p>The Cloud does not receive the content of your projects.</p>
+</section>
+<section aria-labelledby="s6"><h2 id="s6">6. What we use the data for</h2>
+
+<p>To provide the service and the license, charge and activate your plan, apply usage limits, maintain security and prevent fraud and abuse, handle reports, comply with legal and tax obligations, and answer you when you write to us. We do not sell your data or use it for advertising. <span class="pendiente">[PENDING: lawyer to confirm purposes and legal bases]</span></p>
+</section>
+<section aria-labelledby="s7"><h2 id="s7">7. Who we share it with</h2>
+
+<p>Only with those who make the service possible: payment, Cloud hosting and email providers (<span class="pendiente">[PENDING: list of processors and their location]</span>), and with authorities when the law requires. The AI providers you choose receive data by your decision (section 4), not through our intermediation.</p>
+</section>
+<section aria-labelledby="s8"><h2 id="s8">8. Your ARCO rights</h2>
+
+<p>You have the right to <strong>Access</strong> your data, <strong>Rectify</strong> it, <strong>Cancel</strong> it and <strong>Oppose</strong> its processing, and to withdraw your consent. To exercise them write to <span class="pendiente">[PENDING: privacy email]</span> with your name, a way to reply to you, a clear description of what you request and a document proving your identity. We will reply within a maximum of <span class="pendiente">[PENDING: legal response period]</span> days and, if applicable, carry out your request within the period set by law. If you are not satisfied, you may go to the competent data protection authority (<span class="pendiente">[PENDING: current authority under applicable law]</span>).</p>
+<p>Since your projects are on your computer, you can view, correct and delete almost everything yourself directly in the application or by deleting its folders.</p>
+</section>
+<section aria-labelledby="s9"><h2 id="s9">9. Minors</h2>
+
+<p>Ferimenty is not aimed at minors and we do not knowingly ask for their data. If you believe a minor gave us data, tell us so we can delete it. <span class="pendiente">[PENDING: minimum age and treatment of minors defined by the lawyer]</span></p>
+</section>
+<section aria-labelledby="s10"><h2 id="s10">10. Changes to this notice and contact</h2>
+
+<p>If this notice changes, we will publish the new version with its date and, if the change is important, tell you in the application. Privacy contact: <span class="pendiente">[PENDING: privacy email]</span>. Effective date: <span class="pendiente">[PENDING: effective date]</span>.</p>
+</section>
+
+    <nav class="otros-documentos" aria-label="Other legal documents"><p>Other documents:</p><ul><li><a href="user-agreement.html">User Agreement</a></li><li><a href="terms-and-conditions.html">Terms and Conditions</a></li><li><a href="third-party-notices.html">Third-Party Notices</a></li></ul></nav>
+  </main>
+  <footer class="legal-footer">Ferimenty by Zeedatik · Privacy Notice · Version 2026-12-10</footer>
+</body>
+</html>

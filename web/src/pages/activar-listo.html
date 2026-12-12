@@ -1,17 +1,26 @@
 ---
-title: App conectada
-description: Tu app de Ferimenty quedó vinculada con tu cuenta.
+title: App vinculada
+description: Tu app de Ferimenty quedó vinculada con tu cuenta. Puedes volver a la app.
 path: /activar/listo/
 nav: cuenta
 page: activar-listo
 noindex: true
+scripts: pages/linked.js
 ---
 <section class="section">
   <div class="container prose">
-    <h1>App conectada</h1>
-    <p class="lead">Listo: ya puedes volver a la app de Ferimenty.</p>
-    <p>La app detecta la vinculación sola en unos segundos. Puedes cerrar esta pestaña. Si no compraste Premium todavía, tu app sigue en el plan gratis hasta que lo hagas.</p>
+    <h1 id="titulo-listo">Tu app quedó vinculada</h1>
+    <div id="estado-listo" class="notice" role="status">
+      <strong>Ya puedes volver a Ferimenty.</strong>
+    </div>
+    <p id="cuenta-regresiva" hidden>Abriendo Ferimenty en <span id="segundos">5 segundos</span>.</p>
+    <div class="actions">
+      <a id="abrir-app" class="button" href="ferimenty://cuenta-vinculada">Abrir Ferimenty</a>
+      <button id="cancelar-auto" class="button button--outline" type="button" hidden>No abrir automáticamente</button>
+    </div>
+    <p id="ayuda-abrir" class="hint">Si no se abre, abre Ferimenty desde Aplicaciones; ya quedó vinculada. Puedes cerrar esta pestaña.</p>
+    <p>Si todavía no tienes Premium, la app sigue en el plan gratis (4 videos al día con tu cuenta) hasta que lo contrates.</p>
     <div class="notice" role="note"><strong>Revisa tus equipos</strong><p>Si no reconoces este equipo, revócalo en <a href="/cuenta/">Mi cuenta</a>.</p></div>
-    <p><a class="button" href="/cuenta/">Ir a Mi cuenta</a></p>
+    <p><a class="button button--outline" href="/cuenta/">Ir a Mi cuenta</a></p>
   </div>
 </section>

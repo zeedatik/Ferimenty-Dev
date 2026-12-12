@@ -1,0 +1,66 @@
+---
+name: ferimenty-movimiento-2d
+description: Úsala con Ferimenty al dibujar cada escena con submit_scene_art. Enseña a separar el dibujo en piezas con id y a animarlas con pistas de movimiento (entrar, cruzar la escena, pasar un objeto de mano en mano, repartir cartas, caminar, fondo vivo, trazos que se dibujan) para que no parezca una presentación.
+---
+<!-- ferimenty-skill v1 -->
+# Movimiento 2D real con `submit_scene_art`
+
+Un video no es una serie de imágenes que aparecen y desaparecen. Las cosas **viajan** por la escena, el fondo está **vivo** y lo que dice la voz se **ve hacer**.
+
+Antes de dibujar, si aparece algo real (una persona, un personaje de una película, una marca, un lugar), ten a la vista su ficha visual verificada (skill `ferimenty-hechos-reales`) y respétala en cada escena.
+
+Para personas y personajes con cara, sigue la skill `ferimenty-rostros` (receta de cara simétrica y qué efectos no deben cruzarla).
+
+## 1. Dibuja en piezas, cada una con `id`
+```
+<svg viewBox="0 0 1600 900">
+  <rect .../>                      <!-- fondo fijo -->
+  <g id="nubes">…</g>              <!-- se mueve solo -->
+  <g id="diablo1">…</g>            <!-- entra -->
+  <g id="mendigo"><g id="brazo">…</g></g>
+  <g id="pan">…</g>                <!-- pasa de una mano a otra -->
+</svg>
+```
+- viewBox con la proporción del proyecto: 16:9 → `0 0 1600 900`, 9:16 → `0 0 900 1600`, 1:1 → `0 0 1000 1000`, 4:5 → `0 0 1000 1250`.
+- Separa en grupos con `id` lo que se mueve distinto: cuerpo, brazo, mano, objeto, humo, nube, línea de carretera, carta.
+- Mínimo 30 elementos por escena, fondo en 3 capas, sujeto grande (≥40 % del alto), franja superior libre (título) y 20 % inferior libre (subtítulos).
+
+## 2. Pistas (`motion.tracks`)
+Cada pista mueve un `id` con fotogramas clave. `t` va de 0 (empieza la escena) a 1 (termina); `x`/`y` son desplazamientos desde donde dibujaste la pieza, en unidades del viewBox; `r` grados; `s` escala; `o` opacidad; `d` cuánto del trazo está dibujado.
+
+Campos de la pista: `target`, `keys`, `ease` (`linear`, `out`, `in_out`, `back` rebota, `spring` oscila), `repeat` (1–30), `yoyo`, `pivot` (`[0.5,0.5]` centro; un brazo gira desde el hombro, p. ej. `[0.1,0.1]`).
+
+Pon `"entrance": "none"` para que nada aparezca por fundido: solo se mueve lo que dicen las pistas.
+
+## 3. Recetas
+**Entra por el lado (con rebote):**
+`{"target":"diablo1","ease":"back","keys":[{"t":0,"x":-900},{"t":0.35,"x":0}]}`
+
+**Pasa un objeto de una mano a otra** (el pan viaja del que da al que recibe, y el brazo acompaña):
+`{"target":"pan","ease":"in_out","keys":[{"t":0.3},{"t":0.55,"x":320,"y":-40}]}`
+`{"target":"brazo","pivot":[0.1,0.1],"ease":"out","keys":[{"t":0.2,"r":0},{"t":0.4,"r":-35},{"t":0.6,"r":0}]}`
+
+**Reparte cartas:** una pista por carta, con `t` escalonado (0.2, 0.28, 0.36…), `x`/`y` hacia cada jugador y `r` distinto.
+
+**Camina:** el grupo avanza en `x` (`linear`) y otra pista de `y` pequeña con `repeat` y `yoyo` simula el paso.
+
+**Respira / parpadea / llama de vela:** `s` o `o` con cambios mínimos, `repeat` alto, `yoyo`.
+
+**Fondo vivo:** nubes que cruzan (`x` grande, `linear`, `repeat`), humo que sube (`y` negativo y `o` bajando), estrellas que titilan (`o`), olas (`x` pequeño con `yoyo`), líneas de carretera que pasan (pista `linear` con `repeat`, dibujando el patrón al doble de ancho).
+
+**Línea o subrayado que se dibuja solo:** `{"target":"raya","keys":[{"t":0,"d":0},{"t":0.8,"d":1}]}`
+
+**Barra que se llena:** `s` en x de 0 a 1 con `pivot":[0,0.5]`.
+
+**Golpe o sorpresa:** `s` 1 → 1.25 → 1 con `back`, y un pequeño temblor de `r` o `x`.
+
+## 4. Reglas
+- Al menos **2 o 3 cosas se mueven** en cada escena, y el movimiento cuenta lo que dice la narración en ese momento.
+- Varía las entradas: por los lados, desde arriba, con rebote, escalando. No siempre el mismo fundido.
+- Que el movimiento ocurra cuando la voz lo dice: reparte los `t` según dónde cae cada acción en la frase.
+- Un máximo de 40 pistas por escena y de 16 fotogramas por pista; si algo se mueve igual que otra pieza, agrúpalo dentro de un mismo `<g id>`.
+- No muevas una pieza más de 3 veces el ancho del viewBox.
+- La cámara (acercamiento, paneo) ya se mueve sola.
+
+## 5. Revisa
+`get_scene_preview` muestra la composición tal como la dibujaste, sin movimiento; el movimiento lo ves en el video ensamblado. Si falla `submit_scene_art`, lee `errors` (dice qué `id` no existe o qué número se pasó del rango) y reenvía.
