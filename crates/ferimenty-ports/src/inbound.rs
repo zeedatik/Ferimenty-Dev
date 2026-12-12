@@ -114,6 +114,36 @@ pub trait IllustrationService: Send + Sync {
         motion: Option<ferimenty_domain::ArtMotion>,
         expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError>;
+    /// Plan visual: por escena, qué se debe ver, dónde, con qué plano, quién actúa y qué se mueve. Se revisa con reglas
+    /// deterministas (acción con cuerpo, variedad de planos, dos piezas en movimiento, en qué se distingue de la
+    /// anterior). Las escenas que pasan se guardan; `submit_scene_art` exige el plan completo y con variedad.
+    async fn plan_scene_visuals(
+        &self,
+        _id: &ProjectId,
+        _briefs: Vec<ferimenty_domain::logic::art_plan::SceneBrief>,
+    ) -> Result<PlanReport, FerimentyError> {
+        Err(FerimentyError::NotFound("plan visual".into()))
+    }
+    /// El plan visual guardado, en el orden del video.
+    async fn scene_plans(
+        &self,
+        _id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::logic::art_plan::SceneBrief>, FerimentyError> {
+        Ok(Vec::new())
+    }
+    /// Define (o amplía) las piezas reutilizables de un proyecto: personajes con sus expresiones, fondos, objetos. Cada
+    /// escena las compone con `<use href="#pieza">` y escribe mucho menos. Devuelve los ids que quedan disponibles.
+    async fn define_art_assets(
+        &self,
+        _id: &ProjectId,
+        _svg: String,
+    ) -> Result<Vec<String>, FerimentyError> {
+        Err(FerimentyError::NotFound("piezas del proyecto".into()))
+    }
+    /// Ids de las piezas reutilizables que ya tiene el proyecto.
+    async fn art_assets(&self, _id: &ProjectId) -> Result<Vec<String>, FerimentyError> {
+        Ok(Vec::new())
+    }
     /// Biblioteca de estilos de dibujo de la persona (global, no de un proyecto). Solo la usa una IA de pago.
     async fn style_library(&self) -> Result<Vec<StyleLibraryItem>, FerimentyError> {
         Ok(Vec::new())

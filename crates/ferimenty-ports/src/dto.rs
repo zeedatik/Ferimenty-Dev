@@ -387,3 +387,21 @@ pub struct StyleLibraryItem {
     pub descripcion: String,
     pub imagenes: Vec<StyleLibraryImage>,
 }
+
+/// Una escena del plan visual que no pasó las reglas, con el motivo.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct PlanRejection {
+    pub scene_id: String,
+    pub errors: Vec<ferimenty_domain::ValidationIssue>,
+}
+
+/// Resultado de entregar (parte de) el plan visual: lo aceptado, lo rechazado con sus motivos, las escenas que
+/// faltan por planear y los problemas del conjunto (variedad). `ready` solo cuando están todas y el conjunto pasa.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct PlanReport {
+    pub accepted: Vec<String>,
+    pub rejected: Vec<PlanRejection>,
+    pub missing: Vec<String>,
+    pub problems: Vec<String>,
+    pub ready: bool,
+}

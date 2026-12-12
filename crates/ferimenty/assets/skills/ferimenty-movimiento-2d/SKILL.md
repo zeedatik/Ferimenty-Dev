@@ -5,11 +5,26 @@ description: Úsala con Ferimenty al dibujar cada escena con submit_scene_art. E
 <!-- ferimenty-skill v1 -->
 # Movimiento 2D real con `submit_scene_art`
 
+Dibuja cada escena siguiendo SU plan de `plan_scene_visuals` (el plano, quién actúa y qué se mueve que tú misma escribiste). Los personajes son de cuerpo completo (skill `ferimenty-cuerpos`) y el movimiento sale de los verbos de la escena, no de mover la cabeza.
+
 Un video no es una serie de imágenes que aparecen y desaparecen. Las cosas **viajan** por la escena, el fondo está **vivo** y lo que dice la voz se **ve hacer**.
 
 Antes de dibujar, si aparece algo real (una persona, un personaje de una película, una marca, un lugar), ten a la vista su ficha visual verificada (skill `ferimenty-hechos-reales`) y respétala en cada escena.
 
 Para personas y personajes con cara, sigue la skill `ferimenty-rostros` (receta de cara simétrica y qué efectos no deben cruzarla).
+
+## 0. Ahorra: piezas reutilizables
+Lo que se repite entre escenas (personajes con sus expresiones, fondos, objetos) se define UNA vez con `define_art_assets` y cada escena lo usa con `<use href="#id" x=… y=…/>`. La escena que escribes queda en 2 a 4 KB y lo que ahorras es uso del plan de la persona. Dentro de cada escena sigue valiendo todo lo de abajo (grupos con `id`, `motion.tracks`): el `id` del grupo que envuelve al `<use>` es el que mueves.
+
+```
+define_art_assets:  <svg><defs><g id="ana-neutral">…</g><g id="ana-sorpresa">…</g><g id="plaza">…</g></defs></svg>
+submit_scene_art:   <svg viewBox="0 0 1600 900">
+                      <use href="#plaza"/>
+                      <g id="ana"><use href="#ana-neutral" x="400" y="520"/></g>
+                      <g id="diablo"><use href="#diablo-ri" x="1100" y="500"/></g>
+                    </svg>
+```
+Las piezas que usa la escena se copian solas dentro de ella al entregarla. La escena ya expandida debe tener fondo en capas y al menos 30 elementos.
 
 ## 1. Dibuja en piezas, cada una con `id`
 ```
@@ -63,4 +78,4 @@ Pon `"entrance": "none"` para que nada aparezca por fundido: solo se mueve lo qu
 - La cámara (acercamiento, paneo) ya se mueve sola.
 
 ## 5. Revisa
-`get_scene_preview` muestra la composición tal como la dibujaste, sin movimiento; el movimiento lo ves en el video ensamblado. Si falla `submit_scene_art`, lee `errors` (dice qué `id` no existe o qué número se pasó del rango) y reenvía.
+Revisa con `get_contact_sheet` (una imagen con todas las escenas) cuando termines, no escena por escena; muestra la composición sin movimiento (el movimiento lo ves en el video ensamblado). Para una escena puntual, `get_scene_preview` con `max_px` bajo. Si falla `submit_scene_art`, lee `errors` (dice qué `id` no existe o qué número se pasó del rango) y reenvía.

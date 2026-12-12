@@ -844,7 +844,7 @@ impl SceneEditService for App {
         let mut spec = spec;
         if let Some(art) = spec.art.take() {
             let wrapped = format!("<svg viewBox=\"{}\">{}</svg>", art.viewbox, art.svg);
-            match ferimenty_scene::sanitize_art(&wrapped, style.size()) {
+            match ferimenty_scene::sanitize_art_stored(&wrapped, style.size()) {
                 Ok(clean) => {
                     if let Some(m) = &art.motion
                         && let Err(errors) =

@@ -288,6 +288,43 @@ where
                 self.create_project(args).await?,
                 "Proyecto creado o recuperado.",
             ),
+            "plan_scene_visuals" => {
+                let id = project()?;
+                let plans: Vec<ferimenty_domain::logic::art_plan::SceneBrief> = arg(args, "plans")?;
+                let report = self.app.plan_scene_visuals(&id, plans).await?;
+                let next = if report.ready {
+                    "Plan completo y con variedad. Ahora define las piezas con define_art_assets y dibuja cada escena con submit_scene_art siguiendo su plan."
+                } else if !report.rejected.is_empty() {
+                    "Corrige solo las escenas rechazadas según sus motivos y vuelve a entregarlas."
+                } else if !report.missing.is_empty() {
+                    "Faltan escenas por planear (missing): entrégalas por tandas."
+                } else {
+                    "El conjunto necesita más variedad (problems): ajusta el plano o la acción de las escenas indicadas."
+                };
+                (
+                    json!({"report": report, "next": next}),
+                    "Plan visual recibido.",
+                )
+            }
+            "get_scene_plans" => {
+                let plans = self.app.scene_plans(&project()?).await?;
+                (json!({"plans": plans}), "Plan visual guardado.")
+            }
+            "define_art_assets" => {
+                let id = project()?;
+                let ids = self.app.define_art_assets(&id, arg(args, "svg")?).await?;
+                (
+                    json!({"ok": true, "asset_ids": ids, "next": "Compón cada escena con submit_scene_art usando <use href=\"#id\"> de estas piezas."}),
+                    "Piezas reutilizables guardadas.",
+                )
+            }
+            "list_art_assets" => {
+                let ids = self.app.art_assets(&project()?).await?;
+                (
+                    json!({"asset_ids": ids}),
+                    "Piezas reutilizables del proyecto.",
+                )
+            }
             "list_my_styles" => {
                 let styles = self.app.style_library().await?;
                 (
@@ -541,6 +578,16 @@ where
                     .content
                     .push(ContentBlock::image(STANDARD.encode(bytes), mime));
                 return Ok(result);
+            }
+            "get_contact_sheet" => {
+                let id = project()?;
+                return self
+                    .contact_sheet(
+                        &id,
+                        arg::<Option<u32>>(args, "from")?,
+                        arg::<Option<u32>>(args, "to")?,
+                    )
+                    .await;
             }
             "get_scene_preview" => {
                 let id = project()?;
@@ -1232,6 +1279,90 @@ where
         Ok(result)
     }
 
+    /// Una sola imagen con las escenas capturadas (hasta 24 por hoja), numeradas: la forma barata de revisar un
+    /// video entero. Una vista previa por escena cuesta decenas de imágenes; esta, una.
+    async fn contact_sheet(
+        &self,
+        id: &ProjectId,
+        from: Option<u32>,
+        to: Option<u32>,
+    ) -> Result<CallToolResult, FerimentyError> {
+        const PER_SHEET: usize = 24;
+        const COLUMNS: u32 = 6;
+        const CELL: u32 = 240;
+        const GAP: u32 = 6;
+        let project = self.app.get(id).await?;
+        let total = project.beats.len();
+        let first = from.map_or(1, |n| n.max(1) as usize);
+        let last = to.map_or(first + PER_SHEET - 1, |n| n as usize).min(total);
+        if first > last || last - first + 1 > PER_SHEET {
+            return Err(invalid(
+                "contact_sheet_range",
+                "/from",
+                &format!("pide hasta {PER_SHEET} escenas por hoja y dentro de 1 a {total}"),
+                "usa from y to para pedir la siguiente hoja",
+            ));
+        }
+        let mut cells = Vec::new();
+        let mut index = Vec::new();
+        for (offset, beat) in project.beats[first - 1..last].iter().enumerate() {
+            let n = first + offset;
+            index.push(json!({"n": n, "scene_id": beat.id.scene_id(), "captured": captured_png(beat).is_ok()}));
+            let bytes = match captured_png(beat) {
+                Ok(png) => Some(self.png_bytes(id, &png.ruta).await?),
+                Err(_) => None,
+            };
+            cells.push((n as u32, bytes));
+        }
+        let (width, height, png) = tokio::task::spawn_blocking(move || {
+            let columns = COLUMNS.min(cells.len().max(1) as u32);
+            let rows = (cells.len() as u32).div_ceil(columns);
+            let (w, h) = (columns * (CELL + GAP) + GAP, rows * (CELL + GAP) + GAP);
+            let mut sheet = image::RgbaImage::from_pixel(w, h, image::Rgba([16, 18, 24, 255]));
+            for (k, (n, bytes)) in cells.into_iter().enumerate() {
+                let (cx, cy) = (
+                    GAP + (k as u32 % columns) * (CELL + GAP),
+                    GAP + (k as u32 / columns) * (CELL + GAP),
+                );
+                if let Some(bytes) = bytes {
+                    let mut decoder = image::ImageReader::with_format(
+                        Cursor::new(bytes),
+                        image::ImageFormat::Png,
+                    );
+                    let mut limits = image::Limits::default();
+                    limits.max_image_width = Some(3840);
+                    limits.max_image_height = Some(3840);
+                    decoder.limits(limits);
+                    let thumb = decoder
+                        .decode()
+                        .map_err(|e| FerimentyError::Internal(e.to_string()))?
+                        .thumbnail(CELL, CELL)
+                        .to_rgba8();
+                    let (ox, oy) = (
+                        cx + (CELL - thumb.width()) / 2,
+                        cy + (CELL - thumb.height()) / 2,
+                    );
+                    image::imageops::overlay(&mut sheet, &thumb, i64::from(ox), i64::from(oy));
+                }
+                draw_number(&mut sheet, cx + 4, cy + 4, n);
+            }
+            let mut buffer = Cursor::new(Vec::new());
+            sheet
+                .write_to(&mut buffer, image::ImageFormat::Png)
+                .map_err(|e| FerimentyError::Internal(e.to_string()))?;
+            Ok::<_, FerimentyError>((w, h, STANDARD.encode(buffer.into_inner())))
+        })
+        .await
+        .map_err(|e| FerimentyError::Internal(e.to_string()))??;
+        let mut result = success(
+            json!({"width": width, "height": height, "columns": COLUMNS, "scenes": index, "total_scenes": total,
+                   "next": if last < total { json!(format!("hay más: from={} to={}", last + 1, (last + PER_SHEET).min(total))) } else { Value::Null }}),
+            "Hoja de contacto: el número de cada celda es su posición (n) en la lista scenes. Revisa aquí todo el video y corrige solo las escenas que de verdad lo necesiten.",
+        );
+        result.content.push(ContentBlock::image(png, "image/png"));
+        Ok(result)
+    }
+
     async fn export_project(
         &self,
         id: &ProjectId,
@@ -1320,4 +1451,48 @@ fn safe_filename(name: &str, extension: &str) -> bool {
 
 fn fs_error(error: std::io::Error) -> FerimentyError {
     FerimentyError::Internal(error.to_string())
+}
+
+/// Número en una esquina de la celda (fuente de 3×5 píxeles ampliada), para identificar cada escena sin texto.
+fn draw_number(sheet: &mut image::RgbaImage, x: u32, y: u32, n: u32) {
+    const DIGITS: [[u8; 5]; 10] = [
+        [0b111, 0b101, 0b101, 0b101, 0b111],
+        [0b010, 0b110, 0b010, 0b010, 0b111],
+        [0b111, 0b001, 0b111, 0b100, 0b111],
+        [0b111, 0b001, 0b111, 0b001, 0b111],
+        [0b101, 0b101, 0b111, 0b001, 0b001],
+        [0b111, 0b100, 0b111, 0b001, 0b111],
+        [0b111, 0b100, 0b111, 0b101, 0b111],
+        [0b111, 0b001, 0b010, 0b010, 0b010],
+        [0b111, 0b101, 0b111, 0b101, 0b111],
+        [0b111, 0b101, 0b111, 0b001, 0b111],
+    ];
+    const SCALE: u32 = 3;
+    let text = n.to_string();
+    let (w, h) = (text.len() as u32 * 4 * SCALE + SCALE, 5 * SCALE + 2 * SCALE);
+    for dy in 0..h {
+        for dx in 0..w {
+            if x + dx < sheet.width() && y + dy < sheet.height() {
+                sheet.put_pixel(x + dx, y + dy, image::Rgba([0, 0, 0, 200]));
+            }
+        }
+    }
+    for (i, c) in text.chars().enumerate() {
+        let glyph = DIGITS[c.to_digit(10).unwrap_or(0) as usize];
+        for (row, bits) in glyph.iter().enumerate() {
+            for col in 0..3u32 {
+                if bits >> (2 - col) & 1 == 1 {
+                    for sy in 0..SCALE {
+                        for sx in 0..SCALE {
+                            let px = x + SCALE + i as u32 * 4 * SCALE + col * SCALE + sx;
+                            let py = y + SCALE + row as u32 * SCALE + sy;
+                            if px < sheet.width() && py < sheet.height() {
+                                sheet.put_pixel(px, py, image::Rgba([255, 255, 255, 255]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

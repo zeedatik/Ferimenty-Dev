@@ -16,6 +16,9 @@ La cara es lo primero que mira la persona. Un ojo más grande que el otro, una s
 6. **Máscaras, medias caras y superposiciones.** Si una escena necesita algo sobre la cara (una máscara, una mano, una sombra de otro personaje), dibújalo completo y limpio, o cámbialo por un encuadre donde no tape el rostro.
 7. **Cambiar de cara entre escenas.** Cada personaje tiene su construcción fija (forma, pelo, color de ojos, rasgo distintivo) y se repite igual.
 
+## Define cada cara una vez
+Dibuja cada personaje con sus expresiones UNA sola vez como piezas (`ana-neutral`, `ana-sorpresa`, `ana-triste`…) con `define_art_assets`, y úsalas en todas las escenas con `<use>`. Así la cara es idéntica en todo el video, no se deforma de escena en escena y no la reescribes 30 veces.
+
 ## Receta base (simétrica y limpia)
 Coordenadas con el centro de la cara en (0,0), ancho de cabeza ~92 unidades. Envuélvela en un `<g id="..." transform="translate(x y) scale(s)">` para ubicarla y animarla. Cambia solo los colores y el pelo para cada personaje.
 
@@ -56,4 +59,4 @@ Cambia entre personajes: forma del pelo, color de piel y de ojos, ancho de la ca
 Aplica la skill `ferimenty-hechos-reales`: busca los rasgos reales (color de pelo y ojos, barba, lentes, edad) y refléjalos con esos elementos distintivos sobre la receta base, de forma estilizada. No busques parecido fotográfico; busca que se reconozca por sus rasgos clave.
 
 ## Revisa antes de enviar
-Llama a `get_scene_preview` con `max_px` alto (1600) y mira **las caras de cerca**: ¿ojos iguales y a la misma altura?, ¿alguna raya, sombra o textura cruza un rostro?, ¿se ve igual que en la escena anterior? Si algo se ve raro, simplifica y reenvía.
+Mira **las caras de cerca** una sola vez: define las piezas, compón una escena y revísala con `get_scene_preview` (`max_px` 1000); si las caras están bien, el resto del video las reutiliza. Al final `get_contact_sheet`. Qué comprobar: ¿ojos iguales y a la misma altura?, ¿alguna raya, sombra o textura cruza un rostro?, ¿se ve igual que en la escena anterior? Si algo se ve raro, simplifica y reenvía.

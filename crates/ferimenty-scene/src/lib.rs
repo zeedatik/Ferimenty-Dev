@@ -1,6 +1,7 @@
 //! ferimenty-scene: lógica pura de escenas (docs/14 §3.4). Validar, sanitizar, autocorregir y
 //! compilar una `SceneSpec` a HTML estático determinista. Sin red, procesos ni reloj.
 
+mod art_assets;
 mod autofix;
 mod cast_art;
 mod compile;
@@ -14,14 +15,16 @@ pub mod subject_guard;
 mod svg;
 mod validate;
 
+pub use art_assets::{expand_assets, split_assets};
 pub use autofix::autofix;
 pub use compile::{CompiledScene, compile_to_html, compile_to_html_at, compile_to_html_with_title};
 pub use fallback::fallback_spec;
 pub use ferimenty_playbook::{AssetCatalog, StyleTokens};
 pub use svg::{
-    ART_MAX_BYTES, ART_MAX_NODES, CleanArt, MAX_BYTES as FRAGMENT_MAX_BYTES,
-    MAX_NODES as FRAGMENT_MAX_NODES, allowed_tags as fragment_allowed_tags, check_art_motion,
-    sanitize_art, sanitize_svg,
+    ART_MAX_BYTES, ART_MAX_NODES, ART_MIN_NODES, ASSETS_MAX_BYTES, CleanArt, EXPANDED_MAX_BYTES,
+    EXPANDED_MAX_NODES, MAX_BYTES as FRAGMENT_MAX_BYTES, MAX_NODES as FRAGMENT_MAX_NODES,
+    allowed_tags as fragment_allowed_tags, check_art_motion, count_nodes, sanitize_art,
+    sanitize_art_stored, sanitize_assets, sanitize_svg,
 };
 pub use validate::validate_spec;
 

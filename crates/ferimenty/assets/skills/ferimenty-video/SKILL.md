@@ -25,8 +25,13 @@ Si el video trata de personas, personajes de una obra, marcas, lugares, épocas 
 ## 3. Escenas
 - `define_beats`: una escena por momento visual (lugar, acción o personaje nuevo), una cada 4 a 6 s. Si la app avisa «pocas escenas», divide más. No juntes dos acciones en una imagen.
 - `generate_voice` y espera el job.
-- Si la persona quiere controlar el resultado, o el video pasa de 2 minutos, muéstrale antes el guion visual (skill `ferimenty-guion-visual`).
-- Para **cada** escena: `submit_scene_art` con el dibujo completo y su `motion` (skill `ferimenty-movimiento-2d`). Luego `get_scene_preview`, mira la imagen y repite si se ve chica, vacía, cortada o igual a la anterior.
+- **Planea antes de dibujar** (skill `ferimenty-direccion-visual`): con `plan_scene_visuals` escribe, para TODAS las escenas, qué se debe VER, el lugar, el plano, quién actúa (con cuerpo, skill `ferimenty-cuerpos`) y qué se mueve. El servidor revisa la variedad y `submit_scene_art` no funciona hasta que el plan está completo. Así el video muestra la historia en lugar de repetir la misma imagen con subtítulos.
+- Si la persona quiere controlar el resultado, o el video pasa de 2 minutos, muéstrale ese plan (skill `ferimenty-guion-visual`) antes de dibujar.
+- **Cuida el uso del plan de la persona** (cada escena que escribes y cada imagen que miras se gasta de su suscripción; de eso depende que con Ferimenty haga muchos más videos que sin él):
+  1. **Define una sola vez lo que se repite** (sale de tu plan: personajes de cuerpo completo y un fondo por lugar) con `define_art_assets`: cada personaje con sus expresiones (`ana-neutral`, `ana-sorpresa`), los fondos y los objetos recurrentes. Hazlo antes de la primera escena, con todo lo que ya sabes que usarás.
+  2. **Cada escena solo compone**: `submit_scene_art` con `<use href="#ana-neutral" x=… y=…/>`, lo propio de esa escena y su `motion` (skill `ferimenty-movimiento-2d`). Una escena típica pesa 2 a 4 KB, no 20 a 60.
+  3. **Acierta a la primera.** No reenvíes una escena por detalles menores.
+  4. **Revisa todo de una vez** con `get_contact_sheet` (una sola imagen con todas las escenas, hasta 24 por hoja) y corrige solo lo que de verdad lo necesite. Evita una vista previa por escena; si necesitas ver una de cerca, `get_scene_preview` con `max_px` bajo (512).
 
 ## 4. Cierre
 `assemble_video`, `get_job` hasta terminar, y entrega la ruta del MP4 y qué quedó pendiente. Sé honesto con lo que no pudiste verificar.
@@ -35,6 +40,8 @@ Si el video trata de personas, personajes de una obra, marcas, lugares, épocas 
 - Decidir por la persona lo que debías preguntar.
 - Dejar todo con la misma entrada (fundido) en todas las escenas.
 - Repetir encuadre, pose o paleta en escenas seguidas.
+- Redibujar en cada escena lo que ya definiste como pieza, o reenviar escenas enteras por detalles pequeños.
+- Dibujar sin haber planeado las escenas, o repetir la misma composición (un busto tras un mostrador) en todas.
 - Dibujar de memoria personas, personajes u objetos reales sin verificarlos.
 - Dibujar rostros improvisados o con luz, lluvia o sombras de borde duro encima (skill `ferimenty-rostros`).
 - Gastar el plan de la persona en pruebas que no pidió.

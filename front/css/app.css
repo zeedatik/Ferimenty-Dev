@@ -366,10 +366,10 @@ details.advanced { margin-top: var(--space-6); }
 .ampliable { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .ampliable:hover img { filter: brightness(1.08); }
 .ampliable:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.visor-full { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--color-field); color: var(--color-on-field); }
+.visor-full { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--color-field); color: var(--color-on-field); }
 .visor-full::backdrop { background: var(--color-field); }
-.visor__marco { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
-.visor__barra { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); }
+.visor__marco { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.visor__barra { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); }
 .visor__quien { min-width: 0; }
 .visor__titulo { margin: 0; font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visor__cuenta { font-size: var(--text-small); color: var(--color-on-field-soft); }
@@ -377,13 +377,14 @@ details.advanced { margin-top: var(--space-6); }
 .visor__boton { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.25rem; cursor: pointer; text-decoration: none; }
 .visor__boton:hover, .visor__flecha:hover { background: var(--color-field-deep); }
 .visor__boton:focus-visible, .visor__flecha:focus-visible, .visor__mini:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.visor__escenario { position: relative; display: grid; place-items: center; min-height: 0; padding: 0 var(--space-8); }
-.visor__img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.visor__escenario { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; padding: 0 var(--space-8); }
+/* El alto máximo se calcula con la ventana (no con porcentajes): resta la barra de arriba y la tira de abajo. */
+.visor__img { max-width: 100%; max-height: calc(100vh - 11.5rem); max-height: calc(100dvh - 11.5rem); width: auto; height: auto; object-fit: contain; }
 .visor__flecha { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: var(--color-field-deep); color: inherit; cursor: pointer; }
 .visor__flecha[hidden] { display: none; }
 .visor__flecha--izq { left: var(--space-3); }
 .visor__flecha--der { right: var(--space-3); }
-.visor__tira { display: flex; gap: var(--space-2); justify-content: safe center; overflow-x: auto; padding: var(--space-3) var(--space-4); }
+.visor__tira { flex: none; display: flex; gap: var(--space-2); justify-content: safe center; overflow-x: auto; padding: var(--space-3) var(--space-4); }
 .visor__mini { flex: none; height: 3.5rem; padding: 0; border: 2px solid transparent; background: none; cursor: pointer; opacity: .6; }
 .visor__mini[aria-current="true"] { border-color: var(--color-on-field); opacity: 1; }
 .visor__mini img { display: block; height: 100%; width: auto; }

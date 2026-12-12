@@ -22,6 +22,54 @@ async fn ready_project(mode: AiMode) -> (common::Harness, ProjectId) {
     (h, id)
 }
 
+/// Planea todas las escenas con variedad: `submit_scene_art` lo exige antes de aceptar un dibujo.
+async fn plan_all(h: &common::Harness, id: &ProjectId) {
+    use ferimenty_domain::logic::art_plan::{
+        PlanBody, PlanCharacter, PlanMotion, PlanShot, SceneBrief,
+    };
+    let project = h.app.get(id).await.unwrap();
+    let shots = [
+        PlanShot::Wide,
+        PlanShot::Medium,
+        PlanShot::FullBody,
+        PlanShot::Detail,
+        PlanShot::LowAngle,
+    ];
+    let briefs: Vec<SceneBrief> = project
+        .beats
+        .iter()
+        .enumerate()
+        .map(|(i, b)| SceneBrief {
+            scene_id: b.id.scene_id().to_string(),
+            what_happens: "La heroína cruza corriendo el patio mientras llueve fuerte".into(),
+            place: format!("patio número {i}"),
+            shot: shots[i % shots.len()],
+            characters: vec![PlanCharacter {
+                who: "Ana".into(),
+                pose: "corre hacia la cámara".into(),
+                body: PlanBody::Full,
+                expression: "pánico".into(),
+            }],
+            objects: vec![],
+            motion: vec![
+                PlanMotion {
+                    piece: "ana".into(),
+                    action: "entra corriendo por la izquierda".into(),
+                },
+                PlanMotion {
+                    piece: "lluvia".into(),
+                    action: "cae todo el tiempo".into(),
+                },
+            ],
+            mood_and_light: "tensión, luz fría de tormenta".into(),
+            different_from_previous: "cambia el plano y el lugar por completo".into(),
+            metaphor: None,
+        })
+        .collect();
+    let report = h.app.plan_scene_visuals(id, briefs).await.unwrap();
+    assert!(report.ready, "{report:?}");
+}
+
 fn beat_ids(project: &ferimenty_domain::Project) -> Vec<BeatId> {
     project.beats.iter().map(|b| b.id.clone()).collect()
 }
@@ -362,6 +410,7 @@ async fn illustration_work_is_refused_for_unknown_projects_and_scenes_that_do_no
 #[tokio::test]
 async fn a_full_scene_drawing_replaces_the_template_art_and_is_captured() {
     let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
     let before = h.app.get(&id).await.unwrap();
     let beat = before.beats[0].id.clone();
     let (w, hh) = before.ajustes.estilo.size();
@@ -469,4 +518,134 @@ async fn the_style_library_keeps_styles_with_images_and_applies_them_to_a_projec
     assert!(h.app.style_library_apply(&id, "nada").await.is_err());
     h.app.style_library_delete(&style.id).await.unwrap();
     assert!(h.app.style_library().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_scene_composed_with_reusable_pieces_is_expanded_when_delivered() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let before = h.app.get(&id).await.unwrap();
+    let beat = before.beats[0].id.clone();
+    let (w, hh) = before.ajustes.estilo.size();
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+    let library = format!(r##"<svg><defs><g id="ana-neutral">{filler}</g></defs></svg>"##);
+    let ids = h.app.define_art_assets(&id, library).await.unwrap();
+    assert_eq!(ids, ["ana-neutral"]);
+    assert_eq!(h.app.art_assets(&id).await.unwrap(), ["ana-neutral"]);
+    // La escena que escribe la IA es corta; lo que se guarda lleva las piezas dentro.
+    let scene = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/><g id="ana"><use href="#ana-neutral" x="10" y="20"/></g></svg>"##
+    );
+    assert!(scene.len() < 400, "la escena es corta");
+    let report = h
+        .app
+        .submit_scene_art(&id, &beat, scene, None, None)
+        .await
+        .unwrap();
+    assert!(report.ok, "{:?}", report.validation);
+    let stored = h.app.get(&id).await.unwrap();
+    let art = stored.beats[0]
+        .escena
+        .as_ref()
+        .unwrap()
+        .spec
+        .art
+        .as_ref()
+        .unwrap();
+    assert!(art.svg.starts_with("<defs>") && art.svg.contains("id=\"ana-neutral\""));
+    assert_eq!(art.svg.matches("<circle").count(), 40);
+    // Una pieza que no existe se reporta con las que sí hay; sin piezas suficientes la escena no alcanza.
+    let missing =
+        format!(r##"<svg viewBox="0 0 {w} {hh}"><g id="x"><use href="#nadie"/></g></svg>"##);
+    let bad = h
+        .app
+        .submit_scene_art(&id, &beat, missing, None, None)
+        .await
+        .unwrap();
+    assert!(!bad.ok);
+    assert_eq!(bad.validation.errors[0].code, "art_asset_missing");
+    assert!(
+        bad.validation.errors[0]
+            .hint
+            .as_deref()
+            .unwrap()
+            .contains("ana-neutral")
+    );
+    let poor = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><g id="x"><circle cx="1" cy="1" r="1"/></g></svg>"##
+    );
+    let bad = h
+        .app
+        .submit_scene_art(&id, &beat, poor, None, None)
+        .await
+        .unwrap();
+    assert!(!bad.ok && bad.validation.errors[0].message.contains("solo"));
+}
+
+#[tokio::test]
+async fn drawing_is_refused_until_every_scene_has_a_varied_visual_plan() {
+    use ferimenty_domain::logic::art_plan::{
+        PlanBody, PlanCharacter, PlanMotion, PlanShot, SceneBrief,
+    };
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    let project = h.app.get(&id).await.unwrap();
+    let beat = project.beats[0].id.clone();
+    let (w, hh) = project.ajustes.estilo.size();
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+    let svg = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}</svg>"##
+    );
+    // Sin plan no se dibuja.
+    let refused = h
+        .app
+        .submit_scene_art(&id, &beat, svg.clone(), None, None)
+        .await
+        .unwrap();
+    assert!(!refused.ok);
+    assert_eq!(refused.validation.errors[0].code, "plan_needs_work");
+    // Un plan que cuenta una acción con bustos se rechaza con el motivo y no se guarda.
+    let bad = SceneBrief {
+        scene_id: beat.scene_id().to_string(),
+        what_happens: "Matt corre hacia la salida mientras el barro le cubre un brazo".into(),
+        place: "pasillo".into(),
+        shot: PlanShot::Medium,
+        characters: vec![PlanCharacter {
+            who: "Matt".into(),
+            pose: "mira".into(),
+            body: PlanBody::Bust,
+            expression: String::new(),
+        }],
+        objects: vec![],
+        motion: vec![
+            PlanMotion {
+                piece: "matt".into(),
+                action: "mueve la cabeza".into(),
+            },
+            PlanMotion {
+                piece: "luz".into(),
+                action: "parpadea siempre".into(),
+            },
+        ],
+        mood_and_light: "tensión, luz roja".into(),
+        different_from_previous: String::new(),
+        metaphor: None,
+    };
+    let report = h.app.plan_scene_visuals(&id, vec![bad]).await.unwrap();
+    assert!(
+        !report.ready && report.rejected.len() == 1 && report.accepted.is_empty(),
+        "{report:?}"
+    );
+    assert!(h.app.scene_plans(&id).await.unwrap().is_empty());
+    // Con todas las escenas planeadas y con variedad, sí.
+    plan_all(&h, &id).await;
+    let ok = h
+        .app
+        .submit_scene_art(&id, &beat, svg, None, None)
+        .await
+        .unwrap();
+    assert!(ok.ok, "{:?}", ok.validation);
+    assert_eq!(
+        h.app.scene_plans(&id).await.unwrap().len(),
+        project.beats.len()
+    );
 }

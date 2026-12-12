@@ -15,8 +15,9 @@ use ferimenty_domain::{
     ResolvedBy, SceneArt, SceneMark, SceneResolution, ShotScale, Template, ValidationReport,
 };
 use ferimenty_ports::{
-    IllustrationRules, IllustrationService, IllustrationTask, IllustrationTasks, SceneEditService,
-    SceneSubmitReport, StyleLibraryImage, StyleLibraryItem, ValidateLevel,
+    IllustrationRules, IllustrationService, IllustrationTask, IllustrationTasks, PlanRejection,
+    PlanReport, SceneEditService, SceneSubmitReport, StyleLibraryImage, StyleLibraryItem,
+    ValidateLevel,
 };
 use ferimenty_scene::{
     DRAWN_PROP_ID, FRAGMENT_MAX_BYTES, FRAGMENT_MAX_NODES, fragment_allowed_tags, sanitize_art,
@@ -85,6 +86,74 @@ impl App {
             .map(|_| ())
     }
 
+    async fn read_art_assets(
+        &self,
+        id: &ProjectId,
+    ) -> Result<std::collections::BTreeMap<String, String>, FerimentyError> {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, "arte/piezas.json")
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| FerimentyError::Internal(format!("piezas del proyecto: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+            Err(e) => Err(FerimentyError::Internal(format!(
+                "piezas del proyecto: {e}"
+            ))),
+        }
+    }
+
+    /// Plan visual guardado (escena → plan).
+    async fn read_plans(
+        &self,
+        id: &ProjectId,
+    ) -> Result<
+        std::collections::BTreeMap<String, ferimenty_domain::logic::art_plan::SceneBrief>,
+        FerimentyError,
+    > {
+        let path = self.inner.d.artifacts.resolve(id, "arte/plan.json").await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| FerimentyError::Internal(format!("plan visual: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+            Err(e) => Err(FerimentyError::Internal(format!("plan visual: {e}"))),
+        }
+    }
+
+    /// ¿Está el plan completo y con variedad? Devuelve lo que falta o falla.
+    async fn plan_state(&self, id: &ProjectId) -> Result<PlanReport, FerimentyError> {
+        let project = self.inner.load(id).await?;
+        let plans = self.read_plans(id).await?;
+        let order: Vec<String> = project
+            .beats
+            .iter()
+            .map(|b| b.id.scene_id().to_string())
+            .collect();
+        let missing: Vec<String> = order
+            .iter()
+            .filter(|s| !plans.contains_key(*s))
+            .cloned()
+            .collect();
+        let ordered: Vec<&ferimenty_domain::logic::art_plan::SceneBrief> =
+            order.iter().filter_map(|s| plans.get(s)).collect();
+        let problems = if missing.is_empty() {
+            ferimenty_domain::logic::art_plan::check_plan(&ordered)
+        } else {
+            Vec::new()
+        };
+        let ready = missing.is_empty() && problems.is_empty();
+        Ok(PlanReport {
+            accepted: ordered.iter().map(|b| b.scene_id.clone()).collect(),
+            rejected: Vec::new(),
+            missing,
+            problems,
+            ready,
+        })
+    }
+
     async fn style_item(&self, id: &str) -> Result<(Vec<StyleLibraryItem>, usize), FerimentyError> {
         let items = self.read_style_index().await?;
         let at = hex32(id)
@@ -97,6 +166,121 @@ impl App {
 
 #[async_trait]
 impl IllustrationService for App {
+    async fn plan_scene_visuals(
+        &self,
+        id: &ProjectId,
+        briefs: Vec<ferimenty_domain::logic::art_plan::SceneBrief>,
+    ) -> Result<PlanReport, FerimentyError> {
+        let project = self.inner.load(id).await?;
+        let order: Vec<String> = project
+            .beats
+            .iter()
+            .map(|b| b.id.scene_id().to_string())
+            .collect();
+        let mut plans = self.read_plans(id).await?;
+        let mut rejected = Vec::new();
+        let mut accepted = Vec::new();
+        for brief in briefs {
+            let scene = brief.scene_id.clone();
+            let Some(position) = order.iter().position(|s| *s == scene) else {
+                rejected.push(PlanRejection {
+                    scene_id: scene.clone(),
+                    errors: vec![issue(
+                        "plan_rejected",
+                        &format!("/plans/{scene}"),
+                        "esa escena no existe en el proyecto",
+                        Some("usa los scene_id de list_scenes"),
+                    )],
+                });
+                continue;
+            };
+            let previous = position.checked_sub(1).and_then(|p| plans.get(&order[p]));
+            let errors = ferimenty_domain::logic::art_plan::check_brief(&brief, previous);
+            if errors.is_empty() {
+                plans.insert(scene.clone(), brief);
+                accepted.push(scene);
+            } else {
+                rejected.push(PlanRejection {
+                    scene_id: scene,
+                    errors,
+                });
+            }
+        }
+        let bytes = serde_json::to_vec(&plans)
+            .map_err(|e| FerimentyError::Internal(format!("plan visual: {e}")))?;
+        self.inner
+            .d
+            .artifacts
+            .put_bytes(id, "arte/plan.json", &bytes)
+            .await?;
+        let mut state = self.plan_state(id).await?;
+        state.accepted = accepted;
+        state.rejected = rejected;
+        state.ready = state.ready && state.rejected.is_empty();
+        Ok(state)
+    }
+
+    async fn scene_plans(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::logic::art_plan::SceneBrief>, FerimentyError> {
+        let project = self.inner.load(id).await?;
+        let plans = self.read_plans(id).await?;
+        Ok(project
+            .beats
+            .iter()
+            .filter_map(|b| plans.get(&b.id.scene_id()).cloned())
+            .collect())
+    }
+
+    async fn define_art_assets(
+        &self,
+        id: &ProjectId,
+        svg: String,
+    ) -> Result<Vec<String>, FerimentyError> {
+        self.inner.load(id).await?;
+        let clean = ferimenty_scene::sanitize_assets(&svg).map_err(validation)?;
+        let incoming = ferimenty_scene::split_assets(&clean);
+        if incoming.is_empty() {
+            return Err(validation(vec![issue(
+                "art_assets_empty",
+                "/svg",
+                "no encontré ninguna pieza con id",
+                Some(
+                    "entrega <svg><defs><g id=\"ana-neutral\">…</g>…</defs></svg>: cada pieza lleva su id",
+                ),
+            )]));
+        }
+        // Se amplía lo que ya había; una pieza con el mismo id se reemplaza.
+        let mut all = self.read_art_assets(id).await?;
+        all.extend(incoming);
+        let total: usize = all.values().map(String::len).sum();
+        if total > ferimenty_scene::ASSETS_MAX_BYTES {
+            return Err(validation(vec![issue(
+                "art_assets_too_large",
+                "/svg",
+                format!(
+                    "las piezas del proyecto suman {total} bytes (máximo {})",
+                    ferimenty_scene::ASSETS_MAX_BYTES
+                ),
+                Some("simplifica las piezas o reemplaza las que ya no uses"),
+            )]));
+        }
+        let bytes = serde_json::to_vec(&all)
+            .map_err(|e| FerimentyError::Internal(format!("piezas del proyecto: {e}")))?;
+        self.inner
+            .d
+            .artifacts
+            .put_bytes(id, "arte/piezas.json", &bytes)
+            .await?;
+        Ok(all.keys().cloned().collect())
+    }
+
+    async fn art_assets(&self, id: &ProjectId) -> Result<Vec<String>, FerimentyError> {
+        self.inner.load(id).await?;
+        Ok(self.read_art_assets(id).await?.keys().cloned().collect())
+    }
+
     async fn style_library(&self) -> Result<Vec<StyleLibraryItem>, FerimentyError> {
         self.read_style_index().await
     }
@@ -496,6 +680,49 @@ impl IllustrationService for App {
     ) -> Result<SceneSubmitReport, FerimentyError> {
         let p = self.inner.load(id).await?;
         let canvas = p.ajustes.estilo.size();
+        let rejected_early = |errors| SceneSubmitReport {
+            ok: false,
+            validation: ValidationReport {
+                ok: false,
+                errors,
+                ..ValidationReport::default()
+            },
+            spec_hash: None,
+            auto_fixes_applied: Vec::new(),
+            png: None,
+        };
+        // Antes de dibujar, la IA planea TODAS las escenas (qué se ve, plano, quién actúa, qué se mueve) y el plan
+        // debe tener variedad: así no sale la misma composición en cada escena.
+        let state = self.plan_state(id).await?;
+        if !state.ready {
+            let detail = if state.missing.is_empty() {
+                format!(
+                    "el plan visual tiene problemas: {}",
+                    state.problems.join("; ")
+                )
+            } else {
+                format!(
+                    "faltan por planear {} escenas ({}{})",
+                    state.missing.len(),
+                    state
+                        .missing
+                        .iter()
+                        .take(8)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    if state.missing.len() > 8 { ", …" } else { "" }
+                )
+            };
+            return Ok(rejected_early(vec![issue(
+                "plan_needs_work",
+                "/plan",
+                detail,
+                Some(
+                    "planea todas las escenas con plan_scene_visuals (qué se ve, plano, quién actúa y qué se mueve en cada una, con variedad) y vuelve a entregar",
+                ),
+            )]));
+        }
         let rejected = |errors| SceneSubmitReport {
             ok: false,
             validation: ValidationReport {
@@ -507,10 +734,36 @@ impl IllustrationService for App {
             auto_fixes_applied: Vec::new(),
             png: None,
         };
-        let clean = match sanitize_art(&svg_text, canvas) {
+        let mut clean = match sanitize_art(&svg_text, canvas) {
             Ok(clean) => clean,
             Err(errors) => return Ok(rejected(errors)),
         };
+        // Las piezas reutilizables del proyecto a las que la escena hace referencia se copian dentro de ella.
+        let assets = self.read_art_assets(id).await?;
+        clean.svg = match ferimenty_scene::expand_assets(
+            &clean.svg,
+            &assets,
+            ferimenty_scene::EXPANDED_MAX_BYTES,
+        ) {
+            Ok(svg) => svg,
+            Err(errors) => return Ok(rejected(errors)),
+        };
+        // Una escena completa tiene fondo en capas, sujeto con detalle y primer plano: con muy pocos elementos
+        // es un icono suelto. Se cuenta ya con las piezas expandidas.
+        let nodes = ferimenty_scene::count_nodes(&clean.svg);
+        if nodes < ferimenty_scene::ART_MIN_NODES {
+            return Ok(rejected(vec![issue(
+                "art_rejected",
+                "/svg",
+                format!(
+                    "la escena tiene solo {nodes} elementos y se pide un dibujo completo (mínimo {}): fondo en capas, sujeto con detalle y objetos en primer plano",
+                    ferimenty_scene::ART_MIN_NODES
+                ),
+                Some(
+                    "compón la escena con piezas de la biblioteca (define_art_assets) y añade fondo, luz y primer plano",
+                ),
+            )]));
+        }
         if let Some(m) = &motion
             && let Err(errors) = ferimenty_scene::check_art_motion(&clean.svg, &clean.viewbox, m)
         {

@@ -13,14 +13,30 @@ pub const MAX_NODES: usize = 40;
 /// Escena completa de una IA de pago (`submit_scene_art`): mucho más espacio que un fragmento.
 pub const ART_MAX_BYTES: usize = 96 * 1024;
 pub const ART_MAX_NODES: usize = 600;
-/// Menos elementos que esto no es una escena completa.
+/// Menos elementos que esto no es una escena completa (se cuentan DESPUÉS de expandir las piezas reutilizables).
 pub const ART_MIN_NODES: usize = 30;
+/// Biblioteca de piezas reutilizables de un proyecto (`define_art_assets`).
+pub const ASSETS_MAX_BYTES: usize = 200 * 1024;
+pub const ASSETS_MAX_NODES: usize = 1500;
+/// Una escena ya expandida con las piezas que usa (lo que se guarda y se dibuja).
+pub const EXPANDED_MAX_BYTES: usize = 480 * 1024;
+pub const EXPANDED_MAX_NODES: usize = 4000;
 
-/// Qué se está validando: un fragmento pequeño de un solo sujeto o la escena completa.
+/// Qué se está validando: un fragmento pequeño de un solo sujeto, la escena completa, la biblioteca de piezas o la
+/// escena ya guardada (con sus piezas expandidas).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Profile {
     Fragment,
     Art,
+    Assets,
+    ArtStored,
+}
+
+impl Profile {
+    /// Admite el vocabulario ampliado (hex, clipPath, mask…).
+    fn rich(self) -> bool {
+        self != Profile::Fragment
+    }
 }
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const TAGS: &[&str] = &[
@@ -142,11 +158,11 @@ fn check_attr(
                 .all(|c| c.is_ascii_alphanumeric() || " .,()+-".contains(c))
         }
         "fill" | "stroke" | "stop-color" => {
-            r.color.is_match(val) || (profile == Profile::Art && r.hex.is_match(val))
+            r.color.is_match(val) || (profile.rich() && r.hex.is_match(val))
         }
-        "clip-path" | "mask" if profile == Profile::Art => r.url.is_match(val),
-        "class" if profile == Profile::Art => val == "k-art",
-        "gradientTransform" if profile == Profile::Art => {
+        "clip-path" | "mask" if profile.rich() => r.url.is_match(val),
+        "class" if profile.rich() => val == "k-art",
+        "gradientTransform" if profile.rich() => {
             check_attr(tag, "transform", val, depth0, profile)?;
             true
         }
@@ -193,9 +209,7 @@ fn push_start(
 ) {
     let depth0 = depth == 0;
     let tag = e.name().as_ref().to_string();
-    if !TAGS.contains(&tag.as_str())
-        && !(profile == Profile::Art && ART_TAGS.contains(&tag.as_str()))
-    {
+    if !TAGS.contains(&tag.as_str()) && !(profile.rich() && ART_TAGS.contains(&tag.as_str())) {
         errs.push(issue(format!("etiqueta <{tag}> no permitida"), HINT));
         return;
     }
@@ -219,7 +233,7 @@ fn push_start(
     *nodes += 1;
     attrs.retain(|(k, _)| k != "xmlns");
     // Escena completa: cada grupo de primer nivel es un «actor» que el motor anima al entrar.
-    if profile == Profile::Art && depth == 1 && tag == "g" {
+    if matches!(profile, Profile::Art | Profile::ArtStored) && depth == 1 && tag == "g" {
         attrs.retain(|(k, _)| k != "class");
         attrs.push(("class".into(), "k-art".into()));
     }
@@ -252,6 +266,32 @@ pub struct CleanArt {
 /// Valida y normaliza una escena completa. Exige un `<svg viewBox="0 0 W H">` con la proporción
 /// del lienzo (`canvas`, tolerancia del 3 %). Los grupos de primer nivel se animan como actores.
 pub fn sanitize_art(svg: &str, canvas: (u32, u32)) -> Result<CleanArt, Vec<ValidationIssue>> {
+    sanitize_art_in(svg, canvas, Profile::Art)
+}
+
+/// Lo mismo para una escena ya guardada, con sus piezas expandidas (límites mayores).
+pub fn sanitize_art_stored(
+    svg: &str,
+    canvas: (u32, u32),
+) -> Result<CleanArt, Vec<ValidationIssue>> {
+    sanitize_art_in(svg, canvas, Profile::ArtStored)
+}
+
+/// Biblioteca de piezas reutilizables: SVG con `<defs>` (o grupos sueltos) cuyos elementos llevan `id`.
+pub fn sanitize_assets(svg: &str) -> Result<String, Vec<ValidationIssue>> {
+    sanitize(svg, Profile::Assets)
+}
+
+/// Cantidad de elementos de un SVG ya saneado.
+pub fn count_nodes(clean: &str) -> usize {
+    clean.matches('<').count() - clean.matches("</").count()
+}
+
+fn sanitize_art_in(
+    svg: &str,
+    canvas: (u32, u32),
+    profile: Profile,
+) -> Result<CleanArt, Vec<ValidationIssue>> {
     let fail = |m: String| {
         vec![ValidationIssue {
             code: "art_rejected".into(),
@@ -295,15 +335,7 @@ pub fn sanitize_art(svg: &str, canvas: (u32, u32)) -> Result<CleanArt, Vec<Valid
             canvas.0, canvas.1
         )));
     }
-    let clean = sanitize(svg, Profile::Art)?;
-    // Una escena completa tiene fondo en capas, sujeto con detalle y primer plano: con muy pocos elementos es
-    // un icono suelto, justo lo que se quiere evitar.
-    let nodes = clean.matches('<').count() - clean.matches("</").count();
-    if nodes < ART_MIN_NODES {
-        return Err(fail(format!(
-            "la escena tiene solo {nodes} elementos y se pide un dibujo completo (mínimo {ART_MIN_NODES}): fondo en capas con cielo o pared, suelo, luz y sombras; el sujeto con cara, ropa, manos y detalles; y objetos o texturas en primer plano"
-        )));
-    }
+    let clean = sanitize(svg, profile)?;
     Ok(CleanArt {
         viewbox: vb,
         svg: clean,
@@ -438,6 +470,8 @@ fn sanitize(svg: &str, profile: Profile) -> Result<String, Vec<ValidationIssue>>
     let (max_bytes, max_nodes) = match profile {
         Profile::Fragment => (MAX_BYTES, MAX_NODES),
         Profile::Art => (ART_MAX_BYTES, ART_MAX_NODES),
+        Profile::Assets => (ASSETS_MAX_BYTES, ASSETS_MAX_NODES),
+        Profile::ArtStored => (EXPANDED_MAX_BYTES, EXPANDED_MAX_NODES),
     };
     let mut errs: Vec<ValidationIssue> = Vec::new();
     if svg.len() > max_bytes {
@@ -556,13 +590,6 @@ mod art_tests {
         ));
         assert!(sanitize_art("<svg viewBox=\"0 0 900 1600\"><g/></svg>", CANVAS).is_err());
         assert!(sanitize_art("<g/>", CANVAS).is_err());
-        // Un icono suelto no es una escena completa.
-        let poor = sanitize_art(
-            "<svg viewBox=\"0 0 1600 900\"><g><circle cx=\"1\" cy=\"1\" r=\"1\"/></g></svg>",
-            CANVAS,
-        )
-        .unwrap_err();
-        assert!(poor[0].message.contains("solo"), "{:?}", poor[0]);
         // Un fragmento pequeño sigue sin admitir hex ni clipPath.
         assert!(sanitize_svg("<rect width=\"1\" height=\"1\" fill=\"#fff\"/>").is_err());
     }
