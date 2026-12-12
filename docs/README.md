@@ -37,6 +37,9 @@ Contrato vigente del núcleo **v15** (`CONTRACT_VERSION` en `crates/ferimenty-do
 | 16 | [Ferimenty en Docker para Linux](16-docker-vps.md) | Compose con Ollama CPU, voz eSpeak NG, Chromium y FFmpeg. Integrado en `main` (`be43de6`). Validación de Compose repetida el 2026-11-25; la imagen se construyó el 2026-11-23 y no se reconstruyó con v14. Sin VPS real, sin amd64, con medición parcial de Ollama CPU |
 | 17 | [Latencia y presupuesto de Ollama](17-ollama-latencia.md) | Revisión, límites por rol, descarga confirmada y turno local entre procesos (verificado con mocks y en `dev-mac`) |
 | - | [Registro de continuidad](continuidad.md) | Vivo: bloque «Estado actual» al inicio, historial con hashes, backlog |
+| - | [Notas del agente web](notas-agente-web.md) | Landing, planes, descarga y traspaso app a web a app (2026-12-12): qué cambió y qué falta |
+| - | [Notas del agente de cuenta](notas-agente-cuenta.md) | Cliente de cuenta, licencia y cuota de la app: diseño, configuración y pendientes |
+| - | [Notas del agente de interfaz de cuenta](notas-agente-interfaz-cuenta.md) | Paso «Tu cuenta», Configuración y esquema `ferimenty://` del lanzador |
 | - | [Destinos de distribución](distribucion.md) | Vivo: web en Docker/VPS y bundle Mac (ventana nativa, voz Qwen bajo demanda) |
 | - | [Lienzo, subtítulos y exportaciones](video-exportaciones.md) | Vivo: cuatro formatos, motor `static_png` o `animated_html` |
 | - | [Guía de instalación sin firma (macOS y Windows)](guia-instalacion-sin-firma.md) | Guía para el usuario final (2026-11-20, DD-14): canal oficial, SHA-256 y minisign, Gatekeeper y SmartScreen, problemas, desinstalación. macOS verificado con fuentes de Apple; Windows **pendiente de probar**; clave pública y dominio por publicar |
