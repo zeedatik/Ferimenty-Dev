@@ -4,6 +4,7 @@ import { $, h, icono, reemplazar, aviso, boton, confirmar, anunciar } from "../n
 import { mensajeError } from "../nucleo/errores.js";
 import { infoEstado, fechaRelativa } from "../nucleo/formato.js";
 import { iniciarNuevo } from "./nuevo.js";
+import { textoCuotaCorto, botonVerPlanes } from "../nucleo/cuenta.js";
 
 const lista = $("#lista");
 const avisoLista = $("#aviso-lista");
@@ -114,7 +115,22 @@ async function cargarSalud() {
   }
 }
 
+// Cuota de hoy junto a «Nuevo proyecto»: solo si hay tope. Si la cuenta no responde, no se muestra nada (nunca bloquea).
+async function cargarCuota() {
+  const el = $("#cuota-hoy");
+  try {
+    const c = await api.cuenta();
+    const texto = textoCuotaCorto(c);
+    el.hidden = !texto;
+    if (!texto) return;
+    const sinVideos = c.cuota.restan !== null && c.cuota.restan <= 0;
+    reemplazar(el, texto, sinVideos ? " " : null, sinVideos ? botonVerPlanes() : null);
+  } catch { el.hidden = true; }
+}
+
 comprobar.addEventListener("click", cargarSalud);
+window.addEventListener("focus", cargarCuota);
 iniciarNuevo();
 cargar();
 cargarSalud();
+cargarCuota();

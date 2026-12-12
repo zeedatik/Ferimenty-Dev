@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuración · Ferimenty</title>
+  <meta name="description" content="Tu cuenta y ajustes de Ferimenty.">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="/assets/favicons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/nucleo/tema.js"></script>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/cuenta.css">
+  <script type="module" src="/js/nucleo/guardia-arranque.js"></script>
+  <script type="module" src="/js/pantallas/configuracion.js"></script>
+</head>
+<body class="">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="container site-header__row">
+      <a class="wordmark" href="/" aria-label="Ferimenty by Zeedatik, ir a proyectos">Ferimenty <span class="wordmark__credit">by Zeedatik</span></a>
+      <nav class="site-header__nav" aria-label="Principal"><a class="nav-link" href="/">Proyectos</a><a class="nav-link" href="/configuracion.html" aria-current="page">Configuración</a><button type="button" id="tema-oscuro" class="button button--quiet theme-toggle" aria-pressed="false">Modo oscuro</button><span id="tema-mensaje" class="theme-message" role="status"></span></nav>
+    </div>
+  </header>
+  <main id="contenido" class="container page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Configuración</h1>
+        <p class="text-soft">Tu cuenta y cómo usas Ferimenty.</p>
+      </div>
+    </div>
+    <section aria-labelledby="h-cuenta" class="section" id="cuenta">
+      <h2 id="h-cuenta" class="section-title">Tu cuenta</h2>
+      <div id="cuenta-zona" class="cuenta" aria-busy="true"><p class="text-soft">Cargando…</p></div>
+    </section>
+    <section aria-labelledby="h-otros" class="section">
+      <h2 id="h-otros" class="section-title">Otros ajustes</h2>
+      <ul class="stack">
+        <li><a href="/#conexiones">Conexiones locales y estado del sistema</a></li>
+        <li><a href="/arranque.html?repetir=1">Repetir la configuración inicial</a></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container site-footer__row">
+      <p class="text-small text-soft">Ferimenty es un producto de Zeedatik.<br>&copy; 2026 Zeedatik. Todos los derechos reservados.</p>
+      <img class="site-footer__logo" src="/assets/logos/Zeedatik-logo-claro.svg" alt="Zeedatik" width="120" height="42">
+    </div>
+  </footer>
+  <div id="anuncios" class="sr-only" role="status" aria-live="polite"></div>
+  <noscript><p class="container">Ferimenty necesita JavaScript para funcionar.</p></noscript>
+</body>
+</html>

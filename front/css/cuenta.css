@@ -1,0 +1,14 @@
+/* Cuenta: código de vinculación y panel de estado. Solo tokens, sin sombras ni degradados. */
+.vinculo { display: grid; gap: var(--space-3); min-width: 0; }
+.vinculo__panel { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--fer-edge-strong) solid var(--fer-edge); background: var(--fer-surface); min-width: 0; }
+.vinculo__panel p { margin: 0; }
+.vinculo__panel:focus { outline: none; }
+.vinculo__codigo { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: clamp(1.75rem, 9vw, 2.75rem); font-weight: var(--weight-strong); letter-spacing: 0.12em; overflow-wrap: anywhere; user-select: all; }
+.cuenta { display: grid; gap: var(--space-4); max-width: 46rem; }
+.cuenta__estado { display: grid; gap: var(--space-2); }
+.cuenta__acciones { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.cuota-hoy { margin: 0; }
+.page-head__acciones { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
+@media (max-width: 30rem) {
+  .page-head__acciones { width: 100%; justify-items: stretch; }
+}

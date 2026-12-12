@@ -1,14 +1,16 @@
-// arranque.html: configuración inicial en seis pasos (docs/contratos/PRIMER-ARRANQUE.md).
-// 1 Bienvenida y documentos · 2 Tu equipo · 3 Voz (obligatoria) · 4 Modelo local (opcional) · 5 Tu IA de pago · 6 Listo.
+// arranque.html: configuración inicial en siete pasos (docs/contratos/PRIMER-ARRANQUE.md).
+// 1 Bienvenida y documentos · 2 Tu cuenta (opcional) · 3 Tu equipo · 4 Voz (obligatoria) · 5 Modelo local (opcional) · 6 Tu IA de pago · 7 Listo.
 import * as api from "../nucleo/api.js";
 import { $, h, icono, reemplazar, aviso, boton, anunciar, parametro } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
+import { flujoVinculo, MENSAJE_SIN_CONEXION } from "../nucleo/cuenta.js";
 
 const GIB = 1024 ** 3;
 // Lo que ocupan las descargas, en palabras de la persona (voz 2 GB + entorno 1 GB; modelo local aproximado).
 const VOZ_NECESITA = 3 * GIB;
 const MODELO_APROX = 3 * GIB;
-const NOMBRES_PASOS = ["Bienvenida", "Tu equipo", "Voz", "Modelo local", "Tu IA de pago", "Listo"];
+const NOMBRES_PASOS = ["Bienvenida", "Tu cuenta", "Tu equipo", "Voz", "Modelo local", "Tu IA de pago", "Listo"];
+const TOTAL = NOMBRES_PASOS.length;
 const DOCUMENTOS = [
   ["Acuerdo de usuario", "/legal/acuerdo-de-usuario.html"],
   ["Términos y condiciones", "/legal/terminos-y-condiciones.html"],
@@ -58,7 +60,7 @@ async function refrescar() {
 function necesitaVigilar() {
   if (!est) return false;
   if (est.voz.estado === "instalando" || est.modelo_local.estado === "instalando") return true;
-  return paso === 4 && est.modelo_local.ollama === "no_instalado" && est.modelo_local.estado === "pendiente";
+  return paso === 5 && est.modelo_local.ollama === "no_instalado" && est.modelo_local.estado === "pendiente";
 }
 function vigilar() {
   if (sondeo) return;
@@ -111,17 +113,18 @@ function anunciaAvance(nombre, hechos, total, previo) {
 }
 
 function ir(n, { foco = true } = {}) {
+  if (vista && vista.destruir) vista.destruir();
   paso = n;
   vista = RENDER[n]();
   zonaPaso.setAttribute("aria-busy", "false");
-  reemplazar(zonaPaso, h("h2", { id: "paso-titulo", class: "arranque__titulo", tabindex: "-1" }, `Paso ${n} de 6: ${TITULOS[n]}`), ...vista.nodos);
+  reemplazar(zonaPaso, h("h2", { id: "paso-titulo", class: "arranque__titulo", tabindex: "-1" }, `Paso ${n} de ${TOTAL}: ${TITULOS[n]}`), ...vista.nodos);
   pintarPasos();
   document.title = `${TITULOS[n]} · Primer arranque · Ferimenty`;
-  if (foco) { $("#paso-titulo").focus(); anunciar(`Paso ${n} de 6: ${TITULOS[n]}`); }
+  if (foco) { $("#paso-titulo").focus(); anunciar(`Paso ${n} de ${TOTAL}: ${TITULOS[n]}`); }
   vista.actualizar(est);
   vigilar();
 }
-const TITULOS = { 1: "Bienvenida y documentos", 2: "Tu equipo", 3: "La voz de calidad", 4: "Modelo local (opcional)", 5: "Tu IA de pago (opcional)", 6: "Todo listo" };
+const TITULOS = { 1: "Bienvenida y documentos", 2: "Tu cuenta (opcional)", 3: "Tu equipo", 4: "La voz de calidad", 5: "Modelo local (opcional)", 6: "Tu IA de pago (opcional)", 7: "Todo listo" };
 
 function errorEn(err, e) {
   reemplazar(cont, aviso("error", mensajeError(e)));
@@ -171,7 +174,44 @@ function paso1() {
   };
 }
 
-function paso2() {
+function pasoCuenta() {
+  const err = h("div", { "aria-live": "polite" });
+  const intro = h("div", { class: "stack" });
+  const acciones = h("div", { class: "arranque__acciones" });
+  let vinculada = false;
+  const flujo = flujoVinculo({
+    alVincular: () => { vinculada = true; pintarAcciones(); reemplazar(err); refrescar().catch(() => {}); },
+  });
+  const sinCuenta = async () => {
+    // Nunca bloquea: si el servidor no responde, se sigue igual y la cuenta se puede vincular después en Configuración.
+    try { await api.cuentaContinuarSinCuenta(); } catch { /* sin conexión: seguimos */ }
+    ir(3);
+  };
+  function pintarAcciones() {
+    reemplazar(acciones,
+      atras(1),
+      vinculada
+        ? boton("Continuar", { id: "btn-cuenta-sig", onclick: () => ir(3) })
+        : boton("Continuar sin cuenta", { id: "btn-sin-cuenta", clase: "button--quiet", onclick: sinCuenta }));
+  }
+  pintarAcciones();
+  reemplazar(intro,
+    h("p", null, "Una cuenta de Ferimenty es opcional. Sin cuenta puedes crear 1 video al día; con una cuenta, 4 al día, y con un plan de pago, sin tope."),
+    h("p", { class: "text-soft" }, "Al iniciar sesión abrimos tu navegador: ahí escribes tus datos, nunca en esta ventana. Si prefieres no hacerlo ahora, puedes vincular tu cuenta después en Configuración."));
+  // Estado actual (por si la ventana se recargó con un inicio de sesión en marcha, o la cuenta ya estaba vinculada).
+  api.cuenta().then((c) => {
+    if (c.estado === "vinculada") { vinculada = true; flujo.mostrarVinculada(c); pintarAcciones(); return; }
+    if (!flujo.retomar(c) && c.estado === "invitado") reemplazar(err, aviso("info", "Elegiste continuar sin cuenta. Si cambias de opinión, puedes iniciar sesión ahora."));
+    if (c.conexion === "sin_conexion") reemplazar(err, aviso("warn", MENSAJE_SIN_CONEXION));
+  }).catch(() => reemplazar(err, aviso("warn", MENSAJE_SIN_CONEXION)));
+  return {
+    nodos: [intro, flujo.nodo, err, acciones],
+    destruir() { flujo.destruir(); },
+    actualizar() {},
+  };
+}
+
+function pasoEquipo() {
   const cuerpo = h("div", { class: "stack" });
   const avisos = h("div", { class: "stack" });
   const medir = boton("Volver a medir el espacio", { clase: "button--quiet", onclick: async () => { try { await refrescar(); anunciar("Espacio medido de nuevo"); } catch (e) { errorEn(avisos, e); } } });
@@ -190,7 +230,7 @@ function paso2() {
   };
   api.equipo().then((r) => { equipoInfo = r; cargado = true; pintarEquipo(); }).catch((e) => errorEn(cuerpo, e));
   return {
-    nodos: [cuerpo, avisos, h("div", { class: "arranque__acciones" }, atras(1), medir, boton("Continuar", { id: "btn-equipo-sig", onclick: () => ir(3) }))],
+    nodos: [cuerpo, avisos, h("div", { class: "arranque__acciones" }, atras(2), medir, boton("Continuar", { id: "btn-equipo-sig", onclick: () => ir(4) }))],
     actualizar() {
       if (cargado) { const el = $("#espacio-libre"); if (el) el.textContent = tam(est.espacio_libre_bytes); }
       const sp = espacio();
@@ -202,11 +242,11 @@ function paso2() {
   };
 }
 
-function paso3() {
+function pasoVoz() {
   const z = zona();
   const err = h("div");
   const previo = { v: 0 };
-  const sig = boton("Continuar", { id: "btn-voz-sig", disabled: true, onclick: () => ir(4) });
+  const sig = boton("Continuar", { id: "btn-voz-sig", disabled: true, onclick: () => ir(5) });
   const descargar = async () => {
     try { est.voz = await api.vozModeloDescargar(); anunciar("Empezó la descarga de la voz"); vigilar(); vista.actualizar(est); }
     catch (e) { errorEn(err, e); }
@@ -216,7 +256,7 @@ function paso3() {
       h("p", null, "Ferimenty narra tus videos con una voz de calidad que se descarga una sola vez y vive en tu equipo. Sin esto no se puede continuar."),
       z.nodo,
       err,
-      h("div", { class: "arranque__acciones" }, atras(2), sig),
+      h("div", { class: "arranque__acciones" }, atras(3), sig),
     ],
     actualizar(e) {
       const v = e.voz;
@@ -255,13 +295,13 @@ function paso3() {
   };
 }
 
-function paso4() {
+function pasoModelo() {
   const z = zona();
   const err = h("div");
   const previo = { v: 0 };
-  const sig = boton("Continuar", { id: "btn-modelo-sig", disabled: true, onclick: () => ir(5) });
+  const sig = boton("Continuar", { id: "btn-modelo-sig", disabled: true, onclick: () => ir(6) });
   const saltar = async () => {
-    try { est = await api.arranqueOmitirModelo(); ir(5); } catch (e) { errorEn(err, e); }
+    try { est = await api.arranqueOmitirModelo(); ir(6); } catch (e) { errorEn(err, e); }
   };
   const instalar = async () => {
     try { est.modelo_local = (await api.arranqueInstalarModelo()).modelo_local || est.modelo_local; anunciar("Empezó la descarga del modelo"); await refrescar(); vigilar(); }
@@ -273,7 +313,7 @@ function paso4() {
       h("p", null, "Un modelo local escribe guiones sin internet y sin costo por uso, pero ocupa espacio y memoria. Es opcional: si ya usas una IA de pago, puedes saltarlo y cambiarlo después en Conexiones."),
       z.nodo,
       err,
-      h("div", { class: "arranque__acciones" }, atras(3), sig),
+      h("div", { class: "arranque__acciones" }, atras(4), sig),
     ],
     actualizar(e) {
       const m = e.modelo_local;
@@ -315,7 +355,7 @@ function paso4() {
   };
 }
 
-function paso5() {
+function pasoIa() {
   const salida = h("div", { class: "stack", "aria-live": "polite" });
   const intentar = async (reemplazo) => {
     conectar.disabled = true;
@@ -338,24 +378,24 @@ function paso5() {
     conectar.disabled = false;
   };
   const conectar = boton("Conectar mi IA", { id: "btn-conectar", onclick: () => intentar(false) });
-  const sig = boton("Ahora no", { clase: "button--quiet", id: "btn-ia-sig", onclick: () => ir(6) });
+  const sig = boton("Ahora no", { clase: "button--quiet", id: "btn-ia-sig", onclick: () => ir(7) });
   return {
     nodos: [
       h("p", null, "Si usas Codex, Claude Code o Claude Desktop, Ferimenty puede conectarse con ellos con un solo botón para que escriban tus guiones. Es opcional."),
-      h("div", { class: "arranque__acciones" }, atras(4), conectar, sig),
+      h("div", { class: "arranque__acciones" }, atras(5), conectar, sig),
       salida,
     ],
     actualizar() {},
   };
 }
 
-function paso6() {
+function pasoListo() {
   const listo = h("div", { class: "stack" });
   return {
     nodos: [listo],
     actualizar(e) {
       if (!e.completo) {
-        reemplazar(listo, aviso("warn", "Todavía falta algo obligatorio: aceptar los documentos y descargar la voz."), boton("Volver a lo que falta", { onclick: () => ir(!e.terminos.aceptados ? 1 : 3) }));
+        reemplazar(listo, aviso("warn", "Todavía falta algo obligatorio: aceptar los documentos y descargar la voz."), boton("Volver a lo que falta", { onclick: () => ir(!e.terminos.aceptados ? 1 : 4) }));
         return;
       }
       reemplazar(listo,
@@ -363,20 +403,22 @@ function paso6() {
         h("ul", { class: "arranque__lista" },
           h("li", null, "Documentos aceptados."),
           h("li", null, "Voz de calidad lista."),
-          h("li", null, e.modelo_local.estado === "listo" ? "Modelo local listo." : "Usarás tu IA de pago (puedes añadir un modelo local después, en Conexiones).")),
+          h("li", null, e.modelo_local.estado === "listo" ? "Modelo local listo." : "Usarás tu IA de pago (puedes añadir un modelo local después, en Conexiones)."),
+          h("li", null, "Tu cuenta es opcional: puedes iniciar sesión o cerrarla cuando quieras en ", h("a", { href: "/configuracion.html" }, "Configuración"), ".")),
         h("div", { class: "arranque__acciones" }, h("a", { class: "button", id: "btn-a-proyectos", href: "/" }, "Ir a mis proyectos")));
     },
   };
 }
-const RENDER = { 1: paso1, 2: paso2, 3: paso3, 4: paso4, 5: paso5, 6: paso6 };
+const RENDER = { 1: paso1, 2: pasoCuenta, 3: pasoEquipo, 4: pasoVoz, 5: pasoModelo, 6: pasoIa, 7: pasoListo };
 
 // ---------------------------------------------------------------- arranque
 function pasoInicial() {
   if (parametro("repetir")) return 1;
   if (!est.terminos.aceptados) return 1;
-  if (est.voz.estado !== "listo") return 2;
-  if (!modeloListoOSaltado()) return 4;
-  return 5;
+  if (est.cuenta && !est.cuenta.decidido) return 2;
+  if (est.voz.estado !== "listo") return 3;
+  if (!modeloListoOSaltado()) return 5;
+  return 6;
 }
 
 async function iniciar() {

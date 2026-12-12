@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/cuenta.css">
   <script type="module" src="/js/nucleo/guardia-arranque.js"></script>
   <script type="module" src="/js/pantallas/proyectos.js"></script>
   <script type="module" src="/js/pantallas/conexiones.js"></script>
@@ -24,7 +25,7 @@
   <header class="site-header">
     <div class="container site-header__row">
       <a class="wordmark" href="/" aria-label="Ferimenty by Zeedatik, ir a proyectos">Ferimenty <span class="wordmark__credit">by Zeedatik</span></a>
-      <nav class="site-header__nav" aria-label="Principal"><a class="nav-link" href="/" aria-current="page">Proyectos</a><a class="nav-link" href="#sistema">Servicios</a><button type="button" id="tema-oscuro" class="button button--quiet theme-toggle" aria-pressed="false">Modo oscuro</button><span id="tema-mensaje" class="theme-message" role="status"></span></nav>
+      <nav class="site-header__nav" aria-label="Principal"><a class="nav-link" href="/" aria-current="page">Proyectos</a><a class="nav-link" href="#sistema">Servicios</a><a class="nav-link" href="/configuracion.html">Configuración</a><button type="button" id="tema-oscuro" class="button button--quiet theme-toggle" aria-pressed="false">Modo oscuro</button><span id="tema-mensaje" class="theme-message" role="status"></span></nav>
     </div>
   </header>
   <main id="contenido" class="container page">
@@ -33,10 +34,13 @@
         <h1 class="page-title">Tus proyectos</h1>
         <p class="text-soft">Cada proyecto convierte una idea en un guion, una voz, escenas en PNG y un video.</p>
       </div>
-      <button type="button" id="btn-nuevo" class="button">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
-        <span>Nuevo proyecto</span>
-      </button>
+      <div class="page-head__acciones">
+        <button type="button" id="btn-nuevo" class="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
+          <span>Nuevo proyecto</span>
+        </button>
+        <p id="cuota-hoy" class="cuota-hoy text-small text-soft" hidden></p>
+      </div>
     </div>
     <div id="aviso-lista"></div>
     <section aria-labelledby="h-lista" class="section">
