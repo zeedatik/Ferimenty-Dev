@@ -9,6 +9,8 @@ Un video no es una serie de imágenes que aparecen y desaparecen. Las cosas **vi
 
 Antes de dibujar, si aparece algo real (una persona, un personaje de una película, una marca, un lugar), ten a la vista su ficha visual verificada (skill `ferimenty-hechos-reales`) y respétala en cada escena.
 
+Para personas y personajes con cara, sigue la skill `ferimenty-rostros` (receta de cara simétrica y qué efectos no deben cruzarla).
+
 ## 1. Dibuja en piezas, cada una con `id`
 ```
 <svg viewBox="0 0 1600 900">

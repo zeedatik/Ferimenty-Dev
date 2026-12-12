@@ -36,4 +36,5 @@ Si el video trata de personas, personajes de una obra, marcas, lugares, épocas 
 - Dejar todo con la misma entrada (fundido) en todas las escenas.
 - Repetir encuadre, pose o paleta en escenas seguidas.
 - Dibujar de memoria personas, personajes u objetos reales sin verificarlos.
+- Dibujar rostros improvisados o con luz, lluvia o sombras de borde duro encima (skill `ferimenty-rostros`).
 - Gastar el plan de la persona en pruebas que no pidió.
