@@ -44,7 +44,9 @@ pub async fn run(
     let built = build(&config, data_dir)?;
     built.app.mark_interrupted_on_boot().await?;
     let app = Arc::new(built.app);
+    built.account.spawn_background();
     let state = HttpState {
+        account: Arc::new(ferimenty_account::AccountHandle(built.account.clone())),
         projects: app.clone(),
         pipeline: app.clone(),
         scenes: app.clone(),

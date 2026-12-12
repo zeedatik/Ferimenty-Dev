@@ -20,6 +20,7 @@ ferimenty-scene.workspace = true
 ferimenty-render-plan.workspace = true
 ferimenty-app.workspace = true
 ferimenty-config.workspace = true
+ferimenty-account.workspace = true
 ferimenty-testkit.workspace = true
 ferimenty-adapter-sqlite.workspace = true
 ferimenty-adapter-fs.workspace = true

@@ -16,6 +16,8 @@ async fn snapshot(s: &HttpState) -> Value {
     let mut status = s.first_run.status(&voice.estado).await;
     if let Some(obj) = status.as_object_mut() {
         obj.insert("voz".into(), json!(voice));
+        // La cuenta es opcional (DD-1): no entra en `completo`.
+        obj.insert("cuenta".into(), json!({"decidido": s.account.decided()}));
     }
     status
 }

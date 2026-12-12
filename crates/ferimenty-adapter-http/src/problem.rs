@@ -71,6 +71,8 @@ impl From<FerimentyError> for Problem {
             External { .. } | LlmOutput(_) => (StatusCode::BAD_GATEWAY, Value::Null),
             ToolMissing(_) => (StatusCode::SERVICE_UNAVAILABLE, Value::Null),
             PathDenied(_) => (StatusCode::FORBIDDEN, Value::Null),
+            QuotaExceeded(_) => (StatusCode::TOO_MANY_REQUESTS, Value::Null),
+            Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, Value::Null),
             Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, Value::Null),
         };
         let message = match error {

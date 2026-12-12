@@ -113,6 +113,8 @@ pub(crate) struct Inner {
     pub cfg: AppConfig,
     pub bus: EventBus,
     running: Mutex<HashMap<ProjectId, Arc<Running>>>,
+    /// Cuota de la cuenta (la pone la raíz de composición). Sin ella no hay límites.
+    quota: std::sync::OnceLock<Arc<dyn ferimenty_ports::VideoQuota>>,
 }
 
 /// Fachada que implementa todos los traits entrantes. Barata de clonar.
@@ -180,8 +182,18 @@ impl App {
                 cfg,
                 bus,
                 running: Mutex::new(HashMap::new()),
+                quota: std::sync::OnceLock::new(),
             }),
         }
+    }
+
+    /// Conecta la cuota de videos de la cuenta. Solo la primera llamada tiene efecto.
+    pub fn set_video_quota(&self, quota: Arc<dyn ferimenty_ports::VideoQuota>) {
+        let _ = self.inner.quota.set(quota);
+    }
+
+    pub(crate) fn video_quota(&self) -> Option<&Arc<dyn ferimenty_ports::VideoQuota>> {
+        self.inner.quota.get()
     }
 
     /// Arranque: los jobs que quedaron `Running`/`Queued` pasan a `Interrupted` (docs/14 §3.5).
@@ -235,6 +247,13 @@ impl App {
             id: id.clone(),
         };
         let first = inner.precheck(id, &plan).await?;
+        // Empieza un video nuevo: el pipeline completo o el ensamblado (el punto de entrada de MCP). La reserva
+        // es idempotente por proyecto, así que repetir no gasta otra unidad.
+        if matches!(plan, Plan::All { .. } | Plan::Stage(Stage::Assemble))
+            && let Some(quota) = inner.quota.get()
+        {
+            quota.reserve_video(id).await?;
+        }
         let job_id = JobId::new(inner.d.ids.new_id());
         {
             let mut a = run.active.lock().unwrap();

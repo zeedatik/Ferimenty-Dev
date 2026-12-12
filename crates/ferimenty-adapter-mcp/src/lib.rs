@@ -250,6 +250,11 @@ fn domain_error(error: FerimentyError) -> CallToolResult {
             error.to_string(),
             "Consulta get_project_status y espera a que termine el trabajo.",
         ),
+        FerimentyError::QuotaExceeded(_) => (
+            "",
+            error.to_string(),
+            "Dile a la persona que llegó al límite de videos de hoy y comparte el enlace de planes del mensaje; no reintentes hasta mañana.",
+        ),
         FerimentyError::Internal(_) | FerimentyError::PathDenied(_) => (
             "",
             "El adaptador no pudo completar la operación.".into(),

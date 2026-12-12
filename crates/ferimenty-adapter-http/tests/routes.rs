@@ -20,6 +20,49 @@ use std::{
 };
 use tower::ServiceExt;
 
+/// Cuenta simulada: anota las llamadas y responde con el contrato fijo de `/api/cuenta*`.
+struct MockAccount {
+    calls: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl ferimenty_ports::Account for MockAccount {
+    async fn status(&self) -> Value {
+        json!({"estado": "sin_decidir", "decidido": false, "plan": "gratis", "correo": null,
+            "cuota": {"limite": 1, "usados": 0, "restan": 1, "reinicia_en": "2026-12-12T00:00:00Z"},
+            "origen": "https://ferimenty.com", "conexion": "sin_conexion", "vinculo": null})
+    }
+    fn decided(&self) -> bool {
+        self.calls.lock().unwrap().iter().any(|c| c == "continuar")
+    }
+    async fn start_link(&self) -> Result<Value, FerimentyError> {
+        self.calls.lock().unwrap().push("vincular".into());
+        Ok(
+            json!({"codigo": "ABCD-EFGH", "url": "https://ferimenty.com/activar/?codigo=ABCD-EFGH",
+            "expira_en": "2026-12-11T12:10:00Z", "navegador_abierto": false}),
+        )
+    }
+    async fn link_status(&self) -> Result<Value, FerimentyError> {
+        Ok(
+            json!({"estado": "pendiente", "codigo": "ABCD-EFGH", "expira_en": "2026-12-11T12:10:00Z"}),
+        )
+    }
+    async fn continue_without_account(&self) -> Result<Value, FerimentyError> {
+        self.calls.lock().unwrap().push("continuar".into());
+        Ok(self.status().await)
+    }
+    async fn sign_out(&self) -> Result<Value, FerimentyError> {
+        Ok(self.status().await)
+    }
+    async fn open_web(&self, dest: &str) -> Result<Value, FerimentyError> {
+        if dest == "cuenta" || dest == "planes" {
+            Ok(json!({"url": format!("https://ferimenty.com/{dest}/"), "navegador_abierto": false}))
+        } else {
+            Err(FerimentyError::Unavailable("destino".into()))
+        }
+    }
+}
+
 struct Mock {
     fail: Mutex<Option<FerimentyError>>,
     root: PathBuf,
@@ -690,6 +733,9 @@ fn fx() -> Fx {
         first: Mutex::new(Vec::new()),
     });
     let state = HttpState {
+        account: Arc::new(MockAccount {
+            calls: Mutex::new(Vec::new()),
+        }),
         first_run: mock.clone(),
         projects: mock.clone(),
         pipeline: mock.clone(),
@@ -1754,4 +1800,84 @@ async fn marks_and_illustration_tasks_are_served_and_validated() {
             "{path}"
         );
     }
+}
+
+#[tokio::test]
+async fn account_routes_follow_the_fixed_contract() {
+    let f = fx();
+    let v = json_of(call(&f, Method::GET, "/api/cuenta", None, &[]).await).await;
+    assert_eq!(v["estado"], "sin_decidir");
+    assert!(v["cuota"]["reinicia_en"].is_string());
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/vincular",
+        Some(json!({})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), 202);
+    assert_eq!(json_of(r).await["codigo"], "ABCD-EFGH");
+    let v = json_of(call(&f, Method::GET, "/api/cuenta/vincular", None, &[]).await).await;
+    assert_eq!(v["estado"], "pendiente");
+    // `arranque` informa si ya decidió y `completo` no depende de la cuenta.
+    let v = json_of(call(&f, Method::GET, "/api/arranque", None, &[]).await).await;
+    assert_eq!(v["cuenta"]["decidido"], false);
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/continuar-sin-cuenta",
+        Some(json!({})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let v = json_of(call(&f, Method::GET, "/api/arranque", None, &[]).await).await;
+    assert_eq!(v["cuenta"]["decidido"], true);
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/cerrar-sesion",
+        Some(json!({})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/abrir-web",
+        Some(json!({"destino": "planes"})),
+        &[],
+    )
+    .await;
+    assert_eq!(json_of(r).await["url"], "https://ferimenty.com/planes/");
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/abrir-web",
+        Some(json!({"destino": "x"})),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status(), 503);
+    // Cuerpos con campos desconocidos y origen ajeno se rechazan como en el resto de la API.
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/vincular",
+        Some(json!({"x": 1})),
+        &[],
+    )
+    .await;
+    assert!(r.status().is_client_error());
+    let r = call(
+        &f,
+        Method::POST,
+        "/api/cuenta/vincular",
+        Some(json!({})),
+        &[("origin", "https://evil.test")],
+    )
+    .await;
+    assert_eq!(r.status(), 403);
 }

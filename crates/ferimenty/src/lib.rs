@@ -5,6 +5,7 @@
 pub mod arranque;
 pub mod compose;
 pub mod connect;
+pub mod cuenta;
 pub mod environment;
 pub mod run;
 

@@ -231,6 +231,11 @@ pub trait Host: Send + Sync {
     async fn start_ollama(&self) -> bool;
     fn home(&self) -> Option<PathBuf>;
     fn mcp_entry(&self) -> Result<Entry, String>;
+    /// Abre `url` en el navegador del sistema. El llamador ya validó que sea del origen de la cuenta; aquí solo se
+    /// admite http(s). macOS: `open <url>`; en otros sistemas devuelve `false`.
+    async fn open_url(&self, _url: &str) -> bool {
+        false
+    }
 }
 
 pub struct RealHost {
@@ -338,6 +343,22 @@ impl Host for RealHost {
         if cfg!(target_os = "macos") && Path::new("/Applications/Ollama.app").exists() {
             return tokio::process::Command::new("open")
                 .args(["-ga", "Ollama"])
+                .status()
+                .await
+                .is_ok_and(|s| s.success());
+        }
+        false
+    }
+
+    async fn open_url(&self, url: &str) -> bool {
+        if !(url.starts_with("https://") || url.starts_with("http://"))
+            || url.bytes().any(|b| b <= b' ')
+        {
+            return false;
+        }
+        if cfg!(target_os = "macos") {
+            return tokio::process::Command::new("open")
+                .arg(url)
                 .status()
                 .await
                 .is_ok_and(|s| s.success());

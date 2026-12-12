@@ -39,6 +39,13 @@ pub enum FerimentyError {
     ToolMissing(String),
     #[error("ruta no permitida: {0}")]
     PathDenied(String),
+    /// Cuota diaria del plan agotada (HTTP 429). El mensaje ya es legible para la persona e incluye el enlace
+    /// a los planes.
+    #[error("{0}")]
+    QuotaExceeded(String),
+    /// Un servicio opcional (cuenta, Cloud) no responde. HTTP 503; el mensaje ya es legible para la persona.
+    #[error("{0}")]
+    Unavailable(String),
     #[error("interno: {0}")]
     Internal(String),
 }
@@ -77,6 +84,8 @@ impl FerimentyError {
             Self::LlmOutput(_) => "LLM_OUTPUT",
             Self::ToolMissing(_) => "TOOL_MISSING",
             Self::PathDenied(_) => "PATH_DENIED",
+            Self::QuotaExceeded(_) => "quota_exceeded",
+            Self::Unavailable(_) => "UNAVAILABLE",
             Self::Internal(_) => "INTERNAL",
         }
     }
