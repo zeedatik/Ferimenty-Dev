@@ -524,6 +524,11 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/estilos/{id}/imagenes` | `201` el estilo | cuerpo = la imagen (PNG, JPEG o WebP por los primeros bytes, hasta 5 MiB); hasta 4 por estilo; la misma imagen dos veces es una sola |
 | `DELETE /api/estilos/{id}/imagenes/{imagen}` | el estilo | quita la imagen y borra el archivo |
 | `GET /api/estilos/{id}/imagenes/{imagen}` | la imagen | para mostrar la miniatura |
+| `GET /api/cuenta` | `{estado:sin_decidir\|invitado\|vinculada,decidido,plan:gratis\|premium,correo,cuota:{limite,usados,restan,reinicia_en},origen,conexion:ok\|sin_conexion,vinculo}` | cuenta opcional (docs/18 DD-1, DD-13): `limite` y `restan` son `null` si no hay tope; `reinicia_en` en RFC 3339 UTC; `vinculo` es `null` o `{estado:pendiente\|vinculada\|expirada\|error,codigo,expira_en}`; con `conexion:sin_conexion` la app sigue funcionando y no bloquea nada |
+| `POST /api/cuenta/vincular` | `202` `{codigo,url,expira_en,navegador_abierto}` | cuerpo `{}`; el servidor abre en el navegador del sistema la página de acceso del dominio oficial; la interfaz solo muestra el código y nunca pide contraseña |
+| `GET /api/cuenta/vincular` | `{estado:pendiente\|vinculada\|expirada\|error,codigo,expira_en}` | la interfaz lo consulta cada ~2 s mientras `pendiente` |
+| `POST /api/cuenta/continuar-sin-cuenta`, `POST /api/cuenta/cerrar-sesion` | mismo cuerpo que `GET /api/cuenta` | cuerpo `{}`; continuar deja `decidido=true` con `estado=invitado` (1 video al día); cerrar sesión vuelve a `invitado` |
+| `POST /api/cuenta/abrir-web` | `{url,navegador_abierto}` | cuerpo `{destino:cuenta\|planes}`; abre la web oficial en el navegador del sistema; el cobro y el cambio de plan ocurren solo allí (DD-13) |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"\|"sample",calidad?,genero?,requiere_modelo?}], clonacion:{disponible,estado}, motor:{estado,...}}` | v14: `clonacion.estado` es `disponible`, `modelo_no_descargado` (hay motor, faltan los pesos) o `proximamente` (sin motor). `calidad`: `alta` (Qwen3-TTS) o `baja` (respaldo `say`/eSpeak) |

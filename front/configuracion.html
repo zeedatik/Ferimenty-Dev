@@ -15,8 +15,10 @@
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/cuenta.css">
   <script type="module" src="/js/nucleo/guardia-arranque.js"></script>
   <script type="module" src="/js/pantallas/configuracion.js"></script>
+  <script type="module" src="/js/pantallas/cuenta-config.js"></script>
 </head>
 <body class="" data-pagina="configuracion">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -33,6 +35,11 @@
         <p class="text-soft">Conecta tu IA de pago, elige si usas un modelo local y revisa tu voz y tus documentos. Todo esto se puede cambiar cuando quieras.</p>
       </div>
     </div>
+
+    <section aria-labelledby="h-cuenta" class="section" id="cuenta">
+      <h2 id="h-cuenta" class="section-title">Tu cuenta</h2>
+      <div id="cuenta-zona" class="cuenta" aria-busy="true"><p class="text-soft">Cargando…</p></div>
+    </section>
 
     <section aria-labelledby="h-ia" class="section">
       <h2 id="h-ia" class="section-title">Tu IA de pago</h2>

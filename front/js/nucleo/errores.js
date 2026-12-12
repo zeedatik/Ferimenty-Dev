@@ -15,6 +15,9 @@ const MENSAJES = {
   TOOL_MISSING: "Falta una herramienta en este equipo (ffmpeg, Chromium u Ollama). Mira Estado del sistema.",
   PATH_DENIED: "Ruta no permitida.",
   INTERNAL: "Error interno del servidor.",
+  // Cuenta y límite diario de videos (docs/18 DD-1). Código estable del servidor, en minúsculas.
+  quota_exceeded: "Ya usaste los videos de hoy. Con una cuenta o un plan con más videos puedes seguir creando; también puedes volver mañana.",
+  SIN_CONEXION: "No pudimos conectar con Ferimenty ahora. Puedes continuar sin cuenta y vincularla después.",
 };
 
 // Rechazos de la réplica de voz (contrato v14): vienen en details.errors[].code con SCHEMA_INVALID.
@@ -46,5 +49,11 @@ export function mensajeError(e) {
   if (e.status >= 500) return MENSAJES.INTERNAL;
   return "No se pudo completar la acción.";
 }
+
+/** `true` si el servidor rechazó la acción porque se acabó la cuota diaria de videos. */
+export const esCuotaAgotada = (e) => !!e && e.code === "quota_exceeded";
+
+/** `true` si la cuenta no se pudo consultar por falta de conexión con el servicio (red caída o servicio no disponible). */
+export const esSinConexion = (e) => !!e && (e.code === "RED" || e.code === "SIN_CONEXION" || e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
 
 export const esConflictoEtapa = (e) => !!e && e.status === 409 && (e.code === "STAGE_RUNNING" || !e.code);

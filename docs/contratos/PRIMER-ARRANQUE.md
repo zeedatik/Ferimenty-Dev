@@ -15,11 +15,12 @@ Estado: diseño acordado el 2026-12-10, en construcción. Objetivo: la persona a
 - `POST /arranque/terminos` `{ "version": "2026-12-10" }` → 200 con el estado; 422 si la versión no es la vigente.
 - `POST /arranque/modelo-local/instalar` `{}` → 202; usa la recomendación de `GET /equipo`. `POST /arranque/modelo-local/cancelar`. `POST /arranque/modelo-local/omitir` → 200.
 - `POST /arranque/conectar-ia` `{ "client": "auto"|"codex"|"claude-code"|"claude-desktop" }` → `{ "resultados": [{"cliente": str, "resultado": "registrado"|"actualizado"|"ya_estaba"|"distinto"|"error", "mensaje": str}], "reiniciar": [str] }`.
+- `GET /arranque` suma `cuenta: {decidido: bool}`. La cuenta es **opcional** (docs/18 DD-1): no entra en `completo` ni en la guardia de la interfaz. Rutas `/api/cuenta*`: docs/14 §3.8. La sesión se inicia solo en el navegador del sistema (DD-13); la app muestra un código y consulta el estado cada ~2 s.
 - `completo = terminos.aceptados && voz.estado == "listo" && modelo_local.estado in {"listo","omitido"}`.
 - La voz se descarga con las rutas que ya existen (`POST /voces/modelo/descargar`, `GET /voces/modelo`). Al quedar lista se **precalienta** el motor para que la primera síntesis no agote el tiempo (hoy da 408 en frío).
 
 ## Interfaz
-- `front/arranque.html` con pasos: 1 Bienvenida y documentos → 2 Tu equipo (memoria, espacio, recomendación) → 3 Voz (obligatoria, progreso) → 4 Modelo local (Descargar / Saltar) → 5 Tu IA de pago (botón conectar, opcional) → 6 Listo.
+- `front/arranque.html` con siete pasos: 1 Bienvenida y documentos → 2 Tu cuenta (opcional: «Iniciar sesión» con código o «Continuar sin cuenta») → 3 Tu equipo (memoria, espacio, recomendación) → 4 Voz (obligatoria, progreso) → 5 Modelo local (Descargar / Saltar) → 6 Tu IA de pago (botón conectar, opcional) → 7 Listo.
 - `front/index.html` redirige a `/arranque.html` mientras `completo` sea falso. Los documentos legales viven en `front/legal/*.html` (estáticos, sin script en línea: la CSP lo prohíbe).
 - Accesible (teclado, foco, `aria-live` en el progreso), 390 px sin desborde, tema claro y oscuro como el resto.
 

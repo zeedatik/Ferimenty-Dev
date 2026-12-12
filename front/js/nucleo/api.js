@@ -111,6 +111,18 @@ export const modeloLocalQuitar = () => req("DELETE", "/api/configuracion/modelo-
 export const arranqueEstadoIa = () => req("POST", "/api/arranque/conectar-ia", { body: { client: "estado" } });
 export const arranqueConectarIa = (cliente = "auto", reemplazar = false) => req("POST", "/api/arranque/conectar-ia", { body: { client: cliente, ...(reemplazar ? { replace: true } : {}) } });
 
+// ---- cuenta (docs/18 DD-1 y DD-13): la sesión se inicia solo en el navegador del sistema; la app nunca pide contraseña ----
+/** Estado de la cuenta: `{estado, decidido, plan, correo, cuota:{limite,usados,restan,reinicia_en}, origen, conexion, vinculo}`. */
+export const cuenta = () => req("GET", "/api/cuenta");
+/** Empieza a vincular: el servidor abre el navegador y devuelve `{codigo, url, expira_en, navegador_abierto}` (202). */
+export const cuentaVincular = () => req("POST", "/api/cuenta/vincular", { body: {} });
+/** Sondeo del vínculo: `{estado: pendiente|vinculada|expirada|error, codigo, expira_en}`. */
+export const cuentaVinculo = () => req("GET", "/api/cuenta/vincular");
+export const cuentaContinuarSinCuenta = () => req("POST", "/api/cuenta/continuar-sin-cuenta", { body: {} });
+export const cuentaCerrarSesion = () => req("POST", "/api/cuenta/cerrar-sesion", { body: {} });
+/** `destino`: "cuenta" | "planes". El servidor abre el navegador del sistema y devuelve `{url, navegador_abierto}`. */
+export const cuentaAbrirWeb = (destino) => req("POST", "/api/cuenta/abrir-web", { body: { destino } });
+
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");
 export const crearProyecto = (cuerpo) => req("POST", "/api/proyectos", { body: cuerpo });

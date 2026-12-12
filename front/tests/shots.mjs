@@ -164,16 +164,18 @@ async function verificarReal(b) {
 }
 
 // Recorrido del primer arranque (mocks con /__mock/arranque): una pasada por ancho; la primera descarga el modelo, las demás lo saltan.
+const hookCuenta = (q) => fetch(`${BASE}/__mock/cuenta?${q}`).then((r) => r.json());
 const hook = (q) => fetch(`${BASE}/__mock/arranque?${q}`).then((r) => r.json());
 const botonTexto = (t) => `[...document.querySelectorAll('#paso button, #paso a')].find((x) => x.textContent.includes(${JSON.stringify(t)}))`;
 const clicTexto = (b, t) => b.evaluar(`${botonTexto(t)}.click()`);
 const hayTexto = (t) => `${botonTexto(t)} !== undefined`;
-const tituloPaso = (n) => `document.querySelector('#paso-titulo')?.textContent.startsWith('Paso ${n} de 6')`;
+const tituloPaso = (n) => `document.querySelector('#paso-titulo')?.textContent.startsWith('Paso ${n} de 7')`;
 
-async function recorrido(b, w, descargarModelo, tema) {
+async function recorrido(b, w, descargarModelo, tema, cuenta) {
   const n = `${w}px ${descargarModelo ? "con modelo" : "saltando el modelo"}`;
   console.log(`Primer arranque @${w} (${descargarModelo ? "descarga el modelo" : "salta el modelo"})`);
   await hook("modo=primer&espacio_gib=2&ollama=no_instalado");
+  if (cuenta === "sin_conexion") await hookCuenta("estado=sin_decidir&sin_conexion=1");
   await b.ancho(w);
   await b.ir(`${BASE}/arranque.html`);
   await b.evaluar(`localStorage.setItem('ferimenty.tema', '${tema}')`);
@@ -186,7 +188,7 @@ async function recorrido(b, w, descargarModelo, tema) {
   await b.evaluar("document.querySelector('#btn-aceptar').click()");
   await dormir(200);
   ok(await b.evaluar(tituloPaso(1)), `${n}: sin aceptar no se pasa del paso 1`);
-  ok(await b.evaluar("[...document.querySelectorAll('#paso a')].map((a) => a.getAttribute('href')).join() === '/legal/acuerdo-de-usuario.html,/legal/terminos-y-condiciones.html,/legal/aviso-de-privacidad.html'"), `${n}: enlaces a los tres documentos legales`);
+  ok(await b.evaluar("[...document.querySelectorAll('#paso a')].map((a) => a.getAttribute('href')).join() === '/legal/acuerdo-de-usuario.html,/legal/terminos-y-condiciones.html,/legal/aviso-de-privacidad.html,/legal/en/'"), `${n}: enlaces a los tres documentos legales (y a la traducción)`);
   await f("1-bienvenida"); await revisar(b, `arranque 1 @${w}`);
   await b.clic("#acepto");
   ok(!(await b.evaluar("document.querySelector('#btn-aceptar').disabled")), `${n}: con la casilla marcada se puede continuar`);
@@ -194,13 +196,49 @@ async function recorrido(b, w, descargarModelo, tema) {
   await b.esperar(tituloPaso(2));
   ok(await b.evaluar("document.activeElement.id === 'paso-titulo'"), `${n}: el foco pasa al título del nuevo paso`);
   ok(await b.evaluar("document.querySelector('.steps__item[aria-current=step]').textContent.includes('2.')"), `${n}: la barra de pasos marca el paso actual`);
+  ok(await b.evaluar("document.querySelectorAll('.steps__item').length === 7 && document.querySelector('.steps__item[aria-current=step]').textContent.includes('Tu cuenta')"), `${n}: la barra tiene 7 pasos y el 2 es «Tu cuenta»`);
+
+  // 2: tu cuenta (opcional, nunca bloquea)
+  await b.esperar("document.querySelector('#btn-iniciar-sesion') && document.querySelector('#btn-sin-cuenta')");
+  ok(await b.evaluar("!document.querySelector('#paso input[type=password], #paso input[type=email], #paso input[type=text], #paso input[type=number]')"), `${n}: el paso de cuenta no pide contraseña ni datos de pago`);
+  if (cuenta === "sin_conexion") {
+    await b.esperar("/No pudimos conectar con Ferimenty ahora/.test(document.querySelector('#paso').textContent)");
+    await f("2-cuenta-sin-conexion"); await revisar(b, `arranque 2 sin conexión @${w}`);
+    await b.clic("#btn-iniciar-sesion");
+    await b.esperar("/Intentar de nuevo/.test(document.querySelector('#paso').textContent)");
+    ok(await b.evaluar("/Puedes continuar sin cuenta y vincularla después/.test(document.querySelector('#paso').textContent) && !!document.querySelector('#btn-sin-cuenta')"), `${n}: sin conexión se explica con amabilidad y se puede continuar sin cuenta`);
+    await f("2-cuenta-sin-conexion-error"); await revisar(b, `arranque 2 sin conexión error @${w}`);
+  } else if (cuenta === "iniciar") {
+    await f("2-cuenta"); await revisar(b, `arranque 2 cuenta @${w}`);
+    await b.clic("#btn-iniciar-sesion");
+    await b.esperar("document.querySelector('#vinculo-codigo')");
+    ok(await b.evaluar("document.querySelector('#vinculo-codigo').textContent.includes('ABCD-EFGH') && /Abrimos tu navegador/.test(document.querySelector('#paso').textContent)"), `${n}: se muestra el código y qué hacer`);
+    ok(await b.evaluar("(() => { const a = document.querySelector('#btn-abrir-de-nuevo'); return a && a.getAttribute('href') === 'https://ferimenty.com/activar/?codigo=ABCD-EFGH' && a.target === '_blank' && a.rel.includes('noopener'); })()"), `${n}: «Abrir de nuevo» es un enlace https que sale a otra pestaña`);
+    ok(await b.evaluar("/\\d+:\\d\\d/.test(document.querySelector('#vinculo-resta').textContent)"), `${n}: hay cuenta regresiva`);
+    ok(await b.evaluar("document.activeElement.id === 'vinculo-panel'"), `${n}: el foco pasa al código`);
+    await f("2-cuenta-codigo"); await revisar(b, `arranque 2 código @${w}`);
+    await b.esperar("/Cuenta vinculada: persona@ejemplo.com/.test(document.querySelector('#paso').textContent) && document.querySelector('#btn-cuenta-sig')", 15000);
+    ok((await (await fetch(`${BASE}/api/cuenta`)).json()).estado === "vinculada", `${n}: al terminar en el navegador la cuenta queda vinculada y se muestra el correo`);
+    await f("2-cuenta-vinculada"); await revisar(b, `arranque 2 vinculada @${w}`);
+    await b.clic("#btn-cuenta-sig");
+  } else {
+    await f("2-cuenta"); await revisar(b, `arranque 2 cuenta @${w}`);
+  }
+  if (cuenta !== "iniciar") {
+    await b.clic("#btn-sin-cuenta");
+    await b.esperar(tituloPaso(3));
+    const c = await (await fetch(`${BASE}/api/cuenta`)).json();
+    ok(c.estado === "invitado" && c.decidido === true && c.cuota.limite === 1, `${n}: continuar sin cuenta lo deja invitado con 1 video al día (estado ${c.estado})`);
+  }
+  await b.esperar(tituloPaso(3));
+  ok(await b.evaluar("document.querySelector('.steps__item[aria-current=step]').textContent.includes('3.')"), `${n}: tras la cuenta sigue «Tu equipo»`);
 
   // 2: equipo y espacio insuficiente
   await b.esperar("document.querySelector('#recomendacion')");
   ok(await b.evaluar("/te faltan/.test(document.querySelector('#paso').textContent)"), `${n}: avisa cuando el espacio no alcanza`);
   await f("2-equipo"); await revisar(b, `arranque 2 @${w}`);
   await b.clic("#btn-equipo-sig");
-  await b.esperar(tituloPaso(3));
+  await b.esperar(tituloPaso(4));
 
   // 3: voz obligatoria, sin saltar
   ok(await b.evaluar("!document.querySelector('#btn-voz-descargar')"), `${n}: con poco espacio no se ofrece descargar la voz`);
@@ -223,7 +261,7 @@ async function recorrido(b, w, descargarModelo, tema) {
   await b.esperar("!document.querySelector('#btn-voz-sig').disabled", 30000);
   ok(true, `${n}: tras reintentar la voz queda lista y se puede continuar`);
   await b.clic("#btn-voz-sig");
-  await b.esperar(tituloPaso(4));
+  await b.esperar(tituloPaso(5));
 
   // 4: modelo local opcional
   ok(await b.evaluar("document.querySelector('#btn-modelo-saltar') !== null"), `${n}: el modelo local se puede saltar`);
@@ -243,11 +281,11 @@ async function recorrido(b, w, descargarModelo, tema) {
     await b.clic("#btn-modelo-sig");
   } else {
     await b.clic("#btn-modelo-saltar");
-    await b.esperar(tituloPaso(5));
+    await b.esperar(tituloPaso(6));
     const e = await (await fetch(`${BASE}/api/arranque`)).json();
     ok(e.modelo_local.estado === "omitido", `${n}: saltar llama a /omitir (estado ${e.modelo_local.estado})`);
   }
-  await b.esperar(tituloPaso(5));
+  await b.esperar(tituloPaso(6));
 
   // 5: IA de pago
   await b.clic("#btn-conectar");
@@ -258,7 +296,7 @@ async function recorrido(b, w, descargarModelo, tema) {
   ok(await b.evaluar("/Reinicia Codex/.test(document.querySelector('#paso').textContent) && /Claude Code: Ya estaba conectado/.test(document.querySelector('#paso').textContent) && /Claude Desktop: No pudimos conectarlo/.test(document.querySelector('#paso').textContent)"), `${n}: lista por cliente lo que pasó y pide reiniciar`);
   await f("5-ia"); await revisar(b, `arranque 5 @${w}`);
   await b.clic("#btn-ia-sig");
-  await b.esperar(tituloPaso(6));
+  await b.esperar(tituloPaso(7));
 
   // 6: listo -> Proyectos
   await b.esperar("document.querySelector('#btn-a-proyectos')");
@@ -277,9 +315,9 @@ async function verificarArranque(b) {
   await b.ir(`${BASE}/`);
   await b.esperar("location.pathname === '/arranque.html'");
   ok(true, "con el arranque incompleto, la pantalla principal redirige a /arranque.html");
-  await recorrido(b, 390, true, "light");
-  await recorrido(b, 1100, false, "light");
-  await recorrido(b, 1280, false, "dark");
+  await recorrido(b, 390, true, "light", "iniciar");
+  await recorrido(b, 1100, false, "light", "sin_cuenta");
+  await recorrido(b, 1280, false, "dark", "sin_conexion");
   await hook("modo=completo");
   await b.evaluar("localStorage.setItem('ferimenty.tema', 'light')");
   await b.ir(`${BASE}/`);
@@ -290,6 +328,93 @@ async function verificarArranque(b) {
   await b.ir(`${BASE}/arranque.html?repetir=1`);
   await b.esperar(tituloPaso(1));
   ok(await b.evaluar("document.querySelector('#acepto').checked"), "repetir la configuración empieza en el paso 1");
+}
+
+// Cuenta fuera del asistente: Configuración, cuota junto a «Nuevo proyecto» y el aviso de cuota agotada.
+async function verificarCuenta(b) {
+  console.log("Cuenta y Configuración");
+  const cfg = `${BASE}/configuracion.html`;
+  await hook("modo=completo");
+  await hookCuenta("estado=invitado&usados=0");
+  await b.evaluar("localStorage.setItem('ferimenty.tema', 'light')");
+  // Proyectos: cuota de hoy
+  await enTodosLosAnchos(b, "13-proyectos-cuota", `${BASE}/`, "document.querySelector('.project') && /Hoy te queda 1 video/.test(document.querySelector('#cuota-hoy').textContent)");
+  ok(await b.evaluar("!document.querySelector('#cuota-hoy').hidden"), "Proyectos muestra «Hoy te queda 1 video» junto a Nuevo proyecto");
+  await hookCuenta("estado=vinculada&plan=premium");
+  await b.ir(`${BASE}/`);
+  await b.esperar("document.querySelector('.project')");
+  await dormir(500);
+  ok(await b.evaluar("document.querySelector('#cuota-hoy').hidden"), "sin tope (Premium) no se muestra la cuota junto a Nuevo proyecto");
+  await hookCuenta("estado=invitado&usados=0");
+
+  // Configuración: invitado, iniciar sesión, vinculada, cerrar sesión
+  await enTodosLosAnchos(b, "14-configuracion-invitado", cfg, "document.querySelector('#btn-iniciar-sesion') && document.querySelector('#btn-planes')");
+  ok(await b.evaluar("/Usas Ferimenty sin cuenta/.test(document.querySelector('#cuenta-zona').textContent) && /Te queda 1 video hoy/.test(document.querySelector('#cuenta-zona').textContent)"), "Configuración dice que no hay cuenta y cuántos videos quedan");
+  ok(await b.evaluar("!document.querySelector('#cuenta-zona input, #cuenta-zona form') && !document.querySelector('#btn-cerrar-sesion')"), "Configuración sin cuenta no tiene formularios ni «Cerrar sesión»");
+  await b.ancho(390); await b.ir(cfg);
+  await b.esperar("document.querySelector('#btn-iniciar-sesion')");
+  await b.clic("#btn-iniciar-sesion");
+  await b.esperar("document.querySelector('#vinculo-codigo')");
+  ok(await b.evaluar("document.querySelector('#vinculo-codigo').textContent.includes('ABCD-EFGH')"), "Configuración: el flujo de iniciar sesión muestra el código");
+  await dormir(250); await b.foto("14-configuracion-codigo-390"); await revisar(b, "configuración con código @390");
+  await b.esperar("/Sesión iniciada: persona@ejemplo.com/.test(document.querySelector('#cuenta-zona').textContent) && document.querySelector('#btn-cerrar-sesion')", 15000);
+  ok(await b.evaluar("/Te quedan 4 videos hoy/.test(document.querySelector('#cuenta-zona').textContent) && /Gratis/.test(document.querySelector('#cuenta-zona').textContent) && !!document.querySelector('#btn-administrar') && !!document.querySelector('#btn-planes')"), "al vincular se ve el correo, el plan, la cuota y los botones de administrar y planes");
+  await dormir(250); await b.foto("14-configuracion-vinculada-390"); await revisar(b, "configuración vinculada @390");
+  await enTodosLosAnchos(b, "14-configuracion-vinculada", cfg, "document.querySelector('#btn-cerrar-sesion')");
+  // Administrar / planes
+  await b.clic("#btn-planes");
+  await b.esperar("/Abrimos tu navegador para ver los planes/.test(document.querySelector('#cuenta-zona').textContent)");
+  ok(true, "«Ver planes» abre la web en el navegador del sistema y lo dice");
+  await hookCuenta("navegador=0");
+  await b.clic("#btn-administrar");
+  await b.esperar("document.querySelector('#cuenta-zona a[href^=\"https://ferimenty.com/cuenta/\"]')");
+  ok(await b.evaluar("(() => { const a = document.querySelector('#cuenta-zona a[href^=\"https://ferimenty.com/cuenta/\"]'); return a.target === '_blank' && a.rel.includes('noopener'); })()"), "si no se pudo abrir el navegador queda un enlace https de respaldo");
+  await hookCuenta("navegador=1");
+  // Cerrar sesión con confirmación
+  await b.clic("#btn-cerrar-sesion");
+  await b.esperar("document.querySelector('dialog[open]')");
+  await b.foto("14-configuracion-confirmar-390");
+  await b.evaluar("document.querySelector('dialog button[value=no]').click()");
+  await dormir(300);
+  ok((await (await fetch(`${BASE}/api/cuenta`)).json()).estado === "vinculada", "cancelar la confirmación no cierra la sesión");
+  await b.clic("#btn-cerrar-sesion");
+  await b.esperar("document.querySelector('dialog[open]')");
+  await b.evaluar("document.querySelector('dialog button[value=ok]').click()");
+  await b.esperar("/Usas Ferimenty sin cuenta/.test(document.querySelector('#cuenta-zona').textContent)");
+  ok((await (await fetch(`${BASE}/api/cuenta`)).json()).estado === "invitado", "cerrar sesión vuelve a invitado");
+
+  // Código vencido
+  await hookCuenta("estado=invitado&expira=1");
+  await b.ir(cfg);
+  await b.esperar("document.querySelector('#btn-iniciar-sesion')");
+  await b.clic("#btn-iniciar-sesion");
+  await b.esperar("/El código venció/.test(document.querySelector('#cuenta-zona').textContent)", 15000);
+  ok(await b.evaluar("[...document.querySelectorAll('#cuenta-zona button')].some((x) => x.textContent.includes('Intentar de nuevo'))"), "código vencido: se puede intentar de nuevo");
+  await b.foto("14-configuracion-vencido-390"); await revisar(b, "configuración código vencido");
+
+  // Sin conexión: mensaje amable, nada se bloquea
+  await hookCuenta("estado=invitado&sin_conexion=1");
+  await enTodosLosAnchos(b, "14-configuracion-sin-conexion", cfg, "/No pudimos conectar con Ferimenty ahora/.test(document.querySelector('#cuenta-zona').textContent)");
+  await b.clic("#btn-iniciar-sesion");
+  await b.esperar("/Intentar de nuevo/.test(document.querySelector('#cuenta-zona').textContent)");
+  ok(await b.evaluar("/Puedes continuar sin cuenta y vincularla después/.test(document.querySelector('#cuenta-zona').textContent)"), "sin conexión: Configuración explica con amabilidad");
+  await hookCuenta("estado=invitado&sin_conexion=0");
+
+  // Cuota agotada al ensamblar
+  await hookCuenta("estado=invitado&usados=1");
+  await b.ancho(1100);
+  await b.ir(`${BASE}/`);
+  await b.esperar("/Hoy ya no te quedan videos/.test(document.querySelector('#cuota-hoy').textContent) && document.querySelector('#cuota-hoy button')");
+  ok(true, "con la cuota agotada Proyectos lo dice y ofrece «Ver planes»");
+  const idVideo = await idPorNombre("La casa del lago");
+  await b.ir(`${BASE}/proyecto.html?id=${idVideo}`);
+  await b.esperar("document.querySelector('[data-etapa=assemble] button:not([disabled])')");
+  await b.evaluar("document.querySelector('[data-etapa=assemble] button').click()");
+  await b.esperar("document.querySelector('#avisos [role=alert]') && /Ya usaste los videos de hoy/.test(document.querySelector('#avisos').textContent)");
+  ok(await b.evaluar("[...document.querySelectorAll('#avisos button')].some((x) => x.textContent.includes('Ver planes'))"), "quota_exceeded al ensamblar: aviso entendible con «Ver planes»");
+  ok(await b.evaluar("!/quota_exceeded|token/i.test(document.body.textContent)"), "el aviso no muestra el código técnico");
+  await b.foto("15-cuota-agotada-1100");
+  await hookCuenta("estado=invitado&usados=0");
 }
 
 async function verificarMocks(b) {
@@ -543,12 +668,15 @@ async function verificarMocks(b) {
   ok(await b.evaluar("document.activeElement.classList.contains('skip-link')"), "el primer Tab lleva al enlace 'Saltar al contenido'");
 
   await verificarArranque(b);
+  await verificarCuenta(b);
 
   if (BASE_VACIO) {
     console.log("Estados vacio");
     await enTodosLosAnchos(b, "10-vacio", `${BASE_VACIO}/`, "document.querySelector('.empty')");
   }
-  ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
+  // El 503 de /api/cuenta/vincular es el caso «sin conexión» que se provoca a propósito.
+  const inesperados = b.consola.filter((x) => !/status of 503.*\/api\/cuenta\/vincular/.test(x));
+  ok(inesperados.length === 0, "sin errores de consola ni violaciones de CSP" + (inesperados.length ? ": " + inesperados.slice(0, 3).join(" | ") : ""));
 }
 
 const b = await lanzar();

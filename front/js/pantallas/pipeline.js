@@ -3,7 +3,8 @@ import { pintarMejorar } from "./mejorar.js";
 import * as api from "../nucleo/api.js";
 import { seguir } from "../nucleo/sse.js";
 import { $, h, icono, reemplazar, vaciar, aviso, boton, confirmar, dialogo, anunciar, parametro, cambiarTitulo } from "../nucleo/dom.js";
-import { mensajeError } from "../nucleo/errores.js";
+import { mensajeError, esCuotaAgotada } from "../nucleo/errores.js";
+import { botonVerPlanes } from "../nucleo/cuenta.js";
 import {
   infoEstado, ESTADO_ETAPA, ETAPA_NOMBRE, ETAPA_RUTA, ETAPA_AYUDA, ETAPA_VERBO, ESTADOS_PARA_ETAPA,
   TIPO_BEAT, EMOCION, FASE, segundos, duracionLarga, bytes, hora, nombreVoz,
@@ -262,6 +263,7 @@ async function editarDetalles() {
 
 function mostrarError(e, texto) {
   reemplazar($("#avisos"), aviso("error", texto || mensajeError(e),
+    esCuotaAgotada(e) ? botonVerPlanes() : null,
     boton("Actualizar estado", { clase: "button--quiet", onclick: () => cargar() })));
 }
 
@@ -273,8 +275,8 @@ async function lanzar(etapa) {
     reemplazar($("#avisos"));
     await cargar();
   } catch (e) {
+    await cargar(); // cargar() limpia los avisos: el error se muestra después para que no desaparezca
     mostrarError(e, e.status === 409 && e.code === "STAGE_RUNNING" ? "Ya hay un trabajo en curso. Mira el registro o cancélalo." : null);
-    await cargar();
   }
 }
 
@@ -305,6 +307,7 @@ function tarjeta(et, i) {
         h("progress", { class: "bar bar--light", max: progreso?.total || 100, value: progreso ? progreso.paso : 0, "aria-label": `Progreso de ${ETAPA_NOMBRE[et.etapa]}` }),
         h("span", { class: "text-small" }, progreso ? `paso ${progreso.paso} de ${progreso.total}` : "Preparando...")) : null,
       et.estado === "fallida" ? h("p", { class: "stage__error" }, ultimoFallo && ultimoFallo.stage === et.etapa ? mensajeError({ code: ultimoFallo.code }) : "Esta etapa falló. Revisa el registro y vuelve a intentarlo.") : null,
+      et.estado === "fallida" && ultimoFallo && ultimoFallo.stage === et.etapa && esCuotaAgotada(ultimoFallo) ? botonVerPlanes() : null,
       !hecha && et.estado !== "fallida" ? h("p", { class: "text-small text-soft" }, ETAPA_AYUDA[et.etapa]) : null),
     h("div", { class: "stage__actions" },
       boton(et.estado === "en_curso" ? "En curso..." : verbo, { clase: hecha && !et.obsoleta ? "button--quiet" : "", disabled: !puede, onclick: () => lanzar(et.etapa) }),

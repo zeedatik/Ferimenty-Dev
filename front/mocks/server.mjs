@@ -3,6 +3,9 @@
 //   --primer-arranque: arranca sin aceptar documentos, sin voz y sin modelo (por defecto el arranque ya está completo).
 //   GET /__mock/arranque?modo=primer|completo&espacio_gib=N&ollama=no_instalado|instalado reconfigura el arranque en caliente.
 //   MOCK_SPEED=0.2 acelera los pasos; --vacio arranca sin proyectos.
+//   Cuenta (docs/18 DD-1, DD-13): --cuenta-sin-conexion (la nube no responde: GET /api/cuenta da conexion "sin_conexion" y vincular falla con 503),
+//   --cuenta-expira (el código de vinculación vence sin completarse), --cuenta-cuota (cada ensamblado gasta un video del día).
+//   GET /__mock/cuenta?estado=sin_decidir|invitado|vinculada&plan=gratis|premium&usados=N&sin_conexion=0|1&expira=0|1&vinculo_ms=N&navegador=0|1 reconfigura la cuenta en caliente.
 //   GET /__mock/sse?off=1 hace que /eventos falle (prueba del respaldo por polling); off=0 lo restaura.
 import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync, readdirSync, createReadStream } from "node:fs";
@@ -340,7 +343,7 @@ function estatico(req, res, ruta) {
   if (ruta === "/") ruta = "/index.html";
   if (ruta === "/legal" || ruta === "/legal/") ruta = "/legal/index.html";
   const rel = normalize(decodeURIComponent(ruta)).replace(/^([/\\])+/, "");
-  const permitido = /^(index\.html|proyecto\.html|editor\.html|arranque\.html|legal\/|css\/|js\/|assets\/)/.test(rel.split(sep).join("/"));
+  const permitido = /^(index\.html|proyecto\.html|editor\.html|arranque\.html|configuracion\.html|legal\/|css\/|js\/|assets\/)/.test(rel.split(sep).join("/"));
   const f = join(FRONT, rel);
   if (!permitido || !f.startsWith(FRONT) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("No encontrado"); }
   res.writeHead(200, { "Content-Type": MIME[extname(f)] || "application/octet-stream", "Cache-Control": "no-store", "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff" });
@@ -405,7 +408,63 @@ function reiniciarArranque({ primer = false, espacioGib = 180, ollama = "no_inst
 }
 function estadoArranque() {
   const completo = arr.legado || (arr.terminos.aceptados && motor.estado === "listo" && ["listo", "omitido"].includes(arr.modelo.estado));
-  return { version_documentos: VERSION_DOCS, terminos: arr.terminos, voz: motor, modelo_local: arr.modelo, espacio_libre_bytes: arr.espacio, completo };
+  return { version_documentos: VERSION_DOCS, terminos: arr.terminos, voz: motor, modelo_local: arr.modelo, espacio_libre_bytes: arr.espacio, completo, cuenta: { decidido: cta.estado !== "sin_decidir" } };
+}
+
+// ---------------- cuenta (docs/18 DD-1 y DD-13; contrato fijo con el backend) ----------------
+const CORREO_MOCK = "persona@ejemplo.com";
+const CODIGO_MOCK = "ABCD-EFGH";
+let cta = {};
+function reiniciarCuenta({ estado = "invitado", plan = "gratis", usados = 0, sinConexion = process.argv.includes("--cuenta-sin-conexion"), expira = process.argv.includes("--cuenta-expira"), vinculoMs = 5000, navegador = true } = {}) {
+  cta = { estado, plan, usados, sinConexion, expira, vinculoMs, navegador, correo: estado === "vinculada" ? CORREO_MOCK : null, vinculo: null, cuotaReal: process.argv.includes("--cuenta-cuota") };
+}
+const limiteCuenta = () => (cta.plan === "premium" ? null : cta.estado === "vinculada" ? 4 : 1);
+function medianocheUtc() { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.toISOString(); }
+function avanzarVinculo() {
+  const v = cta.vinculo;
+  if (!v || v.estado !== "pendiente") return;
+  if (Date.now() >= Date.parse(v.expira_en)) v.estado = "expirada";
+  else if (!cta.expira && Date.now() >= v.listoEn) { v.estado = "vinculada"; cta.estado = "vinculada"; cta.correo = CORREO_MOCK; }
+}
+function estadoCuenta() {
+  avanzarVinculo();
+  const limite = limiteCuenta();
+  const v = cta.vinculo;
+  return {
+    estado: cta.estado, decidido: cta.estado !== "sin_decidir", plan: cta.plan, correo: cta.correo,
+    cuota: { limite, usados: cta.usados, restan: limite === null ? null : Math.max(0, limite - cta.usados), reinicia_en: medianocheUtc() },
+    origen: "ferimenty.com", conexion: cta.sinConexion ? "sin_conexion" : "ok",
+    vinculo: v ? { estado: v.estado, codigo: v.codigo, expira_en: v.expira_en } : null,
+  };
+}
+function exigirCuota() {
+  const limite = limiteCuenta();
+  if (limite !== null && cta.usados >= limite) throw new HttpError(429, "quota_exceeded", "se acabaron los videos de hoy");
+  if (cta.cuotaReal) cta.usados += 1;
+}
+async function cuentaMock(req, res, m, s) {
+  const sub = s[2];
+  if (s.length === 2 && m === "GET") return ok(res, estadoCuenta());
+  if (sub === "vincular" && m === "POST") {
+    if (cta.sinConexion) throw new HttpError(503, "SIN_CONEXION", "no hay conexión con el servicio de cuentas");
+    const dura = cta.expira ? 4000 : 10 * 60 * 1000;
+    cta.vinculo = { estado: "pendiente", codigo: CODIGO_MOCK, expira_en: new Date(Date.now() + dura).toISOString(), listoEn: Date.now() + cta.vinculoMs };
+    return ok(res, { codigo: CODIGO_MOCK, url: `https://ferimenty.com/activar/?codigo=${CODIGO_MOCK}`, expira_en: cta.vinculo.expira_en, navegador_abierto: cta.navegador }, 202);
+  }
+  if (sub === "vincular" && m === "GET") {
+    avanzarVinculo();
+    if (!cta.vinculo) throw new HttpError(404, "NOT_FOUND", "no hay un inicio de sesión en curso");
+    const { estado, codigo, expira_en } = cta.vinculo;
+    return ok(res, { estado, codigo, expira_en });
+  }
+  if (sub === "continuar-sin-cuenta" && m === "POST") { if (cta.estado !== "vinculada") cta.estado = "invitado"; return ok(res, estadoCuenta()); }
+  if (sub === "cerrar-sesion" && m === "POST") { cta.estado = "invitado"; cta.correo = null; cta.plan = "gratis"; cta.vinculo = null; return ok(res, estadoCuenta()); }
+  if (sub === "abrir-web" && m === "POST") {
+    const c = await cuerpo(req);
+    if (!["cuenta", "planes"].includes(c.destino)) throw new HttpError(422, "SCHEMA_INVALID", "destino desconocido");
+    return ok(res, { url: `https://ferimenty.com/${c.destino === "cuenta" ? "cuenta" : "planes"}/`, navegador_abierto: cta.navegador });
+  }
+  throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
 }
 async function arranqueMock(req, res, m, s) {
   if (s.length === 2 && m === "GET") return ok(res, estadoArranque());
@@ -441,6 +500,7 @@ async function arranqueMock(req, res, m, s) {
   }
   throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
 }
+reiniciarCuenta({ estado: process.argv.includes("--primer-arranque") ? "sin_decidir" : "invitado" });
 reiniciarArranque({ primer: process.argv.includes("--primer-arranque") });
 
 function vocesMock(req, res, m, s, q) {
@@ -533,6 +593,7 @@ async function api(req, res, url) {
     }
   }
   if (s[1] === "arranque") return arranqueMock(req, res, m, s);
+  if (s[1] === "cuenta") return cuentaMock(req, res, m, s);
   if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
   if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
   if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
@@ -612,12 +673,14 @@ async function api(req, res, url) {
   }
   if (sub === "etapas" && m === "POST") {
     const etapa = RUTA[s[4]]; if (!etapa) throw new HttpError(404, "NOT_FOUND", "etapa desconocida");
+    if (etapa === "assemble") exigirCuota();
     const job = lanzar(p, etapa, (j) => ETAPA_IMPL[etapa](p, j));
     return ok(res, { lanzado: true, job_id: job.id }, 202);
   }
   if (sub === "correr-automatico" && m === "POST") {
     const c = await cuerpo(req);
     if (p.estado !== "BORRADOR" && p.estado !== "GUION_GENERADO" && ORDEN.indexOf(p.estado) >= 6) throw new HttpError(409, "INVALID_TRANSITION", "ya está listo");
+    exigirCuota();
     const job = lanzar(p, null, (j) => correrTodo(p, j, !!c.force_approve), { esperaEstado: false });
     return ok(res, { lanzado: true, job_id: job.id }, 202);
   }
@@ -763,8 +826,22 @@ createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   try {
     if (url.pathname === "/__mock/sse") { sseApagado = url.searchParams.get("off") === "1"; return ok(res, { sseApagado }); }
+    if (url.pathname === "/__mock/cuenta") {
+      const q = url.searchParams;
+      if (q.get("estado")) reiniciarCuenta({ estado: q.get("estado"), plan: q.get("plan") || "gratis", usados: Number(q.get("usados") || 0), sinConexion: q.get("sin_conexion") === "1", expira: q.get("expira") === "1", vinculoMs: Number(q.get("vinculo_ms") || 5000), navegador: q.get("navegador") !== "0" });
+      else {
+        if (q.get("usados")) cta.usados = Number(q.get("usados"));
+        if (q.get("plan")) cta.plan = q.get("plan");
+        if (q.get("sin_conexion")) cta.sinConexion = q.get("sin_conexion") === "1";
+        if (q.get("expira")) cta.expira = q.get("expira") === "1";
+        if (q.get("vinculo_ms")) cta.vinculoMs = Number(q.get("vinculo_ms"));
+        if (q.get("navegador")) cta.navegador = q.get("navegador") !== "0";
+      }
+      return ok(res, estadoCuenta());
+    }
     if (url.pathname === "/__mock/arranque") {
       const q = url.searchParams;
+      if (q.get("modo")) reiniciarCuenta({ estado: q.get("modo") === "primer" ? "sin_decidir" : "invitado" });
       if (q.get("modo")) reiniciarArranque({ primer: q.get("modo") === "primer", espacioGib: Number(q.get("espacio_gib") || 180), ollama: q.get("ollama") || "no_instalado" });
       else { if (q.get("espacio_gib")) arr.espacio = Math.round(Number(q.get("espacio_gib")) * GIB); if (q.get("ollama")) arr.modelo.ollama = q.get("ollama"); }
       return ok(res, estadoArranque());

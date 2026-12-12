@@ -781,6 +781,23 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         NSWorkspace.shared.open(runtime.log)
     }
 
+    /// Esquema `ferimenty://`. Solo se acepta la ruta exacta `ferimenty://cuenta-vinculada`, sin datos: la web la abre
+    /// al terminar de vincular la cuenta. Trae la app al frente y recarga la vista para que el estado se actualice.
+    /// Cualquier otra URL (otro host, ruta, parámetros, usuario o puerto) se ignora.
+    static func isAccountLinkedURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "ferimenty",
+              url.host?.lowercased() == "cuenta-vinculada",
+              url.path.isEmpty || url.path == "/",
+              url.query == nil, url.fragment == nil, url.user == nil, url.password == nil, url.port == nil else { return false }
+        return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard !runtime.options.noBrowser, urls.contains(where: Launcher.isAccountLinkedURL) else { return }
+        showWindow()
+        webView?.reload()
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !runtime.options.noBrowser && !flag { showWindow() }
         return true

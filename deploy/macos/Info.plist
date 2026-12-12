@@ -20,6 +20,17 @@
     <string>Ferimenty</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.zeedatik.ferimenty.enlace</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>ferimenty</string>
+            </array>
+        </dict>
+    </array>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
 </dict>

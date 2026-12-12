@@ -14,6 +14,7 @@ binary="$app/Contents/Resources/ferimenty"
 /usr/bin/lipo "$launcher" -verify_arch arm64
 /usr/bin/lipo "$binary" -verify_arch arm64
 "$launcher" --check --profile fake
+test "$(/usr/bin/plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = ferimenty
 "$binary" version
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/ferimenty-app-smoke.XXXXXXXX")"
