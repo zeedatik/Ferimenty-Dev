@@ -14,6 +14,9 @@ Ferimenty es una app local que pone la voz (Qwen3-TTS), los subtítulos y el ens
 3b. **Referencia visual.** En la pregunta del estilo ofrece: los estilos de Ferimenty, los que la persona guardó (`list_my_styles`; puedes verlos con `get_my_style_image` y aplicarlos con `my_style_id`), uno propio que tú diseñes (`style_description`) o una imagen que suba a este chat: mírala y descríbela en `style_description` (hasta 800 caracteres). Eres libre de crear un estilo nuevo; no estás limitado a los de Ferimenty.
 4. `create_project` con `decisions=confirmed_by_user` y `asked` con los ocho ids, y `render_engine=animated_html` para que haya movimiento.
 
+## 1b. Si el tema es real, investiga antes
+Si el video trata de personas, personajes de una obra, marcas, lugares, épocas o hechos que existen, **busca primero cómo son de verdad** y arma una ficha visual (skill `ferimenty-hechos-reales`). No dibujes de memoria lo que puedes verificar; si no puedes confirmarlo, dilo y pregunta.
+
 ## 2. Guion
 - Escríbelo con `write_script` respetando `proposal.script_words`. No lo acortes: un cuento necesita su tiempo.
 - Abre con un gancho (skill `ferimenty-gancho-viral`).
@@ -32,4 +35,5 @@ Ferimenty es una app local que pone la voz (Qwen3-TTS), los subtítulos y el ens
 - Decidir por la persona lo que debías preguntar.
 - Dejar todo con la misma entrada (fundido) en todas las escenas.
 - Repetir encuadre, pose o paleta en escenas seguidas.
+- Dibujar de memoria personas, personajes u objetos reales sin verificarlos.
 - Gastar el plan de la persona en pruebas que no pidió.

@@ -7,6 +7,8 @@ description: Úsala con Ferimenty al dibujar cada escena con submit_scene_art. E
 
 Un video no es una serie de imágenes que aparecen y desaparecen. Las cosas **viajan** por la escena, el fondo está **vivo** y lo que dice la voz se **ve hacer**.
 
+Antes de dibujar, si aparece algo real (una persona, un personaje de una película, una marca, un lugar), ten a la vista su ficha visual verificada (skill `ferimenty-hechos-reales`) y respétala en cada escena.
+
 ## 1. Dibuja en piezas, cada una con `id`
 ```
 <svg viewBox="0 0 1600 900">

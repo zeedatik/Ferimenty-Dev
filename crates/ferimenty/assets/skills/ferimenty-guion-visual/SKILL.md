@@ -18,7 +18,7 @@ Una lista corta, una línea por escena, con lo esencial:
 
 Incluye al principio, en tres líneas:
 - el **estilo** y la paleta que usarás;
-- los **personajes** con su rasgo fijo (ropa, color, accesorio) para que sean constantes;
+- los **personajes** con su rasgo fijo (ropa, color, accesorio) para que sean constantes; si son personas, personajes de una obra, marcas o lugares reales, la **ficha visual verificada** (skill `ferimenty-hechos-reales`), con los rasgos tal como son de verdad;
 - los **lugares** que se repiten.
 
 ## Después

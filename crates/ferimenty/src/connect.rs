@@ -268,7 +268,7 @@ fn apply_registration(
 
 /// Skills de Ferimenty para la IA de la persona (Claude Code y Codex leen `SKILL.md`). Marcadas con un comentario
 /// para poder actualizarlas sin tocar las que la persona haya escrito con el mismo nombre.
-pub const SKILLS: [(&str, &str); 4] = [
+pub const SKILLS: [(&str, &str); 5] = [
     (
         "ferimenty-video",
         include_str!("../assets/skills/ferimenty-video/SKILL.md"),
@@ -284,6 +284,10 @@ pub const SKILLS: [(&str, &str); 4] = [
     (
         "ferimenty-guion-visual",
         include_str!("../assets/skills/ferimenty-guion-visual/SKILL.md"),
+    ),
+    (
+        "ferimenty-hechos-reales",
+        include_str!("../assets/skills/ferimenty-hechos-reales/SKILL.md"),
     ),
 ];
 const SKILL_MARK: &str = "<!-- ferimenty-skill";
