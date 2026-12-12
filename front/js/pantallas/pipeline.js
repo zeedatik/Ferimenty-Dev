@@ -275,8 +275,8 @@ async function lanzar(etapa) {
     reemplazar($("#avisos"));
     await cargar();
   } catch (e) {
+    await cargar(); // cargar() limpia los avisos: el error se muestra después para que no desaparezca
     mostrarError(e, e.status === 409 && e.code === "STAGE_RUNNING" ? "Ya hay un trabajo en curso. Mira el registro o cancélalo." : null);
-    await cargar();
   }
 }
 

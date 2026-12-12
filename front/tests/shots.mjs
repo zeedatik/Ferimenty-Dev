@@ -188,7 +188,7 @@ async function recorrido(b, w, descargarModelo, tema, cuenta) {
   await b.evaluar("document.querySelector('#btn-aceptar').click()");
   await dormir(200);
   ok(await b.evaluar(tituloPaso(1)), `${n}: sin aceptar no se pasa del paso 1`);
-  ok(await b.evaluar("[...document.querySelectorAll('#paso a')].map((a) => a.getAttribute('href')).join() === '/legal/acuerdo-de-usuario.html,/legal/terminos-y-condiciones.html,/legal/aviso-de-privacidad.html'"), `${n}: enlaces a los tres documentos legales`);
+  ok(await b.evaluar("[...document.querySelectorAll('#paso a')].map((a) => a.getAttribute('href')).join() === '/legal/acuerdo-de-usuario.html,/legal/terminos-y-condiciones.html,/legal/aviso-de-privacidad.html,/legal/en/'"), `${n}: enlaces a los tres documentos legales (y a la traducción)`);
   await f("1-bienvenida"); await revisar(b, `arranque 1 @${w}`);
   await b.clic("#acepto");
   ok(!(await b.evaluar("document.querySelector('#btn-aceptar').disabled")), `${n}: con la casilla marcada se puede continuar`);
@@ -226,6 +226,7 @@ async function recorrido(b, w, descargarModelo, tema, cuenta) {
   }
   if (cuenta !== "iniciar") {
     await b.clic("#btn-sin-cuenta");
+    await b.esperar(tituloPaso(3));
     const c = await (await fetch(`${BASE}/api/cuenta`)).json();
     ok(c.estado === "invitado" && c.decidido === true && c.cuota.limite === 1, `${n}: continuar sin cuenta lo deja invitado con 1 video al día (estado ${c.estado})`);
   }
@@ -673,7 +674,9 @@ async function verificarMocks(b) {
     console.log("Estados vacio");
     await enTodosLosAnchos(b, "10-vacio", `${BASE_VACIO}/`, "document.querySelector('.empty')");
   }
-  ok(b.consola.length === 0, "sin errores de consola ni violaciones de CSP" + (b.consola.length ? ": " + b.consola.slice(0, 3).join(" | ") : ""));
+  // El 503 de /api/cuenta/vincular es el caso «sin conexión» que se provoca a propósito.
+  const inesperados = b.consola.filter((x) => !/status of 503.*\/api\/cuenta\/vincular/.test(x));
+  ok(inesperados.length === 0, "sin errores de consola ni violaciones de CSP" + (inesperados.length ? ": " + inesperados.slice(0, 3).join(" | ") : ""));
 }
 
 const b = await lanzar();
