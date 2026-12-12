@@ -95,6 +95,20 @@ export const arranqueInstalarModelo = () => req("POST", "/api/arranque/modelo-lo
 export const arranqueCancelarModelo = () => req("POST", "/api/arranque/modelo-local/cancelar", { body: {} });
 export const arranqueOmitirModelo = () => req("POST", "/api/arranque/modelo-local/omitir", { body: {} });
 /** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop". */
+/** Biblioteca de estilos de dibujo de la persona (la consulta una IA de pago por MCP). */
+export const estilos = () => req("GET", "/api/estilos");
+export const estiloCrear = (nombre, descripcion) => req("POST", "/api/estilos", { body: { nombre, descripcion } });
+export const estiloEditar = (id, nombre, descripcion) => req("PUT", `/api/estilos/${enc(id)}`, { body: { nombre, descripcion } });
+export const estiloBorrar = (id) => req("DELETE", `/api/estilos/${enc(id)}`);
+export const estiloSubirImagen = (id, archivo) => req("POST", `/api/estilos/${enc(id)}/imagenes`, { crudo: archivo });
+export const estiloQuitarImagen = (id, imagen) => req("DELETE", `/api/estilos/${enc(id)}/imagenes/${enc(imagen)}`);
+export const estiloImagenUrl = (id, imagen) => `/api/estilos/${enc(id)}/imagenes/${enc(imagen)}`;
+/** Modelos locales que ya hay en el equipo (Ollama, LM Studio…) y cuál eligió la persona. */
+export const modeloLocalEstado = () => req("GET", "/api/configuracion/modelo-local");
+export const modeloLocalElegir = (adapter, base_url, model) => req("PUT", "/api/configuracion/modelo-local", { body: { adapter, base_url, model } });
+export const modeloLocalQuitar = () => req("DELETE", "/api/configuracion/modelo-local");
+/** Qué clientes de IA hay en este equipo y si ya están conectados (no cambia nada). */
+export const arranqueEstadoIa = () => req("POST", "/api/arranque/conectar-ia", { body: { client: "estado" } });
 export const arranqueConectarIa = (cliente = "auto", reemplazar = false) => req("POST", "/api/arranque/conectar-ia", { body: { client: cliente, ...(reemplazar ? { replace: true } : {}) } });
 
 // ---- proyectos ----

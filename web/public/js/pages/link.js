@@ -1,4 +1,5 @@
 import { api, ApiError } from '../api.js';
+import { codigoDeParametro } from '../codigo.js';
 import { $, h, clear, aviso, ocultar, ocupado, mensajeError, exigirSesion, errorCampo } from '../ui.js';
 
 const pagina = document.body.dataset.page;
@@ -36,7 +37,22 @@ function botonesDecision(cont, aprobar, rechazar, out) {
 
 async function activar() {
   const out = $('#resultado'), form = $('#form-codigo'), cons = $('#consentimiento');
-  await exigirSesion();
+  // La app abre /activar/?codigo=ABCD-EFGH. Se lee una vez y se valida el formato. El código no sale de esta
+  // página: la política de referencia es no-referrer y no se envía a nadie hasta que la persona pulse «Continuar».
+  const crudo = new URLSearchParams(location.search).get('codigo');
+  const deApp = codigoDeParametro(crudo);
+  await exigirSesion(); // sin sesión, lleva a /entrar/ conservando el código en `next` y vuelve aquí
+  if (crudo !== null) {
+    try { history.replaceState(null, '', location.pathname); } catch { /* sin historial */ }
+    if (deApp) {
+      $('#user_code').value = deApp;
+      aviso($('#desde-app'), 'ok', 'Tu app te trajo hasta aquí',
+        `Comprueba que el código ${deApp} sea el mismo que ves en Ferimenty y pulsa «Continuar». Si no lo reconoces, no sigas.`);
+    } else {
+      aviso($('#desde-app'), 'error', 'El código del enlace no es válido',
+        'Escríbelo a mano como aparece en Ferimenty (8 caracteres, por ejemplo WDJB-MJHT) o genera uno nuevo en la app.');
+    }
+  }
   const btn = $('button[type=submit]', form);
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -47,11 +63,11 @@ async function activar() {
     try {
       const code = v.slice(0, 4) + '-' + v.slice(4);
       const c = await api.vincularCodigo(code);
-      form.hidden = true; cons.hidden = false;
+      form.hidden = true; cons.hidden = false; ocultar($('#desde-app'));
       pintarConsentimiento($('#datos'), c);
       clear($('#acciones'));
       botonesDecision($('#acciones'),
-        async () => { await api.vincularDecision('aprobar', code); location.assign('/activar/listo/'); },
+        async () => { await api.vincularDecision('aprobar', code); location.assign('/activar/listo/?ok=1'); },
         async () => { await api.vincularDecision('rechazar', code); cons.hidden = true; aviso(out, 'ok', 'Código rechazado', 'No se vinculó ningún equipo.'); },
         out);
     } catch (e) {

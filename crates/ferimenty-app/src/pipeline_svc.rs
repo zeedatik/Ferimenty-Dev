@@ -389,6 +389,20 @@ impl PipelineService for App {
         if !report.ok {
             return Ok(report);
         }
+        // Pocas escenas para la duración: no bloquea (el cliente decide), pero se le dice para que las divida.
+        let total_s: f32 = built.iter().map(|b| b.duracion_estimada_seg).sum();
+        if !built.is_empty() && total_s / built.len() as f32 > 8.0 {
+            report.warnings.push(issue(
+                "few_scenes",
+                "/beats",
+                format!(
+                    "{} escenas para ~{total_s:.0} s: cada imagen dura ~{:.0} s y el video se siente estático",
+                    built.len(),
+                    total_s / built.len() as f32
+                ),
+                Some("separa por momentos visuales (lugar, acción o personaje nuevo): una imagen cada 4 a 6 s; puedes volver a llamar a define_beats con más beats"),
+            ));
+        }
         let from = q.estado;
         q.beats = built;
         q.personajes = characters;

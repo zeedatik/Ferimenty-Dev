@@ -1243,10 +1243,19 @@ pub fn compile_to_html_with_title(
             n(0.115 * h)
         );
     }
-    let _ = writeln!(
-        html,
-        "<svg class=\"art\" id=\"{sid}-art\" width=\"{wu}\" height=\"{hu}\" viewBox=\"0 0 {wu} {hu}\">\n{art}</svg>"
-    );
+    if let Some(drawn) = &spec.art {
+        // Escena completa de una IA de pago: sustituye al arte de la plantilla (el SVG ya viene saneado).
+        let _ = writeln!(
+            html,
+            "<svg class=\"art\" id=\"{sid}-art\" width=\"{wu}\" height=\"{hu}\" viewBox=\"{}\" preserveAspectRatio=\"xMidYMid slice\">{}</svg>",
+            drawn.viewbox, drawn.svg
+        );
+    } else {
+        let _ = writeln!(
+            html,
+            "<svg class=\"art\" id=\"{sid}-art\" width=\"{wu}\" height=\"{hu}\" viewBox=\"0 0 {wu} {hu}\">\n{art}</svg>"
+        );
+    }
     if let Some(marker) = spec.resolution.as_ref().and_then(|resolution| {
         (resolution.resolved_by == ferimenty_domain::ResolvedBy::Placeholder)
             .then_some(resolution.placeholder.as_ref())

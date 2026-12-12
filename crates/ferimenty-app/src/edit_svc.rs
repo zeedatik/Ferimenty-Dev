@@ -840,6 +840,49 @@ impl SceneEditService for App {
                 png: None,
             });
         };
+        // Nunca se guarda un dibujo de escena sin pasar por el saneador, venga de donde venga la spec.
+        let mut spec = spec;
+        if let Some(art) = spec.art.take() {
+            let wrapped = format!("<svg viewBox=\"{}\">{}</svg>", art.viewbox, art.svg);
+            match ferimenty_scene::sanitize_art(&wrapped, style.size()) {
+                Ok(clean) => {
+                    if let Some(m) = &art.motion
+                        && let Err(errors) =
+                            ferimenty_scene::check_art_motion(&clean.svg, &clean.viewbox, m)
+                    {
+                        return Ok(SceneSubmitReport {
+                            ok: false,
+                            validation: ValidationReport {
+                                ok: false,
+                                errors,
+                                ..ValidationReport::default()
+                            },
+                            spec_hash: None,
+                            auto_fixes_applied: Vec::new(),
+                            png: None,
+                        });
+                    }
+                    spec.art = Some(ferimenty_domain::SceneArt {
+                        viewbox: clean.viewbox,
+                        svg: clean.svg,
+                        motion: art.motion,
+                    });
+                }
+                Err(errors) => {
+                    return Ok(SceneSubmitReport {
+                        ok: false,
+                        validation: ValidationReport {
+                            ok: false,
+                            errors,
+                            ..ValidationReport::default()
+                        },
+                        spec_hash: None,
+                        auto_fixes_applied: Vec::new(),
+                        png: None,
+                    });
+                }
+            }
+        }
         let sh = spec_hash(&spec);
         let had_png = p.beats[i].escena.as_ref().is_some_and(|e| e.png.is_some());
         // El PNG anterior se conserva (obsoleto por hash) hasta recapturar.

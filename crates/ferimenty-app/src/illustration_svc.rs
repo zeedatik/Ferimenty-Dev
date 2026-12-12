@@ -8,25 +8,293 @@ use crate::core::App;
 use crate::stages::scenes::tokens_for;
 use crate::stages::{issue, validation};
 use async_trait::async_trait;
+use ferimenty_domain::logic::hash::sha256_hex;
 use ferimenty_domain::logic::marks::{auto_marks, clear_mark, merge_marks};
 use ferimenty_domain::{
     AiMode, Anchor, BeatId, Composition, FerimentyError, Fragment, MarkReason, ProjectId, PropRef,
-    ResolvedBy, SceneMark, SceneResolution, ShotScale, Template, ValidationReport,
+    ResolvedBy, SceneArt, SceneMark, SceneResolution, ShotScale, Template, ValidationReport,
 };
 use ferimenty_ports::{
     IllustrationRules, IllustrationService, IllustrationTask, IllustrationTasks, SceneEditService,
-    SceneSubmitReport, ValidateLevel,
+    SceneSubmitReport, StyleLibraryImage, StyleLibraryItem, ValidateLevel,
 };
 use ferimenty_scene::{
-    DRAWN_PROP_ID, FRAGMENT_MAX_BYTES, FRAGMENT_MAX_NODES, fragment_allowed_tags, sanitize_svg,
+    DRAWN_PROP_ID, FRAGMENT_MAX_BYTES, FRAGMENT_MAX_NODES, fragment_allowed_tags, sanitize_art,
+    sanitize_svg,
 };
+
+/// Carpeta reservada del almacén de artefactos para la biblioteca de estilos de la persona (no es un proyecto).
+const STYLE_STORE: &str = "_estilos";
+const STYLE_INDEX: &str = "biblioteca.json";
+/// Máximo de estilos guardados.
+const STYLE_LIBRARY_MAX: usize = 12;
+
+/// Tipo y extensión por los primeros bytes (nunca por el nombre). SVG, HTML y lo demás quedan fuera.
+fn sniff_image(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some(("image/png", "png"))
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some(("image/jpeg", "jpg"))
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some(("image/webp", "webp"))
+    } else {
+        None
+    }
+}
+
+fn ext_of(mime: &str) -> &'static str {
+    match mime {
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        _ => "png",
+    }
+}
+
+fn style_invalid(path: &str, message: &str) -> FerimentyError {
+    validation(vec![issue("style_library", path, message, None)])
+}
 
 fn hex32(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+impl App {
+    async fn read_style_index(&self) -> Result<Vec<StyleLibraryItem>, FerimentyError> {
+        let d = &self.inner.d;
+        let store = ProjectId::new(STYLE_STORE);
+        let path = d.artifacts.resolve(&store, STYLE_INDEX).await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| FerimentyError::Internal(format!("biblioteca de estilos: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(FerimentyError::Internal(format!(
+                "biblioteca de estilos: {e}"
+            ))),
+        }
+    }
+
+    async fn write_style_index(&self, items: &[StyleLibraryItem]) -> Result<(), FerimentyError> {
+        let bytes = serde_json::to_vec_pretty(items)
+            .map_err(|e| FerimentyError::Internal(format!("biblioteca de estilos: {e}")))?;
+        let store = ProjectId::new(STYLE_STORE);
+        self.inner
+            .d
+            .artifacts
+            .put_bytes(&store, STYLE_INDEX, &bytes)
+            .await
+            .map(|_| ())
+    }
+
+    async fn style_item(&self, id: &str) -> Result<(Vec<StyleLibraryItem>, usize), FerimentyError> {
+        let items = self.read_style_index().await?;
+        let at = hex32(id)
+            .then(|| items.iter().position(|i| i.id == id))
+            .flatten()
+            .ok_or_else(|| FerimentyError::NotFound("estilo guardado".into()))?;
+        Ok((items, at))
+    }
+}
+
 #[async_trait]
 impl IllustrationService for App {
+    async fn style_library(&self) -> Result<Vec<StyleLibraryItem>, FerimentyError> {
+        self.read_style_index().await
+    }
+
+    async fn style_library_save(
+        &self,
+        id: Option<&str>,
+        name: &str,
+        description: &str,
+    ) -> Result<StyleLibraryItem, FerimentyError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 60 || name.chars().any(char::is_control) {
+            return Err(style_invalid(
+                "/nombre",
+                "el nombre va de 1 a 60 caracteres",
+            ));
+        }
+        let description = description.trim();
+        if description.chars().count() > ferimenty_domain::STYLE_DESCRIPTION_MAX
+            || description.chars().any(|c| c.is_control() && c != '\n')
+        {
+            return Err(style_invalid(
+                "/descripcion",
+                "la descripción admite hasta 800 caracteres",
+            ));
+        }
+        let mut items = self.read_style_index().await?;
+        let saved = match id {
+            Some(id) => {
+                let (_, at) = self.style_item(id).await?;
+                items[at].nombre = name.into();
+                items[at].descripcion = description.into();
+                items[at].clone()
+            }
+            None => {
+                if items.len() >= STYLE_LIBRARY_MAX {
+                    return Err(style_invalid(
+                        "/nombre",
+                        "ya hay 12 estilos guardados: borra uno para crear otro",
+                    ));
+                }
+                let seed = format!("{}{name}", self.inner.d.ids.new_id());
+                let item = StyleLibraryItem {
+                    id: sha256_hex(seed.as_bytes())[..32].to_owned(),
+                    nombre: name.into(),
+                    descripcion: description.into(),
+                    imagenes: Vec::new(),
+                };
+                items.push(item.clone());
+                item
+            }
+        };
+        self.write_style_index(&items).await?;
+        Ok(saved)
+    }
+
+    async fn style_library_add_image(
+        &self,
+        id: &str,
+        bytes: Vec<u8>,
+    ) -> Result<StyleLibraryItem, FerimentyError> {
+        if bytes.is_empty() || bytes.len() > ferimenty_domain::STYLE_REFERENCE_MAX_BYTES as usize {
+            return Err(style_invalid("/imagen", "la imagen va de 1 byte a 5 MB"));
+        }
+        let Some((mime, ext)) = sniff_image(&bytes) else {
+            return Err(style_invalid(
+                "/imagen",
+                "el archivo no es una imagen PNG, JPEG o WebP",
+            ));
+        };
+        let (mut items, at) = self.style_item(id).await?;
+        let image_id = sha256_hex(&bytes)[..32].to_owned();
+        if items[at].imagenes.iter().any(|i| i.id == image_id) {
+            return Ok(items[at].clone());
+        }
+        if items[at].imagenes.len() >= ferimenty_domain::STYLE_REFERENCES_MAX {
+            return Err(style_invalid(
+                "/imagen",
+                "cada estilo admite hasta 4 imágenes",
+            ));
+        }
+        let store = ProjectId::new(STYLE_STORE);
+        self.inner
+            .d
+            .artifacts
+            .put_bytes(&store, &format!("{id}/{image_id}.{ext}"), &bytes)
+            .await?;
+        items[at].imagenes.push(StyleLibraryImage {
+            id: image_id,
+            mime: mime.into(),
+            bytes: bytes.len() as u32,
+        });
+        self.write_style_index(&items).await?;
+        Ok(items[at].clone())
+    }
+
+    async fn style_library_remove_image(
+        &self,
+        id: &str,
+        image_id: &str,
+    ) -> Result<StyleLibraryItem, FerimentyError> {
+        let (mut items, at) = self.style_item(id).await?;
+        let pos = hex32(image_id)
+            .then(|| items[at].imagenes.iter().position(|i| i.id == image_id))
+            .flatten()
+            .ok_or_else(|| FerimentyError::NotFound("imagen de estilo".into()))?;
+        let removed = items[at].imagenes.remove(pos);
+        let store = ProjectId::new(STYLE_STORE);
+        self.inner
+            .d
+            .artifacts
+            .remove_file(
+                &store,
+                &format!("{id}/{}.{}", removed.id, ext_of(&removed.mime)),
+            )
+            .await?;
+        self.write_style_index(&items).await?;
+        Ok(items[at].clone())
+    }
+
+    async fn style_library_delete(&self, id: &str) -> Result<(), FerimentyError> {
+        let (mut items, at) = self.style_item(id).await?;
+        let removed = items.remove(at);
+        let store = ProjectId::new(STYLE_STORE);
+        for image in &removed.imagenes {
+            self.inner
+                .d
+                .artifacts
+                .remove_file(
+                    &store,
+                    &format!("{id}/{}.{}", image.id, ext_of(&image.mime)),
+                )
+                .await?;
+        }
+        self.write_style_index(&items).await
+    }
+
+    async fn style_library_image(
+        &self,
+        id: &str,
+        image_id: &str,
+    ) -> Result<(String, Vec<u8>), FerimentyError> {
+        let missing = || FerimentyError::NotFound("imagen de estilo".into());
+        let (items, at) = self.style_item(id).await?;
+        let image = hex32(image_id)
+            .then(|| items[at].imagenes.iter().find(|i| i.id == image_id))
+            .flatten()
+            .ok_or_else(missing)?;
+        let store = ProjectId::new(STYLE_STORE);
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(
+                &store,
+                &format!("{id}/{}.{}", image.id, ext_of(&image.mime)),
+            )
+            .await?;
+        let bytes = tokio::fs::read(path).await.map_err(|_| missing())?;
+        Ok((image.mime.clone(), bytes))
+    }
+
+    async fn style_library_apply(
+        &self,
+        project: &ProjectId,
+        id: &str,
+    ) -> Result<(), FerimentyError> {
+        let (items, at) = self.style_item(id).await?;
+        let item = items[at].clone();
+        let mut references = Vec::new();
+        for image in &item.imagenes {
+            let (mime, bytes) = self.style_library_image(id, &image.id).await?;
+            self.inner
+                .d
+                .artifacts
+                .put_bytes(
+                    project,
+                    &format!("estilo/{}.{}", image.id, ext_of(&mime)),
+                    &bytes,
+                )
+                .await?;
+            references.push(ferimenty_domain::StyleReference {
+                id: image.id.clone(),
+                mime,
+                bytes: bytes.len() as u32,
+                sha256: sha256_hex(&bytes),
+                name: item.nombre.clone(),
+            });
+        }
+        let mut p = self.inner.load(project).await?;
+        let description = (!item.descripcion.trim().is_empty()).then(|| item.descripcion.clone());
+        p.ajustes.ia.style = Some(ferimenty_domain::StyleRequest {
+            description,
+            references,
+        });
+        self.inner.save(&mut p).await
+    }
+
     async fn refresh_marks(&self, id: &ProjectId) -> Result<Vec<SceneMark>, FerimentyError> {
         let inner = &self.inner;
         inner.ensure_idle(id)?;
@@ -208,6 +476,69 @@ impl IllustrationService for App {
             .await?;
         if report.ok {
             // Entregada: la escena deja de estar marcada.
+            let mut p = self.inner.load(id).await?;
+            let before = p.ajustes.ia.marks.len();
+            clear_mark(&mut p.ajustes.ia.marks, beat.as_str());
+            if p.ajustes.ia.marks.len() != before {
+                self.inner.save(&mut p).await?;
+            }
+        }
+        Ok(report)
+    }
+
+    async fn submit_scene_art(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        svg_text: String,
+        motion: Option<ferimenty_domain::ArtMotion>,
+        expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let canvas = p.ajustes.estilo.size();
+        let rejected = |errors| SceneSubmitReport {
+            ok: false,
+            validation: ValidationReport {
+                ok: false,
+                errors,
+                ..ValidationReport::default()
+            },
+            spec_hash: None,
+            auto_fixes_applied: Vec::new(),
+            png: None,
+        };
+        let clean = match sanitize_art(&svg_text, canvas) {
+            Ok(clean) => clean,
+            Err(errors) => return Ok(rejected(errors)),
+        };
+        if let Some(m) = &motion
+            && let Err(errors) = ferimenty_scene::check_art_motion(&clean.svg, &clean.viewbox, m)
+        {
+            return Ok(rejected(errors));
+        }
+        let found = p
+            .beats
+            .iter()
+            .find(|b| &b.id == beat)
+            .ok_or_else(|| FerimentyError::NotFound(format!("beat {beat}")))?;
+        // Sin spec previa no se frena a la IA: se parte de una spec mínima válida del beat (título, voz y
+        // tiempos) y su dibujo lo sustituye todo. Con spec, se conserva (título, movimiento, cámara).
+        let mut spec = match found.escena.as_ref() {
+            Some(scene) => scene.spec.clone(),
+            None => ferimenty_scene::fallback_spec(found, &p.ajustes.estilo),
+        };
+        // El dibujo completo sustituye al arte de la plantilla; el título, el movimiento y la voz no cambian.
+        spec.art = Some(SceneArt {
+            viewbox: clean.viewbox,
+            svg: clean.svg,
+            motion,
+        });
+        let value = serde_json::to_value(&spec)
+            .map_err(|e| FerimentyError::Internal(format!("spec de la escena: {e}")))?;
+        let report = self
+            .submit_scene_spec_with_level(id, beat, value, ValidateLevel::Full, expected_version)
+            .await?;
+        if report.ok {
             let mut p = self.inner.load(id).await?;
             let before = p.ajustes.ia.marks.len();
             clear_mark(&mut p.ajustes.ia.marks, beat.as_str());

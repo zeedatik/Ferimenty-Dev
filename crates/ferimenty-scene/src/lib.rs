@@ -19,8 +19,9 @@ pub use compile::{CompiledScene, compile_to_html, compile_to_html_at, compile_to
 pub use fallback::fallback_spec;
 pub use ferimenty_playbook::{AssetCatalog, StyleTokens};
 pub use svg::{
-    MAX_BYTES as FRAGMENT_MAX_BYTES, MAX_NODES as FRAGMENT_MAX_NODES,
-    allowed_tags as fragment_allowed_tags, sanitize_svg,
+    ART_MAX_BYTES, ART_MAX_NODES, CleanArt, MAX_BYTES as FRAGMENT_MAX_BYTES,
+    MAX_NODES as FRAGMENT_MAX_NODES, allowed_tags as fragment_allowed_tags, check_art_motion,
+    sanitize_art, sanitize_svg,
 };
 pub use validate::validate_spec;
 

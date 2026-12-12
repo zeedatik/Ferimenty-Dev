@@ -13,6 +13,7 @@ node web/scripts/build.mjs
 node web/tests/links.mjs
 node web/tests/csp.mjs
 node web/tests/contract.mjs
+node web/tests/handoff.mjs
 node web/tests/shots.mjs exito
 ```
 
@@ -43,3 +44,7 @@ La misma URL `/cuenta/` incorpora **Usuarios y actividad** cuando la sesión obt
 ## Vincular la app
 
 En `/vincular/` se muestra la solicitud del equipo después de iniciar sesión y escribir su código. El backend registra la decisión y el cliente de integración consulta el resultado por HTTPS. Los enlaces a `/app/acceso/` muestran el acceso a la pantalla de código. [Contrato de Cloud](../docs/contratos/CLOUD-RUST.md#cliente-web-sobre-conexión-local).
+
+## Traspaso desde la app
+
+La app abre `https://ferimenty.com/activar/?codigo=ABCD-EFGH`. `activar` lee `?codigo=`, valida el formato, rellena el campo, quita el parámetro de la barra de direcciones y no lo envía a nadie (referrer `no-referrer`). Si no hay sesión, `/entrar/` conserva la ruta en `next` y vuelve. Al aprobar, `/activar/listo/?ok=1` muestra «Tu app quedó vinculada», cuenta 5 segundos y abre `ferimenty://cuenta-vinculada`, con botón «Abrir Ferimenty» y opción de cancelar la apertura automática. `node web/tests/handoff.mjs` prueba el formato, el HTML y que los textos públicos no nombren motores internos.

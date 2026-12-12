@@ -358,3 +358,115 @@ async fn illustration_work_is_refused_for_unknown_projects_and_scenes_that_do_no
         "{err:?}"
     );
 }
+
+#[tokio::test]
+async fn a_full_scene_drawing_replaces_the_template_art_and_is_captured() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    let before = h.app.get(&id).await.unwrap();
+    let beat = before.beats[0].id.clone();
+    let (w, hh) = before.ajustes.estilo.size();
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#fff"/>"##.repeat(30);
+    let svg = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/><g id="sol"><circle cx="{}" cy="{}" r="{}" fill="#ffd23f"/>{filler}</g></svg>"##,
+        w / 2,
+        hh / 2,
+        hh / 4
+    );
+    let report = h
+        .app
+        .submit_scene_art(&id, &beat, svg.clone(), None, None)
+        .await
+        .unwrap();
+    assert!(report.ok, "{:?}", report.validation);
+    let after = h.app.get(&id).await.unwrap();
+    let scene = after.beats[0].escena.as_ref().unwrap();
+    let art = scene.spec.art.as_ref().expect("la escena guarda el dibujo");
+    assert!(
+        art.svg.contains("k-art"),
+        "los grupos de primer nivel se animan"
+    );
+    assert!(scene.png.is_some());
+    // Un lienzo con otra proporción se rechaza diciendo cuál es la buena.
+    let wrong = format!(r#"<svg viewBox="0 0 {hh} {w}"><g/></svg>"#);
+    let bad = h
+        .app
+        .submit_scene_art(&id, &beat, wrong, None, None)
+        .await
+        .unwrap();
+    assert!(!bad.ok);
+    assert_eq!(bad.validation.errors[0].code, "art_rejected");
+    // Sin spec previa tampoco se frena: parte de una spec mínima del beat.
+    let last = before.beats.last().unwrap().id.clone();
+    let mut p = h.app.get(&id).await.unwrap();
+    let i = p.beats.len() - 1;
+    p.beats[i].escena = None;
+    h.repo.save(&p, p.version).await.unwrap();
+    let report = h
+        .app
+        .submit_scene_art(&id, &last, svg, None, None)
+        .await
+        .unwrap();
+    assert!(report.ok, "{:?}", report.validation);
+}
+
+#[tokio::test]
+async fn the_style_library_keeps_styles_with_images_and_applies_them_to_a_project() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    assert!(h.app.style_library().await.unwrap().is_empty());
+    let style = h
+        .app
+        .style_library_save(None, "Acuarela suave", "Colores lavados, trazo fino")
+        .await
+        .unwrap();
+    assert!(
+        h.app.style_library_save(None, "", "x").await.is_err(),
+        "nombre vacío"
+    );
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.extend_from_slice(b"datos de prueba");
+    let with_image = h
+        .app
+        .style_library_add_image(&style.id, png.clone())
+        .await
+        .unwrap();
+    assert_eq!(with_image.imagenes.len(), 1);
+    // La misma imagen dos veces es una sola; algo que no es imagen se rechaza.
+    assert_eq!(
+        h.app
+            .style_library_add_image(&style.id, png.clone())
+            .await
+            .unwrap()
+            .imagenes
+            .len(),
+        1
+    );
+    assert!(
+        h.app
+            .style_library_add_image(&style.id, b"<svg onload=alert(1)>".to_vec())
+            .await
+            .is_err()
+    );
+    let (mime, bytes) = h
+        .app
+        .style_library_image(&style.id, &with_image.imagenes[0].id)
+        .await
+        .unwrap();
+    assert_eq!((mime.as_str(), bytes), ("image/png", png));
+    // Aplicarlo al proyecto copia descripción e imagen a sus ajustes.
+    h.app.style_library_apply(&id, &style.id).await.unwrap();
+    let project = h.app.get(&id).await.unwrap();
+    let applied = project
+        .ajustes
+        .ia
+        .style
+        .expect("el proyecto tiene el estilo");
+    assert_eq!(
+        applied.description.as_deref(),
+        Some("Colores lavados, trazo fino")
+    );
+    assert_eq!(applied.references.len(), 1);
+    // Un id que no existe o mal formado no resuelve nada.
+    assert!(h.app.style_library_apply(&id, "nada").await.is_err());
+    h.app.style_library_delete(&style.id).await.unwrap();
+    assert!(h.app.style_library().await.unwrap().is_empty());
+}

@@ -23,6 +23,17 @@ struct McpBeat {
     characters: Vec<String>,
 }
 
+const REQUIRED_QUESTIONS: [&str; 8] = [
+    "topic",
+    "duration",
+    "aspect",
+    "voice",
+    "style",
+    "scenes",
+    "subtitles",
+    "ai_mode",
+];
+
 impl From<McpBeat> for BeatInput {
     fn from(beat: McpBeat) -> Self {
         Self {
@@ -277,6 +288,26 @@ where
                 self.create_project(args).await?,
                 "Proyecto creado o recuperado.",
             ),
+            "list_my_styles" => {
+                let styles = self.app.style_library().await?;
+                (
+                    json!({"styles": styles, "note": "Para ver una imagen: get_my_style_image. Para usar un estilo: create_project con my_style_id."}),
+                    "Estilos que la persona guardó en Ferimenty.",
+                )
+            }
+            "get_my_style_image" => {
+                let style: String = arg(args, "style_id")?;
+                let image: String = arg(args, "image_id")?;
+                let (mime, bytes) = self.app.style_library_image(&style, &image).await?;
+                let mut result = success(
+                    json!({"style_id":style,"image_id":image,"mime":mime,"bytes":bytes.len()}),
+                    "Imagen de referencia de un estilo guardado.",
+                );
+                result
+                    .content
+                    .push(ContentBlock::image(STANDARD.encode(bytes), mime));
+                return Ok(result);
+            }
             "list_projects" => {
                 let projects: Vec<_> = self.app.list().await?.into_iter().map(|p| json!({
                     "project_id": p.id, "title":p.nombre, "state":p.estado, "updated_at":p.actualizado_en,
@@ -447,6 +478,32 @@ where
                 (
                     json!({"marks": marks}),
                     "Marcas actualizadas: las escenas marcadas son las que la IA externa debe mejorar.",
+                )
+            }
+            "submit_scene_art" => {
+                let (id, beat) = (project()?, scene()?);
+                let report = self
+                    .app
+                    .submit_scene_art(
+                        &id,
+                        &beat,
+                        arg(args, "svg")?,
+                        arg::<Option<ferimenty_domain::ArtMotion>>(args, "motion")?,
+                        arg(args, "expected_version")?,
+                    )
+                    .await?;
+                let mut body = json!({"ok":report.ok,"validation":report.validation,"spec_hash":report.spec_hash});
+                if !report.ok {
+                    body["errors"] = body["validation"]["errors"].clone();
+                    return Ok(failure(
+                        body,
+                        "Corrige el dibujo según los errores y vuelve a entregarlo.",
+                    ));
+                }
+                body["png_resource"] = json!(scene_uri(&id, &beat, "png"));
+                (
+                    body,
+                    "Escena dibujada y capturada. Mírala con get_scene_preview antes de seguir.",
                 )
             }
             "submit_scene_illustration" => {
@@ -711,6 +768,34 @@ where
         } else {
             ("16:9", "horizontal es lo más compatible")
         };
+        // La duración la decide la historia, no un número fijo: un cuento o una leyenda necesita más tiempo
+        // que un anuncio. Un guion corto no «se corrige» después: se queda corto.
+        let (target_seconds, target_why) = if has(&[
+            "segundos", "tiktok", "reels", "shorts", "rápido", "rapido", "corto",
+        ]) {
+            (45.0_f32, "suena a un video corto")
+        } else if has(&[
+            "cuento",
+            "historia",
+            "fábula",
+            "fabula",
+            "leyenda",
+            "relato",
+            "cuéntame",
+            "cuentame",
+        ]) {
+            (
+                150.0,
+                "una historia con inicio, nudo y final necesita tiempo para respirar",
+            )
+        } else if has(&["explica", "tutorial", "cómo", "como funciona", "documental"]) {
+            (120.0, "explicar algo con ejemplos pide un par de minutos")
+        } else {
+            (60.0, "un minuto es un punto medio razonable")
+        };
+        let band = ferimenty_domain::logic::script_checks::words_band(target_seconds);
+        // Una imagen cada ~5 s mantiene el video vivo; el máximo del proyecto lo marca la app.
+        let recommended_scenes = ((target_seconds / 5.0).round() as u32).clamp(3, 60);
         let voices = self.app.voices().await?;
         let usable: Vec<_> = voices.iter().filter(|v| !v.requiere_modelo).collect();
         let best = usable
@@ -746,37 +831,61 @@ where
             .collect();
         Ok(json!({
             "proposal": {
-                "target_seconds": 40,
+                "target_seconds": target_seconds,
+                "target_reason": target_why,
+                "script_words": {"target": band.target, "min": band.min, "max": band.max,
+                    "note": "el guion se mide a unas 2,5 palabras por segundo; si se queda corto o largo, la app lo rechaza"},
                 "aspect": aspect,
                 "aspect_reason": aspect_why,
                 "voice_mode": voice_mode,
                 "voice_id": best.map(|v| v.id.clone()),
                 "voice_name": best.map(|v| v.nombre.clone()),
                 "voice_quality": best.and_then(|v| v.calidad.clone()),
-                "ai_mode": "detallado",
+                "ai_mode": null,
+                "ai_mode_note": "No lo decidas por la persona: es la primera pregunta de la propuesta (ver ai_mode_question). Solo si dijo «decide tú» o «adelante», elige tú y cuéntaselo.",
                 "subtitles": "karaoke",
-                "scenes": "auto_scenes",
+                "render_engine": "animated_html",
+                "scenes": {"recommended": recommended_scenes, "every_seconds": 5, "max": 60,
+                    "note": "una escena por momento visual de la historia, a razón de una cada 4 a 6 s; si la historia tiene más momentos, usa más (hasta el máximo) en vez de comprimirla"},
                 "style": "elígelo tú según el tono de la historia y varíalo entre videos; la persona puede pedir otro o dar una imagen de referencia",
             },
             "options": {
                 "aspect": {"16:9": "horizontal (YouTube, presentaciones)", "9:16": "vertical (TikTok, Reels, Shorts)", "1:1": "cuadrado", "4:5": "retrato (Instagram)"},
                 "voice_mode": {"narrador": "una voz en off, como un cuentacuentos, que también cuenta lo que dicen los personajes", "personajes": "una voz distinta por personaje"},
+                "target_seconds": "cualquiera entre 30 y 600; sugeridos 45 (corto), 60, 120, 150 (cuento), 180, 300",
                 "ai_mode": {
-                    "detallado": "tú escribes el guion y haces los dibujos: el más rápido de punta a punta y el de mejor calidad; usa más de tu IA",
-                    "optimizado": "la IA local escribe el guion y tú solo haces los dibujos; es más lento porque el guion sale de un modelo pequeño",
-                    "hibrido": "todo con la IA local (gratis) y tú mejoras solo las escenas que la persona marque",
+                    "detallado": "solo IA de pago: tú escribes el guion y haces los dibujos; el más rápido de punta a punta y el de mejor calidad, y el que más usa tu IA",
+                    "optimizado": "ambas, para ahorrar: la IA local escribe el guion y tú solo haces los dibujos; ahorra uso de tu IA y es más lento porque el guion sale de un modelo pequeño",
+                    "hibrido": "solo IA local (gratis): todo con la IA local y tú mejoras solo las escenas que la persona marque",
                 },
+                "ai_mode_question": "¿Quién hace el video? 1) Solo mi IA de pago (la más rápida y la de mejor calidad, gasta más de tu plan). 2) Ambas, para ahorrar (la IA local escribe el guion y la de pago hace los dibujos). 3) Solo la IA local (gratis, más simple). O dime «decide tú» y elijo yo.",
                 "subtitles": {"karaoke": "con subtítulos palabra por palabra", "none": "sin subtítulos"},
                 "styles": styles,
+                "my_styles": self.app.style_library().await.unwrap_or_default().into_iter().map(|m| json!({"my_style_id": m.id, "name": m.nombre, "description": m.descripcion, "images": m.imagenes.len()})).collect::<Vec<_>>(),
+                "visual_reference": "Puedes diseñar un estilo propio (style_description) en vez de usar uno de los de Ferimenty. Si la persona tiene una imagen de referencia, pídele que la suba a este chat: mírala, descríbela en style_description (hasta 800 caracteres) y dibuja siguiéndola. Si tiene estilos guardados en la app (my_styles), ofrécelos y usa my_style_id.",
             },
+            "questions": [
+                {"id":"topic","ask":"¿De qué quieres que trate el video?","recommend": null},
+                {"id":"duration","ask":"¿Cuánto debe durar?","recommend": format!("{} segundos ({})", target_seconds, target_why)},
+                {"id":"aspect","ask":"¿Para dónde es? Horizontal 16:9 (YouTube), vertical 9:16 (TikTok, Reels), cuadrado 1:1 o retrato 4:5","recommend": aspect},
+                {"id":"voice","ask":"¿Qué voz quieres? Dile cuáles hay, con su calidad, y si prefiere una sola voz o una por personaje","recommend": best.map(|v| v.nombre.clone())},
+                {"id":"style","ask":"¿Qué estilo visual? Ofrece los de options.styles y, si hay, sus estilos guardados (options.my_styles); o que describa el suyo, o que suba una imagen de referencia a este chat (tú la analizas)","recommend": "elígelo según el tono"},
+                {"id":"scenes","ask":"¿Cuántas imágenes o escenas? Por cantidad, una cada cierto tiempo, o que decida el guion","recommend": format!("unas {recommended_scenes} (una cada ~5 s)")},
+                {"id":"subtitles","ask":"¿Subtítulos palabra por palabra?","recommend": "sí"},
+                {"id":"ai_mode","ask": "¿Quién hace el video? 1) Solo tu IA de pago, 2) Ambas para ahorrar, 3) Solo la IA local","recommend": "solo tu IA de pago, la más rápida y de mejor calidad"}
+            ],
             "readiness": {
                 "voice_engine": engine,
                 "high_quality_voice": high_quality,
                 "warnings": warnings,
             },
             "how_to_ask": [
-                "Muestra la propuesta en 4 o 5 líneas, ya adaptada a la idea de la persona (cambia lo que se deduzca de lo que dijo: duración, formato, tono). No hagas una pregunta por cada decisión.",
-                "Pregunta una sola vez: «¿Va así o cambias algo?». Si dijo «decide tú» o «adelante», crea el proyecto con decisions=delegated_by_user y cuéntale después qué elegiste.",
+                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo. No decidas por ella; sin las respuestas create_project con confirmed_by_user falla.",
+                "La duración propuesta (proposal.target_seconds) depende de la historia: dila en segundos y minutos y ofrece cambiarla; escribe el guion con proposal.script_words (palabras) y no lo acortes por tu cuenta. Un cuento con inicio, nudo y final no cabe bien en menos de dos minutos.",
+                "Si la idea menciona algo real (personas, películas, series, marcas, lugares, hechos), dilo en una línea («voy a verificar cómo se ve X antes de dibujarlo») y busca sus rasgos reales antes de ilustrar; arma una ficha visual y úsala en todas las escenas. Si no puedes verificarlos, pregunta.",
+                "Si eres una IA grande no leas plantillas, ejemplos ni E3: dibuja cada escena con submit_scene_art. Esas lecturas te hacen repetir el resultado del modelo pequeño.",
+                "Muestra las voces disponibles con su calidad y los estilos de options.styles cuando preguntes por voz y estilo. Para el modo de IA usa options.ai_mode_question. No lo des por hecho: nadie sabe qué uso quiere hacer de su plan hasta que se lo preguntas.",
+                "Espera su respuesta. Si dijo «decide tú» o «adelante con lo que recomiendas», crea el proyecto con decisions=delegated_by_user y cuéntale después qué elegiste. Si respondió, usa decisions=confirmed_by_user y asked con todos los ids de `questions`.",
                 "Si usas modo optimizado o detallado, di qué IA eres (tu proveedor) y pide el visto bueno para que tu proveedor procese el texto del proyecto al ilustrar. Es la única pregunta que no se puede omitir.",
                 "Si hay avisos en readiness.warnings, dilos en una frase, sin bloquear.",
             ],
@@ -785,6 +894,27 @@ where
     }
 
     async fn create_project(&self, args: &Value) -> Result<Value, FerimentyError> {
+        // Las preguntas iniciales no son opcionales: sin ellas se pierde lo que Ferimenty ofrece (voz, estilo,
+        // formato, escenas, quién escribe). Si la persona delegó, la IA decide y lo cuenta; si respondió, las hizo todas.
+        if args["decisions"].as_str() == Some("confirmed_by_user") {
+            let asked: Vec<&str> = args["asked"]
+                .as_array()
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            let missing: Vec<&str> = REQUIRED_QUESTIONS
+                .iter()
+                .copied()
+                .filter(|q| !asked.contains(q))
+                .collect();
+            if !missing.is_empty() {
+                return Err(invalid(
+                    "questions_missing",
+                    "/asked",
+                    &format!("Faltó preguntar: {}.", missing.join(", ")),
+                    "Hazle a la persona todas las preguntas de get_video_options.questions en un solo mensaje, con tu recomendación en cada una, y espera su respuesta. Si te dijo que decidas tú, usa decisions=delegated_by_user.",
+                ));
+            }
+        }
         let title: String = arg(args, "title")?;
         let mut settings = ProjectSettings {
             profundidad_historia: arg::<Option<StoryDepth>>(args, "story_depth")?,
@@ -846,8 +976,19 @@ where
                 references: Vec::new(),
             });
         }
+        // El tono es libre: si está en el catálogo se usa tal cual; si no (p. ej. «tierno»), pasa como
+        // indicación al escritor en vez de rechazar el proyecto. Una IA grande no debe verse limitada por la lista.
         if let Some(tone) = args["tone"].as_str() {
-            settings.tonos_guion.push(tone.into());
+            if ferimenty_domain::logic::catalog::unknown_tones(&[tone]).is_empty() {
+                settings.tonos_guion.push(tone.into());
+            } else {
+                let note = format!("Tono: {tone}.");
+                settings.restricciones_guion = if settings.restricciones_guion.is_empty() {
+                    note
+                } else {
+                    format!("{} {note}", settings.restricciones_guion)
+                };
+            }
         }
 
         let request = CreateProject {
@@ -876,6 +1017,10 @@ where
             return Ok(response.clone());
         }
         let p = self.app.create(request.clone()).await?;
+        // Un estilo guardado por la persona pasa al proyecto con su descripción y sus imágenes de referencia.
+        if let Some(style) = args["my_style_id"].as_str() {
+            self.app.style_library_apply(&p.id, style).await?;
+        }
         // Lo que quedó decidido, para que quien llama se lo cuente a la persona (sobre todo si delegó).
         let chosen = json!({
             "aspect": request.ajustes.estilo.aspecto,

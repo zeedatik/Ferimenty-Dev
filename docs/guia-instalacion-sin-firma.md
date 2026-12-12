@@ -83,7 +83,7 @@ Debe responder `Signature and comment signature verified`, seguido del comentari
 5. Abre el menú  > **Ajustes del Sistema** > **Privacidad y seguridad**.
 6. Baja hasta el apartado **Seguridad**. Aparece un texto como «"Ferimenty" se bloqueó para proteger tu Mac» con el botón **Abrir de todos modos**. *(Captura descrita: sección «Seguridad» con ese texto y el botón a la derecha.)* El botón solo aparece **después** de intentar abrir la app; si no lo ves, repite el paso 4 y vuelve a este panel enseguida **[PENDIENTE DE PROBAR]** (fuentes secundarias indican que el botón se muestra durante un tiempo limitado; Apple no da la duración).
 7. Pulsa **Abrir de todos modos**; macOS puede pedir tu contraseña o Touch ID **[PENDIENTE DE PROBAR]**.
-8. En el nuevo diálogo pulsa **Abrir**. Apple indica que la app queda guardada como excepción y después se abre con doble clic [VERIFICADO support.apple.com/102445, 2026-05-27]. Ferimenty abre el navegador en `http://127.0.0.1:<puerto>`.
+8. En el nuevo diálogo pulsa **Abrir**. Apple indica que la app queda guardada como excepción y después se abre con doble clic [VERIFICADO support.apple.com/102445, 2026-05-27]. Se abre la ventana de Ferimenty.
 
 ### 4.2 Clic derecho > Abrir
 
@@ -109,7 +109,7 @@ xattr -d com.apple.quarantine /Applications/Ferimenty.app
 | No aparece «Abrir de todos modos» | Intenta abrir la app y entra de inmediato en Privacidad y seguridad; baja hasta «Seguridad». Si el Mac lo administra una empresa, la opción puede estar bloqueada por el administrador |
 | «No se puede abrir porque Apple no puede comprobar si contiene software malicioso» y no hay botón | Es el mismo aviso (paso 4); usa Ajustes > Privacidad y seguridad |
 | macOS dice que detectó malware y la mandó a la papelera | **No la restaures ni la abras.** Descarga de nuevo y verifica; si se repite, avísanos |
-| La app abre pero no genera videos | Comprueba el LLM, el modelo, el navegador y FFmpeg con libass y FFprobe en el `PATH`. En una compilación local puedes indicar el navegador con `FERIMENTY_CHROMIUM`. [Requisitos comprobados en macOS](../deploy/macos/README.md#requisitos-de-ejecución) |
+| La app abre pero no genera videos | Abre la pantalla de conexiones de la app y revisa que tu IA esté conectada y que la voz de alta calidad esté instalada. Si sigue igual, avísanos con la versión de macOS que usas |
 | Pide acceso al Llavero con frecuencia | Puede ocurrir en apps sin firma estable **[PENDIENTE DE PROBAR]**; usa «Permitir» solo para Ferimenty |
 
 ## 5. Instalar en Windows

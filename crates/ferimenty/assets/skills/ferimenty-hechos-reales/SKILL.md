@@ -1,0 +1,39 @@
+---
+name: ferimenty-hechos-reales
+description: Úsala con Ferimenty cuando el video trate de algo que existe en el mundo real: personas, personajes de una película o serie, marcas, productos, lugares, épocas o hechos. Primero se investiga cómo es de verdad (rasgos, ropa, escenario) y se arma una ficha visual; después se ilustra. Nunca se dibuja de memoria lo que se puede verificar.
+---
+<!-- ferimenty-skill v1 -->
+# Cosas reales: primero investiga, después ilustra
+
+Un video que se equivoca en lo que se ve (el pelo de un actor, el color de un uniforme, un monumento al revés) pierde credibilidad aunque el guion sea bueno. Dibujar de memoria es la causa. La regla: **si existe, búscalo antes de dibujarlo.**
+
+## 1. Detecta lo real (justo después del tema, antes del guion visual y de dibujar)
+Haz una lista de todo lo que el video muestra y existe de verdad:
+- personas (actores, deportistas, científicos, personajes históricos);
+- personajes de una película, serie, juego o libro, **tal como salen en esa obra**;
+- marcas, productos, logotipos, uniformes, vehículos;
+- lugares y edificios; épocas y su ropa, objetos y paisaje;
+- hechos, fechas y cifras.
+
+Si en la lista hay algo, dilo en una línea a la persona («voy a verificar cómo se ve X antes de dibujarlo») y sigue estos pasos.
+
+## 2. Búscalo
+- Usa tu búsqueda web (o las fuentes que tengas). Prefiere fuentes confiables: sitios oficiales, enciclopedias, fichas de la obra, prensa seria.
+- Para cada cosa anota lo que se **ve**: color y tipo de pelo, ojos, edad aparente, complexión, ropa y accesorios característicos en ESA escena o época, escenario, paleta de la obra, y lo que NO debe aparecer.
+- Contrasta con una segunda fuente cuando sea un rasgo físico o un dato que se nota.
+- Si cambia según la escena (otra película, otra época, otro año), usa el momento correcto.
+
+## 3. Arma una ficha visual y úsala en todas las escenas
+Una línea por cosa: `Matt (película X): rubio, ojos azules, ~30 años, traje espacial blanco con parche…`. Mantén esa ficha a la vista y aplícala igual en cada escena en la que aparezca, junto con el estilo elegido. Si la persona pidió revisar el guion visual, inclúyela arriba (skill `ferimenty-guion-visual`).
+
+## 4. Si no puedes verificarlo
+- No lo inventes con aire de seguridad. Dile a la persona qué no pudiste confirmar y propón una opción: dibujarlo de forma genérica o estilizada, o que ella te dé una imagen de referencia (puede subirla a este chat y tú la describes), o que corrija el dato.
+- Si la persona te corrige un rasgo, aplícalo en TODAS las escenas, no solo en la siguiente, y reenvía las que ya estén hechas.
+
+## 5. Cuidado con personas reales
+- Ilustra de forma estilizada y respetuosa; no pongas a una persona real en situaciones falsas que la dañen ni le atribuyas hechos que no ocurrieron sin decirlo.
+- Para personas privadas (que no son figuras públicas) no las dibujes con rasgos reconocibles sin su permiso.
+- Los hechos, fechas y cifras del guion también se verifican; si algo es leyenda o versión popular, dilo en la narración.
+
+## 6. Antes de cerrar
+Revisa cada escena con `get_scene_preview` contra la ficha: ¿el pelo, la ropa y el escenario coinciden? Si no, corrige y reenvía con `submit_scene_art`.

@@ -368,3 +368,22 @@ pub struct IllustrationTasks {
     pub rules: IllustrationRules,
     pub tasks: Vec<IllustrationTask>,
 }
+
+/// Una imagen de un estilo guardado en la biblioteca de estilos de la persona.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct StyleLibraryImage {
+    /// 32 caracteres hexadecimales (huella de la imagen).
+    pub id: String,
+    pub mime: String,
+    pub bytes: u32,
+}
+
+/// Un estilo de dibujo que la persona dejó guardado en la app para sus proyectos con una IA de pago.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct StyleLibraryItem {
+    /// 32 caracteres hexadecimales.
+    pub id: String,
+    pub nombre: String,
+    pub descripcion: String,
+    pub imagenes: Vec<StyleLibraryImage>,
+}

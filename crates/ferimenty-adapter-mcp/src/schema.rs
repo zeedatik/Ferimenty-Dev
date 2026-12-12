@@ -32,6 +32,29 @@ fn object(required: &[&str], properties: &[(&str, Value)]) -> Value {
 
 /// Tope del SVG de una ilustración: el mismo del saneador de fragmentos de la escena (16 KiB).
 const SVG_MAX_BYTES: u32 = 16 * 1024;
+const ART_MAX_BYTES: u32 = 96 * 1024;
+
+/// Movimiento de las piezas de una escena dibujada por la IA (`submit_scene_art`).
+fn motion_schema() -> Value {
+    let key = json!({"type":"object","additionalProperties":false,"required":["t"],"properties":{
+        "t":{"type":"number","minimum":0,"maximum":1,"description":"fracción de la duración de la escena: 0 al empezar, 1 al terminar; crece de una clave a la siguiente"},
+        "x":{"type":"number","description":"desplazamiento horizontal desde donde está dibujada la pieza, en unidades del viewBox (positivo a la derecha)"},
+        "y":{"type":"number","description":"desplazamiento vertical en unidades del viewBox (positivo hacia abajo)"},
+        "r":{"type":"number","description":"giro en grados alrededor del pivot"},
+        "s":{"type":"number","minimum":0,"maximum":8,"description":"escala (1 = tamaño original)"},
+        "o":{"type":"number","minimum":0,"maximum":1,"description":"opacidad"},
+        "d":{"type":"number","minimum":0,"maximum":1,"description":"cuánto del trazo está dibujado (0 nada, 1 completo): para líneas, subrayados y contornos que se dibujan solos"}}});
+    json!({"type":"object","additionalProperties":false,"properties":{
+        "entrance":{"type":"string","enum":["none","fade","rise","pop"],"default":"none",
+            "description":"cómo entran los grupos de primer nivel. none (lo normal si pones pistas): todo está en su sitio y solo se mueve lo que digan las pistas"},
+        "tracks":{"type":"array","maxItems":40,"items":{"type":"object","additionalProperties":false,"required":["target","keys"],"properties":{
+            "target":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]*$","description":"id de un elemento del SVG (cualquier <g> o forma con id, no solo los de primer nivel)"},
+            "keys":{"type":"array","minItems":2,"maxItems":16,"items":key},
+            "ease":{"type":"string","enum":["linear","out","in_out","back","spring"],"default":"out","description":"curva entre claves: out frena al llegar, back se pasa y vuelve, spring oscila y se asienta, linear para movimientos continuos"},
+            "repeat":{"type":"integer","minimum":1,"maximum":30,"default":1,"description":"veces que se repite la pista en la escena: nubes que pasan, líneas de carretera, llamas, respiración"},
+            "yoyo":{"type":"boolean","default":false,"description":"al repetir, ir y volver en vez de saltar al inicio"},
+            "pivot":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1},"description":"punto fijo del giro y la escala dentro de la pieza ([0.5,0.5] centro; un brazo gira desde el hombro, p. ej. [0.1,0.1])"}}}}}})
+}
 
 fn text(max: u32) -> Value {
     json!({"type": "string", "minLength": 1, "maxLength": max})
@@ -284,7 +307,7 @@ fn build() -> Catalog {
     let level = || choice(&["schema", "full"]);
     add(
         "create_project",
-        "Crea un proyecto local y devuelve su identificador y el siguiente paso. ANTES de llamarla, llama a get_video_options y confirma con la persona la propuesta en una sola pregunta (no una pregunta por decisión). Envía decisions=confirmed_by_user si respondió, o decisions=delegated_by_user si te dijo que decidas tú y cuéntale después qué elegiste.",
+        "Crea un proyecto local y devuelve su identificador y el siguiente paso. ANTES de llamarla, llama a get_video_options y hazle a la persona TODAS las preguntas de get_video_options.questions en un solo mensaje numerado, cada una con tu recomendación (no las decidas por ella). Si responde, envía decisions=confirmed_by_user y asked con los ids preguntados. Envía decisions=confirmed_by_user si respondió, o decisions=delegated_by_user si te dijo que decidas tú y cuéntale después qué elegiste.",
         Add,
         false,
         false,
@@ -294,6 +317,12 @@ fn build() -> Catalog {
                 "decisions",
                 json!({"type":"string","enum":["confirmed_by_user","delegated_by_user"],
                 "description":"confirmed_by_user: la persona respondió las preguntas del proyecto. delegated_by_user: la persona te pidió que decidieras tú. No la envíes sin haber preguntado."}),
+            ),
+            (
+                "asked",
+                json!({"type":"array","uniqueItems":true,"maxItems":12,
+                "items":{"type":"string","enum":["topic","duration","aspect","voice","style","scenes","subtitles","ai_mode"]},
+                "description":"Las preguntas que SÍ le hiciste a la persona (ids de get_video_options.questions). Con decisions=confirmed_by_user deben estar todas: topic, duration, aspect, voice, style, scenes, subtitles y ai_mode."}),
             ),
             (
                 "voice_mode",
@@ -306,12 +335,17 @@ fn build() -> Catalog {
                 "description":"hibrido: todo con la IA local y mejoras tú las escenas que la persona marque. optimizado: la IA local hace casi todo y tú ilustras. detallado: tú escribes el guion y haces las imágenes."}),
             ),
             ("style_description", text(800)),
+            (
+                "my_style_id",
+                json!({"type":"string","pattern":"^[0-9a-fA-F]{32}$",
+                "description":"id de un estilo guardado por la persona (list_my_styles): su descripción y sus imágenes de referencia pasan al proyecto. No se combina con style_description."}),
+            ),
             ("title", text(300)),
             ("topic", text(8000)),
             (
                 "tone",
                 json!({"type":"string","maxLength":100,
-                "description": format!("Tono del guion, uno de: {}. Si ninguno encaja, omítelo y describe el tono en topic.",
+                "description": format!("Tono del guion. Es libre: escribe el que quieras (ternura, sarcasmo, épico...). Los del catálogo ajustan el escritor: {}.",
                     ferimenty_domain::logic::catalog::SCRIPT_TONES.iter().map(|(slug, _)| *slug).collect::<Vec<_>>().join(", "))}),
             ),
             (
@@ -543,6 +577,19 @@ fn build() -> Catalog {
         )],
     );
     add(
+        "submit_scene_art",
+        "Para IAs grandes: entrega la ESCENA COMPLETA dibujada por ti, a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, imágenes ni estilos. Hasta 96 KB y 600 nodos. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) cada elemento que deba entrar o moverse va en su propio <g> de PRIMER NIVEL: el motor los anima uno tras otro (entrada escalonada, énfasis y cámara) y lo que no esté en un grupo de primer nivel queda fijo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = pista del grupo con x y un vaivén repetido (repeat, yoyo) de y y r pequeños; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. La cámara (push-in, pan…) ya se mueve sola. Al terminar llama a get_scene_preview, mira la imagen y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
+        Change,
+        true,
+        true,
+        &["svg"],
+        &[
+            ("svg", text(ART_MAX_BYTES)),
+            ("motion", motion_schema()),
+            ("expected_version", version()),
+        ],
+    );
+    add(
         "submit_scene_illustration",
         "Entrega el dibujo de una escena como SVG (solo formas básicas y colores var(--tok-NOMBRE) de la paleta; sin texto ni scripts). Se sanea, se compone como protagonista, se captura de nuevo y se quita su marca.",
         Change,
@@ -552,6 +599,33 @@ fn build() -> Catalog {
         &[
             ("svg", text(SVG_MAX_BYTES)),
             ("expected_version", version()),
+        ],
+    );
+    add(
+        "list_my_styles",
+        "Lista los estilos de dibujo que la persona dejó guardados en Ferimenty (su biblioteca de estilos): nombre, descripción e imágenes de referencia. Úsala cuando quiera que sus videos sigan un estilo que ya guardó, o para ofrecérselos al preguntar el estilo visual. Para ver una imagen usa get_my_style_image; para aplicar un estilo a un proyecto, create_project con my_style_id. Solo para IAs de pago.",
+        Read,
+        false,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "get_my_style_image",
+        "Devuelve una imagen de referencia de un estilo guardado en la biblioteca de la persona, para que la veas y la analices antes de dibujar.",
+        Read,
+        false,
+        false,
+        &["style_id", "image_id"],
+        &[
+            (
+                "style_id",
+                json!({"type":"string","pattern":"^[0-9a-fA-F]{32}$"}),
+            ),
+            (
+                "image_id",
+                json!({"type":"string","pattern":"^[0-9a-fA-F]{32}$"}),
+            ),
         ],
     );
     add(
@@ -762,7 +836,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 37] = [
+    const EXPECTED: [&str; 40] = [
         "approve_script",
         "assemble_video",
         "cancel_job",
@@ -777,12 +851,14 @@ mod tests {
         "generate_voice",
         "get_illustration_tasks",
         "get_job",
+        "get_my_style_image",
         "get_project_status",
         "get_scene_preview",
         "get_scene_prompt",
         "get_style_reference",
         "get_video_options",
         "get_voice_engine",
+        "list_my_styles",
         "list_projects",
         "list_scene_templates",
         "list_scenes",
@@ -796,6 +872,7 @@ mod tests {
         "run_all",
         "run_stage",
         "set_scene_voice",
+        "submit_scene_art",
         "submit_scene_illustration",
         "submit_scene_spec",
         "validate_scene",
@@ -803,7 +880,7 @@ mod tests {
     ];
 
     #[test]
-    fn closed_list_of_37_tools() {
+    fn closed_list_of_40_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());
@@ -966,6 +1043,12 @@ mod tests {
         assert!(!ok(json!({})), "sin decisions no se crea el proyecto");
         assert!(!ok(json!({"decisions": "yes"})));
         assert!(ok(json!({"decisions": "confirmed_by_user"})));
+        assert!(ok(
+            json!({"decisions": "confirmed_by_user", "asked": ["topic", "voice", "ai_mode"]})
+        ));
+        assert!(!ok(
+            json!({"decisions": "confirmed_by_user", "asked": ["clima"]})
+        ));
         assert!(ok(
             json!({"decisions": "delegated_by_user", "voice_mode": "narrador", "ai_mode": "optimizado"})
         ));

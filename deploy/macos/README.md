@@ -4,6 +4,10 @@ El bundle contiene el lanzador AppKit, el ejecutable Rust arm64 y el front está
 
 Para persistir un puerto o modelo propio, copia `Contents/Resources/perfil-macos.toml` a `~/Library/Application Support/Ferimenty/perfil.toml` y edita la copia. Finder carga ese perfil automáticamente. `--profile RUTA` tiene prioridad y `base_url = "auto"` consulta `OLLAMA_HOST` si existe. En **Servicios**, la ventana muestra el puerto usado, los modelos por función y el estado del motor de voz. Verifica el mismo perfil con `Contents/Resources/ferimenty check-llm --profile RUTA`. El diagnóstico muestra los modelos del guion y las escenas y si falta el de razonamiento. [Conectar Ollama](../../web/src/pages/modelo-local.html).
 
+## Instalar o actualizar sin cortar a las IAs conectadas
+
+`deploy/macos/install-app.sh RUTA/Ferimenty.app [/Applications]` instala una versión nueva sin interrumpir lo que está corriendo. Una IA conectada (Codex, Claude Code, Claude Desktop) lanza `ferimenty mcp-stdio` desde la ruta de la app; si se borra la app, se mata con `pkill` o la ruta queda vacía un instante, la conexión se pierde en pleno trabajo. El script prepara la copia al lado, la intercambia de forma atómica (`renamex_np` con `RENAME_SWAP`), no envía señales a ningún proceso y conserva oculta la versión anterior hasta que nada la use. Los procesos en marcha siguen con el código anterior hasta que se reinicien. No uses `pkill -f "Ferimenty.app"` ni `rm -rf` sobre la app instalada.
+
 ## Ventana nativa
 
 - **Cabecera.** El nombre Ferimenty lleva «by Zeedatik» a su derecha en Proyectos, en cada proyecto y en el editor. Desde Proyectos, **Servicios** lleva al estado del sistema. El informe queda debajo de «Comprobar servicios».

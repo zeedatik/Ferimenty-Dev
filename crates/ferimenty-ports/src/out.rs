@@ -396,6 +396,22 @@ pub trait FirstRun: Send + Sync {
         client: &str,
         replace: bool,
     ) -> Result<serde_json::Value, FerimentyError>;
+    /// Modelo local que la persona eligió entre los que ya tiene (Ollama, LM Studio, llama.cpp…); `null` si usa
+    /// el de Ferimenty. Se aplica al volver a abrir la app.
+    async fn local_model_choice(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
+    async fn set_local_model_choice(
+        &self,
+        _adapter: &str,
+        _base_url: &str,
+        _model: &str,
+    ) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("modelo local".into()))
+    }
+    async fn clear_local_model_choice(&self) -> Result<(), FerimentyError> {
+        Ok(())
+    }
 }
 
 /// Cuenta de la persona (DD-1, DD-13): invitado o vinculada por la web con un código de dispositivo. La app nunca
