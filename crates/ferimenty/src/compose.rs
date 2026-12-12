@@ -217,6 +217,18 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         .map_err(|e| FerimentyError::Internal(format!("{}: {e}", data_dir.display())))?;
     std::fs::create_dir_all(&data_dir)
         .map_err(|e| FerimentyError::Internal(format!("{}: {e}", data_dir.display())))?;
+    // El modelo local que la persona eligió entre los que ya tiene sustituye al del perfil.
+    let overridden;
+    let cfg = match crate::arranque::load_local_choice(&data_dir) {
+        Some(choice) => {
+            let mut c = cfg.clone();
+            crate::arranque::apply_local_choice(&mut c, &choice);
+            c.validate().map_err(cfg_err)?;
+            overridden = c;
+            &overridden
+        }
+        None => cfg,
+    };
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let db = Arc::new(SqliteRepository::open(
         data_dir.join("ferimenty.db"),

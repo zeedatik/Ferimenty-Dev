@@ -87,7 +87,7 @@ impl InputLimits {
         catalog_slugs_max: 16,
         direction_chars: 600,
         user_note_chars: 400,
-        scene_spec_bytes: 64 * 1024,
+        scene_spec_bytes: 128 * 1024,
     };
 
     /// Mínimo campo a campo: un valor mayor que el actual se ignora (solo hacia abajo).

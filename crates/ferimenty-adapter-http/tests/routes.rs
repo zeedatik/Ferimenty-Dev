@@ -638,6 +638,16 @@ impl ferimenty_ports::IllustrationService for Mock {
     ) -> Result<SceneSubmitReport, FerimentyError> {
         unimplemented!()
     }
+    async fn submit_scene_art(
+        &self,
+        _: &ProjectId,
+        _: &ferimenty_domain::BeatId,
+        _: String,
+        _: Option<ferimenty_domain::ArtMotion>,
+        _: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        unimplemented!()
+    }
     async fn style_reference(
         &self,
         _: &ProjectId,
@@ -658,7 +668,12 @@ fn fx() -> Fx {
     let front = dir.path().join("front");
     std::fs::create_dir_all(front.join("js")).unwrap();
     std::fs::write(front.join("index.html"), "<html>ok</html>").unwrap();
-    for f in ["proyecto.html", "editor.html", "arranque.html"] {
+    for f in [
+        "proyecto.html",
+        "editor.html",
+        "arranque.html",
+        "configuracion.html",
+    ] {
         std::fs::write(front.join(f), "x").unwrap();
     }
     std::fs::create_dir_all(front.join("legal")).unwrap();
@@ -1036,6 +1051,7 @@ async fn every_route_answers_with_its_status() {
         (Method::GET, "/proyecto.html", None, 200),
         (Method::GET, "/editor.html", None, 200),
         (Method::GET, "/arranque.html", None, 200),
+        (Method::GET, "/configuracion.html", None, 200),
         (Method::GET, "/legal/", None, 200),
         (Method::GET, "/legal/acuerdo-de-usuario.html", None, 200),
         (Method::GET, "/js/a.js", None, 200),

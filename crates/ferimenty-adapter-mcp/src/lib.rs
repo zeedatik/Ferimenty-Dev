@@ -71,10 +71,10 @@ where
             .with_instructions(
                 concat!(
                     "Si la persona te pide un video, aunque solo diga la idea, llama primero a get_video_options: devuelve una propuesta completa y lo que hay disponible en este equipo. ",
-                    "Muestra esa propuesta adaptada a su idea y pregunta UNA sola vez si va así o qué cambia; no hagas una pregunta por decisión. ",
+                    "Antes de crear nada hazle a la persona TODAS las preguntas de get_video_options.questions (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video: solo tu IA de pago, ambas para ahorrar o solo la IA local), juntas en un solo mensaje numerado y con tu recomendación en cada una; no las decidas por ella. ",
                     "Con modo optimizado o detallado, di qué IA eres y pide su visto bueno para que tu proveedor procese el texto del proyecto. ",
-                    "Luego crea el proyecto con create_project (decisions=confirmed_by_user si respondió, delegated_by_user si te dijo que decidas) ",
-                    "y sigue el prompt make_story_video; small_model_mode es para modelos pequeños. ",
+                    "Luego crea el proyecto con create_project (decisions=confirmed_by_user con asked si respondió, delegated_by_user si te dijo que decidas) ",
+                    "y sigue el prompt make_story_video. Si eres una IA grande no te limites a plantillas ni a la biblioteca de símbolos: dibuja cada escena completa con submit_scene_art y escribe el guion con libertad; small_model_mode es solo para modelos pequeños. ",
                     "Lee ferimenty://playbook/index y consulta get_project_status entre etapas. ",
                     "Solicita la revisión del usuario antes de approve_script o delete_project. ",
                     "Las etapas largas devuelven job_id: consulta get_job antes de continuar. ",

@@ -176,6 +176,7 @@
         }
       }
     },
+    "art": {"type": ["object", "null"], "description": "Escena completa dibujada por una IA de pago (submit_scene_art): se sanea al guardar.", "additionalProperties": false, "required": ["viewbox", "svg"], "properties": {"viewbox": {"type": "string", "pattern": "^[0-9]+ [0-9]+ [0-9]+ [0-9]+$"}, "svg": {"type": "string", "maxLength": 98304}, "motion": {"type": ["object", "null"], "additionalProperties": false, "properties": {"entrance": {"enum": ["none", "fade", "rise", "pop"]}, "tracks": {"type": "array", "maxItems": 40, "items": {"type": "object", "additionalProperties": false, "required": ["target", "keys"], "properties": {"target": {"type": "string"}, "keys": {"type": "array", "minItems": 2, "maxItems": 16, "items": {"type": "object", "additionalProperties": false, "required": ["t"], "properties": {"t": {"type": "number"}, "x": {"type": "number"}, "y": {"type": "number"}, "r": {"type": "number"}, "s": {"type": "number"}, "o": {"type": "number"}, "d": {"type": ["number", "null"]}}}}, "ease": {"enum": ["linear", "out", "in_out", "back", "spring"]}, "repeat": {"type": "integer"}, "yoyo": {"type": "boolean"}, "pivot": {"type": ["array", "null"], "items": {"type": "number"}}}}}}}}},
     "seed": {"type": "integer", "minimum": 0},
     "html": {"type": "string", "description": "Solo modo HtmlExperimental (<= 80 lineas)."}
   },

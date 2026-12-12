@@ -20,11 +20,11 @@ const MARKDOWN: &str = "text/markdown";
 const PNG: &str = "image/png";
 
 const INDEX: &str = "# Playbook Ferimenty\n
-E0 Dirección de arte → E1 Guion y aprobación → E2 Beats → E3 SceneSpec → E4 Compilación → E5 Validación → E6 PNG → E7 Ensamblado.\n
-Después de definir los beats, genera voz y alineación. Consulta el job antes de ensamblar.\n
-Lee una etapa con ferimenty://playbook/e0 a ferimenty://playbook/e7. Consulta schemas/scene, schemas/script y schemas/beats para los formatos.\n
-Usa templates/{id}, styles/{preset}, examples/scene/{type} y playbook/anti-patterns antes de diseñar. Las etapas largas devuelven job_id.\n
-Para corregir: sigue code, path, hint y fix en structuredContent. El prompt small_model_mode guía una escena por turno.";
+## Si eres una IA grande (el camino normal con tu plan de pago)\n
+No uses plantillas, SceneSpec ni la biblioteca de símbolos: son andamiaje para modelos pequeños y te dejan con su mismo resultado. Tu camino: guion (E1, con las palabras de get_video_options) → define_beats con una escena por momento visual (una cada 4 a 6 s) → generate_voice → para CADA escena dibuja tú la imagen completa con submit_scene_art (fondo en capas, personajes con rostro y ropa, objetos con detalle, encuadre distinto en cada una) → get_scene_preview y corrige lo que se vea chico o repetido → assemble_video. No necesitas leer templates, examples ni anti-patterns.\n
+## Si eres un modelo pequeño\n
+E0 Dirección de arte → E1 Guion y aprobación → E2 Beats → E3 SceneSpec → E4 Compilación → E5 Validación → E6 PNG → E7 Ensamblado. Lee una etapa con ferimenty://playbook/e0 a ferimenty://playbook/e7 y consulta schemas/scene, schemas/script y schemas/beats. Usa templates/{id}, styles/{preset}, examples/scene/{type} y playbook/anti-patterns antes de diseñar. El prompt small_model_mode guía una escena por turno.\n
+Para todos: después de definir los beats, genera voz y alineación y consulta el job antes de ensamblar. Las etapas largas devuelven job_id. Para corregir sigue code, path, hint y fix en structuredContent.";
 
 const EXAMPLES: &[(&str, &str)] = &[
     ("title", "01-title-infographic"),

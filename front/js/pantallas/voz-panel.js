@@ -109,7 +109,8 @@ function tarjetaPropia(v) {
   return h("li", { class: "voice-own" },
     h("span", null, `${v.nombre} · tu voz`),
     boton("Escuchar", { clase: "button--quiet", onclick: (ev) => escuchar(v.id, ev.currentTarget) }),
-    boton("Usar en este proyecto", { clase: "button--quiet", onclick: () => { $("#f-voz").value = v.id; alCambiar(); anunciar(`Voz ${v.nombre} elegida`); } }),
+    // En Configuración la voz solo se guarda: se elige al crear cada proyecto.
+    document.body.dataset.pagina === "configuracion" ? null : boton("Usar en este proyecto", { clase: "button--quiet", onclick: () => { $("#f-voz").value = v.id; alCambiar(); anunciar(`Voz ${v.nombre} elegida`); } }),
     boton("Olvidar esta voz", { clase: "button--quiet", onclick: () => olvidar(v) }));
 }
 

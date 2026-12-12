@@ -11,13 +11,15 @@ use ferimenty_domain::{CameraMove, SceneSpec, Template, VisualAction};
 use std::fmt::Write;
 
 /// Versión del runtime y de los presets; entra en la clave de caché de los clips.
-pub const MOTION_VERSION: &str = "motion/1";
+pub const MOTION_VERSION: &str = "motion/2";
 
 /// Runtime embebido (sin red, `Date.now`, `Math.random` ni capas del compositor).
 pub const RUNTIME_JS: &str = include_str!("motion_runtime.js");
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Entrance {
+    /// Todo está en su sitio desde el primer fotograma (el movimiento lo ponen las pistas de la IA).
+    None,
     Rise,
     Pop,
     Fade,
@@ -34,6 +36,7 @@ pub enum Emphasis {
 impl Entrance {
     fn name(self) -> &'static str {
         match self {
+            Self::None => "none",
             Self::Rise => "rise",
             Self::Pop => "pop",
             Self::Fade => "fade",
@@ -63,6 +66,8 @@ pub struct MotionPlan {
     pub camera_amount: u8,
     pub focus: (f32, f32),
     pub duration_s: f32,
+    /// Pistas de movimiento que la IA le puso a las piezas de su dibujo (`SceneSpec.art.motion`).
+    pub tracks: Vec<ferimenty_domain::MotionTrack>,
 }
 
 fn ident(s: &str) -> String {
@@ -111,6 +116,19 @@ pub fn motion_for_spec(
             _ => Entrance::Rise,
         },
     };
+    // Un dibujo de la IA con movimiento propio manda: entra como ella dijo y las pistas hacen el resto.
+    let (entrance, tracks) = match spec.art.as_ref().and_then(|a| a.motion.as_ref()) {
+        Some(m) => (
+            match m.entrance {
+                ferimenty_domain::ArtEntrance::None => Entrance::None,
+                ferimenty_domain::ArtEntrance::Fade => Entrance::Fade,
+                ferimenty_domain::ArtEntrance::Rise => Entrance::Rise,
+                ferimenty_domain::ArtEntrance::Pop => Entrance::Pop,
+            },
+            m.tracks.clone(),
+        ),
+        None => (entrance, Vec::new()),
+    };
     let (hero_selector, emphasis) = match spec.hero.split_once('.') {
         Some(("cast", i)) => {
             let member = i.parse::<usize>().ok().and_then(|i| spec.cast.get(i));
@@ -150,6 +168,7 @@ pub fn motion_for_spec(
             (f.focus.x.clamp(0.0, 1.0), f.focus.y.clamp(0.0, 1.0))
         }),
         duration_s: duration_s.max(0.1),
+        tracks,
     }
 }
 
@@ -159,7 +178,7 @@ impl MotionPlan {
         let _ = write!(
             s,
             "{{\"duration\":{:.4},\"entrance\":\"{}\",\"emphasis\":\"{}\",\"hero_selector\":{},\
-             \"camera\":{{\"move\":\"{}\",\"amount\":{}}},\"focus\":[{:.3},{:.3}]}}",
+             \"camera\":{{\"move\":\"{}\",\"amount\":{}}},\"focus\":[{:.3},{:.3}],\"tracks\":{}}}",
             self.duration_s,
             self.entrance.name(),
             self.emphasis.name(),
@@ -169,7 +188,8 @@ impl MotionPlan {
             camera_name(self.camera),
             self.camera_amount,
             self.focus.0,
-            self.focus.1
+            self.focus.1,
+            serde_json::to_string(&self.tracks).unwrap_or_else(|_| "[]".into())
         );
         s
     }
@@ -232,6 +252,28 @@ mod tests {
         );
         assert_eq!(a.camera, s.camera.movement);
         assert!(a.hero_selector.is_some() || s.hero == "title");
+    }
+
+    #[test]
+    fn art_motion_replaces_the_default_entrance_and_travels_to_the_runtime() {
+        let mut s = spec();
+        s.art = Some(ferimenty_domain::SceneArt {
+            viewbox: "0 0 540 960".into(),
+            svg: "<g id=\"d\"/>".into(),
+            motion: Some(
+                serde_json::from_value(
+                    serde_json::json!({"tracks":[{"target":"d","keys":[{"t":0,"x":-5},{"t":1}]}]}),
+                )
+                .unwrap(),
+            ),
+        });
+        let plan = motion_for_spec(&s, 3.0, None);
+        assert_eq!(plan.entrance, Entrance::None);
+        assert_eq!(plan.tracks.len(), 1);
+        let out = animate_html("<html><body></body></html>", &plan);
+        assert!(out.contains("\"tracks\":[{\"target\":\"d\""), "{out}");
+        // Sin pistas se conserva la entrada de siempre.
+        assert_ne!(motion_for_spec(&spec(), 3.0, None).entrance, Entrance::None);
     }
 
     #[test]

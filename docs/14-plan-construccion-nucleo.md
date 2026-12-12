@@ -513,7 +513,17 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/arranque/terminos` | mismo estado que `GET /api/arranque` | cuerpo `{version}`; `422` si no es la versión vigente de los documentos |
 | `POST /api/arranque/modelo-local/instalar` | `202` con el estado | descarga con `POST /api/pull` de Ollama (loopback) el modelo de `GET /api/equipo`; `422` sin documentos aceptados o sin espacio libre (dice cuánto falta); `503` si Ollama no está instalado o abierto |
 | `POST /api/arranque/modelo-local/cancelar`, `POST /api/arranque/modelo-local/omitir` | `200` con el estado | omitir da el modelo local por resuelto; `409` si hay una descarga en curso |
-| `POST /api/arranque/conectar-ia` | `{resultados:[{cliente,resultado,mensaje}],reiniciar[]}` | cuerpo `{client: auto|codex|claude-code|claude-desktop}`; misma lógica que `ferimenty connect`; `400` si el cliente no es válido |
+| `POST /api/arranque/conectar-ia` | `{resultados:[{cliente,resultado,mensaje}],reiniciar[]}` | cuerpo `{client: auto|estado|codex|claude-code|claude-desktop}` (`estado` no cambia nada y devuelve `{clientes:[{id,cliente,instalado,estado}]}` con `estado` = `conectado`, `sin_conectar`, `distinto`, `no_instalado` o `error`); misma lógica que `ferimenty connect`; `400` si el cliente no es válido |
+| `GET /api/configuracion/modelo-local` | `{actual: {adapter,base_url,model}|null, servidores:[{nombre,url,modelos[]}]}` | los modelos que ya hay abiertos en esta máquina (Ollama, LM Studio, llama.cpp…) y el que eligió la persona; solo lectura |
+| `PUT /api/configuracion/modelo-local` | `{actual}` | cuerpo `{adapter: ollama|openai, base_url, model}`; se comprueba que el servidor responde y tiene ese modelo; `base_url` https o loopback; se guarda en `modelo-local.json` y se aplica al volver a abrir la app; `422` si no valida |
+| `DELETE /api/configuracion/modelo-local` | `{actual: null}` | vuelve al modelo del perfil |
+| `GET /api/estilos` | `{estilos:[{id,nombre,descripcion,imagenes:[{id,mime,bytes}]}]}` | biblioteca de estilos de dibujo de la persona (global; la consulta una IA de pago por MCP con `list_my_styles`) |
+| `POST /api/estilos` | `201` el estilo | cuerpo `{nombre, descripcion}` (nombre 1 a 60, descripción hasta 800); `422` si no valen o ya hay 12 |
+| `PUT /api/estilos/{id}` | el estilo | cuerpo `{nombre, descripcion}`; `404` si no existe |
+| `DELETE /api/estilos/{id}` | `{ok:true}` | borra el estilo y sus imágenes |
+| `POST /api/estilos/{id}/imagenes` | `201` el estilo | cuerpo = la imagen (PNG, JPEG o WebP por los primeros bytes, hasta 5 MiB); hasta 4 por estilo; la misma imagen dos veces es una sola |
+| `DELETE /api/estilos/{id}/imagenes/{imagen}` | el estilo | quita la imagen y borra el archivo |
+| `GET /api/estilos/{id}/imagenes/{imagen}` | la imagen | para mostrar la miniatura |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"\|"sample",calidad?,genero?,requiere_modelo?}], clonacion:{disponible,estado}, motor:{estado,...}}` | v14: `clonacion.estado` es `disponible`, `modelo_no_descargado` (hay motor, faltan los pesos) o `proximamente` (sin motor). `calidad`: `alta` (Qwen3-TTS) o `baja` (respaldo `say`/eSpeak) |

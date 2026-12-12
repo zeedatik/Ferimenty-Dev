@@ -215,6 +215,21 @@ pub fn apply_client(
     force: bool,
     dry_run: bool,
 ) -> Result<Outcome, String> {
+    let outcome = apply_registration(client, entry, home, force, dry_run);
+    // Con la conexión hecha, la IA también recibe las skills de Ferimenty (sin pisar las que sean de la persona).
+    if !dry_run && outcome.is_ok() {
+        let _ = install_skills(client, home);
+    }
+    outcome
+}
+
+fn apply_registration(
+    client: Client,
+    entry: &Entry,
+    home: &Path,
+    force: bool,
+    dry_run: bool,
+) -> Result<Outcome, String> {
     match client {
         Client::Codex => apply_codex(&config_path(client, home), entry, force, dry_run),
         Client::ClaudeDesktop => apply_json(&config_path(client, home), entry, force, dry_run),
@@ -249,6 +264,60 @@ pub fn apply_client(
             }
         }
     }
+}
+
+/// Skills de Ferimenty para la IA de la persona (Claude Code y Codex leen `SKILL.md`). Marcadas con un comentario
+/// para poder actualizarlas sin tocar las que la persona haya escrito con el mismo nombre.
+pub const SKILLS: [(&str, &str); 4] = [
+    (
+        "ferimenty-video",
+        include_str!("../assets/skills/ferimenty-video/SKILL.md"),
+    ),
+    (
+        "ferimenty-gancho-viral",
+        include_str!("../assets/skills/ferimenty-gancho-viral/SKILL.md"),
+    ),
+    (
+        "ferimenty-movimiento-2d",
+        include_str!("../assets/skills/ferimenty-movimiento-2d/SKILL.md"),
+    ),
+    (
+        "ferimenty-guion-visual",
+        include_str!("../assets/skills/ferimenty-guion-visual/SKILL.md"),
+    ),
+];
+const SKILL_MARK: &str = "<!-- ferimenty-skill";
+
+/// Carpeta de skills del cliente; Claude Desktop no lee skills de una carpeta.
+pub fn skills_dir(client: Client, home: &Path) -> Option<PathBuf> {
+    match client {
+        Client::Codex => Some(home.join(".codex").join("skills")),
+        Client::ClaudeCode => Some(home.join(".claude").join("skills")),
+        Client::ClaudeDesktop => None,
+    }
+}
+
+/// Instala o actualiza las skills de Ferimenty; devuelve cuántas escribió. Una skill con ese nombre que no lleva
+/// nuestra marca es de la persona y no se toca.
+pub fn install_skills(client: Client, home: &Path) -> Result<usize, String> {
+    let Some(dir) = skills_dir(client, home) else {
+        return Ok(0);
+    };
+    let mut written = 0;
+    for (name, content) in SKILLS {
+        let file = dir.join(name).join("SKILL.md");
+        if let Ok(existing) = std::fs::read_to_string(&file)
+            && (existing == content || !existing.contains(SKILL_MARK))
+        {
+            continue;
+        }
+        std::fs::create_dir_all(file.parent().expect("carpeta de la skill"))
+            .map_err(|e| format!("no se pudo crear {}: {e}", file.display()))?;
+        std::fs::write(&file, content)
+            .map_err(|e| format!("no se pudo escribir {}: {e}", file.display()))?;
+        written += 1;
+    }
+    Ok(written)
 }
 
 /// Una app abierta desde Finder no hereda el PATH de la terminal: se buscan los lugares habituales de `claude`.
@@ -390,5 +459,46 @@ mod tests {
         assert!(detected(Client::Codex, dir.path()) && !detected(Client::ClaudeCode, dir.path()));
         std::fs::write(dir.path().join(".claude.json"), "{}").unwrap();
         assert!(detected(Client::ClaudeCode, dir.path()));
+    }
+
+    #[test]
+    fn connecting_also_installs_the_skills_without_touching_the_persons_own() {
+        let home = tempfile::tempdir().unwrap();
+        let entry = Entry {
+            command: "/bin/ferimenty".into(),
+            args: vec!["mcp-stdio".into()],
+        };
+        // Una skill de la persona con el mismo nombre (sin nuestra marca) se respeta.
+        let own = home
+            .path()
+            .join(".codex/skills/ferimenty-gancho-viral/SKILL.md");
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, "mía").unwrap();
+        apply_client(Client::Codex, &entry, home.path(), false, false).unwrap();
+        for (name, _) in SKILLS {
+            assert!(
+                home.path().join(".codex/skills").join(name).exists(),
+                "{name}"
+            );
+        }
+        assert_eq!(std::fs::read_to_string(&own).unwrap(), "mía");
+        // Otra pasada no reescribe nada; con una versión vieja marcada, sí actualiza.
+        assert_eq!(install_skills(Client::Codex, home.path()).unwrap(), 0);
+        let video = home.path().join(".codex/skills/ferimenty-video/SKILL.md");
+        std::fs::write(&video, "<!-- ferimenty-skill v0 -->\nvieja").unwrap();
+        assert_eq!(install_skills(Client::Codex, home.path()).unwrap(), 1);
+        assert!(
+            std::fs::read_to_string(&video)
+                .unwrap()
+                .contains("Hacer un video con Ferimenty")
+        );
+        // Simulación y Claude Desktop no instalan nada.
+        assert_eq!(
+            install_skills(Client::ClaudeDesktop, home.path()).unwrap(),
+            0
+        );
+        let dry = tempfile::tempdir().unwrap();
+        apply_client(Client::Codex, &entry, dry.path(), false, true).unwrap();
+        assert!(!dry.path().join(".codex/skills").exists());
     }
 }

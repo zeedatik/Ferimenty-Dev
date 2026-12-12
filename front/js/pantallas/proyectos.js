@@ -64,26 +64,17 @@ async function cargar() {
   }
 }
 
-const HERRAMIENTAS = {
-  ffmpeg: "ffmpeg",
-  chromium: "Chromium (captura de escenas)",
-  ollama: "Ollama (modelo de lenguaje)",
-};
-const ADAPTADORES = { llm: "Modelo de lenguaje", tts: "Voz", align: "Tiempos de subtítulos", capture: "Captura de escenas", assembler: "Ensamblado de video" };
-
+// Estado del sistema en palabras de la persona. No se muestran nombres de motores, versiones, modelos ni rutas
+// internas: no le sirven a quien usa la app y solo describen cómo está hecha por dentro.
 function diagnosticoLlm(llm) {
   if (!llm) return null;
+  const faltan = llm.models.filter((m) => m.required && !m.installed).length;
   return h("div", null,
-    h("h3", { class: "subhead" }, "Modelo de lenguaje"),
-    h("p", { class: "status-line" }, icono(llm.connected ? "hecha" : "error"),
-      llm.connected ? `Servidor conectado · ${llm.endpoint}` : `El servidor no responde · ${llm.endpoint}`),
-    llm.error ? h("p", { class: "text-soft" }, llm.error) : null,
-    h("dl", { class: "facts" }, ...llm.models.flatMap(({ role, name, installed, required }) => [
-      h("dt", null, role),
-      h("dd", null, `${name} · ${llm.connected
-        ? installed ? "instalado" : required ? "falta descargar" : "opcional, sin descargar"
-        : "sin comprobar"}`),
-    ])));
+    h("h3", { class: "subhead" }, "Modelo local de escritura"),
+    h("p", { class: "status-line" }, icono(llm.connected && !faltan ? "hecha" : "error"),
+      !llm.connected ? "No está activo. Si usas solo tu IA de pago no lo necesitas."
+        : faltan ? "Está activo, pero falta descargar parte del modelo." : "Listo"),
+    llm.error ? h("p", { class: "text-soft" }, "Si el problema sigue, vuelve a abrir la app.") : null);
 }
 
 const vozEstado = { listo: "Modelo instalado", no_instalado: "Modelo pendiente de descarga",
@@ -99,13 +90,11 @@ async function cargarSalud() {
     const tools = Object.entries(s.tools || {});
     reemplazar(cont,
       h("p", { class: "status-line" }, icono(s.status === "ok" ? "hecha" : "error"), h("span", null, s.status === "ok" ? "El servidor responde" : "El servidor tiene problemas"), h("span", { class: "text-soft" }, ` · versión ${s.version}`)),
-      h("dl", { class: "facts" }, ...Object.entries(s.adapters || {}).flatMap(([k, v]) => [h("dt", null, ADAPTADORES[k] || k), h("dd", null, v)])),
       diagnosticoLlm(s.llm),
       voz && vozEstado[voz.estado] ? h("p", { class: "status-line" },
         `Voz · ${vozEstado[voz.estado]}`) : null,
-      h("h3", { class: "subhead" }, "Herramientas del perfil"),
-      h("ul", { class: "tools", role: "list" }, tools.map(([k, activo]) =>
-        h("li", { class: "tool" }, h("span", null, `${HERRAMIENTAS[k] || k}: ${activo ? "en uso" : "fuera de este perfil"}`)))));
+      h("p", { class: "status-line" }, icono(tools.every(([, activo]) => activo) ? "hecha" : "error"),
+        tools.every(([, activo]) => activo) ? "Escenas y video listos" : "Falta algún componente de escenas o video"));
   } catch (e) {
     reemplazar(cont, aviso("error", mensajeError(e), boton("Reintentar", { clase: "button--quiet", onclick: cargarSalud })));
   } finally {
@@ -116,5 +105,12 @@ async function cargarSalud() {
 
 comprobar.addEventListener("click", cargarSalud);
 iniciarNuevo();
+// Una IA puede estar trabajando por fuera: el botón vuelve a pedir la lista, y al volver a esta ventana se actualiza sola.
+$("#btn-refrescar")?.addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await cargar(); anunciar("Lista actualizada"); } finally { b.disabled = false; }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 cargar();
 cargarSalud();
