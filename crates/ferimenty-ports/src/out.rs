@@ -398,6 +398,33 @@ pub trait FirstRun: Send + Sync {
     ) -> Result<serde_json::Value, FerimentyError>;
 }
 
+/// Cuenta de la persona (DD-1, DD-13): invitado o vinculada por la web con un código de dispositivo. La app nunca
+/// pide contraseña ni procesa pagos. Lo implementa `ferimenty-account`; el adaptador HTTP solo traduce.
+#[async_trait]
+pub trait Account: Send + Sync {
+    /// `GET /api/cuenta`.
+    async fn status(&self) -> serde_json::Value;
+    /// ¿Ya decidió la persona entre vincular y seguir sin cuenta? Entra en `GET /api/arranque`.
+    fn decided(&self) -> bool;
+    /// Empieza el vínculo por código de dispositivo (y el sondeo en segundo plano). Error claro sin conexión.
+    async fn start_link(&self) -> Result<serde_json::Value, FerimentyError>;
+    /// Estado del vínculo en curso; `NotFound` si nunca se inició.
+    async fn link_status(&self) -> Result<serde_json::Value, FerimentyError>;
+    async fn continue_without_account(&self) -> Result<serde_json::Value, FerimentyError>;
+    async fn sign_out(&self) -> Result<serde_json::Value, FerimentyError>;
+    /// `dest`: `cuenta` o `planes`. Solo abre URLs del origen configurado.
+    async fn open_web(&self, dest: &str) -> Result<serde_json::Value, FerimentyError>;
+}
+
+/// Cuota de videos nuevos del plan. La consulta `App` al empezar un video (`run_all`, ensamblado).
+#[async_trait]
+pub trait VideoQuota: Send + Sync {
+    /// Reserva un video para el proyecto (idempotente por proyecto). `QuotaExceeded` si no quedan. Sin licencia
+    /// firmada vigente no aplica límites y devuelve `Ok`.
+    async fn reserve_video(&self, project: &ProjectId) -> Result<(), FerimentyError>;
+    async fn status(&self) -> serde_json::Value;
+}
+
 #[async_trait]
 pub trait JobRepository: Send + Sync {
     async fn upsert(&self, j: &Job) -> Result<(), FerimentyError>;

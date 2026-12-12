@@ -257,6 +257,11 @@ pub trait CatalogService: Send + Sync {
     async fn library_symbol_svg(&self, id: &str) -> Result<String, FerimentyError> {
         Err(FerimentyError::NotFound(format!("símbolo {id}")))
     }
+    /// Cuota de videos del plan (`limite`, `usados`, `restan`, `reinicia_en`, `aplicada`, `plan`). `None` si esta
+    /// composición no lleva cuenta (pruebas, CLI sin cuenta).
+    async fn video_quota_status(&self) -> Option<serde_json::Value> {
+        None
+    }
     /// `true` solo si hay un motor de clonación y el flujo con consentimiento está implementado.
     fn voice_cloning_available(&self) -> bool;
     /// Texto vigente de la atestación y límites de la subida (contrato v14).

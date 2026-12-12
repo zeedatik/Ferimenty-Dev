@@ -33,6 +33,25 @@ pub struct Config {
     pub resources: ResourcesConfig,
     #[serde(default)]
     pub mcp: McpConfig,
+    /// Cuenta y licencia de Ferimenty Cloud (opcional: la app funciona sin ellas).
+    #[serde(default)]
+    pub cloud: CloudConfig,
+}
+
+/// `[cloud]`: dónde está Ferimenty Cloud y con qué llaves se verifican sus respuestas firmadas.
+/// Todo es opcional; sin llaves de confianza la app trabaja «sin conexión con tu cuenta».
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct CloudConfig {
+    /// Origen de Cloud (`https://…`; `http://` solo hacia loopback). Por omisión `https://ferimenty.com`.
+    /// También `FERIMENTY_CLOUD_ORIGIN`.
+    pub origin: Option<String>,
+    /// Interruptor de desarrollo: `false` apaga la cuenta (sin red y sin límites). También `FERIMENTY_CLOUD=off`.
+    pub enabled: Option<bool>,
+    /// Clave pública raíz Ed25519 (64 caracteres hex). También `FERIMENTY_CLOUD_ROOT_KEY`.
+    pub root_key: Option<String>,
+    /// Archivo con el conjunto de claves de servicio FKS1 (`FKS1.root.…`). También `FERIMENTY_CLOUD_KEYSET_FILE`.
+    pub keyset_file: Option<PathBuf>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -289,6 +308,20 @@ impl Config {
                 )));
             }
         }
+        if let Some(origin) = self.cloud.origin.as_deref()
+            && !is_secure_url(origin)
+        {
+            return Err(ConfigError::Invalid(
+                "[cloud] origin debe usar https:// (http solo en loopback)".into(),
+            ));
+        }
+        if let Some(key) = self.cloud.root_key.as_deref()
+            && !(key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err(ConfigError::Invalid(
+                "[cloud] root_key debe ser una clave pública Ed25519 en 64 caracteres hex".into(),
+            ));
+        }
         Ok(())
     }
 }
@@ -408,6 +441,23 @@ mod tests {
         assert_eq!(openai_model(&c.llm), Some("modelo"));
         // Un campo `api_key` en el perfil no existe: el archivo lo rechazaría.
         assert!(toml::from_str::<LlmConfig>("adapter=\"openai\"\napi_key=\"secreto\"").is_err());
+    }
+
+    #[test]
+    fn cloud_section_is_optional_and_validated() {
+        let c = Config::from_toml_str(DEV_MAC).unwrap();
+        assert_eq!(c.cloud, CloudConfig::default());
+        let mut c = c;
+        c.cloud.origin = Some("https://ferimenty.com".into());
+        c.cloud.root_key = Some("ab".repeat(32));
+        assert!(c.validate().is_ok());
+        c.cloud.origin = Some("http://ferimenty.com".into());
+        assert!(c.validate().is_err());
+        c.cloud.origin = Some("http://127.0.0.1:8787".into());
+        assert!(c.validate().is_ok());
+        c.cloud.root_key = Some("corta".into());
+        assert!(c.validate().is_err());
+        assert!(toml::from_str::<CloudConfig>("origin=\"https://x.test\"\ntoken=\"1\"").is_err());
     }
 
     #[test]

@@ -1,0 +1,31 @@
+[package]
+name = "ferimenty-account"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Cliente de cuenta y licencia de la app: identidad de instalación, Ferimenty Cloud por HTTPS y cuota de videos."
+
+[lints]
+workspace = true
+
+[dependencies]
+ferimenty-domain.workspace = true
+ferimenty-ports.workspace = true
+ferimenty-config.workspace = true
+ferimenty-licensing.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+wiremock.workspace = true
+tokio.workspace = true
