@@ -1,6 +1,6 @@
 ---
 title: Descargar e instalar
-description: Descarga Ferimenty solo desde este sitio, verifica el SHA-256 y la firma minisign, e instala sin firma de código en macOS o Windows.
+description: Descarga Ferimenty para Mac con Apple Silicon solo desde este sitio, comprueba su huella SHA-256 y ábrela la primera vez aunque no tenga firma de Apple. Windows e Intel, próximamente.
 path: /descarga/
 nav: descarga
 page: descarga
@@ -14,6 +14,34 @@ sitemap: true
       <strong>Aún no hay una versión publicada.</strong>
       <p>Los archivos y sus huellas aparecerán aquí cuando exista la primera versión y el dominio oficial. Hasta entonces, no descargues «Ferimenty» de ningún otro sitio.</p>
     </div>
+    <div class="grid grid--3">
+      <div class="card">
+        <h2>Mac con Apple Silicon</h2>
+        <p>Instalador DMG para Macs con chip M1 o posterior.</p>
+        <p><span class="badge badge--solid">Disponible al publicar la primera versión</span></p>
+      </div>
+      <div class="card">
+        <h2>Mac con Intel</h2>
+        <p><span class="badge">Próximamente</span></p>
+      </div>
+      <div class="card">
+        <h2>Windows</h2>
+        <p><span class="badge">Próximamente</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="requisitos">
+  <div class="container prose">
+    <h2 id="requisitos">Requisitos</h2>
+    <ul class="checklist">
+      <li>Mac con Apple Silicon y macOS 14 o posterior.</li>
+      <li>8 GB de memoria recomendados. Con 8 GB conviene cerrar otras apps mientras se genera la voz.</li>
+      <li>Espacio en disco: la app es pequeña, pero la voz de alta calidad se descarga la primera vez y ocupa unos 3 GB. El modelo local es opcional y ocupa unos 3 GB más. Necesitas internet para esas descargas.</li>
+      <li>Para dirigir los videos, una IA de pago como Codex, Claude Code o Claude Desktop, o el modelo local opcional.</li>
+    </ul>
+    <p class="hint">Estas cifras salen de las mediciones del equipo de desarrollo en una Mac de 8 GB. No se han medido equipos con menos memoria.</p>
   </div>
 </section>
 
@@ -29,7 +57,6 @@ sitemap: true
     </div>
     <p>Clave pública minisign: {{CLAVE_MINISIGN}}</p>
     <p class="hint">La clave también se publicará en el repositorio del proyecto y en la guía de instalación. Las tres copias deben coincidir.</p>
-    <p class="hint">Requisitos: macOS 14 o posterior en Apple Silicon. Windows: todavía no se ha probado la app en Windows; no podemos asegurar que funcione.</p>
   </div>
 </section>
 
@@ -37,7 +64,7 @@ sitemap: true
   <div class="container prose">
     <h2 id="sinfirma">Qué significa «sin firma»</h2>
     <p>Ferimenty no tiene la firma oficial de Apple ni de Microsoft. Tu sistema no puede comprobar quién publicó el programa y mostrará una advertencia. Eso no prueba que haya algo malo, pero tampoco que todo esté bien: por eso hace falta comprobarlo tú.</p>
-    <p>Instala solo si descargaste desde <strong>{{DOMINIO}}</strong> y el SHA-256 coincide. Nunca te pediremos desactivar Gatekeeper, SmartScreen ni tu antivirus. La app no te pide contraseña ni datos de pago.</p>
+    <p>Instala solo si descargaste desde <strong>{{DOMINIO}}</strong> y el SHA-256 coincide. Nunca te pediremos desactivar Gatekeeper ni tu antivirus. La app no te pide contraseña ni datos de pago.</p>
   </div>
 </section>
 
@@ -46,11 +73,27 @@ sitemap: true
     <h2 id="pasos">Instalar en cuatro pasos</h2>
     <ol class="steps">
       <li><h3>Descarga</h3><p>Escribe tú mismo la dirección del sitio oficial. No uses anuncios, redes ni mensajes con enlaces.</p></li>
-      <li><h3>Verifica el SHA-256</h3><p>En macOS: <code>shasum -a 256 archivo.dmg</code>. En Windows: <code>Get-FileHash archivo -Algorithm SHA256</code>. Compáralo con la tabla. Si no coincide, bórralo.</p></li>
-      <li><h3>Comprueba minisign</h3><p>Recomendado: valida la firma con la clave pública de arriba.</p></li>
-      <li><h3>Abre la app</h3><p>En macOS, clic derecho y Abrir; si hace falta, el ajuste «Abrir de todos modos» de Privacidad y seguridad. La guía explica cada pantalla.</p></li>
+      <li><h3>Verifica el SHA-256</h3><p>En Terminal: <code>shasum -a 256 archivo.dmg</code>. Compáralo con la tabla. Si no coincide, bórralo.</p></li>
+      <li><h3>Arrastra a Aplicaciones</h3><p>Abre el DMG y arrastra Ferimenty a la carpeta Aplicaciones.</p></li>
+      <li><h3>Ábrela la primera vez</h3><p>Mira abajo cómo, según tu versión de macOS.</p></li>
     </ol>
+  </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="primera-vez">
+  <div class="container prose">
+    <h2 id="primera-vez">Abrir una app sin firma de Apple la primera vez</h2>
+    <h3>macOS 15 (Sequoia) o posterior, incluido macOS 26</h3>
+    <ol>
+      <li>Haz doble clic en Ferimenty en Aplicaciones. macOS dirá que no puede verificarla; pulsa «Hecho», no «Mover a la papelera».</li>
+      <li>Abre Ajustes del Sistema, luego Privacidad y seguridad, y baja hasta «Seguridad».</li>
+      <li>Pulsa «Abrir de todos modos» y confirma. macOS puede pedir tu contraseña o Touch ID.</li>
+      <li>Desde entonces se abre con doble clic.</li>
+    </ol>
+    <h3>macOS 14 (Sonoma)</h3>
+    <p>Haz clic derecho (o Control y clic) sobre Ferimenty en Aplicaciones y elige «Abrir»; confirma en el cuadro que aparece. Si macOS no ofrece el botón, usa el procedimiento de arriba. <span class="badge">Sin probar</span> Todavía no probamos este atajo con la app real.</p>
+    <p>Apple retiró el clic derecho en macOS 15 y posteriores. Nunca desactives Gatekeeper para instalar Ferimenty.</p>
     <p><a class="button" href="/instalacion/">Guía completa de instalación</a></p>
-    <p><a href="/modelo-local/">Conectar Ollama y elegir modelos</a></p>
+    <p><a href="/modelo-local/">Sobre el modelo local opcional</a></p>
   </div>
 </section>

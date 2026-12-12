@@ -10,7 +10,9 @@ scripts: pages/link.js
 <section class="section">
   <div class="container prose">
     <h1>Vincular tu app con un código</h1>
-    <p class="lead">Escribe el código que aparece en Ferimenty para iniciar sesión en ese equipo.</p>
+    <p class="lead">Escribe el código que aparece en Ferimenty para vincular ese equipo con tu cuenta. La contraseña se escribe solo en este sitio; la app nunca la pide.</p>
+    <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
+    <div id="desde-app" class="notice" hidden></div>
     <form id="form-codigo" class="form" novalidate>
       <div class="field">
         <label for="user_code">Código de la app</label>

@@ -25,6 +25,7 @@ for (const f of htmls) {
     const [tag, , , url] = m; n++;
     if (url === '#' || url === '') { bad(`${rel}: ${m[1]} con ${m[2]}="${url}"`); continue; }
     if (/^(mailto:|tel:)/.test(url)) continue;
+    if (url === 'ferimenty://cuenta-vinculada') continue; // traspaso a la app (contrato con la app)
     if (/^https?:\/\//.test(url)) { if (m[1] === 'a' && /target="_blank"/.test(tag) && !/rel="[^"]*noopener/.test(tag)) bad(`${rel}: enlace externo sin noopener ${url}`); continue; }
     if (!url.startsWith('/') && !url.startsWith('#')) { bad(`${rel}: ruta relativa ambigua ${url}`); continue; }
     const [pathAndQuery, hash] = url.split('#'); const path = pathAndQuery.split('?')[0];
