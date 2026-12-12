@@ -11,6 +11,7 @@ scripts: pages/auth.js
   <div class="container">
     <h1>Iniciar sesión</h1>
     <p class="lead">Escribe tu correo y tu contraseña. Después te enviaremos un código por correo.</p>
+    <div id="nota-desde-app" class="notice" role="note" hidden><strong>Vienes de la app de Ferimenty</strong><p>Inicia sesión aquí y, al terminar, te llevaremos a confirmar el código de tu app. La contraseña se escribe solo en este sitio.</p></div>
     <noscript><p class="notice notice--error">Este formulario necesita JavaScript.</p></noscript>
     <form id="form-entrar" class="form" novalidate>
       <div class="notice notice--error" data-resumen hidden></div>
@@ -24,7 +25,7 @@ scripts: pages/auth.js
         <p id="aviso-dominio" class="hint">Escribe tu contraseña solo en {{DOMINIO}}. La app de Ferimenty nunca te la pide.</p>
       </div>
       <button class="button" type="submit">Continuar</button>
-      <p class="hint"><a href="/recuperar/">Olvidé mi contraseña</a> · <a href="/registro/">Crear cuenta</a></p>
+      <p class="hint"><a href="/recuperar/">Olvidé mi contraseña</a> · <a href="/registro/" data-a-registro>Crear cuenta</a></p>
     </form>
   </div>
 </section>

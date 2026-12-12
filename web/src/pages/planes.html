@@ -1,6 +1,6 @@
 ---
 title: Planes y precios
-description: Plan gratis con 1 video al día sin cuenta o 4 con cuenta y Premium desde USD 1.99 al mes. Precios en USD y MXN, cancelación en un clic y garantía de 7 días en el primer cobro.
+description: Plan gratis con 1 video al día sin cuenta o 4 con cuenta, y un solo plan de pago, Premium, desde USD 1.99 al mes. Cómo funcionan los códigos de invitación.
 path: /planes/
 nav: planes
 page: planes
@@ -9,12 +9,16 @@ sitemap: true
 <section class="section">
   <div class="container">
     <h1>Planes y precios</h1>
-    <p class="lead">Empieza gratis. Pasa a Premium cuando quieras quitar el tope diario.</p>
+    <p class="lead">Empieza gratis. Hay un solo plan de pago, Premium, que quita los topes cuando los necesites.</p>
     <div class="grid grid--2">
       <div class="card">
         <h2>Gratis</h2>
         <p class="price">USD 0</p>
-        <p>Sin cuenta ni tarjeta.</p>
+        <ul class="checklist">
+          <li>1 video al día sin cuenta.</li>
+          <li>4 videos al día con una cuenta gratis.</li>
+          <li>Sin tarjeta.</li>
+        </ul>
         <a class="button button--outline" href="/descarga/">Descargar</a>
       </div>
       <div class="card">
@@ -36,16 +40,16 @@ sitemap: true
         <caption class="sr-only">Comparación de planes</caption>
         <thead><tr><th scope="col">Característica</th><th scope="col">Gratis</th><th scope="col">Premium</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Cuenta</th><td>No hace falta</td><td>Sí, creada en este sitio</td></tr>
-          <tr><th scope="row">Videos en tu equipo</th><td>1 al día sin cuenta o 4 con cuenta (día UTC)</td><td>Sin tope</td></tr>
-          <tr><th scope="row">Regeneración de escenas</th><td>Limitada</td><td>Libre</td></tr>
+          <tr><th scope="row">Cuenta</th><td>Opcional. Sin cuenta, 1 video al día; con cuenta, 4</td><td>Sí, creada en este sitio</td></tr>
+          <tr><th scope="row">Videos al día en tu equipo</th><td>1 sin cuenta o 4 con cuenta. El día cambia a las 00:00 UTC</td><td>Sin tope</td></tr>
+          <tr><th scope="row">Regeneración de escenas</th><td>Limitada <span class="pending">[POR CONFIRMAR: cifra exacta]</span></td><td>Libre, sin tope</td></tr>
           <tr><th scope="row">Esfuerzo del guion</th><td>Bajo y medio</td><td>Bajo, medio y alto</td></tr>
-          <tr><th scope="row">Control con tu IA (MCP)</th><td>Sí, con los mismos límites</td><td>Sí, sin tope de uso</td></tr>
-          <tr><th scope="row">Equipos vinculados</th><td>No aplica</td><td>Hasta 3</td></tr>
+          <tr><th scope="row">Control con tu IA (Codex, Claude Code, Claude Desktop)</th><td>Sí, con los mismos límites del plan</td><td>Sí, sin tope de uso</td></tr>
+          <tr><th scope="row">Equipos vinculados</th><td>Cada instalación cuenta por separado</td><td>Hasta 3</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="hint">«Sin tope» se refiere a tu propio equipo: el límite lo pone tu hardware. La versión web con IA integrada no está disponible todavía; cuando exista tendrá sus propios límites de uso y se anunciarán antes.</p>
+    <p class="hint">«Sin tope» se refiere a tu propio equipo: el límite lo pone tu hardware, no Ferimenty. Premium se vincula a tu cuenta; los equipos que compartan una licencia o se revendan pueden perder el acceso. La versión web con IA integrada no existe todavía; cuando exista tendrá una cuota mensual de uso justo, distinta de los límites de la app, y se anunciará antes.</p>
   </div>
 </section>
 
@@ -53,17 +57,50 @@ sitemap: true
   <div class="container prose">
     <h2 id="cond">Cómo se cobra</h2>
     <ul class="checklist">
-      <li>El pago se hace en la página segura de Stripe. Ferimenty no ve ni guarda tu tarjeta.</li>
-      <li>La suscripción se renueva sola cada mes o cada año, al mismo precio, hasta que canceles. Te avisamos por correo 7 días antes (mensual) o 30 días antes (anual).</li>
-      <li>Cancelas en un clic desde Mi cuenta. Conservas Premium hasta el final del período pagado.</li>
-      <li>Garantía de 7 días en tu primer cobro, sin preguntas. Después de esa ventana no hay reembolso por insatisfacción, salvo lo que la ley te reconozca. Detalle en la <a href="/legal/reembolsos/">política de reembolsos</a> (borrador).</li>
+      <li>El pago se hace en este sitio, en la página segura de la pasarela de pago. Ferimenty no ve ni guarda los datos de tu tarjeta, y la app nunca te pide pagar.</li>
+      <li>La suscripción se renueva sola cada mes o cada año, al mismo precio, hasta que canceles. Te avisamos por correo antes de cada cobro; los plazos de aviso están por confirmar en los <a href="/legal/terminos/">términos</a> (borrador).</li>
+      <li>Cancelas en un clic desde Mi cuenta. Conservas Premium hasta el final del período pagado y después vuelves al plan gratis. Tus proyectos no se borran.</li>
+      <li>Reembolso: <span class="badge">Propuesta</span> si es tu primer cobro, 7 días de garantía sin preguntas; después no hay reembolso por insatisfacción, salvo lo que la ley te reconozca. Falta la revisión de un abogado; el detalle está en la <a href="/legal/reembolsos/">política de reembolsos</a> (borrador).</li>
     </ul>
   </div>
 </section>
 
 <section class="section section--tight" aria-labelledby="ref">
   <div class="container prose">
-    <h2 id="ref">Referidos</h2>
-    <p>Cada cuenta o instalación tiene un código. Si tu código es de una cuenta gratis, quien lo canjea recibe 2 videos extra y tú ganas un pase de un día de Premium. Si eres Premium, quien lo canjea recibe 3 días de Premium, y al llegar a 5 canjes válidos recibes un cupón de 30 % (40 % si alguno de ellos se suscribe después). Cada persona puede canjear un código de cada tipo una sola vez. Los canjes cuentan tras 24 horas y un video completado. Tu código y sus reglas están en <a href="/cuenta/">Mi cuenta</a>.</p>
+    <h2 id="ref">Códigos de invitación</h2>
+    <p>Cada cuenta (o instalación) tiene un código para compartir. Se canjea dentro de la app, sin pagar nada. Hay dos tipos de código, según quién lo comparta cuando lo canjean:</p>
+    <div class="grid grid--2">
+      <div class="card">
+        <h3>Código de una cuenta gratis</h3>
+        <ul class="checklist">
+          <li>Quien lo canjea recibe 2 videos extra.</li>
+          <li>Tú recibes 1 día de Premium, y eliges qué día usarlo.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Código de un suscriptor Premium</h3>
+        <ul class="checklist">
+          <li>Quien lo canjea recibe 3 días de Premium.</li>
+          <li>Tú recibes un cupón de 30 % en tu siguiente mes cuando 5 personas hayan canjeado tu código. Sube a 40 % si alguna de ellas se suscribe después.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Reglas</h3>
+    <ul class="checklist">
+      <li>Cada persona (cuenta o instalación) puede canjear un solo código de cada tipo en toda su vida. No se acumulan.</li>
+      <li>El código solo cuenta como de suscriptor mientras tengas una suscripción pagada; los días de Premium regalados no lo convierten.</li>
+      <li>Para que un canje cuente para quien invitó, la persona invitada debe esperar 24 horas y completar al menos un video, y no puede ser el mismo equipo, la misma red ni la misma tarjeta. Crear cuentas falsas cancela las recompensas.</li>
+      <li>Las recompensas no valen dinero ni se transfieren.</li>
+      <li>Tu código y sus canjes están en <a href="/cuenta/">Mi cuenta</a>.</li>
+    </ul>
+    <h3>Detalles que todavía son propuesta</h3>
+    <p>Estos puntos están en el plan del producto, pero aún no están confirmados. No los des por hechos:</p>
+    <ul class="checklist">
+      <li><span class="badge">Propuesta</span> El día gratis de Premium se guarda como pase que activas cuando quieras, dentro de 90 días, con un máximo de 2 guardados a la vez y 12 al año.</li>
+      <li><span class="badge">Propuesta</span> Un código solo se puede canjear en los 14 días siguientes a crear la cuenta o registrar la instalación de quien lo recibe.</li>
+      <li><span class="badge">Propuesta</span> Quien ya es Premium no puede canjear un código de suscriptor; sí uno de cuenta gratis. Máximo 4 cupones al año para quien invita.</li>
+      <li><span class="badge">Propuesta</span> El cupón de 40 % cuenta cuando el primer cobro de quien se suscribe sigue sin reembolso ni disputa a los 14 días.</li>
+      <li><span class="badge">Propuesta</span> Si dejas de ser suscriptor, tu código pasa a ser el de una cuenta gratis.</li>
+    </ul>
   </div>
 </section>
