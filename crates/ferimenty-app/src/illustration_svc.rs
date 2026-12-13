@@ -71,6 +71,41 @@ fn asset_problems(ids: &[&String], body: bool) -> Vec<ferimenty_domain::Validati
     out
 }
 
+/// Cuántas escenas tiene el proyecto (cada imagen planeada cuenta).
+fn project_scene_count(p: &ferimenty_domain::Project) -> usize {
+    p.planned_image_count().max(p.beats.len())
+}
+
+/// Huella de una pista de movimiento: la pieza (sin números) y sus claves redondeadas. Dos escenas con la misma pista
+/// de plantilla (el mismo barrido de luz, la misma inclinación de cabeza) comparten la huella.
+fn track_signature(t: &ferimenty_domain::MotionTrack) -> String {
+    let stem = t
+        .target
+        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '-' || c == '_');
+    let keys: Vec<String> = t
+        .keys
+        .iter()
+        .map(|k| {
+            format!(
+                "{:.0},{:.0},{:.0},{:.0},{:.0}",
+                k.t * 10.0,
+                k.x / 10.0,
+                k.y / 10.0,
+                k.r / 5.0,
+                (k.s - 1.0) * 20.0
+            )
+        })
+        .collect();
+    let text = format!(
+        "{stem}|{}|{:?}|{}|{}",
+        keys.join(";"),
+        t.ease,
+        t.repeat,
+        t.yoyo
+    );
+    sha256_hex(text.as_bytes())[..12].to_string()
+}
+
 /// ¿La pieza es un fondo o un decorado? Por su id.
 fn is_background_id(id: &str) -> bool {
     let l = id.to_lowercase();
@@ -270,6 +305,84 @@ impl App {
         }
     }
 
+    async fn read_motion_plans(
+        &self,
+        id: &ProjectId,
+    ) -> Result<
+        std::collections::BTreeMap<String, ferimenty_domain::logic::motion_plan::MotionBrief>,
+        FerimentyError,
+    > {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, "arte/movimiento.json")
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| FerimentyError::Internal(format!("plan de movimiento: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+            Err(e) => Err(FerimentyError::Internal(format!("plan de movimiento: {e}"))),
+        }
+    }
+
+    /// ¿Está el plan de movimiento completo? Solo se exige con el motor animado (en el estático nada se mueve).
+    async fn motion_state(&self, id: &ProjectId) -> Result<PlanReport, FerimentyError> {
+        let project = self.inner.load(id).await?;
+        let plans = self.read_motion_plans(id).await?;
+        let order: Vec<String> = project
+            .beats
+            .iter()
+            .map(|b| b.id.scene_id().to_string())
+            .collect();
+        let animated =
+            project.ajustes.render_engine == ferimenty_domain::RenderEngine::AnimatedHtml;
+        let missing: Vec<String> = if animated {
+            order
+                .iter()
+                .filter(|s| !plans.contains_key(*s))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let ordered: Vec<&ferimenty_domain::logic::motion_plan::MotionBrief> =
+            order.iter().filter_map(|s| plans.get(s)).collect();
+        let problems = if animated && missing.is_empty() {
+            ferimenty_domain::logic::motion_plan::check_motion_set(&ordered)
+        } else {
+            Vec::new()
+        };
+        let ready = missing.is_empty() && problems.is_empty();
+        Ok(PlanReport {
+            accepted: ordered.iter().map(|b| b.scene_id.clone()).collect(),
+            rejected: Vec::new(),
+            missing,
+            problems,
+            ready,
+        })
+    }
+
+    /// Huella de cada pista de movimiento por escena: escena -> huellas.
+    async fn read_track_signatures(
+        &self,
+        id: &ProjectId,
+    ) -> Result<std::collections::BTreeMap<String, Vec<String>>, FerimentyError> {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, "arte/pistas.json")
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+            Err(e) => Err(FerimentyError::Internal(format!(
+                "huellas de movimiento: {e}"
+            ))),
+        }
+    }
+
     /// Huella del fondo y lugar del plan de cada escena ya dibujada: escena -> (lugar, huella).
     async fn read_signatures(
         &self,
@@ -415,6 +528,84 @@ impl IllustrationService for App {
         state.rejected = rejected;
         state.ready = state.ready && state.rejected.is_empty();
         Ok(state)
+    }
+
+    async fn plan_scene_motion(
+        &self,
+        id: &ProjectId,
+        briefs: Vec<ferimenty_domain::logic::motion_plan::MotionBrief>,
+    ) -> Result<PlanReport, FerimentyError> {
+        let project = self.inner.load(id).await?;
+        let order: Vec<String> = project
+            .beats
+            .iter()
+            .map(|b| b.id.scene_id().to_string())
+            .collect();
+        let visuals = self.read_plans(id).await?;
+        let mut plans = self.read_motion_plans(id).await?;
+        let mut accepted = Vec::new();
+        let mut rejected = Vec::new();
+        for brief in briefs {
+            let scene = brief.scene_id.clone();
+            let reject = |errors| PlanRejection {
+                scene_id: scene.clone(),
+                errors,
+            };
+            let Some(position) = order.iter().position(|s| *s == scene) else {
+                rejected.push(reject(vec![issue(
+                    "motion_plan_rejected",
+                    &format!("/plans/{scene}"),
+                    "esa escena no existe en el proyecto",
+                    Some("usa los scene_id de list_scenes"),
+                )]));
+                continue;
+            };
+            let Some(visual) = visuals.get(&scene) else {
+                rejected.push(reject(vec![issue(
+                    "motion_plan_rejected",
+                    &format!("/plans/{scene}"),
+                    "esa escena aún no tiene plan visual",
+                    Some("primero planea qué se ve con plan_scene_visuals y luego qué se mueve"),
+                )]));
+                continue;
+            };
+            let narration = project.beats[position].texto_narracion.clone();
+            let previous = position.checked_sub(1).and_then(|p| plans.get(&order[p]));
+            let errors = ferimenty_domain::logic::motion_plan::check_motion_brief(
+                &brief, visual, &narration, previous,
+            );
+            if errors.is_empty() {
+                plans.insert(scene.clone(), brief);
+                accepted.push(scene);
+            } else {
+                rejected.push(reject(errors));
+            }
+        }
+        let bytes = serde_json::to_vec(&plans)
+            .map_err(|e| FerimentyError::Internal(format!("plan de movimiento: {e}")))?;
+        self.inner
+            .d
+            .artifacts
+            .put_bytes(id, "arte/movimiento.json", &bytes)
+            .await?;
+        let mut state = self.motion_state(id).await?;
+        state.accepted = accepted;
+        state.rejected = rejected;
+        state.ready = state.ready && state.rejected.is_empty();
+        Ok(state)
+    }
+
+    async fn scene_motion_plans(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::logic::motion_plan::MotionBrief>, FerimentyError> {
+        let project = self.inner.load(id).await?;
+        let plans = self.read_motion_plans(id).await?;
+        Ok(project
+            .beats
+            .iter()
+            .filter_map(|b| plans.get(&b.id.scene_id().to_string()).cloned())
+            .collect())
     }
 
     async fn approve_visual_sample(&self, id: &ProjectId) -> Result<(), FerimentyError> {
@@ -994,6 +1185,44 @@ impl IllustrationService for App {
                 ),
             )]));
         }
+        // Con el motor animado, después de planear qué se ve hay que planear qué se mueve y por qué.
+        let animated = p.ajustes.render_engine == ferimenty_domain::RenderEngine::AnimatedHtml;
+        if animated {
+            let motion_state = self.motion_state(id).await?;
+            if !motion_state.ready {
+                let detail = if motion_state.missing.is_empty() {
+                    format!(
+                        "el plan de movimiento tiene problemas: {}",
+                        motion_state.problems.join("; ")
+                    )
+                } else {
+                    format!(
+                        "faltan por planear el movimiento {} escenas ({}{})",
+                        motion_state.missing.len(),
+                        motion_state
+                            .missing
+                            .iter()
+                            .take(8)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        if motion_state.missing.len() > 8 {
+                            ", …"
+                        } else {
+                            ""
+                        }
+                    )
+                };
+                return Ok(rejected_early(vec![issue(
+                    "motion_plan_needs_work",
+                    "/motion_plan",
+                    detail,
+                    Some(
+                        "planea el movimiento de todas las escenas con plan_scene_motion (qué se mueve, cómo y por qué según la historia, y la cámara) y vuelve a entregar",
+                    ),
+                )]));
+            }
+        }
         let rejected = |errors| SceneSubmitReport {
             ok: false,
             validation: ValidationReport {
@@ -1124,6 +1353,61 @@ impl IllustrationService for App {
         {
             return Ok(rejected(errors));
         }
+        // El movimiento del dibujo tiene que cumplir el plan de movimiento (qué se mueve y con cuánta fuerza) y no
+        // ser el mismo de plantilla de siempre.
+        let mut track_signatures = self.read_track_signatures(id).await?;
+        let mut mine: Vec<String> = Vec::new();
+        if animated {
+            let motion_plans = self.read_motion_plans(id).await?;
+            if let Some(plan) = motion_plans.get(&me) {
+                let ids: std::collections::BTreeSet<String> = clean
+                    .svg
+                    .split("id=\"")
+                    .skip(1)
+                    .filter_map(|r| r.split('"').next().map(str::to_string))
+                    .collect();
+                let width: f32 = clean
+                    .viewbox
+                    .split(' ')
+                    .nth(2)
+                    .and_then(|w| w.parse().ok())
+                    .unwrap_or(1920.0);
+                let errors = ferimenty_domain::logic::motion_plan::check_tracks(
+                    plan,
+                    motion.as_ref(),
+                    &ids,
+                    width,
+                );
+                if !errors.is_empty() {
+                    return Ok(rejected(errors));
+                }
+            }
+            if let Some(m) = &motion {
+                let total = project_scene_count(&p);
+                let limit = (total / 5).max(5);
+                for t in &m.tracks {
+                    let sig = track_signature(t);
+                    let repeats = track_signatures
+                        .iter()
+                        .filter(|(scene, sigs)| **scene != me && sigs.contains(&sig))
+                        .count();
+                    if repeats + 1 > limit {
+                        return Ok(rejected(vec![issue(
+                            "motion_boilerplate",
+                            "/motion/tracks",
+                            format!(
+                                "la pista de «{}» es idéntica a la de otras {repeats} escenas: es movimiento de plantilla",
+                                t.target
+                            ),
+                            Some(
+                                "cada escena se mueve por una razón propia: cambia qué pieza se mueve, hacia dónde y con qué fuerza según lo que pasa en la historia (plan_scene_motion)",
+                            ),
+                        )]));
+                    }
+                    mine.push(sig);
+                }
+            }
+        }
         let found = p
             .beats
             .iter()
@@ -1160,6 +1444,16 @@ impl IllustrationService for App {
                     .d
                     .artifacts
                     .put_bytes(id, "arte/fondos.json", &bytes)
+                    .await?;
+            }
+            if animated {
+                track_signatures.insert(me.clone(), mine);
+                let bytes = serde_json::to_vec(&track_signatures)
+                    .map_err(|e| FerimentyError::Internal(format!("huellas de movimiento: {e}")))?;
+                self.inner
+                    .d
+                    .artifacts
+                    .put_bytes(id, "arte/pistas.json", &bytes)
                     .await?;
             }
             signatures.insert(beat.scene_id().to_string(), (my_place.clone(), signature));

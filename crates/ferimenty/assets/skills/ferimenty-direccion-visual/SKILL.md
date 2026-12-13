@@ -46,7 +46,7 @@ No copies la frase de la escena en la pose, no repitas el mismo movimiento («lu
   "different_from_previous": "pasa de un plano medio en interior a un plano general exterior",
   "key_moment": null }
 ```
-Entrégalas por tandas de 10 a 20 con `plan_scene_visuals`. Lo rechazado vuelve con el motivo: corrige solo eso. Con `get_scene_plans` recuperas el plan si pierdes el hilo.
+Entrégalas por tandas de 10 a 20 con `plan_scene_visuals`, y después planea el movimiento con `plan_scene_motion` (skill `ferimenty-movimiento-2d`). Lo rechazado vuelve con el motivo: corrige solo eso. Con `get_scene_plans` recuperas el plan si pierdes el hilo.
 
 ## Momentos imprescindibles (cuando el tema es real)
 Marca con `key_moment` («la pelea del club», «la alfombra roja con la cara reconstruida») las escenas que la gente espera ver. Esas escenas exigen más detalle: plano `wide`, `full_body`, `low_angle`, `subjective` o `top_down`; al menos 3 piezas que se mueven, 3 objetos o rasgos del lugar y la luz descrita. Dales más peso: más de una escena si hace falta y los personajes importantes de cuerpo entero.

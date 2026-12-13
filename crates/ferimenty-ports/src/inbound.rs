@@ -144,6 +144,23 @@ pub trait IllustrationService: Send + Sync {
     ) -> Result<PlanReport, FerimentyError> {
         Err(FerimentyError::NotFound("plan visual".into()))
     }
+    /// Plan de movimiento: por escena, qué se mueve, cómo y por qué según la historia, y la cámara. Se revisa contra el
+    /// plan visual y la narración; con el motor animado, `submit_scene_art` exige el plan completo y que las pistas de
+    /// movimiento del dibujo lo cumplan.
+    async fn plan_scene_motion(
+        &self,
+        _id: &ProjectId,
+        _briefs: Vec<ferimenty_domain::logic::motion_plan::MotionBrief>,
+    ) -> Result<PlanReport, FerimentyError> {
+        Err(FerimentyError::NotFound("plan de movimiento".into()))
+    }
+    /// El plan de movimiento guardado, en el orden del video.
+    async fn scene_motion_plans(
+        &self,
+        _id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::logic::motion_plan::MotionBrief>, FerimentyError> {
+        Ok(Vec::new())
+    }
     /// La persona aprobó la muestra visual (personajes, vestuario, movimiento). Hasta entonces un tema real solo
     /// admite unas pocas escenas dibujadas y no se ensambla el video.
     async fn approve_visual_sample(&self, _id: &ProjectId) -> Result<(), FerimentyError> {

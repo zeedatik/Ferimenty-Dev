@@ -11,6 +11,7 @@ pub mod input;
 pub mod llm_text;
 pub mod marks;
 pub mod memory_checks;
+pub mod motion_plan;
 pub mod rubric;
 pub mod script_checks;
 pub mod state;

@@ -196,7 +196,7 @@ pub fn place_clusters<'a>(places: impl Iterator<Item = &'a str>) -> Vec<(String,
 }
 
 /// Minúsculas y sin acentos, para comparar palabras de la narración con las del plan.
-fn fold(text: &str) -> String {
+pub(crate) fn fold(text: &str) -> String {
     text.to_lowercase()
         .chars()
         .map(|c| match c {
@@ -211,17 +211,17 @@ fn fold(text: &str) -> String {
 }
 
 /// Una acción que la narración puede contar y lo que la imagen debe MOSTRAR de ella.
-struct NarratedAction {
+pub(crate) struct NarratedAction {
     /// Raíces que, en la narración, anuncian la acción.
-    says: &'static [&'static str],
+    pub(crate) says: &'static [&'static str],
     /// Raíces que el plan de la escena debe contener (qué hace quien actúa).
-    shows: &'static [&'static str],
+    pub(crate) shows: &'static [&'static str],
     /// Para una muerte: cómo queda quien la sufre.
-    aftermath: &'static [&'static str],
+    pub(crate) aftermath: &'static [&'static str],
     /// Qué describir en el plan.
-    hint: &'static str,
+    pub(crate) hint: &'static str,
     /// Una metáfora visual NO exime (violencia o muerte que cuenta la historia: se muestra, estilizada pero literal).
-    literal: bool,
+    pub(crate) literal: bool,
 }
 
 const NARRATED: &[NarratedAction] = &[
@@ -360,6 +360,40 @@ const NARRATED: &[NarratedAction] = &[
         literal: false,
     },
 ];
+
+/// Las acciones que cuenta la narración (y la palabra que la anuncia).
+pub(crate) fn narrated_actions(narration: &str) -> Vec<(&'static str, &'static NarratedAction)> {
+    let said = fold(narration);
+    NARRATED
+        .iter()
+        .filter_map(|a| a.says.iter().find(|w| said.contains(*w)).map(|w| (*w, a)))
+        .collect()
+}
+
+/// La frase de cuatro palabras que más escenas comparten (con al menos una palabra de cinco letras): plantilla.
+pub(crate) fn repeated_phrase(texts: &[String], min_scenes: usize) -> Option<(String, usize)> {
+    let mut grams: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for text in texts {
+        let words: Vec<String> = fold(text)
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+            .collect();
+        let mut own = std::collections::BTreeSet::new();
+        for w in words.windows(4) {
+            if w.iter().any(|x| x.chars().count() >= 5) {
+                own.insert(w.join(" "));
+            }
+        }
+        for g in own {
+            *grams.entry(g).or_default() += 1;
+        }
+    }
+    grams
+        .into_iter()
+        .filter(|(_, c)| *c >= min_scenes)
+        .max_by_key(|(_, c)| *c)
+}
 
 /// ¿La imagen planeada muestra lo que dice la narración de esta escena? Evita «Frank cae mientras forcejea» donde el
 /// texto cuenta que Matt le arranca la mandíbula y lo mata.

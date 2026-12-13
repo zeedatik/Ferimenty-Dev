@@ -1173,3 +1173,207 @@ async fn a_plan_that_softens_what_the_narration_says_is_sent_back() {
         .unwrap();
     assert!(report.rejected.is_empty(), "{report:?}");
 }
+
+/// Movimiento planeado y distinto en cada escena (cada frase lleva su número para no repetir cuatro palabras).
+fn motion_plans_for(
+    visuals: &[ferimenty_domain::logic::art_plan::SceneBrief],
+) -> Vec<ferimenty_domain::logic::motion_plan::MotionBrief> {
+    use ferimenty_domain::logic::motion_plan::*;
+    visuals
+        .iter()
+        .enumerate()
+        .map(|(i, v)| MotionBrief {
+            scene_id: v.scene_id.clone(),
+            story_context: format!(
+                "en el momento{i} la heroína{i} descubre algo{i} que cambia{i} lo que quiere{i} y huye{i} del patio{i}"
+            ),
+            movers: vec![
+                Mover {
+                    piece: "ana".into(),
+                    kind: MoverKind::Action,
+                    what: format!("cruza{i} corriendo{i} el patio{i} hacia{i} la verja{i} sin mirar{i} atrás"),
+                    why: format!("porque{i} el miedo{i} la empuja{i} desde{i} lo que vio{i} en la escena{i}"),
+                    when: Timing::Throughout,
+                    amplitude: Amplitude::Large,
+                },
+                Mover {
+                    piece: "lluvia".into(),
+                    kind: MoverKind::Environment,
+                    what: format!("cae{i} más fuerte{i} sobre{i} el patio{i} mojado{i}"),
+                    why: format!("subraya{i} la tensión{i} que siente{i} ella en el momento{i}"),
+                    when: Timing::Throughout,
+                    amplitude: Amplitude::Small,
+                },
+            ],
+            camera: CameraMove {
+                kind: if i % 4 == 0 { CameraKind::PushIn } else { CameraKind::Hold },
+                why: if i % 4 == 0 { format!("se acerca{i} a ella{i} porque{i} descubre{i} algo") } else { String::new() },
+            },
+            different_from_previous: format!("ahora{i} corre{i} en vez de{i} quedarse{i} quieta{i}"),
+        })
+        .collect()
+}
+
+fn animated_tracks(with_camera: bool, amplitude_x: f32) -> ferimenty_domain::ArtMotion {
+    use ferimenty_domain::{ArtMotion, MotionKey, MotionTrack, TrackEase};
+    let track = |target: &str, x: f32, s: f32| MotionTrack {
+        target: target.into(),
+        keys: vec![
+            MotionKey {
+                t: 0.0,
+                x: 0.0,
+                y: 0.0,
+                r: 0.0,
+                s: 1.0,
+                o: 1.0,
+                d: None,
+            },
+            MotionKey {
+                t: 1.0,
+                x,
+                y: 0.0,
+                r: 0.0,
+                s,
+                o: 1.0,
+                d: None,
+            },
+        ],
+        ease: TrackEase::Out,
+        repeat: 1,
+        yoyo: false,
+        pivot: None,
+    };
+    let mut tracks = vec![track("ana", amplitude_x, 1.0), track("lluvia", 12.0, 1.0)];
+    if with_camera {
+        tracks.push(track("camera", 0.0, 1.08));
+    }
+    ArtMotion {
+        entrance: Default::default(),
+        tracks,
+    }
+}
+
+#[tokio::test]
+async fn an_animated_project_needs_the_motion_plan_and_the_tracks_must_follow_it() {
+    let h = harness(Opts::default());
+    let mut request = create_req(8);
+    request.ajustes.ia.mode = AiMode::Detallado;
+    request.ajustes.render_engine = ferimenty_domain::RenderEngine::AnimatedHtml;
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    h.app
+        .submit_story_memory(
+            &id,
+            serde_json::json!({
+                "research": {"real_subject": false},
+                "protagonist": {"name": "Ana", "appearance": "pelo corto negro, abrigo rojo"},
+            }),
+        )
+        .await
+        .unwrap();
+    plan_all(&h, &id).await;
+    let project = h.app.get(&id).await.unwrap();
+    let (w, hh) = project.ajustes.estilo.size();
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+    let scene = |camera: bool| {
+        let body = format!(
+            r##"<g id="ana"><circle cx="500" cy="400" r="60" fill="#c33"/></g><g id="lluvia"><rect x="5" y="5" width="9" height="30" fill="#9cf"/></g>"##
+        );
+        if camera {
+            format!(
+                r##"<svg viewBox="0 0 {w} {hh}"><g id="camera"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}{body}</g></svg>"##
+            )
+        } else {
+            format!(
+                r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}{body}</svg>"##
+            )
+        }
+    };
+    // Sin plan de movimiento no se dibuja.
+    let r = h
+        .app
+        .submit_scene_art(&id, &project.beats[0].id, scene(true), None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        r.validation.errors[0].code, "motion_plan_needs_work",
+        "{:?}",
+        r.validation
+    );
+    // Plan de movimiento: una escena sin porqué se rechaza.
+    let visuals = h.app.scene_plans(&id).await.unwrap();
+    let mut plans = motion_plans_for(&visuals);
+    let mut bad = plans[1].clone();
+    bad.movers[0].why = "porque sí".into();
+    let report = h.app.plan_scene_motion(&id, vec![bad]).await.unwrap();
+    assert!(
+        format!("{:?}", report.rejected).contains("falta el porqué"),
+        "{report:?}"
+    );
+    plans[1].scene_id = visuals[1].scene_id.clone();
+    let report = h.app.plan_scene_motion(&id, plans).await.unwrap();
+    assert!(report.ready, "{report:?}");
+    // Las pistas flojas (un paso al costado) no cumplen una amplitud grande.
+    let weak = animated_tracks(true, 40.0);
+    let r = h
+        .app
+        .submit_scene_art(&id, &project.beats[0].id, scene(true), Some(weak), None)
+        .await
+        .unwrap();
+    assert!(
+        !r.ok && r.validation.errors[0].code == "motion_rejected",
+        "{:?}",
+        r.validation
+    );
+    assert!(format!("{:?}", r.validation).contains("apenas llega"));
+    // Sin pistas tampoco.
+    let r = h
+        .app
+        .submit_scene_art(&id, &project.beats[0].id, scene(true), None, None)
+        .await
+        .unwrap();
+    assert!(
+        !r.ok && r.validation.errors[0].code == "motion_rejected",
+        "{:?}",
+        r.validation
+    );
+    // Con la fuerza planeada y la cámara sobre el grupo `camera`, sí.
+    let r = h
+        .app
+        .submit_scene_art(
+            &id,
+            &project.beats[0].id,
+            scene(true),
+            Some(animated_tracks(true, 400.0)),
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(r.ok, "{:?}", r.validation);
+    // La misma pista repetida en muchas escenas es movimiento de plantilla (el límite con 8 escenas es 5).
+    let mut results = Vec::new();
+    for i in 1..8 {
+        let camera = i % 4 == 0;
+        let r = h
+            .app
+            .submit_scene_art(
+                &id,
+                &project.beats[i].id,
+                scene(camera),
+                Some(animated_tracks(camera, 400.0)),
+                None,
+            )
+            .await
+            .unwrap();
+        results.push((i, r));
+    }
+    let rejected: Vec<_> = results
+        .iter()
+        .filter(|(_, r)| !r.ok && r.validation.errors[0].code == "motion_boilerplate")
+        .collect();
+    assert!(
+        !rejected.is_empty(),
+        "{:?}",
+        results.iter().map(|(i, r)| (i, r.ok)).collect::<Vec<_>>()
+    );
+}

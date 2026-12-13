@@ -13,6 +13,38 @@ Antes de dibujar, si aparece algo real (una persona, un personaje de una pelícu
 
 Para personas y personajes con cara, sigue la skill `ferimenty-rostros` (receta de cara simétrica y qué efectos no deben cruzarla).
 
+## Primero planea el movimiento (`plan_scene_motion`), y por qué
+El movimiento de plantilla (un barrido de luz, un paso al costado y la cabeza que se inclina, igual en las 60 escenas) no cuenta nada: se rechaza. Después de `plan_scene_visuals` y ANTES de dibujar, planea con `plan_scene_motion` el movimiento de **cada** escena, pensando tú mismo en la historia:
+1. **Contexto** (`story_context`): qué pasó antes, qué cambia aquí para los personajes y por qué la escena se mueve como se mueve.
+2. **Quién se mueve** (`movers`): cada pieza (el id de su grupo en el dibujo), si **actúa**, **reacciona**, **expresa una emoción**, es un **objeto** o es el **ambiente**; **qué hace en concreto** (con verbo, dirección y con qué), **por qué** se mueve así según la historia, **cuándo** y **con qué fuerza** (pequeña, media o grande).
+3. **La cámara**: quieta (`hold`), acercarse, alejarse, paneo, inclinación o temblor, con su razón. Se acerca cuando alguien entiende algo, se aleja en una pérdida, tiembla en el caos; en las demás, queda quieta.
+4. **En qué se distingue** del movimiento de la escena anterior.
+
+Lo que cuenta la narración **se mueve con fuerza grande**: quien golpea, quien se lanza, quien cae, quien huye. Una muerte necesita al que la causa (acción grande) y al que la sufre (reacción grande: se desploma). Un gesto pequeño (respirar, parpadear, ladear la cabeza) acompaña pero no sustituye la acción.
+
+### Cuánto es «pequeño, medio y grande» (el servidor lo mide en tu pista)
+| amplitud | desplazamiento | giro | escala |
+|---|---|---|---|
+| pequeña | 0,4 % del ancho | 2° | 0,02 |
+| media | 3 % del ancho | 10° | 0,08 |
+| grande | 8 % del ancho | 30° | 0,2 |
+(con un lienzo de 1920 de ancho: media = 58 unidades en `x`, grande = 154). Basta con que **una** de las tres medidas llegue.
+
+### Vocabulario de movimientos con la fuerza que necesitan
+- **Correr o huir:** `x` de 600 a 1200 unidades en poco tiempo, `ease: out`, un rebote vertical pequeño; el cuerpo inclinado `r` 8°.
+- **Golpear o lanzarse:** el atacante avanza `x` 150 a 300 con `ease: back` y vuelve; la víctima retrocede `x` -120, `r` -15 y se dobla.
+- **Caer o morir:** el grupo gira `r` 70 a 90 con pivote en los pies y baja `y` 80 a 200; después queda inmóvil.
+- **Estrangular o forcejear:** los dos cuerpos se agitan con `repeat` 4 a 8 y `yoyo`, `x` ±20, `r` ±4; el atacante sobre la víctima.
+- **Abrazar o besar:** los dos avanzan uno hacia el otro `x` 80 a 200 y se detienen pegados.
+- **Susto o impacto:** escala `s` 1 a 1,12 con `ease: spring`, o sacudida corta.
+- **Temblar o llorar:** `r` ±1,5 con `repeat` 8 y `yoyo` (pequeño).
+- **Cámara que se acerca:** el grupo `camera` crece `s` 1 a 1,08 en toda la escena; **se aleja:** de 1,08 a 1; **paneo:** `x` 40 a 120; **temblor:** `repeat` 6 o más con `r` ±0,6.
+
+### Cómo se entrega el plan en el dibujo
+- Cada pieza del plan es un `<g id="…">` del SVG y tiene **su** pista en `motion.tracks` con `target` igual a ese id (o que empieza por «id-»). Planeaste que se mueve → hay pista con la amplitud planeada; si no, `motion_rejected`.
+- La cámara se hace envolviendo el mundo en `<g id="camera">…</g>` y animando ese grupo.
+- No hagas pistas de más (como mucho dos de ambiente) ni copies las de otra escena: el servidor rechaza una pista idéntica repetida en muchas escenas (`motion_boilerplate`).
+
 ## 0. Piezas reutilizables (lo que se repite)
 Lo que se repite entre escenas (personajes con sus expresiones, fondos, objetos) se define UNA vez con `define_art_assets` y cada escena lo usa con `<use href="#id" x=… y=…/>`. Lo que se repite ya no lo reescribes; el fondo, la luz, los objetos y los gestos propios de cada escena sí van completos. Dentro de cada escena sigue valiendo todo lo de abajo (grupos con `id`, `motion.tracks`): el `id` del grupo que envuelve al `<use>` es el que mueves.
 

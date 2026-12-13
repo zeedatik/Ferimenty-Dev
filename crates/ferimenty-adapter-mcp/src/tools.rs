@@ -319,9 +319,33 @@ where
                     "Plan visual recibido.",
                 )
             }
+            "plan_scene_motion" => {
+                let id = project()?;
+                let plans: Vec<ferimenty_domain::logic::motion_plan::MotionBrief> =
+                    arg(args, "plans")?;
+                let report = self.app.plan_scene_motion(&id, plans).await?;
+                let next = if report.ready {
+                    "Plan de movimiento completo. Define las piezas con define_art_assets y dibuja cada escena con submit_scene_art: una pista de motion.tracks por pieza planeada (target = su id) con la amplitud planeada, y la cámara sobre un grupo con id camera."
+                } else if !report.rejected.is_empty() {
+                    "Corrige solo las escenas rechazadas según sus motivos y vuelve a entregarlas."
+                } else if !report.missing.is_empty() {
+                    "Faltan escenas por planear (missing): entrégalas por tandas."
+                } else {
+                    "El conjunto necesita más variedad de movimiento (problems): cambia lo indicado en las escenas señaladas."
+                };
+                (
+                    json!({"report": report, "next": next}),
+                    "Plan de movimiento recibido.",
+                )
+            }
             "get_scene_plans" => {
-                let plans = self.app.scene_plans(&project()?).await?;
-                (json!({"plans": plans}), "Plan visual guardado.")
+                let id = project()?;
+                let plans = self.app.scene_plans(&id).await?;
+                let motion = self.app.scene_motion_plans(&id).await?;
+                (
+                    json!({"plans": plans, "motion_plans": motion}),
+                    "Planes visual y de movimiento guardados.",
+                )
             }
             "define_art_assets" => {
                 let id = project()?;

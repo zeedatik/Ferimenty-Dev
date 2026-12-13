@@ -83,6 +83,26 @@ fn brief_schema() -> Value {
         "key_moment":{"type":"string","maxLength":120,"description":"si la escena es un momento imprescindible o mítico de algo real (la pelea del club, la alfombra roja), su nombre: exige más detalle (plano wide, full_body, low_angle, subjective o top_down; 3 piezas en movimiento, 3 objetos y luz descrita)"}}})
 }
 
+fn motion_brief_schema() -> Value {
+    json!({"type":"object","additionalProperties":false,
+        "required":["scene_id","story_context","movers","camera"],
+        "properties":{
+        "scene_id":{"type":"string","pattern":"^s[0-9]{1,10}$"},
+        "story_context":{"type":"string","maxLength":500,"description":"qué pasa en la historia en este punto (qué pasó antes, qué cambia para los personajes) y por qué la escena se mueve como se mueve: de 8 a 60 palabras, con las palabras de ESTA escena"},
+        "movers":{"type":"array","minItems":2,"maxItems":10,"items":{"type":"object","additionalProperties":false,
+            "required":["piece","kind","what","why","when","amplitude"],"properties":{
+            "piece":{"type":"string","maxLength":80,"description":"el id de la pieza del dibujo que se mueve (el grupo del personaje o del objeto); será el target de su pista"},
+            "kind":{"type":"string","enum":["action","reaction","emotion","object","environment"],"description":"action: un personaje hace algo con el cuerpo; reaction: reacciona (retrocede, cae); emotion: expresa lo que siente (tiembla, respira hondo); object: un objeto se mueve; environment: lluvia, humo, luces, multitud"},
+            "what":{"type":"string","maxLength":240,"description":"qué hace en concreto, hacia dónde y con qué: se lanza contra Frank y le hunde la mano en la cara"},
+            "why":{"type":"string","maxLength":240,"description":"por qué se mueve así en la historia (qué siente, qué quiere, qué cambió justo antes); distinto de lo que hace"},
+            "when":{"type":"string","enum":["start","middle","end","throughout"]},
+            "amplitude":{"type":"string","enum":["small","medium","large"],"description":"small: un gesto (0,4 % del ancho o 2° o 0,02 de escala); medium: un movimiento claro (3 % o 10° o 0,08); large: se ve de lejos (8 % o 30° o 0,2)"}}}},
+        "camera":{"type":"object","additionalProperties":false,"required":["kind"],"properties":{
+            "kind":{"type":"string","enum":["hold","push_in","pull_back","pan_left","pan_right","tilt_up","tilt_down","shake"],"description":"se hace con una pista sobre un grupo `camera` que envuelve la escena"},
+            "why":{"type":"string","maxLength":200,"description":"por qué se mueve la cámara (obligatorio si no es hold)"}}},
+        "different_from_previous":{"type":"string","maxLength":300,"description":"en qué se distingue el movimiento del de la escena anterior; obligatorio desde la segunda"}}})
+}
+
 fn text(max: u32) -> Value {
     json!({"type": "string", "minLength": 1, "maxLength": max})
 }
@@ -724,8 +744,20 @@ fn build() -> Catalog {
         )],
     );
     add(
+        "plan_scene_motion",
+        "PLANEA el MOVIMIENTO de cada escena después de planear qué se ve (plan_scene_visuals) y ANTES de dibujar, solo con render_engine=animated_html. Para cada escena escribe: el contexto de la historia (qué pasó antes, qué cambia aquí y por qué la escena se mueve así), cada pieza que se mueve (el id de su grupo en el dibujo, si es una acción, una reacción, una emoción, un objeto o el ambiente), QUÉ hace en concreto, POR QUÉ se mueve así según la historia, cuándo y con qué fuerza (pequeña, media o grande), y la cámara (quieta, acercarse, alejarse, paneo, inclinación o temblor) con su razón. Piensa cada escena con su narración: si cuenta un golpe, una caída, una muerte o un abrazo, quien lo hace y quien lo recibe se mueven con fuerza grande y eso es lo que se ve. Reglas que el servidor comprueba: dos a diez piezas, al menos un personaje del plan visual que actúa, reacciona o expresa algo con el cuerpo (el barrido de luz solo no cuenta); un porqué de la historia en cada movimiento; la acción que cuenta la narración se mueve con su verbo y amplitud grande; un momento clave lleva 3 piezas y un movimiento grande o de cámara; en el conjunto, sin frases de plantilla, la cámara no se queda quieta en más del 80 %, no se repite el mismo movimiento de cámara tres veces seguidas y hay movimientos grandes. Después, submit_scene_art comprueba que `motion.tracks` cumplan el plan: una pista por pieza con su amplitud, la cámara sobre un grupo con id `camera`, y rechaza pistas idénticas repetidas en muchas escenas (motion_boilerplate). Entrega por tandas de 10 a 20 escenas.",
+        Add,
+        true,
+        false,
+        &["plans"],
+        &[(
+            "plans",
+            json!({"type":"array","minItems":1,"maxItems":30,"items":motion_brief_schema()}),
+        )],
+    );
+    add(
         "get_scene_plans",
-        "Devuelve el plan visual ya guardado de las escenas (en el orden del video), para retomarlo o revisarlo antes de dibujar.",
+        "Devuelve el plan visual y el plan de movimiento ya guardados de las escenas (en el orden del video), para retomarlos o revisarlos antes de dibujar.",
         Read,
         true,
         false,
@@ -1019,7 +1051,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 48] = [
+    const EXPECTED: [&str; 49] = [
         "approve_script",
         "approve_visual_sample",
         "assemble_video",
@@ -1052,6 +1084,7 @@ mod tests {
         "list_scenes",
         "list_voices",
         "mark_scenes",
+        "plan_scene_motion",
         "plan_scene_visuals",
         "read_script",
         "redo_scene",
@@ -1071,7 +1104,7 @@ mod tests {
     ];
 
     #[test]
-    fn closed_list_of_48_tools() {
+    fn closed_list_of_49_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());
