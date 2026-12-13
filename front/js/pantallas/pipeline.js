@@ -473,13 +473,23 @@ function pintarResultado() {
   const cont = $("#resultado");
   const elegida = vids.find((x) => x.v === versionVideo) || vids.at(-1);
   const partes = [];
+  // Lo que define el reproductor: si no cambia, el <video> no se toca (quitarlo del documento pausa y reinicia la
+  // reproducción, p. ej. al volver a la app y llegar el estado por SSE).
+  const claveVideo = elegida
+    ? [tamanoVideo, proyecto.ajustes.estilo.aspecto, elegida.v, vids.map((x) => x.v + ":" + x.partes.map((p) => p.url + p.bytes).join(",")).join("/")].join("|")
+    : "";
+  const previo = cont.querySelector(".result-video");
+  const mantener = !!elegida && previo?.getAttribute("data-clave") === claveVideo;
+  // Si el reproductor tiene que rehacerse (otro tamaño o versión), se conserva el punto y si estaba sonando.
+  const viejo = !mantener ? previo?.querySelector("video") : null;
+  const retomar = viejo ? { src: viejo.getAttribute("src"), t: viejo.currentTime, sonaba: !viejo.paused && !viejo.ended } : null;
   if (elegida) {
     const principal = elegida.partes[0];
     partes.push(h("div", { class: "result-tools row", role: "group", "aria-label": "Tamaño del video" },
       h("span", { class: "text-small text-soft" }, "Tamaño"),
       ...TAMANOS_VIDEO.map(([k, nombre]) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": k === tamanoVideo ? "true" : "false", onclick: () => elegirTamanoVideo(k) }, nombre)),
       h("button", { type: "button", class: "button button--quiet", onclick: pantallaCompleta }, "Pantalla completa")));
-    partes.push(h("div", { class: "result-video result-video--" + tamanoVideo },
+    partes.push(h("div", { class: "result-video result-video--" + tamanoVideo, "data-clave": claveVideo },
       h("div", { class: "viewer " + (tamanoVideo === "cine" ? "viewer--cine" : "viewer--light") }, h("video", { controls: true, preload: "metadata", src: principal.url, "aria-label": `Video ${proyecto.nombre}, versión ${elegida.v}`, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })),
       h("div", { class: "result-video__side" },
         h("p", null, h("span", { class: "ai-label" }, "Generado con IA")),
@@ -514,7 +524,17 @@ function pintarResultado() {
           h("a", { class: "text-link", href: api.mediaUrl(id, "png", file), download: nombreArchivo(proyecto.nombre, "png", file.replace(/\.png$/, "")) }, icono("descarga"), h("span", null, `Descargar ${file}`)));
       }))));
   }
+  if (mantener && cont.children.length === partes.length) {
+    // Se actualiza todo menos el bloque del reproductor, que sigue en su sitio sin interrumpirse.
+    partes.forEach((nodo, i) => { const actual = cont.children[i]; if (actual !== previo) actual.replaceWith(nodo); });
+    return;
+  }
   reemplazar(cont, partes);
+  const nuevo = cont.querySelector("video");
+  if (retomar && nuevo && nuevo.getAttribute("src") === retomar.src && retomar.t > 0) {
+    const volver = () => { try { nuevo.currentTime = retomar.t; } catch { /* aún sin metadatos */ } if (retomar.sonaba) nuevo.play().catch(() => {}); };
+    if (nuevo.readyState >= 1) volver(); else nuevo.addEventListener("loadedmetadata", volver, { once: true });
+  }
 }
 
 // ------------------------------------------------------------------ todo

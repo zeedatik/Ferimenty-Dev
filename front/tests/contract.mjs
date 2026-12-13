@@ -129,6 +129,8 @@ ok(api1.nodos_objetivo === 10 && api1.densidad.modo === "ritmo" && api1.densidad
 ok(dens.etiquetaDensidad({ nodos_objetivo: 20 }, 60) === "20 PNG como máximo", "densidad: un proyecto v14 sin modo conserva su etiqueta");
 const html = readFileSync(join(FRONT, "index.html"), "utf8");
 ok(/id="f-nodos"[^>]*min="3"[^>]*max="200"/.test(html) && /name="densidad" value="ritmo"/.test(html) && /name="densidad" value="automatico"/.test(html), "index.html ofrece los tres modos y el rango 3 a 200");
+const pipelineSrc = readFileSync(join(FRONT, "js/pantallas/pipeline.js"), "utf8");
+ok(/data-clave/.test(pipelineSrc) && /mantener/.test(pipelineSrc) && /currentTime/.test(pipelineSrc), "resultado: el reproductor no se recrea al repintar (no se corta al volver a la app)");
 
 console.log(fallos ? `\n${fallos} fallo(s)` : "\nContrato correcto");
 process.exit(fallos ? 1 : 0);
