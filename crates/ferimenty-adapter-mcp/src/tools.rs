@@ -23,6 +23,16 @@ struct McpBeat {
     characters: Vec<String>,
 }
 
+/// La voz que quedó en el proyecto, para que quien llama sepa qué sonará (y no solo qué pidió).
+fn voice_summary(voz: &VoiceRef, requested: Option<&str>) -> Value {
+    let resolved = match voz {
+        VoiceRef::Builtin(id) => id.clone(),
+        other => format!("{other:?}"),
+    };
+    json!({"requested_voice_id": requested, "resolved_voice_id": resolved,
+        "substituted": requested.is_some_and(|r| r != resolved)})
+}
+
 fn work_detail_option(level: ferimenty_domain::WorkDetail) -> Value {
     let p = ferimenty_domain::logic::detail::DetailPolicy::for_level(level);
     json!({"value": level, "name": p.name, "key_moments": [p.key_moments.0, p.key_moments.1],
@@ -206,8 +216,11 @@ pub(crate) fn script_view(
     let approved = script
         .approved_version()
         .is_some_and(|version| version.version == selected.version);
-    let mut result =
-        json!({"script_version":selected.version, "paragraphs":paragraphs, "approved":approved});
+    let mut result = json!({"script_version":selected.version, "paragraphs":paragraphs, "approved":approved,
+            "user_approved": approved, "user_approved_version": script.approved_version().map(|v| v.version),
+            "reviewed_by_client": selected.feedback.is_some(),
+            "text_sha256": ferimenty_domain::logic::hash::script_text_hash(&selected.texto),
+            "approval_note": "approved y user_approved significan que la PERSONA aprobó esta versión (approve_script); lo que devuelve review_script (rubric_passed) es solo tu revisión con la rúbrica."});
     // Memoria enriquecida (contrato v8): vista fusionada con `memory_schema` y aviso de obsolescencia.
     if let Some(view) = merged_memory_view(selected) {
         result["memory"] = view;
@@ -453,8 +466,18 @@ where
                 )
             }
             "cancel_job" => {
-                self.app.cancel_job(&arg(args, "job_id")?).await?;
-                (json!({"ok":true}), "Solicitud de cancelación procesada.")
+                let job_id: ferimenty_domain::JobId = arg(args, "job_id")?;
+                self.app.cancel_job(&job_id).await?;
+                // Una solicitud aceptada no es un trabajo cancelado: el estado terminal llega después.
+                let job = self.app.get_job(&job_id).await?;
+                let canceled = format!("{:?}", job.status)
+                    .to_lowercase()
+                    .contains("cancel");
+                (
+                    json!({"ok":true, "cancel_requested": true, "canceled": canceled, "status": job.status,
+                        "next": "Consulta get_job hasta que status sea terminal (canceled): la solicitud puede tardar en detener el trabajo."}),
+                    "Solicitud de cancelación procesada.",
+                )
             }
             "write_script" => return self.write_script(&project()?, args).await,
             "read_script" => {
@@ -481,7 +504,10 @@ where
                     "Reescribe con write_script atendiendo tus debilidades y vuelve a revisar con review_script."
                 };
                 (
-                    json!({"review": report, "next": next}),
+                    json!({"review": report, "rubric_passed": report.approved, "reviewed_by": "client_model",
+                        "user_approved": false, "version": report.version,
+                        "note": "Es TU revisión con la rúbrica, no una evaluación independiente ni la aprobación de la persona: esa se da con approve_script después de que ella lea el guion.",
+                        "next": next}),
                     "Revisión del guion guardada.",
                 )
             }
@@ -844,8 +870,19 @@ where
                     let mut settings = p.ajustes;
                     let selected = VoiceRef::Builtin(voice.into());
                     if settings.voz != selected {
+                        let current = voice_summary(&settings.voz, None);
                         settings.voz = selected;
-                        self.save_settings(&id, settings, p.version).await?;
+                        if self.save_settings(&id, settings, p.version).await.is_err() {
+                            return Err(invalid(
+                                "voice_locked",
+                                "/voice_id",
+                                &format!(
+                                    "La voz del proyecto ya está fijada ({}) y no se puede cambiar después de aprobar el guion.",
+                                    current["resolved_voice_id"].as_str().unwrap_or("?")
+                                ),
+                                "Fija la voz al crear el proyecto con create_project.voice_id, o reabre desde la etapa de guion para cambiarla.",
+                            ));
+                        }
                     }
                 }
                 (
@@ -998,6 +1035,16 @@ where
             "proposal": {
                 "target_seconds": target_seconds,
                 "target_reason": target_why,
+                "limits": {
+                    "script_total_chars": ferimenty_domain::logic::input::InputLimits::DEFAULT.script_total_chars,
+                    "paragraph_chars": ferimenty_domain::logic::input::InputLimits::DEFAULT.paragraph_chars,
+                    "paragraphs_max": ferimenty_domain::logic::input::InputLimits::DEFAULT.paragraphs_max,
+                    "beat_narration_chars": ferimenty_domain::logic::input::InputLimits::DEFAULT.beat_narration_chars,
+                    "beats_max": ferimenty_domain::logic::input::InputLimits::DEFAULT.beats_max,
+                    "scenes_max": ferimenty_domain::logic::density::MAX_NODES,
+                    "how_counted": "caracteres Unicode tras normalizar; el servidor informa lo medido y el máximo si algo lo excede",
+                    "duration_note": "la duración objetivo es lo que pide la persona; la estimada sale del texto a unas 2,5 palabras por segundo y puede diferir un poco de la real de la voz",
+                },
                 "script_words": {"target": band.target, "min": band.min, "max": band.max,
                     "note": "el guion se mide a unas 2,5 palabras por segundo; si se queda corto o largo, la app lo rechaza"},
                 "aspect": aspect,
@@ -1090,6 +1137,17 @@ where
         };
         settings.detalle_obra = arg::<Option<ferimenty_domain::WorkDetail>>(args, "work_detail")?;
         settings.calidad_visual = arg::<Option<ferimenty_domain::VisualTier>>(args, "visual_tier")?;
+        if let Some(voice) = args["voice_id"].as_str() {
+            if !self.app.voices().await?.iter().any(|v| v.id == voice) {
+                return Err(invalid(
+                    "voice_unknown",
+                    "/voice_id",
+                    "Voz desconocida.",
+                    "Elige un voice_id de list_voices o de get_video_options.",
+                ));
+            }
+            settings.voz = VoiceRef::Builtin(voice.into());
+        }
         settings.estilo.aspecto = arg(args, "aspect")?;
         settings.estilo.resolucion =
             arg::<Option<McpResolution>>(args, "resolution")?.map(Into::into);
@@ -1199,6 +1257,7 @@ where
             "subtitles": request.ajustes.incluir_subtitulos,
             "target_seconds": request.duracion_objetivo_seg,
             "decisions": args["decisions"],
+            "voice": voice_summary(&request.ajustes.voz, args["voice_id"].as_str()),
             "work_detail": request.ajustes.detalle_obra,
             "visual_tier": request.ajustes.calidad_visual,
             "work_detail_instructions": request.ajustes.detalle_obra.map(|l| ferimenty_domain::logic::detail::DetailPolicy::for_level(l).instructions()),

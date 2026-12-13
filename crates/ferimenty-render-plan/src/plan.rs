@@ -305,14 +305,15 @@ mod tests {
     }
 
     #[test]
-    fn free_brand_is_centered_for_the_video_even_with_subtitles_disabled() {
+    fn free_brand_sits_in_the_corner_even_with_subtitles_disabled() {
         let mut i = input(vec![beat("a", 2.0, "hola mundo")], 1);
         i.incluir_subtitulos = false;
         i.brand_watermark = true;
         let plan = build_plan(i);
         let ass = plan.ass.unwrap();
         assert_eq!(ass.matches("Ferimenty").count(), 1);
-        assert!(ass.contains(r"\an5\pos(540,960)"));
+        assert!(ass.contains(r"\an3\pos(")); // esquina inferior derecha, no el centro
+        assert!(!ass.contains(r"\an5"));
         assert_eq!(count_events(&ass), 0);
         assert!(plan.plan.ass_path.is_some());
     }

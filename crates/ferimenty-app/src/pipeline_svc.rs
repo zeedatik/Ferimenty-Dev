@@ -589,6 +589,30 @@ impl PipelineService for App {
                 Some("separa por momentos visuales (lugar, acción o personaje nuevo): una imagen cada 4 a 6 s; puedes volver a llamar a define_beats con más beats"),
             ));
         }
+        // Cobertura del reparto: una historia con personajes nombrados cuyos beats casi nunca los listan se dibuja sin
+        // personas (objetos y símbolos). No bloquea, pero lo dice con números para que quien llama lo corrija.
+        let named = p
+            .guion
+            .versiones
+            .iter()
+            .rev()
+            .find_map(|v| v.continuity.as_ref())
+            .map_or(0, |c| 1 + c.characters.len());
+        let with_people = built
+            .iter()
+            .filter(|b| !b.personajes_presentes.is_empty())
+            .count();
+        if named >= 3 && !built.is_empty() && with_people * 10 < built.len() * 3 {
+            report.warnings.push(issue(
+                "cast_coverage_low",
+                "/beats",
+                format!(
+                    "la historia tiene {named} personajes con nombre y solo {with_people} de {} beats dicen quién aparece",
+                    built.len()
+                ),
+                Some("completa `characters` en cada beat con quién actúa en esa escena; si no, la IA dibujará objetos o símbolos en lugar de personas"),
+            ));
+        }
         let from = q.estado;
         q.beats = built;
         q.personajes = characters;

@@ -252,13 +252,16 @@ pub fn count_events(ass: &str) -> usize {
 
 pub(crate) fn append_brand_watermark(ass: &mut String, (w, h): (u32, u32), seconds: f64) {
     use std::fmt::Write;
-    let size = (w.min(h) / 15).max(12);
+    // Esquina inferior derecha, pequeña y translúcida: nunca encima de los personajes ni de los subtítulos (que van
+    // abajo en el centro).
+    let size = (w.min(h) / 28).max(10);
+    let margin = (w.min(h) / 40).max(8);
     let end = ass_time(seconds + 0.025);
     let _ = writeln!(
         ass,
-        "Dialogue: 1,0:00:00.00,{end},Default,,0,0,0,,{{\\an5\\pos({},{})\\fs{size}\\alpha&H62&\\bord2\\shad0}}Ferimenty",
-        w / 2,
-        h / 2
+        "Dialogue: 1,0:00:00.00,{end},Default,,0,0,0,,{{\\an3\\pos({},{})\\fs{size}\\alpha&H80&\\bord1\\shad0}}Ferimenty",
+        w - margin,
+        h - margin
     );
 }
 

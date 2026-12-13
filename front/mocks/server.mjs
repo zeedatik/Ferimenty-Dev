@@ -491,7 +491,10 @@ async function arranqueMock(req, res, m, s) {
   }
   if (s[2] === "conectar-ia" && m === "POST") {
     const c = await cuerpo(req);
-    if (!["auto", "codex", "claude-code", "claude-desktop"].includes(c.client)) throw new HttpError(422, "SCHEMA_INVALID", "cliente desconocido");
+    if (!["auto", "estado", "codex", "claude-code", "claude-desktop"].includes(c.client)) throw new HttpError(422, "SCHEMA_INVALID", "cliente desconocido");
+    if (c.client === "estado") return ok(res, { clientes: [
+      { cliente: "Codex", estado: "distinto" }, { cliente: "Claude Code", estado: "conectado" }, { cliente: "Claude Desktop", estado: "sin_conectar" },
+    ] });
     return ok(res, { resultados: [
       { cliente: "codex", resultado: c.replace ? "actualizado" : "distinto", mensaje: c.replace ? "Quedó actualizado." : "Ya hay un `ferimenty` distinto; no lo cambié." },
       { cliente: "claude-code", resultado: "ya_estaba", mensaje: "Ya estaba conectado." },
@@ -597,6 +600,15 @@ async function api(req, res, url) {
   if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
   if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
   if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
+  if (s[1] === "estilos") {
+    if (m === "GET" && !s[2]) return ok(res, { estilos: [] });
+    if (m === "POST" && !s[2]) { const c = await cuerpo(req); return ok(res, { id: "estilo-1", nombre: c.nombre, descripcion: c.descripcion, imagenes: [] }); }
+    if (m === "DELETE" || m === "PUT") return ok(res, { ok: true });
+  }
+  if (s[1] === "configuracion" && s[2] === "modelo-local") {
+    if (m === "GET") return ok(res, { actual: null, servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M"] }] });
+    return ok(res, { ok: true });
+  }
   if (s[1] === "presets-estilo") return ok(res, json("presets-estilo.json"));
   if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
   if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));

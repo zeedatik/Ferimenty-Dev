@@ -1377,3 +1377,38 @@ async fn an_animated_project_needs_the_motion_plan_and_the_tracks_must_follow_it
         results.iter().map(|(i, r)| (i, r.ok)).collect::<Vec<_>>()
     );
 }
+
+#[tokio::test]
+async fn beats_that_never_say_who_appears_are_flagged_when_the_story_has_named_characters() {
+    let h = harness(Opts::default());
+    let mut request = create_req(4);
+    request.ajustes.ia.mode = AiMode::Detallado;
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::GuionAprobado).await;
+    h.app
+        .submit_story_memory(
+            &id,
+            serde_json::json!({
+                "research": {"real_subject": false},
+                "protagonist": {"name": "Ana", "appearance": "pelo corto negro, abrigo rojo"},
+                "characters": [{"name": "Luis", "appearance": "alto, de barba"}, {"name": "Marta", "appearance": "pelo rizado, gafas"}],
+            }),
+        )
+        .await
+        .unwrap();
+    let p = h.app.get(&id).await.unwrap();
+    let report = h
+        .app
+        .submit_beats(&id, split_script_into(&p, 4), None)
+        .await
+        .unwrap();
+    assert!(report.ok, "{report:?}");
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.code == "cast_coverage_low"),
+        "{:?}",
+        report.warnings
+    );
+}

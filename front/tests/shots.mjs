@@ -420,7 +420,7 @@ async function verificarCuenta(b) {
 async function verificarMocks(b) {
   console.log("Lista de proyectos");
   await enTodosLosAnchos(b, "01-proyectos", `${BASE}/`, "document.querySelectorAll('.project').length >= 3 && !document.querySelector('.skeleton')");
-  ok(await b.evaluar("document.querySelector('#salud .tools') !== null"), "estado del sistema visible");
+  ok(await b.evaluar("document.querySelector('#salud .status-line') !== null"), "estado del sistema visible");
 
   await b.clic("#tema-oscuro");
   ok(await b.evaluar("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.documentElement).colorScheme === 'dark' && document.querySelector('#tema-oscuro').getAttribute('aria-pressed') === 'true'"), "el selector aplica el tema oscuro");
@@ -675,7 +675,8 @@ async function verificarMocks(b) {
     await enTodosLosAnchos(b, "10-vacio", `${BASE_VACIO}/`, "document.querySelector('.empty')");
   }
   // El 503 de /api/cuenta/vincular es el caso «sin conexión» que se provoca a propósito.
-  const inesperados = b.consola.filter((x) => !/status of 503.*\/api\/cuenta\/vincular/.test(x));
+  // El 429 de ensamblar es el caso «cuota agotada» que la prueba provoca a propósito.
+  const inesperados = b.consola.filter((x) => !/status of 503.*\/api\/cuenta\/vincular/.test(x) && !/status of 429.*\/etapas\/ensamblar/.test(x));
   ok(inesperados.length === 0, "sin errores de consola ni violaciones de CSP" + (inesperados.length ? ": " + inesperados.slice(0, 3).join(" | ") : ""));
 }
 

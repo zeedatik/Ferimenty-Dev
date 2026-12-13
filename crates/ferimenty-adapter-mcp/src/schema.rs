@@ -439,6 +439,11 @@ fn build() -> Catalog {
                 "description":"SOLO si el video cuenta una obra o hecho que ya existe (película, serie, libro, juego, suceso): cuánto detallarlo. low = lo esencial (3 a 5 momentos clave), medium = la historia completa (6 a 10), high = a fondo, con la cadena causal (10 a 20). Es la respuesta de la persona a options.work_detail; con ella el servidor revisa cuántos momentos clave marca tu plan."}),
             ),
             (
+                "voice_id",
+                json!({"type":"string","maxLength":120,
+                "description":"Voz del proyecto (voice_id de list_voices o de get_video_options). Se fija AL CREAR el proyecto: después de aprobar el guion ya no se puede cambiar. La respuesta devuelve la voz resuelta (voice.resolved_voice_id)."}),
+            ),
+            (
                 "visual_tier",
                 json!({"type":"string","enum":["standard","cinematic"],
                 "description":"Techo visual de lo que dibuja la IA de pago. standard: formas, degradados, máscaras (96 KB y 600 elementos por escena). cinematic: además filtros acotados (brillo, desenfoque de profundidad, grano, lluvia, ruido, luz), patrones y mezcla de capas, hasta 400 KB y 3000 elementos por escena y 120 pistas de movimiento; tarda más y gasta más del plan de la persona. Solo si la persona lo quiere (options.questions[visual_tier])."}),
