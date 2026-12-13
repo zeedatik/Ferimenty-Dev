@@ -83,6 +83,10 @@ pub struct SceneBrief {
     /// detalle y más peso. Nombre del momento.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_moment: Option<String>,
+    /// La escena es la segunda toma de una misma idea (antes y después, abierta y cerrada, contraste): puede repetir
+    /// plano y lugar de la anterior, pero tiene que decir qué cambió.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub before_after: bool,
 }
 
 fn issue(scene: &str, path: &str, message: impl Into<String>, hint: &str) -> ValidationIssue {
@@ -245,12 +249,15 @@ pub fn check_brief(brief: &SceneBrief, previous: Option<&SceneBrief>) -> Vec<Val
                 "cambia plano, lugar o composición y descríbelo en una frase",
             ));
         }
-        if prev.shot == brief.shot && prev.place.trim().eq_ignore_ascii_case(brief.place.trim()) {
+        if !brief.before_after
+            && prev.shot == brief.shot
+            && prev.place.trim().eq_ignore_ascii_case(brief.place.trim())
+        {
             errors.push(issue(
                 s,
                 "/shot",
                 "mismo plano y mismo lugar que la escena anterior",
-                "cambia el plano (wide, medium, full_body, detail, top_down, low_angle, subjective) o el lugar",
+                "cambia el plano (wide, medium, full_body, detail, top_down, low_angle, subjective) o el lugar; si es la segunda toma de un antes y después, marca before_after: true",
             ));
         }
     }
@@ -380,6 +387,7 @@ mod tests {
             different_from_previous: "pasa del interior al exterior con plano general".into(),
             metaphor: None,
             key_moment: None,
+            before_after: false,
         }
     }
 
@@ -484,6 +492,15 @@ mod tests {
         for p in ["/motion", "/place", "/different_from_previous"] {
             assert!(paths.iter().any(|x| x.ends_with(p)), "{p}: {paths:?}");
         }
+    }
+
+    #[test]
+    fn a_before_after_pair_may_repeat_shot_and_place() {
+        let prev = brief("s01", PlanShot::Medium, "Sala", PlanBody::Full);
+        let mut b = brief("s02", PlanShot::Medium, "sala", PlanBody::Full);
+        b.before_after = true;
+        b.different_from_previous = "misma puerta, ahora cerrada".into();
+        assert!(check_brief(&b, Some(&prev)).is_empty());
     }
 
     #[test]

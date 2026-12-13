@@ -350,6 +350,12 @@ pub struct IllustrationTask {
     pub auto: Option<bool>,
     pub narration: String,
     pub concept: String,
+    /// Narración de las dos escenas anteriores (la más cercana al final), para dar continuidad.
+    #[serde(default)]
+    pub previous: Vec<String>,
+    /// Narración de la escena siguiente, para saber hacia dónde va la historia.
+    #[serde(default)]
+    pub next: Option<String>,
     /// Sujeto que la dirección de la escena quiere ver, si lo hay.
     pub subject: Option<String>,
     /// La escena ya tiene spec y se puede sustituir su arte (si no, hay que generar las escenas antes).

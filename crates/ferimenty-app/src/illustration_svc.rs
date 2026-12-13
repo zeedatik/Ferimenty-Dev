@@ -587,6 +587,11 @@ impl IllustrationService for App {
                     auto: mark.map(|m| m.auto),
                     narration: beat.texto_narracion.clone(),
                     concept: beat.concepto.clone(),
+                    previous: p.beats[index.saturating_sub(2)..index]
+                        .iter()
+                        .map(|b| b.texto_narracion.clone())
+                        .collect(),
+                    next: p.beats.get(index + 1).map(|b| b.texto_narracion.clone()),
                     subject: direction
                         .and_then(|d| d.subject.as_ref().map(|s| s.name.clone()))
                         .or_else(|| {

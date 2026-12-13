@@ -67,6 +67,7 @@ async fn plan_all(h: &common::Harness, id: &ProjectId) {
             different_from_previous: "cambia el plano y el lugar por completo".into(),
             metaphor: None,
             key_moment: None,
+            before_after: false,
         })
         .collect();
     let report = h.app.plan_scene_visuals(id, briefs).await.unwrap();
@@ -633,6 +634,7 @@ async fn drawing_is_refused_until_every_scene_has_a_varied_visual_plan() {
         different_from_previous: String::new(),
         metaphor: None,
         key_moment: None,
+        before_after: false,
     };
     let report = h.app.plan_scene_visuals(&id, vec![bad]).await.unwrap();
     assert!(

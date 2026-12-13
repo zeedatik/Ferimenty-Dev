@@ -79,6 +79,7 @@ fn brief_schema() -> Value {
         "mood_and_light":{"type":"string","maxLength":160},
         "different_from_previous":{"type":"string","maxLength":300,"description":"en qué se distingue de la escena anterior (plano, lugar, composición); obligatorio desde la segunda escena"},
         "metaphor":{"type":"string","maxLength":200,"description":"opcional: imagen simbólica que refuerza la idea"},
+        "before_after":{"type":"boolean","description":"true si esta escena es la SEGUNDA toma de la misma idea (antes y después, puerta abierta y luego cerrada, un contraste): puede repetir el plano y el lugar de la anterior, pero different_from_previous debe decir qué cambió"},
         "key_moment":{"type":"string","maxLength":120,"description":"si la escena es un momento imprescindible o mítico de algo real (la pelea del club, la alfombra roja), su nombre: exige más detalle (plano wide, full_body, low_angle, subjective o top_down; 3 piezas en movimiento, 3 objetos y luz descrita)"}}})
 }
 

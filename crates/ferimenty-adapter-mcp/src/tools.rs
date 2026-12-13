@@ -557,9 +557,20 @@ where
                 )
             }
             "get_illustration_tasks" => {
-                let tasks = self.app.illustration_tasks(&project()?).await?;
+                let id = project()?;
+                let tasks = self.app.illustration_tasks(&id).await?;
+                let mut body = json!(tasks);
+                // La memoria de la historia (personajes con su aspecto, lugares, época y tono) llega junto a las
+                // escenas: es contexto para ilustrar con coherencia, no un límite.
+                if let Ok(p) = self.app.get(&id).await
+                    && let Ok(script) = script_view(&p, None)
+                    && let Some(memory) =
+                        script.get("story_memory").or_else(|| script.get("memory"))
+                {
+                    body["story_memory"] = memory.clone();
+                }
                 (
-                    json!(tasks),
+                    body,
                     "Escenas que debe ilustrar la IA externa, con el estilo propio y las reglas del dibujo.",
                 )
             }
