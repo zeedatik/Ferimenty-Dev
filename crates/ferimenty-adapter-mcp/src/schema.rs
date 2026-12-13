@@ -60,7 +60,7 @@ fn motion_schema() -> Value {
 /// Plan visual de una escena: lo que la IA decide ANTES de dibujar.
 fn brief_schema() -> Value {
     json!({"type":"object","additionalProperties":false,
-        "required":["scene_id","what_happens","place","shot","motion","mood_and_light"],
+        "required":["scene_id","what_happens","place","shot","objects","motion","mood_and_light"],
         "properties":{
         "scene_id":{"type":"string","pattern":"^s[0-9]{1,10}$"},
         "what_happens":{"type":"string","maxLength":400,"description":"qué ocurre y qué se debe VER, una frase de 6 a 60 palabras con verbo (no el tema ni lo que se dice)"},
@@ -72,13 +72,14 @@ fn brief_schema() -> Value {
             "pose":{"type":"string","maxLength":160,"description":"qué hace con el cuerpo: corre hacia la cámara, se sienta, señala, cae…"},
             "body":{"type":"string","enum":["full","half","bust"],"description":"cuánto del cuerpo se ve; una acción pide full o half"},
             "expression":{"type":"string","maxLength":80}}}},
-        "objects":{"type":"array","maxItems":12,"items":{"type":"string","maxLength":80}},
+        "objects":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"string","maxLength":80},"description":"objetos o rasgos del lugar que cuentan la historia (la jeringa, el cartel de neón, la cámara de cine); al menos uno"},
         "motion":{"type":"array","minItems":2,"maxItems":10,"items":{"type":"object","additionalProperties":false,"required":["piece","action"],"properties":{
             "piece":{"type":"string","maxLength":80},
             "action":{"type":"string","maxLength":200,"description":"cómo y cuándo se mueve: entra corriendo por la izquierda al empezar, las cartas se reparten una a una…"}}}},
         "mood_and_light":{"type":"string","maxLength":160},
         "different_from_previous":{"type":"string","maxLength":300,"description":"en qué se distingue de la escena anterior (plano, lugar, composición); obligatorio desde la segunda escena"},
-        "metaphor":{"type":"string","maxLength":200,"description":"opcional: imagen simbólica que refuerza la idea"}}})
+        "metaphor":{"type":"string","maxLength":200,"description":"opcional: imagen simbólica que refuerza la idea"},
+        "key_moment":{"type":"string","maxLength":120,"description":"si la escena es un momento imprescindible o mítico de algo real (la pelea del club, la alfombra roja), su nombre: exige más detalle (plano wide, full_body, low_angle, subjective o top_down; 3 piezas en movimiento, 3 objetos y luz descrita)"}}})
 }
 
 fn text(max: u32) -> Value {
@@ -219,6 +220,15 @@ pub(crate) fn document_schema(name: &str) -> Option<Value> {
 
 type Catalog = BTreeMap<&'static str, (Tool, jsonschema::Validator)>;
 static CATALOG: LazyLock<Catalog> = LazyLock::new(build);
+
+/// ¿La herramienta solo lee? (anotación `readOnlyHint` del catálogo).
+pub(crate) fn is_read_only(name: &str) -> bool {
+    CATALOG
+        .get(name)
+        .and_then(|(tool, _)| tool.annotations.as_ref())
+        .and_then(|a| a.read_only_hint)
+        .unwrap_or(false)
+}
 
 pub(crate) fn tools() -> Vec<Tool> {
     CATALOG.values().map(|(tool, _)| tool.clone()).collect()
@@ -602,6 +612,76 @@ fn build() -> Catalog {
         )],
     );
     add(
+        "review_script",
+        "REVISA tu propio guion como lo haría un crítico exigente, ANTES de mostrárselo a la persona. Puntúa los siete criterios de 0 a 2 (gancho, protagonista, conflicto_apuestas, arco, cierre, desarrollo, ritmo_claridad): 2 = sólido, 1 = aceptable con peros, 0 = falta o falla. El servidor calcula la nota (0 a 10) y los vetos (sin protagonista con nombre propio o sin gancho en la primera frase no se aprueba). Nombra al menos dos debilidades CONCRETAS aunque apruebes (un gancho flojo, un tramo lento, un dato sin verificar, un final apresurado). Si es un tema real, verifica hechos y fechas y revisa que estén los momentos imprescindibles. Si la nota queda por debajo del umbral o hay veto, reescribe con write_script atendiendo tus debilidades y vuelve a revisar; no se lo muestres a la persona hasta aprobar tu propia revisión. La revisión queda guardada como evaluación de esa versión del guion.",
+        Change,
+        true,
+        false,
+        &["criteria", "weaknesses"],
+        &[
+            (
+                "criteria",
+                json!({"type":"object","additionalProperties":false,
+                "required":["gancho","protagonista","conflicto_apuestas","arco","cierre","desarrollo","ritmo_claridad"],
+                "properties":{
+                    "gancho":{"type":"integer","minimum":0,"maximum":2},
+                    "protagonista":{"type":"integer","minimum":0,"maximum":2},
+                    "conflicto_apuestas":{"type":"integer","minimum":0,"maximum":2},
+                    "arco":{"type":"integer","minimum":0,"maximum":2},
+                    "cierre":{"type":"integer","minimum":0,"maximum":2},
+                    "desarrollo":{"type":"integer","minimum":0,"maximum":2},
+                    "ritmo_claridad":{"type":"integer","minimum":0,"maximum":2}}}),
+            ),
+            (
+                "weaknesses",
+                json!({"type":"array","minItems":2,"maxItems":8,"items":{"type":"string","maxLength":300}}),
+            ),
+            ("comments", text(1200)),
+        ],
+    );
+    add(
+        "submit_story_memory",
+        "Entrega la memoria de la historia: quién es el protagonista y cada personaje con su ASPECTO (si es real, el verificado: pelo, ojos, edad, ropa característica), los lugares con su luz y sus objetos, los objetos que se repiten, el tono y los motivos. Es lo que la persona ve en «Memoria del guion» y lo que debes usar al ilustrar; sustituye a la extracción automática de un modelo pequeño, que se equivoca. Hazlo al aprobar el guion y antes de planear las escenas. Marca inferred=true en lo que no verificaste.",
+        Change,
+        true,
+        false,
+        &["protagonist"],
+        &[
+            (
+                "protagonist",
+                json!({"type":"object","required":["name"],"additionalProperties":false,"properties":{
+                "name":{"type":"string","maxLength":120},"role":{"type":"string","maxLength":200},"appearance":{"type":"string","maxLength":600},
+                "personality":{"type":"string","maxLength":400},"goal":{"type":"string","maxLength":300},"flaw":{"type":"string","maxLength":300},
+                "distinguishing_features":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":120}},"inferred":{"type":"boolean"}}}),
+            ),
+            (
+                "characters",
+                json!({"type":"array","maxItems":24,"items":{"type":"object","required":["name"],"additionalProperties":false,"properties":{
+                "name":{"type":"string","maxLength":120},"role":{"type":"string","maxLength":200},"appearance":{"type":"string","maxLength":600},
+                "personality":{"type":"string","maxLength":400},"relation":{"type":"string","maxLength":300},
+                "distinguishing_features":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":120}},"inferred":{"type":"boolean"}}}}),
+            ),
+            (
+                "locations",
+                json!({"type":"array","maxItems":16,"items":{"type":"object","required":["id","name"],"additionalProperties":false,"properties":{
+                "id":{"type":"string","maxLength":60},"name":{"type":"string","maxLength":120},"kind":{"type":"string","enum":["principal","secundaria"]},
+                "description":{"type":"string","maxLength":500},"light":{"type":"string","maxLength":200},"time_of_day":{"type":"string","maxLength":80},
+                "weather":{"type":"string","maxLength":80},"colors":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":40}},
+                "objects":{"type":"array","maxItems":12,"items":{"type":"string","maxLength":80}},"inferred":{"type":"boolean"}}}}),
+            ),
+            (
+                "recurring_props",
+                json!({"type":"array","maxItems":16,"items":{"type":"object","required":["name"],"additionalProperties":false,"properties":{
+                "name":{"type":"string","maxLength":80},"description":{"type":"string","maxLength":300},"owner":{"type":"string","maxLength":80},"accessory_id":{"type":"string","maxLength":60}}}}),
+            ),
+            ("tone", text(200)),
+            (
+                "motifs",
+                json!({"type":"array","maxItems":10,"items":{"type":"string","maxLength":120}}),
+            ),
+        ],
+    );
+    add(
         "plan_scene_visuals",
         "PLANEA cómo se ilustrará cada escena ANTES de dibujar (es lo que hacía el director del modelo pequeño y evita que todas las escenas salgan con la misma composición mientras el guion cuenta acción). Para cada escena, escribe: qué ocurre y qué se debe VER (con verbo), el lugar, el plano (wide, medium, full_body, detail, top_down, low_angle o subjective), quién actúa y cuánto cuerpo se ve (una acción pide cuerpo, no solo la cara), los objetos que cuentan la historia, al menos DOS piezas que se mueven y cómo, la emoción y la luz, y en qué se distingue de la escena anterior. Piensa cada escena leyendo su narración: qué verbos y qué sustantivos hay, qué se puede mostrar en vez de decir. Reglas que el servidor comprueba: una acción no se cuenta con bustos; un plano wide o full_body muestra figuras enteras; dos escenas seguidas no repiten plano y lugar; en el conjunto hay variedad de planos, no más del 30 % de escenas solo con bustos, algún plano general y algún detalle. Entrega las escenas por tandas (de 10 a 20 por llamada); lo rechazado vuelve con el motivo para corregir solo eso. submit_scene_art no funciona hasta que TODAS las escenas están planeadas y el conjunto tiene variedad. Cuesta pocas palabras por escena y es lo que más mejora el video.",
         Add,
@@ -624,7 +704,7 @@ fn build() -> Catalog {
     );
     add(
         "define_art_assets",
-        "Define UNA vez las piezas que se repiten en el video (cada personaje con sus expresiones, los fondos, los objetos recurrentes) para no volver a dibujarlas en cada escena. Entrega un <svg><defs> con elementos que llevan `id` (por ejemplo <g id=\"ana-neutral\">, <g id=\"ana-sorpresa\">, <g id=\"plaza-fondo\">). Cada escena las compone después con <use href=\"#ana-neutral\" x=\"…\" y=\"…\"/> dentro de sus grupos, y mueve, escala o gira cada uso con transform o con motion.tracks: la escena que escribes pesa 2 a 4 KB en vez de 20 a 60, y esa diferencia es el uso del plan de la persona. Mismas reglas de dibujo que submit_scene_art (formas básicas, hex o var(--tok-*), sin texto ni scripts); hasta 200 KB y 1500 elementos entre todas las piezas. Si defines un id que ya existe, lo reemplaza; devuelve los ids disponibles. Hazlo después de define_beats y antes de la primera escena, con todos los personajes y fondos que ya sabes que vas a usar.",
+        "Define UNA vez las piezas que se repiten en el video (cada personaje con sus expresiones, los fondos, los objetos recurrentes) para no volver a dibujarlas en cada escena. Entrega un <svg><defs> con elementos que llevan `id` (por ejemplo <g id=\"ana-neutral\">, <g id=\"ana-sorpresa\">, <g id=\"plaza-fondo\">). Cada escena las compone después con <use href=\"#ana-neutral\" x=\"…\" y=\"…\"/> dentro de sus grupos, y mueve, escala o gira cada uso con transform o con motion.tracks: lo que se repite no lo reescribes; el fondo, la luz, los objetos y los gestos propios de cada escena sí los dibujas completos. Mismas reglas de dibujo que submit_scene_art (formas básicas, hex o var(--tok-*), sin texto ni scripts); hasta 200 KB y 1500 elementos entre todas las piezas. Si defines un id que ya existe, lo reemplaza; devuelve los ids disponibles. Hazlo después de planear las escenas (plan_scene_visuals) y antes de la primera escena, con todos los personajes de cuerpo completo y los fondos que ya sabes que vas a usar. Una mano nunca es una pieza suelta: va dentro del brazo.",
         Add,
         true,
         false,
@@ -642,7 +722,7 @@ fn build() -> Catalog {
     );
     add(
         "submit_scene_art",
-        "Para IAs grandes: entrega la ESCENA COMPLETA dibujada por ti, siguiendo su plan (REQUIERE que antes hayas planeado TODAS las escenas con plan_scene_visuals y que el plan tenga variedad: si no, devuelve plan_needs_work), a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, imágenes ni estilos. Hasta 96 KB y 600 nodos. AHORRA EL USO DEL PLAN DE LA PERSONA: no redibujes en cada escena lo que se repite; define personajes, fondos y objetos una vez con define_art_assets y compón cada escena con <use href=\"#id\">; una escena típica debe pesar 2 a 4 KB. Entrega bien a la primera: no reenvíes una escena por detalles menores y revisa con get_contact_sheet (una sola imagen de todas las escenas), no con una vista previa por escena. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) cada elemento que deba entrar o moverse va en su propio <g> de PRIMER NIVEL: el motor los anima uno tras otro (entrada escalonada, énfasis y cámara) y lo que no esté en un grupo de primer nivel queda fijo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = pista del grupo con x y un vaivén repetido (repeat, yoyo) de y y r pequeños; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. La cámara (push-in, pan…) ya se mueve sola. Al terminar llama a get_scene_preview, mira la imagen y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
+        "Para IAs grandes: entrega la ESCENA COMPLETA dibujada por ti, siguiendo su plan (REQUIERE que antes hayas planeado TODAS las escenas con plan_scene_visuals y que el plan tenga variedad: si no, devuelve plan_needs_work), a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, imágenes ni estilos. Hasta 96 KB y 600 nodos. LA CALIDAD VA PRIMERO; el ahorro sale de no repetir lo que ya hiciste: define personajes (con cabeza, torso, brazos y piernas), fondos y objetos que se repiten una vez con define_art_assets y compón cada escena con <use href=\"#id\">, pero dibuja completo lo propio de la escena (fondo de ese lugar, luz, objetos y gestos de esa acción). Acierta a la primera y reenvía una escena si se ve una mano suelta, personajes encimados, una cara deforme o amontonamiento; revisa todo con get_contact_sheet (una sola imagen), no con una vista previa por escena. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) cada elemento que deba entrar o moverse va en su propio <g> de PRIMER NIVEL: el motor los anima uno tras otro (entrada escalonada, énfasis y cámara) y lo que no esté en un grupo de primer nivel queda fijo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = pista del grupo con x y un vaivén repetido (repeat, yoyo) de y y r pequeños; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. La cámara (push-in, pan…) ya se mueve sola. Al terminar llama a get_scene_preview, mira la imagen y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
         Change,
         true,
         true,
@@ -909,7 +989,7 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 45] = [
+    const EXPECTED: [&str; 47] = [
         "approve_script",
         "assemble_video",
         "cancel_job",
@@ -947,18 +1027,20 @@ mod tests {
         "regenerate_scene",
         "reopen_from",
         "revert_scene_image",
+        "review_script",
         "run_all",
         "run_stage",
         "set_scene_voice",
         "submit_scene_art",
         "submit_scene_illustration",
         "submit_scene_spec",
+        "submit_story_memory",
         "validate_scene",
         "write_script",
     ];
 
     #[test]
-    fn closed_list_of_45_tools() {
+    fn closed_list_of_47_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());

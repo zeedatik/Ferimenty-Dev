@@ -74,6 +74,26 @@ pub trait PipelineService: Send + Sync {
         beats: Vec<BeatInput>,
         expected_version: Option<u64>,
     ) -> Result<ValidationReport, FerimentyError>;
+    /// La IA de pago revisa SU guion con la rúbrica del crítico (siete criterios de 0 a 2, debilidades concretas):
+    /// el servidor calcula el puntaje y los vetos y lo guarda como evaluación de la versión.
+    async fn review_script(
+        &self,
+        _id: &ProjectId,
+        _criteria: serde_json::Value,
+        _weaknesses: Vec<String>,
+        _comments: String,
+    ) -> Result<ScriptReviewReport, FerimentyError> {
+        Err(FerimentyError::NotFound("revisión del guion".into()))
+    }
+    /// La IA de pago entrega la memoria de la historia (protagonista, personajes con su aspecto real verificado,
+    /// lugares, objetos que se repiten) en lugar de que un modelo pequeño la extraiga del texto.
+    async fn submit_story_memory(
+        &self,
+        _id: &ProjectId,
+        _memory: serde_json::Value,
+    ) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("memoria de la historia".into()))
+    }
     async fn get_job(&self, job: &JobId) -> Result<Job, FerimentyError>;
 }
 

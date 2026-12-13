@@ -95,6 +95,9 @@ export const arranqueInstalarModelo = () => req("POST", "/api/arranque/modelo-lo
 export const arranqueCancelarModelo = () => req("POST", "/api/arranque/modelo-local/cancelar", { body: {} });
 export const arranqueOmitirModelo = () => req("POST", "/api/arranque/modelo-local/omitir", { body: {} });
 /** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop". */
+/** ¿Tu IA de pago está trabajando en este proyecto? Mientras sí, la interfaz no lanza etapas por su cuenta. */
+export const controlIa = (id) => req("GET", `/api/proyectos/${enc(id)}/control-ia`);
+export const retomarControlIa = (id) => req("DELETE", `/api/proyectos/${enc(id)}/control-ia`);
 /** Biblioteca de estilos de dibujo de la persona (la consulta una IA de pago por MCP). */
 export const estilos = () => req("GET", "/api/estilos");
 export const estiloCrear = (nombre, descripcion) => req("POST", "/api/estilos", { body: { nombre, descripcion } });

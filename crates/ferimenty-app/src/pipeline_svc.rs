@@ -91,6 +91,153 @@ impl PipelineService for App {
         Ok(())
     }
 
+    async fn review_script(
+        &self,
+        id: &ProjectId,
+        criteria: serde_json::Value,
+        weaknesses: Vec<String>,
+        comments: String,
+    ) -> Result<ferimenty_ports::ScriptReviewReport, FerimentyError> {
+        let inner = &self.inner;
+        inner.ensure_idle(id)?;
+        let mut p = inner.load(id).await?;
+        if p.estado != PipelineState::GuionGenerado {
+            return Err(FerimentyError::InvalidTransition {
+                from: p.estado,
+                to: PipelineState::GuionGenerado,
+            });
+        }
+        let bad = |path: &str, msg: &str, hint: &str| {
+            validation(vec![issue("script_review_rejected", path, msg, Some(hint))])
+        };
+        let parsed = ferimenty_domain::logic::rubric::CriticCriteria::from_json(&criteria)
+            .map_err(|m| bad("/criteria", &m, "siete criterios, cada uno 0, 1 o 2"))?;
+        let concrete = weaknesses
+            .iter()
+            .filter(|w| w.split_whitespace().count() >= 6)
+            .count();
+        if concrete < 2 {
+            return Err(bad(
+                "/weaknesses",
+                "una revisión honesta nombra al menos dos debilidades concretas (de 6 palabras o más cada una)",
+                "aunque apruebes, di qué mejorarías: un gancho flojo, un tramo lento, un dato sin verificar, un final apresurado",
+            ));
+        }
+        if comments.chars().count() > 1200 {
+            return Err(bad(
+                "/comments",
+                "los comentarios admiten hasta 1200 caracteres",
+                "resume",
+            ));
+        }
+        let score = parsed.score();
+        let veto = parsed.veto().map(str::to_owned);
+        let threshold = p.ajustes.umbral_aprobacion_guion;
+        let approved = ferimenty_domain::logic::rubric::script_approved_strict(
+            score,
+            threshold,
+            0,
+            veto.as_deref(),
+        );
+        let mut notes = comments.trim().to_owned();
+        notes.push_str("\n\nDebilidades detectadas:");
+        for w in weaknesses.iter().filter(|w| !w.trim().is_empty()) {
+            notes.push_str("\n- ");
+            notes.push_str(w.trim());
+        }
+        let version = {
+            let last = p
+                .guion
+                .versiones
+                .last_mut()
+                .ok_or_else(|| FerimentyError::NotFound("versión del guion".into()))?;
+            last.feedback = Some(ferimenty_domain::CriticFeedback {
+                score,
+                comentarios: notes,
+                aprobado: approved,
+            });
+            last.version
+        };
+        inner.save(&mut p).await?;
+        let message = if approved {
+            format!(
+                "Revisión guardada: {score:.1}/10 (umbral {threshold:.1}). Ya puedes mostrarle el guion a la persona."
+            )
+        } else if let Some(v) = &veto {
+            format!(
+                "{score:.1}/10 y hay un veto: {v}. Reescribe el guion y vuelve a revisarlo antes de mostrárselo."
+            )
+        } else {
+            format!(
+                "{score:.1}/10, por debajo del umbral {threshold:.1}. Reescribe atendiendo tus debilidades y vuelve a revisarlo antes de mostrárselo."
+            )
+        };
+        Ok(ferimenty_ports::ScriptReviewReport {
+            version,
+            score,
+            threshold,
+            approved,
+            veto,
+            message,
+        })
+    }
+
+    async fn submit_story_memory(
+        &self,
+        id: &ProjectId,
+        memory: serde_json::Value,
+    ) -> Result<(), FerimentyError> {
+        let inner = &self.inner;
+        inner.ensure_idle(id)?;
+        let mut p = inner.load(id).await?;
+        let version = p
+            .guion
+            .versiones
+            .last()
+            .map(|v| (v.version, script_text_hash(&v.texto)))
+            .ok_or_else(|| FerimentyError::NotFound("versión del guion".into()))?;
+        let bad = |msg: &str| {
+            validation(vec![issue(
+                "story_memory_rejected",
+                "/memory",
+                msg,
+                Some(
+                    "protagonist.name, characters[].appearance con el aspecto REAL verificado, locations[] con id y name",
+                ),
+            )])
+        };
+        let mut value = memory;
+        let Some(obj) = value.as_object_mut() else {
+            return Err(bad("la memoria debe ser un objeto"));
+        };
+        obj.insert(
+            "meta".into(),
+            serde_json::json!({
+                "text_sha256": version.1,
+                "depth": "estandar",
+                "extractor": "external_ai",
+                "architecture": "B",
+                "created_at": inner.d.clock.now().to_rfc3339(),
+            }),
+        );
+        let continuity: ferimenty_domain::StoryContinuity =
+            serde_json::from_value(value).map_err(|e| bad(&format!("forma no válida: {e}")))?;
+        if continuity.protagonist.name.trim().is_empty() {
+            return Err(bad("el protagonista necesita nombre"));
+        }
+        if continuity.characters.len() > 24 || continuity.locations.len() > 16 {
+            return Err(bad("hasta 24 personajes y 16 lugares"));
+        }
+        let target = p
+            .guion
+            .versiones
+            .iter_mut()
+            .find(|v| v.version == version.0)
+            .ok_or_else(|| FerimentyError::NotFound("versión del guion".into()))?;
+        target.continuity = Some(continuity);
+        inner.save(&mut p).await
+    }
+
     async fn approve_script(
         &self,
         id: &ProjectId,

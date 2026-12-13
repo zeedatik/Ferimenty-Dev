@@ -677,6 +677,7 @@ async function api(req, res, url) {
     const job = lanzar(p, etapa, (j) => ETAPA_IMPL[etapa](p, j));
     return ok(res, { lanzado: true, job_id: job.id }, 202);
   }
+  if (sub === "control-ia" && (m === "GET" || m === "DELETE")) return ok(res, { activa: false, restan_s: 0 });
   if (sub === "correr-automatico" && m === "POST") {
     const c = await cuerpo(req);
     if (p.estado !== "BORRADOR" && p.estado !== "GUION_GENERADO" && ORDEN.indexOf(p.estado) >= 6) throw new HttpError(409, "INVALID_TRANSITION", "ya está listo");

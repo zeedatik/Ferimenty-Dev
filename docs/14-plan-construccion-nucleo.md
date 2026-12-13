@@ -528,6 +528,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `DELETE /api/estilos/{id}` | `{ok:true}` | borra el estilo y sus imágenes |
 | `POST /api/estilos/{id}/imagenes` | `201` el estilo | cuerpo = la imagen (PNG, JPEG o WebP por los primeros bytes, hasta 5 MiB); hasta 4 por estilo; la misma imagen dos veces es una sola |
 | `DELETE /api/estilos/{id}/imagenes/{imagen}` | el estilo | quita la imagen y borra el archivo |
+| `GET /api/proyectos/{id}/control-ia` | `{activa:bool, restan_s:number}` | si una IA de pago está trabajando en el proyecto (cada acción suya por MCP renueva una marca de 15 min en `ia-control.json`); mientras `activa`, `POST /correr-automatico` y `POST /etapas/{etapa}` responden `409` con `code: IA_CONTROLA` |
+| `DELETE /api/proyectos/{id}/control-ia` | `{activa:false, restan_s:0}` | la persona retoma el control: borra la marca |
 | `GET /api/estilos/{id}/imagenes/{imagen}` | la imagen | para mostrar la miniatura |
 | `GET /api/cuenta` | `{estado:sin_decidir\|invitado\|vinculada,decidido,plan:gratis\|premium,correo,cuota:{limite,usados,restan,reinicia_en},origen,conexion:ok\|sin_conexion,vinculo}` | cuenta opcional (docs/18 DD-1, DD-13): `limite` y `restan` son `null` si no hay tope; `reinicia_en` en RFC 3339 UTC; `vinculo` es `null` o `{estado:pendiente\|vinculada\|expirada\|error,codigo,expira_en}`; con `conexion:sin_conexion` la app sigue funcionando y no bloquea nada |
 | `POST /api/cuenta/vincular` | `202` `{codigo,url,expira_en,navegador_abierto}` | cuerpo `{}`; el servidor abre en el navegador del sistema la página de acceso del dominio oficial; la interfaz solo muestra el código y nunca pide contraseña |

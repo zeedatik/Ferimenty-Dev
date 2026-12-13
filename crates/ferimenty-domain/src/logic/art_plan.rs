@@ -79,6 +79,10 @@ pub struct SceneBrief {
     pub different_from_previous: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metaphor: Option<String>,
+    /// Si la escena es un momento imprescindible o mítico de algo real (la pelea del club, la alfombra roja): lleva más
+    /// detalle y más peso. Nombre del momento.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_moment: Option<String>,
 }
 
 fn issue(scene: &str, path: &str, message: impl Into<String>, hint: &str) -> ValidationIssue {
@@ -167,6 +171,71 @@ pub fn check_brief(brief: &SceneBrief, previous: Option<&SceneBrief>) -> Vec<Val
             "en un plano general o de cuerpo completo las figuras se ven enteras (body=full)",
         ));
     }
+    // Lo genérico no cuenta: cada escena se describe con sus propias palabras y con lo que hay en ella.
+    let norm = |t: &str| {
+        t.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    let what = norm(&brief.what_happens);
+    for (n, c) in brief.characters.iter().enumerate() {
+        if norm(&c.pose) == what || words(&c.pose) < 3 {
+            errors.push(issue(
+                s,
+                &format!("/characters/{n}/pose"),
+                "la pose de cada personaje debe decir qué hace su cuerpo, con sus propias palabras (no repetir la frase de la escena)",
+                "p. ej. «corre encorvado, un brazo cubriéndose la cara» o «retrocede un paso con las palmas arriba»",
+            ));
+        }
+    }
+    if brief.objects.iter().filter(|o| o.trim().len() >= 3).count() == 0 {
+        errors.push(issue(
+            s,
+            "/objects",
+            "faltan los objetos o rasgos del lugar que cuentan la historia",
+            "nombra al menos uno: la jeringa, el cartel de neón, la cámara de cine, los contenedores…",
+        ));
+    }
+    if brief.motion.iter().any(|m| norm(&m.action) == what) {
+        errors.push(issue(
+            s,
+            "/motion",
+            "una acción de movimiento repite la frase de la escena",
+            "di cómo se mueve la pieza (entra por la izquierda corriendo, cae despacio, parpadea)",
+        ));
+    }
+    let crowd_ok = matches!(brief.shot, PlanShot::Wide | PlanShot::TopDown);
+    if brief.characters.len() > 4 && !crowd_ok {
+        errors.push(issue(
+            s,
+            "/characters",
+            "demasiados personajes para este plano: se amontonan",
+            "usa wide o top_down para una multitud, o deja como máximo 4 personajes principales en esta escena",
+        ));
+    }
+    if let Some(moment) = brief.key_moment.as_deref().filter(|m| !m.trim().is_empty()) {
+        let rich = matches!(
+            brief.shot,
+            PlanShot::Wide
+                | PlanShot::FullBody
+                | PlanShot::LowAngle
+                | PlanShot::Subjective
+                | PlanShot::TopDown
+        );
+        if !rich
+            || brief.motion.len() < 3
+            || brief.objects.len() < 3
+            || words(&brief.mood_and_light) < 4
+        {
+            errors.push(issue(
+                s,
+                "/key_moment",
+                format!("«{moment}» es un momento imprescindible y necesita más detalle"),
+                "plano wide, full_body, low_angle, subjective o top_down; al menos 3 piezas que se mueven, 3 objetos o rasgos del lugar y una luz descrita con 4 palabras o más",
+            ));
+        }
+    }
     if let Some(prev) = previous {
         if words(&brief.different_from_previous) < 4 {
             errors.push(issue(
@@ -195,6 +264,36 @@ pub fn check_plan(ordered: &[&SceneBrief]) -> Vec<String> {
     let n = ordered.len();
     if n < 4 {
         return problems;
+    }
+    // Texto de relleno repetido entre escenas (poses o movimientos copiados).
+    let mut seen: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let norm = |t: &str| {
+        t.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    for b in ordered {
+        let mut own = std::collections::BTreeSet::new();
+        for c in &b.characters {
+            own.insert(norm(&c.pose));
+        }
+        for m in &b.motion {
+            own.insert(norm(&m.action));
+        }
+        for t in own {
+            *seen.entry(t).or_default() += 1;
+        }
+    }
+    if let Some((text, count)) = seen
+        .iter()
+        .filter(|(_, c)| **c >= 3)
+        .max_by_key(|(_, c)| **c)
+    {
+        let short: String = text.chars().take(60).collect();
+        problems.push(format!(
+            "el texto «{short}» se repite en {count} escenas: describe cada escena con sus propias palabras"
+        ));
     }
     let mut run = 1;
     for w in ordered.windows(2) {
@@ -262,25 +361,88 @@ mod tests {
             shot,
             characters: vec![PlanCharacter {
                 who: "Matt".into(),
-                pose: "corre hacia la cámara".into(),
+                pose: format!("corre hacia la cámara en {id}"),
                 body,
                 expression: "pánico".into(),
             }],
-            objects: vec![],
+            objects: vec![format!("linterna rota de {id}")],
             motion: vec![
                 PlanMotion {
                     piece: "matt".into(),
-                    action: "entra corriendo por la izquierda".into(),
+                    action: format!("entra corriendo por la izquierda en {id}"),
                 },
                 PlanMotion {
                     piece: "humo".into(),
-                    action: "sube lento todo el tiempo".into(),
+                    action: format!("sube lento en {id}"),
                 },
             ],
             mood_and_light: "tensión, luz roja de emergencia".into(),
             different_from_previous: "pasa del interior al exterior con plano general".into(),
             metaphor: None,
+            key_moment: None,
         }
+    }
+
+    #[test]
+    fn boilerplate_poses_missing_objects_and_overcrowding_are_rejected() {
+        let mut b = brief("s01", PlanShot::Medium, "pasillo", PlanBody::Full);
+        b.characters[0].pose = b.what_happens.clone();
+        b.objects.clear();
+        b.characters = (0..5).map(|_| b.characters[0].clone()).collect();
+        let paths: Vec<String> = check_brief(&b, None).into_iter().map(|i| i.path).collect();
+        for p in ["/pose", "/objects", "/characters"] {
+            assert!(paths.iter().any(|x| x.contains(p)), "{p}: {paths:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_moment_needs_more_detail() {
+        let mut b = brief("s01", PlanShot::Medium, "club", PlanBody::Full);
+        b.key_moment = Some("la pelea del club".into());
+        assert!(
+            check_brief(&b, None)
+                .iter()
+                .any(|i| i.path.ends_with("/key_moment"))
+        );
+        b.shot = PlanShot::Wide;
+        b.motion.push(PlanMotion {
+            piece: "multitud".into(),
+            action: "se abre en círculo alrededor".into(),
+        });
+        b.objects = vec![
+            "barra".into(),
+            "luces de neón".into(),
+            "mesas volcadas".into(),
+        ];
+        b.mood_and_light = "caos, luz roja y humo".into();
+        assert!(
+            check_brief(&b, None).is_empty(),
+            "{:?}",
+            check_brief(&b, None)
+        );
+    }
+
+    #[test]
+    fn copied_boilerplate_across_scenes_is_a_plan_problem() {
+        let mut v: Vec<SceneBrief> = (0..6)
+            .map(|i| {
+                brief(
+                    &format!("s{i:02}"),
+                    [PlanShot::Wide, PlanShot::Medium, PlanShot::FullBody][i % 3],
+                    &format!("lugar {i}"),
+                    PlanBody::Full,
+                )
+            })
+            .collect();
+        for b in &mut v {
+            b.motion[1].action = "luz y reflejos se desplazan por el escenario".into();
+        }
+        let refs: Vec<&SceneBrief> = v.iter().collect();
+        assert!(
+            check_plan(&refs).iter().any(|p| p.contains("se repite")),
+            "{:?}",
+            check_plan(&refs)
+        );
     }
 
     #[test]

@@ -276,6 +276,13 @@ where
         args: &Value,
     ) -> Result<CallToolResult, FerimentyError> {
         let project = || arg::<ProjectId>(args, "project_id");
+        // Cada acción de la IA que cambia algo renueva su marca de control (15 min): la interfaz no lanza etapas
+        // por su cuenta mientras tanto, para no empalmarse con ella.
+        if !crate::schema::is_read_only(name)
+            && let Ok(id) = project()
+        {
+            self.touch_ai_lease(&id).await;
+        }
         let scene = || {
             args["scene_id"]
                 .as_str()
@@ -427,7 +434,59 @@ where
                     "Versión del guion.",
                 )
             }
+            "review_script" => {
+                let id = project()?;
+                let report = self
+                    .app
+                    .review_script(
+                        &id,
+                        args["criteria"].clone(),
+                        arg(args, "weaknesses")?,
+                        arg::<Option<String>>(args, "comments")?.unwrap_or_default(),
+                    )
+                    .await?;
+                let next = if report.approved {
+                    "Entrega la memoria de la historia con submit_story_memory y muéstrale el guion a la persona para su aprobación."
+                } else {
+                    "Reescribe con write_script atendiendo tus debilidades y vuelve a revisar con review_script."
+                };
+                (
+                    json!({"review": report, "next": next}),
+                    "Revisión del guion guardada.",
+                )
+            }
+            "submit_story_memory" => {
+                let id = project()?;
+                let memory = json!({
+                    "protagonist": args["protagonist"],
+                    "characters": args.get("characters").cloned().unwrap_or(json!([])),
+                    "locations": args.get("locations").cloned().unwrap_or(json!([])),
+                    "recurring_props": args.get("recurring_props").cloned().unwrap_or(json!([])),
+                    "tone": args.get("tone").cloned().unwrap_or(json!("")),
+                    "motifs": args.get("motifs").cloned().unwrap_or(json!([])),
+                });
+                self.app.submit_story_memory(&id, memory).await?;
+                (
+                    json!({"ok": true, "next": "Con el guion aprobado, define los beats con define_beats."}),
+                    "Memoria de la historia guardada.",
+                )
+            }
             "approve_script" => {
+                // La IA debe haber revisado SU guion antes de pedir la aprobación de la persona.
+                let current = self.app.get(&project()?).await?;
+                let wanted: u32 = arg(args, "script_version")?;
+                let reviewed = current
+                    .guion
+                    .versiones
+                    .iter()
+                    .find(|v| v.version == wanted)
+                    .is_some_and(|v| v.feedback.is_some());
+                if !reviewed {
+                    return Ok(failure(
+                        json!({"ok": false, "code": "script_not_reviewed"}),
+                        "Antes de pedir la aprobación, revisa tu guion con review_script (rúbrica del crítico) y reescribe si no pasa.",
+                    ));
+                }
                 let state = self
                     .app
                     .approve_script(&project()?, arg(args, "script_version")?)
@@ -1216,6 +1275,21 @@ where
             return Err(FerimentyError::PathDenied("artefacto no regular".into()));
         }
         Ok(path)
+    }
+
+    async fn touch_ai_lease(&self, id: &ProjectId) {
+        let until = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+            + 15 * 60;
+        let _ = self
+            .artifacts
+            .put_bytes(
+                id,
+                "ia-control.json",
+                json!({"hasta": until}).to_string().as_bytes(),
+            )
+            .await;
     }
 
     pub(crate) async fn png_bytes(

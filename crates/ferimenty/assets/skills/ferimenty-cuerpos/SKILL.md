@@ -45,7 +45,11 @@ Una rotación positiva `r` gira en sentido horario: en la pierna o el brazo izqu
 - **Caer o desmayarse:** el grupo `ana` gira `r` de 0 a 90 con pivote en los pies y baja un poco en `y`.
 - **Respirar/esperar:** torso `s` 1 → 1.02 → 1, `repeat` alto.
 
+## Manos
+La mano va **dentro de la pieza del brazo** (el brazo ya trae la suya). Nunca definas una pieza «mano» suelta: flota sobre la escena y se ve mal; el servidor la rechaza. Si un personaje agarra algo, usa el brazo completo con el objeto en la mano. Para un primer plano de una mano, dibuja el brazo entrando desde el borde del cuadro.
+
 ## Reglas
+- Todo personaje con cabeza lleva también torso, brazos y piernas como piezas; sin ellos el servidor no te deja dibujar escenas con la biblioteca.
 - Cuerpo entero en planos `wide`, `full_body` y en cualquier acción; busto o medio cuerpo solo para reacciones y diálogo cercano.
 - Cada personaje conserva ropa, colores y proporciones en todas las escenas (ya lo garantiza usar las mismas piezas).
 - Varía la pose entre escenas: no repitas la misma postura de pie de frente.

@@ -13,8 +13,8 @@ Antes de dibujar, si aparece algo real (una persona, un personaje de una pelícu
 
 Para personas y personajes con cara, sigue la skill `ferimenty-rostros` (receta de cara simétrica y qué efectos no deben cruzarla).
 
-## 0. Ahorra: piezas reutilizables
-Lo que se repite entre escenas (personajes con sus expresiones, fondos, objetos) se define UNA vez con `define_art_assets` y cada escena lo usa con `<use href="#id" x=… y=…/>`. La escena que escribes queda en 2 a 4 KB y lo que ahorras es uso del plan de la persona. Dentro de cada escena sigue valiendo todo lo de abajo (grupos con `id`, `motion.tracks`): el `id` del grupo que envuelve al `<use>` es el que mueves.
+## 0. Piezas reutilizables (lo que se repite)
+Lo que se repite entre escenas (personajes con sus expresiones, fondos, objetos) se define UNA vez con `define_art_assets` y cada escena lo usa con `<use href="#id" x=… y=…/>`. Lo que se repite ya no lo reescribes; el fondo, la luz, los objetos y los gestos propios de cada escena sí van completos. Dentro de cada escena sigue valiendo todo lo de abajo (grupos con `id`, `motion.tracks`): el `id` del grupo que envuelve al `<use>` es el que mueves.
 
 ```
 define_art_assets:  <svg><defs><g id="ana-neutral">…</g><g id="ana-sorpresa">…</g><g id="plaza">…</g></defs></svg>
@@ -68,6 +68,13 @@ Pon `"entrance": "none"` para que nada aparezca por fundido: solo se mueve lo qu
 **Barra que se llena:** `s` en x de 0 a 1 con `pivot":[0,0.5]`.
 
 **Golpe o sorpresa:** `s` 1 → 1.25 → 1 con `back`, y un pequeño temblor de `r` o `x`.
+
+## 3b. Composición limpia
+- Deja aire: no encimes personajes. Cada figura importante tiene su espacio y su tamaño según el plano; los que están detrás, más chicos y más arriba.
+- Máximo 4 personajes principales por escena; una multitud va en `wide` o `top_down` con figuras simples.
+- Nada de manos, brazos o cabezas que flotan: todo lo que se ve pertenece a un cuerpo.
+- Un solo foco por escena; el resto acompaña.
+- El orden de capas importa: fondo, luz de fondo, personajes lejanos, personajes cercanos, objetos de primer plano. Los efectos de luz nunca encima de los rostros.
 
 ## 4. Reglas
 - Al menos **2 o 3 cosas se mueven** en cada escena, y el movimiento cuenta lo que dice la narración en ese momento.

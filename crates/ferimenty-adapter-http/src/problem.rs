@@ -29,6 +29,15 @@ impl Problem {
         Self::new(StatusCode::BAD_REQUEST, "SCHEMA_INVALID", message)
     }
 
+    /// Tu IA de pago está trabajando en el proyecto: correr etapas a la vez causaría un empalme.
+    pub fn ai_controls() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "IA_CONTROLA",
+            "Tu IA está trabajando en este proyecto. Espera a que termine o retoma el control desde el proyecto.",
+        )
+    }
+
     pub fn forbidden(message: impl Into<String>) -> Self {
         Self::new(StatusCode::FORBIDDEN, "PATH_DENIED", message)
     }

@@ -24,6 +24,41 @@ use ferimenty_scene::{
     sanitize_svg,
 };
 
+/// Problemas de una biblioteca de piezas. `body`: además de las manos sueltas, exige que quien tiene cabeza tenga
+/// brazos y piernas (se comprueba al dibujar, no al ir definiendo piezas).
+fn asset_problems(ids: &[&String], body: bool) -> Vec<ferimenty_domain::ValidationIssue> {
+    let low: Vec<String> = ids.iter().map(|i| i.to_lowercase()).collect();
+    let has = |keys: &[&str]| low.iter().any(|l| keys.iter().any(|k| l.contains(k)));
+    let mut out = Vec::new();
+    let loose: Vec<&str> = ids
+        .iter()
+        .zip(&low)
+        .filter(|(_, l)| {
+            l.split(['-', '_'])
+                .any(|w| matches!(w, "hand" | "hands" | "mano" | "manos"))
+                && !(l.contains("arm") || l.contains("brazo"))
+        })
+        .map(|(i, _)| i.as_str())
+        .collect();
+    if !loose.is_empty() {
+        out.push(issue(
+            "art_assets_loose_hand",
+            "/svg",
+            format!("hay manos sueltas como pieza: {}", loose.join(", ")),
+            Some("una mano va unida al brazo (la pieza del brazo ya trae su mano); una mano suelta flota sobre la escena. Si necesitas una mano que agarra algo, haz la pieza del brazo completo"),
+        ));
+    }
+    if body && has(&["head", "cabeza"]) && !(has(&["arm", "brazo"]) && has(&["leg", "pierna"])) {
+        out.push(issue(
+            "art_assets_incomplete_body",
+            "/svg",
+            "los personajes tienen cabeza pero faltan brazos o piernas en la biblioteca",
+            Some("define cada personaje con cabeza, torso, brazos y piernas como piezas separadas (skill ferimenty-cuerpos); sin ellos solo salen bustos"),
+        ));
+    }
+    out
+}
+
 /// Carpeta reservada del almacén de artefactos para la biblioteca de estilos de la persona (no es un proyecto).
 const STYLE_STORE: &str = "_estilos";
 const STYLE_INDEX: &str = "biblioteca.json";
@@ -254,6 +289,10 @@ impl IllustrationService for App {
         // Se amplía lo que ya había; una pieza con el mismo id se reemplaza.
         let mut all = self.read_art_assets(id).await?;
         all.extend(incoming);
+        let problems = asset_problems(&all.keys().collect::<Vec<_>>(), false);
+        if !problems.is_empty() {
+            return Err(validation(problems));
+        }
         let total: usize = all.values().map(String::len).sum();
         if total > ferimenty_scene::ASSETS_MAX_BYTES {
             return Err(validation(vec![issue(
@@ -740,6 +779,10 @@ impl IllustrationService for App {
         };
         // Las piezas reutilizables del proyecto a las que la escena hace referencia se copian dentro de ella.
         let assets = self.read_art_assets(id).await?;
+        let problems = asset_problems(&assets.keys().collect::<Vec<_>>(), true);
+        if !problems.is_empty() {
+            return Ok(rejected(problems));
+        }
         clean.svg = match ferimenty_scene::expand_assets(
             &clean.svg,
             &assets,

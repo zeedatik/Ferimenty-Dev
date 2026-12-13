@@ -2,6 +2,7 @@
 
 mod api;
 mod arranque;
+mod control;
 mod cuenta;
 mod equipo;
 mod events;
@@ -114,6 +115,10 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/proyectos/{id}/renders", get(media::renders))
         .route("/proyectos/{id}/etapas/{stage}", post(api::run_stage))
         .route("/proyectos/{id}/correr-automatico", post(api::run_all))
+        .route(
+            "/proyectos/{id}/control-ia",
+            get(control::status).delete(control::release),
+        )
         .route("/proyectos/{id}/cancelar", post(api::cancel))
         .route(
             "/proyectos/{id}/marcas",

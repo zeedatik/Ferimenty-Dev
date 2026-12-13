@@ -33,6 +33,8 @@ const CONEXION = {
 
 let proyecto = null;
 let estado = null;
+// Segundos que le quedan a la marca de control de la IA de pago sobre este proyecto (0 = nadie la controla).
+let iaControla = 0;
 let renders = [];
 let versionVideo = null;
 let ultimoFallo = null; // {stage, code}
@@ -118,7 +120,7 @@ function detalleAjustes(p) {
 
 function pintarCabecera() {
   const a = proyecto.ajustes;
-  const activo = !!estado.job_activo;
+  const activo = !!estado.job_activo || iaControla > 0;
   const meta = [
     duracionLarga(proyecto.duracion_objetivo_seg),
     estiloDelProyecto(a.estilo.preset) + " · " + a.estilo.aspecto,
@@ -142,8 +144,25 @@ function pintarCabecera() {
         h("p", { class: "lead lead--clamp" }, proyecto.prompt_inicial),
         h("p", { class: "text-small text-soft" }, meta.join(" · "))),
       h("span", { class: "badge badge--" + proyecto.estado.toLowerCase() }, icono(info.glifo), h("span", null, info.texto))),
+    iaControla > 0 ? aviso("info", "Tu IA está trabajando en este proyecto. Mientras tanto no se puede correr todo ni lanzar etapas desde aquí, para que no se empalmen.",
+      boton("Retomar el control", { clase: "button--quiet", onclick: retomarControl })) : null,
     acciones, detalleAjustes(proyecto));
   $("#cabecera").setAttribute("aria-busy", "false");
+}
+
+async function retomarControl() {
+  try { await api.retomarControlIa(id); iaControla = 0; anunciar("Retomaste el control del proyecto"); pintar(); }
+  catch (e) { anunciar(mensajeError(e)); }
+}
+
+async function sondearControl() {
+  try {
+    const r = await api.controlIa(id);
+    const nuevo = r.activa ? r.restan_s : 0;
+    const cambio = (nuevo > 0) !== (iaControla > 0);
+    iaControla = nuevo;
+    if (cambio && proyecto && estado) pintar();
+  } catch { /* sin conexión un momento: se vuelve a intentar */ }
 }
 
 const puedeAutomatico = () => ["BORRADOR", "GUION_GENERADO", "GUION_APROBADO", "SEGMENTADO", "AUDIO_LISTO", "IMAGENES_LISTAS"].includes(proyecto.estado);
@@ -288,7 +307,7 @@ async function reabrir(etapa) {
 }
 
 function tarjeta(et, i) {
-  const activo = !!estado.job_activo;
+  const activo = !!estado.job_activo || iaControla > 0;
   const e = ESTADO_ETAPA[et.estado] || ESTADO_ETAPA.pendiente;
   const puede = !activo && ESTADOS_PARA_ETAPA[et.etapa].includes(proyecto.estado);
   const hecha = et.estado === "hecha";
@@ -552,4 +571,4 @@ async function iniciar() {
   window.addEventListener("pagehide", () => seguimiento.cerrar());
 }
 
-iniciar();
+iniciar().then(() => { sondearControl(); setInterval(() => { if (!document.hidden) sondearControl(); }, 5000); });

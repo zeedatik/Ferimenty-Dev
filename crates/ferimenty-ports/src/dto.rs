@@ -405,3 +405,14 @@ pub struct PlanReport {
     pub problems: Vec<String>,
     pub ready: bool,
 }
+
+/// Resultado de la revisión que la IA de pago hace de SU guion con la rúbrica del crítico.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct ScriptReviewReport {
+    pub version: u32,
+    pub score: f32,
+    pub threshold: f32,
+    pub approved: bool,
+    pub veto: Option<String>,
+    pub message: String,
+}

@@ -41,29 +41,32 @@ async fn plan_all(h: &common::Harness, id: &ProjectId) {
         .enumerate()
         .map(|(i, b)| SceneBrief {
             scene_id: b.id.scene_id().to_string(),
-            what_happens: "La heroína cruza corriendo el patio mientras llueve fuerte".into(),
+            what_happens: format!(
+                "La heroína cruza corriendo el patio número {i} mientras llueve fuerte"
+            ),
             place: format!("patio número {i}"),
             shot: shots[i % shots.len()],
             characters: vec![PlanCharacter {
                 who: "Ana".into(),
-                pose: "corre hacia la cámara".into(),
+                pose: format!("corre hacia la cámara con el abrigo al viento en el patio {i}"),
                 body: PlanBody::Full,
                 expression: "pánico".into(),
             }],
-            objects: vec![],
+            objects: vec!["charcos y una verja oxidada".into()],
             motion: vec![
                 PlanMotion {
                     piece: "ana".into(),
-                    action: "entra corriendo por la izquierda".into(),
+                    action: format!("entra corriendo por la izquierda en la escena {i}"),
                 },
                 PlanMotion {
                     piece: "lluvia".into(),
-                    action: "cae todo el tiempo".into(),
+                    action: format!("cae sin parar sobre el patio {i}"),
                 },
             ],
             mood_and_light: "tensión, luz fría de tormenta".into(),
             different_from_previous: "cambia el plano y el lugar por completo".into(),
             metaphor: None,
+            key_moment: None,
         })
         .collect();
     let report = h.app.plan_scene_visuals(id, briefs).await.unwrap();
@@ -629,6 +632,7 @@ async fn drawing_is_refused_until_every_scene_has_a_varied_visual_plan() {
         mood_and_light: "tensión, luz roja".into(),
         different_from_previous: String::new(),
         metaphor: None,
+        key_moment: None,
     };
     let report = h.app.plan_scene_visuals(&id, vec![bad]).await.unwrap();
     assert!(
@@ -647,5 +651,34 @@ async fn drawing_is_refused_until_every_scene_has_a_varied_visual_plan() {
     assert_eq!(
         h.app.scene_plans(&id).await.unwrap().len(),
         project.beats.len()
+    );
+}
+
+#[tokio::test]
+async fn loose_hands_and_characters_without_arms_or_legs_are_refused() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let beat = h.app.get(&id).await.unwrap().beats[0].id.clone();
+    let (w, hh) = h.app.get(&id).await.unwrap().ajustes.estilo.size();
+    // Una mano como pieza suelta se rechaza al definirla.
+    let hand = r##"<svg><defs><g id="prop-hand"><circle cx="0" cy="0" r="9"/></g></defs></svg>"##;
+    let e = h.app.define_art_assets(&id, hand.into()).await.unwrap_err();
+    assert!(format!("{e:?}").contains("art_assets_loose_hand"), "{e:?}");
+    // Con cabezas pero sin brazos ni piernas no se dibuja con la biblioteca.
+    let heads = r##"<svg><defs><g id="head-ana"><circle cx="0" cy="0" r="40"/></g><g id="torso-ana"><rect width="60" height="90"/></g></defs></svg>"##;
+    h.app.define_art_assets(&id, heads.into()).await.unwrap();
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+    let scene = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}<g id="ana"><use href="#head-ana"/></g></svg>"##
+    );
+    let report = h
+        .app
+        .submit_scene_art(&id, &beat, scene, None, None)
+        .await
+        .unwrap();
+    assert!(
+        !report.ok && report.validation.errors[0].code == "art_assets_incomplete_body",
+        "{:?}",
+        report.validation
     );
 }

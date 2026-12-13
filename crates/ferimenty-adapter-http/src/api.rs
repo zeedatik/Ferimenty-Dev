@@ -263,6 +263,7 @@ pub async fn run_stage(
         "ensamblar" => Stage::Assemble,
         _ => return Err(FerimentyError::NotFound(format!("etapa {stage}")).into()),
     };
+    crate::control::ensure_free(&s, &id).await?;
     Ok(launch(s.pipeline.run_stage(&id, stage).await?))
 }
 
@@ -277,6 +278,7 @@ pub async fn run_all(
     Path(id): Path<ProjectId>,
     Payload(body): Payload<RunAll>,
 ) -> Result<(StatusCode, Json<Value>), Problem> {
+    crate::control::ensure_free(&s, &id).await?;
     Ok(launch(s.pipeline.run_all(&id, body.force_approve).await?))
 }
 

@@ -14,7 +14,7 @@ El error más caro de un video hecho por IA es dibujar la misma imagen en todas 
    - `wide`: el lugar entero, escala, soledad, contexto («una ciudad bajo la lluvia, una figura pequeña»).
    - `medium`: relación entre dos o tres personas, de la cintura para arriba.
    - `full_body`: acción física con el cuerpo entero (correr, pelear, bailar, caer).
-   - `detail`: un objeto o una mano que cuenta algo (la jeringa, la carta, el reloj).
+   - `detail`: un objeto que cuenta algo (la jeringa, la carta, el reloj). Si hay una mano, el brazo entra desde el borde del cuadro: nunca una mano suelta.
    - `top_down`: mesas de juego, mapas, trampas, multitudes.
    - `low_angle`: poder, amenaza (el monstruo, el jefe).
    - `subjective`: lo que ve el personaje (miedo, descubrimiento).
@@ -30,27 +30,32 @@ El error más caro de un video hecho por IA es dibujar la misma imagen en todas 
 - «Se transforma»: `detail` de la mano volviéndose arcilla (escala y opacidad cambian), luego `low_angle` de la criatura.
 - «Años después…»: `wide` del lugar cambiado (otra hora, otra estación) antes de volver a los personajes.
 
-## Qué escribir (lo justo, 30–60 palabras por escena)
+## Qué escribir (30–60 palabras por escena, SIN frases genéricas)
+No copies la frase de la escena en la pose, no repitas el mismo movimiento («luz y reflejos…») en varias escenas ni dejes la lista de objetos vacía: el servidor rechaza el relleno. Cada escena tiene sus gestos concretos, sus objetos y sus movimientos.
 ```
 { "scene_id": "s05",
   "what_happens": "Matt corre por el callejón mientras dos sombras lo persiguen y el barro le cubre un brazo",
   "place": "callejón de noche, contenedores y charcos",
   "shot": "wide",
   "characters": [{"who":"Matt","pose":"corre hacia la cámara","body":"full","expression":"pánico"}],
-  "objects": ["contenedores", "charcos"],
+  "objects": ["contenedores", "charcos", "farol naranja"],
   "motion": [{"piece":"matt","action":"cruza de izquierda a derecha corriendo"},
              {"piece":"sombras","action":"lo persiguen a distancia, más lentas"},
              {"piece":"lluvia","action":"cae todo el tiempo"}],
   "mood_and_light": "tensión, luz fría y un farol naranja",
-  "different_from_previous": "pasa de un plano medio en interior a un plano general exterior" }
+  "different_from_previous": "pasa de un plano medio en interior a un plano general exterior",
+  "key_moment": null }
 ```
 Entrégalas por tandas de 10 a 20 con `plan_scene_visuals`. Lo rechazado vuelve con el motivo: corrige solo eso. Con `get_scene_plans` recuperas el plan si pierdes el hilo.
 
+## Momentos imprescindibles (cuando el tema es real)
+Marca con `key_moment` («la pelea del club», «la alfombra roja con la cara reconstruida») las escenas que la gente espera ver. Esas escenas exigen más detalle: plano `wide`, `full_body`, `low_angle`, `subjective` o `top_down`; al menos 3 piezas que se mueven, 3 objetos o rasgos del lugar y la luz descrita. Dales más peso: más de una escena si hace falta y los personajes importantes de cuerpo entero.
+
 ## Lo que el servidor comprueba
-- Cada escena: frase con verbo (6–60 palabras), lugar, emoción y luz, al menos dos piezas que se mueven, y en qué se distingue de la anterior.
+- Cada escena: frase con verbo (6–60 palabras), lugar, emoción y luz, al menos un objeto, al menos dos piezas que se mueven (con acción propia, no copiada), una pose propia por personaje y en qué se distingue de la anterior. Máximo 4 personajes principales por escena (una multitud va en `wide` o `top_down`).
 - Una acción no se cuenta con bustos; un plano `wide` o `full_body` muestra figuras enteras.
 - Dos escenas seguidas no repiten plano y lugar.
-- En el conjunto: ningún plano en más del 40 % de las escenas, no más de 3 en 10 solo con bustos, algún plano general o de cuerpo completo (15 %) y algún detalle.
+- En el conjunto: ningún plano en más del 40 % de las escenas, no más de 3 en 10 solo con bustos, algún plano general o de cuerpo completo (15 %) y ningún texto copiado en 3 o más escenas.
 
 ## Después del plan
 Del plan sale lo que necesitas definir **una vez** con `define_art_assets`: los personajes de cuerpo completo (skill `ferimenty-cuerpos`) con sus expresiones (skill `ferimenty-rostros`) y un fondo por cada lugar distinto. Luego dibujas cada escena siguiendo SU plan (skill `ferimenty-movimiento-2d`) y revisas todo con `get_contact_sheet`: si varias escenas se parecen, cambia las que repiten.

@@ -23,8 +23,11 @@ Si en la lista hay algo, dilo en una línea a la persona («voy a verificar cóm
 - Contrasta con una segunda fuente cuando sea un rasgo físico o un dato que se nota.
 - Si cambia según la escena (otra película, otra época, otro año), usa el momento correcto.
 
+## 2b. Busca los momentos imprescindibles
+Si el tema es una película, una persona, un hecho histórico o un producto, busca los 5 a 10 momentos que todo el mundo reconoce (la escena más famosa, el giro, la pelea, el baile, la aparición, el final). Anótalos con su fuente y verifica que el guion los incluya; si faltan, reescribe. Después, en el plan visual, márcalos con `key_moment` y dales más detalle y más peso: planos amplios, más personajes de cuerpo entero, luz y movimiento propios y, si hace falta, más de una escena. La persona espera ver esos momentos y que se vean bien.
+
 ## 3. Arma una ficha visual y úsala en todas las escenas
-Una línea por cosa: `Matt (película X): rubio, ojos azules, ~30 años, traje espacial blanco con parche…`. Mantén esa ficha a la vista y aplícala igual en cada escena en la que aparezca, junto con el estilo elegido. Si la persona pidió revisar el guion visual, inclúyela arriba (skill `ferimenty-guion-visual`).
+Una línea por cosa (y entrégala con `submit_story_memory`, para que la persona la vea y tú la tengas siempre a mano): `Matt (película X): rubio, ojos azules, ~30 años, traje espacial blanco con parche…`. Mantén esa ficha a la vista y aplícala igual en cada escena en la que aparezca, junto con el estilo elegido. Si la persona pidió revisar el guion visual, inclúyela arriba (skill `ferimenty-guion-visual`).
 
 ## 4. Si no puedes verificarlo
 - No lo inventes con aire de seguridad. Dile a la persona qué no pudiste confirmar y propón una opción: dibujarlo de forma genérica o estilizada, o que ella te dé una imagen de referencia (puede subirla a este chat y tú la describes), o que corrija el dato.

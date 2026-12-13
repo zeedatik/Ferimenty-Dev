@@ -5,6 +5,7 @@ const MENSAJES = {
   RED: "No hay conexión con el servidor de Ferimenty. Comprueba que está en marcha.",
   NOT_FOUND: "No se encontró lo que buscas.",
   INVALID_TRANSITION: "Esa acción no esta disponible en el estado actual del proyecto.",
+  IA_CONTROLA: "Tu IA está trabajando en este proyecto. Espera a que termine o retoma el control desde el aviso del proyecto.",
   STAGE_RUNNING: "Ya hay un trabajo en curso en este proyecto.",
   CONFLICT: "El proyecto cambió mientras lo editabas. Recarga e inténtalo de nuevo.",
   SCHEMA_INVALID: "Los datos no son válidos. Revisa los campos marcados.",
@@ -45,6 +46,7 @@ export function mensajeError(e) {
   const codigo = e.code || "";
   if (MENSAJES[codigo]) return MENSAJES[codigo];
   if (e.status === 404) return MENSAJES.NOT_FOUND;
+  if (e.status === 409 && e.code === "IA_CONTROLA") return MENSAJES.IA_CONTROLA;
   if (e.status === 409) return MENSAJES.STAGE_RUNNING;
   if (e.status >= 500) return MENSAJES.INTERNAL;
   return "No se pudo completar la acción.";
