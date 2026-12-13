@@ -65,3 +65,11 @@ Tú decides cuántas necesita cada idea. Si una basta, una. Si la narración cue
 
 ## Contexto de la historia al ilustrar
 `get_illustration_tasks` entrega, junto a cada escena, la narración de las dos anteriores (`previous`), la siguiente (`next`) y la memoria de la historia (`story_memory`: personajes con su aspecto, lugares, época y tono). Úsalos como contexto, no como límite: mantén a cada personaje igual de una escena a otra, retoma el lugar donde quedó la anterior y deja preparada la siguiente. Si la memoria trae algo que verificaste distinto, corrígela con `submit_story_memory` antes de seguir.
+
+## Fondos: un lugar, un fondo (y no el mismo ventanal en todas partes)
+El fallo más visible de un video largo es que **todas las escenas ocurren en la misma habitación**: el mismo ventanal con skyline, el mismo suelo en perspectiva con líneas que convergen y los mismos haces de luz, aunque la historia pase del club a la alfombra roja y al laboratorio. Reglas:
+- **Cada lugar del plan tiene su propio fondo** (`define_art_assets`, id con `fondo-`: `fondo-club`, `fondo-alfombra`), con su arquitectura, su paleta, su hora y sus objetos propios. El servidor rechaza (`background_reused`) usar la misma pieza de fondo para más de dos lugares distintos del plan, y el plan se rechaza si hay muy pocos lugares para las escenas (al menos uno por cada 10) o si un lugar ocupa más de un cuarto del video.
+- **Los fondos salen de cómo es el lugar de verdad.** En obras o hechos reales, describe cada lugar importante en `locations[].description` de `submit_story_memory` (mínimo 3, con arquitectura, color y luz verificados) y dibuja desde esa descripción.
+- **No uses una plantilla de fondo por defecto** (ventanal + ciudad + piso con rejilla). Si dos lugares se parecen de verdad (dos pasillos), cambia lo que los distingue: color dominante, objetos grandes, hora, clima.
+- **El mismo lugar puede repetir su fondo** pero con otro encuadre (acércate a un rincón, cámbialo de lado), otra hora o otra luz, y con elementos que cambian (la puerta abierta, el vaso roto).
+- En la hoja de contacto, si al mirarla de lejos no distingues dónde ocurre cada escena, los fondos se repiten: rehaz los que se parezcan.

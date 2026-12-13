@@ -129,6 +129,72 @@ fn stands_in(text: &str) -> bool {
     STAND_INS.iter().any(|w| t.contains(w))
 }
 
+/// Palabras que no identifican un lugar: la hora, interior o exterior y los conectores.
+const PLACE_NOISE: &[&str] = &[
+    "interior",
+    "exterior",
+    "noche",
+    "nocturno",
+    "nocturna",
+    "dia",
+    "día",
+    "tarde",
+    "mañana",
+    "amanecer",
+    "atardecer",
+    "medio",
+    "plano",
+    "general",
+    "cerca",
+    "lejos",
+    "dentro",
+    "fuera",
+    "luz",
+    "con",
+    "sin",
+    "del",
+    "las",
+    "los",
+    "una",
+    "para",
+    "desde",
+    "hacia",
+    "donde",
+];
+
+fn place_words(place: &str) -> std::collections::BTreeSet<String> {
+    place
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 4 && !PLACE_NOISE.contains(w))
+        .map(str::to_string)
+        .collect()
+}
+
+/// ¿Son el mismo lugar dos descripciones? (comparten la mitad de las palabras que lo identifican; la hora y
+/// «interior» o «exterior» no cuentan).
+pub fn same_place(a: &str, b: &str) -> bool {
+    let (a, b) = (place_words(a), place_words(b));
+    if a.is_empty() || b.is_empty() {
+        return a == b;
+    }
+    let common = a.intersection(&b).count();
+    common * 2 >= a.len().min(b.len())
+}
+
+/// Agrupa descripciones de lugar: devuelve cuántas escenas tiene cada lugar distinto, de mayor a menor.
+pub fn place_clusters<'a>(places: impl Iterator<Item = &'a str>) -> Vec<(String, usize)> {
+    let mut clusters: Vec<(String, usize)> = Vec::new();
+    for p in places {
+        match clusters.iter_mut().find(|(rep, _)| same_place(rep, p)) {
+            Some((_, n)) => *n += 1,
+            None => clusters.push((p.to_string(), 1)),
+        }
+    }
+    clusters.sort_by_key(|c| std::cmp::Reverse(c.1));
+    clusters
+}
+
 /// Reglas de UNA escena. `previous` es la anterior en el orden del video (si la hay).
 pub fn check_brief(brief: &SceneBrief, previous: Option<&SceneBrief>) -> Vec<ValidationIssue> {
     let s = brief.scene_id.as_str();
@@ -368,6 +434,23 @@ pub fn check_plan(ordered: &[&SceneBrief]) -> Vec<String> {
             bust * 100.0
         ));
     }
+    if n >= 12 {
+        // Un video con pocos lugares repite el mismo fondo escena tras escena.
+        let clusters = place_clusters(ordered.iter().map(|b| b.place.as_str()));
+        let need = n.div_ceil(10);
+        if clusters.len() < need {
+            problems.push(format!(
+                "solo {} lugares distintos para {n} escenas (mínimo {need}): cada lugar de la historia lleva su propio fondo; busca dónde ocurre cada hecho y varía",
+                clusters.len()
+            ));
+        }
+        let cap = (n / 4).max(8);
+        if let Some((place, count)) = clusters.first().filter(|(_, c)| *c > cap) {
+            problems.push(format!(
+                "el lugar «{place}» ocupa {count} de {n} escenas (máximo {cap}): reparte la acción en otros lugares o cambia el fondo del que se repite"
+            ));
+        }
+    }
     if n >= 8 {
         if share(&|b| matches!(b.shot, PlanShot::Wide | PlanShot::FullBody)) < 0.15 {
             problems.push(
@@ -551,6 +634,40 @@ mod tests {
             check_brief(&b, Some(&prev))
                 .iter()
                 .any(|i| i.path.ends_with("/shot"))
+        );
+    }
+
+    #[test]
+    fn the_same_place_is_recognised_across_hour_and_phrasing_and_few_places_are_reported() {
+        assert!(same_place(
+            "Oficina de Szabo, interior noche",
+            "oficina de Szabo de día"
+        ));
+        assert!(!same_place("Oficina de Szabo", "Alfombra roja del estreno"));
+        let shots = [
+            PlanShot::Wide,
+            PlanShot::Medium,
+            PlanShot::FullBody,
+            PlanShot::Detail,
+        ];
+        let mk = |places: &dyn Fn(usize) -> String| -> Vec<SceneBrief> {
+            (0..20)
+                .map(|i| brief(&format!("e{i}"), shots[i % 4], &places(i), PlanBody::Full))
+                .collect()
+        };
+        let one = mk(&|_| "oficina de cristal con vista a la ciudad".into());
+        let refs: Vec<&SceneBrief> = one.iter().collect();
+        let text = check_plan(&refs).join(" | ");
+        assert!(
+            text.contains("lugares distintos") && text.contains("ocupa"),
+            "{text}"
+        );
+        let many = mk(&|i| format!("escenario{} unico{}", i / 2, i / 2));
+        let refs: Vec<&SceneBrief> = many.iter().collect();
+        let text = check_plan(&refs).join(" | ");
+        assert!(
+            !text.contains("lugares distintos") && !text.contains("ocupa"),
+            "{text}"
         );
     }
 

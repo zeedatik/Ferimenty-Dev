@@ -729,6 +729,10 @@ async fn a_real_topic_cannot_be_planned_or_drawn_without_researched_sources() {
             {"subject": "Matt Hagen", "url": "https://a.example/matt"},
             {"subject": "Clayface", "url": "https://b.example/clayface"}],
             "subjects": [{"name": "Matt Hagen", "hair": "rubio corto", "eyes": "azules", "outfit": "esmoquin negro de gala", "source_url": "https://a.example/matt"}]},
+        "locations": [
+            {"id": "club", "name": "Club", "description": "club nocturno con neones rojos y pista de baile"},
+            {"id": "lab", "name": "Laboratorio", "description": "laboratorio blanco con mesas de acero y pantallas"},
+            {"id": "alfombra", "name": "Alfombra roja", "description": "alfombra roja del estreno con fotógrafos y cordones"}],
         "protagonist": {"name": "Matt Hagen", "appearance": "hombre de unos 35 años, pelo oscuro corto, traje claro de gala"},
     });
     h.app.submit_story_memory(&id, good).await.unwrap();
@@ -771,6 +775,10 @@ async fn a_real_topic_draws_a_sample_first_and_the_person_must_approve_it() {
                     {"subject": "Ana", "url": "https://a.example/ana"},
                     {"subject": "Ana", "url": "https://b.example/ana"}],
                     "subjects": [{"name": "Ana", "hair": "negro corto", "eyes": "marrones", "outfit": "abrigo rojo", "source_url": "https://a.example/ana"}]},
+                "locations": [
+                    {"id": "patio", "name": "Patio", "description": "patio de piedra con una verja oxidada y charcos"},
+                    {"id": "taller", "name": "Taller", "description": "taller de madera con herramientas colgadas al fondo"},
+                    {"id": "calle", "name": "Calle", "description": "calle mojada de noche con farolas amarillas y coches"}],
                 "protagonist": {"name": "Ana", "appearance": "mujer de unos 30 años, pelo corto negro, abrigo rojo"},
             }),
         )
@@ -1012,4 +1020,46 @@ async fn a_full_body_library_without_a_neck_piece_is_rejected_as_a_floating_head
         .await
         .unwrap();
     assert!(r.ok, "{:?}", r.validation);
+}
+
+#[tokio::test]
+async fn one_background_piece_cannot_serve_more_than_two_different_places() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let project = h.app.get(&id).await.unwrap();
+    // Tres lugares distintos en el plan de las tres primeras escenas.
+    let mut plans = h.app.scene_plans(&id).await.unwrap();
+    for (plan, place) in plans.iter_mut().zip([
+        "oficina de cristal",
+        "estación del metro",
+        "azotea del hospital",
+    ]) {
+        plan.place = place.into();
+    }
+    let report = h
+        .app
+        .plan_scene_visuals(&id, plans[..3].to_vec())
+        .await
+        .unwrap();
+    assert!(report.ready, "{report:?}");
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+    let library = format!(
+        r##"<svg><defs><g id="fondo-ciudad"><rect width="400" height="300" fill="#234"/>{filler}</g></defs></svg>"##
+    );
+    h.app.define_art_assets(&id, library).await.unwrap();
+    let (w, hh) = project.ajustes.estilo.size();
+    let scene = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><use href="#fondo-ciudad"/><g id="ana"><circle cx="500" cy="400" r="60" fill="#c33"/></g></svg>"##
+    );
+    for (i, ok) in [(0, true), (1, true), (2, false)] {
+        let r = h
+            .app
+            .submit_scene_art(&id, &project.beats[i].id, scene.clone(), None, None)
+            .await
+            .unwrap();
+        assert_eq!(r.ok, ok, "escena {i}: {:?}", r.validation);
+        if !ok {
+            assert_eq!(r.validation.errors[0].code, "background_reused");
+        }
+    }
 }

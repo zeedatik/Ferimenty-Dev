@@ -71,6 +71,23 @@ fn asset_problems(ids: &[&String], body: bool) -> Vec<ferimenty_domain::Validati
     out
 }
 
+/// ¿La pieza es un fondo o un decorado? Por su id.
+fn is_background_id(id: &str) -> bool {
+    let l = id.to_lowercase();
+    [
+        "fondo",
+        "bg-",
+        "bg_",
+        "background",
+        "escenario",
+        "decorado",
+        "set-",
+    ]
+    .iter()
+    .any(|k| l.contains(k))
+        || l.starts_with("bg")
+}
+
 /// Carpeta reservada del almacén de artefactos para la biblioteca de estilos de la persona (no es un proyecto).
 const STYLE_STORE: &str = "_estilos";
 const STYLE_INDEX: &str = "biblioteca.json";
@@ -230,6 +247,27 @@ impl App {
             .put_bytes(id, crate::research::SAMPLE_ARTIFACT, &bytes)
             .await?;
         Ok(())
+    }
+
+    /// Qué escena (y en qué lugar del plan) usa cada pieza de fondo: pieza -> (escena -> lugar).
+    async fn read_backgrounds(
+        &self,
+        id: &ProjectId,
+    ) -> Result<
+        std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+        FerimentyError,
+    > {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, "arte/fondos.json")
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+            Err(e) => Err(FerimentyError::Internal(format!("fondos: {e}"))),
+        }
     }
 
     /// ¿Está el plan completo y con variedad? Devuelve lo que falta o falla.
@@ -944,6 +982,43 @@ impl IllustrationService for App {
             png: None,
         };
         let cine = p.ajustes.cinematic();
+        // Un fondo sirve a un lugar (y a otro parecido como mucho): usar la misma pieza para lugares distintos es lo
+        // que hace que todo el video parezca la misma habitación.
+        let bg_ids: Vec<String> = ferimenty_scene::used_assets(&svg_text)
+            .into_iter()
+            .filter(|a| is_background_id(a))
+            .collect();
+        let my_place = self
+            .read_plans(id)
+            .await?
+            .get(&beat.scene_id().to_string())
+            .map(|b| b.place.clone())
+            .unwrap_or_default();
+        let mut backgrounds = self.read_backgrounds(id).await?;
+        for bg in &bg_ids {
+            let others = backgrounds.get(bg).cloned().unwrap_or_default();
+            let mine = beat.scene_id().to_string();
+            let places = others
+                .iter()
+                .filter(|(s, _)| **s != mine)
+                .map(|(_, p)| p.as_str())
+                .chain(std::iter::once(my_place.as_str()));
+            let clusters = ferimenty_domain::logic::art_plan::place_clusters(places);
+            if clusters.len() > 2 {
+                let list: Vec<String> = clusters.iter().map(|(p, _)| format!("«{p}»")).collect();
+                return Ok(rejected_early(vec![issue(
+                    "background_reused",
+                    "/svg",
+                    format!(
+                        "el fondo «{bg}» ya sirve a otros lugares ({}) y esta escena es en «{my_place}»: todo el video parece la misma habitación",
+                        list.join(", ")
+                    ),
+                    Some(
+                        "define un fondo propio para este lugar con define_art_assets (su arquitectura, paleta, hora y objetos; no el ventanal con skyline y suelo en perspectiva de siempre) y úsalo aquí; el mismo lugar sí puede repetir su fondo con otro encuadre o luz",
+                    ),
+                )]));
+            }
+        }
         let mut clean = match ferimenty_scene::sanitize_art_for(&svg_text, canvas, cine) {
             Ok(clean) => clean,
             Err(errors) => return Ok(rejected(errors)),
@@ -1011,6 +1086,21 @@ impl IllustrationService for App {
             .submit_scene_spec_with_level(id, beat, value, ValidateLevel::Full, expected_version)
             .await?;
         if report.ok {
+            if !bg_ids.is_empty() {
+                for bg in &bg_ids {
+                    backgrounds
+                        .entry(bg.clone())
+                        .or_default()
+                        .insert(beat.scene_id().to_string(), my_place.clone());
+                }
+                let bytes = serde_json::to_vec(&backgrounds)
+                    .map_err(|e| FerimentyError::Internal(format!("fondos: {e}")))?;
+                self.inner
+                    .d
+                    .artifacts
+                    .put_bytes(id, "arte/fondos.json", &bytes)
+                    .await?;
+            }
             let key = beat.scene_id().to_string();
             if real && !approved && !drawn.contains(&key) {
                 drawn.push(key);

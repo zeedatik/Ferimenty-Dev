@@ -9,6 +9,7 @@ use ferimenty_domain::{FerimentyError, StoryContinuity, ValidationIssue};
 pub(crate) const ARTIFACT: &str = "arte/investigacion.json";
 const MIN_SOURCES: usize = 2;
 const MIN_APPEARANCE: usize = 30;
+const MIN_LOCATIONS: usize = 3;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Source {
@@ -115,6 +116,21 @@ pub(crate) fn check(research: &Research, memory: &StoryContinuity) -> Vec<Valida
                 urls.len()
             ),
             "busca en la web cómo son de verdad (fichas oficiales, galerías, prensa seria) y entrega las URL con subject",
+        ));
+    }
+    // Los fondos de una obra real salen de cómo son sus lugares: sin ellos todo el video repite la misma habitación.
+    let described = memory
+        .locations
+        .iter()
+        .filter(|l| l.description.trim().chars().count() >= 20)
+        .count();
+    if described < MIN_LOCATIONS {
+        out.push(problem(
+            "/locations",
+            format!(
+                "el tema es real y hay {described} lugares descritos (mínimo {MIN_LOCATIONS}, con 20 caracteres o más cada uno)"
+            ),
+            "busca dónde ocurre cada hecho importante (el club, la alfombra roja, el laboratorio...) y descríbelos con su arquitectura, paleta y luz en locations[].description",
         ));
     }
     let short = |text: &str| text.trim().chars().count() < MIN_APPEARANCE;

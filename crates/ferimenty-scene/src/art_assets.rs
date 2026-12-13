@@ -93,6 +93,17 @@ pub fn split_assets(inner: &str) -> BTreeMap<String, String> {
     found
 }
 
+/// Ids de piezas (o filtros, degradados, patrones) a los que la escena hace referencia, sin repetir.
+pub fn used_assets(scene_inner: &str) -> Vec<String> {
+    let mut out: Vec<String> = href_re()
+        .captures_iter(scene_inner)
+        .filter_map(|c| c.get(1).map(|m| m.as_str().to_owned()))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 /// Copia dentro de la escena (ya saneada) las piezas de la biblioteca a las que hace referencia con `<use>`, y las
 /// que esas piezas usan a su vez. Una pieza con el mismo `id` definida en la propia escena manda.
 pub fn expand_assets(
