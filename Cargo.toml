@@ -104,3 +104,11 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Compilaciones de desarrollo y pruebas más ligeras: sin información de depuración completa (pesaba decenas de GB
+# en disco) y con tablas de líneas solo en el código propio, para que los errores sigan mostrando archivo y línea.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
