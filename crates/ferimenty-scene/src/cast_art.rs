@@ -155,14 +155,14 @@ fn arms(out: &mut String, a: &Acting, coat: &str, skin: &str, comic: bool) {
     let width = if comic { 16 } else { 13 };
     let limbs = if comic {
         format!(
-            "M-24 31L{} 49L{lx} {ly} M24 31L{} {}L{rx} {ry}",
+            "M-31 31L{} 49L{lx} {ly} M31 31L{} {}L{rx} {ry}",
             (lx - 28) / 2,
             (rx + 34) / 2,
             (ry + 39) / 2
         )
     } else {
         format!(
-            "M-18 28Q-23 46 {lx} {ly} M18 28Q{} {} {rx} {ry}",
+            "M-21 29Q-25 46 {lx} {ly} M21 29Q{} {} {rx} {ry}",
             (18 + rx) / 2 + 3,
             (28 + ry) / 2 + 9
         )
@@ -206,7 +206,7 @@ fn drawn_person(
             light,
             3,
             20,
-            "M-31 29L-18 20L0 25L18 20L31 29L19 70H-18Z",
+            "M-34 30L-29 22L-12 19L0 22L12 19L29 22L34 30L21 70H-20Z",
         )
     } else {
         (
@@ -214,7 +214,7 @@ fn drawn_person(
             light,
             1,
             15,
-            "M-20 29Q-14 21-7 20H7Q14 21 20 29L16 68Q1 73-17 68Z",
+            "M-23 30Q-16 21-7 20H7Q16 21 23 30L17 68Q1 73-18 68Z",
         )
     };
     let jaw = if look.is_some_and(|look| look.presentation == Presentation::Feminine) {
