@@ -236,7 +236,10 @@ const NARRATED: &[NarratedAction] = &[
             "estrangul",
             "asfixi",
             "ahoga",
-            "dispara",
+            "dispara a",
+            "disparando",
+            "le dispara",
+            "disparo",
         ],
         shows: &[
             "mata",
@@ -959,6 +962,20 @@ mod tests {
             !text.contains("lugares distintos") && !text.contains("ocupa"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn disparan_as_in_emotions_trigger_changes_is_not_a_shooting() {
+        let mut b = brief("s28", PlanShot::FullBody, "laboratorio", PlanBody::Full);
+        b.what_happens = "Caitlyn anota mientras Matt cambia de cara a mitad del cuerpo".into();
+        assert!(
+            check_narration(
+                "Caitlyn estudia cómo sus emociones disparan los cambios.",
+                &b
+            )
+            .is_empty()
+        );
+        assert!(!check_narration("Szabo resuelve la duda disparándoles a ambos.", &b).is_empty());
     }
 
     #[test]
