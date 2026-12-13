@@ -73,3 +73,15 @@ El fallo más visible de un video largo es que **todas las escenas ocurren en la
 - **No uses una plantilla de fondo por defecto** (ventanal + ciudad + piso con rejilla). Si dos lugares se parecen de verdad (dos pasillos), cambia lo que los distingue: color dominante, objetos grandes, hora, clima.
 - **El mismo lugar puede repetir su fondo** pero con otro encuadre (acércate a un rincón, cámbialo de lado), otra hora o otra luz, y con elementos que cambian (la puerta abierta, el vaso roto).
 - En la hoja de contacto, si al mirarla de lejos no distingues dónde ocurre cada escena, los fondos se repiten: rehaz los que se parezcan.
+
+## Escribe el plan TÚ, escena por escena, con el contexto de la historia
+El plan no se genera con una regla, una plantilla ni un bucle que rellena frases con el nombre de la escena («Cambia el foco hacia…», «al avanzar la toma», «luces se desplazan hacia la izquierda detrás de X en Y»). Eso se rechaza (`plan_rejected`: «la frase … aparece en N escenas»). Para cada escena, antes de escribirla, piensa tú mismo:
+1. **Dónde está la historia:** qué pasó justo antes, qué va a pasar después y qué cambia en esta escena para los personajes (qué sabe, qué quiere, qué pierde).
+2. **Qué dice la narración de ESTA escena:** el hecho concreto (quién hace qué a quién) y su verbo. Eso es lo que se debe ver, con ese verbo.
+3. **Cómo lo contaría la película o la obra:** el ángulo, el gesto, el objeto clave, la luz. En obras reales, usa lo que investigaste.
+4. **Qué imagen lo cuenta sola** si la persona apagara el sonido.
+Solo entonces escribe `what_happens` (con verbo y contacto), las poses con el cuerpo, los movimientos y la luz, con palabras propias de esa escena.
+
+## Lo que la narración cuenta se muestra
+Si la narración dice que alguien **mata, golpea, arranca, muerde, dispara, besa, abraza, se derrite, inyecta o atropella**, la imagen lo muestra: el contacto (la mano en el cuello, el arma, la mordida, los labios) y, en una muerte, cómo queda la víctima (cae, yace inmóvil). El servidor rechaza un plan que suaviza la acción («Frank cae mientras forcejea» cuando el texto dice que Matt le arranca la mandíbula y lo mata). La obra manda: si la película es violenta, la escena lo es, **estilizada** (formas planas, sangre o barro como color, planos que cortan, sombras) pero **literal**, sin gore gratuito. Una escena cuya acción es mortal no se resuelve con dos personajes de pie y un brazo estirado que toca el hombro.
+- Si la escena de verdad no debe mostrar el hecho (un recuerdo, una amenaza, algo que solo se menciona), explícalo en `metaphor` y muéstralo como tal; para una muerte o un golpe de la historia, no sirve.

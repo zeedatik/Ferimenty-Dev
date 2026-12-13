@@ -270,6 +270,24 @@ impl App {
         }
     }
 
+    /// Huella del fondo y lugar del plan de cada escena ya dibujada: escena -> (lugar, huella).
+    async fn read_signatures(
+        &self,
+        id: &ProjectId,
+    ) -> Result<std::collections::BTreeMap<String, (String, Vec<u64>)>, FerimentyError> {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, "arte/firmas.json")
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+            Err(e) => Err(FerimentyError::Internal(format!("firmas de fondo: {e}"))),
+        }
+    }
+
     /// ¿Está el plan completo y con variedad? Devuelve lo que falta o falla.
     async fn plan_state(&self, id: &ProjectId) -> Result<PlanReport, FerimentyError> {
         let project = self.inner.load(id).await?;
@@ -354,6 +372,12 @@ impl IllustrationService for App {
             };
             let previous = position.checked_sub(1).and_then(|p| plans.get(&order[p]));
             let mut errors = ferimenty_domain::logic::art_plan::check_brief(&brief, previous);
+            if let Some(beat) = project.beats.iter().find(|b| b.id.scene_id() == scene) {
+                errors.extend(ferimenty_domain::logic::art_plan::check_narration(
+                    &beat.texto_narracion,
+                    &brief,
+                ));
+            }
             if let Some(research) = &research {
                 for who in crate::research::unknown_actors(
                     research,
@@ -1041,6 +1065,43 @@ impl IllustrationService for App {
             Ok(svg) => svg,
             Err(errors) => return Ok(rejected(errors)),
         };
+        // El mismo dibujo de fondo (ventanal, skyline, suelo) en tres lugares distintos del plan: todo el video
+        // parece la misma habitación aunque cada escena diga otro sitio.
+        let signature = ferimenty_scene::bg_signature::background_signature(&clean.svg);
+        let mut signatures = self.read_signatures(id).await?;
+        let me = beat.scene_id().to_string();
+        let similar: Vec<(&String, &String)> = signatures
+            .iter()
+            .filter(|(scene, (_, other))| {
+                **scene != me
+                    && ferimenty_scene::bg_signature::signature_similarity(&signature, other)
+                        >= ferimenty_scene::bg_signature::SAME_BACKGROUND
+            })
+            .map(|(scene, (place, _))| (scene, place))
+            .collect();
+        let places = similar
+            .iter()
+            .map(|(_, p)| p.as_str())
+            .chain(std::iter::once(my_place.as_str()));
+        let clusters = ferimenty_domain::logic::art_plan::place_clusters(places);
+        if clusters.len() > 2 {
+            let scenes: Vec<&str> = similar.iter().map(|(s, _)| s.as_str()).take(8).collect();
+            let list: Vec<String> = clusters.iter().map(|(p, _)| format!("«{p}»")).collect();
+            return Ok(rejected(vec![issue(
+                "background_reused",
+                "/svg",
+                format!(
+                    "el fondo de esta escena es el mismo dibujo que el de {} ({}) y sirve a {} lugares distintos: {}; el plan dice que aquí es «{my_place}»",
+                    scenes.join(", "),
+                    "mismos ventanales, edificios y suelo",
+                    clusters.len(),
+                    list.join(", ")
+                ),
+                Some(
+                    "dibuja un fondo NUEVO para este lugar: su arquitectura, su paleta, su hora y sus objetos propios, no el ventanal con skyline de siempre; el mismo lugar sí puede repetir su fondo con otro encuadre o luz",
+                ),
+            )]));
+        }
         // Una escena completa tiene fondo en capas, sujeto con detalle y primer plano: con muy pocos elementos
         // es un icono suelto. Se cuenta ya con las piezas expandidas.
         let nodes = ferimenty_scene::count_nodes(&clean.svg);
@@ -1101,6 +1162,14 @@ impl IllustrationService for App {
                     .put_bytes(id, "arte/fondos.json", &bytes)
                     .await?;
             }
+            signatures.insert(beat.scene_id().to_string(), (my_place.clone(), signature));
+            let bytes = serde_json::to_vec(&signatures)
+                .map_err(|e| FerimentyError::Internal(format!("firmas de fondo: {e}")))?;
+            self.inner
+                .d
+                .artifacts
+                .put_bytes(id, "arte/firmas.json", &bytes)
+                .await?;
             let key = beat.scene_id().to_string();
             if real && !approved && !drawn.contains(&key) {
                 drawn.push(key);

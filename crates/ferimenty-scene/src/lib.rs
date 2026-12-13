@@ -15,6 +15,7 @@ pub mod subject_guard;
 mod svg;
 mod validate;
 
+pub mod bg_signature;
 pub use art_assets::{expand_assets, split_assets, used_assets};
 pub use autofix::autofix;
 pub use compile::{CompiledScene, compile_to_html, compile_to_html_at, compile_to_html_with_title};

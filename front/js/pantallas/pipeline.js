@@ -40,7 +40,6 @@ let versionVideo = null;
 let ultimoFallo = null; // {stage, code}
 let seguimiento = null;
 let temporizador = null;
-let lineasLog = 0;
 let voces = [];
 let estilos = [];
 
@@ -359,36 +358,67 @@ function lineaLog(ev) {
   }
 }
 
-function anexarLog(ev) {
-  const log = $("#log");
-  const cerca = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-  log.append(h("div", { class: "log__line" + (ev.type === "stage_failed" ? " log__line--error" : "") }, h("span", { class: "log__time" }, hora(ev.ts)), " ", lineaLog(ev)));
-  if (++lineasLog > 300) { log.firstChild.remove(); lineasLog--; }
-  if (cerca) log.scrollTop = log.scrollHeight;
+// Panel de trabajo: solo la fase en curso y su barra con el porcentaje. El detalle de lo que ocurre lo conoce la IA
+// conectada (MCP); aquí la persona ve en qué fase va y cuánto lleva.
+function posicionFase(etapa) {
+  const lista = estado?.etapas || [];
+  const i = lista.findIndex((e) => e.etapa === etapa);
+  return i < 0 ? "" : `Fase ${i + 1} de ${lista.length} · `;
+}
+
+function mostrarFase(etapa, porcentaje, mensaje) {
   $("#panel").hidden = false;
+  $("#panel-fase").textContent = `${posicionFase(etapa)}${ETAPA_NOMBRE[etapa] || etapa}`;
+  const p = Math.max(0, Math.min(100, Math.round(Number(porcentaje) || 0)));
+  const barra = $("#barra");
+  barra.hidden = false; barra.max = 100; barra.value = p;
+  $("#barra-pct").textContent = `${p} %`;
+  $("#panel-mensaje").textContent = mensaje || "";
 }
 
 function pintarPanel() {
   const activo = !!estado.job_activo;
   $("#btn-cancelar").hidden = !activo;
-  const barra = $("#barra");
-  barra.hidden = !activo;
-  if (!activo) $("#panel-mensaje").textContent = "";
+  if (!activo) {
+    // Sin trabajo en curso no hay panel, salvo que la última etapa haya fallado.
+    const fallida = estado.etapas.find((e) => e.estado === "fallida");
+    if (fallida && ultimoFallo && ultimoFallo.stage === fallida.etapa) {
+      mostrarFase(fallida.etapa, 0, `Error: ${mensajeError({ code: ultimoFallo.code })}`);
+      $("#barra-pct").textContent = "";
+      $("#barra").hidden = true;
+    } else {
+      $("#panel").hidden = true;
+    }
+    return;
+  }
+  const curso = estado.etapas.find((e) => e.estado === "en_curso");
+  if (curso && $("#panel-fase").dataset.etapa !== curso.etapa) {
+    // Cambió de fase (o se recargó la página): se muestra la actual con lo que reporte el servidor.
+    const pr = curso.progreso;
+    mostrarFase(curso.etapa, pr && pr.total ? (pr.paso / pr.total) * 100 : 0, pr ? `paso ${pr.paso} de ${pr.total}` : "Preparando...");
+    $("#panel-fase").dataset.etapa = curso.etapa;
+  }
 }
 
 function alEvento(ev) {
-  anexarLog(ev);
   switch (ev.type) {
     case "progress": {
-      $("#barra").hidden = false; $("#btn-cancelar").hidden = false;
-      $("#barra").value = ev.percent;
-      $("#panel-mensaje").textContent = `${ETAPA_NOMBRE[ev.stage]}: ${ev.message} (${ev.step} de ${ev.total})`;
+      $("#btn-cancelar").hidden = false;
+      mostrarFase(ev.stage, ev.percent, `${ev.message} (${ev.step} de ${ev.total})`);
+      $("#panel-fase").dataset.etapa = ev.stage;
       const li = document.querySelector(`.stage[data-etapa="${ev.stage}"] progress`);
       if (li) { li.max = ev.total; li.value = ev.step; li.nextElementSibling.textContent = `paso ${ev.step} de ${ev.total}`; }
       break;
     }
-    case "stage_started": anunciar(`${ETAPA_NOMBRE[ev.stage]} en curso`); recargarPronto(); break;
-    case "stage_completed": anunciar(`${ETAPA_NOMBRE[ev.stage]} completada`); recargarPronto(); break;
+    case "stage_started":
+      // La fase nueva empieza desde cero: la anterior se da por terminada.
+      mostrarFase(ev.stage, 0, "Iniciada");
+      $("#panel-fase").dataset.etapa = ev.stage;
+      $("#btn-cancelar").hidden = false;
+      anunciar(`${ETAPA_NOMBRE[ev.stage]} en curso`); recargarPronto(); break;
+    case "stage_completed":
+      mostrarFase(ev.stage, 100, "Completada");
+      anunciar(`${ETAPA_NOMBRE[ev.stage]} completada`); recargarPronto(); break;
     case "stage_failed": ultimoFallo = { stage: ev.stage, code: ev.code }; anunciar(`${ETAPA_NOMBRE[ev.stage]} falló`); recargarPronto(); break;
     case "stage_canceled": anunciar(`${ETAPA_NOMBRE[ev.stage]} cancelada`); recargarPronto(); break;
     case "warning": anunciar("Aviso: " + ev.message); break;
@@ -538,6 +568,30 @@ function pintarResultado() {
 }
 
 // ------------------------------------------------------------------ todo
+// Orden de las secciones: lo más reciente arriba. A medida que avanza el trabajo, lo que ya pasó baja y lo nuevo
+// aparece justo debajo del estado del pipeline, sin tener que ir hasta el final para ver el video o las imágenes.
+const SECCIONES = ["seccion-resultado", "seccion-mejorar", "seccion-momentos", "seccion-guion"]; // del más reciente al más antiguo
+const SECCION_DE_ETAPA = { script: "seccion-guion", segment: "seccion-momentos", voice: "seccion-momentos", scenes: "seccion-momentos", assemble: "seccion-resultado" };
+function ordenarSecciones() {
+  const cont = $("#secciones");
+  if (!cont) return;
+  const visibles = SECCIONES.map((k) => document.getElementById(k)).filter((el) => el && !el.hidden);
+  // La que está trabajando ahora va primero; después, de la más reciente a la más antigua.
+  const curso = estado.etapas.find((e) => e.estado === "en_curso");
+  const foco = curso ? document.getElementById(SECCION_DE_ETAPA[curso.etapa]) : null;
+  const orden = foco && !foco.hidden ? [foco, ...visibles.filter((el) => el !== foco)] : visibles;
+  const actual = [...cont.children].filter((el) => orden.includes(el));
+  if (orden.every((el, i) => actual[i] === el)) return; // ya está en orden: no se mueve nada (el video sigue sonando)
+  const resultado = document.getElementById("seccion-resultado");
+  if (orden[0] === resultado && actual[0] === resultado) {
+    // El resultado ya es el primero (donde está el video): solo se reordena lo de debajo, sin tocarlo.
+    let ref = resultado;
+    for (const el of orden.slice(1)) { ref.after(el); ref = el; }
+  } else {
+    for (const el of orden) cont.append(el);
+  }
+}
+
 function pintar() {
   pintarCabecera();
   pintarEtapas();
@@ -546,6 +600,7 @@ function pintar() {
   pintarMomentos();
   pintarMejorar(proyecto);
   pintarResultado();
+  ordenarSecciones();
 }
 
 async function reextraerMemoria(version) {
@@ -571,21 +626,21 @@ async function iniciar() {
   });
   if (!(await cargar({ inicial: true }))) return;
   $("#btn-cancelar").addEventListener("click", async () => { try { await api.cancelar(id); anunciar("Cancelando"); } catch (e) { mostrarError(e); } });
-  // Re-adjuntar al recargar: rellena el registro con lo ya ocurrido y sigue desde ahi.
+  // Re-adjuntar al recargar: se retoma desde el último evento y se recupera el fallo previo si lo hubo.
   let desde = 0;
   try {
     const previo = await api.progreso(id, 0);
     for (const ev of previo.eventos || []) {
       if (ev.type === "stage_failed") ultimoFallo = { stage: ev.stage, code: ev.code };
-      anexarLog(ev); desde = Math.max(desde, ev.seq);
+      desde = Math.max(desde, ev.seq);
     }
     const ult = [...(previo.eventos || [])].reverse().find((e) => e.type === "progress");
     if (estado.job_activo && ult) {
-      $("#barra").hidden = false; $("#barra").value = ult.percent;
-      $("#panel-mensaje").textContent = `${ETAPA_NOMBRE[ult.stage]}: ${ult.message} (${ult.step} de ${ult.total})`;
+      mostrarFase(ult.stage, ult.percent, `${ult.message} (${ult.step} de ${ult.total})`);
+      $("#panel-fase").dataset.etapa = ult.stage;
     }
-    $("#log").scrollTop = $("#log").scrollHeight;
     pintarEtapas();
+    pintarPanel();
   } catch (e) { /* el seguimiento en vivo seguira intentandolo */ }
   seguimiento = seguir(id, { desde, onEvento: alEvento, onConexion: alConexion });
   window.addEventListener("pagehide", () => seguimiento.cerrar());

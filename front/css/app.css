@@ -204,11 +204,11 @@ progress.bar--light::-moz-progress-bar { background: var(--color-ink); }
 .panel :focus-visible { outline-color: var(--color-on-field); }
 .panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); align-items: center; }
 .panel__title { font-size: 1.1875rem; }
+.panel__phase { margin: 0; font-weight: var(--weight-strong); }
+.panel__barline { display: flex; align-items: center; gap: var(--space-3); }
+.panel__barline progress.bar { flex: 1; }
+.panel__pct { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; font-weight: var(--weight-strong); }
 .panel__msg { margin: 0; color: var(--color-on-field-soft); font-size: var(--text-small); min-height: 1.5em; }
-.log { background: var(--color-field-deep); padding: var(--space-3) var(--space-4); height: 14rem; overflow: auto; font-family: var(--font-mono); font-size: var(--text-small); line-height: 1.55; color: var(--color-on-field); }
-.log__line { overflow-wrap: anywhere; }
-.log__time { color: var(--color-on-field-soft); }
-.log__line--error { font-weight: var(--weight-strong); }
 
 /* ---------- carrusel de guion ---------- */
 .carousel { display: grid; gap: var(--space-4); }

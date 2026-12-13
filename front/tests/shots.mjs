@@ -568,7 +568,7 @@ async function verificarMocks(b) {
   console.log("Pipeline en vivo por SSE (segmentar -> voz)");
   await b.ancho(1100);
   await b.clic(".stage[data-etapa=segment] .stage__actions .button");
-  await b.esperar("!document.querySelector('#panel').hidden && document.querySelector('#log').children.length > 2");
+  await b.esperar("!document.querySelector('#panel').hidden && document.querySelector('#panel-fase').textContent.length > 0");
   ok(await b.evaluar("document.querySelector('#conexion').textContent.includes('En vivo')"), "indicador de conexion en vivo (SSE)");
   await b.esperar("document.querySelector('.stage[data-etapa=segment] .stage__status').textContent === 'Hecha'", 15000);
   await b.clic(".stage[data-etapa=voice] .stage__actions .button");
@@ -583,8 +583,8 @@ async function verificarMocks(b) {
   await b.clic(".stage[data-etapa=scenes] .stage__actions .button");
   await b.esperar("document.querySelector('.stage[data-etapa=scenes] progress')");
   await b.ir(`${BASE}/proyecto.html?id=${idGuion}`);
-  await b.esperar("document.querySelector('.stage[data-etapa=scenes] progress') && document.querySelector('#log').children.length > 3");
-  ok(true, "tras recargar se re-adjunta (barra y registro restaurados)");
+  await b.esperar("document.querySelector('.stage[data-etapa=scenes] progress') && document.querySelector('#panel-fase').textContent.length > 0");
+  ok(true, "tras recargar se re-adjunta (fase y barra restauradas)");
   await b.esperar("document.querySelector('.stage[data-etapa=scenes] .stage__status').textContent === 'Hecha'", 20000);
 
   console.log("Error de etapa");

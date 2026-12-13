@@ -56,6 +56,14 @@ Una rotación positiva `r` gira en sentido horario: en la pierna o el brazo izqu
 - **Caer o desmayarse:** el grupo `ana` gira `r` de 0 a 90 con pivote en los pies y baja un poco en `y`.
 - **Respirar/esperar:** torso `s` 1 → 1.02 → 1, `repeat` alto.
 
+## Poses de contacto (golpear, estrangular, matar, abrazar, caer)
+Dos personajes que interactúan **se tocan** y **no son dos maniquíes de frente con un brazo estirado**:
+- **Ataque:** el atacante se inclina hacia delante con el peso en la pierna adelantada, el brazo que ataca llega al cuello, el pecho o la cara del otro, el otro brazo se equilibra; la víctima se echa hacia atrás con la cabeza ladeada y las manos intentando apartar.
+- **Estrangular o arrancar:** las dos manos (o la mano de barro) sobre el cuello o la cara, los cuerpos casi pegados, el torso de la víctima arqueado.
+- **Caída o muerte:** el cuerpo cambia de eje (rota hasta 80 a 90° con pivote en los pies o la cadera), cabeza y brazos colgando, y después yace en el suelo con las piernas dobladas; no se queda de pie.
+- **Abrazo y beso:** brazos que rodean, cabezas ladeadas, torsos pegados; un solo perfil compuesto, no dos figuras de frente una al lado de la otra.
+- Para que dos figuras se toquen, dibuja el brazo con la mano ya sobre el otro cuerpo (varios ángulos del brazo como piezas: `ana-brazo-ataca`, `ana-brazo-sujeta`), y superpón la mano por encima del torso del otro con el orden de las capas.
+
 ## Manos
 La mano va **dentro de la pieza del brazo** (el brazo ya trae la suya). Nunca definas una pieza «mano» suelta: flota sobre la escena y se ve mal; el servidor la rechaza. Si un personaje agarra algo, usa el brazo completo con el objeto en la mano. Para un primer plano de una mano, dibuja el brazo entrando desde el borde del cuadro.
 

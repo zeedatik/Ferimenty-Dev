@@ -195,6 +195,222 @@ pub fn place_clusters<'a>(places: impl Iterator<Item = &'a str>) -> Vec<(String,
     clusters
 }
 
+/// Minúsculas y sin acentos, para comparar palabras de la narración con las del plan.
+fn fold(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' => 'a',
+            'é' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'ï' => 'i',
+            'ó' | 'ò' | 'ö' => 'o',
+            'ú' | 'ù' | 'ü' => 'u',
+            other => other,
+        })
+        .collect()
+}
+
+/// Una acción que la narración puede contar y lo que la imagen debe MOSTRAR de ella.
+struct NarratedAction {
+    /// Raíces que, en la narración, anuncian la acción.
+    says: &'static [&'static str],
+    /// Raíces que el plan de la escena debe contener (qué hace quien actúa).
+    shows: &'static [&'static str],
+    /// Para una muerte: cómo queda quien la sufre.
+    aftermath: &'static [&'static str],
+    /// Qué describir en el plan.
+    hint: &'static str,
+    /// Una metáfora visual NO exime (violencia o muerte que cuenta la historia: se muestra, estilizada pero literal).
+    literal: bool,
+}
+
+const NARRATED: &[NarratedAction] = &[
+    NarratedAction {
+        says: &[
+            "mata",
+            "mato",
+            "matar",
+            "asesin",
+            "ejecuta",
+            "degolla",
+            "estrangul",
+            "asfixi",
+            "ahoga",
+            "dispara",
+        ],
+        shows: &[
+            "mata",
+            "asfixi",
+            "estrangul",
+            "ahoga",
+            "hunde",
+            "atraviesa",
+            "aplasta",
+            "arranca",
+            "desgarr",
+            "dispar",
+            "apunala",
+            "clava",
+            "golpea",
+            "aprieta",
+            "ahorca",
+            "muerde",
+            "empuja",
+        ],
+        aftermath: &[
+            "cae",
+            "desplom",
+            "yace",
+            "muert",
+            "cadaver",
+            "inerte",
+            "sin vida",
+            "inmovil",
+            "tendid",
+            "sin aliento",
+        ],
+        hint: "di quién hace qué a quién (con el contacto: la mano, el arma, el cuello) y cómo queda la víctima (cae, yace inmóvil); estilizado, sin gore gratuito, pero literal como en la película",
+        literal: true,
+    },
+    NarratedAction {
+        says: &["arranca", "desgarr", "destroz", "devora", "desfigura"],
+        shows: &[
+            "arranca",
+            "desgarr",
+            "destroz",
+            "devora",
+            "desfigura",
+            "mandibula",
+            "jirones",
+            "herida",
+            "cicatri",
+        ],
+        aftermath: &[],
+        hint: "muestra el daño sobre el cuerpo o el rostro, no solo la reacción",
+        literal: true,
+    },
+    NarratedAction {
+        says: &[
+            "golpea", "pega", "punetazo", "patada", "forcejea", "forcejeo", "pelea",
+        ],
+        shows: &[
+            "golpe", "pega", "punetazo", "patada", "forceje", "pelea", "agarra", "empuja",
+            "impacta", "puno",
+        ],
+        aftermath: &[],
+        hint: "muestra el contacto entre los cuerpos (el puño, el agarre, el empujón), no a dos personas de pie con el brazo estirado",
+        literal: true,
+    },
+    NarratedAction {
+        says: &["muerde", "mordi", "mordisco"],
+        shows: &["muerd", "mord", "dientes", "colmillos"],
+        aftermath: &[],
+        hint: "muestra la mordida sobre el brazo o el cuerpo",
+        literal: false,
+    },
+    NarratedAction {
+        says: &["beso", "besa", "besan"],
+        shows: &["beso", "besa", "labios"],
+        aftermath: &[],
+        hint: "muestra el beso (rostros cercanos, ladeados)",
+        literal: false,
+    },
+    NarratedAction {
+        says: &["abraza", "abrazo"],
+        shows: &["abraza", "abrazo", "brazos alrededor"],
+        aftermath: &[],
+        hint: "muestra los brazos rodeando al otro cuerpo",
+        literal: false,
+    },
+    NarratedAction {
+        says: &[
+            "derrite",
+            "derretir",
+            "se desliza",
+            "deshace",
+            "se deforma",
+            "ceder",
+        ],
+        shows: &[
+            "derrit", "desliz", "chorre", "cera", "gotea", "deshac", "deform", "cede", "escurre",
+        ],
+        aftermath: &[],
+        hint: "muestra la piel o el cuerpo cambiando de forma, con la parte afectada visible",
+        literal: false,
+    },
+    NarratedAction {
+        says: &["atropella", "atropellan"],
+        shows: &["atropell", "coche", "auto", "embist", "golpea", "choca"],
+        aftermath: &[],
+        hint: "muestra el vehículo y el impacto",
+        literal: false,
+    },
+    NarratedAction {
+        says: &["inyecta", "inyectar", "jeringa"],
+        shows: &["inyect", "jeringa", "aguja"],
+        aftermath: &[],
+        hint: "muestra la jeringa y el brazo o cuerpo donde entra",
+        literal: false,
+    },
+    NarratedAction {
+        says: &["aplaud", "baila"],
+        shows: &["aplaud", "palmas", "baila", "baile", "ritmo"],
+        aftermath: &[],
+        hint: "muestra el gesto con el cuerpo (manos, brazos, pasos)",
+        literal: false,
+    },
+];
+
+/// ¿La imagen planeada muestra lo que dice la narración de esta escena? Evita «Frank cae mientras forcejea» donde el
+/// texto cuenta que Matt le arranca la mandíbula y lo mata.
+pub fn check_narration(narration: &str, brief: &SceneBrief) -> Vec<ValidationIssue> {
+    let said = fold(narration);
+    let mut shown = fold(&brief.what_happens);
+    for c in &brief.characters {
+        shown.push(' ');
+        shown.push_str(&fold(&c.pose));
+    }
+    for m in &brief.motion {
+        shown.push(' ');
+        shown.push_str(&fold(&m.action));
+    }
+    for o in &brief.objects {
+        shown.push(' ');
+        shown.push_str(&fold(o));
+    }
+    let metaphor = brief
+        .metaphor
+        .as_deref()
+        .is_some_and(|m| m.trim().chars().count() >= 20);
+    let mut out = Vec::new();
+    for a in NARRATED {
+        let Some(word) = a.says.iter().find(|w| said.contains(*w)) else {
+            continue;
+        };
+        if metaphor && !a.literal {
+            continue;
+        }
+        let shows = a.shows.iter().any(|w| shown.contains(w));
+        let after = a.aftermath.is_empty() || a.aftermath.iter().any(|w| shown.contains(w));
+        if !shows || !after {
+            out.push(issue(
+                &brief.scene_id,
+                "/what_happens",
+                format!(
+                    "la narración dice «{word}…» y el plan de la escena no lo muestra{}",
+                    if shows {
+                        " (falta cómo queda la víctima)"
+                    } else {
+                        ""
+                    }
+                ),
+                a.hint,
+            ));
+        }
+    }
+    out
+}
+
 /// Reglas de UNA escena. `previous` es la anterior en el orden del video (si la hay).
 pub fn check_brief(brief: &SceneBrief, previous: Option<&SceneBrief>) -> Vec<ValidationIssue> {
     let s = brief.scene_id.as_str();
@@ -395,6 +611,46 @@ pub fn check_plan(ordered: &[&SceneBrief]) -> Vec<String> {
         problems.push(format!(
             "el texto «{short}» se repite en {count} escenas: describe cada escena con sus propias palabras"
         ));
+    }
+    // Frases de plantilla: la misma de cuatro palabras en muchas escenas (con una palabra cambiada cada vez).
+    if n >= 12 {
+        let mut grams: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
+        for b in ordered {
+            let mut text = format!("{} {}", b.what_happens, b.different_from_previous);
+            for c in &b.characters {
+                text.push(' ');
+                text.push_str(&c.pose);
+            }
+            for m in &b.motion {
+                text.push(' ');
+                text.push_str(&m.action);
+            }
+            let words: Vec<String> = fold(&text)
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .map(str::to_string)
+                .collect();
+            let mut own = std::collections::BTreeSet::new();
+            for w in words.windows(4) {
+                if w.iter().any(|x| x.chars().count() >= 5) {
+                    own.insert(w.join(" "));
+                }
+            }
+            for g in own {
+                *grams.entry(g).or_default() += 1;
+            }
+        }
+        let limit = (n * 3 / 10).max(6);
+        if let Some((gram, count)) = grams
+            .iter()
+            .filter(|(_, c)| **c >= limit)
+            .max_by_key(|(_, c)| **c)
+        {
+            problems.push(format!(
+                "la frase «{gram}» aparece en {count} de {n} escenas: es una plantilla con palabras cambiadas; escribe cada escena con sus propias palabras, pensando qué ocurre en ese momento de la historia y cómo se ve"
+            ));
+        }
     }
     let mut run = 1;
     for w in ordered.windows(2) {
@@ -669,6 +925,61 @@ mod tests {
             !text.contains("lugares distintos") && !text.contains("ocupa"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn the_plan_must_show_what_the_narration_says() {
+        let mut b = brief("s32", PlanShot::Medium, "oficina", PlanBody::Full);
+        b.what_happens = "Frank cae mientras forcejea con Matt en la oficina".into();
+        b.characters[0].pose = "se abalanza sobre el administrador".into();
+        let narration = "En el forcejeo Matt pierde el control. Le arranca la mandíbula a Frank sin querer y lo mata.";
+        let errs = check_narration(narration, &b);
+        assert!(!errs.is_empty(), "{errs:?}");
+        b.what_happens =
+            "Matt hunde su mano de barro en la cara de Frank y le arranca la mandíbula".into();
+        b.characters[0].pose = "empuja a Frank contra el escritorio y lo desgarra".into();
+        b.motion[1].action = "Frank se desploma sobre la alfombra, inmóvil".into();
+        assert!(
+            check_narration(narration, &b).is_empty(),
+            "{:?}",
+            check_narration(narration, &b)
+        );
+        // Una metáfora no exime de mostrar una muerte, pero sí de un beso.
+        b.what_happens = "Matt y Caitlyn comparten un silencio frente a la ventana".into();
+        b.characters[0].pose = "mira por la ventana".into();
+        b.motion[1].action = "cae la lluvia".into();
+        assert!(!check_narration("Llegan a besarse, pero Caitlyn se aparta.", &b).is_empty());
+        b.metaphor = Some("dos sombras que se acercan en el cristal empañado".into());
+        assert!(check_narration("Llegan a besarse, pero Caitlyn se aparta.", &b).is_empty());
+        assert!(!check_narration("Matt lo mata sin remedio.", &b).is_empty());
+    }
+
+    #[test]
+    fn a_template_phrase_repeated_in_many_scenes_is_a_plan_problem() {
+        let shots = [
+            PlanShot::Wide,
+            PlanShot::Medium,
+            PlanShot::FullBody,
+            PlanShot::Detail,
+        ];
+        let many: Vec<SceneBrief> = (0..20)
+            .map(|i| {
+                let mut b = brief(
+                    &format!("e{i}"),
+                    shots[i % 4],
+                    &format!("lugar{i} unico{i}"),
+                    PlanBody::Full,
+                );
+                b.different_from_previous =
+                    format!("Cambia el foco hacia personaje{i} en espacio{i}");
+                b.what_happens =
+                    format!("Personaje{i} cruza la calle{i} despacio mientras observa");
+                b
+            })
+            .collect();
+        let refs: Vec<&SceneBrief> = many.iter().collect();
+        let text = check_plan(&refs).join(" | ");
+        assert!(text.contains("es una plantilla"), "{text}");
     }
 
     #[test]

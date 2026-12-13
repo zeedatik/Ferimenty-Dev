@@ -11,6 +11,7 @@ use ferimenty_domain::{
 };
 use ferimenty_ports::{
     ArtifactStore, IllustrationService, PipelineService, ProjectRepository, ProjectService,
+    SceneEditService,
 };
 
 const GOOD_SVG: &str = r##"<g><ellipse cx="50" cy="55" rx="30" ry="22" fill="var(--tok-amarillo)"/><circle cx="40" cy="50" r="4" fill="var(--tok-ink)"/></g>"##;
@@ -1062,4 +1063,113 @@ async fn one_background_piece_cannot_serve_more_than_two_different_places() {
             assert_eq!(r.validation.errors[0].code, "background_reused");
         }
     }
+}
+
+#[tokio::test]
+async fn the_same_drawn_background_cannot_pass_for_three_different_places() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let project = h.app.get(&id).await.unwrap();
+    let mut plans = h.app.scene_plans(&id).await.unwrap();
+    for (plan, place) in plans.iter_mut().zip([
+        "departamento de Matt",
+        "agencia de Hildie",
+        "oficina del banco",
+        "departamento de Matt",
+    ]) {
+        plan.place = place.into();
+    }
+    h.app.plan_scene_visuals(&id, plans).await.unwrap();
+    let (w, hh) = project.ajustes.estilo.size();
+    // Un ventanal con skyline dibujado dentro de la escena (sin piezas): 30 elementos propios y distintos.
+    let wall: String = (0..30)
+        .map(|i| {
+            format!(
+                r##"<rect x="{}" y="40" width="70" height="{}" fill="#456"/>"##,
+                i * 60,
+                200 + i * 5
+            )
+        })
+        .collect();
+    let scene = |extra: &str| {
+        format!(
+            r##"<svg viewBox="0 0 {w} {hh}"><g id="fondo-dibujado">{wall}</g><g id="ana"><circle cx="500" cy="400" r="60" fill="#c33"/>{extra}</g></svg>"##
+        )
+    };
+    let mut results = Vec::new();
+    for (i, extra) in [
+        r##"<rect x="1" y="1" width="9" height="9"/>"##,
+        r##"<rect x="2" y="2" width="9" height="9"/>"##,
+        r##"<rect x="3" y="3" width="9" height="9"/>"##,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = h
+            .app
+            .submit_scene_art(&id, &project.beats[i].id, scene(extra), None, None)
+            .await
+            .unwrap();
+        results.push(r);
+    }
+    assert!(
+        results[0].ok && results[1].ok,
+        "{:?}",
+        results[1].validation
+    );
+    assert!(
+        !results[2].ok && results[2].validation.errors[0].code == "background_reused",
+        "{:?}",
+        results[2].validation
+    );
+    // La cuarta escena es otra vez el departamento: es el mismo lugar y se acepta.
+    let again = h
+        .app
+        .submit_scene_art(
+            &id,
+            &project.beats[3].id,
+            scene(r##"<rect x="4" y="4" width="9" height="9"/>"##),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(again.ok, "{:?}", again.validation);
+}
+
+#[tokio::test]
+async fn a_plan_that_softens_what_the_narration_says_is_sent_back() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    let project = h.app.get(&id).await.unwrap();
+    let beat = project.beats[0].id.clone();
+    let edit = ferimenty_ports::NarrationEdit {
+        texto: "En el forcejeo Matt le arranca la mandíbula a Frank y lo mata.".into(),
+        regenerar_voz: false,
+        regenerar_imagen: false,
+    };
+    plan_all(&h, &id).await;
+    h.app.edit_narration(&id, &beat, edit).await.unwrap();
+    let mut plans = h.app.scene_plans(&id).await.unwrap();
+    plans[0].what_happens = "Frank cae mientras forcejea con Matt en la oficina".into();
+    let report = h
+        .app
+        .plan_scene_visuals(&id, vec![plans[0].clone()])
+        .await
+        .unwrap();
+    let text = format!("{:?}", report.rejected);
+    assert!(
+        text.contains("la narración dice") && text.contains("no lo muestra"),
+        "{text}"
+    );
+    plans[0].what_happens =
+        "Matt hunde la mano de barro en el rostro de Frank y le arranca la mandíbula".into();
+    plans[0].characters[0].pose =
+        "empuja a Frank contra el escritorio y se desploma sobre él".into();
+    plans[0].motion[0].action = "Frank cae inerte sobre la alfombra".into();
+    let report = h
+        .app
+        .plan_scene_visuals(&id, vec![plans[0].clone()])
+        .await
+        .unwrap();
+    assert!(report.rejected.is_empty(), "{report:?}");
 }

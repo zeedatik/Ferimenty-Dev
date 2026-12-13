@@ -39,15 +39,19 @@
       <ol id="etapas" class="stages" role="list"></ol>
       <section id="panel" class="panel" aria-labelledby="h-panel" hidden>
         <div class="panel__head">
-          <h3 id="h-panel" class="panel__title">Registro del trabajo</h3>
+          <h3 id="h-panel" class="panel__title">Trabajo en curso</h3>
           <button type="button" id="btn-cancelar" class="button button--on-field" hidden>Cancelar</button>
         </div>
-        <progress id="barra" class="bar" max="100" value="0" aria-label="Progreso de la etapa" hidden></progress>
+        <p id="panel-fase" class="panel__phase"></p>
+        <div class="panel__barline">
+          <progress id="barra" class="bar" max="100" value="0" aria-label="Progreso de la fase" hidden></progress>
+          <span id="barra-pct" class="panel__pct" aria-hidden="true"></span>
+        </div>
         <p id="panel-mensaje" class="panel__msg"></p>
-        <div id="log" class="log" role="log" aria-live="off" aria-label="Registro de eventos" tabindex="0"></div>
       </section>
     </section>
 
+    <div id="secciones">
     <section aria-labelledby="h-guion" class="section" id="seccion-guion">
       <h2 id="h-guion" class="section-title">Guion</h2>
       <div id="guion"></div>
@@ -72,6 +76,7 @@
       <h2 id="h-resultado" class="section-title" tabindex="-1">Resultado</h2>
       <div id="resultado"></div>
     </section>
+    </div>
   </main>
   <footer class="site-footer">
     <div class="container site-footer__row">
