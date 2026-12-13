@@ -1014,6 +1014,7 @@ where
                 {"id":"scenes","ask":"¿Cuántas imágenes o escenas? Por cantidad, una cada cierto tiempo, o que decida el guion","recommend": format!("unas {recommended_scenes} (una cada ~5 s)")},
                 {"id":"subtitles","ask":"¿Subtítulos palabra por palabra?","recommend": "sí"},
                 {"id":"ai_mode","ask": "¿Quién hace el video? 1) Solo tu IA de pago, 2) Ambas para ahorrar, 3) Solo la IA local","recommend": "solo tu IA de pago, la más rápida y de mejor calidad"},
+                {"id":"visual_tier","only_if":"modo optimizado o detallado (IA de pago dibujando)","ask":"¿Qué techo visual? 1) Estándar: formas y degradados, rápido y gasta menos de tu plan. 2) Cinematográfico: luz, brillo, profundidad de campo, grano, lluvia y reflejos; mucho más detalle, pero tarda más y gasta más de tu plan.","recommend":"estándar; cinematográfico si pidió máximo detalle visual o una obra con atmósfera fuerte"},
                 {"id":"work_detail","only_if":"el video cuenta una obra o hecho que ya existe (película, serie, libro, juego, suceso)","ask":"¿Cuánto detalle? 1) Bajo: solo lo esencial. 2) Medio: la historia completa con sus causas. 3) Alto: a fondo, con todos los personajes y la cadena de hechos.","recommend": "medio; alto si la persona pidió detallar momentos concretos","levels": [work_detail_option(ferimenty_domain::WorkDetail::Low), work_detail_option(ferimenty_domain::WorkDetail::Medium), work_detail_option(ferimenty_domain::WorkDetail::High)]}
             ],
             "readiness": {
@@ -1064,6 +1065,7 @@ where
             ..ProjectSettings::default()
         };
         settings.detalle_obra = arg::<Option<ferimenty_domain::WorkDetail>>(args, "work_detail")?;
+        settings.calidad_visual = arg::<Option<ferimenty_domain::VisualTier>>(args, "visual_tier")?;
         settings.estilo.aspecto = arg(args, "aspect")?;
         settings.estilo.resolucion =
             arg::<Option<McpResolution>>(args, "resolution")?.map(Into::into);
@@ -1174,6 +1176,7 @@ where
             "target_seconds": request.duracion_objetivo_seg,
             "decisions": args["decisions"],
             "work_detail": request.ajustes.detalle_obra,
+            "visual_tier": request.ajustes.calidad_visual,
             "work_detail_instructions": request.ajustes.detalle_obra.map(|l| ferimenty_domain::logic::detail::DetailPolicy::for_level(l).instructions()),
         });
         let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,"settings":chosen,

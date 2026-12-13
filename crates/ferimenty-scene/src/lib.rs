@@ -21,10 +21,12 @@ pub use compile::{CompiledScene, compile_to_html, compile_to_html_at, compile_to
 pub use fallback::fallback_spec;
 pub use ferimenty_playbook::{AssetCatalog, StyleTokens};
 pub use svg::{
-    ART_MAX_BYTES, ART_MAX_NODES, ART_MIN_NODES, ASSETS_MAX_BYTES, CleanArt, EXPANDED_MAX_BYTES,
+    ART_MAX_BYTES, ART_MAX_NODES, ART_MIN_NODES, ASSETS_MAX_BYTES, CINE_ART_MAX_BYTES,
+    CINE_ASSETS_MAX_BYTES, CINE_EXPANDED_MAX_BYTES, CleanArt, EXPANDED_MAX_BYTES,
     EXPANDED_MAX_NODES, MAX_BYTES as FRAGMENT_MAX_BYTES, MAX_NODES as FRAGMENT_MAX_NODES,
-    allowed_tags as fragment_allowed_tags, check_art_motion, count_nodes, sanitize_art,
-    sanitize_art_stored, sanitize_assets, sanitize_svg,
+    allowed_tags as fragment_allowed_tags, check_art_motion, check_art_motion_for, count_nodes,
+    sanitize_art, sanitize_art_for, sanitize_art_stored, sanitize_art_stored_for, sanitize_assets,
+    sanitize_assets_for, sanitize_svg,
 };
 pub use validate::validate_spec;
 

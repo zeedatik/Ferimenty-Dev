@@ -84,6 +84,9 @@ pub struct ProjectSettings {
     /// Falta en los proyectos anteriores y en los temas inventados.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detalle_obra: Option<WorkDetail>,
+    /// Techo visual de lo que dibuja una IA externa. Falta en los proyectos anteriores: `standard`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calidad_visual: Option<VisualTier>,
     /// Cómo se autoran las escenas con el LLM interno. Los proyectos guardados antes del contrato v7
     /// carecen del campo y conservan `single`.
     #[serde(default = "legacy_scene_authoring")]
@@ -136,6 +139,24 @@ pub enum StoryDepth {
     High,
 }
 
+/// Cuánto le deja la app dibujar a una IA externa. `Cinematic` abre filtros acotados (brillo, desenfoque de
+/// profundidad, grano, lluvia), patrones, mezcla de capas y límites mucho mayores de tamaño y movimiento, a costa de
+/// más tiempo de captura y más uso del plan de la persona.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum VisualTier {
+    #[default]
+    Standard,
+    Cinematic,
+}
+
+impl ProjectSettings {
+    /// ¿El proyecto tiene el nivel cinematográfico?
+    pub fn cinematic(&self) -> bool {
+        self.calidad_visual == Some(VisualTier::Cinematic)
+    }
+}
+
 /// Cuánto se detalla una obra existente: lo esencial, la historia completa o a fondo.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
@@ -165,6 +186,7 @@ impl Default for ProjectSettings {
             esfuerzo: Some(ScriptEffort::DEFAULT_FOR_NEW),
             profundidad_historia: None,
             detalle_obra: None,
+            calidad_visual: None,
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             render_engine: RenderEngine::DEFAULT_FOR_NEW,
             ia: AiSettings::default(),

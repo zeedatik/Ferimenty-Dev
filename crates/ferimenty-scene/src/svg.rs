@@ -22,6 +22,19 @@ pub const ASSETS_MAX_NODES: usize = 1500;
 pub const EXPANDED_MAX_BYTES: usize = 480 * 1024;
 pub const EXPANDED_MAX_NODES: usize = 4000;
 
+/// Nivel cinematográfico (opcional por proyecto): más espacio, filtros acotados, patrones y mezcla de capas.
+pub const CINE_ART_MAX_BYTES: usize = 400 * 1024;
+pub const CINE_ART_MAX_NODES: usize = 3000;
+pub const CINE_ASSETS_MAX_BYTES: usize = 640 * 1024;
+pub const CINE_ASSETS_MAX_NODES: usize = 5000;
+pub const CINE_EXPANDED_MAX_BYTES: usize = 1536 * 1024;
+pub const CINE_EXPANDED_MAX_NODES: usize = 12000;
+/// Filtros definidos y usos de `filter=` por escena: un filtro grande sobre un lienzo de cine es lo que más cuesta.
+pub const CINE_MAX_FILTERS: usize = 24;
+pub const CINE_MAX_FILTER_USES: usize = 80;
+pub const CINE_MOTION_MAX_TRACKS: usize = 120;
+pub const CINE_MOTION_MAX_KEYS: usize = 32;
+
 /// Qué se está validando: un fragmento pequeño de un solo sujeto, la escena completa, la biblioteca de piezas o la
 /// escena ya guardada (con sus piezas expandidas).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,6 +70,91 @@ const TAGS: &[&str] = &[
 ];
 /// Elementos que además admite la escena completa.
 const ART_TAGS: &[&str] = &["clipPath", "mask"];
+/// Elementos del nivel cinematográfico: filtros (desenfoque, ruido, luz, desplazamiento, color) y patrones.
+/// Sin `feImage` (referencia externa), sin `<style>`, sin `<text>` ni scripts.
+const CINE_TAGS: &[&str] = &[
+    "filter",
+    "pattern",
+    "feGaussianBlur",
+    "feTurbulence",
+    "feDisplacementMap",
+    "feColorMatrix",
+    "feBlend",
+    "feComposite",
+    "feMerge",
+    "feMergeNode",
+    "feOffset",
+    "feFlood",
+    "feMorphology",
+    "feComponentTransfer",
+    "feFuncR",
+    "feFuncG",
+    "feFuncB",
+    "feFuncA",
+    "feDiffuseLighting",
+    "feSpecularLighting",
+    "feDistantLight",
+    "fePointLight",
+];
+
+fn one_of(val: &str, options: &[&str]) -> bool {
+    options.contains(&val)
+}
+
+/// Lista de números cuyo valor absoluto no pasa de `max`.
+fn numbers_up_to(val: &str, max: f64) -> bool {
+    res().list.is_match(val)
+        && val.split([' ', ',']).filter(|t| !t.is_empty()).all(|t| {
+            t.parse::<f64>()
+                .is_ok_and(|n| n.is_finite() && n.abs() <= max)
+        })
+        && val.split([' ', ',']).filter(|t| !t.is_empty()).count() <= 24
+}
+
+/// Atributos del nivel cinematográfico. `None` si el atributo no es de este nivel.
+fn check_cine_attr(name: &str, val: &str) -> Option<bool> {
+    let r = res();
+    Some(match name {
+        "filter" => r.url.is_match(val),
+        "style" => Regex::new(r"^mix-blend-mode:\s*(normal|multiply|screen|overlay|darken|lighten|color-dodge|color-burn|hard-light|soft-light|difference|exclusion);?$")
+            .is_ok_and(|re| re.is_match(val)),
+        "in" | "in2" | "result" => r.id.is_match(val),
+        "stdDeviation" => numbers_up_to(val, 120.0),
+        "baseFrequency" => numbers_up_to(val, 3.0),
+        "numOctaves" => val.parse::<u32>().is_ok_and(|n| (1..=6).contains(&n)),
+        "seed" | "k1" | "k2" | "k3" | "k4" | "z" | "pointsAtX" | "pointsAtY" | "pointsAtZ" => {
+            numbers_up_to(val, 100000.0)
+        }
+        "scale" => numbers_up_to(val, 300.0),
+        "dx" | "dy" => numbers_up_to(val, 2000.0),
+        "radius" => numbers_up_to(val, 24.0),
+        "surfaceScale" | "diffuseConstant" | "specularConstant" | "specularExponent" | "azimuth"
+        | "elevation" | "slope" | "intercept" | "amplitude" | "exponent" | "flood-opacity" => {
+            numbers_up_to(val, 1000.0)
+        }
+        "values" | "tableValues" => numbers_up_to(val, 1000.0),
+        "type" => one_of(
+            val,
+            &[
+                "matrix", "saturate", "hueRotate", "luminanceToAlpha", "fractalNoise", "turbulence",
+                "identity", "table", "discrete", "linear", "gamma",
+            ],
+        ),
+        "mode" => one_of(val, &["normal", "multiply", "screen", "darken", "lighten"]),
+        "operator" => one_of(
+            val,
+            &["over", "in", "out", "atop", "xor", "arithmetic", "erode", "dilate"],
+        ),
+        "xChannelSelector" | "yChannelSelector" => one_of(val, &["R", "G", "B", "A"]),
+        "filterUnits" | "primitiveUnits" | "patternUnits" | "patternContentUnits" => {
+            one_of(val, &["userSpaceOnUse", "objectBoundingBox"])
+        }
+        "stitchTiles" => one_of(val, &["stitch", "noStitch"]),
+        "color-interpolation-filters" => one_of(val, &["sRGB", "linearRGB", "auto"]),
+        "flood-color" | "lighting-color" => r.color.is_match(val) || r.hex.is_match(val),
+        _ => return None,
+    })
+}
 const NUMERIC: &[&str] = &[
     "x",
     "y",
@@ -138,6 +236,7 @@ fn check_attr(
     val: &str,
     depth0: bool,
     profile: Profile,
+    cine: bool,
 ) -> Result<(), String> {
     let r = res();
     if name.starts_with("on") {
@@ -162,9 +261,12 @@ fn check_attr(
         }
         "clip-path" | "mask" if profile.rich() => r.url.is_match(val),
         "class" if profile.rich() => val == "k-art",
-        "gradientTransform" if profile.rich() => {
-            check_attr(tag, "transform", val, depth0, profile)?;
+        "gradientTransform" | "patternTransform" if profile.rich() => {
+            check_attr(tag, "transform", val, depth0, profile, cine)?;
             true
+        }
+        n if cine && profile.rich() && check_cine_attr(n, val).is_some() => {
+            check_cine_attr(n, val) == Some(true)
         }
         "stroke-linecap" => matches!(val, "butt" | "round" | "square"),
         "stroke-linejoin" => matches!(val, "miter" | "round" | "bevel"),
@@ -202,6 +304,7 @@ fn push_start(
     e: &BytesStart<'_>,
     depth: usize,
     profile: Profile,
+    cine: bool,
     out: &mut String,
     nodes: &mut usize,
     errs: &mut Vec<ValidationIssue>,
@@ -209,7 +312,11 @@ fn push_start(
 ) {
     let depth0 = depth == 0;
     let tag = e.name().as_ref().to_string();
-    if !TAGS.contains(&tag.as_str()) && !(profile.rich() && ART_TAGS.contains(&tag.as_str())) {
+    let cine_tag = cine && profile.rich() && CINE_TAGS.contains(&tag.as_str());
+    if !TAGS.contains(&tag.as_str())
+        && !(profile.rich() && ART_TAGS.contains(&tag.as_str()))
+        && !cine_tag
+    {
         errs.push(issue(format!("etiqueta <{tag}> no permitida"), HINT));
         return;
     }
@@ -219,7 +326,7 @@ fn push_start(
             Ok(a) => {
                 let k = a.key.as_ref().to_string();
                 let v = a.value.to_string();
-                match check_attr(&tag, &k, &v, depth0, profile) {
+                match check_attr(&tag, &k, &v, depth0, profile, cine) {
                     Ok(()) => attrs.push((k.replace("xlink:", ""), v)),
                     Err(m) => errs.push(issue(m, HINT)),
                 }
@@ -253,7 +360,7 @@ pub fn allowed_tags() -> &'static [&'static str] {
 
 /// Valida y normaliza un fragmento SVG. Acepta el contenido interno o un `<svg>...</svg>` completo.
 pub fn sanitize_svg(svg: &str) -> Result<String, Vec<ValidationIssue>> {
-    sanitize(svg, Profile::Fragment)
+    sanitize(svg, Profile::Fragment, false)
 }
 
 /// Escena completa dibujada por una IA de pago: el `viewBox` y el contenido saneado.
@@ -266,7 +373,16 @@ pub struct CleanArt {
 /// Valida y normaliza una escena completa. Exige un `<svg viewBox="0 0 W H">` con la proporción
 /// del lienzo (`canvas`, tolerancia del 3 %). Los grupos de primer nivel se animan como actores.
 pub fn sanitize_art(svg: &str, canvas: (u32, u32)) -> Result<CleanArt, Vec<ValidationIssue>> {
-    sanitize_art_in(svg, canvas, Profile::Art)
+    sanitize_art_in(svg, canvas, Profile::Art, false)
+}
+
+/// Lo mismo con el nivel cinematográfico del proyecto (`cine`): filtros acotados, patrones y límites mayores.
+pub fn sanitize_art_for(
+    svg: &str,
+    canvas: (u32, u32),
+    cine: bool,
+) -> Result<CleanArt, Vec<ValidationIssue>> {
+    sanitize_art_in(svg, canvas, Profile::Art, cine)
 }
 
 /// Lo mismo para una escena ya guardada, con sus piezas expandidas (límites mayores).
@@ -274,12 +390,26 @@ pub fn sanitize_art_stored(
     svg: &str,
     canvas: (u32, u32),
 ) -> Result<CleanArt, Vec<ValidationIssue>> {
-    sanitize_art_in(svg, canvas, Profile::ArtStored)
+    sanitize_art_in(svg, canvas, Profile::ArtStored, false)
+}
+
+/// Escena guardada de un proyecto con nivel cinematográfico.
+pub fn sanitize_art_stored_for(
+    svg: &str,
+    canvas: (u32, u32),
+    cine: bool,
+) -> Result<CleanArt, Vec<ValidationIssue>> {
+    sanitize_art_in(svg, canvas, Profile::ArtStored, cine)
 }
 
 /// Biblioteca de piezas reutilizables: SVG con `<defs>` (o grupos sueltos) cuyos elementos llevan `id`.
 pub fn sanitize_assets(svg: &str) -> Result<String, Vec<ValidationIssue>> {
-    sanitize(svg, Profile::Assets)
+    sanitize(svg, Profile::Assets, false)
+}
+
+/// Biblioteca de piezas con el nivel cinematográfico del proyecto.
+pub fn sanitize_assets_for(svg: &str, cine: bool) -> Result<String, Vec<ValidationIssue>> {
+    sanitize(svg, Profile::Assets, cine)
 }
 
 /// Cantidad de elementos de un SVG ya saneado.
@@ -291,6 +421,7 @@ fn sanitize_art_in(
     svg: &str,
     canvas: (u32, u32),
     profile: Profile,
+    cine: bool,
 ) -> Result<CleanArt, Vec<ValidationIssue>> {
     let fail = |m: String| {
         vec![ValidationIssue {
@@ -335,7 +466,7 @@ fn sanitize_art_in(
             canvas.0, canvas.1
         )));
     }
-    let clean = sanitize(svg, profile)?;
+    let clean = sanitize(svg, profile, cine)?;
     Ok(CleanArt {
         viewbox: vb,
         svg: clean,
@@ -353,6 +484,21 @@ pub fn check_art_motion(
     viewbox: &str,
     motion: &ferimenty_domain::ArtMotion,
 ) -> Result<(), Vec<ValidationIssue>> {
+    check_art_motion_for(art_svg, viewbox, motion, false)
+}
+
+/// Como `check_art_motion`, con los límites del nivel cinematográfico si el proyecto lo tiene.
+pub fn check_art_motion_for(
+    art_svg: &str,
+    viewbox: &str,
+    motion: &ferimenty_domain::ArtMotion,
+    cine: bool,
+) -> Result<(), Vec<ValidationIssue>> {
+    let (max_tracks, max_keys) = if cine {
+        (CINE_MOTION_MAX_TRACKS, CINE_MOTION_MAX_KEYS)
+    } else {
+        (MOTION_MAX_TRACKS, MOTION_MAX_KEYS)
+    };
     let fail = |path: String, m: String, hint: &str| ValidationIssue {
         code: "motion_rejected".into(),
         path,
@@ -361,13 +507,10 @@ pub fn check_art_motion(
         fix: None,
     };
     let mut errs = Vec::new();
-    if motion.tracks.len() > MOTION_MAX_TRACKS {
+    if motion.tracks.len() > max_tracks {
         errs.push(fail(
             "/motion/tracks".into(),
-            format!(
-                "{} pistas (máximo {MOTION_MAX_TRACKS})",
-                motion.tracks.len()
-            ),
+            format!("{} pistas (máximo {max_tracks})", motion.tracks.len()),
             "agrupa piezas que se mueven igual dentro de un mismo <g id> y anima el grupo",
         ));
     }
@@ -394,13 +537,10 @@ pub fn check_art_motion(
                 "ponle `id` al <g> o a la forma que quieres mover y usa ese mismo id como target",
             ));
         }
-        if track.keys.len() < 2 || track.keys.len() > MOTION_MAX_KEYS {
+        if track.keys.len() < 2 || track.keys.len() > max_keys {
             errs.push(fail(
                 at("keys"),
-                format!(
-                    "{} fotogramas clave (de 2 a {MOTION_MAX_KEYS})",
-                    track.keys.len()
-                ),
+                format!("{} fotogramas clave (de 2 a {max_keys})", track.keys.len()),
                 "una pista necesita al menos un inicio y un final",
             ));
         }
@@ -466,12 +606,16 @@ pub fn check_art_motion(
     if errs.is_empty() { Ok(()) } else { Err(errs) }
 }
 
-fn sanitize(svg: &str, profile: Profile) -> Result<String, Vec<ValidationIssue>> {
-    let (max_bytes, max_nodes) = match profile {
-        Profile::Fragment => (MAX_BYTES, MAX_NODES),
-        Profile::Art => (ART_MAX_BYTES, ART_MAX_NODES),
-        Profile::Assets => (ASSETS_MAX_BYTES, ASSETS_MAX_NODES),
-        Profile::ArtStored => (EXPANDED_MAX_BYTES, EXPANDED_MAX_NODES),
+fn sanitize(svg: &str, profile: Profile, cine: bool) -> Result<String, Vec<ValidationIssue>> {
+    let cine = cine && profile.rich();
+    let (max_bytes, max_nodes) = match (profile, cine) {
+        (Profile::Fragment, _) => (MAX_BYTES, MAX_NODES),
+        (Profile::Art, false) => (ART_MAX_BYTES, ART_MAX_NODES),
+        (Profile::Assets, false) => (ASSETS_MAX_BYTES, ASSETS_MAX_NODES),
+        (Profile::ArtStored, false) => (EXPANDED_MAX_BYTES, EXPANDED_MAX_NODES),
+        (Profile::Art, true) => (CINE_ART_MAX_BYTES, CINE_ART_MAX_NODES),
+        (Profile::Assets, true) => (CINE_ASSETS_MAX_BYTES, CINE_ASSETS_MAX_NODES),
+        (Profile::ArtStored, true) => (CINE_EXPANDED_MAX_BYTES, CINE_EXPANDED_MAX_NODES),
     };
     let mut errs: Vec<ValidationIssue> = Vec::new();
     if svg.len() > max_bytes {
@@ -509,12 +653,14 @@ fn sanitize(svg: &str, profile: Profile) -> Result<String, Vec<ValidationIssue>>
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                push_start(&e, depth, profile, &mut out, &mut nodes, &mut errs, false);
+                push_start(
+                    &e, depth, profile, cine, &mut out, &mut nodes, &mut errs, false,
+                );
                 depth += 1;
             }
-            Ok(Event::Empty(e)) => {
-                push_start(&e, depth, profile, &mut out, &mut nodes, &mut errs, true)
-            }
+            Ok(Event::Empty(e)) => push_start(
+                &e, depth, profile, cine, &mut out, &mut nodes, &mut errs, true,
+            ),
             Ok(Event::End(e)) => {
                 depth = depth.saturating_sub(1);
                 if depth > 0 {
@@ -547,12 +693,85 @@ fn sanitize(svg: &str, profile: Profile) -> Result<String, Vec<ValidationIssue>>
     if nodes > max_nodes {
         errs.push(issue(format!("{nodes} nodos (> {max_nodes})"), HINT));
     }
+    if cine {
+        let defined = out.matches("<filter ").count() + out.matches("<filter>").count();
+        let used = out.matches(" filter=\"").count();
+        if defined > CINE_MAX_FILTERS || used > CINE_MAX_FILTER_USES {
+            errs.push(issue(
+                format!(
+                    "{defined} filtros y {used} usos (máximo {CINE_MAX_FILTERS} y {CINE_MAX_FILTER_USES}): un filtro grande sobre un lienzo de cine es lo más caro de dibujar"
+                ),
+                "define pocos filtros (desenfoque, brillo, grano, lluvia) y aplícalos a GRUPOS grandes, no a cada pieza",
+            ));
+        }
+    }
     if errs.is_empty() { Ok(out) } else { Err(errs) }
 }
 
 #[cfg(test)]
 mod art_tests {
     use super::*;
+
+    fn cine_scene(body: &str) -> String {
+        let filler = r##"<circle cx="10" cy="10" r="5" fill="#fff"/>"##.repeat(40);
+        format!(
+            r##"<svg viewBox="0 0 1920 1080"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="a">{body}{filler}</g></svg>"##
+        )
+    }
+
+    #[test]
+    fn cinematic_level_admits_bounded_filters_and_blending_but_standard_does_not() {
+        let svg = cine_scene(
+            r##"<circle cx="900" cy="500" r="80" fill="#ffd23f" filter="url(#glow)" style="mix-blend-mode: screen"/>"##,
+        );
+        assert!(
+            sanitize_art_for(&svg, CANVAS, true).is_ok(),
+            "{:?}",
+            sanitize_art_for(&svg, CANVAS, true)
+        );
+        assert!(sanitize_art_for(&svg, CANVAS, false).is_err());
+        assert!(sanitize_art(&svg, CANVAS).is_err());
+        // Ruido para grano y lluvia, patrones y desplazamiento también.
+        let noise = r##"<svg viewBox="0 0 1920 1080"><defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="4"/><feColorMatrix type="saturate" values="0"/></filter><pattern id="rain" width="40" height="80" patternUnits="userSpaceOnUse"><rect width="2" height="30" fill="#9cf"/></pattern></defs><rect width="1920" height="1080" fill="url(#rain)" filter="url(#grain)"/><g id="b">"##.to_string() + &r##"<circle cx="10" cy="10" r="5" fill="#fff"/>"##.repeat(40) + "</g></svg>";
+        assert!(sanitize_art_for(&noise, CANVAS, true).is_ok());
+    }
+
+    #[test]
+    fn cinematic_level_keeps_the_dangerous_things_out() {
+        for bad in [
+            r##"<filter id="x"><feImage href="http://evil.test/a.png"/></filter>"##,
+            r##"<circle cx="1" cy="1" r="5" style="background:url(http://evil.test/a.png)"/>"##,
+            r##"<circle cx="1" cy="1" r="5" style="mix-blend-mode: screen; background: red"/>"##,
+            r##"<circle cx="1" cy="1" r="5" filter="url(http://evil.test/f.svg#x)"/>"##,
+            r##"<filter id="x"><feGaussianBlur stdDeviation="500"/></filter>"##,
+            r##"<filter id="x"><feTurbulence baseFrequency="0.5" numOctaves="40"/></filter>"##,
+            r##"<filter id="x"><feDisplacementMap scale="9000" in2="SourceGraphic"/></filter>"##,
+            r##"<text x="1" y="1">hola</text>"##,
+            r##"<animate attributeName="x" values="0;1" dur="1s"/>"##,
+            r##"<circle cx="1" cy="1" r="5" onload="alert(1)"/>"##,
+        ] {
+            let svg = cine_scene(bad);
+            assert!(sanitize_art_for(&svg, CANVAS, true).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn cinematic_level_caps_how_many_filters_a_scene_can_use() {
+        let many = (0..30)
+            .map(|i| format!(r##"<filter id="f{i}"><feGaussianBlur stdDeviation="2"/></filter>"##))
+            .collect::<String>();
+        let svg = cine_scene(&many);
+        let err = sanitize_art_for(&svg, CANVAS, true).unwrap_err();
+        assert!(format!("{err:?}").contains("filtros"), "{err:?}");
+    }
+
+    #[test]
+    fn cinematic_level_has_larger_size_and_motion_limits() {
+        let big = r##"<circle cx="10" cy="10" r="5" fill="#fff"/>"##.repeat(1500);
+        let svg = format!(r##"<svg viewBox="0 0 1920 1080"><g id="a">{big}</g></svg>"##);
+        assert!(sanitize_art_for(&svg, CANVAS, false).is_err());
+        assert!(sanitize_art_for(&svg, CANVAS, true).is_ok());
+    }
 
     const CANVAS: (u32, u32) = (1920, 1080);
 

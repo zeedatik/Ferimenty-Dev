@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 
 fn href_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r##"href="#([A-Za-z][A-Za-z0-9_-]*)""##).expect("regex"))
+    R.get_or_init(|| Regex::new(r##"(?:href="#|url\(#)([A-Za-z][A-Za-z0-9_-]*)"##).expect("regex"))
 }
 
 fn id_re() -> &'static Regex {
@@ -177,6 +177,27 @@ mod tests {
         let found = split_assets(LIB);
         assert_eq!(found.keys().collect::<Vec<_>>(), ["ana", "fondo", "ojos"]);
         assert!(found["ana"].starts_with("<g id=\"ana\">") && found["ana"].ends_with("</g>"));
+    }
+
+    #[test]
+    fn gradients_filters_and_patterns_used_with_url_are_copied_too() {
+        let lib = r##"<defs><filter id="bloom"><feGaussianBlur stdDeviation="8"/></filter><linearGradient id="cielo"><stop offset="0" stop-color="#123"/></linearGradient><g id="farola" filter="url(#bloom)"><rect fill="url(#cielo)" width="4" height="40"/></g><filter id="otro"/></defs>"##;
+        let assets = split_assets(lib);
+        assert_eq!(assets.len(), 4);
+        let out = expand_assets(r##"<use href="#farola"/>"##, &assets, 10_000).unwrap();
+        assert!(
+            out.contains("id=\"bloom\"") && out.contains("id=\"cielo\""),
+            "{out}"
+        );
+        assert!(!out.contains("id=\"otro\""));
+        let scene = r##"<rect filter="url(#bloom)" width="9" height="9"/>"##;
+        assert!(
+            expand_assets(scene, &assets, 10_000)
+                .unwrap()
+                .contains("id=\"bloom\"")
+        );
+        // Una referencia a algo que no existe en ninguna parte se reporta.
+        assert!(expand_assets(r##"<rect fill="url(#nada)"/>"##, &assets, 10_000).is_err());
     }
 
     #[test]

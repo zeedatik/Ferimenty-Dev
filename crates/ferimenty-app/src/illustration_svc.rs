@@ -20,8 +20,7 @@ use ferimenty_ports::{
     ValidateLevel,
 };
 use ferimenty_scene::{
-    DRAWN_PROP_ID, FRAGMENT_MAX_BYTES, FRAGMENT_MAX_NODES, fragment_allowed_tags, sanitize_art,
-    sanitize_svg,
+    DRAWN_PROP_ID, FRAGMENT_MAX_BYTES, FRAGMENT_MAX_NODES, fragment_allowed_tags, sanitize_svg,
 };
 
 /// Problemas de una biblioteca de piezas. `body`: además de las manos sueltas, exige que quien tiene cabeza tenga
@@ -54,6 +53,19 @@ fn asset_problems(ids: &[&String], body: bool) -> Vec<ferimenty_domain::Validati
             "/svg",
             "los personajes tienen cabeza pero faltan brazos o piernas en la biblioteca",
             Some("define cada personaje con cabeza, torso, brazos y piernas como piezas separadas (skill ferimenty-cuerpos); sin ellos solo salen bustos"),
+        ));
+    }
+    if body
+        && has(&["head", "cabeza"])
+        && has(&["arm", "brazo"])
+        && has(&["leg", "pierna"])
+        && !has(&["neck", "cuello"])
+    {
+        out.push(issue(
+            "art_assets_floating_head",
+            "/svg",
+            "los personajes tienen cabeza, torso, brazos y piernas pero ninguna pieza de cuello: la cabeza queda flotando sobre el cuerpo",
+            Some("define una pieza de cuello por personaje (ana-cuello) que se meta 10 a 14 unidades dentro de la cabeza y llegue hasta debajo del cuello de la ropa; se dibuja ANTES del torso y de la cabeza (skill ferimenty-cuerpos)"),
         ));
     }
     out
@@ -396,9 +408,9 @@ impl IllustrationService for App {
         id: &ProjectId,
         svg: String,
     ) -> Result<Vec<String>, FerimentyError> {
-        self.inner.load(id).await?;
+        let cine = self.inner.load(id).await?.ajustes.cinematic();
         crate::research::require(self.read_research(id).await?)?;
-        let clean = ferimenty_scene::sanitize_assets(&svg).map_err(validation)?;
+        let clean = ferimenty_scene::sanitize_assets_for(&svg, cine).map_err(validation)?;
         let incoming = ferimenty_scene::split_assets(&clean);
         if incoming.is_empty() {
             return Err(validation(vec![issue(
@@ -418,14 +430,16 @@ impl IllustrationService for App {
             return Err(validation(problems));
         }
         let total: usize = all.values().map(String::len).sum();
-        if total > ferimenty_scene::ASSETS_MAX_BYTES {
+        let assets_max = if cine {
+            ferimenty_scene::CINE_ASSETS_MAX_BYTES
+        } else {
+            ferimenty_scene::ASSETS_MAX_BYTES
+        };
+        if total > assets_max {
             return Err(validation(vec![issue(
                 "art_assets_too_large",
                 "/svg",
-                format!(
-                    "las piezas del proyecto suman {total} bytes (máximo {})",
-                    ferimenty_scene::ASSETS_MAX_BYTES
-                ),
+                format!("las piezas del proyecto suman {total} bytes (máximo {assets_max})"),
                 Some("simplifica las piezas o reemplaza las que ya no uses"),
             )]));
         }
@@ -929,7 +943,8 @@ impl IllustrationService for App {
             auto_fixes_applied: Vec::new(),
             png: None,
         };
-        let mut clean = match sanitize_art(&svg_text, canvas) {
+        let cine = p.ajustes.cinematic();
+        let mut clean = match ferimenty_scene::sanitize_art_for(&svg_text, canvas, cine) {
             Ok(clean) => clean,
             Err(errors) => return Ok(rejected(errors)),
         };
@@ -942,7 +957,11 @@ impl IllustrationService for App {
         clean.svg = match ferimenty_scene::expand_assets(
             &clean.svg,
             &assets,
-            ferimenty_scene::EXPANDED_MAX_BYTES,
+            if cine {
+                ferimenty_scene::CINE_EXPANDED_MAX_BYTES
+            } else {
+                ferimenty_scene::EXPANDED_MAX_BYTES
+            },
         ) {
             Ok(svg) => svg,
             Err(errors) => return Ok(rejected(errors)),
@@ -964,7 +983,8 @@ impl IllustrationService for App {
             )]));
         }
         if let Some(m) = &motion
-            && let Err(errors) = ferimenty_scene::check_art_motion(&clean.svg, &clean.viewbox, m)
+            && let Err(errors) =
+                ferimenty_scene::check_art_motion_for(&clean.svg, &clean.viewbox, m, cine)
         {
             return Ok(rejected(errors));
         }

@@ -915,3 +915,101 @@ async fn the_work_detail_level_checks_how_many_key_moments_the_plan_marks() {
         r.validation
     );
 }
+
+#[tokio::test]
+async fn the_cinematic_tier_opens_bounded_filters_only_for_projects_that_chose_it() {
+    for (tier, allowed) in [
+        (Some(ferimenty_domain::VisualTier::Cinematic), true),
+        (None, false),
+    ] {
+        let h = harness(Opts::default());
+        let mut request = create_req(4);
+        request.ajustes.ia.mode = AiMode::Detallado;
+        request.ajustes.calidad_visual = tier;
+        let id = h.app.create(request).await.unwrap().id;
+        advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+        h.app
+            .submit_story_memory(
+                &id,
+                serde_json::json!({
+                    "research": {"real_subject": false},
+                    "protagonist": {"name": "Ana", "appearance": "pelo corto negro, abrigo rojo"},
+                }),
+            )
+            .await
+            .unwrap();
+        plan_all(&h, &id).await;
+        // Un filtro y un degradado de la biblioteca que la escena usa con url(#id).
+        let library = r##"<svg><defs><filter id="bloom"><feGaussianBlur stdDeviation="9"/></filter><g id="luz"><circle cx="0" cy="0" r="30" fill="#ffd23f" filter="url(#bloom)"/></g></defs></svg>"##;
+        let defined = h.app.define_art_assets(&id, library.into()).await;
+        let project = h.app.get(&id).await.unwrap();
+        let (w, hh) = project.ajustes.estilo.size();
+        let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+        let scene = format!(
+            r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}<g id="ana"><use href="#luz" x="300" y="300"/></g></svg>"##
+        );
+        if allowed {
+            defined.unwrap();
+            let r = h
+                .app
+                .submit_scene_art(&id, &project.beats[0].id, scene, None, None)
+                .await
+                .unwrap();
+            assert!(r.ok, "{:?}", r.validation);
+            let stored = h.app.get(&id).await.unwrap();
+            let art = stored.beats[0]
+                .escena
+                .as_ref()
+                .unwrap()
+                .spec
+                .art
+                .clone()
+                .unwrap();
+            assert!(art.svg.contains("id=\"bloom\"") && art.svg.contains("feGaussianBlur"));
+        } else {
+            let e = defined.unwrap_err();
+            assert!(format!("{e:?}").contains("fragment_rejected"), "{e:?}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_full_body_library_without_a_neck_piece_is_rejected_as_a_floating_head() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let beat = h.app.get(&id).await.unwrap().beats[0].id.clone();
+    let (w, hh) = h.app.get(&id).await.unwrap().ajustes.estilo.size();
+    let body = |neck: &str| {
+        format!(
+            r##"<svg><defs><g id="ana-cabeza"><circle r="30"/></g><g id="ana-torso"><rect width="60" height="90"/></g><g id="ana-brazo-izq"><rect width="12" height="70"/></g><g id="ana-pierna-izq"><rect width="14" height="90"/></g>{neck}</defs></svg>"##
+        )
+    };
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
+    let scene = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}<g id="ana"><use href="#ana-cabeza"/><use href="#ana-torso"/><use href="#ana-brazo-izq"/><use href="#ana-pierna-izq"/></g></svg>"##
+    );
+    h.app.define_art_assets(&id, body("")).await.unwrap();
+    let r = h
+        .app
+        .submit_scene_art(&id, &beat, scene.clone(), None, None)
+        .await
+        .unwrap();
+    assert!(
+        !r.ok && r.validation.errors[0].code == "art_assets_floating_head",
+        "{:?}",
+        r.validation
+    );
+    h.app
+        .define_art_assets(
+            &id,
+            body(r##"<g id="ana-cuello"><rect width="18" height="36"/></g>"##),
+        )
+        .await
+        .unwrap();
+    let r = h
+        .app
+        .submit_scene_art(&id, &beat, scene, None, None)
+        .await
+        .unwrap();
+    assert!(r.ok, "{:?}", r.validation);
+}

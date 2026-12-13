@@ -12,14 +12,17 @@ Un busto con la cabeza moviéndose no cuenta acción. Para que un personaje corr
 <svg><defs>
 <g id="ana-pierna-izq"><path d="M-24 -96 L-26 -10 L-4 -10 L-4 -96Z" fill="PANTALON" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/><path d="M-30 -10 L-2 -10 L0 0 L-32 0Z" fill="CALZADO"/></g>
 <g id="ana-pierna-der"><path d="M24 -96 L26 -10 L4 -10 L4 -96Z" fill="PANTALON" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/><path d="M30 -10 L2 -10 L0 0 L32 0Z" fill="CALZADO"/></g>
-<g id="ana-torso"><path d="M-40 -166 Q-42 -176 -28 -178 L-8 -181 L8 -181 L28 -178 Q42 -176 40 -166 L30 -92 Q0 -86 -30 -92Z" fill="ROPA" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/><rect x="-7" y="-188" width="14" height="14" fill="PIEL" stroke="CONTORNO" stroke-width="3"/></g>
+<g id="ana-torso"><path d="M-40 -166 Q-42 -176 -28 -178 L-8 -181 L8 -181 L28 -178 Q42 -176 40 -166 L30 -92 Q0 -86 -30 -92Z" fill="ROPA" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/></g>
+<g id="ana-cuello"><path d="M-9 -208 L-9 -172 Q0 -166 9 -172 L9 -208Z" fill="PIEL" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/></g>
 <g id="ana-brazo-izq"><path d="M-40 -168 Q-50 -166 -51 -150 L-54 -104 L-42 -102 L-38 -150 Q-37 -163 -40 -168Z" fill="ROPA" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/><circle cx="-48" cy="-96" r="9" fill="PIEL" stroke="CONTORNO" stroke-width="3"/></g>
 <g id="ana-brazo-der"><path d="M40 -168 Q50 -166 51 -150 L54 -104 L42 -102 L38 -150 Q37 -163 40 -168Z" fill="ROPA" stroke="CONTORNO" stroke-width="3" stroke-linejoin="round"/><circle cx="48" cy="-96" r="9" fill="PIEL" stroke="CONTORNO" stroke-width="3"/></g>
 <g id="ana-cabeza" transform="translate(0 -222) scale(0.5)"> …cara de la skill ferimenty-rostros… </g>
 <!-- otras expresiones: ana-cabeza-sorpresa, ana-cabeza-triste… (mismo rostro, cambian cejas y boca) -->
 </defs></svg>
 ```
-Cambia colores, ropa (vestido, abrigo, bata, armadura), pelo y proporciones por personaje; mantén la estructura de 6 piezas. Añade accesorios como piezas propias si se mueven (sombrero, bolso, arma).
+**El cuello une la cabeza al cuerpo.** La cara de `ferimenty-rostros` es solo la cara: sin cuello, la cabeza queda flotando sobre los hombros (el fallo más visible). Reglas: la barbilla queda en `y_cabeza + radio_y × escala` (aquí -222 + 56 × 0,5 = **-194**); el cuello sube hasta **10 a 14 unidades por encima de la barbilla** (-208) para quedar tapado por la cabeza y baja hasta debajo del cuello de la ropa (-172); se dibuja ANTES del torso y de la cabeza, y su ancho es de un tercio del ancho de la cara. El servidor rechaza (`art_assets_floating_head`) una biblioteca con cabeza, brazos y piernas pero sin pieza `cuello` o `neck`. Con pelo largo, el cabello va detrás del cuello y los hombros, no tapando el hueco.
+
+Cambia colores, ropa (vestido, abrigo, bata, armadura), pelo y proporciones por personaje; mantén la estructura de 7 piezas (cuello incluido). Añade accesorios como piezas propias si se mueven (sombrero, bolso, arma).
 
 ## Anatomía: cómo evitar el aspecto de maniquí con los hombros hacia adentro
 - **Hombros anchos y horizontales.** El ancho de los hombros es de 1,6 a 1,9 veces el de la cabeza (en la figura base, ±40 con la cabeza de ±26). Un torso que se estrecha hacia el cuello, o cuyos hombros miran hacia dentro, se ve encogido y raro.
@@ -33,6 +36,7 @@ Cambia colores, ropa (vestido, abrigo, bata, armadura), pelo y proporciones por 
 <g id="ana" transform="translate(420 800) scale(1.6)">
   <g id="ana-pi"><use href="#ana-pierna-izq"/></g>
   <g id="ana-pd"><use href="#ana-pierna-der"/></g>
+  <use href="#ana-cuello"/>
   <use href="#ana-torso"/>
   <g id="ana-bi"><use href="#ana-brazo-izq"/></g>
   <g id="ana-bd"><use href="#ana-brazo-der"/></g>
@@ -56,7 +60,7 @@ Una rotación positiva `r` gira en sentido horario: en la pierna o el brazo izqu
 La mano va **dentro de la pieza del brazo** (el brazo ya trae la suya). Nunca definas una pieza «mano» suelta: flota sobre la escena y se ve mal; el servidor la rechaza. Si un personaje agarra algo, usa el brazo completo con el objeto en la mano. Para un primer plano de una mano, dibuja el brazo entrando desde el borde del cuadro.
 
 ## Reglas
-- Todo personaje con cabeza lleva también torso, brazos y piernas como piezas; sin ellos el servidor no te deja dibujar escenas con la biblioteca.
+- Todo personaje con cabeza lleva también cuello, torso, brazos y piernas como piezas; sin ellos el servidor no te deja dibujar escenas con la biblioteca.
 - Cuerpo entero en planos `wide`, `full_body` y en cualquier acción; busto o medio cuerpo solo para reacciones y diálogo cercano.
 - Cada personaje conserva ropa, colores y proporciones en todas las escenas (ya lo garantiza usar las mismas piezas).
 - Varía la pose entre escenas: no repitas la misma postura de pie de frente.
