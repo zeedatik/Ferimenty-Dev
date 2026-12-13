@@ -76,6 +76,7 @@ async fn the_story_memory_comes_from_the_ai_and_is_not_overwritten_by_the_local_
     let id = h.app.create(create_req(4)).await.unwrap().id;
     advance_to(&h.app, &id, PipelineState::GuionGenerado).await;
     let memory = json!({
+        "research": {"real_subject": false},
         "protagonist": {"name": "Matt Hagen", "appearance": "rubio, ojos azules, ~35 años", "inferred": false},
         "characters": [{"name": "Caitlyn Corr", "role": "doctora", "appearance": "trenzas oscuras, bata clara"}],
         "locations": [{"id": "lab", "name": "Laboratorio", "kind": "principal", "light": "fría"}],

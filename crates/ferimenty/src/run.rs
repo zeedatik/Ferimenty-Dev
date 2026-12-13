@@ -23,7 +23,7 @@ pub struct RunOptions {
     pub scene_authoring: Option<SceneAuthoring>,
     /// `None` = el predeterminado de los proyectos nuevos (`static_png`).
     pub render_engine: Option<RenderEngine>,
-    /// Cantidad EXACTA de imágenes; `None` = según la duración (~1 por cada 3 s, de 3 a 60).
+    /// Cantidad EXACTA de imágenes; `None` = según la duración (~1 por cada 3 s, de 3 a 200).
     pub nodes: Option<u32>,
     /// Una imagen cada tantos segundos (contrato v15); excluye `nodes`.
     pub rhythm: Option<f32>,

@@ -1,7 +1,7 @@
 // Densidad de escenas (contrato v15): espejo de `ferimenty_domain::logic::density`. El servidor manda;
 // esto solo calcula el resultado esperado que se muestra al elegir el modo.
 export const MIN_NODOS = 3;
-export const MAX_NODOS = 60;
+export const MAX_NODOS = 200;
 export const MIN_RITMO = 1.5;
 export const MIN_PLANO_SEG = 1.5;
 const PALABRAS_POR_SEG = 2.7;

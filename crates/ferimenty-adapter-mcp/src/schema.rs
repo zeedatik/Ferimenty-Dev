@@ -172,7 +172,7 @@ fn script() -> Value {
         object(
             &["text", "emotion", "phase"],
             &[
-                ("text", text(8000)),
+                ("text", text(6000)),
                 ("emotion", choice(EMOTION)),
                 ("phase", choice(PHASE)),
                 (
@@ -181,7 +181,7 @@ fn script() -> Value {
                 ),
             ],
         ),
-        60,
+        200,
     )
 }
 
@@ -194,7 +194,7 @@ fn beats() -> Value {
                     "beat_id",
                     json!({"type":"string", "pattern":"^b[0-9]{2,10}$"}),
                 ),
-                ("narration", text(8000)),
+                ("narration", text(3000)),
                 ("concept", text(500)),
                 ("type", choice(BEAT_TYPE)),
                 ("emotion", choice(EMOTION)),
@@ -205,7 +205,7 @@ fn beats() -> Value {
                 ),
             ],
         ),
-        60,
+        200,
     )
 }
 
@@ -357,7 +357,7 @@ fn build() -> Catalog {
             (
                 "asked",
                 json!({"type":"array","uniqueItems":true,"maxItems":12,
-                "items":{"type":"string","enum":["topic","duration","aspect","voice","style","scenes","subtitles","ai_mode"]},
+                "items":{"type":"string","enum":["topic","duration","aspect","voice","style","scenes","subtitles","ai_mode","work_detail"]},
                 "description":"Las preguntas que SÍ le hiciste a la persona (ids de get_video_options.questions). Con decisions=confirmed_by_user deben estar todas: topic, duration, aspect, voice, style, scenes, subtitles y ai_mode."}),
             ),
             (
@@ -393,11 +393,11 @@ fn build() -> Catalog {
             ("subtitles", choice(&["karaoke", "none"])),
             ("style_preset", text(100)),
             ("language", text(35)),
-            ("target_beats", integer(3, 60)),
+            ("target_beats", integer(3, 200)),
             (
                 "rhythm_seconds",
                 json!({"type":"number","minimum":1.5,"maximum":30,
-                "description":"Una imagen cada tantos segundos (ritmo): N = round(target_seconds / rhythm_seconds), de 3 a 60. No se combina con target_beats ni auto_scenes."}),
+                "description":"Una imagen cada tantos segundos (ritmo): N = round(target_seconds / rhythm_seconds), de 3 a 200. No se combina con target_beats ni auto_scenes."}),
             ),
             (
                 "auto_scenes",
@@ -412,6 +412,11 @@ fn build() -> Catalog {
                 "story_depth",
                 json!({"type":"string","enum":["low","medium","high"],
                 "description":"Profundidad de la historia: low (breve), medium (equilibrada), high (a fondo). Ajusta el desarrollo y las palabras objetivo dentro de la duración elegida."}),
+            ),
+            (
+                "work_detail",
+                json!({"type":"string","enum":["low","medium","high"],
+                "description":"SOLO si el video cuenta una obra o hecho que ya existe (película, serie, libro, juego, suceso): cuánto detallarlo. low = lo esencial (3 a 5 momentos clave), medium = la historia completa (6 a 10), high = a fondo, con la cadena causal (10 a 20). Es la respuesta de la persona a options.work_detail; con ella el servidor revisa cuántos momentos clave marca tu plan."}),
             ),
             (
                 "script_mode",
@@ -542,6 +547,15 @@ fn build() -> Catalog {
         &[("script_version", integer(1, u64::from(u32::MAX)))],
     );
     add(
+        "approve_visual_sample",
+        "Registra que LA PERSONA aprobó la muestra visual (cara, vestuario y movimiento de los personajes). En temas reales solo se dibujan 3 escenas de muestra hasta que esto ocurra, y assemble_video no corre sin ello. Enséñale primero get_contact_sheet y espera su respuesta; no la apruebes tú.",
+        RepeatableWrite,
+        true,
+        false,
+        &[],
+        &[],
+    );
+    add(
         "define_beats",
         "Entrega beats en orden con la narración aprobada y dentro del máximo de imágenes del proyecto.",
         Change,
@@ -642,12 +656,22 @@ fn build() -> Catalog {
     );
     add(
         "submit_story_memory",
-        "Entrega la memoria de la historia: quién es el protagonista y cada personaje con su ASPECTO (si es real, el verificado: pelo, ojos, edad, ropa característica), los lugares con su luz y sus objetos, los objetos que se repiten, el tono y los motivos. Es lo que la persona ve en «Memoria del guion» y lo que debes usar al ilustrar; sustituye a la extracción automática de un modelo pequeño, que se equivoca. Hazlo al aprobar el guion y antes de planear las escenas. Marca inferred=true en lo que no verificaste.",
+        "Entrega la memoria de la historia: quién es el protagonista y cada personaje con su ASPECTO (si es real, el verificado: pelo, ojos, edad, ropa característica), los lugares con su luz y sus objetos, los objetos que se repiten, el tono y los motivos. Es lo que la persona ve en «Memoria del guion» y lo que debes usar al ilustrar; sustituye a la extracción automática de un modelo pequeño, que se equivoca. Hazlo al aprobar el guion y antes de planear las escenas. Marca inferred=true en lo que no verificaste. OBLIGATORIO research: si el tema es real, ya debes haber buscado en la web el aspecto y pasar las fuentes; sin eso plan_scene_visuals, define_art_assets y submit_scene_art se rechazan.",
         Change,
         true,
         false,
-        &["protagonist"],
+        &["protagonist", "research"],
         &[
+            (
+                "research",
+                json!({"type":"object","required":["real_subject"],"additionalProperties":false,"properties":{
+                "real_subject":{"type":"boolean","description":"true si el video muestra personas, personajes de una película/serie/juego, marcas, lugares o hechos que existen. Si es true, busca en la web ANTES y entrega al menos 2 fuentes https."},
+                "sources":{"type":"array","maxItems":30,"items":{"type":"object","required":["subject","url"],"additionalProperties":false,"properties":{
+                "subject":{"type":"string","maxLength":120},"url":{"type":"string","maxLength":500}}}},
+                "subjects":{"type":"array","maxItems":24,"description":"Una ficha por personaje que se dibuja (protagonista incluido): cómo se VE en la obra. El reparto de actores no basta.","items":{"type":"object","required":["name","hair","eyes","outfit","source_url"],"additionalProperties":false,"properties":{
+                "name":{"type":"string","maxLength":120},"hair":{"type":"string","maxLength":200},"eyes":{"type":"string","maxLength":120},
+                "outfit":{"type":"string","maxLength":300},"source_url":{"type":"string","maxLength":500}}}}}}),
+            ),
             (
                 "protagonist",
                 json!({"type":"object","required":["name"],"additionalProperties":false,"properties":{
@@ -792,7 +816,7 @@ fn build() -> Catalog {
         true,
         false,
         &[],
-        &[("from", integer(1, 60)), ("to", integer(1, 60))],
+        &[("from", integer(1, 200)), ("to", integer(1, 200))],
     );
     add(
         "get_scene_preview",
@@ -990,8 +1014,9 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 47] = [
+    const EXPECTED: [&str; 48] = [
         "approve_script",
+        "approve_visual_sample",
         "assemble_video",
         "cancel_job",
         "capture_scene_png",
@@ -1041,7 +1066,7 @@ mod tests {
     ];
 
     #[test]
-    fn closed_list_of_47_tools() {
+    fn closed_list_of_48_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());
@@ -1057,8 +1082,8 @@ mod tests {
                 .extend(extra.as_object().unwrap().clone());
             check("create_project", &args).unwrap().is_ok()
         };
-        assert!(with(json!({"target_beats": 3})) && with(json!({"target_beats": 60})));
-        assert!(!with(json!({"target_beats": 2})) && !with(json!({"target_beats": 61})));
+        assert!(with(json!({"target_beats": 3})) && with(json!({"target_beats": 200})));
+        assert!(!with(json!({"target_beats": 2})) && !with(json!({"target_beats": 201})));
         assert!(with(json!({"rhythm_seconds": 1.5})) && with(json!({"rhythm_seconds": 30})));
         assert!(!with(json!({"rhythm_seconds": 1.4})) && !with(json!({"rhythm_seconds": 31})));
         assert!(with(json!({"auto_scenes": true})) && !with(json!({"auto_scenes": "si"})));
@@ -1079,6 +1104,7 @@ mod tests {
             destructive,
             [
                 "approve_script",
+                "approve_visual_sample",
                 "delete_project",
                 "forget_voice",
                 "reopen_from",

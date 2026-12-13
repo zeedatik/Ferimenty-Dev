@@ -9,7 +9,7 @@ use crate::model::{
 
 /// Mínimo y máximo de imágenes de un proyecto.
 pub const MIN_NODES: u32 = 3;
-pub const MAX_NODES: u32 = 60;
+pub const MAX_NODES: u32 = 200;
 /// Ritmo permitido, en segundos por imagen.
 pub const MIN_RHYTHM_SEG: f32 = 1.5;
 pub const MAX_RHYTHM_SEG: f32 = 30.0;
@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(rhythm_nodes(60.0, 3.0), 20);
         assert_eq!(rhythm_nodes(30.0, 4.0), 8); // 7,5 -> 8
         assert_eq!(rhythm_nodes(30.0, 30.0), 3);
-        assert_eq!(rhythm_nodes(600.0, 1.5), 60);
+        assert_eq!(rhythm_nodes(600.0, 1.5), 200);
     }
 
     #[test]

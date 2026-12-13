@@ -9,7 +9,9 @@ use ferimenty_domain::{
     AiMode, BeatId, MarkReason, PipelineState, ProjectId, ResolvedBy, StyleReference, StyleRequest,
     ValidationIssue,
 };
-use ferimenty_ports::{ArtifactStore, IllustrationService, ProjectRepository, ProjectService};
+use ferimenty_ports::{
+    ArtifactStore, IllustrationService, PipelineService, ProjectRepository, ProjectService,
+};
 
 const GOOD_SVG: &str = r##"<g><ellipse cx="50" cy="55" rx="30" ry="22" fill="var(--tok-amarillo)"/><circle cx="40" cy="50" r="4" fill="var(--tok-ink)"/></g>"##;
 
@@ -19,6 +21,17 @@ async fn ready_project(mode: AiMode) -> (common::Harness, ProjectId) {
     request.ajustes.ia.mode = mode;
     let id = h.app.create(request).await.unwrap().id;
     advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    // La investigación es obligatoria antes de planear o dibujar (aquí, un tema inventado: sin fuentes reales).
+    h.app
+        .submit_story_memory(
+            &id,
+            serde_json::json!({
+                "research": {"real_subject": false},
+                "protagonist": {"name": "Ana", "appearance": "pelo corto negro, abrigo rojo"},
+            }),
+        )
+        .await
+        .unwrap();
     (h, id)
 }
 
@@ -682,5 +695,223 @@ async fn loose_hands_and_characters_without_arms_or_legs_are_refused() {
         !report.ok && report.validation.errors[0].code == "art_assets_incomplete_body",
         "{:?}",
         report.validation
+    );
+}
+
+#[tokio::test]
+async fn a_real_topic_cannot_be_planned_or_drawn_without_researched_sources() {
+    let h = harness(Opts::default());
+    let mut request = create_req(4);
+    request.ajustes.ia.mode = AiMode::default();
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    // Sin memoria ni investigación: no se planea ni se entregan piezas.
+    let e = h.app.plan_scene_visuals(&id, vec![]).await.unwrap_err();
+    assert!(format!("{e:?}").contains("story_memory_required"), "{e:?}");
+    let e = h
+        .app
+        .define_art_assets(&id, "<svg><defs><g id=\"a\"/></defs></svg>".into())
+        .await
+        .unwrap_err();
+    assert!(format!("{e:?}").contains("story_memory_required"), "{e:?}");
+    // Tema real sin fuentes o sin aspecto descrito: se rechaza la memoria.
+    let thin = serde_json::json!({
+        "research": {"real_subject": true, "sources": [{"subject": "Matt", "url": "https://a.example/matt"}]},
+        "protagonist": {"name": "Matt Hagen", "appearance": "actor"},
+    });
+    let e = h.app.submit_story_memory(&id, thin).await.unwrap_err();
+    let text = format!("{e:?}");
+    assert!(text.contains("visual_research_required"), "{text}");
+    assert!(text.contains("/research/sources") && text.contains("/protagonist/appearance"));
+    // Con dos fuentes distintas y el aspecto descrito, ya se puede planear.
+    let good = serde_json::json!({
+        "research": {"real_subject": true, "sources": [
+            {"subject": "Matt Hagen", "url": "https://a.example/matt"},
+            {"subject": "Clayface", "url": "https://b.example/clayface"}],
+            "subjects": [{"name": "Matt Hagen", "hair": "rubio corto", "eyes": "azules", "outfit": "esmoquin negro de gala", "source_url": "https://a.example/matt"}]},
+        "protagonist": {"name": "Matt Hagen", "appearance": "hombre de unos 35 años, pelo oscuro corto, traje claro de gala"},
+    });
+    h.app.submit_story_memory(&id, good).await.unwrap();
+    assert!(h.app.plan_scene_visuals(&id, vec![]).await.is_ok());
+    // Un reparto de actores no es una ficha: cada personaje necesita pelo, ojos, ropa y su fuente.
+    let cast_only = serde_json::json!({
+        "research": {"real_subject": true, "sources": [
+            {"subject": "Reparto", "url": "https://a.example/reparto"},
+            {"subject": "Galería", "url": "https://b.example/galeria"}],
+            "subjects": [{"name": "Matt Hagen", "hair": "desconocido", "eyes": "azules", "outfit": "", "source_url": "https://a.example/reparto"}]},
+        "protagonist": {"name": "Matt Hagen", "appearance": "hombre de unos 35 años, pelo oscuro corto, traje claro de gala"},
+        "characters": [{"name": "Caitlyn Corr", "appearance": "doctora de bata clara y trenzas oscuras"}],
+    });
+    let text = format!(
+        "{:?}",
+        h.app.submit_story_memory(&id, cast_only).await.unwrap_err()
+    );
+    assert!(
+        text.contains("falta hair") && text.contains("falta outfit"),
+        "{text}"
+    );
+    assert!(
+        text.contains("«Caitlyn Corr» no tiene ficha visual"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn a_real_topic_draws_a_sample_first_and_the_person_must_approve_it() {
+    let h = harness(Opts::default());
+    let mut request = create_req(5);
+    request.ajustes.ia.mode = AiMode::Detallado;
+    let id = h.app.create(request).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    h.app
+        .submit_story_memory(
+            &id,
+            serde_json::json!({
+                "research": {"real_subject": true, "sources": [
+                    {"subject": "Ana", "url": "https://a.example/ana"},
+                    {"subject": "Ana", "url": "https://b.example/ana"}],
+                    "subjects": [{"name": "Ana", "hair": "negro corto", "eyes": "marrones", "outfit": "abrigo rojo", "source_url": "https://a.example/ana"}]},
+                "protagonist": {"name": "Ana", "appearance": "mujer de unos 30 años, pelo corto negro, abrigo rojo"},
+            }),
+        )
+        .await
+        .unwrap();
+    // Quien actúa debe tener ficha: «Luis» no la tiene.
+    use ferimenty_domain::logic::art_plan::{PlanBody, PlanCharacter};
+    plan_all(&h, &id).await;
+    let mut plans = h.app.scene_plans(&id).await.unwrap();
+    plans[0].characters.push(PlanCharacter {
+        who: "Luis".into(),
+        pose: "corre detrás de Ana por el patio".into(),
+        body: PlanBody::Full,
+        expression: "enojo".into(),
+    });
+    let report = h
+        .app
+        .plan_scene_visuals(&id, vec![plans[0].clone()])
+        .await
+        .unwrap();
+    assert!(
+        format!("{:?}", report.rejected).contains("no tiene ficha visual"),
+        "{report:?}"
+    );
+    plans[0].characters.pop();
+    h.app
+        .plan_scene_visuals(&id, vec![plans[0].clone()])
+        .await
+        .unwrap();
+    // Sin muestra aprobada no se ensambla; y solo caben 3 escenas de muestra.
+    assert!(h.app.visual_sample_gate(&id).await.is_err());
+    assert!(
+        h.app.approve_visual_sample(&id).await.is_err(),
+        "sin escenas dibujadas"
+    );
+    let project = h.app.get(&id).await.unwrap();
+    let (w, hh) = project.ajustes.estilo.size();
+    let filler = r##"<circle cx="10" cy="10" r="5" fill="#fff"/>"##.repeat(30);
+    let svg = format!(
+        r##"<svg viewBox="0 0 {w} {hh}"><rect width="{w}" height="{hh}" fill="#1e2026"/><g id="ana"><circle cx="{}" cy="{}" r="{}" fill="#ffd23f"/>{filler}</g></svg>"##,
+        w / 2,
+        hh / 2,
+        hh / 4
+    );
+    for beat in project.beats.iter().take(3) {
+        let r = h
+            .app
+            .submit_scene_art(&id, &beat.id, svg.clone(), None, None)
+            .await
+            .unwrap();
+        assert!(r.ok, "{:?}", r.validation);
+    }
+    let fourth = h
+        .app
+        .submit_scene_art(&id, &project.beats[3].id, svg.clone(), None, None)
+        .await
+        .unwrap();
+    assert!(!fourth.ok && format!("{:?}", fourth.validation).contains("visual_sample_pending"));
+    h.app.approve_visual_sample(&id).await.unwrap();
+    assert!(h.app.visual_sample_gate(&id).await.is_ok());
+    let fourth = h
+        .app
+        .submit_scene_art(&id, &project.beats[3].id, svg, None, None)
+        .await
+        .unwrap();
+    assert!(fourth.ok, "{:?}", fourth.validation);
+}
+
+/// Parte el guion aprobado en `n` beats consecutivos sin cambiar el texto.
+fn split_script_into(p: &ferimenty_domain::Project, n: usize) -> Vec<ferimenty_ports::BeatInput> {
+    let text = p
+        .guion
+        .version_aprobada
+        .and_then(|v| p.guion.versiones.iter().find(|x| x.version == v))
+        .map(|v| v.texto.clone())
+        .unwrap();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let size = words.len().div_ceil(n);
+    words
+        .chunks(size)
+        .map(|c| ferimenty_ports::BeatInput {
+            beat_id: None,
+            texto_narracion: c.join(" "),
+            concepto: "Momento".into(),
+            tipo: ferimenty_domain::BeatType::Solo,
+            emocion: ferimenty_domain::Emotion::Neutral,
+            fase: ferimenty_domain::Phase::Concepto,
+            personajes_presentes: Vec::new(),
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn an_external_ai_can_cut_a_narration_into_more_illustrations_than_the_initial_budget() {
+    for (mode, allowed) in [(AiMode::Detallado, true), (AiMode::Hibrido, false)] {
+        let h = harness(Opts::default());
+        let mut request = create_req(4);
+        request.ajustes.ia.mode = mode;
+        let id = h.app.create(request).await.unwrap().id;
+        advance_to(&h.app, &id, PipelineState::GuionAprobado).await;
+        let p = h.app.get(&id).await.unwrap();
+        let budget = p.ajustes.nodos_objetivo as usize;
+        let beats = split_script_into(&p, budget + 3);
+        let wanted = beats.len();
+        assert!(wanted > budget);
+        let report = h.app.submit_beats(&id, beats, None).await.unwrap();
+        assert_eq!(report.ok, allowed, "{mode:?}: {report:?}");
+        if allowed {
+            let q = h.app.get(&id).await.unwrap();
+            assert_eq!(q.ajustes.nodos_objetivo as usize, wanted);
+            assert!(
+                report
+                    .warnings
+                    .iter()
+                    .any(|w| w.code == "image_budget_raised")
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_work_detail_level_checks_how_many_key_moments_the_plan_marks() {
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let mut ajustes = h.app.get(&id).await.unwrap().ajustes;
+    ajustes.detalle_obra = Some(ferimenty_domain::WorkDetail::Medium);
+    let patch = ferimenty_ports::ProjectPatch {
+        ajustes: Some(ajustes),
+        ..Default::default()
+    };
+    h.app.update(&id, patch, None).await.unwrap();
+    // Sin momentos clave marcados, el plan completo no está listo para dibujar.
+    let beat = h.app.get(&id).await.unwrap().beats[0].id.clone();
+    let r = h
+        .app
+        .submit_scene_art(&id, &beat, GOOD_SVG.into(), None, None)
+        .await
+        .unwrap();
+    assert!(
+        !r.ok && format!("{:?}", r.validation).contains("nivel de detalle"),
+        "{:?}",
+        r.validation
     );
 }

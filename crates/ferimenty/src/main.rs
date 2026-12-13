@@ -245,7 +245,7 @@ enum Command {
         /// Duración objetivo en segundos.
         #[arg(long, default_value_t = 60)]
         seconds: u32,
-        /// Cantidad EXACTA de imágenes (3 a 60); por defecto ~1 por cada 3 s.
+        /// Cantidad EXACTA de imágenes (3 a 200); por defecto ~1 por cada 3 s.
         #[arg(long, conflicts_with_all = ["rhythm", "auto_scenes"])]
         nodes: Option<u32>,
         /// Una imagen cada tantos segundos (1,5 a 30); N = duración / segundos.

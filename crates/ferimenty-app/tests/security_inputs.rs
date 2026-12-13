@@ -54,7 +54,7 @@ async fn project_text_fields_are_bounded_normalized_and_free_of_controls() {
     // Enormes: se corta antes de procesar y el mensaje dice el máximo.
     let mut r = create_req(8);
     r.nombre = "n".repeat(2_000_000);
-    r.prompt_inicial = "i".repeat(5_000);
+    r.prompt_inicial = "i".repeat(12_001);
     r.ajustes.restricciones_guion = "r".repeat(1_501);
     let found = rejected(h.app.create(r).await.unwrap_err());
     for path in ["/nombre", "/prompt_inicial", "/ajustes/restricciones_guion"] {
@@ -234,13 +234,13 @@ async fn client_script_is_bounded_and_cleaned() {
         "too_many",
         "/paragraphs"
     ));
-    let long = vec![para(&"p".repeat(3_001))];
+    let long = vec![para(&"p".repeat(6_001))];
     assert!(has(
         &rejected(h.app.submit_script(&id, long, None).await.unwrap_err()),
         "too_long",
         "/paragraphs/0/text"
     ));
-    let total: Vec<_> = (0..5).map(|_| para(&"t".repeat(2_800))).collect();
+    let total: Vec<_> = (0..14).map(|_| para(&"t".repeat(5_900))).collect();
     assert!(
         rejected(h.app.submit_script(&id, total, None).await.unwrap_err())
             .iter()
@@ -315,7 +315,7 @@ async fn beats_reject_path_ids_control_and_oversize() {
     ] {
         assert!(has(&found, code, path), "{code} {path}: {found:?}");
     }
-    let many: Vec<_> = (0..61)
+    let many: Vec<_> = (0..201)
         .map(|i| beat_input(None, &format!("b {i}")))
         .collect();
     assert!(has(
@@ -323,7 +323,7 @@ async fn beats_reject_path_ids_control_and_oversize() {
         "too_many",
         "/beats"
     ));
-    let big = beat_input(None, &"x".repeat(1_201));
+    let big = beat_input(None, &"x".repeat(3_001));
     assert!(has(
         &rejected(h.app.submit_beats(&id, vec![big], None).await.unwrap_err()),
         "too_long",
@@ -408,7 +408,7 @@ async fn scene_direction_and_spec_are_bounded() {
         .unwrap_err();
     assert!(has(&rejected(e), "too_long", "/spec"));
     let narration = NarrationEdit {
-        texto: "z".repeat(1_201),
+        texto: "z".repeat(3_001),
         regenerar_voz: false,
         regenerar_imagen: false,
     };

@@ -4,6 +4,7 @@ pub mod art_plan;
 pub mod catalog;
 pub mod csp;
 pub mod density;
+pub mod detail;
 pub mod effort;
 pub mod hash;
 pub mod input;

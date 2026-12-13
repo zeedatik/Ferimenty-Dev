@@ -61,7 +61,7 @@ pub struct ProjectSettings {
     pub estilo: StyleConfig,
     /// Cantidad de PNG. Con `densidad` en `cantidad` es EXACTA; en `ritmo` y `automatico` es el valor
     /// resuelto o el tope (contrato v15). Sin `densidad` (proyectos v4 a v14) es el máximo heredado.
-    /// Predeterminado: 20 (3..=60).
+    /// Predeterminado: 20 (3..=200).
     pub nodos_objetivo: u32,
     /// Modo de densidad de escenas (contrato v15). Falta en proyectos v4 a v14: conservan su
     /// `nodos_objetivo` como máximo con la tolerancia de dos beats de antes.
@@ -80,6 +80,10 @@ pub struct ProjectSettings {
     /// Profundidad narrativa. Los proyectos anteriores conservan su pauta de longitud.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profundidad_historia: Option<StoryDepth>,
+    /// Cuánto detalla el video una obra o hecho que ya existe (cuántos hechos importantes cubre y con qué peso).
+    /// Falta en los proyectos anteriores y en los temas inventados.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detalle_obra: Option<WorkDetail>,
     /// Cómo se autoran las escenas con el LLM interno. Los proyectos guardados antes del contrato v7
     /// carecen del campo y conservan `single`.
     #[serde(default = "legacy_scene_authoring")]
@@ -132,6 +136,15 @@ pub enum StoryDepth {
     High,
 }
 
+/// Cuánto se detalla una obra existente: lo esencial, la historia completa o a fondo.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkDetail {
+    Low,
+    Medium,
+    High,
+}
+
 const fn legacy_scene_authoring() -> SceneAuthoring {
     SceneAuthoring::Single
 }
@@ -151,6 +164,7 @@ impl Default for ProjectSettings {
             modo_guion: ScriptMode::Fast,
             esfuerzo: Some(ScriptEffort::DEFAULT_FOR_NEW),
             profundidad_historia: None,
+            detalle_obra: None,
             scene_authoring: SceneAuthoring::DEFAULT_FOR_NEW,
             render_engine: RenderEngine::DEFAULT_FOR_NEW,
             ia: AiSettings::default(),

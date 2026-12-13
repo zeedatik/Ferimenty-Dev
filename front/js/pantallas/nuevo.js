@@ -105,7 +105,7 @@ function validar() {
   const dur = num("#f-min") * 60 + num("#f-seg");
   if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: "La duración debe estar entre 30 s y 10 min." });
   const modo = modoDensidad();
-  const n = num("#f-nodos"); if (modo === "cantidad" && !(Number.isInteger(n) && n >= 3 && n <= 60)) errs.push({ campo: "#f-nodos", mensaje: "Las imágenes exactas van de 3 a 60." });
+  const n = num("#f-nodos"); if (modo === "cantidad" && !(Number.isInteger(n) && n >= 3 && n <= 200)) errs.push({ campo: "#f-nodos", mensaje: "Las imágenes exactas van de 3 a 200." });
   const r = segundosRitmo(); if (modo === "ritmo" && !(r >= 1.5 && r <= 30)) errs.push({ campo: "#f-ritmo-otro", mensaje: "El ritmo va de 1,5 a 30 segundos por imagen." });
   const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: "El umbral va de 5 a 10." });
   const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: "Las reescrituras van de 1 a 15." });

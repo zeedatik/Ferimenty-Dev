@@ -23,6 +23,12 @@ struct McpBeat {
     characters: Vec<String>,
 }
 
+fn work_detail_option(level: ferimenty_domain::WorkDetail) -> Value {
+    let p = ferimenty_domain::logic::detail::DetailPolicy::for_level(level);
+    json!({"value": level, "name": p.name, "key_moments": [p.key_moments.0, p.key_moments.1],
+        "named_characters": p.named_characters, "instructions": p.instructions()})
+}
+
 const REQUIRED_QUESTIONS: [&str; 8] = [
     "topic",
     "duration",
@@ -464,6 +470,7 @@ where
                     "recurring_props": args.get("recurring_props").cloned().unwrap_or(json!([])),
                     "tone": args.get("tone").cloned().unwrap_or(json!("")),
                     "motifs": args.get("motifs").cloned().unwrap_or(json!([])),
+                    "research": args.get("research").cloned().unwrap_or(json!(null)),
                 });
                 self.app.submit_story_memory(&id, memory).await?;
                 (
@@ -494,6 +501,13 @@ where
                 (
                     json!({"state":state,"next_steps":["Entrega los beats con define_beats."]}),
                     "Guion aprobado.",
+                )
+            }
+            "approve_visual_sample" => {
+                self.app.approve_visual_sample(&project()?).await?;
+                (
+                    json!({"ok": true, "next": "Dibuja el resto de las escenas con las mismas fichas y piezas; revisa todo con get_contact_sheet."}),
+                    "Muestra visual aprobada.",
                 )
             }
             "define_beats" => {
@@ -817,6 +831,7 @@ where
             }
             "assemble_video" => {
                 let id = project()?;
+                self.app.visual_sample_gate(&id).await?;
                 if let Some(formats) = arg::<Option<Vec<McpFormat>>>(args, "formats")? {
                     if args.get("parts").is_some() {
                         return Err(invalid(
@@ -971,7 +986,7 @@ where
                 "ai_mode_note": "No lo decidas por la persona: es la primera pregunta de la propuesta (ver ai_mode_question). Solo si dijo «decide tú» o «adelante», elige tú y cuéntaselo.",
                 "subtitles": "karaoke",
                 "render_engine": "animated_html",
-                "scenes": {"recommended": recommended_scenes, "every_seconds": 5, "max": 60,
+                "scenes": {"recommended": recommended_scenes, "every_seconds": 5, "max": 200,
                     "note": "una escena por momento visual de la historia, a razón de una cada 4 a 6 s; si la historia tiene más momentos, usa más (hasta el máximo) en vez de comprimirla"},
                 "style": "elígelo tú según el tono de la historia y varíalo entre videos; la persona puede pedir otro o dar una imagen de referencia",
             },
@@ -998,7 +1013,8 @@ where
                 {"id":"style","ask":"¿Qué estilo visual? Ofrece los de options.styles y, si hay, sus estilos guardados (options.my_styles); o que describa el suyo, o que suba una imagen de referencia a este chat (tú la analizas)","recommend": "elígelo según el tono"},
                 {"id":"scenes","ask":"¿Cuántas imágenes o escenas? Por cantidad, una cada cierto tiempo, o que decida el guion","recommend": format!("unas {recommended_scenes} (una cada ~5 s)")},
                 {"id":"subtitles","ask":"¿Subtítulos palabra por palabra?","recommend": "sí"},
-                {"id":"ai_mode","ask": "¿Quién hace el video? 1) Solo tu IA de pago, 2) Ambas para ahorrar, 3) Solo la IA local","recommend": "solo tu IA de pago, la más rápida y de mejor calidad"}
+                {"id":"ai_mode","ask": "¿Quién hace el video? 1) Solo tu IA de pago, 2) Ambas para ahorrar, 3) Solo la IA local","recommend": "solo tu IA de pago, la más rápida y de mejor calidad"},
+                {"id":"work_detail","only_if":"el video cuenta una obra o hecho que ya existe (película, serie, libro, juego, suceso)","ask":"¿Cuánto detalle? 1) Bajo: solo lo esencial. 2) Medio: la historia completa con sus causas. 3) Alto: a fondo, con todos los personajes y la cadena de hechos.","recommend": "medio; alto si la persona pidió detallar momentos concretos","levels": [work_detail_option(ferimenty_domain::WorkDetail::Low), work_detail_option(ferimenty_domain::WorkDetail::Medium), work_detail_option(ferimenty_domain::WorkDetail::High)]}
             ],
             "readiness": {
                 "voice_engine": engine,
@@ -1007,7 +1023,7 @@ where
                 "warnings": warnings,
             },
             "how_to_ask": [
-                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo. No decidas por ella; sin las respuestas create_project con confirmed_by_user falla.",
+                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` salvo `work_detail`, que solo va si cuenta una obra o hecho que ya existe (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo. No decidas por ella; sin las respuestas create_project con confirmed_by_user falla.",
                 "La duración propuesta (proposal.target_seconds) depende de la historia: dila en segundos y minutos y ofrece cambiarla; escribe el guion con proposal.script_words (palabras) y no lo acortes por tu cuenta. Un cuento con inicio, nudo y final no cabe bien en menos de dos minutos.",
                 "Si la idea menciona algo real (personas, películas, series, marcas, lugares, hechos), dilo en una línea («voy a verificar cómo se ve X antes de dibujarlo») y busca sus rasgos reales antes de ilustrar; arma una ficha visual y úsala en todas las escenas. Si no puedes verificarlos, pregunta.",
                 "Si eres una IA grande no leas plantillas, ejemplos ni E3: dibuja cada escena con submit_scene_art. Esas lecturas te hacen repetir el resultado del modelo pequeño.",
@@ -1047,6 +1063,7 @@ where
             profundidad_historia: arg::<Option<StoryDepth>>(args, "story_depth")?,
             ..ProjectSettings::default()
         };
+        settings.detalle_obra = arg::<Option<ferimenty_domain::WorkDetail>>(args, "work_detail")?;
         settings.estilo.aspecto = arg(args, "aspect")?;
         settings.estilo.resolucion =
             arg::<Option<McpResolution>>(args, "resolution")?.map(Into::into);
@@ -1156,6 +1173,8 @@ where
             "subtitles": request.ajustes.incluir_subtitulos,
             "target_seconds": request.duracion_objetivo_seg,
             "decisions": args["decisions"],
+            "work_detail": request.ajustes.detalle_obra,
+            "work_detail_instructions": request.ajustes.detalle_obra.map(|l| ferimenty_domain::logic::detail::DetailPolicy::for_level(l).instructions()),
         });
         let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,"settings":chosen,
             "next_steps":["Lee ferimenty://playbook/e1 y escribe el guion con write_script."]});
@@ -1171,19 +1190,6 @@ where
         args: &Value,
     ) -> Result<CallToolResult, FerimentyError> {
         let paragraphs: Vec<ScriptParagraph> = arg(args, "paragraphs")?;
-        if paragraphs
-            .iter()
-            .map(|p| p.text.chars().count())
-            .sum::<usize>()
-            > 8000
-        {
-            return Err(invalid(
-                "script_limit",
-                "/paragraphs",
-                "El guion supera 8000 caracteres.",
-                "Recorta la narración.",
-            ));
-        }
         let report = self
             .app
             .submit_script(id, paragraphs, arg(args, "expected_version")?)

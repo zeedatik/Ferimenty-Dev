@@ -157,7 +157,7 @@ fn settings_ranges() {
     assert!(codes.contains(&("unknown_tone", "/ajustes/tonos_guion")));
     assert!(r.warnings.iter().any(|w| w.code == "unknown_style_preset"));
     assert!(!r.ok);
-    for (v, ok) in [(2, false), (3, true), (8, true), (60, true), (61, false)] {
+    for (v, ok) in [(2, false), (3, true), (8, true), (200, true), (201, false)] {
         let mut s = ProjectSettings::default();
         s.nodos_objetivo = v;
         assert_eq!(validate_settings(&s, 60.0).ok, ok, "{v}");

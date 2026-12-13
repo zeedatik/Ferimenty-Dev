@@ -66,20 +66,20 @@ pub struct InputLimits {
 }
 
 impl InputLimits {
-    /// Valores por defecto. Un guion de 600 s a ~2,5 palabras/s son ~9000 caracteres: 12000 deja
-    /// margen sin permitir cuerpos cercanos al tope de 128 KiB de la petición.
+    /// Valores por defecto. Un guion de 600 s a ~2,5 palabras/s son ~9000 caracteres; obras amplias llegan a
+    /// 30 minutos o más. 80000 caracteres (~85 KB de JSON) cabe bajo el tope de 128 KiB de la petición HTTP.
     pub const DEFAULT: Self = Self {
         project_name_chars: 120,
-        idea_chars: 4_000,
+        idea_chars: 12_000,
         note_chars: 1_500,
-        paragraph_chars: 3_000,
-        script_total_chars: 12_000,
+        paragraph_chars: 6_000,
+        script_total_chars: 80_000,
         paragraphs_max: 200,
-        beat_narration_chars: 1_200,
+        beat_narration_chars: 3_000,
         beat_concept_chars: 160,
         entity_name_chars: 60,
         entities_per_beat_max: 12,
-        beats_max: 60,
+        beats_max: 200,
         id_chars: 64,
         voice_name_chars: 80,
         emphasis_max: 20,

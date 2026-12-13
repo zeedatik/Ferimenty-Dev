@@ -17,6 +17,7 @@ pub mod llm_trace;
 mod memory;
 mod pipeline_svc;
 mod project_svc;
+mod research;
 mod script_prompts;
 mod segmenter;
 mod stages;

@@ -210,6 +210,13 @@ impl PipelineService for App {
         let Some(obj) = value.as_object_mut() else {
             return Err(bad("la memoria debe ser un objeto"));
         };
+        // La investigación (qué es real y de dónde se sacó el aspecto) se guarda aparte y es obligatoria.
+        let research = crate::research::Research::from_value(
+            &obj.remove("research").unwrap_or(serde_json::Value::Null),
+        )
+        .ok_or_else(|| {
+            bad("falta research: {real_subject: true|false, sources: [{subject, url}]}")
+        })?;
         obj.insert(
             "meta".into(),
             serde_json::json!({
@@ -234,6 +241,17 @@ impl PipelineService for App {
             .iter_mut()
             .find(|v| v.version == version.0)
             .ok_or_else(|| FerimentyError::NotFound("versión del guion".into()))?;
+        let check = crate::research::check(&research, &continuity);
+        if !check.is_empty() {
+            return Err(validation(check));
+        }
+        let bytes = serde_json::to_vec(&research.to_value())
+            .map_err(|e| FerimentyError::Internal(format!("investigación: {e}")))?;
+        inner
+            .d
+            .artifacts
+            .put_bytes(id, crate::research::ARTIFACT, &bytes)
+            .await?;
         target.continuity = Some(continuity);
         inner.save(&mut p).await
     }
@@ -527,11 +545,32 @@ impl PipelineService for App {
             .map(|b| 1 + usize::from(b.visual_split.is_some()))
             .sum();
         let added = built.iter().any(|b| !old.iter().any(|o| o.id == b.id));
+        // Con una IA externa que ilustra, ella decide cuántas ilustraciones necesita cada narración (varias por idea
+        // cuando cambia lo que se ve): el presupuesto sube hasta el máximo en lugar de frenarla.
+        let external = !matches!(q.ajustes.ia.mode, ferimenty_domain::AiMode::Hibrido);
+        let mut raised_from = None;
+        if external
+            && count > q.ajustes.nodos_objetivo as usize
+            && count <= ferimenty_domain::logic::density::MAX_NODES as usize
+        {
+            raised_from = Some(q.ajustes.nodos_objetivo);
+            q.ajustes.nodos_objetivo = count as u32;
+        }
         if count > q.ajustes.nodos_objetivo as usize && (added || count > p.planned_image_count()) {
             report.ok = false;
             report
                 .errors
                 .push(image_budget_issue(q.ajustes.nodos_objetivo));
+        }
+        if let Some(from) = raised_from.filter(|_| report.ok) {
+            report.warnings.push(issue(
+                "image_budget_raised",
+                "/ajustes/nodos_objetivo",
+                format!(
+                    "el presupuesto de imágenes subió de {from} a {count} para cubrir tus cortes"
+                ),
+                Some("es normal cuando una narración usa más de una ilustración; el máximo es 200"),
+            ));
         }
         if !report.ok {
             return Ok(report);

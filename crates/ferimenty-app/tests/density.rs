@@ -262,6 +262,6 @@ async fn settings_update_resolves_rhythm_and_validates_ranges() {
     bad.ajustes.densidad = Some(SceneDensity::Cantidad);
     bad.ajustes.nodos_objetivo = 2;
     assert!(h.app.create(bad.clone()).await.is_err());
-    bad.ajustes.nodos_objetivo = 61;
+    bad.ajustes.nodos_objetivo = 201;
     assert!(h.app.create(bad).await.is_err());
 }

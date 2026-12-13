@@ -158,6 +158,68 @@ impl App {
         }
     }
 
+    /// La investigación que entregó la IA con `submit_story_memory` (None si aún no la hay).
+    async fn read_research(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Option<crate::research::Research>, FerimentyError> {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, crate::research::ARTIFACT)
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => Ok(serde_json::from_slice::<serde_json::Value>(&bytes)
+                .ok()
+                .and_then(|v| crate::research::Research::from_value(&v))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(FerimentyError::Internal(format!("investigación: {e}"))),
+        }
+    }
+
+    /// Estado de la muestra visual: (aprobada, escenas ya dibujadas).
+    async fn read_sample(&self, id: &ProjectId) -> Result<(bool, Vec<String>), FerimentyError> {
+        let path = self
+            .inner
+            .d
+            .artifacts
+            .resolve(id, crate::research::SAMPLE_ARTIFACT)
+            .await?;
+        match tokio::fs::read(&path).await {
+            Ok(bytes) => {
+                let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+                let drawn = v["drawn"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|s| s.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Ok((v["approved"].as_bool().unwrap_or(false), drawn))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((false, Vec::new())),
+            Err(e) => Err(FerimentyError::Internal(format!("muestra visual: {e}"))),
+        }
+    }
+
+    async fn write_sample(
+        &self,
+        id: &ProjectId,
+        approved: bool,
+        drawn: &[String],
+    ) -> Result<(), FerimentyError> {
+        let bytes = serde_json::to_vec(&serde_json::json!({"approved": approved, "drawn": drawn}))
+            .map_err(|e| FerimentyError::Internal(format!("muestra visual: {e}")))?;
+        self.inner
+            .d
+            .artifacts
+            .put_bytes(id, crate::research::SAMPLE_ARTIFACT, &bytes)
+            .await?;
+        Ok(())
+    }
+
     /// ¿Está el plan completo y con variedad? Devuelve lo que falta o falla.
     async fn plan_state(&self, id: &ProjectId) -> Result<PlanReport, FerimentyError> {
         let project = self.inner.load(id).await?;
@@ -174,11 +236,20 @@ impl App {
             .collect();
         let ordered: Vec<&ferimenty_domain::logic::art_plan::SceneBrief> =
             order.iter().filter_map(|s| plans.get(s)).collect();
-        let problems = if missing.is_empty() {
+        let mut problems = if missing.is_empty() {
             ferimenty_domain::logic::art_plan::check_plan(&ordered)
         } else {
             Vec::new()
         };
+        // Obra existente con nivel de detalle pedido: cuántos hechos importantes marcó la IA como momento clave.
+        if missing.is_empty()
+            && let Some(level) = project.ajustes.detalle_obra
+        {
+            let marked = ordered.iter().filter(|b| b.key_moment.is_some()).count();
+            problems.extend(ferimenty_domain::logic::detail::check_key_moments(
+                level, marked,
+            ));
+        }
         let ready = missing.is_empty() && problems.is_empty();
         Ok(PlanReport {
             accepted: ordered.iter().map(|b| b.scene_id.clone()).collect(),
@@ -207,6 +278,8 @@ impl IllustrationService for App {
         briefs: Vec<ferimenty_domain::logic::art_plan::SceneBrief>,
     ) -> Result<PlanReport, FerimentyError> {
         let project = self.inner.load(id).await?;
+        let research = self.read_research(id).await?;
+        crate::research::require(research.clone())?;
         let order: Vec<String> = project
             .beats
             .iter()
@@ -230,7 +303,22 @@ impl IllustrationService for App {
                 continue;
             };
             let previous = position.checked_sub(1).and_then(|p| plans.get(&order[p]));
-            let errors = ferimenty_domain::logic::art_plan::check_brief(&brief, previous);
+            let mut errors = ferimenty_domain::logic::art_plan::check_brief(&brief, previous);
+            if let Some(research) = &research {
+                for who in crate::research::unknown_actors(
+                    research,
+                    brief.characters.iter().map(|c| c.who.as_str()),
+                ) {
+                    errors.push(issue(
+                        "plan_rejected",
+                        &format!("/plans/{scene}/characters"),
+                        format!("«{who}» actúa en la escena pero no tiene ficha visual verificada"),
+                        Some(
+                            "usa el nombre de un personaje con ficha (submit_story_memory research.subjects) o agrega su ficha; la multitud puede ser genérica",
+                        ),
+                    ));
+                }
+            }
             if errors.is_empty() {
                 plans.insert(scene.clone(), brief);
                 accepted.push(scene);
@@ -255,6 +343,41 @@ impl IllustrationService for App {
         Ok(state)
     }
 
+    async fn approve_visual_sample(&self, id: &ProjectId) -> Result<(), FerimentyError> {
+        self.inner.load(id).await?;
+        let (_, drawn) = self.read_sample(id).await?;
+        if drawn.is_empty() {
+            return Err(validation(vec![issue(
+                "visual_sample_missing",
+                "/sample",
+                "aún no hay escenas de muestra dibujadas",
+                Some(
+                    "dibuja primero 2 o 3 escenas clave con submit_scene_art y enséñaselas a la persona",
+                ),
+            )]));
+        }
+        self.write_sample(id, true, &drawn).await
+    }
+
+    async fn visual_sample_gate(&self, id: &ProjectId) -> Result<(), FerimentyError> {
+        let real = self
+            .read_research(id)
+            .await?
+            .is_some_and(|r| r.real_subject);
+        let (approved, _) = self.read_sample(id).await?;
+        if real && !approved {
+            return Err(validation(vec![issue(
+                "visual_sample_pending",
+                "/sample",
+                "la persona no aprobó la muestra visual de los personajes",
+                Some(
+                    "enséñale la hoja de contacto y llama approve_visual_sample cuando ella lo apruebe",
+                ),
+            )]));
+        }
+        Ok(())
+    }
+
     async fn scene_plans(
         &self,
         id: &ProjectId,
@@ -274,6 +397,7 @@ impl IllustrationService for App {
         svg: String,
     ) -> Result<Vec<String>, FerimentyError> {
         self.inner.load(id).await?;
+        crate::research::require(self.read_research(id).await?)?;
         let clean = ferimenty_scene::sanitize_assets(&svg).map_err(validation)?;
         let incoming = ferimenty_scene::split_assets(&clean);
         if incoming.is_empty() {
@@ -735,6 +859,33 @@ impl IllustrationService for App {
             auto_fixes_applied: Vec::new(),
             png: None,
         };
+        if let Err(FerimentyError::Validation(report)) =
+            crate::research::require(self.read_research(id).await?)
+        {
+            return Ok(rejected_early(report.errors));
+        }
+        let real = self
+            .read_research(id)
+            .await?
+            .is_some_and(|r| r.real_subject);
+        let (approved, mut drawn) = self.read_sample(id).await?;
+        if real
+            && !approved
+            && !drawn.contains(&beat.scene_id().to_string())
+            && drawn.len() >= crate::research::SAMPLE_SCENES
+        {
+            return Ok(rejected_early(vec![issue(
+                "visual_sample_pending",
+                "/beat",
+                format!(
+                    "ya hay {} escenas de muestra y la persona no las aprobó",
+                    drawn.len()
+                ),
+                Some(
+                    "muéstrale get_contact_sheet de la muestra (un primer plano, un plano con vestuario y uno con movimiento); cuando diga que sí, llama approve_visual_sample y sigue con el resto. Si rechaza algo, corrige las fichas y rehaz solo la muestra",
+                ),
+            )]));
+        }
         // Antes de dibujar, la IA planea TODAS las escenas (qué se ve, plano, quién actúa, qué se mueve) y el plan
         // debe tener variedad: así no sale la misma composición en cada escena.
         let state = self.plan_state(id).await?;
@@ -840,6 +991,11 @@ impl IllustrationService for App {
             .submit_scene_spec_with_level(id, beat, value, ValidateLevel::Full, expected_version)
             .await?;
         if report.ok {
+            let key = beat.scene_id().to_string();
+            if real && !approved && !drawn.contains(&key) {
+                drawn.push(key);
+                self.write_sample(id, false, &drawn).await?;
+            }
             let mut p = self.inner.load(id).await?;
             let before = p.ajustes.ia.marks.len();
             clear_mark(&mut p.ajustes.ia.marks, beat.as_str());

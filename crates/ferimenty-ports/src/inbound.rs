@@ -144,6 +144,15 @@ pub trait IllustrationService: Send + Sync {
     ) -> Result<PlanReport, FerimentyError> {
         Err(FerimentyError::NotFound("plan visual".into()))
     }
+    /// La persona aprobó la muestra visual (personajes, vestuario, movimiento). Hasta entonces un tema real solo
+    /// admite unas pocas escenas dibujadas y no se ensambla el video.
+    async fn approve_visual_sample(&self, _id: &ProjectId) -> Result<(), FerimentyError> {
+        Ok(())
+    }
+    /// Puerta antes de ensamblar: Err si falta la muestra aprobada.
+    async fn visual_sample_gate(&self, _id: &ProjectId) -> Result<(), FerimentyError> {
+        Ok(())
+    }
     /// El plan visual guardado, en el orden del video.
     async fn scene_plans(
         &self,

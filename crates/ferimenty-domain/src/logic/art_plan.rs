@@ -111,10 +111,38 @@ const ACTION_STEMS: &[&str] = &[
     "agarra", "recoge", "escapa", "vuela", "nada", "trepa",
 ];
 
+/// Sombras y símbolos en lugar de personajes: lo que NO se acepta para quien actúa.
+const STAND_INS: &[&str] = &[
+    "sombra",
+    "silueta",
+    "siluet",
+    "contraluz sin rostro",
+    "símbolo",
+    "simbolo",
+    "sin rostro",
+    "sin cara",
+    "figura abstracta",
+];
+
+fn stands_in(text: &str) -> bool {
+    let t = text.to_lowercase();
+    STAND_INS.iter().any(|w| t.contains(w))
+}
+
 /// Reglas de UNA escena. `previous` es la anterior en el orden del video (si la hay).
 pub fn check_brief(brief: &SceneBrief, previous: Option<&SceneBrief>) -> Vec<ValidationIssue> {
     let s = brief.scene_id.as_str();
     let mut errors = Vec::new();
+    for (i, c) in brief.characters.iter().enumerate() {
+        if stands_in(&c.pose) || stands_in(&c.expression) || stands_in(&c.who) {
+            errors.push(issue(
+                s,
+                &format!("/characters/{i}"),
+                format!("«{}» aparece como sombra, silueta o símbolo", c.who),
+                "quien actúa se dibuja con cuerpo, rostro, ropa y expresión (según la ficha verificada); las sombras solo van como efecto de luz",
+            ));
+        }
+    }
     if words(&brief.what_happens) < 6 || brief.what_happens.chars().count() > 400 {
         errors.push(issue(
             s,
@@ -389,6 +417,18 @@ mod tests {
             key_moment: None,
             before_after: false,
         }
+    }
+
+    #[test]
+    fn characters_cannot_be_shadows_or_silhouettes() {
+        let mut b = brief("e1", PlanShot::Wide, "alfombra roja", PlanBody::Full);
+        assert!(check_brief(&b, None).is_empty());
+        b.characters[0].pose = "una silueta oscura camina entre la multitud".into();
+        let errors = check_brief(&b, None);
+        assert!(
+            errors.iter().any(|e| e.path.ends_with("/characters/0")),
+            "{errors:?}"
+        );
     }
 
     #[test]

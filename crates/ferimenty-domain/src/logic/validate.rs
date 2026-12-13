@@ -70,7 +70,7 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
             "out_of_range",
             "/ajustes/nodos_objetivo",
             format!("{} fuera de {MIN_NODES}..={MAX_NODES}", s.nodos_objetivo),
-            Some("nodos_objetivo entre 3 y 60"),
+            Some("nodos_objetivo entre 3 y 200"),
         ));
     }
     e.extend(super::density::validate_density(s));
