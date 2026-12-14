@@ -1,0 +1,150 @@
+# Ferimenty (sitio + Cloud) en un servidor propio, detrás de Cloudflare Tunnel.
+#
+#   Internet -> Cloudflare -> Tunnel -> 127.0.0.1:8080 (frontend, nginx) -> red interna -> backend -> mongo
+#
+# Solo el frontend se publica, y solo en loopback. El backend y la base de datos viven en una red `internal: true`:
+# nada entra y nada sale de ellos. Ver deploy/server/README.md.
+name: ferimenty
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  mongo:
+    image: mongo:8.0.38-noble
+    command: ["mongod", "--replSet", "ferimenty-local", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    networks: [interna]
+    volumes:
+      - mongo-datos:/data/db
+    tmpfs: [/data/configdb]
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 400
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "mongosh", "mongodb://127.0.0.1:27017/admin?directConnection=true", "--norc", "--quiet", "--eval", "quit(db.runCommand({ping: 1}).ok === 1 ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Inicializa el replica set de un miembro (Cloud usa transacciones). Idempotente: se ejecuta y termina.
+  mongo-init:
+    image: mongo:8.0.38-noble
+    networks: [interna]
+    depends_on:
+      mongo: { condition: service_healthy }
+    volumes:
+      - ./mongo/init-replica.js:/init-replica.js:ro
+    restart: "no"
+    mem_limit: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          mongosh "mongodb://mongo:27017/admin?directConnection=true" --quiet --norc --file /init-replica.js && exit 0
+          sleep 2
+        done
+        exit 1
+
+  backend:
+    build:
+      context: ./src
+      dockerfile: ../Dockerfile.cloud
+      args:
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-3}"
+        APP_UID: "${APP_UID:-1000}"
+    image: ferimenty-cloud:local
+    # Sin `ports` y en una red interna: no se publica ni sale a ninguna parte. Solo atiende en loopback de su propio
+    # espacio de red (así lo exige el servidor); el contenedor `puente` lo acerca a la red interna.
+    networks: [interna]
+    env_file: .env
+    environment:
+      FERIMENTY_CLOUD_DEV: "1"
+      FERIMENTY_CLOUD_BIND: "127.0.0.1:8790"
+      FERIMENTY_SITE_ORIGIN: "https://${DOMAIN}"
+      FERIMENTY_API_HOST: "${DOMAIN}"
+      FERIMENTY_MONGO_URI: "mongodb://mongo:27017/?replicaSet=ferimenty-local&directConnection=true"
+      FERIMENTY_MONGO_DB: "ferimenty_cloud"
+      FERIMENTY_CLOUD_TLS_CERT: "/certs/server.crt"
+      FERIMENTY_CLOUD_TLS_KEY: "/certs/server.key"
+      FERIMENTY_CLOUD_DEV_MAIL_FILE: "/var/lib/ferimenty/correo.jsonl"
+    user: "${APP_UID:-1000}:${APP_UID:-1000}"
+    volumes:
+      - ./certs:/certs:ro
+      - cloud-datos:/var/lib/ferimenty
+    depends_on:
+      mongo-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.crt", "https://127.0.0.1:8790/readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # Comparte el espacio de red del backend y reenvía, sin descifrar, el puerto 8443 de la red interna a su loopback.
+  puente:
+    image: nginxinc/nginx-unprivileged:1.27.3-alpine
+    network_mode: "service:backend"
+    volumes:
+      - ./nginx/puente.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend: { condition: service_started }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *logging
+
+  frontend:
+    image: nginxinc/nginx-unprivileged:1.27.3-alpine
+    ports: ["127.0.0.1:8080:8080"]   # ÚNICO puerto publicado, y solo en loopback (lo recoge cloudflared)
+    networks: [publica, interna]
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./nginx/frontend.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/seguridad.conf:/etc/nginx/seguridad.conf:ro
+      - ./certs/ca.crt:/etc/nginx/certs/ca.crt:ro
+    depends_on:
+      backend: { condition: service_healthy }
+      puente: { condition: service_started }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  publica: {}                 # solo para que el frontend pueda publicar su puerto en loopback
+  interna: { internal: true } # backend y mongo: sin salida a internet y sin entradas
+
+volumes:
+  mongo-datos:
+  cloud-datos:

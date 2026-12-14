@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+# Cloud de Ferimenty (axum + Mongo). Se compila en el servidor: `docker compose build backend` (carga pesada).
+FROM rust:1.99.1-slim-bookworm AS builder
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential cmake pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates crates
+COPY docs docs
+COPY deploy deploy
+ARG CARGO_BUILD_JOBS=3
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo build --locked --release --jobs "${CARGO_BUILD_JOBS}" -p ferimenty-cloud \
+    && install -m 0755 target/release/ferimenty-cloud /usr/local/bin/ferimenty-cloud
+
+FROM debian:bookworm-slim
+ARG APP_UID=1000
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid "${APP_UID}" ferimenty \
+    && useradd --uid "${APP_UID}" --gid "${APP_UID}" --no-create-home --shell /usr/sbin/nologin ferimenty \
+    && install -d -o "${APP_UID}" -g "${APP_UID}" /var/lib/ferimenty
+COPY --from=builder /usr/local/bin/ferimenty-cloud /usr/local/bin/ferimenty-cloud
+USER ${APP_UID}:${APP_UID}
+ENTRYPOINT ["ferimenty-cloud"]
