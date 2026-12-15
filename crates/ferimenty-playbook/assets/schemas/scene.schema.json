@@ -176,7 +176,765 @@
         }
       }
     },
-    "art": {"type": ["object", "null"], "description": "Escena completa dibujada por una IA de pago (submit_scene_art): se sanea al guardar.", "additionalProperties": false, "required": ["viewbox", "svg"], "properties": {"viewbox": {"type": "string", "pattern": "^[0-9]+ [0-9]+ [0-9]+ [0-9]+$"}, "svg": {"type": "string", "maxLength": 98304}, "motion": {"type": ["object", "null"], "additionalProperties": false, "properties": {"entrance": {"enum": ["none", "fade", "rise", "pop"]}, "tracks": {"type": "array", "maxItems": 40, "items": {"type": "object", "additionalProperties": false, "required": ["target", "keys"], "properties": {"target": {"type": "string"}, "keys": {"type": "array", "minItems": 2, "maxItems": 16, "items": {"type": "object", "additionalProperties": false, "required": ["t"], "properties": {"t": {"type": "number"}, "x": {"type": "number"}, "y": {"type": "number"}, "r": {"type": "number"}, "s": {"type": "number"}, "o": {"type": "number"}, "d": {"type": ["number", "null"]}}}}, "ease": {"enum": ["linear", "out", "in_out", "back", "spring"]}, "repeat": {"type": "integer"}, "yoyo": {"type": "boolean"}, "pivot": {"type": ["array", "null"], "items": {"type": "number"}}}}}}}}},
+    "art": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Escena completa dibujada por una IA de pago (submit_scene_art): se sanea al guardar.",
+      "additionalProperties": false,
+      "required": [
+        "viewbox",
+        "svg"
+      ],
+      "properties": {
+        "viewbox": {
+          "type": "string",
+          "pattern": "^[0-9]+ [0-9]+ [0-9]+ [0-9]+$"
+        },
+        "svg": {
+          "type": "string",
+          "maxLength": 1572864
+        },
+        "motion": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "entrance": {
+              "enum": [
+                "none",
+                "fade",
+                "rise",
+                "pop"
+              ]
+            },
+            "tracks": {
+              "type": "array",
+              "maxItems": 120,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "keys"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string"
+                  },
+                  "keys": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "t"
+                      ],
+                      "properties": {
+                        "t": {
+                          "type": "number"
+                        },
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "r": {
+                          "type": "number"
+                        },
+                        "s": {
+                          "type": "number"
+                        },
+                        "o": {
+                          "type": "number"
+                        },
+                        "d": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "ease": {
+                    "enum": [
+                      "linear",
+                      "out",
+                      "in_out",
+                      "back",
+                      "spring"
+                    ]
+                  },
+                  "repeat": {
+                    "type": "integer"
+                  },
+                  "yoyo": {
+                    "type": "boolean"
+                  },
+                  "pivot": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "rig": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "actors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "root": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "identity": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 96,
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                        },
+                        "minItems": 1,
+                        "maxItems": 8
+                      },
+                      "reflection": {
+                        "type": "boolean"
+                      },
+                      "face": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "head_asset": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "action": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96
+                      },
+                      "intentional_repeat": {
+                        "type": "boolean"
+                      },
+                      "verify": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "part": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 96,
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                            },
+                            "test": {
+                              "enum": [
+                                "move",
+                                "blink",
+                                "hold",
+                                "pose"
+                              ]
+                            },
+                            "interval": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "min_px": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 256
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "test",
+                            "interval"
+                          ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 8
+                      }
+                    },
+                    "required": [
+                      "root",
+                      "identity",
+                      "parts"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "Asocia raíz, identidad y piezas móviles. face señala la región a comprobar contra rótulos. head_asset es la cabeza reutilizada. Para reflejos o repeticiones justificadas usa reflection o intentional_repeat."
+                },
+                "contacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "target": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "source_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -16384,
+                          "maximum": 16384
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "target_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -16384,
+                          "maximum": 16384
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "interval": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "max_px": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 4096
+                      },
+                      "kind": {
+                        "enum": [
+                          "contact",
+                          "wrist",
+                          "grip",
+                          "support"
+                        ]
+                      },
+                      "relative_to": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "part": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 96,
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                          },
+                          "fraction": {
+                            "type": "number",
+                            "minimum": 0.001,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "fraction"
+                        ]
+                      },
+                      "occluded": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "minItems": 1,
+                        "maxItems": 4
+                      },
+                      "edge_entry": {
+                        "enum": [
+                          "left",
+                          "right",
+                          "top",
+                          "bottom"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "target",
+                      "source_xy",
+                      "target_xy",
+                      "interval",
+                      "max_px"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "Anclas en coordenadas locales. Tolerancia max_px en píxeles antes de reducir. grip indica agarre y wrist unión de manga y muñeca."
+                },
+                "arms": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "upper": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "lower": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "hand": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "shoulder": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -16384,
+                          "maximum": 16384
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "lengths": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 4096
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "goal": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "goal_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -16384,
+                          "maximum": 16384
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "bend": {
+                        "enum": [
+                          -1,
+                          1
+                        ]
+                      },
+                      "grip": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "xy",
+                          "angle"
+                        ],
+                        "description": "Punto de contacto local de la mano y ángulo en grados respecto al cuerpo. Con follow_rotation sigue además el giro de la meta. Sin grip la muñeca apunta al objetivo.",
+                        "properties": {
+                          "xy": {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": -16384,
+                              "maximum": 16384
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "angle": {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          "follow_rotation": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "upper",
+                      "lower",
+                      "hand",
+                      "shoulder",
+                      "lengths",
+                      "goal",
+                      "goal_xy",
+                      "bend"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "description": "Brazos de dos segmentos. upper, lower y hand son grupos hermanos sin transform, eje +X desde (0,0). shoulder en coordenadas del padre, goal_xy local al objetivo. bend define el lado del codo."
+                },
+                "eyes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "eye": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "pupil": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "blink": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "minItems": 0,
+                        "maxItems": 8
+                      },
+                      "gaze": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "t": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "offset": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": -128,
+                                "maximum": 128
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "required": [
+                            "t",
+                            "offset"
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 12
+                      }
+                    },
+                    "required": [
+                      "eye",
+                      "pupil",
+                      "blink",
+                      "gaze"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "description": "Cada eye contiene su grupo pupil. blink son intervalos 0..1. gaze desplaza la pupila en coordenadas locales."
+                },
+                "parallax": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "shift": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -512,
+                        "maximum": 512
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "layers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "target": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 96,
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                          },
+                          "depth": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "mask": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 96,
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "depth"
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 16
+                    }
+                  },
+                  "required": [
+                    "shift",
+                    "layers"
+                  ],
+                  "description": "Desplaza capas según profundidad de 0 a 1. mask es el id opcional de una máscara SVG de profundidad."
+                },
+                "continuity": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "start": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96
+                      },
+                      "end": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "start",
+                      "end"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 24,
+                  "description": "Un estado por objeto o rasgo. Repite el mismo id en tomas contiguas. Justifica los cambios al entrar en reason."
+                },
+                "hide_titles": {
+                  "type": "boolean",
+                  "description": "Oculta títulos, etiquetas y chip de esta escena. Subtítulos y marca son independientes."
+                },
+                "poses": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "views": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 96,
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                        },
+                        "minItems": 2,
+                        "maxItems": 8,
+                        "uniqueItems": true
+                      },
+                      "keys": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "t": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "view": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 96,
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                            }
+                          },
+                          "required": [
+                            "t",
+                            "view"
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 16
+                      }
+                    },
+                    "required": [
+                      "views",
+                      "keys"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 6
+                },
+                "landmarks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "target": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 96,
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "pivot": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -16384,
+                          "maximum": 16384
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "keys": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "t": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "offset": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": -12,
+                                "maximum": 12
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "scale": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0.85,
+                                "maximum": 1.15
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "required": [
+                            "t",
+                            "offset",
+                            "scale"
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 16
+                      }
+                    },
+                    "required": [
+                      "target",
+                      "pivot",
+                      "keys"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                }
+              },
+              "required": []
+            }
+          }
+        }
+      }
+    },
     "seed": {"type": "integer", "minimum": 0},
     "html": {"type": "string", "description": "Solo modo HtmlExperimental (<= 80 lineas)."}
   },

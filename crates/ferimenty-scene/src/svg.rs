@@ -73,6 +73,7 @@ const ART_TAGS: &[&str] = &["clipPath", "mask"];
 /// Elementos del nivel cinematográfico: filtros (desenfoque, ruido, luz, desplazamiento, color) y patrones.
 /// Sin `feImage` (referencia externa), sin `<style>`, sin `<text>` ni scripts.
 const CINE_TAGS: &[&str] = &[
+    "image",
     "filter",
     "pattern",
     "feGaussianBlur",
@@ -300,6 +301,43 @@ fn check_attr(
     }
 }
 
+const PNG_PREFIX: &str = "data:image/png;base64,";
+pub const MAX_PNG_LAYERS: usize = 4;
+pub const MAX_PNG_EDGE: u32 = 2048;
+
+/// El navegador solo recibe píxeles recodificados. Descarta metadatos, animación y datos anexos.
+fn normalize_png(uri: &str) -> Result<String, String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use image::{ImageDecoder, codecs::png::PngDecoder};
+    use std::io::Cursor;
+    let invalid = || {
+        "se requiere un PNG estático válido de hasta 2048 × 2048 en data:image/png;base64,"
+            .to_string()
+    };
+    let bytes = STANDARD
+        .decode(uri.strip_prefix(PNG_PREFIX).ok_or_else(invalid)?)
+        .map_err(|_| invalid())?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_PNG_EDGE);
+    limits.max_image_height = Some(MAX_PNG_EDGE);
+    limits.max_alloc = Some(32 * 1024 * 1024);
+    let decoder = PngDecoder::with_limits(Cursor::new(bytes), limits).map_err(|_| invalid())?;
+    if decoder.is_apng().map_err(|_| invalid())? || decoder.total_bytes() > 16 * 1024 * 1024 {
+        return Err(invalid());
+    }
+    let pixels = image::DynamicImage::from_decoder(decoder)
+        .map_err(|_| invalid())?
+        .into_rgba8();
+    let mut out = Cursor::new(Vec::new());
+    pixels
+        .write_to(&mut out, image::ImageFormat::Png)
+        .map_err(|_| invalid())?;
+    if out.get_ref().len() > CINE_EXPANDED_MAX_BYTES * 3 / 4 {
+        return Err("PNG normalizado demasiado grande".into());
+    }
+    Ok(format!("{PNG_PREFIX}{}", STANDARD.encode(out.into_inner())))
+}
+
 fn push_start(
     e: &BytesStart<'_>,
     depth: usize,
@@ -326,6 +364,15 @@ fn push_start(
             Ok(a) => {
                 let k = a.key.as_ref().to_string();
                 let v = a.value.to_string();
+                if tag == "image" && k == "href" {
+                    match normalize_png(&v) {
+                        Ok(uri) => attrs.push((k, uri)),
+                        Err(msg) => {
+                            errs.push(issue(msg, "usa una capa PNG local, sin URL externa"))
+                        }
+                    }
+                    continue;
+                }
                 match check_attr(&tag, &k, &v, depth0, profile, cine) {
                     Ok(()) => attrs.push((k.replace("xlink:", ""), v)),
                     Err(m) => errs.push(issue(m, HINT)),
@@ -333,6 +380,18 @@ fn push_start(
             }
             Err(e) => errs.push(issue(format!("atributo mal formado: {e}"), HINT)),
         }
+    }
+    if tag == "image"
+        && (!empty
+            || depth0
+            || !["href", "width", "height"]
+                .iter()
+                .all(|key| attrs.iter().any(|(k, _)| k == key)))
+    {
+        errs.push(issue(
+            "capa PNG incompleta",
+            "usa <image width=… height=… href=…/>",
+        ));
     }
     if depth0 {
         return;
@@ -415,6 +474,29 @@ pub fn sanitize_assets_for(svg: &str, cine: bool) -> Result<String, Vec<Validati
 /// Cantidad de elementos de un SVG ya saneado.
 pub fn count_nodes(clean: &str) -> usize {
     clean.matches('<').count() - clean.matches("</").count()
+}
+
+/// Un retrato y un fondo rasterizados no precisan decenas de adornos vectoriales.
+/// Trabaja solo sobre imágenes normalizadas por el saneador. Lee la cabecera IHDR.
+pub fn art_minimum(clean: &str, cine: bool) -> usize {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    if !cine {
+        return ART_MIN_NODES;
+    }
+    let substantial = clean
+        .split(PNG_PREFIX)
+        .skip(1)
+        .filter(|tail| {
+            let Some(header) = tail.get(..32).and_then(|s| STANDARD.decode(s).ok()) else {
+                return false;
+            };
+            header.len() == 24
+                && header[16..24]
+                    .chunks_exact(4)
+                    .all(|n| u32::from_be_bytes([n[0], n[1], n[2], n[3]]) >= 256)
+        })
+        .count();
+    if substantial >= 2 { 6 } else { ART_MIN_NODES }
 }
 
 fn sanitize_art_in(
@@ -507,6 +589,22 @@ pub fn check_art_motion_for(
         fix: None,
     };
     let mut errs = Vec::new();
+    if let Some(rig) = &motion.rig {
+        errs.extend(crate::rig::check(art_svg, rig, cine));
+        for arm in rig["arms"].as_array().into_iter().flatten() {
+            if motion.tracks.iter().any(|track| {
+                ["upper", "lower", "hand"]
+                    .iter()
+                    .any(|f| arm[*f] == track.target)
+            }) {
+                errs.push(fail(
+                    "/motion/rig/arms".into(),
+                    "una pista desplaza un segmento controlado por la articulación".into(),
+                    "anima el objetivo o el cuerpo, no los segmentos resueltos",
+                ));
+            }
+        }
+    }
     if motion.tracks.len() > max_tracks {
         errs.push(fail(
             "/motion/tracks".into(),
@@ -625,6 +723,12 @@ fn sanitize(svg: &str, profile: Profile, cine: bool) -> Result<String, Vec<Valid
         ));
         return Err(errs);
     }
+    if cine && svg.matches("<image").count() > MAX_PNG_LAYERS {
+        return Err(vec![issue(
+            "demasiadas capas PNG",
+            "máximo cuatro imágenes por dibujo expandido",
+        )]);
+    }
     let low = svg.to_ascii_lowercase();
     for (needle, why) in [
         ("<script", "<script> no permitido"),
@@ -690,6 +794,12 @@ fn sanitize(svg: &str, profile: Profile, cine: bool) -> Result<String, Vec<Valid
             break;
         }
     }
+    if cine && out.contains(PNG_PREFIX) && out.len() > max_bytes {
+        errs.push(issue(
+            format!("el dibujo con PNG normalizado supera {max_bytes} bytes"),
+            "reduce la resolución o el área de las capas",
+        ));
+    }
     if nodes > max_nodes {
         errs.push(issue(format!("{nodes} nodos (> {max_nodes})"), HINT));
     }
@@ -734,6 +844,40 @@ mod art_tests {
         // Ruido para grano y lluvia, patrones y desplazamiento también.
         let noise = r##"<svg viewBox="0 0 1920 1080"><defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="4"/><feColorMatrix type="saturate" values="0"/></filter><pattern id="rain" width="40" height="80" patternUnits="userSpaceOnUse"><rect width="2" height="30" fill="#9cf"/></pattern></defs><rect width="1920" height="1080" fill="url(#rain)" filter="url(#grain)"/><g id="b">"##.to_string() + &r##"<circle cx="10" cy="10" r="5" fill="#fff"/>"##.repeat(40) + "</g></svg>";
         assert!(sanitize_art_for(&noise, CANVAS, true).is_ok());
+    }
+
+    #[test]
+    fn cinematic_png_is_bounded_and_normalized() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let layer = |width| {
+            let img = image::RgbaImage::from_pixel(width, 1, image::Rgba([255, 0, 0, 128]));
+            let mut data = std::io::Cursor::new(Vec::new());
+            img.write_to(&mut data, image::ImageFormat::Png).unwrap();
+            format!(
+                r#"<image width="200" height="200" href="{PNG_PREFIX}{}"/>"#,
+                STANDARD.encode(data.into_inner())
+            )
+        };
+        let valid = layer(1);
+        let normalized = sanitize_assets_for(&valid, true).unwrap();
+        assert_eq!(sanitize_assets_for(&normalized, true).unwrap(), normalized);
+        assert!(sanitize_assets_for(&valid, false).is_err());
+        assert!(sanitize_assets_for(&layer(MAX_PNG_EDGE + 1), true).is_err());
+        assert!(sanitize_assets_for(&valid.repeat(5), true).is_err());
+        for bad in [
+            "data:image/svg+xml;base64,AAAA",
+            "data:image/png;base64,AAAA",
+            "https://example.org/1.png",
+            "file:///tmp/x",
+        ] {
+            assert!(
+                sanitize_assets_for(
+                    &format!(r#"<image width="1" height="1" href="{bad}"/>"#),
+                    true
+                )
+                .is_err()
+            );
+        }
     }
 
     #[test]

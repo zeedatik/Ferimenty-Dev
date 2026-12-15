@@ -512,13 +512,15 @@ pub fn check_brief(brief: &SceneBrief, previous: Option<&SceneBrief>) -> Vec<Val
             "una acción se ve con el cuerpo: pon body=full o half en quien actúa (y un plano medium, full_body o wide)",
         ));
     }
-    if matches!(brief.shot, PlanShot::Wide | PlanShot::FullBody)
-        && brief.characters.iter().any(|c| c.body == PlanBody::Bust)
+    if (brief.shot == PlanShot::FullBody
+        && brief.characters.iter().any(|c| c.body != PlanBody::Full))
+        || (brief.shot == PlanShot::Wide
+            && brief.characters.iter().any(|c| c.body == PlanBody::Bust))
     {
         errors.push(issue(
             s,
             "/characters",
-            "un plano wide o full_body no admite personajes en busto",
+            "full_body exige figuras enteras y wide no admite personajes en busto",
             "en un plano general o de cuerpo completo las figuras se ven enteras (body=full)",
         ));
     }

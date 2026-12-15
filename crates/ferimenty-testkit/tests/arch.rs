@@ -144,7 +144,8 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "regex",
             "sha2",
             "serde_json",
-            // Métricas de imagen de las capturas (B): lectura de PNG, sin red ni disco propio.
+            // Métricas y capas PNG internas. Decodificación acotada en memoria.
+            "base64",
             "image",
         ],
     ),

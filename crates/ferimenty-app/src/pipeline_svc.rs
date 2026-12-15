@@ -498,7 +498,18 @@ impl PipelineService for App {
         } else {
             p.personajes.clone()
         };
-        let names: Vec<String> = characters.iter().map(|c| c.nombre.clone()).collect();
+        let mut names: Vec<String> = characters.iter().map(|c| c.nombre.clone()).collect();
+        if let Some(approved) = p.guion.approved_version() {
+            if let Some(memory) = &approved.story_memory {
+                names.extend(memory.cast.iter().map(|c| c.name.clone()));
+            }
+            if let Some(c) = &approved.continuity
+                && c.meta.text_sha256 == script_text_hash(&approved.texto)
+            {
+                names.push(c.protagonist.name.clone());
+                names.extend(c.characters.iter().map(|c| c.name.clone()));
+            }
+        }
 
         // Se trabaja sobre una copia: si no valida, el proyecto no cambia.
         let mut q = p.clone();

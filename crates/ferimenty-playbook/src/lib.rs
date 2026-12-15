@@ -154,3 +154,12 @@ mod tests {
         assert!(anti_patterns().contains("html-libre"));
     }
 }
+
+/// Contrato compartido por la herramienta MCP y la validación de escenas almacenadas.
+pub fn rig_schema() -> serde_json::Value {
+    let schema: serde_json::Value = serde_json::from_str(SCENE_SCHEMA).expect("scene schema");
+    schema
+        .pointer("/properties/art/properties/motion/properties/rig")
+        .expect("motion.rig")
+        .clone()
+}

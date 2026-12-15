@@ -165,11 +165,19 @@ pub fn check_motion_brief(
             ));
         }
     }
-    if brief
+    let only_objects = brief
         .movers
         .iter()
-        .all(|m| matches!(m.kind, MoverKind::Environment | MoverKind::Object))
-    {
+        .all(|m| matches!(m.kind, MoverKind::Environment | MoverKind::Object));
+    if visual.characters.is_empty() && !only_objects {
+        out.push(issue(
+            s,
+            "/movers",
+            "el plan visual no tiene actores pero el movimiento incluye una persona",
+            "declara el personaje o usa objeto y ambiente para una toma sin personas",
+        ));
+    }
+    if !visual.characters.is_empty() && only_objects {
         out.push(issue(
             s,
             "/movers",
@@ -330,22 +338,19 @@ pub fn check_motion_set(ordered: &[&MotionBrief]) -> Vec<String> {
     problems
 }
 
-/// Lo que mide una pista: desplazamiento máximo (en % del ancho), giro máximo (grados) y cambio de escala máximo.
+/// Excursión entre claves. Una pose desplazada pero constante no es movimiento.
 fn measure(track: &MotionTrack, width: f32) -> (f32, f32, f32) {
-    let disp = track
-        .keys
-        .iter()
-        .map(|k| (k.x * k.x + k.y * k.y).sqrt())
-        .fold(0.0_f32, f32::max)
-        / width.max(1.0)
-        * 100.0;
-    let rot = track.keys.iter().map(|k| k.r.abs()).fold(0.0_f32, f32::max);
-    let scale = track
-        .keys
-        .iter()
-        .map(|k| (k.s - 1.0).abs())
-        .fold(0.0_f32, f32::max);
-    (disp, rot, scale)
+    let mut span = (0.0_f32, 0.0_f32, 0.0_f32);
+    // Hasta 32 claves. El máximo puede estar entre dos extremos intermedios.
+    for (i, a) in track.keys.iter().enumerate() {
+        for b in &track.keys[..i] {
+            span.0 = span.0.max((a.x - b.x).hypot(a.y - b.y));
+            span.1 = span.1.max((a.r - b.r).abs());
+            span.2 = span.2.max((a.s - b.s).abs());
+        }
+    }
+    span.0 *= 100.0 / width.max(1.0);
+    span
 }
 
 fn meets(amp: Amplitude, (disp, rot, scale): (f32, f32, f32)) -> bool {
@@ -370,7 +375,9 @@ pub fn check_tracks(
         hint: Some(hint.into()),
         fix: None,
     };
-    let Some(motion) = motion.filter(|m| !m.tracks.is_empty()) else {
+    let Some(motion) = motion.filter(|m| {
+        !m.tracks.is_empty() || m.rig.as_ref().is_some_and(|r| r.get("eyes").is_some())
+    }) else {
         return vec![fail(
             "/motion".into(),
             "el plan de movimiento dice qué se mueve y la escena llega sin pistas de movimiento"
@@ -380,10 +387,32 @@ pub fn check_tracks(
     };
     let mut out = Vec::new();
     for m in &brief.movers {
+        // El solucionador escribe los tres segmentos. Solo la meta admite una pista directa.
+        let goal = motion.rig.as_ref().and_then(|rig| {
+            rig["arms"].as_array()?.iter().find(|arm| {
+                ["upper", "lower", "hand"]
+                    .iter()
+                    .any(|k| arm[*k] == m.piece)
+            })?["goal"]
+                .as_str()
+        });
+        let blink = m.amplitude == Amplitude::Small
+            && motion.rig.as_ref().is_some_and(|rig| {
+                rig["eyes"].as_array().into_iter().flatten().any(|eye| {
+                    eye["eye"] == m.piece
+                        && eye["blink"]
+                            .as_array()
+                            .is_some_and(|windows| !windows.is_empty())
+                })
+            });
         let tracks: Vec<&MotionTrack> = motion
             .tracks
             .iter()
-            .filter(|t| t.target == m.piece || t.target.starts_with(&format!("{}-", m.piece)))
+            .filter(|t| {
+                goal == Some(t.target.as_str())
+                    || t.target == m.piece
+                    || t.target.starts_with(&format!("{}-", m.piece))
+            })
             .collect();
         if !ids
             .iter()
@@ -394,6 +423,9 @@ pub fn check_tracks(
                 format!("el plan mueve «{}» y el dibujo no tiene un elemento con ese id", m.piece),
                 "ponle ese id al grupo de la pieza en el SVG, o corrige el plan para usar el id que dibujaste",
             ));
+            continue;
+        }
+        if blink {
             continue;
         }
         if tracks.is_empty() {
@@ -609,6 +641,39 @@ mod tests {
     }
 
     #[test]
+    fn amplitude_ignores_static_offsets_and_counts_both_extremes() {
+        let mut t = track("actor", 350.0, 45.0, 1.5);
+        t.keys[0] = t.keys[1].clone();
+        t.keys[0].t = 0.0;
+        assert_eq!(measure(&t, 1000.0), (0.0, 0.0, 0.0));
+        t.keys[0].x = -350.0;
+        assert_eq!(measure(&t, 1000.0).0, 70.0);
+    }
+
+    #[test]
+    fn the_hand_uses_the_target_track_and_an_eye_can_blink_without_a_track() {
+        let mut plan = brief();
+        plan.camera.kind = CameraKind::Hold;
+        plan.movers[0].piece = "hand".into();
+        plan.movers[1].piece = "eye".into();
+        plan.movers[1].amplitude = Amplitude::Small;
+        let ids = ["eye", "hand", "goal"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        let mut motion = ArtMotion {
+            rig: Some(serde_json::json!({
+                "arms":[{"hand":"hand","goal":"goal"}],"eyes":[{"eye":"eye","blink":[[0.2,0.4]]}]
+            })),
+            entrance: Default::default(),
+            tracks: vec![track("goal", 300.0, 0.0, 1.0)],
+        };
+        assert!(check_tracks(&plan, Some(&motion), &ids, 1920.0).is_empty());
+        motion.tracks[0] = track("goal", 2.0, 0.0, 1.0);
+        assert!(!check_tracks(&plan, Some(&motion), &ids, 1920.0).is_empty());
+    }
+
+    #[test]
     fn the_tracks_must_do_what_was_planned_with_the_strength_planned() {
         let ids: std::collections::BTreeSet<String> = ["matt", "frank", "camera"]
             .iter()
@@ -616,6 +681,7 @@ mod tests {
             .collect();
         let b = brief();
         let good = ArtMotion {
+            rig: None,
             entrance: Default::default(),
             tracks: vec![
                 track("matt", 300.0, 0.0, 1.0),
@@ -630,6 +696,7 @@ mod tests {
         );
         // El boilerplate de siempre: un paso al costado, una cabeza que se inclina y un barrido de luz.
         let weak = ArtMotion {
+            rig: None,
             entrance: Default::default(),
             tracks: vec![track("matt", 55.0, 0.0, 1.0), track("frank", 0.0, 4.0, 1.0)],
         };

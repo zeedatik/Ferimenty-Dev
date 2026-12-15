@@ -5,7 +5,9 @@
 use crate::{ChromiumCapturer, cdp, external, io, open_page, sha256_hex};
 use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError};
-use ferimenty_ports::{MotionCapturer, MotionRequest, MotionResult, ProgressSink};
+use ferimenty_ports::{
+    MotionCapturer, MotionPreview, MotionPreviewRequest, MotionRequest, MotionResult, ProgressSink,
+};
 use serde_json::json;
 use std::collections::HashSet;
 use std::time::Duration;
@@ -141,7 +143,117 @@ impl MotionCapturer for ChromiumCapturer {
         .await
     }
 
+    async fn preview_motion(
+        &self,
+        req: MotionPreviewRequest,
+    ) -> Result<MotionPreview, FerimentyError> {
+        let (w, h) = req.size;
+        if w == 0
+            || h == 0
+            || req.fps == 0
+            || !(1..=MAX_FRAMES).contains(&req.frames)
+            || !(1..=8).contains(&req.samples.len())
+            || req.samples.iter().any(|i| *i >= req.frames)
+            || req.contacts.len() > 8
+            || req.actors.len() > 16
+            || req.actors.iter().any(|a| a.parts.len() > 8)
+            || !(1..=768).contains(&req.max_px)
+        {
+            return Err(external("parámetros de vista previa inválidos", false));
+        }
+        let scale = (f64::from(req.max_px) / f64::from(w.max(h))).min(1.0);
+        let r = &req;
+        self.with_browser(
+            &req.html,
+            &req.assets_dir,
+            req.size,
+            Duration::from_secs(60),
+            &CancelToken::new(),
+            async move |port, url| {
+                let mut ws = open_page(port, &url, (w, h, 1)).await?;
+                render_preview(&mut ws, r, scale).await
+            },
+        )
+        .await
+    }
+
     fn motion_version(&self) -> String {
         format!("{}+motion/1", ferimenty_ports::SceneCapturer::version(self))
     }
+}
+
+async fn render_preview(
+    ws: &mut cdp::Ws,
+    req: &MotionPreviewRequest,
+    scale: f64,
+) -> Result<MotionPreview, FerimentyError> {
+    let err = |e: String| external(format!("CDP: {e}"), true);
+    let expr = format!(
+        "{}({},{},{},{})",
+        include_str!("contacts.js"),
+        json!(req.contacts),
+        json!(req.actors),
+        req.frames,
+        req.fps
+    );
+    let audit = ws
+        .call(
+            "Runtime.evaluate",
+            json!({
+                "expression":expr,"awaitPromise":true,"returnByValue":true
+            }),
+        )
+        .await
+        .map_err(err)?;
+    let mut report = audit["result"]["value"].clone();
+    if !report["contacts"].is_array() || !report["actors"].is_array() {
+        return Err(external(
+            format!("falló la revisión temporal: {}", audit["exceptionDetails"]),
+            false,
+        ));
+    }
+    let (w, h) = req.size;
+    let mut frames: Vec<Vec<u8>> = Vec::new();
+    for (index, i) in req.samples.iter().enumerate() {
+        // Dos fracciones pueden caer en el mismo fotograma. Conserva el orden sin volver a codificar.
+        if let Some(prev) = req.samples[..index].iter().position(|n| n == i) {
+            frames.push(frames[prev].clone());
+            continue;
+        }
+        let t = f64::from(*i) / f64::from(req.fps);
+        let seek = ws
+            .call(
+                "Runtime.evaluate",
+                json!({
+                    "expression":format!("window.__setTime({t:.6})"),"returnByValue":true
+                }),
+            )
+            .await
+            .map_err(err)?;
+        if seek.get("exceptionDetails").is_some() {
+            return Err(external("falló el avance de la escena", false));
+        }
+        let shot = ws
+            .call(
+                "Page.captureScreenshot",
+                json!({
+                    "format":"jpeg","quality":JPEG_QUALITY,"fromSurface":true,
+                    "clip":{"x":0,"y":0,"width":w,"height":h,"scale":scale}
+                }),
+            )
+            .await
+            .map_err(err)?;
+        let data = shot["data"]
+            .as_str()
+            .ok_or_else(|| external("captura vacía", true))?;
+        frames.push(cdp::base64_decode(data).map_err(err)?);
+    }
+    let _ = ws.call("Browser.close", json!({})).await;
+    report["fps"] = json!(req.fps);
+    report["total_frames"] = json!(req.frames);
+    report["frame_indices"] = json!(req.samples);
+    report["canvas"] = json!(req.size);
+    report["review"] = json!("sampled_frames");
+    report["visual_review_complete"] = json!(false);
+    Ok(MotionPreview { frames, report })
 }

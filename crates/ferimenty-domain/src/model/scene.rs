@@ -153,6 +153,9 @@ pub struct MotionTrack {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ArtMotion {
+    /// Controles opcionales del runtime, validados por el esquema de SceneSpec.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rig: Option<serde_json::Value>,
     #[serde(default)]
     pub entrance: ArtEntrance,
     #[serde(default)]

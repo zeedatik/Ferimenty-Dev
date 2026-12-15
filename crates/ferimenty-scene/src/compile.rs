@@ -1201,10 +1201,18 @@ pub fn compile_to_html_with_title(
     }
 
     let mut html = String::new();
+    let mut policy = csp::scene_meta(&[csp::script_hash_source(SCRIPT)]);
+    if spec
+        .art
+        .as_ref()
+        .is_some_and(|a| a.svg.contains("href=\"data:image/png;base64,"))
+    {
+        policy = policy.replace("img-src 'none'", "img-src data:");
+    }
     let _ = writeln!(
         html,
         "<!doctype html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">{}<title>{}</title>",
-        csp::scene_meta(&[csp::script_hash_source(SCRIPT)]),
+        policy,
         esc(&spec.scene_id)
     );
     let _ = writeln!(
@@ -1275,10 +1283,17 @@ pub fn compile_to_html_with_title(
             name = esc(&marker.subject),
         );
     }
-    if !labels.is_empty() {
+    let hide_titles = spec
+        .art
+        .as_ref()
+        .and_then(|art| art.motion.as_ref())
+        .and_then(|m| m.rig.as_ref())
+        .is_some_and(|r| r["hide_titles"] == true);
+    if !hide_titles && !labels.is_empty() {
         html.push_str(&labels);
     }
     if show_title
+        && !hide_titles
         && spec
             .resolution
             .as_ref()
@@ -1292,7 +1307,7 @@ pub fn compile_to_html_with_title(
             style.title.line_h
         );
     }
-    if let Some(c) = chip {
+    if !hide_titles && let Some(c) = chip {
         let _ = writeln!(
             html,
             "<div class=\"c\" id=\"{sid}-chip\" data-m=\"chip\" style=\"top:{}px\"><span>{}</span></div>",

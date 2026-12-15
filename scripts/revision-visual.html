@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Ferimenty · Revisión visual</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151a;color:#f1f4f5;font:16px/1.5 system-ui}main{width:min(1050px,94vw);margin:4vh auto}
+h1,h2{line-height:1.1;letter-spacing:-.035em}h1{font-size:clamp(27px,4vw,48px)}header,nav,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header{justify-content:space-between;border-bottom:1px solid #34414a;padding:12px 0}header b{letter-spacing:.17em;color:#7fe6c9}p,small{color:#b5c1c8}
+button,select,input::file-selector-button{font:inherit;border:1px solid #536573;border-radius:7px;padding:9px 14px;background:#1d2932;color:white;cursor:pointer}
+button:hover,button:focus,select:focus{border-color:#7fe6c9}button.primary{background:#90ebcc;color:#0a2721;font-weight:650}label{display:grid;gap:7px}
+section{padding:15px 0}fieldset{margin:15px 0;padding:15px;border:1px solid #394853;border-radius:10px}
+video{display:block;width:100%;background:black}#viewer{overflow:auto;max-height:70vh;margin:14px 0}video.full{width:1920px;height:1080px}
+table{border-collapse:collapse;width:100%}td,th{padding:10px;border-bottom:1px solid #34414a;text-align:left}#error{color:#ffa58c}
+</style>
+<main>
+<header><b>FERIMENTY</b><span id="status">Ensayo de tres tomas</span></header>
+<section id="setup">
+<h1>Comparación a ciegas</h1>
+<p>El coordinador elige dos versiones de 12,2 segundos a 1080p y 30 fps. Cada participante verá ambas en orden aleatorio. Cinco personas puntúan por separado. Todo queda en esta ventana hasta descargar el informe.</p>
+<div class="row"><label>Primera versión<input id="one" type="file" accept="video/mp4"></label><label>Segunda versión<input id="two" type="file" accept="video/mp4"></label></div>
+<p><button class="primary" id="begin">Preparar sesión</button></p>
+</section>
+<section id="gate" hidden><h2>Entrega el equipo a la siguiente persona</h2><p>Valora las dos muestras sin consultar puntuaciones anteriores.</p><button id="ready" class="primary">Empezar</button></section>
+<section id="review" hidden>
+<h2 id="title"></h2><p>Reproduce el clip a velocidad normal. Después revisa los nueve instantes a tamaño real. Usa las barras de desplazamiento para ver los bordes.</p>
+<div id="viewer"><video id="movie" controls playsinline controlslist="nodownload noplaybackrate"></video></div>
+<nav id="shots"><button id="zoom">Tamaño real</button></nav>
+<form id="scores">
+<fieldset><legend>Puntuación de 1 (muy baja) a 5 (excelente)</legend><div class="row" id="fields"></div></fieldset>
+<button class="primary">Guardar valoración</button>
+</form>
+</section>
+<section id="done" hidden><h2>Resultados de cinco personas</h2><div style="overflow:auto"><table id="table"></table></div>
+<p>La meta es una mediana de 4 o más en cada categoría y ninguna deformación observada.</p>
+<button id="save">Descargar informe JSON</button></section>
+<p id="error" role="alert"></p>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const movie=el('movie'), metrics=['Aspecto fotográfico','Naturalidad del movimiento','Continuidad visual'];
+const answers=[], frames=[0,58,116,117,175,232,233,299,365];
+let urls, names, order, slot, watched, visited, rateOK;
+function show(id){for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id; el('error').textContent='';}
+function error(text){el('error').textContent=text;}
+for(const label of [...metrics,'Deformación de ojos, boca o contorno']){
+ const field=document.createElement('label'), select=document.createElement('select');
+ field.textContent=label; select.required=true; select.add(new Option('Selecciona',''));
+ for(const v of metrics.includes(label)?[1,2,3,4,5]:['No','Sí']) select.add(new Option(v,v));
+ field.append(select);el('fields').append(field);
+}
+function prepare(){
+ slot=0; order=crypto.getRandomValues(new Uint8Array(1))[0]%2?[0,1]:[1,0];
+ el('status').textContent='Persona '+(1+answers.length/2)+' de 5';show('gate');
+}
+el('begin').onclick=async()=>{
+ const files=[el('one').files[0],el('two').files[0]];
+ if(!files.every(Boolean)||files[0].name===files[1].name)return error('Selecciona dos vídeos con nombres diferentes.');
+ urls=files.map(f=>URL.createObjectURL(f));names=files.map(f=>f.name);
+ for(const url of urls){
+  const v=document.createElement('video'); v.preload='metadata';
+  const valid=await new Promise(resolve=>{v.onloadedmetadata=()=>resolve(v.videoWidth===1920&&v.videoHeight===1080&&Math.abs(v.duration-12.2)<0.04);v.onerror=()=>resolve(false);v.src=url;});
+  if(!valid){urls.forEach(u=>URL.revokeObjectURL(u));return error('Verifica que ambos archivos sean MP4 de 1920 × 1080 y 12,2 segundos.');}
+ }
+ el('one').value=el('two').value='';prepare();
+};
+function zoom(full){movie.classList.toggle('full',full);el('zoom').textContent=full?'Ajustar al ancho':'Tamaño real';}
+function load(){
+ show('review');el('title').textContent='Muestra '+(slot+1)+' de 2';
+ el('scores').reset();watched=false;rateOK=true;visited=new Set();zoom(false);
+ for(const b of document.querySelectorAll('#shots button[data-frame]')){b.disabled=true;b.style.color='';}
+ movie.src=urls[order[slot]];movie.playbackRate=1;
+}
+el('ready').onclick=load;
+movie.onratechange=()=>{if(movie.playbackRate!==1)rateOK=false;};
+movie.onplay=()=>{if(movie.currentTime<0.1)rateOK=movie.playbackRate===1;};
+movie.onended=()=>{
+ if(rateOK&&movie.played.length===1&&movie.played.start(0)<0.1&&movie.played.end(0)>12.1){
+  watched=true;for(const b of document.querySelectorAll('#shots button[data-frame]'))b.disabled=false;
+ }else if(!watched)error('Reproduce la muestra completa desde el inicio a velocidad normal.');
+};
+el('zoom').onclick=()=>zoom(!movie.classList.contains('full'));
+frames.forEach((n,i)=>{
+ const b=document.createElement('button');b.dataset.frame=n;
+ b.textContent=(1+Math.floor(i/3))+' · '+['Inicio','Centro','Final'][i%3];
+ b.onclick=()=>{movie.pause();zoom(true);movie.currentTime=(n+0.5)/30;};
+ el('shots').append(b);
+});
+movie.onseeked=()=>{
+ if(!watched||!movie.classList.contains('full'))return;
+ const n=Math.floor(movie.currentTime*30);
+ if(frames.includes(n)){visited.add(n);document.querySelector('[data-frame="'+n+'"]').style.color='#7fe6c9';}
+};
+function median(list){return [...list].sort((a,b)=>a-b)[2];}
+el('scores').onsubmit=e=>{
+ e.preventDefault();
+ if(!watched||visited.size<9)return error('Completa la reproducción y revisa los nueve instantes antes de puntuar.');
+ const values=Array.from(document.querySelectorAll('select'),s=>s.value);
+ answers.push({participant:1+Math.floor(answers.length/2),slot:slot+1,version:order[slot],scores:values.slice(0,3).map(Number),distortion:values[3]==='Sí'});
+ movie.pause();movie.removeAttribute('src');movie.load();
+ if(!slot){slot=1;load();return;}
+ if(answers.length<10){prepare();return;}
+ urls.forEach(u=>URL.revokeObjectURL(u));show('done');el('status').textContent='Sesión completa';
+ const summary=names.map((file,i)=>{
+  const rows=answers.filter(a=>a.version===i), medians=metrics.map((_,j)=>median(rows.map(r=>r.scores[j])));
+  const defects=rows.filter(r=>r.distortion).length;
+  return {file,medians,defects,pass:!defects&&medians.every(n=>n>=4)};
+ });
+ for(const cells of [['Versión',...metrics,'Avisos','Meta'],...summary.map(s=>[s.file,...s.medians,s.defects,s.pass?'Sí':'No'])]){
+  const row=el('table').insertRow();for(const text of cells)row.insertCell().textContent=text;
+ }
+ el('save').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({metrics,frames,answers,summary},null,2)],{type:'application/json'}));
+  a.download='ferimenty-revision.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ };
+};
+</script>
+</html>

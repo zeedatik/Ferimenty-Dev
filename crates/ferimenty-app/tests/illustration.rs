@@ -572,6 +572,26 @@ async fn a_scene_composed_with_reusable_pieces_is_expanded_when_delivered() {
         .unwrap();
     assert!(art.svg.starts_with("<defs>") && art.svg.contains("id=\"ana-neutral\""));
     assert_eq!(art.svg.matches("<circle").count(), 40);
+    // La copia guarda la fuente sin expandir y las huellas de las piezas usadas.
+    let key = format!(
+        "arte/origen-{}-{}.json",
+        beat.scene_id(),
+        report.spec_hash.as_ref().unwrap()
+    );
+    let source = h.artifacts.resolve(&id, &key).await.unwrap();
+    let record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
+    assert!(record["svg"].as_str().unwrap().contains("#ana-neutral"));
+    assert!(!record["svg"].as_str().unwrap().contains("<circle"));
+    let library_path = h.artifacts.resolve(&id, "arte/piezas.json").await.unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(library_path).unwrap()).unwrap();
+    assert_eq!(
+        record["versions"]["ana-neutral"],
+        ferimenty_domain::logic::hash::sha256_hex(
+            saved["ana-neutral"].as_str().unwrap().as_bytes()
+        )
+    );
     // Una pieza que no existe se reporta con las que sí hay; sin piezas suficientes la escena no alcanza.
     let missing =
         format!(r##"<svg viewBox="0 0 {w} {hh}"><g id="x"><use href="#nadie"/></g></svg>"##);
@@ -949,7 +969,7 @@ async fn the_cinematic_tier_opens_bounded_filters_only_for_projects_that_chose_i
             .unwrap();
         plan_all(&h, &id).await;
         // Un filtro y un degradado de la biblioteca que la escena usa con url(#id).
-        let library = r##"<svg><defs><filter id="bloom"><feGaussianBlur stdDeviation="9"/></filter><g id="luz"><circle cx="0" cy="0" r="30" fill="#ffd23f" filter="url(#bloom)"/></g></defs></svg>"##;
+        let library = r##"<svg><defs><filter id="bloom"><feGaussianBlur stdDeviation="9"/></filter><g id="luz"><image width="200" height="200" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAIAEgQGAGS+FsAAAAABJRU5ErkJggg=="/><circle cx="0" cy="0" r="30" fill="#ffd23f" filter="url(#bloom)"/></g></defs></svg>"##;
         let defined = h.app.define_art_assets(&id, library.into()).await;
         let project = h.app.get(&id).await.unwrap();
         let (w, hh) = project.ajustes.estilo.size();
@@ -959,6 +979,18 @@ async fn the_cinematic_tier_opens_bounded_filters_only_for_projects_that_chose_i
         );
         if allowed {
             defined.unwrap();
+            let report = h
+                .app
+                .inspect_art(&id, Some(scene.clone()), None)
+                .await
+                .unwrap();
+            assert_eq!(report["usage"]["png_layers"], 1);
+            assert_eq!(report["limits"]["tracks"], 120);
+            assert!(
+                report["usage"]["expanded_nodes"].as_u64().unwrap()
+                    > report["usage"]["svg_nodes"].as_u64().unwrap()
+            );
+            assert_eq!(h.app.get(&id).await.unwrap(), project);
             let r = h
                 .app
                 .submit_scene_art(&id, &project.beats[0].id, scene, None, None)
@@ -974,6 +1006,7 @@ async fn the_cinematic_tier_opens_bounded_filters_only_for_projects_that_chose_i
                 .art
                 .clone()
                 .unwrap();
+            assert!(art.svg.contains("data:image/png;base64,"));
             assert!(art.svg.contains("id=\"bloom\"") && art.svg.contains("feGaussianBlur"));
         } else {
             let e = defined.unwrap_err();
@@ -1248,6 +1281,7 @@ fn animated_tracks(with_camera: bool, amplitude_x: f32) -> ferimenty_domain::Art
         tracks.push(track("camera", 0.0, 1.08));
     }
     ArtMotion {
+        rig: None,
         entrance: Default::default(),
         tracks,
     }

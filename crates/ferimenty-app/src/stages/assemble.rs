@@ -162,6 +162,187 @@ pub(crate) struct PendingMotion {
 
 const MOTION_DONE: &str = ".complete";
 
+fn compile_motion(
+    p: &Project,
+    tokens: &ferimenty_scene::StyleTokens,
+    i: usize,
+    frames: u32,
+    fps: u32,
+) -> Result<(String, (u32, u32)), FerimentyError> {
+    let beat = &p.beats[i];
+    let scene = beat
+        .escena
+        .as_ref()
+        .ok_or_else(|| FerimentyError::NotFound(beat.id.to_string()))?;
+    let catalog = AssetCatalog::embedded();
+    let size = p.ajustes.estilo.size();
+    let show_title = editorial_title(
+        i == 0,
+        beat,
+        &scene.spec,
+        scene.direction.as_ref(),
+        scene.origen == SceneOrigin::Manual,
+    );
+    let compiled = compile_to_html_with_title(&scene.spec, tokens, catalog, size, show_title);
+    let plan = rp::motion_for_spec(
+        &scene.spec,
+        frames as f32 / fps as f32,
+        scene
+            .direction
+            .as_ref()
+            .and_then(|d| d.visual_action.as_ref()),
+    );
+    let html = rp::animate_html(&compiled.html, &plan);
+    Ok((html, compiled.expected_size))
+}
+
+pub(crate) async fn preview_motion(
+    app: &crate::core::App,
+    id: &ferimenty_domain::ProjectId,
+    beat: &ferimenty_domain::BeatId,
+    options: ferimenty_ports::PreviewOptions,
+) -> Result<ferimenty_ports::MotionPreview, FerimentyError> {
+    let ferimenty_ports::PreviewOptions {
+        compare_detail,
+        times,
+        max_px,
+        contacts,
+        actors,
+    } = options;
+    let inner = &app.inner;
+    let mut p = inner.load(id).await?;
+    let i = p
+        .beats
+        .iter()
+        .position(|b| &b.id == beat)
+        .ok_or_else(|| FerimentyError::NotFound(beat.to_string()))?;
+    let bad = |msg: &str| validation(vec![issue("preview_unavailable", "/times", msg, None)]);
+    if p.ajustes.render_engine != RenderEngine::AnimatedHtml || p.beats[i].active_split().is_some()
+    {
+        return Err(bad(
+            "se requiere animated_html y una escena sin corte interno",
+        ));
+    }
+    if contacts.iter().any(|c| c.interval[0] > c.interval[1]) {
+        return Err(bad("intervalo de contacto invertido"));
+    }
+    let secs = p.beats[..=i]
+        .iter()
+        .map(|b| {
+            b.audio
+                .as_ref()
+                .map(|a| a.duracion_real_seg)
+                .ok_or_else(|| bad("genera primero la voz para sincronizar los fotogramas"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let fps = inner.cfg.fps.max(1);
+    let frames = rp::snap_frames(&secs, fps)[i];
+    if frames > inner.cfg.motion_max_frames {
+        return Err(bad(
+            "esta escena supera el límite de animación y se exportaría estática",
+        ));
+    }
+    let tokens = tokens_for(&p.ajustes.estilo)?;
+    let baseline = if compare_detail {
+        if times.len() > 4 {
+            return Err(bad("máximo cuatro instantes para la comparación"));
+        }
+        let get_rig = |project: &mut Project| {
+            project.beats[i]
+                .escena
+                .as_mut()?
+                .spec
+                .art
+                .as_mut()?
+                .motion
+                .as_mut()?
+                .rig
+                .as_mut()
+                .and_then(|r| r.as_object_mut())
+                .map(|r| {
+                    r.insert("hide_titles".into(), json!(true));
+                    let original = r.clone();
+                    for field in ["eyes", "landmarks", "parallax"] {
+                        r.remove(field);
+                    }
+                    original
+                })
+        };
+        let original = get_rig(&mut p).ok_or_else(|| bad("la comparación requiere motion.rig"))?;
+        let (html, _) = compile_motion(&p, &tokens, i, frames, fps)?;
+        if let Some(motion) = p.beats[i]
+            .escena
+            .as_mut()
+            .and_then(|s| s.spec.art.as_mut())
+            .and_then(|a| a.motion.as_mut())
+        {
+            motion.rig = Some(serde_json::Value::Object(original));
+        }
+        Some(html)
+    } else {
+        None
+    };
+    let samples: Vec<u32> = times
+        .iter()
+        .map(|t| ((t * f64::from(frames)).floor() as u32).min(frames - 1))
+        .collect();
+    let (html, size) = compile_motion(&p, &tokens, i, frames, fps)?;
+    let assets_dir = inner.path(id, "assets").await?;
+    let _guard = inner.gate(tags::CHROMIUM).await?;
+    let base = if let Some(html) = baseline {
+        Some(
+            inner
+                .d
+                .motion
+                .preview_motion(ferimenty_ports::MotionPreviewRequest {
+                    html,
+                    size,
+                    assets_dir: assets_dir.clone(),
+                    fps,
+                    frames,
+                    samples: samples.clone(),
+                    max_px,
+                    contacts: vec![],
+                    actors: vec![],
+                })
+                .await?,
+        )
+    } else {
+        None
+    };
+    let mut preview = inner
+        .d
+        .motion
+        .preview_motion(ferimenty_ports::MotionPreviewRequest {
+            html,
+            size,
+            assets_dir,
+            fps,
+            frames,
+            samples,
+            max_px,
+            contacts,
+            actors,
+        })
+        .await?;
+    if let Some(base) = base {
+        if base.frames.len() != preview.frames.len() {
+            return Err(bad("comparación incompleta"));
+        }
+        preview.frames = base
+            .frames
+            .into_iter()
+            .zip(preview.frames)
+            .flat_map(|(a, b)| [a, b])
+            .collect();
+        preview.report["image_order"] = json!(["base", "animated"]);
+        preview.report["titles_hidden_for_comparison"] = json!(true);
+    }
+    preview.report["spec_hash"] = json!(p.beats[i].escena.as_ref().map(|s| &s.spec_hash));
+    preview.report["project_revision"] = json!(p.version);
+    Ok(preview)
+}
+
 /// Motor `animated_html`: compila cada escena a su HTML animado y deja en `inputs` la secuencia que
 /// FFmpeg debe codificar. Los beats con segundo plano y los más largos que `motion_max_frames` usan
 /// el clip estático. La captura se hace después, solo para los clips que no estén en caché.
@@ -178,15 +359,14 @@ async fn prepare_motion(
     let fps = inner.cfg.fps.max(1);
     let secs: Vec<f32> = inputs.iter().map(|b| b.audio_duration_s).collect();
     let frames = rp::snap_frames(&secs, fps);
+
     let tokens = tokens_for(&p.ajustes.estilo)?;
-    let catalog = AssetCatalog::embedded();
-    let size = p.ajustes.estilo.size();
     let mut pending = Vec::new();
     for (i, beat) in p.beats.iter().enumerate() {
         if beat.active_split().is_some() {
             continue;
         }
-        let Some(scene) = beat.escena.as_ref() else {
+        let Some(_) = beat.escena.as_ref() else {
             continue;
         };
         if frames[i] > inner.cfg.motion_max_frames {
@@ -201,24 +381,8 @@ async fn prepare_motion(
             .await;
             continue;
         }
-        let show_title = editorial_title(
-            i == 0,
-            beat,
-            &scene.spec,
-            scene.direction.as_ref(),
-            scene.origen == SceneOrigin::Manual,
-        );
-        let compiled = compile_to_html_with_title(&scene.spec, &tokens, catalog, size, show_title);
-        let plan = rp::motion_for_spec(
-            &scene.spec,
-            frames[i] as f32 / fps as f32,
-            scene
-                .direction
-                .as_ref()
-                .and_then(|d| d.visual_action.as_ref()),
-        );
-        let html = rp::animate_html(&compiled.html, &plan);
-        let tag = rp::motion_tag(&html, compiled.expected_size, fps);
+        let (html, size) = compile_motion(p, &tokens, i, frames[i], fps)?;
+        let tag = rp::motion_tag(&html, size, fps);
         let dir = inner.path(&ctx.pid, &format!("{base}/{i}")).await?;
         inputs[i].motion = Some(rp::MotionInput {
             frames_dir: dir.clone(),
@@ -230,7 +394,7 @@ async fn prepare_motion(
             html,
             frames: frames[i],
             dir,
-            size: compiled.expected_size,
+            size,
         });
     }
     Ok(pending)

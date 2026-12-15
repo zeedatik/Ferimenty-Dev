@@ -453,6 +453,76 @@ impl App {
 
 #[async_trait]
 impl IllustrationService for App {
+    async fn inspect_art(
+        &self,
+        id: &ProjectId,
+        svg: Option<String>,
+        motion: Option<ferimenty_domain::ArtMotion>,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        use ferimenty_scene as scene;
+        use serde_json::json;
+        let p = self.inner.load(id).await?;
+        let cine = p.ajustes.cinematic();
+        let canvas = p.ajustes.estilo.size();
+        let assets = self.read_art_assets(id).await?;
+        let mut report = json!({
+            "visual_tier":if cine {"cinematic"}else{"standard"},
+            "render_engine":p.ajustes.render_engine,"canvas":canvas,
+            "limits":{
+                "svg_bytes":if cine {scene::CINE_ART_MAX_BYTES}else{scene::ART_MAX_BYTES},
+                "svg_nodes":if cine {scene::CINE_ART_MAX_NODES}else{scene::ART_MAX_NODES},
+                "expanded_bytes":if cine {scene::CINE_EXPANDED_MAX_BYTES}else{scene::EXPANDED_MAX_BYTES},
+                "expanded_nodes":if cine {scene::CINE_EXPANDED_MAX_NODES}else{scene::EXPANDED_MAX_NODES},
+                "library_bytes":if cine {scene::CINE_ASSETS_MAX_BYTES}else{scene::ASSETS_MAX_BYTES},
+                "library_nodes":if cine {scene::CINE_ASSETS_MAX_NODES}else{scene::ASSETS_MAX_NODES},
+                "tracks":if cine {scene::CINE_MOTION_MAX_TRACKS}else{scene::MOTION_MAX_TRACKS},
+                "keys_per_track":if cine {scene::CINE_MOTION_MAX_KEYS}else{scene::MOTION_MAX_KEYS},
+                "png_layers":if cine {scene::MAX_PNG_LAYERS}else{0},
+                "png_edge":if cine {scene::MAX_PNG_EDGE}else{0},
+                "filters_and_patterns":cine,"minimum_nodes":scene::ART_MIN_NODES
+            },
+            "library":{"bytes":assets.values().map(String::len).sum::<usize>(),"nodes":assets.values().map(|a|scene::count_nodes(a)).sum::<usize>()}
+        });
+        if let Some(raw) = svg {
+            let clean = scene::sanitize_art_for(&raw, canvas, cine).map_err(validation)?;
+            let expanded = scene::expand_assets(
+                &clean.svg,
+                &assets,
+                if cine {
+                    scene::CINE_EXPANDED_MAX_BYTES
+                } else {
+                    scene::EXPANDED_MAX_BYTES
+                },
+            )
+            .map_err(validation)?;
+            let wrapped = format!("<svg viewBox=\"{}\">{expanded}</svg>", clean.viewbox);
+            let stored =
+                scene::sanitize_art_stored_for(&wrapped, canvas, cine).map_err(validation)?;
+            if let Some(m) = &motion {
+                scene::check_art_motion_for(&stored.svg, &stored.viewbox, m, cine)
+                    .map_err(validation)?;
+            }
+            let nodes = scene::count_nodes(&stored.svg);
+            let minimum = scene::art_minimum(&stored.svg, cine);
+            report["usage"] = json!({"svg_bytes":raw.len(),"svg_nodes":scene::count_nodes(&clean.svg),
+                "expanded_bytes":wrapped.len(),"expanded_nodes":nodes,"minimum_nodes":minimum,"meets_minimum":nodes>=minimum,
+                "png_layers":stored.svg.matches("<image ").count(),"tracks":motion.as_ref().map_or(0,|m|m.tracks.len()),
+                "max_keys":motion.as_ref().and_then(|m|m.tracks.iter().map(|t|t.keys.len()).max()).unwrap_or_default()});
+            report["scope"] = json!("svg_assets_and_tracks_only");
+            report["visual_review_complete"] = json!(false);
+        }
+        Ok(report)
+    }
+
+    async fn preview_motion(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        options: ferimenty_ports::PreviewOptions,
+    ) -> Result<ferimenty_ports::MotionPreview, FerimentyError> {
+        crate::stages::assemble::preview_motion(self, id, beat, options).await
+    }
+
     async fn plan_scene_visuals(
         &self,
         id: &ProjectId,
@@ -688,6 +758,20 @@ impl IllustrationService for App {
         } else {
             ferimenty_scene::ASSETS_MAX_BYTES
         };
+        let max_nodes = if cine {
+            ferimenty_scene::CINE_ASSETS_MAX_NODES
+        } else {
+            ferimenty_scene::ASSETS_MAX_NODES
+        };
+        let nodes: usize = all.values().map(|v| ferimenty_scene::count_nodes(v)).sum();
+        if nodes > max_nodes {
+            return Err(validation(vec![issue(
+                "art_assets_too_large",
+                "/svg",
+                format!("la biblioteca suma {nodes} nodos (máximo {max_nodes})"),
+                Some("simplifica las piezas reutilizadas"),
+            )]));
+        }
         if total > assets_max {
             return Err(validation(vec![issue(
                 "art_assets_too_large",
@@ -1282,6 +1366,7 @@ impl IllustrationService for App {
         if !problems.is_empty() {
             return Ok(rejected(problems));
         }
+        let source_len = clean.svg.len();
         clean.svg = match ferimenty_scene::expand_assets(
             &clean.svg,
             &assets,
@@ -1294,6 +1379,17 @@ impl IllustrationService for App {
             Ok(svg) => svg,
             Err(errors) => return Ok(rejected(errors)),
         };
+        // expand_assets antepone solo las dependencias transitivas, respetando ids locales.
+        let prefix = &clean.svg[..clean.svg.len() - source_len];
+        let versions: std::collections::BTreeMap<_, _> = ferimenty_scene::split_assets(prefix)
+            .into_iter()
+            .map(|(id, xml)| {
+                (
+                    id,
+                    ferimenty_domain::logic::hash::sha256_hex(xml.as_bytes()),
+                )
+            })
+            .collect();
         // El mismo dibujo de fondo (ventanal, skyline, suelo) en tres lugares distintos del plan: todo el video
         // parece la misma habitación aunque cada escena diga otro sitio.
         let signature = ferimenty_scene::bg_signature::background_signature(&clean.svg);
@@ -1334,13 +1430,14 @@ impl IllustrationService for App {
         // Una escena completa tiene fondo en capas, sujeto con detalle y primer plano: con muy pocos elementos
         // es un icono suelto. Se cuenta ya con las piezas expandidas.
         let nodes = ferimenty_scene::count_nodes(&clean.svg);
-        if nodes < ferimenty_scene::ART_MIN_NODES {
+        let minimum = ferimenty_scene::art_minimum(&clean.svg, cine);
+        if nodes < minimum {
             return Ok(rejected(vec![issue(
                 "art_rejected",
                 "/svg",
                 format!(
                     "la escena tiene solo {nodes} elementos y se pide un dibujo completo (mínimo {}): fondo en capas, sujeto con detalle y objetos en primer plano",
-                    ferimenty_scene::ART_MIN_NODES
+                    minimum
                 ),
                 Some(
                     "compón la escena con piezas de la biblioteca (define_art_assets) y añade fondo, luz y primer plano",
@@ -1431,6 +1528,18 @@ impl IllustrationService for App {
             .submit_scene_spec_with_level(id, beat, value, ValidateLevel::Full, expected_version)
             .await?;
         if report.ok {
+            if !versions.is_empty()
+                && let Some(hash) = &report.spec_hash
+            {
+                let source =
+                    serde_json::json!({"spec_hash":hash,"versions":versions,"svg":svg_text});
+                let name = format!("arte/origen-{}-{hash}.json", beat.scene_id());
+                self.inner
+                    .d
+                    .artifacts
+                    .put_bytes(id, &name, source.to_string().as_bytes())
+                    .await?;
+            }
             if !bg_ids.is_empty() {
                 for bg in &bg_ids {
                     backgrounds

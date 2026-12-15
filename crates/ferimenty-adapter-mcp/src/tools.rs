@@ -151,6 +151,35 @@ fn check_spec(args: &Value, beat: &BeatId) -> Result<(), FerimentyError> {
     Ok(())
 }
 
+fn explicit_duration(idea: &str) -> Option<f32> {
+    let mut words = idea
+        .split_whitespace()
+        .map(|s| s.trim_matches(|c: char| c.is_ascii_punctuation()))
+        .peekable();
+    let mut result = None;
+    while let Some(word) = words.next() {
+        let n = word.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+        let Ok(v) = n.replace(',', ".").parse::<f32>() else {
+            continue;
+        };
+        let unit = if word == n {
+            words.peek().copied().unwrap_or("")
+        } else {
+            &word[n.len()..]
+        };
+        let secs = match unit {
+            "s" | "seg" | "segundos" | "seconds" | "secs" => v,
+            "min" | "minutes" | "minuto" | "minutos" | "minute" => v * 60.0,
+            _ => continue,
+        };
+        if result.is_some() {
+            return None;
+        }
+        result = Some(secs);
+    }
+    result.filter(|v| (30.0..=600.0).contains(v))
+}
+
 fn stage_job(job: JobId) -> Value {
     json!({"job_id":job, "status":"queued", "next_steps":["Consulta get_job hasta que termine."]})
 }
@@ -298,6 +327,8 @@ where
         // Cada acción de la IA que cambia algo renueva su marca de control (15 min): la interfaz no lanza etapas
         // por su cuenta mientras tanto, para no empalmarse con ella.
         if !crate::schema::is_read_only(name)
+            && args["dry_run"] != true
+            && args["preview_only"] != true
             && let Ok(id) = project()
         {
             self.touch_ai_lease(&id).await;
@@ -358,6 +389,61 @@ where
                 (
                     json!({"plans": plans, "motion_plans": motion}),
                     "Planes visual y de movimiento guardados.",
+                )
+            }
+            "generate_art_asset" => {
+                let id = project()?;
+                if !self.app.get(&id).await?.ajustes.cinematic() {
+                    return Err(invalid(
+                        "cinematic_required",
+                        "/project_id",
+                        "las capas PNG requieren cinematic",
+                        "usa un proyecto cinematográfico",
+                    ));
+                }
+                let key: String = arg(args, "asset_id")?;
+                let preview_only = args["preview_only"] == true;
+                if !preview_only
+                    && args["replace"] != true
+                    && self.app.art_assets(&id).await?.contains(&key)
+                {
+                    return Err(invalid(
+                        "asset_exists",
+                        "/asset_id",
+                        "ya existe la pieza",
+                        "elige otro id o usa replace=true si procede",
+                    ));
+                }
+                let reference = if args["kind"] == "reference" {
+                    let reference: String = arg(args, "reference_id")?;
+                    let (mime, bytes) = self.app.style_reference(&id, &reference).await?;
+                    if mime != "image/png" {
+                        return Err(invalid(
+                            "invalid_reference",
+                            "/reference_id",
+                            "solo se admite PNG para capas",
+                            "usa una referencia PNG del proyecto",
+                        ));
+                    }
+                    Some(bytes)
+                } else {
+                    None
+                };
+                let (layer, meta) = crate::photo::layer(args, reference).await?;
+                if preview_only {
+                    let mut result = success(
+                        json!({"asset":meta,"saved":false}),
+                        "Muestra PNG sin guardar. Revisa detalle y transparencia antes de incorporarla.",
+                    );
+                    result
+                        .content
+                        .push(ContentBlock::image(layer.png, "image/png"));
+                    return Ok(result);
+                }
+                self.app.define_art_assets(&id, layer.markup).await?;
+                (
+                    json!({"asset":meta,"saved":true,"href":format!("#{key}")}),
+                    "Pieza local guardada. Colócala con use dentro de un grupo.",
                 )
             }
             "define_art_assets" => {
@@ -624,6 +710,7 @@ where
                 let id = project()?;
                 let tasks = self.app.illustration_tasks(&id).await?;
                 let mut body = json!(tasks);
+                body["art_budget"] = self.app.inspect_art(&id, None, None).await?;
                 // La memoria de la historia (personajes con su aspecto, lugares, época y tono) llega junto a las
                 // escenas: es contexto para ilustrar con coherencia, no un límite.
                 if let Ok(p) = self.app.get(&id).await
@@ -653,6 +740,54 @@ where
             }
             "submit_scene_art" => {
                 let (id, beat) = (project()?, scene()?);
+                let mut refreshed;
+                let args = if args["refresh_assets"] == true {
+                    let p = self.app.get(&id).await?;
+                    if args["expected_version"] != json!(p.version) {
+                        return Err(invalid(
+                            "preview_conflict",
+                            "/expected_version",
+                            "la versión del proyecto cambió",
+                            "consulta list_scenes con audit=true",
+                        ));
+                    }
+                    let b = p
+                        .beats
+                        .iter()
+                        .find(|b| b.id == beat)
+                        .ok_or_else(|| FerimentyError::NotFound(beat.to_string()))?;
+                    let mut original = crate::audit::source(self.artifacts.as_ref(), &p, b)
+                        .await
+                        .ok_or_else(|| {
+                        invalid(
+                            "source_unavailable",
+                            "/refresh_assets",
+                            "no hay SVG fuente vinculado a esta revisión",
+                            "conserva la copia incrustada o entrega svg y motion",
+                        )
+                    })?;
+                    refreshed = args.clone();
+                    refreshed["svg"] = original["svg"].take();
+                    refreshed["motion"] = json!(
+                        b.escena
+                            .as_ref()
+                            .and_then(|s| s.spec.art.as_ref())
+                            .and_then(|a| a.motion.as_ref())
+                    );
+                    &refreshed
+                } else {
+                    args
+                };
+                if args["dry_run"].as_bool().unwrap_or(false) {
+                    let report = self
+                        .app
+                        .inspect_art(&id, Some(arg(args, "svg")?), arg(args, "motion")?)
+                        .await?;
+                    return Ok(success(
+                        report,
+                        "Presupuesto y validación técnica. Sin guardar, verificar el plan ni renderizar.",
+                    ));
+                }
                 let report = self
                     .app
                     .submit_scene_art(
@@ -672,9 +807,69 @@ where
                     ));
                 }
                 body["png_resource"] = json!(scene_uri(&id, &beat, "png"));
+                body["visual_review_complete"] = json!(false);
+                body["review"] = json!("static_png");
+                let rig = &args["motion"]["rig"];
+                let auto = [
+                    "actors",
+                    "contacts",
+                    "arms",
+                    "eyes",
+                    "parallax",
+                    "poses",
+                    "landmarks",
+                ]
+                .iter()
+                .any(|k| rig.get(*k).is_some());
+                if args["review_motion"].as_bool().unwrap_or(auto) {
+                    // El dibujo ya quedó guardado. Una captura fallida se informa aparte.
+                    let mut result_frames = Vec::new();
+                    body["review"] = json!("UNVERIFIED_MOTION");
+                    if let Ok(p) = self.app.get(&id).await
+                        && p.ajustes.render_engine == RenderEngine::AnimatedHtml
+                        && let Some(i) = p.beats.iter().position(|b| b.id == beat)
+                    {
+                        let options = PreviewOptions {
+                            compare_detail: false,
+                            times: vec![0.0, 0.5, 1.0],
+                            max_px: 384,
+                            actors: vec![],
+                            contacts: vec![],
+                        };
+                        match self.app.preview_motion(&id, &beat, options).await {
+                            Ok(preview) if preview.report["spec_hash"] == body["spec_hash"] => {
+                                body["review_saved"] = json!(
+                                    crate::audit::save(
+                                        self.artifacts.as_ref(),
+                                        &p,
+                                        i,
+                                        &preview.report
+                                    )
+                                    .await
+                                );
+                                body["review"] = preview.report;
+                                result_frames = preview.frames;
+                            }
+                            Ok(_) => {
+                                body["review_error"] = json!("La escena cambió durante la captura.")
+                            }
+                            Err(e) => body["review_error"] = json!(e.to_string()),
+                        }
+                    }
+                    let mut reply = success(
+                        body,
+                        "Dibujo guardado. Consulta review y comprueba visualmente los gestos antes del montaje.",
+                    );
+                    for frame in result_frames {
+                        reply
+                            .content
+                            .push(ContentBlock::image(STANDARD.encode(frame), "image/jpeg"));
+                    }
+                    return Ok(reply);
+                }
                 (
                     body,
-                    "Escena dibujada y capturada. Mírala con get_scene_preview antes de seguir.",
+                    "PNG estático capturado. En animated_html revisa get_scene_preview con times=[0,0.5,1] y contacts para agarres o gestos.",
                 )
             }
             "submit_scene_illustration" => {
@@ -728,6 +923,118 @@ where
                 let beat = scene()?;
                 let max_px = arg::<Option<u32>>(args, "max_px")?.unwrap_or(768);
                 let revision = arg::<Option<u32>>(args, "revision")?;
+                if args["cut_before"] == true {
+                    if ["revision", "times", "actors", "contacts"]
+                        .iter()
+                        .any(|k| args.get(*k).is_some())
+                        || args["compare_detail"] == true
+                    {
+                        return Err(invalid(
+                            "preview_conflict",
+                            "/cut_before",
+                            "el corte usa dos instantes fijos",
+                            "envía solo proyecto, escena y max_px",
+                        ));
+                    }
+                    let p = self.app.get(&id).await?;
+                    let i = p
+                        .beats
+                        .iter()
+                        .position(|b| b.id == beat)
+                        .filter(|i| *i > 0)
+                        .ok_or_else(|| {
+                            invalid(
+                                "no_previous_scene",
+                                "/scene_id",
+                                "no hay escena previa",
+                                "elige la segunda escena o una posterior",
+                            )
+                        })?;
+                    let mut frames = Vec::new();
+                    let mut reports = Vec::new();
+                    for (j, time) in [(i - 1, 1.0), (i, 0.0)] {
+                        let preview = self
+                            .app
+                            .preview_motion(
+                                &id,
+                                &p.beats[j].id,
+                                PreviewOptions {
+                                    compare_detail: false,
+                                    times: vec![time],
+                                    max_px,
+                                    actors: vec![],
+                                    contacts: vec![],
+                                },
+                            )
+                            .await?;
+                        if preview.report["project_revision"] != json!(p.version) {
+                            return Err(invalid(
+                                "preview_conflict",
+                                "/scene_id",
+                                "el proyecto cambió durante la captura",
+                                "consulta de nuevo el corte",
+                            ));
+                        }
+                        frames.extend(preview.frames);
+                        reports.push(preview.report);
+                    }
+                    let mut reply = success(
+                        json!({"from":p.beats[i-1].id.scene_id(),"to":beat.scene_id(),
+                        "reports":reports,"visual_review_complete":false}),
+                        "Último cuadro anterior y primer cuadro actual.",
+                    );
+                    for bytes in frames {
+                        reply
+                            .content
+                            .push(ContentBlock::image(STANDARD.encode(bytes), "image/jpeg"));
+                    }
+                    return Ok(reply);
+                }
+                let compare_detail = args["compare_detail"] == true;
+                if compare_detail
+                    || args.get("times").is_some()
+                    || args.get("contacts").is_some()
+                    || args.get("actors").is_some()
+                {
+                    if revision.is_some() {
+                        return Err(invalid(
+                            "preview_conflict",
+                            "/revision",
+                            "la revisión histórica solo conserva el PNG",
+                            "omite revision para evaluar el movimiento vigente",
+                        ));
+                    }
+                    let times = arg::<Option<Vec<f64>>>(args, "times")?
+                        .unwrap_or_else(|| vec![0.0, 0.5, 1.0]);
+                    let contacts =
+                        arg::<Option<Vec<ContactProbe>>>(args, "contacts")?.unwrap_or_default();
+                    let actors =
+                        arg::<Option<Vec<ActorProbe>>>(args, "actors")?.unwrap_or_default();
+                    let preview = self
+                        .app
+                        .preview_motion(
+                            &id,
+                            &beat,
+                            PreviewOptions {
+                                compare_detail,
+                                times,
+                                max_px,
+                                contacts,
+                                actors,
+                            },
+                        )
+                        .await?;
+                    let mut result = success(
+                        preview.report,
+                        "Fotogramas de la escena en orden de consulta. Revisa visualmente los apoyos y las oclusiones.",
+                    );
+                    for bytes in preview.frames {
+                        result
+                            .content
+                            .push(ContentBlock::image(STANDARD.encode(bytes), "image/jpeg"));
+                    }
+                    return Ok(result);
+                }
                 return self.preview(&id, &beat, max_px, revision).await;
             }
             "get_scene_prompt" => {
@@ -820,6 +1127,18 @@ where
                 )
             }
             "list_scenes" => {
+                if args["audit"] == true {
+                    let p = self.app.get(&project()?).await?;
+                    return Ok(success(
+                        crate::audit::manifest(
+                            &p,
+                            self.app.brand_watermark(),
+                            self.artifacts.as_ref(),
+                        )
+                        .await,
+                        "Manifiesto y continuidad declarada por toma.",
+                    ));
+                }
                 let scenes: Vec<_> = self.app.list_scenes(&project()?).await?.into_iter().map(|s| json!({
                     "scene_id":s.scene_id,"beat_id":s.beat_id,"status":s.estado,"stale":s.obsoleta,
                     "spec_hash":s.spec_hash,"png_hash":s.png_hash,
@@ -909,7 +1228,12 @@ where
                             .map(|value| value == "karaoke"),
                     };
                     let job = self.app.export_videos(&id, request).await?;
-                    return Ok(success(stage_job(job), "Exportaciones encoladas."));
+                    let mut reply = stage_job(job);
+                    reply["output_kind"] = json!("derived_formats");
+                    return Ok(success(
+                        reply,
+                        "Formatos derivados encolados. Consulta get_job para verificar cada salida.",
+                    ));
                 }
                 if args.get("subtitles").is_some() || args.get("parts").is_some() {
                     let p = self.app.get(&id).await?;
@@ -924,9 +1248,26 @@ where
                         self.save_settings(&id, settings, p.version).await?;
                     }
                 }
+                let snapshot = self.app.get(&id).await?;
+                let mut reply = stage_job(self.app.run_stage(&id, Stage::Assemble).await?);
+                reply["output_kind"] = json!("master");
+                let mut audit = crate::audit::manifest(
+                    &snapshot,
+                    self.app.brand_watermark(),
+                    self.artifacts.as_ref(),
+                )
+                .await;
+                for field in [
+                    "continuity_warnings",
+                    "asset_changes",
+                    "unverified_motion",
+                    "motion_warnings",
+                ] {
+                    reply[field] = audit[field].take();
+                }
                 (
-                    stage_job(self.app.run_stage(&id, Stage::Assemble).await?),
-                    "Ensamblado encolado.",
+                    reply,
+                    "Montaje principal encolado. Verifica get_job y get_project_status antes de darlo por terminado.",
                 )
             }
             "export_project" => {
@@ -986,6 +1327,21 @@ where
         } else {
             (60.0, "un minuto es un punto medio razonable")
         };
+        let duration = args["target_seconds"]
+            .as_u64()
+            .map(|v| v as f32)
+            .or_else(|| explicit_duration(&idea));
+        let (target_seconds, target_why) = duration.map_or((target_seconds, target_why), |v| {
+            (v, "duración indicada por la persona")
+        });
+        let aspect_arg = args["aspect"].as_str().or_else(|| {
+            ["9:16", "16:9", "1:1", "4:5"]
+                .into_iter()
+                .find(|a| idea.contains(a))
+        });
+        let (aspect, aspect_why) = aspect_arg.map_or((aspect, aspect_why), |a| {
+            (a, "formato indicado por la persona")
+        });
         let band = ferimenty_domain::logic::script_checks::words_band(target_seconds);
         // Una imagen cada ~5 s mantiene el video vivo; el máximo del proyecto lo marca la app.
         let recommended_scenes = ((target_seconds / 5.0).round() as u32).clamp(3, 60);
@@ -1035,6 +1391,8 @@ where
             "proposal": {
                 "target_seconds": target_seconds,
                 "target_reason": target_why,
+                "sources":{"aspect":if aspect_arg.is_some(){"user"}else{"recommendation"},"target_seconds":if duration.is_some(){"user"}else{"recommendation"}},
+                "direction":"Ofrece una muestra de grupo, contacto y rostro. Divide una acción clave en preparación, gesto y reacción sin repetir la voz. La persona puede delegar o revisar la coreografía.",
                 "limits": {
                     "script_total_chars": ferimenty_domain::logic::input::InputLimits::DEFAULT.script_total_chars,
                     "paragraph_chars": ferimenty_domain::logic::input::InputLimits::DEFAULT.paragraph_chars,
@@ -1062,6 +1420,7 @@ where
                 "style": "elígelo tú según el tono de la historia y varíalo entre videos; la persona puede pedir otro o dar una imagen de referencia",
             },
             "options": {
+                "art_generation":crate::photo::capabilities(),
                 "aspect": {"16:9": "horizontal (YouTube, presentaciones)", "9:16": "vertical (TikTok, Reels, Shorts)", "1:1": "cuadrado", "4:5": "retrato (Instagram)"},
                 "voice_mode": {"narrador": "una voz en off, como un cuentacuentos, que también cuenta lo que dicen los personajes", "personajes": "una voz distinta por personaje"},
                 "target_seconds": "cualquiera entre 30 y 600; sugeridos 45 (corto), 60, 120, 150 (cuento), 180, 300",
@@ -1071,6 +1430,8 @@ where
                     "hibrido": "solo IA local (gratis): todo con la IA local y tú mejoras solo las escenas que la persona marque",
                 },
                 "ai_mode_question": "¿Quién hace el video? 1) Solo mi IA de pago (la más rápida y la de mejor calidad, gasta más de tu plan). 2) Ambas, para ahorrar (la IA local escribe el guion y la de pago hace los dibujos). 3) Solo la IA local (gratis, más simple). O dime «decide tú» y elijo yo.",
+                "brand_watermark": self.app.brand_watermark(),
+                "editorial_titles": "Los títulos y rótulos dependen de cada escena. La marca depende de la instalación. Quitar los subtítulos solo elimina el karaoke.",
                 "subtitles": {"karaoke": "con subtítulos palabra por palabra", "none": "sin subtítulos"},
                 "styles": styles,
                 "my_styles": self.app.style_library().await.unwrap_or_default().into_iter().map(|m| json!({"my_style_id": m.id, "name": m.nombre, "description": m.descripcion, "images": m.imagenes.len()})).collect::<Vec<_>>(),
@@ -1083,9 +1444,9 @@ where
                 {"id":"voice","ask":"¿Qué voz quieres? Dile cuáles hay, con su calidad, y si prefiere una sola voz o una por personaje","recommend": best.map(|v| v.nombre.clone())},
                 {"id":"style","ask":"¿Qué estilo visual? Ofrece los de options.styles y, si hay, sus estilos guardados (options.my_styles); o que describa el suyo, o que suba una imagen de referencia a este chat (tú la analizas)","recommend": "elígelo según el tono"},
                 {"id":"scenes","ask":"¿Cuántas imágenes o escenas? Por cantidad, una cada cierto tiempo, o que decida el guion","recommend": format!("unas {recommended_scenes} (una cada ~5 s)")},
-                {"id":"subtitles","ask":"¿Subtítulos palabra por palabra?","recommend": "sí"},
+                {"id":"subtitles","ask":"¿Quieres subtítulos palabra por palabra? Los rótulos de escena y la marca se gestionan por separado.","recommend": "sí"},
                 {"id":"ai_mode","ask": "¿Quién hace el video? 1) Solo tu IA de pago, 2) Ambas para ahorrar, 3) Solo la IA local","recommend": "solo tu IA de pago, la más rápida y de mejor calidad"},
-                {"id":"visual_tier","only_if":"modo optimizado o detallado (IA de pago dibujando)","ask":"¿Qué techo visual? 1) Estándar: formas y degradados, rápido y gasta menos de tu plan. 2) Cinematográfico: luz, brillo, profundidad de campo, grano, lluvia y reflejos; mucho más detalle, pero tarda más y gasta más de tu plan.","recommend":"estándar; cinematográfico si pidió máximo detalle visual o una obra con atmósfera fuerte"},
+                {"id":"visual_tier","only_if":"modo optimizado o detallado (IA de pago dibujando)","ask":"¿Qué techo visual? 1) Estándar: formas y degradados, rápido y gasta menos de tu plan. 2) Cinematográfico: luz, brillo, profundidad de campo, grano, lluvia, reflejos y capas PNG con transparencia. Ofrece más detalle, pero tarda más y gasta más de tu plan.","recommend":"estándar; cinematográfico si pidió máximo detalle visual o una obra con atmósfera fuerte"},
                 {"id":"work_detail","only_if":"el video cuenta una obra o hecho que ya existe (película, serie, libro, juego, suceso)","ask":"¿Cuánto detalle? 1) Bajo: solo lo esencial. 2) Medio: la historia completa con sus causas. 3) Alto: a fondo, con todos los personajes y la cadena de hechos.","recommend": "medio; alto si la persona pidió detallar momentos concretos","levels": [work_detail_option(ferimenty_domain::WorkDetail::Low), work_detail_option(ferimenty_domain::WorkDetail::Medium), work_detail_option(ferimenty_domain::WorkDetail::High)]}
             ],
             "readiness": {
@@ -1095,7 +1456,7 @@ where
                 "warnings": warnings,
             },
             "how_to_ask": [
-                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` salvo `work_detail`, que solo va si cuenta una obra o hecho que ya existe (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo. No decidas por ella; sin las respuestas create_project con confirmed_by_user falla.",
+                "Presenta juntas las decisiones aplicables. Respeta lo que ya indicó la persona y pregunta solo lo pendiente. Incluye en asked los campos ya confirmados.",
                 "La duración propuesta (proposal.target_seconds) depende de la historia: dila en segundos y minutos y ofrece cambiarla; escribe el guion con proposal.script_words (palabras) y no lo acortes por tu cuenta. Un cuento con inicio, nudo y final no cabe bien en menos de dos minutos.",
                 "Si la idea menciona algo real (personas, películas, series, marcas, lugares, hechos), dilo en una línea («voy a verificar cómo se ve X antes de dibujarlo») y busca sus rasgos reales antes de ilustrar; arma una ficha visual y úsala en todas las escenas. Si no puedes verificarlos, pregunta.",
                 "Si eres una IA grande no leas plantillas, ejemplos ni E3: dibuja cada escena con submit_scene_art. Esas lecturas te hacen repetir el resultado del modelo pequeño.",
@@ -1126,7 +1487,7 @@ where
                     "questions_missing",
                     "/asked",
                     &format!("Faltó preguntar: {}.", missing.join(", ")),
-                    "Hazle a la persona todas las preguntas de get_video_options.questions en un solo mensaje, con tu recomendación en cada una, y espera su respuesta. Si te dijo que decidas tú, usa decisions=delegated_by_user.",
+                    "Confirma lo que ya indicó la persona, pregunta lo que falte y enumera las decisiones cubiertas en asked. Si te dijo que decidas tú, usa decisions=delegated_by_user.",
                 ));
             }
         }
@@ -1255,11 +1616,15 @@ where
             "voice_mode": request.ajustes.modo_voz,
             "ai_mode": request.ajustes.ia.mode,
             "subtitles": request.ajustes.incluir_subtitulos,
+            "render_engine": request.ajustes.render_engine,
+            "canvas": request.ajustes.estilo.size(),
+            "brand_watermark": self.app.brand_watermark(),
+            "editorial_titles": "scene_dependent",
             "target_seconds": request.duracion_objetivo_seg,
             "decisions": args["decisions"],
             "voice": voice_summary(&request.ajustes.voz, args["voice_id"].as_str()),
             "work_detail": request.ajustes.detalle_obra,
-            "visual_tier": request.ajustes.calidad_visual,
+            "visual_tier": request.ajustes.calidad_visual.unwrap_or(VisualTier::Standard),
             "work_detail_instructions": request.ajustes.detalle_obra.map(|l| ferimenty_domain::logic::detail::DetailPolicy::for_level(l).instructions()),
         });
         let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,"settings":chosen,
@@ -1611,6 +1976,17 @@ where
                 .await
                 .map_err(fs_error)?;
         }
+        let manifest = crate::audit::manifest(
+            &project,
+            self.app.brand_watermark(),
+            self.artifacts.as_ref(),
+        )
+        .await;
+        let bytes = serde_json::to_vec_pretty(&manifest)
+            .map_err(|e| FerimentyError::Internal(e.to_string()))?;
+        tokio::fs::write(directory.path().join("manifest.json"), bytes)
+            .await
+            .map_err(fs_error)?;
         Ok(directory.keep())
     }
 

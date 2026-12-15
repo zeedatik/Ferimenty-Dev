@@ -2,17 +2,17 @@
 name: ferimenty-video
 description: Úsala cuando la persona pida un video, short, reel, cuento animado o explicativo con Ferimenty (la app instalada en su Mac, conectada por MCP). Explica el flujo completo, qué preguntar, cómo escribir el guion, dividirlo en escenas y dibujar cada escena con movimiento real.
 ---
-<!-- ferimenty-skill v1 -->
+<!-- ferimenty-skill v2 -->
 # Hacer un video con Ferimenty
 
 Ferimenty es una app local que pone la voz (Qwen3-TTS), los subtítulos y el ensamblado. **Tú escribes el guion y dibujas las escenas** con las herramientas del MCP `ferimenty`. Si eres una IA grande, no uses plantillas ni la biblioteca de símbolos: son para modelos pequeños y dejan un resultado plano.
 
 ## 1. Empieza preguntando (siempre, una sola vez)
 1. Llama a `get_video_options` con la idea de la persona.
-2. Hazle **todas** las preguntas de `questions` en **un solo mensaje numerado**, cada una con tu recomendación ya adaptada a su idea: tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video (solo tu IA de pago, ambas para ahorrar, o solo la local). Lo que ya dijo no se vuelve a preguntar. Si responde «todo así», usa tus recomendaciones; si dice «decide tú», usa `decisions=delegated_by_user` y cuéntale después qué elegiste.
+2. Pregunta solo lo pendiente de `questions` en **un solo mensaje numerado**, cada una con tu recomendación ya adaptada a su idea: tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video (solo tu IA de pago, ambas para ahorrar, o solo la local). Lo que ya dijo no se vuelve a preguntar. Si responde «todo así», usa tus recomendaciones; si dice «decide tú», usa `decisions=delegated_by_user` y cuéntale después qué elegiste.
 3. Si el modo usa tu IA, di qué IA eres y pide su visto bueno para que tu proveedor procese el texto del proyecto.
 3b. **Referencia visual.** En la pregunta del estilo ofrece: los estilos de Ferimenty, los que la persona guardó (`list_my_styles`; puedes verlos con `get_my_style_image` y aplicarlos con `my_style_id`), uno propio que tú diseñes (`style_description`) o una imagen que suba a este chat: mírala y descríbela en `style_description` (hasta 800 caracteres). Eres libre de crear un estilo nuevo; no estás limitado a los de Ferimenty.
-4. `create_project` con `decisions=confirmed_by_user` y `asked` con los ocho ids, y `render_engine=animated_html` para que haya movimiento.
+4. `create_project` con `decisions=confirmed_by_user` y `asked` con los ids de las decisiones cubiertas, y `render_engine=animated_html` para que haya movimiento.
 
 ## 1b. Si el tema es real, investiga antes
 Si el video trata de personas, personajes de una obra, marcas, lugares, épocas o hechos que existen, **busca primero cómo son de verdad** y arma una ficha visual (skill `ferimenty-hechos-reales`). No dibujes de memoria lo que puedes verificar; si no puedes confirmarlo, dilo y pregunta.
@@ -33,7 +33,7 @@ Si el video trata de personas, personajes de una obra, marcas, lugares, épocas 
   1. **Define una sola vez lo que se repite** (sale de tu plan: personajes de cuerpo completo y un fondo por lugar) con `define_art_assets`: cada personaje con sus expresiones (`ana-neutral`, `ana-sorpresa`), los fondos y los objetos recurrentes. Hazlo antes de la primera escena, con todo lo que ya sabes que usarás.
   2. **Cada escena compone con esas piezas y dibuja lo propio con todo el detalle que necesite**: `submit_scene_art` con `<use href="#ana-neutral" x=… y=…/>`, el fondo y la luz de ese lugar, los objetos y gestos de esa acción, y su `motion` (skill `ferimenty-movimiento-2d`). Lo que se repite va en piezas; lo que cuenta la escena se dibuja completo.
   3. **Acierta a la primera, y corrige lo que se vea mal.** Una mano suelta, dos personajes encimados, una cara deforme o una escena amontonada se reenvían; los detalles de gusto no.
-  4. **Revisa todo de una vez** con `get_contact_sheet` (una sola imagen con todas las escenas, hasta 24 por hoja) y corrige solo lo que de verdad lo necesite. Evita una vista previa por escena; si necesitas ver una de cerca, `get_scene_preview` con `max_px` bajo (512).
+  4. Revisa el encuadre con `get_contact_sheet`. En `animated_html`, pide `get_scene_preview` con `times: [0, 0.5, 1]` y añade instantes cercanos al gesto. Declara `actors` con la raíz SVG, identidad y articulaciones que deben moverse. Para muñecas, agarres y contactos declara `contacts` con ambos puntos locales, intervalo y tolerancia en píxeles de salida. Revisa los avisos, la profundidad y la anatomía antes de exportar. La hoja estática por sí sola no verifica el movimiento.
 
 ## 4. Cierre
 `assemble_video`, `get_job` hasta terminar, y entrega la ruta del MP4 y qué quedó pendiente. Sé honesto con lo que no pudiste verificar.
@@ -49,3 +49,14 @@ Si el video trata de personas, personajes de una obra, marcas, lugares, épocas 
 - Dibujar de memoria personas, personajes u objetos reales sin verificarlos.
 - Dibujar rostros improvisados o con luz, lluvia o sombras de borde duro encima (skill `ferimenty-rostros`).
 - Gastar el plan de la persona en pruebas que no pidió.
+
+## Revisión de escenas para IA externas
+
+Consulta el esquema de `submit_scene_art` y prueba con `dry_run=true` antes de guardar. Para un plano complejo usa `visual_tier=cinematic` desde la creación del proyecto. Declara en `motion.rig` los actores, contactos, brazos, ojos, capas y estados de continuidad que correspondan al dibujo. Usa identificadores estables entre planos. Si el personaje suelta un objeto, limita el contacto al intervalo de agarre.
+
+Al guardar pide `review_motion=true`. Comprueba las miniaturas, las distancias y los avisos. Si falla la revisión tras guardar, consulta la revisión actual antes de reintentar. Antes de ensamblar consulta `list_scenes` con `audit=true`. Revisa los cortes con `continuity_warnings`, los planos con `motion_warnings` y los pendientes en `unverified_motion`. Inspecciona también el resultado final con subtítulos y marca si están activos.
+
+- En los gestos esenciales usa `actors[].verify` con `part`, `interval` y `test` (`blink`, `move`, `hold` o `pose`). Verifica cada pie contra el suelo con `contacts[].kind=support` durante su apoyo. Si la mano suelta un objeto, declara su nuevo soporte. La reacción de la otra persona necesita su propia comprobación.
+- Antes de repetir un diseño prueba una toma de material y otra de rostro. Usa `get_scene_preview` con `compare_detail=true` para comparar los mismos instantes sin rótulos. Ante un salto de continuidad usa `cut_before=true` por separado. Para giros de perfil prepara varias vistas en `motion.rig.poses`.
+- Para importar un PNG propio del estilo usa `generate_art_asset` con `kind=reference` y `reference_id`. Revisa la resolución resultante. Tras actualizar una pieza consulta `asset_changes` en la auditoría y recompón solo las tomas afectadas con `submit_scene_art`, `refresh_assets=true` y la versión actual en `expected_version`. Conserva las copias incrustadas si falta la fuente.
+- Si los dedos giran con un objeto, define `arms[].grip.xy` en coordenadas de la mano y `angle` en grados. Activa `follow_rotation` cuando corresponda. Verifica tanto el agarre como la muñeca. Para probar un material antes de guardarlo usa `generate_art_asset` con `preview_only=true` y comprueba la resolución y la transparencia. Solo solicita una imagen de referencia si está autorizada para este cliente.

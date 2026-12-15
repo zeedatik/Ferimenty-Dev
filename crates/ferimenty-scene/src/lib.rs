@@ -11,6 +11,7 @@ mod fallback;
 pub mod image_metrics;
 mod info;
 mod layout;
+mod rig;
 pub mod subject_guard;
 mod svg;
 mod validate;
@@ -22,12 +23,14 @@ pub use compile::{CompiledScene, compile_to_html, compile_to_html_at, compile_to
 pub use fallback::fallback_spec;
 pub use ferimenty_playbook::{AssetCatalog, StyleTokens};
 pub use svg::{
-    ART_MAX_BYTES, ART_MAX_NODES, ART_MIN_NODES, ASSETS_MAX_BYTES, CINE_ART_MAX_BYTES,
-    CINE_ASSETS_MAX_BYTES, CINE_EXPANDED_MAX_BYTES, CleanArt, EXPANDED_MAX_BYTES,
-    EXPANDED_MAX_NODES, MAX_BYTES as FRAGMENT_MAX_BYTES, MAX_NODES as FRAGMENT_MAX_NODES,
-    allowed_tags as fragment_allowed_tags, check_art_motion, check_art_motion_for, count_nodes,
-    sanitize_art, sanitize_art_for, sanitize_art_stored, sanitize_art_stored_for, sanitize_assets,
-    sanitize_assets_for, sanitize_svg,
+    ART_MAX_BYTES, ART_MAX_NODES, ART_MIN_NODES, ASSETS_MAX_BYTES, ASSETS_MAX_NODES,
+    CINE_ART_MAX_BYTES, CINE_ART_MAX_NODES, CINE_ASSETS_MAX_BYTES, CINE_ASSETS_MAX_NODES,
+    CINE_EXPANDED_MAX_BYTES, CINE_EXPANDED_MAX_NODES, CINE_MOTION_MAX_KEYS, CINE_MOTION_MAX_TRACKS,
+    CleanArt, EXPANDED_MAX_BYTES, EXPANDED_MAX_NODES, MAX_BYTES as FRAGMENT_MAX_BYTES,
+    MAX_NODES as FRAGMENT_MAX_NODES, MAX_PNG_EDGE, MAX_PNG_LAYERS, MOTION_MAX_KEYS,
+    MOTION_MAX_TRACKS, allowed_tags as fragment_allowed_tags, art_minimum, check_art_motion,
+    check_art_motion_for, count_nodes, sanitize_art, sanitize_art_for, sanitize_art_stored,
+    sanitize_art_stored_for, sanitize_assets, sanitize_assets_for, sanitize_svg,
 };
 pub use validate::validate_spec;
 

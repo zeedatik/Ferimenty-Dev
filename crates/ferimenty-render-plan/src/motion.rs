@@ -11,7 +11,7 @@ use ferimenty_domain::{CameraMove, SceneSpec, Template, VisualAction};
 use std::fmt::Write;
 
 /// Versión del runtime y de los presets; entra en la clave de caché de los clips.
-pub const MOTION_VERSION: &str = "motion/2";
+pub const MOTION_VERSION: &str = "motion/5";
 
 /// Runtime embebido (sin red, `Date.now`, `Math.random` ni capas del compositor).
 pub const RUNTIME_JS: &str = include_str!("motion_runtime.js");
@@ -58,6 +58,7 @@ impl Emphasis {
 /// Movimiento acotado de una escena: solo valores de enums cerrados y números.
 #[derive(Clone, PartialEq, Debug)]
 pub struct MotionPlan {
+    pub rig: Option<serde_json::Value>,
     pub entrance: Entrance,
     pub emphasis: Emphasis,
     /// Selector CSS dentro del SVG de arte; `None` si el héroe es el título.
@@ -159,6 +160,11 @@ pub fn motion_for_spec(
         _ => (None, Emphasis::None),
     };
     MotionPlan {
+        rig: spec
+            .art
+            .as_ref()
+            .and_then(|a| a.motion.as_ref())
+            .and_then(|m| m.rig.clone()),
         entrance,
         emphasis,
         hero_selector,
@@ -178,7 +184,7 @@ impl MotionPlan {
         let _ = write!(
             s,
             "{{\"duration\":{:.4},\"entrance\":\"{}\",\"emphasis\":\"{}\",\"hero_selector\":{},\
-             \"camera\":{{\"move\":\"{}\",\"amount\":{}}},\"focus\":[{:.3},{:.3}],\"tracks\":{}}}",
+             \"camera\":{{\"move\":\"{}\",\"amount\":{}}},\"focus\":[{:.3},{:.3}],\"tracks\":{},\"rig\":{}}}",
             self.duration_s,
             self.entrance.name(),
             self.emphasis.name(),
@@ -189,9 +195,10 @@ impl MotionPlan {
             self.camera_amount,
             self.focus.0,
             self.focus.1,
-            serde_json::to_string(&self.tracks).unwrap_or_else(|_| "[]".into())
+            serde_json::to_string(&self.tracks).unwrap_or_else(|_| "[]".into()),
+            serde_json::to_string(&self.rig).unwrap_or_else(|_| "null".into())
         );
-        s
+        s.replace('<', "\\u003c")
     }
 }
 

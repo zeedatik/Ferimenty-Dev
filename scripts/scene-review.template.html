@@ -1,0 +1,79 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Visor de escenas · Ferimenty</title>
+<style>
+*{box-sizing:border-box}body{background:#0a121c;color:#f5efdf;font:15px/1.45 system-ui;margin:0}main{max-width:1180px;width:94%;margin:2vh auto}
+header,section,nav,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between}
+b,small{color:#dfbe86;letter-spacing:.12em}h1{font:clamp(24px,3vw,40px) Georgia;margin:8px 0}
+#stage{width:100%;aspect-ratio:16/9;overflow:hidden;position:relative;margin:14px 0;background:#030916;border-radius:6px}
+#shot-root{position:absolute;transform-origin:0 0;width:1920px;height:1080px;overflow:hidden}
+button,select{font:inherit;background:#152434;color:inherit;border:1px solid #344559;border-radius:7px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],#play{color:#101820;background:#e8c68d;border-color:transparent}
+input{flex:1;accent-color:#edcc97;min-width:100px}output{font-variant-numeric:tabular-nums}
+footer{margin-top:15px;border-top:1px solid #344559;padding-top:14px}p{margin:8px 0;color:#bfcbdb}
+#speech{font:20px Georgia;color:#f7f2e6;min-height:1.3em}pre{white-space:pre-wrap;max-height:280px;overflow:auto}
+</style><main>
+<header><div><b>FERIMENTY &nbsp; / &nbsp; REVISIÓN</b><h1>Visor de escenas</h1></div>
+<nav><button id="original">Recuperada</button><button id="trial">Ensayo</button></nav></header>
+<div id="stage"><div id="shot-root"></div></div>
+<section><button id="play">Reproducir</button><input id="time" type="range" min="0" step="1" aria-label="Fotograma"><output id="stamp"></output></section>
+<footer><nav><select id="shots" aria-label="Toma"></select><button id="prev" aria-label="Cuadro anterior">−1</button><button id="next" aria-label="Cuadro siguiente">+1</button></nav>
+<small id="state"></small><button id="audit">Medir movimiento</button></footer>
+<p id="speech"></p><p>Vista de las capas SVG y la voz recuperada. Los rótulos editoriales, la marca y los subtítulos del montaje se excluyen de esta revisión.</p>
+<pre id="log" aria-live="polite"></pre></main>
+<audio id="sound" preload="auto" src="data:audio/mp4;base64,AUDIO_DATA"></audio>
+<script>
+'use strict';
+const {rows,fps}=/*DATA*/;
+function runtime(){
+/*RUNTIME*/
+}
+const inspectRig=/*CONTACTS*/;
+const $=id=>document.getElementById(id), sound=$('sound'), stage=$('shot-root'), end=rows.at(-1).end;
+let frame=0, current=-1, trial=true;
+$('time').max=end-1;
+rows.forEach((s,i)=>$('shots').add(new Option(s.scene_id+' · '+s.beat.concept+(s.variant?'  ✦':''),i)));
+function resize(){stage.style.transform='scale('+($('stage').clientWidth/1920)+')';}
+new ResizeObserver(resize).observe($('stage'));resize();
+function render(n){
+ frame=Math.max(0,Math.min(end-1,Math.floor(n)));
+ const i=rows.findIndex(s=>s.end>frame),s=rows[i];
+ if(current!==i){
+  current=i;
+  const art=trial&&s.variant?s.variant:s;
+  const doc=new DOMParser().parseFromString(art.svg.replace(/<svg[^>]*>/,x=>x+art.defs),'application/xml');
+  if(doc.querySelector('parsererror'))throw Error(s.scene_id+' SVG inválido');
+  for(const e of doc.querySelectorAll('*')){
+   if(!/^(svg|defs|g|rect|circle|ellipse|path|use|linearGradient|radialGradient|stop|mask|clipPath)$/.test(e.tagName))throw Error('Elemento inesperado');
+   for(const a of e.attributes)if(/^on|:|^style$/i.test(a.name)||a.name==='href'&&!/^#[\w-]+$/.test(a.value))throw Error('Atributo inesperado');
+  }
+  stage.innerHTML=doc.documentElement.outerHTML;
+  const svg=stage.querySelector('svg');svg.classList.add('art');svg.setAttribute('width',1920);svg.setAttribute('height',1080);
+  window.__anim_cfg={duration:(s.end-s.start)/fps,...art.motion};
+  runtime();
+  $('shots').value=i;$('speech').textContent=s.beat.narration;$('log').textContent='';
+  $('state').textContent=s.variant?(trial?'AJUSTES ACTIVOS':'COMPOSICIÓN RECUPERADA'):'SIN CAMBIOS';
+  $('original').setAttribute('aria-pressed',!trial);$('trial').setAttribute('aria-pressed',trial);
+ }
+ window.__setTime((frame-s.start)/fps);
+ $('time').value=frame;$('stamp').value=(frame/fps).toFixed(2)+' s  ·  '+(frame+1)+' / '+end;
+}
+function seek(n){sound.pause();render(n);sound.currentTime=frame/fps;}
+function mode(variant){trial=variant;current=-1;render(frame);}
+$('original').onclick=()=>mode(false);$('trial').onclick=()=>mode(true);
+$('time').oninput=e=>seek(+e.target.value);$('shots').onchange=e=>seek(rows[+e.target.value].start);
+$('prev').onclick=()=>seek(frame-1);$('next').onclick=()=>seek(frame+1);
+$('play').onclick=()=>{if(!sound.paused)return sound.pause();if(frame>=end-1)seek(0);sound.play().catch(e=>$('log').textContent=e.message);};
+sound.onpause=()=>$('play').textContent='Reproducir';
+sound.onplay=()=>{ $('play').textContent='Pausa';requestAnimationFrame(function tick(){if(sound.paused)return;render(sound.currentTime*fps);requestAnimationFrame(tick);});};
+sound.onended=()=>render(end-1);
+async function measure(){
+ sound.pause();const s=rows[current];
+ const scale=stage.style.transform;
+ try{stage.style.transform='none';const report=await inspectRig([],[],s.end-s.start,fps);
+ $('log').textContent=report.actors.length||report.contacts.length?JSON.stringify(report,null,2):'Sin puntos de control declarados en esta toma.';
+ return report;
+ }finally{stage.style.transform=scale;render(frame);}
+}
+$('audit').onclick=measure;render(0);
+</script></html>

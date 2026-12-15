@@ -18,6 +18,9 @@ const { values: options } = parseArgs({
     'token-file': { type: 'string' },
     legacy: { type: 'boolean', default: false },
     'comparison-only': { type: 'boolean', default: false },
+    'check-scenes': { type: 'string' },
+    'reopen-copy': { type: 'string' },
+    'cinematic-only': { type: 'boolean' },
     'external-only': { type: 'boolean', default: false },
     'audit-leaks': { type: 'boolean', default: false },
     'ollama-tools': { type: 'boolean', default: false },
@@ -39,13 +42,19 @@ const metadata = {
 };
 
 const expectedTools = [
-  'approve_script', 'assemble_video', 'cancel_job', 'capture_scene_png', 'create_project',
-  'define_beats', 'delete_project', 'edit_scene_narration', 'edit_scene_prompt', 'export_project',
-  'forget_voice', 'generate_voice', 'get_illustration_tasks', 'get_job', 'get_project_status',
-  'get_scene_preview', 'get_scene_prompt', 'get_style_reference', 'get_video_options', 'get_voice_engine', 'list_projects',
-  'list_scene_templates', 'list_scenes', 'list_voices', 'mark_scenes', 'read_script', 'redo_scene',
-  'regenerate_scene', 'reopen_from', 'revert_scene_image', 'run_all', 'run_stage', 'set_scene_voice',
-  'submit_scene_illustration', 'submit_scene_spec', 'validate_scene', 'write_script',
+  'approve_script', 'approve_visual_sample', 'assemble_video', 'cancel_job',
+  'capture_scene_png', 'create_project', 'define_art_assets', 'define_beats',
+  'delete_project', 'edit_scene_narration', 'edit_scene_prompt', 'export_project',
+  'forget_voice', 'generate_art_asset', 'generate_voice', 'get_contact_sheet',
+  'get_illustration_tasks', 'get_job', 'get_my_style_image', 'get_project_status',
+  'get_scene_plans', 'get_scene_preview', 'get_scene_prompt', 'get_style_reference',
+  'get_video_options', 'get_voice_engine', 'list_art_assets', 'list_my_styles',
+  'list_projects', 'list_scene_templates', 'list_scenes', 'list_voices',
+  'mark_scenes', 'plan_scene_motion', 'plan_scene_visuals', 'read_script',
+  'redo_scene', 'regenerate_scene', 'reopen_from', 'revert_scene_image',
+  'review_script', 'run_all', 'run_stage', 'set_scene_voice',
+  'submit_scene_art', 'submit_scene_illustration', 'submit_scene_spec', 'submit_story_memory',
+  'validate_scene', 'write_script',
 ];
 
 async function stdio() {
@@ -266,6 +275,67 @@ async function manual() {
   return project_id;
 }
 
+
+// Contrato para clientes externos sin generar guion, voz ni video.
+async function cinematic(tools) {
+ const opts=await call('get_video_options',{idea:'Cuento de 90 segundos en 16:9'});
+ assert.equal(opts.proposal.target_seconds,90);
+ assert.equal(opts.proposal.aspect,'16:9');
+ assert(tools.find(t=>t.name==='get_scene_preview').inputSchema.properties.actors);
+ for(const visual_tier of ['standard','cinematic']){
+  const {project_id,settings}=await call('create_project',{...common,ai_mode:'detallado',visual_tier,render_engine:'animated_html'});
+  assert.equal(settings.render_engine,'animated_html');
+  assert.equal(typeof settings.brand_watermark,'boolean');
+  assert.equal(settings.editorial_titles,'scene_dependent');
+  assert.equal(settings.visual_tier,visual_tier);
+  const args={project_id,scene_id:'s01',dry_run:true,svg:'<svg viewBox="0 0 900 1600"><g id="arm">'+ '<circle r="10" fill="#ffffff"/>'.repeat(35)+'</g></svg>'};
+  const out=await call('submit_scene_art',args);
+  assert.equal(out.limits.tracks, visual_tier==='standard'?40:120);
+  assert.equal(out.usage.expanded_nodes,36);
+
+  const png='<image width="200" height="200" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAIAEgQGAGS+FsAAAAABJRU5ErkJggg=="/>';
+  const r=await call('submit_scene_art',{...args,svg:args.svg.replace('</g>',png+'</g>')},visual_tier==='standard');
+  if(visual_tier==='cinematic')assert.equal(r.usage.png_layers,1);
+  const audit=await call('list_scenes',{project_id,audit:true});
+  assert.equal(audit.visual_review_complete,false);
+  assert.deepEqual(audit.scenes,[]);
+  const rig={arms:[{upper:'upper',lower:'lower',hand:'hand',goal:'goal',goal_xy:[0,0],shoulder:[85,290],lengths:[95,80],bend:1}]};
+  const motion={tracks:[{target:'goal',ease:'linear',keys:[{t:0},{t:0.5,x:50,y:15},{t:1,x:240}]}],rig};
+  const svg=args.svg.replace('</svg>','<g id="body">'+['upper','lower','hand','goal'].map(id=>'<g id="'+id+'"><circle r="10" fill="#ffffff"/></g>').join('')+'</g></svg>');
+  await call('submit_scene_art',{...args,svg,motion});
+  rig.arms[0].goal='hand';
+  await call('submit_scene_art',{...args,svg,motion},true);
+  const conflict=await call('get_scene_preview',{project_id,scene_id:'s01',revision:1,times:[0,1]},true);
+  assert(JSON.stringify(conflict).includes('preview_conflict'));
+ }
+}
+
+// Solo para el simulador local. Prueba la biblioteca sin invocar modelos.
+async function materials() {
+  const { project_id } = await call('create_project', {
+    ...common, ai_mode: 'optimizado', visual_tier: 'cinematic', render_engine: 'animated_html',
+  });
+  await wait((await call('run_all', { project_id, force_approve: true })).job_id);
+  await call('submit_story_memory', {
+    project_id, research: { real_subject: false },
+    protagonist: { name: 'Ana', appearance: 'Pelo negro corto y abrigo rojo' },
+  });
+  for (const kind of ['brushed_bronze', 'grain']) {
+    const args = { project_id, kind, asset_id: kind, seed: 7 };
+    const sample = await tool('generate_art_asset', { ...args, preview_only: true });
+    assert.equal(sample.structuredContent.saved, false);
+    assert(sample.content.some(c => c.type === 'image' && c.mimeType === 'image/png'));
+    const { asset, href, saved } = await call('generate_art_asset', args);
+    assert.equal(saved, true);
+    assert.equal(asset.sha256, sample.structuredContent.asset.sha256);
+    assert.equal(href, '#' + kind);
+    assert.equal(asset.sha256.length, 64);
+    const duplicate = await call('generate_art_asset', args, true);
+    assert(JSON.stringify(duplicate).includes('asset_exists'));
+    const replaced = await call('generate_art_asset', { ...args, replace: true });
+    assert.equal(replaced.asset.sha256, asset.sha256);
+  }
+}
 
 // Una IA externa ilustra el proyecto por MCP: pide las tareas (modo optimizado, con estilo propio), prueba un dibujo
 // malo, entrega uno bueno por escena, comprueba que se vea y deja marcadas las escenas que la persona elige.
@@ -642,6 +712,58 @@ try {
     const findings = await leakAudit();
     await transport.close();
     process.exit(findings.length ? 1 : 0);
+  }
+  if (options['check-scenes']) {
+    assert(!options.url && !options['data-dir'] && options.profile === 'fake', 'Usa el simulador temporal');
+    const archive = JSON.parse(await readFile(options['check-scenes'], 'utf8'));
+    const { project_id } = await call('create_project', {
+      ...common, aspect: '16:9', ai_mode: 'detallado', visual_tier: 'cinematic', render_engine: 'animated_html',
+    });
+    let prev = 0;
+    const results = [];
+    for (const scene of archive.scenes) {
+      const { scene_id, svg, defs, motion, start, end } = scene;
+      assert.equal(start, prev);
+      assert(end > start);
+      prev = end;
+      const result = await tool('submit_scene_art', {
+        project_id, scene_id, dry_run: true, motion,
+        svg: svg.replace(/<svg[^>]*>/, match => match + defs),
+      });
+      results.push({ scene_id, ...result.structuredContent.usage });
+    }
+    assert(results.length > 0);
+    const audit = await call('list_scenes', { project_id, audit: true });
+    assert.deepEqual(audit.scenes, []);
+    console.log(JSON.stringify({ count: results.length, frames: prev, results }));
+    await transport.close();
+    process.exit(0);
+  }
+  if (options['reopen-copy']) {
+    assert(!options.url && options['data-dir'] && options.profile === 'fake');
+    const root = resolve(options['data-dir']);
+    const copy = JSON.parse(await readFile(join(root, 'copy-manifest.json'), 'utf8'));
+    const project_id = options['reopen-copy'];
+    assert.equal(copy.project_id, project_id);
+    const report = await call('list_scenes', { project_id, audit: true });
+    assert.equal(report.project_revision, copy.revision);
+    assert.equal(report.scenes.length, copy.scenes);
+    const out = await call('export_project', { project_id, include: 'all' });
+    const saved = JSON.parse(await readFile(join(out.path, 'manifest.json'), 'utf8'));
+    assert.deepEqual(saved.scenes, report.scenes);
+    const files = await readdir(out.path);
+    assert(files.some(f => f.endsWith('.mp4')));
+    assert(files.filter(f => f.endsWith('.png')).length >= copy.scenes);
+    console.log(JSON.stringify({project_id, revision:copy.revision, scenes:copy.scenes, files:files.length}));
+    await transport.close();
+    process.exit(0);
+  }
+  if (options['cinematic-only']) {
+    if (!options.url && options.profile === 'fake') await materials();
+    await cinematic(tools);
+    console.log(JSON.stringify({ protocol, tool_count: tools.length, cinematic: true }));
+    await transport.close();
+    process.exit(0);
   }
   if (options['external-only']) {
     const external_project_id = await externalIllustration();

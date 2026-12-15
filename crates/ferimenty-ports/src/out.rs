@@ -271,6 +271,52 @@ pub struct MotionResult {
     pub first_sha256: String,
 }
 
+/// Puntos locales del SVG, medidos en píxeles del lienzo después de aplicar la jerarquía.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ContactProbe {
+    pub source: String,
+    pub target: String,
+    pub source_xy: [f64; 2],
+    pub target_xy: [f64; 2],
+    pub interval: [f64; 2],
+    pub max_px: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ActorProbe {
+    pub root: String,
+    pub identity: String,
+    pub parts: Vec<String>,
+    #[serde(default)]
+    pub reflection: bool,
+}
+
+pub struct PreviewOptions {
+    /// Renderiza también la base sin ajustes faciales ni paralaje y oculta rótulos en ambos pases.
+    pub compare_detail: bool,
+    pub times: Vec<f64>,
+    pub max_px: u32,
+    pub contacts: Vec<ContactProbe>,
+    pub actors: Vec<ActorProbe>,
+}
+
+pub struct MotionPreviewRequest {
+    pub actors: Vec<ActorProbe>,
+    pub html: String,
+    pub assets_dir: PathBuf,
+    pub size: (u32, u32),
+    pub fps: u32,
+    pub frames: u32,
+    pub samples: Vec<u32>,
+    pub max_px: u32,
+    pub contacts: Vec<ContactProbe>,
+}
+
+pub struct MotionPreview {
+    pub frames: Vec<Vec<u8>>,
+    pub report: serde_json::Value,
+}
+
 #[async_trait]
 pub trait MotionCapturer: Send + Sync {
     /// Una sola sesión de navegador por llamada. Cancelable entre fotogramas; el progreso
@@ -281,6 +327,14 @@ pub trait MotionCapturer: Send + Sync {
         progress: &dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Result<MotionResult, FerimentyError>;
+    async fn preview_motion(
+        &self,
+        _req: MotionPreviewRequest,
+    ) -> Result<MotionPreview, FerimentyError> {
+        Err(FerimentyError::Internal(
+            "capturador sin vista previa temporal".into(),
+        ))
+    }
     fn motion_version(&self) -> String;
 }
 

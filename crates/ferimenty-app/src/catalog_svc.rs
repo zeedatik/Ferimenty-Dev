@@ -23,6 +23,10 @@ const PREVIEW_STORE: &str = "_voces";
 
 #[async_trait]
 impl CatalogService for App {
+    fn brand_watermark(&self) -> Option<bool> {
+        Some(self.inner.cfg.brand_watermark)
+    }
+
     async fn video_quota_status(&self) -> Option<serde_json::Value> {
         Some(self.video_quota()?.quota_status().await)
     }

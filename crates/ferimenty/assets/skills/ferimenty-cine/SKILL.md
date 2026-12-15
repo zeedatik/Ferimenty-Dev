@@ -12,7 +12,8 @@ Solo si el proyecto se creó con `visual_tier: cinematic` (la persona lo eligió
 - **Filtros** (`<filter>` con `feGaussianBlur`, `feTurbulence`, `feColorMatrix`, `feComposite`, `feMerge`, `feBlend`, `feOffset`, `feFlood`, `feMorphology`, `feDisplacementMap`, `feComponentTransfer`, `feDiffuseLighting`, `feSpecularLighting` con luces): se usan con `filter="url(#id)"`. **Máximo 24 filtros definidos y 80 usos por escena**, con rangos acotados (`stdDeviation` ≤ 120, `numOctaves` ≤ 6, `scale` ≤ 300).
 - **Patrones** (`<pattern>`) para lluvia, rejillas, ventanas, tejas, ruido de puntos.
 - **Mezcla de capas:** `style="mix-blend-mode: screen"` (también `multiply`, `overlay`, `soft-light`, `color-dodge`, `lighten`, `darken`…). Es la única propiedad de `style` permitida.
-- **Sigue prohibido:** scripts, texto `<text>`, imágenes externas (`feImage`, `<image>`), `<animate>`, `<style>`, referencias fuera del documento. El movimiento va en `motion.tracks`.
+- **Sigue prohibido:** scripts, texto `<text>`, imágenes externas y `feImage`, `<animate>`, `<style>`, referencias fuera del documento. El movimiento va en `motion.tracks`.
+- Para material propio se admiten hasta cuatro PNG estáticos con alfa de hasta 2048 × 2048 por escena expandida. Usa `<image width="640" height="480" href="data:image/png;base64,…"/>` dentro de una pieza con id. Consulta `get_illustration_tasks.art_budget` y prueba `submit_scene_art` con `dry_run: true` antes de renderizar. Los bytes normalizados cuentan en el presupuesto. Si se pide generación íntegramente interna, explica la procedencia de los recursos importados.
 - Los filtros, degradados y patrones que dejes en la biblioteca (`define_art_assets`) se copian a cada escena que los use con `url(#id)`.
 
 ## La luz hace el 80 %

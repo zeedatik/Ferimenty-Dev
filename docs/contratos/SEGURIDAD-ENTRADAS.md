@@ -86,3 +86,7 @@ export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/opt/ffmpeg-full/bin:$PAT
 scripts/check-security.sh                    # rápido, sin navegador
 FERIMENTY_IT_MEDIA=1 scripts/check-security.sh   # con Chromium real (Brave en macOS)
 ```
+
+### PNG en arte cinematográfico · 2026-12-14
+
+El saneador de arte cinematográfico acepta únicamente `image` autocerrada con ancho, alto y `href` de tipo `data:image/png;base64,`. Decodifica el PNG con límite de 2048 píxeles por lado y 32 MiB de asignación del decodificador. Rechaza APNG, limita los píxeles decodificados a 16 MiB por imagen y recodifica a RGBA8 antes de guardar. Máximo cuatro capas por dibujo expandido. Solo el HTML con estas capas usa `img-src data:`. Los proyectos vectoriales conservan `img-src 'none'`. Se mantienen el bloqueo de red y los hashes de scripts. Las coordenadas de revisión se transmiten como JSON a una función fija de Chromium.

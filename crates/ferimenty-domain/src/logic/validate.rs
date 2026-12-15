@@ -259,7 +259,10 @@ pub fn validate_segmentation_target(
             ));
         }
         for c in &b.personajes_presentes {
-            if !known_characters.iter().any(|k| k == c) {
+            if !known_characters
+                .iter()
+                .any(|k| super::art_plan::fold(k.trim()) == super::art_plan::fold(c.trim()))
+            {
                 w.push(issue(
                     "unknown_character",
                     format!("{p}/personajes_presentes"),

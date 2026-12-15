@@ -102,6 +102,29 @@ pub trait PipelineService: Send + Sync {
 /// a por las tareas (por MCP o por HTTP) y las entrega.
 #[async_trait]
 pub trait IllustrationService: Send + Sync {
+    /// Valida el dibujo y calcula su coste sin escribir artefactos ni capturar.
+    async fn inspect_art(
+        &self,
+        _id: &ProjectId,
+        _svg: Option<String>,
+        _motion: Option<ferimenty_domain::ArtMotion>,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal(
+            "inspección de arte no disponible".into(),
+        ))
+    }
+
+    async fn preview_motion(
+        &self,
+        _id: &ProjectId,
+        _beat: &BeatId,
+        _options: crate::PreviewOptions,
+    ) -> Result<crate::MotionPreview, FerimentyError> {
+        Err(FerimentyError::Internal(
+            "vista previa temporal no disponible".into(),
+        ))
+    }
+
     /// Recalcula las marcas automáticas (motivo visible) y devuelve todas, automáticas y manuales.
     async fn refresh_marks(
         &self,
@@ -372,6 +395,11 @@ pub trait SceneEditService: Send + Sync {
 
 #[async_trait]
 pub trait CatalogService: Send + Sync {
+    /// Marca configurada para el ensamble local, independiente de los subtítulos.
+    fn brand_watermark(&self) -> Option<bool> {
+        None
+    }
+
     async fn styles(&self) -> Vec<StylePresetInfo>;
     async fn tones(&self) -> BTreeMap<String, String>;
     async fn restrictions(&self) -> BTreeMap<String, String>;
