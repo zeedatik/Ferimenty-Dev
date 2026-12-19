@@ -11,6 +11,7 @@ use ferimenty_domain::{CancelToken, FerimentyError, ValidationIssue, ValidationR
 use ferimenty_ports::FirstRun;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -82,6 +83,8 @@ pub struct ArranqueState {
     pub model: LocalModel,
     /// Revisión visual local (opcional): no entra en `complete`.
     pub vision: LocalModel,
+    /// Difusión local de fondos (opcional): no entra en `complete`.
+    pub diffusion: LocalModel,
     pub english_ui: bool,
 }
 
@@ -125,6 +128,10 @@ impl ArranqueState {
                 "modelo": self.vision.model,
                 "mensaje": self.vision.message,
             },
+            "difusion_local": {
+                "estado": self.diffusion.phase.as_str(),
+                "mensaje": self.diffusion.message,
+            },
         })
     }
 
@@ -153,6 +160,7 @@ impl ArranqueState {
             terms_accepted_at: text(&v["terminos"]["aceptados_en"]),
             model: slot(&v["modelo_local"]),
             vision: slot(&v["vision_local"]),
+            diffusion: slot(&v["difusion_local"]),
         }
     }
 
@@ -253,6 +261,25 @@ pub trait Host: Send + Sync {
     /// admite http(s). macOS: `open <url>`; en otros sistemas devuelve `false`.
     async fn open_url(&self, _url: &str) -> bool {
         false
+    }
+    /// ¿Puede este equipo ejecutar la difusión local? (Mac con Apple Silicon).
+    fn diffusion_supported(&self) -> bool {
+        false
+    }
+    /// ¿Ya está instalada la difusión local (por el asistente o a mano)?
+    fn diffusion_ready(&self) -> bool {
+        false
+    }
+    /// Lo que se descarga en total, para el espacio libre y la barra.
+    fn diffusion_bytes(&self) -> u64 {
+        0
+    }
+    async fn install_diffusion(
+        &self,
+        _progress: &dyn ferimenty_adapter_tts_http::installer::Progress,
+        _cancel: &AtomicBool,
+    ) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("difusión local".into()))
     }
 }
 
@@ -384,6 +411,31 @@ impl Host for RealHost {
         false
     }
 
+    fn diffusion_supported(&self) -> bool {
+        ferimenty_adapter_tts_http::diffusion::supported()
+    }
+
+    fn diffusion_ready(&self) -> bool {
+        ferimenty_adapter_mcp::local_diffusion_ready()
+    }
+
+    fn diffusion_bytes(&self) -> u64 {
+        ferimenty_adapter_tts_http::diffusion::total_bytes()
+    }
+
+    async fn install_diffusion(
+        &self,
+        progress: &dyn ferimenty_adapter_tts_http::installer::Progress,
+        cancel: &AtomicBool,
+    ) -> Result<(), FerimentyError> {
+        let base = ferimenty_adapter_mcp::diffusion_home().ok_or_else(|| {
+            FerimentyError::ToolMissing(
+                "La difusión local requiere un Mac con Apple Silicon".into(),
+            )
+        })?;
+        ferimenty_adapter_tts_http::diffusion::install(&base, progress, cancel).await
+    }
+
     fn home(&self) -> Option<PathBuf> {
         std::env::var_os("HOME")
             .or_else(|| std::env::var_os("USERPROFILE"))
@@ -413,10 +465,26 @@ impl Host for RealHost {
     }
 }
 
+/// Avance de la instalación de la difusión local, compartido con el estado del asistente.
+struct DiffusionProgress(Arc<Mutex<Inner>>);
+
+impl ferimenty_adapter_tts_http::installer::Progress for DiffusionProgress {
+    fn add(&self, bytes: u64) {
+        let mut g = self.0.lock().unwrap();
+        let d = &mut g.state.diffusion;
+        d.bytes_done = (d.bytes_done + bytes).min(d.bytes_total);
+    }
+    fn set_file(&self, _name: &str) {}
+    fn set_phase(&self, phase: &str) {
+        self.0.lock().unwrap().state.diffusion.message = phase.to_owned();
+    }
+}
+
 struct Inner {
     state: ArranqueState,
     cancel: Option<CancelToken>,
     vision_cancel: Option<CancelToken>,
+    diffusion_cancel: Option<Arc<AtomicBool>>,
 }
 
 #[derive(Clone)]
@@ -447,6 +515,7 @@ impl FirstRunService {
                 state: ArranqueState::default(),
                 cancel: None,
                 vision_cancel: None,
+                diffusion_cancel: None,
             })),
         }
         .loaded()
@@ -566,6 +635,13 @@ impl FirstRun for FirstRunService {
                 "bytes_hechos": s.vision.bytes_done,
                 "bytes_total": s.vision.bytes_total,
                 "mensaje": s.vision.message,
+            },
+            "difusion_local": {
+                "disponible": self.host.diffusion_supported(),
+                "estado": if self.host.diffusion_ready() { "listo" } else { s.diffusion.phase.as_str() },
+                "bytes_hechos": s.diffusion.bytes_done,
+                "bytes_total": self.host.diffusion_bytes(),
+                "mensaje": s.diffusion.message,
             },
             "espacio_libre_bytes": self.host.free_bytes(&self.data_dir).await,
             "completo": s.complete(voice_state),
@@ -773,6 +849,102 @@ impl FirstRun for FirstRunService {
             _ => {
                 self.update(|s| {
                     s.vision = LocalModel {
+                        phase: ModelPhase::Skipped,
+                        ..LocalModel::default()
+                    }
+                });
+                Ok(())
+            }
+        }
+    }
+
+    async fn install_diffusion(&self) -> Result<(), FerimentyError> {
+        let current = self.snapshot();
+        if !current.terms_accepted() {
+            return Err(invalid(
+                "/terminos",
+                "acepta los documentos antes de descargar nada".into(),
+            ));
+        }
+        if !self.host.diffusion_supported() {
+            return Err(FerimentyError::ToolMissing(
+                "La difusión local requiere un Mac con Apple Silicon".into(),
+            ));
+        }
+        if self.host.diffusion_ready() || current.diffusion.phase == ModelPhase::Installing {
+            return Ok(());
+        }
+        let total = self.host.diffusion_bytes();
+        let need = total / 100 * 115;
+        if let Some(free) = self.host.free_bytes(&self.data_dir).await
+            && free < need
+        {
+            return Err(invalid(
+                "/espacio_libre_bytes",
+                format!(
+                    "no hay espacio suficiente para la difusión local: hacen falta {} y hay {}; faltan {}",
+                    gib_text(need),
+                    gib_text(free),
+                    gib_text(need - free)
+                ),
+            ));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        {
+            let mut g = self.inner.lock().unwrap();
+            if g.state.diffusion.phase == ModelPhase::Installing {
+                return Ok(());
+            }
+            g.diffusion_cancel = Some(cancel.clone());
+            g.state.diffusion = LocalModel {
+                phase: ModelPhase::Installing,
+                model: None,
+                bytes_done: 0,
+                bytes_total: total,
+                message: "Preparando la descarga".into(),
+            };
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            let progress = DiffusionProgress(me.inner.clone());
+            let result = me.host.install_diffusion(&progress, &cancel).await;
+            me.inner.lock().unwrap().diffusion_cancel = None;
+            me.update(|s| match result {
+                Ok(()) => {
+                    s.diffusion.phase = ModelPhase::Ready;
+                    s.diffusion.message = String::new();
+                    s.diffusion.bytes_done = s.diffusion.bytes_total;
+                }
+                Err(FerimentyError::Cancelled) => {
+                    s.diffusion = LocalModel {
+                        message: "Descarga cancelada; puedes reintentarla.".into(),
+                        ..LocalModel::default()
+                    };
+                }
+                Err(e) => {
+                    s.diffusion.phase = ModelPhase::Error;
+                    s.diffusion.message = e.to_string();
+                }
+            });
+        });
+        Ok(())
+    }
+
+    async fn cancel_diffusion(&self) {
+        if let Some(c) = &self.inner.lock().unwrap().diffusion_cancel {
+            c.store(true, Ordering::SeqCst);
+        }
+    }
+
+    async fn skip_diffusion(&self) -> Result<(), FerimentyError> {
+        match self.snapshot().diffusion.phase {
+            ModelPhase::Installing => Err(FerimentyError::ResourceBusy(
+                "hay una descarga en curso; cancélala antes de omitir".into(),
+            )),
+            ModelPhase::Ready => Ok(()),
+            _ => {
+                self.update(|s| {
+                    s.diffusion = LocalModel {
                         phase: ModelPhase::Skipped,
                         ..LocalModel::default()
                     }
@@ -1085,11 +1257,20 @@ mod tests {
         assert!(required_bytes("desconocido") > 8 * GIB);
     }
 
+    #[derive(Clone, Copy)]
+    enum Diffusion {
+        Succeeds,
+        Fails,
+        WaitsForCancel,
+    }
+
     struct FakeHost {
         url: String,
         free: Option<u64>,
         installed: bool,
         home: PathBuf,
+        /// `None`: el equipo no admite la difusión local.
+        diffusion: Option<Diffusion>,
     }
 
     #[async_trait]
@@ -1118,6 +1299,34 @@ mod tests {
                 args: vec!["mcp-stdio".into()],
             })
         }
+        fn diffusion_supported(&self) -> bool {
+            self.diffusion.is_some()
+        }
+        fn diffusion_bytes(&self) -> u64 {
+            4 * GIB
+        }
+        async fn install_diffusion(
+            &self,
+            progress: &dyn ferimenty_adapter_tts_http::installer::Progress,
+            cancel: &AtomicBool,
+        ) -> Result<(), FerimentyError> {
+            progress.set_phase("Descargando Stable Diffusion 1.5");
+            progress.add(GIB);
+            match self.diffusion {
+                Some(Diffusion::Succeeds) => Ok(()),
+                Some(Diffusion::Fails) => Err(FerimentyError::Internal("sin red".into())),
+                Some(Diffusion::WaitsForCancel) => {
+                    for _ in 0..100 {
+                        if cancel.load(Ordering::SeqCst) {
+                            return Err(FerimentyError::Cancelled);
+                        }
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                    Ok(())
+                }
+                None => Err(FerimentyError::NotFound("difusión local".into())),
+            }
+        }
     }
 
     fn service(dir: &Path, url: &str, free: Option<u64>, installed: bool) -> FirstRunService {
@@ -1128,8 +1337,98 @@ mod tests {
                 free,
                 installed,
                 home: dir.join("home"),
+                diffusion: None,
             }),
         )
+    }
+
+    fn diffusion_service(
+        dir: &Path,
+        free: Option<u64>,
+        mode: Option<Diffusion>,
+    ) -> FirstRunService {
+        FirstRunService::new(
+            dir,
+            Arc::new(FakeHost {
+                url: DEAD.into(),
+                free,
+                installed: false,
+                home: dir.join("home"),
+                diffusion: mode,
+            }),
+        )
+    }
+
+    async fn wait_diffusion(s: &FirstRunService, phase: ModelPhase) -> ArranqueState {
+        for _ in 0..100 {
+            let st = s.snapshot();
+            if st.diffusion.phase == phase {
+                return st;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("la difusión no llegó a {phase:?}: {:?}", s.snapshot());
+    }
+
+    #[tokio::test]
+    async fn diffusion_requires_terms_a_supported_mac_and_space() {
+        let d = tempfile::tempdir().unwrap();
+        let s = diffusion_service(d.path(), Some(100 * GIB), Some(Diffusion::Succeeds));
+        assert!(s.install_diffusion().await.is_err(), "sin términos");
+        let unsupported = diffusion_service(d.path(), Some(100 * GIB), None);
+        unsupported.accept_terms(DOCUMENTS_VERSION).await.unwrap();
+        let e = unsupported.install_diffusion().await.unwrap_err();
+        assert!(matches!(e, FerimentyError::ToolMissing(_)), "{e}");
+        assert_eq!(
+            unsupported.status("listo").await["difusion_local"]["disponible"],
+            false
+        );
+        let tight = diffusion_service(d.path(), Some(GIB), Some(Diffusion::Succeeds));
+        let msg = tight.install_diffusion().await.unwrap_err().to_string();
+        assert!(msg.contains("faltan"), "{msg}");
+        assert_eq!(tight.snapshot().diffusion.phase, ModelPhase::Pending);
+    }
+
+    #[tokio::test]
+    async fn diffusion_installs_reports_progress_and_never_blocks_completion() {
+        let d = tempfile::tempdir().unwrap();
+        let s = diffusion_service(d.path(), Some(100 * GIB), Some(Diffusion::Succeeds));
+        s.accept_terms(DOCUMENTS_VERSION).await.unwrap();
+        s.skip_local_model().await.unwrap();
+        // Sin instalar la difusión, el asistente se puede completar.
+        assert_eq!(s.status("listo").await["completo"], true);
+        s.install_diffusion().await.unwrap();
+        let done = wait_diffusion(&s, ModelPhase::Ready).await;
+        assert_eq!(done.diffusion.bytes_done, done.diffusion.bytes_total);
+        let status = s.status("listo").await;
+        assert_eq!(status["difusion_local"]["estado"], "listo");
+        assert_eq!(status["difusion_local"]["disponible"], true);
+        assert_eq!(status["difusion_local"]["bytes_total"], 4 * GIB);
+        // El estado persiste en arranque.json.
+        let again = diffusion_service(d.path(), Some(100 * GIB), Some(Diffusion::Succeeds));
+        assert_eq!(again.snapshot().diffusion.phase, ModelPhase::Ready);
+    }
+
+    #[tokio::test]
+    async fn diffusion_failure_and_cancel_leave_it_retryable() {
+        let d = tempfile::tempdir().unwrap();
+        let s = diffusion_service(d.path(), Some(100 * GIB), Some(Diffusion::Fails));
+        s.accept_terms(DOCUMENTS_VERSION).await.unwrap();
+        s.install_diffusion().await.unwrap();
+        let failed = wait_diffusion(&s, ModelPhase::Error).await;
+        assert!(failed.diffusion.message.contains("sin red"));
+        assert!(s.install_diffusion().await.is_ok(), "se puede reintentar");
+
+        let c = tempfile::tempdir().unwrap();
+        let s = diffusion_service(c.path(), Some(100 * GIB), Some(Diffusion::WaitsForCancel));
+        s.accept_terms(DOCUMENTS_VERSION).await.unwrap();
+        s.install_diffusion().await.unwrap();
+        assert!(s.skip_diffusion().await.is_err(), "no se omite en curso");
+        s.cancel_diffusion().await;
+        let st = wait_diffusion(&s, ModelPhase::Pending).await;
+        assert!(st.diffusion.message.contains("cancelada"));
+        s.skip_diffusion().await.unwrap();
+        assert_eq!(s.snapshot().diffusion.phase, ModelPhase::Skipped);
     }
 
     const DEAD: &str = "http://127.0.0.1:9";

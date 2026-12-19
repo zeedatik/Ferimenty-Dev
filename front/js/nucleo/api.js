@@ -100,6 +100,9 @@ export const arranqueCancelarModelo = () => req("POST", "/api/arranque/modelo-lo
 export const arranqueOmitirModelo = () => req("POST", "/api/arranque/modelo-local/omitir", { body: {} });
 export const arranqueInstalarVision = () => req("POST", "/api/arranque/vision-local/instalar", { body: {} });
 export const arranqueCancelarVision = () => req("POST", "/api/arranque/vision-local/cancelar", { body: {} });
+export const arranqueInstalarDifusion = () => req("POST", "/api/arranque/difusion-local/instalar", { body: {} });
+export const arranqueCancelarDifusion = () => req("POST", "/api/arranque/difusion-local/cancelar", { body: {} });
+export const arranqueOmitirDifusion = () => req("POST", "/api/arranque/difusion-local/omitir", { body: {} });
 export const arranqueOmitirVision = () => req("POST", "/api/arranque/vision-local/omitir", { body: {} });
 /** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop". */
 /** ¿Tu IA de pago está trabajando en este proyecto? Mientras sí, la interfaz no lanza etapas por su cuenta. */

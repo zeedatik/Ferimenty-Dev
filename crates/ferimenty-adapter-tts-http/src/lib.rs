@@ -8,6 +8,7 @@
 //! La duración se **mide** en el WAV recibido. Texto vacío: silencio de 1.5 s sin llamar al
 //! sidecar. El JSON se construye y lee con `serde_json`.
 
+pub mod diffusion;
 pub mod installer;
 pub mod manifest;
 pub mod qwen;

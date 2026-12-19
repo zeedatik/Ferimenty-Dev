@@ -70,9 +70,9 @@ impl Paths {
     }
 }
 
-fn lock_fingerprint(m: &Manifest) -> String {
+fn lock_fingerprint_for(m: &Manifest, lock: &str) -> String {
     let mut h = Sha256::new();
-    h.update(REQUIREMENTS_LOCK.as_bytes());
+    h.update(lock.as_bytes());
     h.update(m.python.as_bytes());
     h.update(m.uv_version.as_bytes());
     hex(&h.finalize())
@@ -100,7 +100,13 @@ pub fn weights_ready(p: &Paths, m: &Manifest) -> bool {
 
 /// Entorno de Python instalado con las dependencias de este manifiesto.
 pub fn runtime_ready(p: &Paths, m: &Manifest) -> bool {
-    std::fs::read_to_string(p.runtime_marker()).is_ok_and(|s| s.trim() == lock_fingerprint(m))
+    runtime_ready_with(p, m, REQUIREMENTS_LOCK)
+}
+
+/// Como `runtime_ready`, con las dependencias fijadas de otro motor (la difusión local).
+pub fn runtime_ready_with(p: &Paths, m: &Manifest, lock: &str) -> bool {
+    std::fs::read_to_string(p.runtime_marker())
+        .is_ok_and(|s| s.trim() == lock_fingerprint_for(m, lock))
         && p.venv_python().is_file()
 }
 
@@ -339,6 +345,26 @@ pub async fn install_runtime(
     progress: &dyn Progress,
     cancel: &AtomicBool,
 ) -> Result<(), FerimentyError> {
+    install_runtime_with(
+        p,
+        m,
+        REQUIREMENTS_LOCK,
+        "Preparando el entorno de voz (Python aislado)",
+        progress,
+        cancel,
+    )
+    .await
+}
+
+/// Entorno aislado con las dependencias fijadas `lock` (cada una con hash). `label` describe la fase.
+pub async fn install_runtime_with(
+    p: &Paths,
+    m: &Manifest,
+    lock_text: &str,
+    label: &str,
+    progress: &dyn Progress,
+    cancel: &AtomicBool,
+) -> Result<(), FerimentyError> {
     tokio::fs::create_dir_all(&p.runtime_dir)
         .await
         .map_err(io)?;
@@ -379,7 +405,7 @@ pub async fn install_runtime(
         let _ = tokio::fs::remove_file(&tgz).await;
     }
     // 2. Entorno aislado de Python (gestionado por uv, dentro de la carpeta de la app).
-    progress.set_phase("Preparando el entorno de voz (Python aislado)");
+    progress.set_phase(label);
     let env = [
         (
             "UV_PYTHON_INSTALL_DIR",
@@ -404,9 +430,7 @@ pub async fn install_runtime(
     .await?;
     progress.set_phase("Instalando dependencias verificadas por hash");
     let lock = p.runtime_dir.join("requirements.lock");
-    tokio::fs::write(&lock, REQUIREMENTS_LOCK)
-        .await
-        .map_err(io)?;
+    tokio::fs::write(&lock, lock_text).await.map_err(io)?;
     run_tool(
         &uv,
         &[
@@ -425,7 +449,7 @@ pub async fn install_runtime(
         cancel,
     )
     .await?;
-    tokio::fs::write(p.runtime_marker(), lock_fingerprint(m))
+    tokio::fs::write(p.runtime_marker(), lock_fingerprint_for(m, lock_text))
         .await
         .map_err(io)
 }

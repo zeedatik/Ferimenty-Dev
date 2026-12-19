@@ -266,6 +266,10 @@ pub trait VisionReviewer: Send + Sync {
 /// Difusión local opcional. Devuelve un PNG estático en base64, sin prefijo de URI.
 #[async_trait]
 pub trait LocalIllustrator: Send + Sync {
+    /// ¿Está el motor preparado ahora mismo? Se consulta en cada uso: se puede instalar con la app abierta.
+    fn ready(&self) -> bool {
+        true
+    }
     async fn backdrop(
         &self,
         prompt: &str,
@@ -489,6 +493,14 @@ pub trait FirstRun: Send + Sync {
         Err(FerimentyError::NotFound("modelo de visión".into()))
     }
     async fn cancel_vision_model(&self) {}
+    /// Instala la difusión local de fondos (opcional, solo Mac con Apple Silicon, no entra en `completo`).
+    async fn install_diffusion(&self) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("difusión local".into()))
+    }
+    async fn cancel_diffusion(&self) {}
+    async fn skip_diffusion(&self) -> Result<(), FerimentyError> {
+        Ok(())
+    }
     async fn skip_vision_model(&self) -> Result<(), FerimentyError> {
         Ok(())
     }

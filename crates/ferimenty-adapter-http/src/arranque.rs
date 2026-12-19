@@ -81,6 +81,26 @@ pub async fn skip_vision(State(s): State<HttpState>) -> Result<Json<Value>, Prob
     Ok(Json(snapshot(&s).await))
 }
 
+/// `POST /arranque/difusion-local/instalar`
+pub async fn install_diffusion(
+    State(s): State<HttpState>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    s.first_run.install_diffusion().await?;
+    Ok((StatusCode::ACCEPTED, Json(snapshot(&s).await)))
+}
+
+/// `POST /arranque/difusion-local/cancelar`
+pub async fn cancel_diffusion(State(s): State<HttpState>) -> Json<Value> {
+    s.first_run.cancel_diffusion().await;
+    Json(snapshot(&s).await)
+}
+
+/// `POST /arranque/difusion-local/omitir`
+pub async fn skip_diffusion(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
+    s.first_run.skip_diffusion().await?;
+    Ok(Json(snapshot(&s).await))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Connect {
     #[serde(default = "auto")]

@@ -348,7 +348,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         } else {
             None
         },
-        illustrator: if real_capture && ferimenty_adapter_mcp::local_diffusion_ready() {
+        illustrator: if real_capture && ferimenty_adapter_tts_http::diffusion::supported() {
             Some(Arc::new(ferimenty_adapter_mcp::LocalDiffusion(
                 data_dir.join("biblioteca/fondos"),
             )))

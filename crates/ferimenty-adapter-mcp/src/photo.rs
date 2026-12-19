@@ -11,18 +11,23 @@ use tokio::io::AsyncWriteExt;
 
 static GENERATION: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
-/// Entorno que prepara `tools/difusion-local/preparar.sh`. Solo existe en macOS con Apple Silicon.
-fn default_runtime() -> Option<(PathBuf, PathBuf)> {
+/// Carpeta del entorno de difusión local: la instala el asistente de primer arranque o
+/// `tools/difusion-local/preparar.sh`. Solo existe en macOS con Apple Silicon.
+pub fn diffusion_home() -> Option<PathBuf> {
     if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         return None;
     }
-    let base = std::env::var_os("FERIMENTY_DIFFUSION_HOME")
+    std::env::var_os("FERIMENTY_DIFFUSION_HOME")
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os("HOME").map(|h| {
                 PathBuf::from(h).join("Library/Application Support/Ferimenty/diffusion-runtime")
             })
-        })?;
+        })
+}
+
+fn default_runtime() -> Option<(PathBuf, PathBuf)> {
+    let base = diffusion_home()?;
     Some((base.join("venv/bin/python"), base.join("sd15")))
 }
 
@@ -61,6 +66,9 @@ pub struct LocalDiffusion(pub PathBuf);
 
 #[async_trait::async_trait]
 impl ferimenty_ports::LocalIllustrator for LocalDiffusion {
+    fn ready(&self) -> bool {
+        config().is_some()
+    }
     async fn backdrop(
         &self,
         prompt: &str,

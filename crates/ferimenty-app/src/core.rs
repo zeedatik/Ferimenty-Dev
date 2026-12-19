@@ -341,7 +341,7 @@ impl Inner {
         self.d
             .illustrator
             .as_ref()
-            .filter(|_| settings.difusion_local || self.cfg.local_diffusion_all)
+            .filter(|e| e.ready() && (settings.difusion_local || self.cfg.local_diffusion_all))
     }
 
     pub fn remove_running(&self, id: &ProjectId) {

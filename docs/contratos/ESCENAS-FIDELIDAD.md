@@ -607,6 +607,8 @@ La vista previa del movimiento de una escena (antes solo `get_scene_preview` por
 
 En macOS con Apple Silicon se puede generar el paisaje de las escenas automáticas con [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5). Consulta la licencia CreativeML OpenRAIL-M de la ficha antes de descargar o redistribuir los pesos. El personaje, el gesto, los objetos y el título siguen siendo capas del compilador. La opción viene desactivada por el coste de tiempo y memoria.
 
+**Instalación desde la app.** En un Mac con Apple Silicon el asistente de primer arranque ofrece instalarla con un botón («Instalar los fondos con difusión local»): descarga los pesos con verificación SHA-256 y prepara un entorno aislado con `uv` y dependencias fijadas por hash, sin Python del sistema ni terminal. Lo que sigue es la instalación manual, equivalente.
+
 Desde la raíz del repositorio, con Python 3.12 y el entorno habitual del perfil `dev-mac`, ejecuta estos comandos.
 
 ```sh

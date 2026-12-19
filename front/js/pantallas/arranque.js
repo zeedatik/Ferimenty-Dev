@@ -60,7 +60,7 @@ async function refrescar() {
 
 function necesitaVigilar() {
   if (!est) return false;
-  if (est.voz.estado === "instalando" || est.modelo_local.estado === "instalando" || est.vision_local?.estado === "instalando") return true;
+  if (est.voz.estado === "instalando" || est.modelo_local.estado === "instalando" || est.vision_local?.estado === "instalando" || est.difusion_local?.estado === "instalando") return true;
   return paso === 5 && est.modelo_local.ollama === "no_instalado" && est.modelo_local.estado === "pendiente";
 }
 function vigilar() {
@@ -340,18 +340,48 @@ function pasoModelo() {
         boton(t("Descargar la revisión visual"), { id: "btn-vision-descargar", disabled: sinOllama || !sitio, onclick: accionVis(t("Empezó la descarga del modelo de visión"), api.arranqueInstalarVision) }),
         v.estado === "omitido" ? null : boton(t("Ahora no"), { clase: "button--quiet", id: "btn-vision-omitir", onclick: accionVis("", api.arranqueOmitirVision) })));
   };
+  // Fondos con difusión local (opcional, solo Mac con Apple Silicon): Stable Diffusion 1.5 en un entorno aislado.
+  const dif = h("div", { class: "stack", id: "difusion-local", "aria-live": "polite" });
+  const previoDif = { v: 0 };
+  const accionDif = (nombre, llamada) => async () => {
+    try { await llamada(); await refrescar(); vigilar(); if (nombre) anunciar(nombre); } catch (e) { errorEn(err, e); }
+  };
+  const pintarDifusion = (e) => {
+    const d = e.difusion_local;
+    if (!d || !d.disponible) { reemplazar(dif); return; }
+    const titulo = h("h3", { class: "subhead" }, t("Fondos con difusión local (opcional)"));
+    if (d.estado === "listo") return reemplazar(dif, titulo, aviso("info", t("Los fondos con difusión local están listos.")));
+    if (d.estado === "instalando") {
+      const b = barra(t("Progreso de la instalación de la difusión local"), d.bytes_total || 1, d.bytes_hechos);
+      b.max = d.bytes_total || 1; b.value = d.bytes_hechos;
+      anunciaAvance(t("Instalando la difusión local"), d.bytes_hechos, d.bytes_total, previoDif);
+      return reemplazar(dif, titulo, h("p", { role: "status" }, `${d.mensaje || t("Instalando…")} ${tam(d.bytes_hechos)} / ${tam(d.bytes_total)} (${pct(d.bytes_hechos, d.bytes_total)} %)`), b,
+        boton(t("Cancelar la instalación"), { clase: "button--quiet", id: "btn-difusion-cancelar", onclick: accionDif(t("Instalación cancelada"), api.arranqueCancelarDifusion) }));
+    }
+    const sitio = e.espacio_libre_bytes == null || e.espacio_libre_bytes >= d.bytes_total * 1.15;
+    reemplazar(dif, titulo,
+      h("p", { class: "text-soft" }, frase`Una IA que corre en tu Mac pinta el paisaje de las escenas automáticas. Es lenta y ocupa memoria. Se descargan unos ${tam(d.bytes_total)}: Stable Diffusion 1.5 (licencia CreativeML OpenRAIL-M) y un entorno aislado; no instala nada fuera de Ferimenty. Puedes activarla o no en cada proyecto.`),
+      d.estado === "error" ? aviso("error", frase`No se pudo instalar: ${d.mensaje || t("error desconocido")}. Puedes reintentar o dejarlo para después.`) : null,
+      d.estado === "omitido" ? aviso("info", t("Dejaste los fondos con difusión local para después.")) : null,
+      !sitio ? aviso("warn", t("No hay espacio suficiente para la difusión local.")) : null,
+      h("div", { class: "row" },
+        boton(t("Instalar los fondos con difusión local"), { id: "btn-difusion-instalar", disabled: !sitio, onclick: accionDif(t("Empezó la instalación de la difusión local"), api.arranqueInstalarDifusion) }),
+        d.estado === "omitido" ? null : boton(t("Ahora no"), { clase: "button--quiet", id: "btn-difusion-omitir", onclick: accionDif("", api.arranqueOmitirDifusion) })));
+  };
   return {
     nodos: [
       h("p", null, t("Un modelo local escribe guiones sin internet y sin costo por uso, pero ocupa espacio y memoria. Es opcional: si ya usas una IA de pago, puedes saltarlo y cambiarlo después en Conexiones.")),
       z.nodo,
       err,
       vis,
+      dif,
       h("div", { class: "arranque__acciones" }, atras(4), sig),
     ],
     actualizar(e) {
       const m = e.modelo_local;
       const sp = espacio();
       pintarVision(e);
+      pintarDifusion(e);
       sig.disabled = !modeloListoOSaltado();
       if (m.estado === "listo") {
         z.pintar("listo", () => [aviso("info", t("El modelo local está listo."))]);
