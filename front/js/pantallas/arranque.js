@@ -60,7 +60,7 @@ async function refrescar() {
 
 function necesitaVigilar() {
   if (!est) return false;
-  if (est.voz.estado === "instalando" || est.modelo_local.estado === "instalando") return true;
+  if (est.voz.estado === "instalando" || est.modelo_local.estado === "instalando" || est.vision_local?.estado === "instalando") return true;
   return paso === 5 && est.modelo_local.ollama === "no_instalado" && est.modelo_local.estado === "pendiente";
 }
 function vigilar() {
@@ -310,16 +310,48 @@ function pasoModelo() {
     catch (e) { errorEn(err, e); }
   };
   const btnSaltar = () => boton(t("Saltar: usaré solo mi IA de pago"), { clase: "button--quiet", id: "btn-modelo-saltar", onclick: saltar });
+  // Revisión visual local (opcional): un modelo pequeño de Ollama que mira las imágenes y avisa de fallos.
+  const vis = h("div", { class: "stack", id: "vision-local", "aria-live": "polite" });
+  const previoVis = { v: 0 };
+  const accionVis = (nombre, llamada) => async () => {
+    try { await llamada(); await refrescar(); vigilar(); if (nombre) anunciar(nombre); } catch (e) { errorEn(err, e); }
+  };
+  const pintarVision = (e) => {
+    const v = e.vision_local;
+    if (!v) { reemplazar(vis); return; }
+    const titulo = h("h3", { class: "subhead" }, t("Revisión visual (opcional)"));
+    const ayuda = h("p", { class: "text-soft" }, t("Un modelo pequeño mira cada imagen automática y avisa si hay una cabeza cortada o una figura flotando. Ocupa unos 2 GB y se instala con Ollama. Puedes activarla o no en cada proyecto."));
+    if (v.estado === "listo") return reemplazar(vis, titulo, aviso("info", t("La revisión visual está lista.")));
+    if (v.estado === "instalando") {
+      const b = barra(t("Progreso de la descarga del modelo de visión"), v.bytes_total || 1, v.bytes_hechos);
+      b.max = v.bytes_total || 1; b.value = v.bytes_hechos;
+      anunciaAvance(t("Descargando el modelo de visión"), v.bytes_hechos, v.bytes_total, previoVis);
+      return reemplazar(vis, titulo, h("p", { role: "status" }, `${t("Descargando el modelo de visión…")} ${tam(v.bytes_hechos)} / ${tam(v.bytes_total)} (${pct(v.bytes_hechos, v.bytes_total)} %)`), b,
+        boton(t("Cancelar la descarga"), { clase: "button--quiet", id: "btn-vision-cancelar", onclick: accionVis(t("Descarga cancelada"), api.arranqueCancelarVision) }));
+    }
+    const sinOllama = e.modelo_local.ollama === "no_instalado";
+    const sitio = e.espacio_libre_bytes == null || e.espacio_libre_bytes >= 2.4 * 1024 ** 3;
+    reemplazar(vis, titulo, ayuda,
+      v.estado === "error" ? aviso("error", t("No se pudo descargar el modelo de visión. Puedes reintentar o dejarlo para después.")) : null,
+      v.estado === "omitido" ? aviso("info", t("Dejaste la revisión visual para después.")) : null,
+      !sitio ? aviso("warn", t("No hay espacio suficiente para el modelo de visión.")) : null,
+      sinOllama ? h("p", { class: "text-soft" }, t("Necesita Ollama; instálalo con el botón de arriba y esta opción se habilita sola.")) : null,
+      h("div", { class: "row" },
+        boton(t("Descargar la revisión visual"), { id: "btn-vision-descargar", disabled: sinOllama || !sitio, onclick: accionVis(t("Empezó la descarga del modelo de visión"), api.arranqueInstalarVision) }),
+        v.estado === "omitido" ? null : boton(t("Ahora no"), { clase: "button--quiet", id: "btn-vision-omitir", onclick: accionVis("", api.arranqueOmitirVision) })));
+  };
   return {
     nodos: [
       h("p", null, t("Un modelo local escribe guiones sin internet y sin costo por uso, pero ocupa espacio y memoria. Es opcional: si ya usas una IA de pago, puedes saltarlo y cambiarlo después en Conexiones.")),
       z.nodo,
       err,
+      vis,
       h("div", { class: "arranque__acciones" }, atras(4), sig),
     ],
     actualizar(e) {
       const m = e.modelo_local;
       const sp = espacio();
+      pintarVision(e);
       sig.disabled = !modeloListoOSaltado();
       if (m.estado === "listo") {
         z.pintar("listo", () => [aviso("info", t("El modelo local está listo."))]);

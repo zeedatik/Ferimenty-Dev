@@ -61,6 +61,26 @@ pub async fn skip_model(State(s): State<HttpState>) -> Result<Json<Value>, Probl
     Ok(Json(snapshot(&s).await))
 }
 
+/// `POST /arranque/vision-local/instalar`
+pub async fn install_vision(
+    State(s): State<HttpState>,
+) -> Result<(StatusCode, Json<Value>), Problem> {
+    s.first_run.install_vision_model().await?;
+    Ok((StatusCode::ACCEPTED, Json(snapshot(&s).await)))
+}
+
+/// `POST /arranque/vision-local/cancelar`
+pub async fn cancel_vision(State(s): State<HttpState>) -> Json<Value> {
+    s.first_run.cancel_vision_model().await;
+    Json(snapshot(&s).await)
+}
+
+/// `POST /arranque/vision-local/omitir`
+pub async fn skip_vision(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
+    s.first_run.skip_vision_model().await?;
+    Ok(Json(snapshot(&s).await))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Connect {
     #[serde(default = "auto")]

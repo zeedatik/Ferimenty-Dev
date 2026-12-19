@@ -61,6 +61,15 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
             post(arranque::cancel_model),
         )
         .route("/arranque/modelo-local/omitir", post(arranque::skip_model))
+        .route(
+            "/arranque/vision-local/instalar",
+            post(arranque::install_vision),
+        )
+        .route(
+            "/arranque/vision-local/cancelar",
+            post(arranque::cancel_vision),
+        )
+        .route("/arranque/vision-local/omitir", post(arranque::skip_vision))
         .route("/arranque/conectar-ia", post(arranque::connect_ai))
         .route("/cuenta", get(cuenta::status))
         .route(

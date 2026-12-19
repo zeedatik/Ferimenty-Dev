@@ -826,6 +826,18 @@ async fn every_route_answers_with_its_status() {
         ),
         (
             Method::POST,
+            "/api/arranque/vision-local/cancelar",
+            Some(json!({})),
+            200,
+        ),
+        (
+            Method::POST,
+            "/api/arranque/vision-local/omitir",
+            Some(json!({})),
+            200,
+        ),
+        (
+            Method::POST,
             "/api/arranque/conectar-ia",
             Some(json!({"client": "auto"})),
             200,

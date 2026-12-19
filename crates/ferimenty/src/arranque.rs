@@ -51,6 +51,9 @@ impl ModelPhase {
     }
 }
 
+/// Modelo de visión de Ollama que usa la revisión visual local (`LocalVision`).
+const VISION_MODEL: &str = "qwen3-vl:2b";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalModel {
     pub phase: ModelPhase,
@@ -77,6 +80,8 @@ pub struct ArranqueState {
     pub terms_version: Option<String>,
     pub terms_accepted_at: Option<String>,
     pub model: LocalModel,
+    /// Revisión visual local (opcional): no entra en `complete`.
+    pub vision: LocalModel,
     pub english_ui: bool,
 }
 
@@ -115,30 +120,39 @@ impl ArranqueState {
                 "modelo": self.model.model,
                 "mensaje": self.model.message,
             },
+            "vision_local": {
+                "estado": self.vision.phase.as_str(),
+                "modelo": self.vision.model,
+                "mensaje": self.vision.message,
+            },
         })
     }
 
     fn from_json(v: &Value) -> Self {
         let text = |p: &Value| p.as_str().map(str::to_owned);
-        let mut model = LocalModel {
-            phase: v["modelo_local"]["estado"]
-                .as_str()
-                .and_then(ModelPhase::parse)
-                .unwrap_or(ModelPhase::Pending),
-            model: text(&v["modelo_local"]["modelo"]),
-            message: text(&v["modelo_local"]["mensaje"]).unwrap_or_default(),
-            ..LocalModel::default()
+        let slot = |v: &Value| {
+            let mut model = LocalModel {
+                phase: v["estado"]
+                    .as_str()
+                    .and_then(ModelPhase::parse)
+                    .unwrap_or(ModelPhase::Pending),
+                model: text(&v["modelo"]),
+                message: text(&v["mensaje"]).unwrap_or_default(),
+                ..LocalModel::default()
+            };
+            // Una descarga no sobrevive al proceso: si quedó «instalando», se vuelve a ofrecer.
+            if model.phase == ModelPhase::Installing {
+                model.phase = ModelPhase::Pending;
+                model.message = "La descarga se interrumpió; puedes reintentarla.".into();
+            }
+            model
         };
-        // Una descarga no sobrevive al proceso: si quedó «instalando», se vuelve a ofrecer.
-        if model.phase == ModelPhase::Installing {
-            model.phase = ModelPhase::Pending;
-            model.message = "La descarga se interrumpió; puedes reintentarla.".into();
-        }
         Self {
             english_ui: v["idioma_ui"].as_str() == Some("en"),
             terms_version: text(&v["terminos"]["version"]),
             terms_accepted_at: text(&v["terminos"]["aceptados_en"]),
-            model,
+            model: slot(&v["modelo_local"]),
+            vision: slot(&v["vision_local"]),
         }
     }
 
@@ -202,6 +216,7 @@ pub fn approx_model_bytes(model: &str) -> u64 {
         "qwen3:4b" => 26,
         "qwen2.5:3b" => 19,
         "qwen2.5:1.5b" => 10,
+        "qwen3-vl:2b" => 20,
         _ => 80,
     };
     tenths_gib * GIB / 10
@@ -401,6 +416,7 @@ impl Host for RealHost {
 struct Inner {
     state: ArranqueState,
     cancel: Option<CancelToken>,
+    vision_cancel: Option<CancelToken>,
 }
 
 #[derive(Clone)]
@@ -430,6 +446,7 @@ impl FirstRunService {
             inner: Arc::new(Mutex::new(Inner {
                 state: ArranqueState::default(),
                 cancel: None,
+                vision_cancel: None,
             })),
         }
         .loaded()
@@ -456,6 +473,35 @@ impl FirstRunService {
 
     fn snapshot(&self) -> ArranqueState {
         self.inner.lock().unwrap().state.clone()
+    }
+
+    /// Deja Ollama abierto y devuelve su URL, o explica qué falta.
+    async fn ensure_ollama(&self) -> Result<String, FerimentyError> {
+        let url = self.host.ollama_url();
+        if !ollama::is_running(&url).await {
+            if !self.host.ollama_installed() {
+                return Err(FerimentyError::ToolMissing(
+                    "Ollama no está instalado: descárgalo de https://ollama.com/download".into(),
+                ));
+            }
+            let mut up = false;
+            if self.host.start_ollama().await {
+                for _ in 0..30 {
+                    if ollama::is_running(&url).await {
+                        up = true;
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+            }
+            if !up {
+                return Err(FerimentyError::ToolMissing(
+                    "Ollama está instalado pero no está abierto: ábrelo y vuelve a intentarlo"
+                        .into(),
+                ));
+            }
+        }
+        Ok(url)
     }
 
     async fn ollama_state(&self, installing: bool) -> &'static str {
@@ -514,6 +560,13 @@ impl FirstRun for FirstRunService {
                 "ollama": self.ollama_state(installing).await,
                 "mensaje": s.model.message,
             },
+            "vision_local": {
+                "estado": s.vision.phase.as_str(),
+                "modelo": VISION_MODEL,
+                "bytes_hechos": s.vision.bytes_done,
+                "bytes_total": s.vision.bytes_total,
+                "mensaje": s.vision.message,
+            },
             "espacio_libre_bytes": self.host.free_bytes(&self.data_dir).await,
             "completo": s.complete(voice_state),
         })
@@ -558,30 +611,7 @@ impl FirstRun for FirstRunService {
                 ),
             ));
         }
-        let url = self.host.ollama_url();
-        if !ollama::is_running(&url).await {
-            if !self.host.ollama_installed() {
-                return Err(FerimentyError::ToolMissing(
-                    "Ollama no está instalado: descárgalo de https://ollama.com/download".into(),
-                ));
-            }
-            let mut up = false;
-            if self.host.start_ollama().await {
-                for _ in 0..30 {
-                    if ollama::is_running(&url).await {
-                        up = true;
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(500)).await;
-                }
-            }
-            if !up {
-                return Err(FerimentyError::ToolMissing(
-                    "Ollama está instalado pero no está abierto: ábrelo y vuelve a intentarlo"
-                        .into(),
-                ));
-            }
-        }
+        let url = self.ensure_ollama().await?;
         let cancel = CancelToken::new();
         {
             let mut g = self.inner.lock().unwrap();
@@ -645,6 +675,104 @@ impl FirstRun for FirstRunService {
             _ => {
                 self.update(|s| {
                     s.model = LocalModel {
+                        phase: ModelPhase::Skipped,
+                        ..LocalModel::default()
+                    }
+                });
+                Ok(())
+            }
+        }
+    }
+
+    async fn install_vision_model(&self) -> Result<(), FerimentyError> {
+        let current = self.snapshot();
+        if !current.terms_accepted() {
+            return Err(invalid(
+                "/terminos",
+                "acepta los documentos antes de descargar nada".into(),
+            ));
+        }
+        match current.vision.phase {
+            ModelPhase::Installing | ModelPhase::Ready => return Ok(()),
+            _ => {}
+        }
+        let need = required_bytes(VISION_MODEL);
+        if let Some(free) = self.host.free_bytes(&self.data_dir).await
+            && free < need
+        {
+            return Err(invalid(
+                "/espacio_libre_bytes",
+                format!(
+                    "no hay espacio suficiente para {VISION_MODEL}: hacen falta {} y hay {}; faltan {}",
+                    gib_text(need),
+                    gib_text(free),
+                    gib_text(need - free)
+                ),
+            ));
+        }
+        let url = self.ensure_ollama().await?;
+        let cancel = CancelToken::new();
+        {
+            let mut g = self.inner.lock().unwrap();
+            if g.state.vision.phase == ModelPhase::Installing {
+                return Ok(());
+            }
+            g.vision_cancel = Some(cancel.clone());
+            g.state.vision = LocalModel {
+                phase: ModelPhase::Installing,
+                model: Some(VISION_MODEL.into()),
+                bytes_done: 0,
+                bytes_total: 0,
+                message: "Descargando el modelo de visión".into(),
+            };
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            let progress = me.inner.clone();
+            let result = ollama::pull_model(&url, VISION_MODEL, &cancel, |u| {
+                let mut g = progress.lock().unwrap();
+                g.state.vision.bytes_done = u.bytes_done;
+                g.state.vision.bytes_total = u.bytes_total;
+                g.state.vision.message = u.status;
+            })
+            .await;
+            me.inner.lock().unwrap().vision_cancel = None;
+            me.update(|s| match result {
+                Ok(()) => {
+                    s.vision.phase = ModelPhase::Ready;
+                    s.vision.message = String::new();
+                    s.vision.bytes_done = s.vision.bytes_total;
+                }
+                Err(FerimentyError::Cancelled) => {
+                    s.vision = LocalModel {
+                        message: "Descarga cancelada; puedes reintentarla.".into(),
+                        ..LocalModel::default()
+                    };
+                }
+                Err(e) => {
+                    s.vision.phase = ModelPhase::Error;
+                    s.vision.message = e.to_string();
+                }
+            });
+        });
+        Ok(())
+    }
+
+    async fn cancel_vision_model(&self) {
+        if let Some(c) = &self.inner.lock().unwrap().vision_cancel {
+            c.cancel();
+        }
+    }
+
+    async fn skip_vision_model(&self) -> Result<(), FerimentyError> {
+        match self.snapshot().vision.phase {
+            ModelPhase::Installing => Err(FerimentyError::ResourceBusy(
+                "hay una descarga en curso; cancélala antes de omitir".into(),
+            )),
+            ModelPhase::Ready => Ok(()),
+            _ => {
+                self.update(|s| {
+                    s.vision = LocalModel {
                         phase: ModelPhase::Skipped,
                         ..LocalModel::default()
                     }
@@ -899,8 +1027,16 @@ mod tests {
             model: Some("qwen3:4b".into()),
             ..LocalModel::default()
         };
+        s.vision = LocalModel {
+            phase: ModelPhase::Ready,
+            model: Some("qwen3-vl:2b".into()),
+            ..LocalModel::default()
+        };
         s.save(&p).unwrap();
         assert_eq!(ArranqueState::load(&p), s);
+        // La visión es opcional: no cambia `completo`.
+        s.vision.phase = ModelPhase::Pending;
+        assert!(s.complete("listo"));
         assert!(!d.path().join("arranque.json.tmp").exists());
         #[cfg(unix)]
         {

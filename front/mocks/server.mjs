@@ -395,8 +395,9 @@ const VERSION_DOCS = "2026-12-10";
 const MODELO_LOCAL = { nombre: "qwen3:4b", total: 2_500_000_000 };
 let arr = {};
 let temporizadorModelo = null;
+let temporizadorVision = null;
 function reiniciarArranque({ primer = false, espacioGib = 180, ollama = "no_instalado" } = {}) {
-  clearInterval(temporizador); clearInterval(temporizadorModelo);
+  clearInterval(temporizador); clearInterval(temporizadorModelo); clearInterval(temporizadorVision); arr.vision = null;
   motor = { estado: "no_instalado", motor: "Qwen3-TTS (local, MLX)", modelo: "Qwen3-TTS-12Hz-0.6B-Base-8bit", bytes_hechos: 0, bytes_total: TOTAL_MODELO, clonacion: true };
   arr = {
     // Sin `primer`, las demás pantallas parten de un arranque ya hecho (completo fijo) y el motor de voz sigue en su estado propio.
@@ -408,7 +409,7 @@ function reiniciarArranque({ primer = false, espacioGib = 180, ollama = "no_inst
 }
 function estadoArranque() {
   const completo = arr.legado || (arr.terminos.aceptados && motor.estado === "listo" && ["listo", "omitido"].includes(arr.modelo.estado));
-  return { version_documentos: VERSION_DOCS, terminos: arr.terminos, voz: motor, modelo_local: arr.modelo, espacio_libre_bytes: arr.espacio, completo, cuenta: { decidido: cta.estado !== "sin_decidir" } };
+  return { version_documentos: VERSION_DOCS, terminos: arr.terminos, voz: motor, modelo_local: arr.modelo, vision_local: arr.vision || { estado: "pendiente", modelo: "qwen3-vl:2b", bytes_hechos: 0, bytes_total: 2 * 1024 ** 3, mensaje: "" }, espacio_libre_bytes: arr.espacio, completo, cuenta: { decidido: cta.estado !== "sin_decidir" } };
 }
 
 // ---------------- cuenta (docs/18 DD-1 y DD-13; contrato fijo con el backend) ----------------
@@ -486,6 +487,19 @@ async function arranqueMock(req, res, m, s) {
           if (arr.modelo.bytes_hechos >= MODELO_LOCAL.total) { clearInterval(temporizadorModelo); arr.modelo = { ...arr.modelo, estado: "listo", mensaje: "" }; }
         }, 350 * SPEED);
       }
+      return ok(res, estadoArranque(), 202);
+    }
+  }
+  if (s[2] === "vision-local" && m === "POST") {
+    arr.vision = arr.vision || { estado: "pendiente", modelo: "qwen3-vl:2b", bytes_hechos: 0, bytes_total: 2 * 1024 ** 3, mensaje: "" };
+    if (s[3] === "omitir") { arr.vision = { ...arr.vision, estado: "omitido" }; return ok(res, estadoArranque()); }
+    if (s[3] === "cancelar") { clearInterval(temporizadorVision); arr.vision = { ...arr.vision, estado: "pendiente", bytes_hechos: 0 }; return ok(res, estadoArranque()); }
+    if (s[3] === "instalar") {
+      arr.vision = { ...arr.vision, estado: "instalando", bytes_hechos: 0 };
+      temporizadorVision = setInterval(() => {
+        arr.vision.bytes_hechos = Math.min(arr.vision.bytes_total, arr.vision.bytes_hechos + arr.vision.bytes_total / 10);
+        if (arr.vision.bytes_hechos >= arr.vision.bytes_total) { clearInterval(temporizadorVision); arr.vision = { ...arr.vision, estado: "listo" }; }
+      }, 350 * SPEED);
       return ok(res, estadoArranque(), 202);
     }
   }

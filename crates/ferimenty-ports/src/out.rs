@@ -484,6 +484,14 @@ pub trait FirstRun: Send + Sync {
     async fn install_local_model(&self) -> Result<(), FerimentyError>;
     async fn cancel_local_model(&self);
     async fn skip_local_model(&self) -> Result<(), FerimentyError>;
+    /// Descarga el modelo de visión de la revisión local (opcional, no entra en `completo`).
+    async fn install_vision_model(&self) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("modelo de visión".into()))
+    }
+    async fn cancel_vision_model(&self) {}
+    async fn skip_vision_model(&self) -> Result<(), FerimentyError> {
+        Ok(())
+    }
     /// `client`: `auto`, `codex`, `claude-code` o `claude-desktop`.
     async fn connect_ai(
         &self,
