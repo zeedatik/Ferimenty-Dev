@@ -1,14 +1,16 @@
+import { idiomaApp, t, frase } from "../nucleo/idioma.js";
 // Dialogo "Nuevo proyecto": carga los catalogos y envia TODOS los campos al crear.
 import * as api from "../nucleo/api.js";
 import { $, h, reemplazar, aviso, boton, anunciar } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
 import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
 import { resumenDensidad, densidadApi } from "../nucleo/densidad.js";
-import { iniciarPanelVoz, detenerAudioPanel } from "./voz-panel.js";
+import { iniciarPanelVoz, detenerAudioPanel, refrescarSelectorVoz } from "./voz-panel.js";
 
 const dlg = $("#dlg-nuevo");
 const form = $("#form-nuevo");
 let catalogosCargados = false;
+let estilosGuardados = [];
 
 function casilla(nombre, valor, texto, descripcion) {
   return h("label", { class: "choice" },
@@ -29,6 +31,24 @@ async function cargarCatalogos() {
   catalogosCargados = true;
 }
 
+async function cargarEstilosGuardados() {
+  const select = $("#f-estilo-guardado");
+  const anterior = select.value;
+  const { estilos } = await api.estilos();
+  estilosGuardados = estilos;
+  reemplazar(select, h("option", { value: "" }, t("Sin estilo guardado")),
+    ...estilos.map((estilo) => h("option", { value: estilo.id }, estilo.nombre)));
+  select.value = estilos.some((estilo) => estilo.id === anterior) ? anterior : "";
+  $("#f-estilo-biblioteca").hidden = !estilos.length;
+  aplicarEstiloGuardado();
+}
+
+const estiloGuardado = () => estilosGuardados.find((estilo) => estilo.id === $("#f-estilo-guardado").value);
+
+function aplicarEstiloGuardado() {
+  $("#f-estilo-personalizado").hidden = Boolean(estiloGuardado());
+}
+
 // ---- selector de voz: muestra y réplica con consentimiento ----
 let audioMuestra = null;
 let etiquetarMuestra = () => {};
@@ -36,10 +56,10 @@ const detenerMuestra = () => { detenerAudioPanel(); if (audioMuestra) { audioMue
 
 function prepararMuestra() {
   const select = $("#f-voz");
-  const play = boton("Escuchar", { clase: "button--quiet" });
+  const play = boton(t("Escuchar"), { clase: "button--quiet" });
   const etiquetar = (activo) => {
-    play.querySelector("span").textContent = activo ? "Detener" : "Escuchar";
-    play.setAttribute("aria-label", `${activo ? "Detener" : "Escuchar"} la muestra de la voz ${select.selectedOptions[0]?.textContent || ""}`);
+    play.querySelector("span").textContent = activo ? t("Detener") : t("Escuchar");
+    play.setAttribute("aria-label", `${activo ? t("Detener") : t("Escuchar")} la muestra de la voz ${select.selectedOptions[0]?.textContent || ""}`);
   };
   etiquetarMuestra = etiquetar;
   etiquetar(false);
@@ -48,11 +68,11 @@ function prepararMuestra() {
     const audio = new Audio(api.vozPreviewUrl(select.value));
     audioMuestra = audio;
     play.disabled = true;
-    play.querySelector("span").textContent = "Preparando...";
+    play.querySelector("span").textContent = t("Preparando...");
     const fin = () => { if (audioMuestra === audio) audioMuestra = null; play.disabled = false; etiquetar(false); };
     audio.addEventListener("playing", () => { play.disabled = false; etiquetar(true); });
     audio.addEventListener("ended", fin);
-    audio.addEventListener("error", () => { fin(); anunciar("No se pudo reproducir la muestra de esta voz."); reemplazar($("#nuevo-errores"), aviso("error", "No se pudo generar la muestra de esta voz. Elige otra o inténtalo de nuevo.")); });
+    audio.addEventListener("error", () => { fin(); anunciar(t("No se pudo reproducir la muestra de esta voz.")); reemplazar($("#nuevo-errores"), aviso("error", t("No se pudo generar la muestra de esta voz. Elige otra o inténtalo de nuevo."))); });
     audio.play().catch(() => {});
   });
   select.addEventListener("change", () => { detenerMuestra(); etiquetar(false); });
@@ -79,7 +99,7 @@ async function cargarEsfuerzos() {
   for (const opcion of $("#f-esfuerzo").options) {
     const libre = disponibles.includes(opcion.value);
     opcion.disabled = !libre;
-    opcion.dataset.motivo = libre ? "" : "Requiere un modelo de razonamiento en este equipo";
+    opcion.dataset.motivo = libre ? "" : t("Requiere un modelo de razonamiento en este equipo");
     opcion.textContent = opcion.textContent.replace(/ \(no disponible[^)]*\)$/, "") + (libre ? "" : " (no disponible: requiere un modelo de razonamiento)");
   }
   if (!disponibles.includes($("#f-esfuerzo").value)) { $("#f-esfuerzo").value = "low"; aplicarEsfuerzo(); }
@@ -99,19 +119,19 @@ function predeterminarResolucion() {
 /** Valida en cliente (ayuda); el servidor manda. Devuelve lista de {campo, mensaje}. */
 function validar() {
   const errs = [];
-  if (!$("#f-nombre").value.trim()) errs.push({ campo: "#f-nombre", mensaje: "Escribe un nombre para el proyecto." });
+  if (!$("#f-nombre").value.trim()) errs.push({ campo: "#f-nombre", mensaje: t("Escribe un nombre para el proyecto.") });
   const idea = $("#f-prompt").value.trim();
-  if (!idea) errs.push({ campo: "#f-prompt", mensaje: "Cuenta de qué trata el video." });
+  if (!idea) errs.push({ campo: "#f-prompt", mensaje: t("Cuenta de qué trata el video.") });
   const dur = num("#f-min") * 60 + num("#f-seg");
-  if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: "La duración debe estar entre 30 s y 10 min." });
+  if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: t("La duración debe estar entre 30 s y 10 min.") });
   const modo = modoDensidad();
-  const n = num("#f-nodos"); if (modo === "cantidad" && !(Number.isInteger(n) && n >= 3 && n <= 200)) errs.push({ campo: "#f-nodos", mensaje: "Las imágenes exactas van de 3 a 200." });
-  const r = segundosRitmo(); if (modo === "ritmo" && !(r >= 1.5 && r <= 30)) errs.push({ campo: "#f-ritmo-otro", mensaje: "El ritmo va de 1,5 a 30 segundos por imagen." });
-  const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: "El umbral va de 5 a 10." });
-  const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: "Las reescrituras van de 1 a 15." });
-  const pt = num("#f-partes"); if (!(pt >= 1 && pt <= 10)) errs.push({ campo: "#f-partes", mensaje: "Las partes van de 1 a 10." });
+  const n = num("#f-nodos"); if (modo === "cantidad" && !(Number.isInteger(n) && n >= 3 && n <= 200)) errs.push({ campo: "#f-nodos", mensaje: t("Las imágenes exactas van de 3 a 200.") });
+  const r = segundosRitmo(); if (modo === "ritmo" && !(r >= 1.5 && r <= 30)) errs.push({ campo: "#f-ritmo-otro", mensaje: t("El ritmo va de 1,5 a 30 segundos por imagen.") });
+  const u = num("#f-umbral"); if (!(u >= 5 && u <= 10)) errs.push({ campo: "#f-umbral", mensaje: t("El umbral va de 5 a 10.") });
+  const it = num("#f-iter"); if (!(it >= 1 && it <= 15)) errs.push({ campo: "#f-iter", mensaje: t("Las reescrituras van de 1 a 15.") });
+  const pt = num("#f-partes"); if (!(pt >= 1 && pt <= 10)) errs.push({ campo: "#f-partes", mensaje: t("Las partes van de 1 a 10.") });
   if (formatoExacto() && !resolucionValida($("#f-aspecto").value, num("#f-ancho"), num("#f-alto"))) {
-    errs.push({ campo: "#f-ancho", mensaje: "Usa dimensiones pares de 256 a 3840 px y mantén la proporción elegida." });
+    errs.push({ campo: "#f-ancho", mensaje: t("Usa dimensiones pares de 256 a 3840 px y mantén la proporción elegida.") });
   }
   return errs;
 }
@@ -122,18 +142,21 @@ function pintarErrores(errs) {
   if (!errs.length) return reemplazar(cont);
   errs.forEach((e) => $(e.campo)?.setAttribute("aria-invalid", "true"));
   reemplazar(cont, h("div", { class: "notice notice--error", role: "alert" },
-    h("div", null, h("p", { class: "notice__title" }, "Revisa estos campos"),
+    h("div", null, h("p", { class: "notice__title" }, t("Revisa estos campos")),
       h("ul", null, errs.map((e) => h("li", null, h("a", { href: e.campo, onclick: (ev) => { ev.preventDefault(); $(e.campo).focus(); } }, e.mensaje)))))));
   cont.focus();
 }
 
 const AYUDA_MOTOR = {
-  static_png: "Imagen estática: cada escena es una imagen y el video aplica zoom y desplazamiento suaves. Es el modo más rápido.",
-  animated_html: "Animado: cada escena se anima con entrada de los elementos, énfasis del personaje principal y cámara, calculados de la misma escena. Tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y requiere Chromium (o Chrome, Edge o Brave) y FFmpeg, igual que el modo estático. Las escenas con segundo plano y las de más de 30 s usan la imagen estática.",
+  static_png: t("Imagen estática: cada escena es una imagen y el video aplica zoom y desplazamiento suaves. Es el modo más rápido."),
+  animated_html: t("El modo Animado añade movimiento de cámara y entradas. En Simple y eficaz y Cómic cálido sincroniza la boca con la voz y anima expresiones, recorridos, abrazos y acciones como abrir una puerta o recoger un objeto. Puedes narrar «camina de perfil bajo la lluvia» o «da media vuelta». En las reacciones individuales, la cámara se acerca con la tensión y se aleja con la calma. La luz sigue al personaje y los planos compatibles pueden continuar una acción. Tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y requiere Chromium (o Chrome, Edge o Brave) y FFmpeg, igual que el modo estático. Las escenas con segundo plano y las de más de 30 s usan la imagen estática."),
 };
 
 function aplicarMotor() {
-  $("#f-motor-ayuda").textContent = AYUDA_MOTOR[$("#f-motor").value] ?? "";
+  const motor = $("#f-motor").value;
+  const notas = [AYUDA_MOTOR[motor]];
+  if (motor === "animated_html" && modoIa() !== "hibrido") notas.push(t("Tu IA de pago puede planear y animar por separado a los personajes, los objetos y la cámara."));
+  $("#f-motor-ayuda").textContent = notas.join(" ");
 }
 
 const modoDensidad = () => form.querySelector("input[name=densidad]:checked").value;
@@ -164,16 +187,16 @@ function pintarReferencias() {
     const miniatura = h("img", { src: URL.createObjectURL(archivo), alt: "" });
     miniatura.addEventListener("load", () => URL.revokeObjectURL(miniatura.src), { once: true });
     return h("li", null, miniatura, h("span", null, `${archivo.name} · ${(archivo.size / 1048576).toFixed(1)} MB`),
-      boton("Quitar", { clase: "button--quiet", onclick: () => { referencias.splice(i, 1); pintarReferencias(); } }));
+      boton(t("Quitar"), { clase: "button--quiet", onclick: () => { referencias.splice(i, 1); pintarReferencias(); } }));
   }));
 }
 
 function elegirReferencias(archivos) {
   const rechazados = [];
   for (const archivo of archivos) {
-    if (referencias.length >= LIMITE_REFERENCIAS) { rechazados.push(`${archivo.name}: ya hay ${LIMITE_REFERENCIAS} imágenes`); continue; }
-    if (!TIPOS_REFERENCIA.includes(archivo.type)) { rechazados.push(`${archivo.name}: usa PNG, JPEG o WebP`); continue; }
-    if (archivo.size > LIMITE_BYTES) { rechazados.push(`${archivo.name}: pesa más de 5 MB`); continue; }
+    if (referencias.length >= LIMITE_REFERENCIAS) { rechazados.push(frase`${archivo.name}: ya hay ${LIMITE_REFERENCIAS} imágenes`); continue; }
+    if (!TIPOS_REFERENCIA.includes(archivo.type)) { rechazados.push(frase`${archivo.name}: usa PNG, JPEG o WebP`); continue; }
+    if (archivo.size > LIMITE_BYTES) { rechazados.push(frase`${archivo.name}: pesa más de 5 MB`); continue; }
     if (referencias.some((r) => r.name === archivo.name && r.size === archivo.size)) continue;
     referencias.push(archivo);
   }
@@ -184,7 +207,10 @@ function elegirReferencias(archivos) {
 
 /** El bloque de estilo propio solo existe cuando una IA de pago ilustra (modos optimizado y detallado). */
 function aplicarModoIa() {
-  $("#f-estilo-propio").hidden = modoIa() === "hibrido";
+  const local = modoIa() === "hibrido";
+  $("#f-estilo-propio").hidden = local;
+  $("#f-estilo-pago").hidden = local;
+  aplicarMotor();
 }
 
 const rutaIa = () => form.querySelector("input[name=ia-ruta]:checked").value;
@@ -193,9 +219,9 @@ const proveedorIa = () => ($("#f-ia-proveedor").value === "otra" ? $("#f-ia-otra
 /** Qué falta para que la IA de pago pueda empezar; vacío si todo está elegido y autorizado. */
 export function faltaIa({ modo, proveedor, ruta, consentimiento, terminos }) {
   if (modo === "hibrido") return "";
-  if (!proveedor) return "Elige qué IA de pago usarás.";
-  if (!consentimiento) return "Autoriza que esa IA reciba el texto del proyecto, o cambia al modo híbrido.";
-  if (ruta === "cli" && !terminos) return "Confirma que los términos de tu suscripción permiten la línea de comandos.";
+  if (!proveedor) return t("Elige qué IA de pago usarás.");
+  if (!consentimiento) return t("Autoriza que esa IA reciba el texto del proyecto, o cambia al modo híbrido.");
+  if (ruta === "cli" && !terminos) return t("Confirma que los términos de tu suscripción permiten la línea de comandos.");
   return "";
 }
 
@@ -204,13 +230,15 @@ function faltaIaForm() {
     consentimiento: $("#f-ia-consentimiento").checked, terminos: $("#f-ia-terminos").checked });
 }
 
-function ajustesIa() {
+function ajustesIa(guardado) {
   const modo = modoIa();
-  if (modo === "hibrido") return {};
-  const descripcion = $("#f-estilo-texto").value.trim();
+  const origen = $("#f-reparto").value;
+  const reparto = origen ? { cast_from_project: origen } : {};
+  if (modo === "hibrido") return origen ? { ia: reparto } : {};
+  const descripcion = (guardado ? guardado.descripcion : $("#f-estilo-texto").value).trim();
   const ruta = rutaIa();
-  return { ia: {
-    mode: modo, route: ruta, provider: proveedorIa(),
+  return { calidad_visual: $("#f-calidad-visual").value, detalle_obra: $("#f-detalle-obra").value || null, ia: {
+    ...reparto, mode: modo, route: ruta, provider: proveedorIa(),
     third_party_consent: $("#f-ia-consentimiento").checked,
     ...(ruta === "cli" ? { cli_terms_acknowledged: $("#f-ia-terminos").checked } : {}),
     ...(descripcion ? { style: { description: descripcion } } : {}),
@@ -219,13 +247,17 @@ function ajustesIa() {
 
 function aplicarIaPago() {
   $("#f-ia-otra").hidden = $("#f-ia-proveedor").value !== "otra";
-  $("#f-ia-terminos-fila").hidden = rutaIa() !== "cli";
+  const ruta = rutaIa();
+  $("#f-ia-terminos-fila").hidden = ruta !== "cli";
+  $("#f-ia-mcp-ayuda").hidden = ruta !== "mcp";
   const aviso = $("#f-ia-error");
   aviso.hidden = true;
   aviso.textContent = "";
 }
 
-function cuerpo() {
+function cuerpo(guardado) {
+  const tono = $("#f-tono-libre").value.trim();
+  const restricciones = [$("#f-restr-libre").value.trim(), tono && frase`Tono: ${tono}.`].filter(Boolean).join("\n");
   return {
     nombre: $("#f-nombre").value.trim(),
     prompt_inicial: $("#f-prompt").value.trim(),
@@ -233,7 +265,7 @@ function cuerpo() {
     ajustes: {
       estilo: {
         preset: $("#f-estilo").value,
-        aspecto: formatoExacto() ? $("#f-aspecto").value : "9:16",
+        aspecto: $("#f-aspecto").value,
         acento: null,
         ...(formatoExacto() ? { resolucion: { ancho: num("#f-ancho"), alto: num("#f-alto") } } : {}),
       },
@@ -247,19 +279,23 @@ function cuerpo() {
       render_engine: $("#f-motor").value,
       tonos_guion: marcados("tono"),
       restricciones_guion_catalogo: marcados("restriccion"),
-      restricciones_guion: $("#f-restr-libre").value.trim(),
+      restricciones_guion: restricciones,
       incluir_subtitulos: $("#f-subs").checked,
       partes_video: num("#f-partes"),
       voz: { builtin: $("#f-voz").value },
       modo_voz: form.querySelector("input[name=modo-voz]:checked").value,
-      ...ajustesIa(),
-      idioma: "es",
+      ...ajustesIa(guardado),
+      idioma: $("#f-idioma").value,
       modo_imagen: "spec",
     },
   };
 }
 
 export function iniciarNuevo() {
+  const idioma = $("#f-idioma");
+  idioma.value = idiomaApp();
+  idioma.addEventListener("change", () => refrescarSelectorVoz());
+
   reemplazar($("#f-aspecto"), ...Object.entries(FORMATOS).map(([aspecto, formato]) => h("option", { value: aspecto }, formato.nombre)));
   predeterminarResolucion();
   $("#f-aspecto").addEventListener("change", predeterminarResolucion);
@@ -280,6 +316,7 @@ export function iniciarNuevo() {
     panel.hidden = abierto;
   }));
   $("#f-estilo-texto").addEventListener("input", (e) => { $("#f-estilo-cuenta").textContent = String(e.target.value.length); });
+  $("#f-estilo-guardado").addEventListener("change", aplicarEstiloGuardado);
   $("#f-estilo-archivos").addEventListener("change", (e) => { elegirReferencias(Array.from(e.target.files)); e.target.value = ""; });
   $("#f-motor").addEventListener("change", aplicarMotor);
   aplicarMotor();
@@ -289,8 +326,17 @@ export function iniciarNuevo() {
   }));
   $("#btn-nuevo").addEventListener("click", async () => {
     pintarErrores([]);
+    $("#btn-crear").disabled = false;
+    $("#btn-crear").textContent = t("Crear y abrir");
+    reemplazar($("#f-reparto"), h("option", { value: "" }, t("Reparto nuevo")));
+    $("#f-reparto-fila").hidden = true;
     dlg.showModal();
-    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos()]); }
+    api.listarProyectos().then((proyectos) => {
+      const disponibles = proyectos.filter((p) => p.estado !== "BORRADOR");
+      $("#f-reparto").append(...disponibles.map((p) => h("option", { value: p.id }, p.nombre)));
+      $("#f-reparto-fila").hidden = !disponibles.length;
+    }).catch(() => { $("#f-reparto-fila").hidden = true; });
+    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos(), cargarEstilosGuardados()]); }
     catch (e) { reemplazar($("#nuevo-errores"), aviso("error", mensajeError(e))); }
   });
   $("#btn-cancelar-nuevo").addEventListener("click", () => dlg.close());
@@ -309,27 +355,37 @@ export function iniciarNuevo() {
       return;
     }
     const btn = $("#btn-crear");
-    btn.disabled = true; btn.textContent = "Creando...";
+    btn.disabled = true; btn.textContent = t("Creando...");
     try {
-      const r = await api.crearProyecto(cuerpo());
+      const usaIaDePago = modoIa() !== "hibrido";
+      const guardado = usaIaDePago ? estiloGuardado() : null;
+      const solicitud = cuerpo(guardado);
+      // Lee todas las imágenes guardadas antes de crear para detectar una referencia eliminada.
+      const archivos = guardado
+        ? await Promise.all(guardado.imagenes.map(async (imagen) => {
+          const blob = await api.descargarImagenEstilo(guardado.id, imagen.id);
+          return new File([blob], guardado.nombre, { type: blob.type });
+        }))
+        : usaIaDePago ? [...referencias] : [];
+      const r = await api.crearProyecto(solicitud);
       // Las imágenes de referencia se suben al proyecto ya creado, una a una; si alguna falla se avisa sin perder el proyecto.
       const fallidas = [];
-      if (modoIa() !== "hibrido") {
-        for (const archivo of referencias) {
-          try { await api.subirReferenciaEstilo(r.id, archivo); } catch (e) { fallidas.push(archivo.name); }
-        }
+      for (const archivo of archivos) {
+        try { await api.subirReferenciaEstilo(r.id, archivo); } catch (e) { fallidas.push(archivo.name); }
       }
       if (fallidas.length) {
-        reemplazar($("#nuevo-errores"), aviso("error", `El proyecto se creó, pero no se pudieron subir: ${fallidas.join(", ")}.`,
-          h("a", { class: "button", href: `/proyecto.html?id=${encodeURIComponent(r.id)}` }, "Abrir el proyecto")));
-        btn.disabled = false; btn.textContent = "Crear y abrir";
+        reemplazar($("#nuevo-errores"), aviso("error", frase`El proyecto se creó, pero no se pudieron subir: ${fallidas.join(", ")}.`,
+          h("a", { class: "button", href: `/proyecto.html?id=${encodeURIComponent(r.id)}` }, t("Abrir el proyecto"))));
+        $("#nuevo-errores").focus();
         return;
       }
       location.href = `/proyecto.html?id=${encodeURIComponent(r.id)}`;
     } catch (e) {
-      const detalle = e.status === 400 || e.status === 422 ? "El servidor rechazó algún dato. Revísalos e inténtalo de nuevo." : mensajeError(e);
+      const detalle = e.details?.errors?.[0]?.code === "empty_cast"
+        ? t("El proyecto elegido aún no tiene personajes con nombre. Elige otro o selecciona Reparto nuevo.")
+        : e.status === 400 || e.status === 422 ? t("El servidor rechazó algún dato. Revísalos e inténtalo de nuevo.") : mensajeError(e);
       reemplazar($("#nuevo-errores"), aviso("error", detalle));
-      btn.disabled = false; btn.textContent = "Crear y abrir";
+      btn.disabled = false; btn.textContent = t("Crear y abrir");
     }
   });
 }

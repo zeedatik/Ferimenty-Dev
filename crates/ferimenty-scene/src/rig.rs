@@ -225,8 +225,7 @@ fn tree(svg: &str) -> (Vec<Node>, std::collections::BTreeMap<String, usize>) {
     let mut nodes = vec![Node::default()];
     let mut stack = vec![0];
     let mut ids = std::collections::BTreeMap::new();
-    loop {
-        let Ok(event) = xml.read_event() else { break };
+    while let Ok(event) = xml.read_event() {
         match &event {
             Event::Start(e) | Event::Empty(e) => {
                 let parent = *stack.last().unwrap();

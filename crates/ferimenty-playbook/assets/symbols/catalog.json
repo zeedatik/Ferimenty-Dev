@@ -9,6 +9,7 @@
     "marks.svg",
     "outfits.svg",
     "backdrops.svg",
+    "nature.svg",
     "pixel-backdrops.svg",
     "bodies.svg"
   ],
@@ -56,6 +57,7 @@
     "marcha",
     "corre",
     "senala",
+    "senala-arriba",
     "levanta-mano",
     "cubre-oidos",
     "escribe",
@@ -420,6 +422,11 @@
         "apuntando"
       ]
     },
+    "senala-arriba": {
+      "rot": 0, "dy": 0, "sx": 1, "sy": 1, "shadow": 1,
+      "arms": "a-up", "face_dx": 0.03,
+      "aliases": ["señala hacia arriba", "señala arriba", "apunta hacia arriba", "señalando hacia arriba"]
+    },
     "levanta-mano": {
       "rot": 0,
       "dy": 0,
@@ -428,7 +435,7 @@
       "shadow": 1,
       "arms": "a-point",
       "face_dx": 0.03,
-      "aliases": ["levanta la mano", "levantó la mano", "levantando la mano", "alza la mano", "alzó la mano", "con la mano en alto", "levantó el brazo", "alzó el brazo", "con el brazo en alto", "hizo señas"]
+      "aliases": ["mano levantada", "brazo levantado", "levanta la mano", "levantó la mano", "levantando la mano", "alza la mano", "alzó la mano", "con la mano en alto", "levantó el brazo", "alzó el brazo", "con el brazo en alto", "hizo señas"]
     },
     "cubre-oidos": {
       "rot": 0,
@@ -547,6 +554,9 @@
     }
   },
   "backdrops": {
+    "mar-abierto": {"label":"mar abierto","aliases":["en el mar","sobre el mar","océano","alta mar","superficie del mar","costa marina"],"native_cast":[]},
+    "bajo-agua": {"label":"bajo el agua","aliases":["fondo marino","fondo del mar","arrecife","profundidades del océano","bajo la superficie del mar"],"native_cast":[]},
+    "bosque": {"label":"bosque","aliases":["bosques","pinar","arboleda","bosque de pinos"],"native_cast":[]},
     "interior-cuerpo": {
       "label": "interior del cuerpo",
       "aliases": [

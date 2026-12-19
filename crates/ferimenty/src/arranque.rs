@@ -77,6 +77,7 @@ pub struct ArranqueState {
     pub terms_version: Option<String>,
     pub terms_accepted_at: Option<String>,
     pub model: LocalModel,
+    pub english_ui: bool,
 }
 
 impl ArranqueState {
@@ -107,6 +108,7 @@ impl ArranqueState {
 
     fn to_json(&self) -> Value {
         json!({
+            "idioma_ui": if self.english_ui { "en" } else { "es" },
             "terminos": {"version": self.terms_version, "aceptados_en": self.terms_accepted_at},
             "modelo_local": {
                 "estado": self.model.phase.as_str(),
@@ -133,6 +135,7 @@ impl ArranqueState {
             model.message = "La descarga se interrumpió; puedes reintentarla.".into();
         }
         Self {
+            english_ui: v["idioma_ui"].as_str() == Some("en"),
             terms_version: text(&v["terminos"]["version"]),
             terms_accepted_at: text(&v["terminos"]["aceptados_en"]),
             model,
@@ -448,9 +451,7 @@ impl FirstRunService {
     fn update(&self, f: impl FnOnce(&mut ArranqueState)) {
         let mut g = self.inner.lock().unwrap();
         f(&mut g.state);
-        let snapshot = g.state.clone();
-        drop(g);
-        self.persist(&snapshot);
+        self.persist(&g.state);
     }
 
     fn snapshot(&self) -> ArranqueState {
@@ -470,6 +471,27 @@ impl FirstRunService {
 
 #[async_trait]
 impl FirstRun for FirstRunService {
+    fn ui_language(&self) -> &'static str {
+        if self.inner.lock().unwrap().state.english_ui {
+            "en"
+        } else {
+            "es"
+        }
+    }
+
+    fn set_ui_language(&self, language: &str) -> Result<(), FerimentyError> {
+        if !matches!(language, "es" | "en") {
+            return Err(invalid("/idioma", "elige es o en".into()));
+        }
+        let mut inner = self.inner.lock().unwrap();
+        let mut next = inner.state.clone();
+        next.english_ui = language == "en";
+        next.save(&self.path)
+            .map_err(|e| FerimentyError::Internal(format!("idioma: {e}")))?;
+        inner.state = next;
+        Ok(())
+    }
+
     async fn status(&self, voice_state: &str) -> Value {
         let s = self.snapshot();
         let installing = s.model.phase == ModelPhase::Installing;

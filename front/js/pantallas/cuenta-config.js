@@ -1,3 +1,4 @@
+import { frase, t } from "../nucleo/idioma.js";
 // configuracion.html (sección «Tu cuenta»; el resto de la pantalla vive en configuracion.js) (docs/18 DD-1, DD-13). La app nunca pide contraseña ni muestra formularios de pago:
 // iniciar sesión, administrar la cuenta y ver planes ocurren en el navegador del sistema.
 import * as api from "../nucleo/api.js";
@@ -18,8 +19,8 @@ async function irALaWeb(destino, texto) {
   try {
     const r = await abrirWeb(destino);
     mensajeWeb = r.navegador_abierto
-      ? h("p", { role: "status", class: "text-soft" }, `Abrimos tu navegador para ${texto}. Cuando termines, vuelve aquí y esta pantalla se actualiza sola.`)
-      : h("div", { class: "stack", role: "status" }, h("p", null, "No pudimos abrir tu navegador solo. Ábrelo desde este botón:"), enlaceNavegador(r.url, "Abrir en tu navegador"));
+      ? h("p", { role: "status", class: "text-soft" }, frase`Abrimos tu navegador para ${texto}. Cuando termines, vuelve aquí y esta pantalla se actualiza sola.`)
+      : h("div", { class: "stack", role: "status" }, h("p", null, t("No pudimos abrir tu navegador solo. Ábrelo desde este botón:")), enlaceNavegador(r.url, t("Abrir en tu navegador")));
   } catch {
     mensajeWeb = aviso("warn", MENSAJE_SIN_CONEXION);
   }
@@ -28,16 +29,16 @@ async function irALaWeb(destino, texto) {
 
 async function cerrarSesion() {
   const si = await confirmar({
-    titulo: "Cerrar sesión",
-    texto: "Dejarás de usar tu cuenta en este equipo. Tus proyectos se quedan aquí y podrás crear 1 video al día sin cuenta. Puedes iniciar sesión de nuevo cuando quieras.",
-    aceptar: "Cerrar sesión",
+    titulo: t("Cerrar sesión"),
+    texto: t("Dejarás de usar tu cuenta en este equipo. Tus proyectos se quedan aquí y podrás crear 1 video al día sin cuenta. Puedes iniciar sesión de nuevo cuando quieras."),
+    aceptar: t("Cerrar sesión"),
   });
   if (!si) return;
   try {
     cuenta = await api.cuentaCerrarSesion();
     mensajeWeb = null;
     pintar();
-    anunciar("Cerraste la sesión");
+    anunciar(t("Cerraste la sesión"));
   } catch (e) {
     mensajeWeb = aviso("error", mensajeError(e));
     pintar();
@@ -49,9 +50,9 @@ function pintar() {
   zona.setAttribute("aria-busy", "false");
   const c = cuenta;
   const vinculada = c.estado === "vinculada";
-  const titulo = vinculada ? `Sesión iniciada: ${c.correo || "tu cuenta"}`
-    : c.estado === "invitado" ? "Usas Ferimenty sin cuenta"
-      : "Todavía no iniciaste sesión";
+  const titulo = vinculada ? frase`Sesión iniciada: ${c.correo || "tu cuenta"}`
+    : c.estado === "invitado" ? t("Usas Ferimenty sin cuenta")
+      : t("Todavía no iniciaste sesión");
   const cuota = textoCuota(c);
   const renov = c.cuota && c.cuota.limite !== null ? textoRenovacion(c) : null;
   flujo = vinculada ? null : flujoVinculo({
@@ -63,14 +64,14 @@ function pintar() {
       h("p", { class: "status-line", id: "cuenta-titulo" }, titulo),
       h("dl", { class: "facts" },
         ...filaDato("Plan", nombrePlan(c.plan)),
-        ...filaDato("Videos de hoy", cuota),
-        ...filaDato("Renovación", renov))),
+        ...filaDato(t("Videos de hoy"), cuota),
+        ...filaDato(t("Renovación"), renov))),
     vinculada ? null : h("p", { class: "text-soft" }, "Sin cuenta puedes crear 1 video al día; con una cuenta, 4 al día, y con un plan de pago, sin tope. Al iniciar sesión abrimos tu navegador: tus datos se escriben ahí, nunca en esta ventana."),
     flujo ? flujo.nodo : null,
     h("div", { class: "cuenta__acciones" },
-      vinculada ? boton("Administrar mi cuenta", { id: "btn-administrar", onclick: () => irALaWeb("cuenta", "administrar tu cuenta") }) : null,
-      boton("Ver planes", { id: "btn-planes", clase: "button--quiet", onclick: () => irALaWeb("planes", "ver los planes") }),
-      vinculada ? boton("Cerrar sesión", { id: "btn-cerrar-sesion", clase: "button--quiet", onclick: cerrarSesion }) : null),
+      vinculada ? boton(t("Administrar mi cuenta"), { id: "btn-administrar", onclick: () => irALaWeb("cuenta", "administrar tu cuenta") }) : null,
+      boton(t("Ver planes"), { id: "btn-planes", clase: "button--quiet", onclick: () => irALaWeb("planes", "ver los planes") }),
+      vinculada ? boton(t("Cerrar sesión"), { id: "btn-cerrar-sesion", clase: "button--quiet", onclick: cerrarSesion }) : null),
     mensajeWeb);
   if (flujo) flujo.retomar(c);
 }
@@ -81,7 +82,7 @@ async function cargar() {
     pintar();
   } catch {
     zona.setAttribute("aria-busy", "false");
-    reemplazar(zona, aviso("warn", MENSAJE_SIN_CONEXION, boton("Reintentar", { clase: "button--quiet", onclick: cargar })));
+    reemplazar(zona, aviso("warn", MENSAJE_SIN_CONEXION, boton(t("Reintentar"), { clase: "button--quiet", onclick: cargar })));
   }
 }
 

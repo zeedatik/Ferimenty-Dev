@@ -85,6 +85,15 @@ pub fn stage_guide(stage: u8) -> Option<&'static str> {
     Some(section[..end].trim())
 }
 
+/// Contrato compartido por la herramienta MCP y la validación de escenas almacenadas.
+pub fn rig_schema() -> serde_json::Value {
+    let schema: serde_json::Value = serde_json::from_str(SCENE_SCHEMA).expect("scene schema");
+    schema
+        .pointer("/properties/art/properties/motion/properties/rig")
+        .expect("motion.rig")
+        .clone()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,13 +162,4 @@ mod tests {
         assert_eq!(invalid_examples().len(), 12);
         assert!(anti_patterns().contains("html-libre"));
     }
-}
-
-/// Contrato compartido por la herramienta MCP y la validación de escenas almacenadas.
-pub fn rig_schema() -> serde_json::Value {
-    let schema: serde_json::Value = serde_json::from_str(SCENE_SCHEMA).expect("scene schema");
-    schema
-        .pointer("/properties/art/properties/motion/properties/rig")
-        .expect("motion.rig")
-        .clone()
 }

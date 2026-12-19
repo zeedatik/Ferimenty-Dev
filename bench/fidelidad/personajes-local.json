@@ -1,0 +1,14 @@
+{
+  "memoria": {
+    "setting": {"place":"Pueblo junto al bosque","era":"Actual","backdrop":"Casas y caminos entre árboles"},
+    "cast": [
+      {"name":"Inés","symbol_id":"cuerpo","anchor":"Mujer de pelo rizado castaño y chaqueta larga de color amarillo","accessories":["gafas"]},
+      {"name":"Bruno","symbol_id":"defensa","anchor":"Hombre de cabello corto negro y camisa azul","accessories":[]}
+    ]
+  },
+  "narraciones": [
+    {"id":"P01","tipo":"solo","fase":"gancho","emocion":"humor","reparto":["Inés"],"concepto":"El saludo","texto":"En el bosque, Inés sonríe y levanta una mano para saludar."},
+    {"id":"P02","tipo":"duo","fase":"concepto","emocion":"tension","reparto":["Bruno","Inés"],"concepto":"Un encuentro","texto":"En la calle, Bruno se acerca a Inés. Ella lo mira preocupada."},
+    {"id":"P03","tipo":"solo","fase":"cierre","emocion":"revelation","reparto":["Inés"],"concepto":"La respuesta","texto":"En la biblioteca, Inés señala hacia arriba con expresión de sorpresa."}
+  ]
+}

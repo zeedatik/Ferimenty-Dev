@@ -627,3 +627,25 @@ fn brief_without_sequence_or_facts_does_not_serialize_them() {
     let again: SceneBrief = serde_json::from_value(json).unwrap();
     assert_eq!(again, brief);
 }
+
+#[test]
+fn an_unaccented_name_resolves_only_when_unambiguous() {
+    let mut p = full_project();
+    let cast = &mut p.guion.versiones[0].story_memory.as_mut().unwrap().cast;
+    cast[0].name = "Inés".into();
+    p.beats[0].personajes_presentes = vec!["INES".into()];
+    p.beats[0].texto_narracion = "Ella saluda desde la puerta.".into();
+    let brief = brief_for(&p, &[]);
+    assert_eq!(brief.cast.len(), 1);
+    assert_eq!(brief.cast[0].name, "Inés");
+    let figure = serde_json::from_value(json!({
+        "who":"Ines","intent":"saluda","size":"large"
+    }))
+    .unwrap();
+    assert_eq!(
+        ferimenty_playbook::brief::directed_symbol(&brief, &figure),
+        Some("doctor")
+    );
+    p.guion.versiones[0].story_memory.as_mut().unwrap().cast[1].name = "Ínes".into();
+    assert!(brief_for(&p, &[]).cast.is_empty());
+}

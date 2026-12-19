@@ -150,16 +150,6 @@ pub(super) async fn carry_story_subject(ctx: &Ctx, p: &Project, direction: &mut 
     }
 }
 
-/// Especies que ya tienen una plantilla propia: sus rasgos no se piden.
-const OWN_TEMPLATE: [&str; 6] = [
-    "pangolin",
-    "jirafa",
-    "ajolote",
-    "tortuga",
-    "bicicleta",
-    "mariposa",
-];
-
 type Features = Mutex<HashMap<String, Value>>;
 
 fn features_cache() -> &'static Features {
@@ -196,8 +186,9 @@ pub(super) async fn describe_features(ctx: &Ctx, direction: &SceneDirection, nar
         return;
     };
     let key = subject.name.to_lowercase();
-    let head = subject_class::head_word(&subject.name).unwrap_or_default();
-    if OWN_TEMPLATE.contains(&head.as_str())
+    if subject_class::known_subject(&subject.name)
+        .and_then(|(head, _)| super::scene_drawing::specific_template(head))
+        .is_some()
         || features_cache()
             .lock()
             .ok()

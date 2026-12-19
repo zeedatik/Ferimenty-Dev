@@ -33,10 +33,46 @@ impl FsArtifactStore {
 
     fn project_dir(&self, id: &ProjectId) -> Result<PathBuf, FerimentyError> {
         let s = id.as_str();
-        if s.is_empty() || s == "." || s.contains(['/', '\\', '\0']) || s.contains("..") {
+        if !matches!(Path::new(s).components().next(), Some(Component::Normal(_)))
+            || s.contains(['/', '\\', '\0'])
+            || s.contains("..")
+        {
             return Err(FerimentyError::PathDenied(format!("id de proyecto: {s}")));
         }
         Ok(self.root.join(s))
+    }
+
+    /// La raíz configurada es de confianza. Comprobar antes de crear carpetas o usar la ruta.
+    /// La ruta devuelta por el puerto no protege de sustituciones posteriores por otro proceso.
+    async fn checked(&self, path: PathBuf) -> Result<PathBuf, FerimentyError> {
+        let root = self.root.clone();
+        tokio::task::spawn_blocking(move || {
+            let denied = || FerimentyError::PathDenied("ruta indirecta del proyecto".into());
+            let mut current = root.clone();
+            for part in path.strip_prefix(&root).map_err(|_| denied())? {
+                current.push(part);
+                match std::fs::symlink_metadata(&current) {
+                    Ok(meta) => {
+                        if meta.is_symlink() {
+                            return Err(denied());
+                        }
+                        #[cfg(windows)]
+                        {
+                            use std::os::windows::fs::MetadataExt;
+                            const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+                            if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                                return Err(denied());
+                            }
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+                    Err(e) => return Err(io_err(e)),
+                }
+            }
+            Ok(path)
+        })
+        .await
+        .map_err(|e| FerimentyError::Internal(format!("fs: {e}")))?
     }
 
     /// Ruta absoluta validada (sin tocar el disco).
@@ -79,7 +115,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 #[async_trait]
 impl ArtifactStore for FsArtifactStore {
     async fn resolve(&self, id: &ProjectId, rel: &str) -> Result<PathBuf, FerimentyError> {
-        let t = self.target(id, rel)?;
+        let t = self.checked(self.target(id, rel)?).await?;
         if let Some(parent) = t.parent() {
             tokio::fs::create_dir_all(parent).await.map_err(io_err)?;
         }
@@ -97,8 +133,8 @@ impl ArtifactStore for FsArtifactStore {
         let name = t.file_name().unwrap_or_default().to_string_lossy();
         let n = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let tmp = t.with_file_name(format!(".{name}.{}.{n}.tmp", std::process::id()));
+        let mut f = tokio::fs::File::create_new(&tmp).await.map_err(io_err)?;
         let res = async {
-            let mut f = tokio::fs::File::create(&tmp).await?;
             f.write_all(bytes).await?;
             f.sync_all().await?;
             drop(f);
@@ -113,14 +149,17 @@ impl ArtifactStore for FsArtifactStore {
     }
 
     async fn exists(&self, id: &ProjectId, rel: &str) -> bool {
-        match self.target(id, rel) {
-            Ok(p) => tokio::fs::try_exists(p).await.unwrap_or(false),
-            Err(_) => false,
-        }
+        let Ok(path) = self.target(id, rel) else {
+            return false;
+        };
+        let Ok(path) = self.checked(path).await else {
+            return false;
+        };
+        tokio::fs::try_exists(path).await.unwrap_or(false)
     }
 
     async fn remove_file(&self, id: &ProjectId, rel: &str) -> Result<(), FerimentyError> {
-        let t = self.target(id, rel)?;
+        let t = self.checked(self.target(id, rel)?).await?;
         match tokio::fs::remove_file(t).await {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -129,7 +168,7 @@ impl ArtifactStore for FsArtifactStore {
     }
 
     async fn remove_project(&self, id: &ProjectId) -> Result<(), FerimentyError> {
-        let dir = self.project_dir(id)?;
+        let dir = self.checked(self.project_dir(id)?).await?;
         match tokio::fs::remove_dir_all(dir).await {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -138,7 +177,7 @@ impl ArtifactStore for FsArtifactStore {
     }
 
     async fn list_renders(&self, id: &ProjectId) -> Result<Vec<RenderFile>, FerimentyError> {
-        let dir = self.project_dir(id)?.join("renders");
+        let dir = self.checked(self.project_dir(id)?.join("renders")).await?;
         let mut rd = match tokio::fs::read_dir(dir).await {
             Ok(rd) => rd,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),

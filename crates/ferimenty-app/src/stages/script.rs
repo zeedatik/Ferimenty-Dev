@@ -237,7 +237,8 @@ async fn iterate(
         }
         texto = next;
         push_version(p, ctx, version, texto.clone());
-        findings = crate::dialogue::check_script(&texto, band, suggested.as_deref());
+        findings =
+            crate::dialogue::check_script(&texto, band, suggested.as_deref(), &p.ajustes.idioma);
         if purpose != Editorial::Story {
             findings
                 .errors

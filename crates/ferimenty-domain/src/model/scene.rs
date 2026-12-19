@@ -6,6 +6,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct SceneSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewpoint: Option<FigureView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elevation: Option<ViewAngle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub atmosphere: Vec<AmbientEffect>,
     pub schema_version: u32,
     pub scene_id: String,
     pub beat_id: String,
@@ -267,6 +273,15 @@ pub enum Staging {
     StepsIntoDepth,
     LookingOut,
     Presenting,
+    Facing,
+    Conversation,
+    Embrace,
+    Handoff,
+    OpenDoor,
+    SitDown,
+    PickUp,
+    ClimbStairs,
+    Hammer,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -356,7 +371,29 @@ pub struct Figures {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
+pub struct ArtBackdrop {
+    pub place: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contacts: Vec<GroundContact>,
+}
+
+/// Centro del apoyo y ancho de la huella, en porcentajes del lienzo.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct GroundContact {
+    pub x: u8,
+    pub y: u8,
+    pub width: u8,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct Background {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistance: Option<ArtBackdrop>,
+    /// PNG indexado de difusión local. Se conserva para recapturas sin el modelo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_png: Option<String>,
     pub token: String,
     pub vignette: u8,
     /// Fondo ambiental del catálogo (`interior-cuerpo`, `biblioteca`...), contrato v10.
@@ -404,6 +441,38 @@ pub struct CharacterLook {
     pub garment_color: Option<LookColor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hair_color: Option<LookColor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<SkinTone>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facial_hair: Option<FacialHair>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub garment: Option<Garment>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum SkinTone {
+    Light,
+    Medium,
+    Brown,
+    Dark,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum FacialHair {
+    Beard,
+    Mustache,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Garment {
+    Shirt,
+    Hoodie,
+    Dress,
+    Coat,
+    Sweater,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -517,4 +586,33 @@ pub struct Fragment {
     pub viewbox: String,
     /// <= 16 KB, <= 40 nodos, lista blanca de etiquetas.
     pub svg: String,
+}
+
+/// Una figura local sola. En los giros la imagen fija muestra el destino.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum FigureView {
+    ProfileLeft,
+    ProfileRight,
+    Back,
+    TurnLeft,
+    TurnRight,
+    TurnAway,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum ViewAngle {
+    High,
+    Low,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum AmbientEffect {
+    Vegetation,
+    Wind,
+    Rain,
+    Water,
+    Smoke,
 }

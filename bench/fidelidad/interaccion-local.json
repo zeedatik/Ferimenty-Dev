@@ -1,0 +1,75 @@
+{
+  "memoria": {
+    "setting": {
+      "place": "Pueblo junto al bosque",
+      "era": "Actual",
+      "backdrop": "Casas y caminos entre árboles"
+    },
+    "cast": [
+      {
+        "name": "Inés",
+        "symbol_id": "cuerpo",
+        "anchor": "Mujer de pelo rizado castaño y chaqueta larga de color amarillo",
+        "accessories": [
+          "gafas"
+        ]
+      },
+      {
+        "name": "Bruno",
+        "symbol_id": "defensa",
+        "anchor": "Hombre de cabello corto negro y camisa azul",
+        "accessories": []
+      }
+    ]
+  },
+  "narraciones": [
+    {
+      "id": "I01",
+      "tipo": "duo",
+      "fase": "concepto",
+      "emocion": "humor",
+      "reparto": [
+        "Inés",
+        "Bruno"
+      ],
+      "concepto": "La entrega",
+      "texto": "En la calle, Bruno le entrega un sobre rojo a Inés."
+    },
+    {
+      "id": "I02",
+      "tipo": "duo",
+      "fase": "concepto",
+      "emocion": "humor",
+      "reparto": [
+        "Inés",
+        "Bruno"
+      ],
+      "concepto": "El reencuentro",
+      "texto": "Inés y Bruno se abrazan en el parque después del viaje."
+    },
+    {
+      "id": "I03",
+      "tipo": "duo",
+      "fase": "concepto",
+      "emocion": "humor",
+      "reparto": [
+        "Inés",
+        "Bruno"
+      ],
+      "concepto": "La conversación",
+      "texto": "En la calle, Inés y Bruno conversan sobre su viaje."
+    },
+    {
+      "id": "I04",
+      "tipo": "duo",
+      "fase": "concepto",
+      "emocion": "humor",
+      "reparto": [
+        "Inés",
+        "Bruno"
+      ],
+      "concepto": "La mirada",
+      "texto": "Inés y Bruno se miran en silencio en la biblioteca."
+    }
+  ]
+}

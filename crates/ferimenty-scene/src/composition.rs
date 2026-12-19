@@ -162,6 +162,89 @@ pub fn place(
     let fh = (f.safe_bottom - f.top).max(1.0);
     let base = if vert { w } else { h };
     let width = f.right - f.left;
+    if let Some(
+        stage @ (Staging::OpenDoor
+        | Staging::SitDown
+        | Staging::PickUp
+        | Staging::ClimbStairs
+        | Staging::Hammer),
+    ) = comp.staging
+        && spec.cast.len() == 1
+    {
+        // Límites del conjunto en unidades del actor, incluido el último peldaño.
+        let (right, top) = match stage {
+            Staging::ClimbStairs => (1.57, 0.84),
+            Staging::SitDown => (0.53, 0.43),
+            Staging::PickUp => (0.76, 0.43),
+            _ => (1.11, 0.43),
+        };
+        let size = (width / (0.53 + right)).min(fh / (1.29 + top));
+        let x = (f.left + f.right - (right - 0.53) * size) * 0.5;
+        let y = f.safe_bottom - 1.27 * size;
+        let mut actor = Item::new(true, 0, x, y, size);
+        actor.feet = 1.23 * size;
+        actor.up = HEAD_UP * size;
+        actor.down = HEAD_DOWN * size;
+        actor.hw = HEAD_HW * size;
+        let mut group = vec![actor];
+        if stage == Staging::PickUp && spec.props.len() == 1 {
+            group.push(Item::new(
+                false,
+                0,
+                x + 0.55 * size,
+                y + 0.30 * size,
+                0.32 * size,
+            ));
+        }
+        return Some(group);
+    }
+    // Una unidad de dibujo equivale a una centésima del tamaño del actor.
+    // La palma empieza en x=48 y termina en x=61. Los dedos se encuentran en el centro.
+    if matches!(
+        st.character_art,
+        ferimenty_playbook::CharacterArt::Human | ferimenty_playbook::CharacterArt::Comic
+    ) && let Some(
+        stage @ (Staging::Facing
+        | Staging::Conversation
+        | Staging::Embrace
+        | Staging::Handoff
+        | Staging::Presenting),
+    ) = comp.staging
+        && matches!(spec.cast.len(), 1 | 2)
+    {
+        let pair = spec.cast.len() == 2;
+        let gap = match stage {
+            Staging::Embrace => 0.46,
+            Staging::Handoff => 1.19,
+            Staging::Presenting if pair => 1.14,
+            Staging::Presenting => 0.0,
+            _ => 1.02,
+        };
+        let feet = feet_dy(spec, 0, cat);
+        let span = gap + if pair { 0.92 } else { 1.22 };
+        let size = (width / span).min(fh / (feet + 0.48));
+        let mid = (f.left + f.right) * 0.5;
+        let y = f.safe_bottom - (feet + 0.035) * size;
+        let x = mid - if pair { gap * 0.5 } else { 0.14 } * size;
+        let mut group = Vec::new();
+        for i in 0..spec.cast.len() {
+            let mut actor = Item::new(true, i, x + i as f32 * gap * size, y, size);
+            actor.feet = feet * size;
+            actor.up = HEAD_UP * size;
+            actor.down = HEAD_DOWN * size;
+            actor.hw = HEAD_HW * size;
+            group.push(actor);
+        }
+        if matches!(stage, Staging::Handoff | Staging::Presenting) && spec.props.len() == 1 {
+            let center = if stage == Staging::Handoff {
+                mid
+            } else {
+                x + 0.55 * size
+            };
+            group.push(Item::new(false, 0, center, y + 0.30 * size, 0.32 * size));
+        }
+        return Some(group);
+    }
     match comp.staging {
         Some(Staging::StepsIntoDepth) if spec.cast.len() == 1 => {
             let size = (0.40 * width).min(0.37 * fh);
@@ -315,7 +398,59 @@ pub fn place(
     } else {
         HEAD_UP
     };
+    // En un retrato el torso puede salir por abajo. Reservamos el contorno
+    // de la cabeza, incluida la coleta, y margen para el acercamiento final.
+    if n == 1
+        && hero_cast == Some(0)
+        && spec.props.is_empty()
+        && comp.staging.is_none()
+        && comp.shot == ShotScale::PrimerPlano
+        && spec.camera.anchor == ferimenty_domain::CameraAnchor::Focus
+        && matches!(spec.style_ref.as_str(), "simple-eficaz" | "comic-warm")
+        && matches!(
+            spec.cast[0].pose.as_str(),
+            "front" | "neutral" | "parado" | "side" | "slump" | "peek" | "levanta-mano"
+        )
+    {
+        let zoom = layout::max_zoom(spec.camera.movement, spec.camera.amount);
+        let hw = if spec.cast[0]
+            .look
+            .as_ref()
+            .is_some_and(|l| l.hair == ferimenty_domain::HairShape::Tied)
+        {
+            0.36
+        } else {
+            0.31
+        };
+        let size = (1.42 * base)
+            .min(width * 0.94 / (2. * hw * zoom))
+            .min(fh * 0.96 / (0.69 * zoom));
+        let radius = hw * size * zoom;
+        let x = match comp.anchor {
+            Anchor::ThirdLeft => w / 3.,
+            Anchor::ThirdRight => 2. * w / 3.,
+            _ => w / 2.,
+        }
+        .clamp(f.left + radius, f.right - radius);
+        let y = f.top + 0.36 * size * zoom;
+        let mut actor = Item::new(true, 0, x, y, size);
+        actor.up = 0.35 * size;
+        actor.down = 0.33 * size;
+        actor.hw = hw * size;
+        actor.feet = feet_dy(spec, 0, cat) * size;
+        return Some(vec![actor]);
+    }
     let mut s0 = shot_size(comp.shot, vert, w, h, fh);
+    if n == 1
+        && comp.shot == ShotScale::General
+        && spec.camera.anchor == ferimenty_domain::CameraAnchor::Focus
+        && spec.props.is_empty()
+    {
+        // Un encuadre cuadrado puede ser demasiado bajo para la escala vertical.
+        let zoom = layout::max_zoom(spec.camera.movement, spec.camera.amount);
+        let available = f.safe_bottom - 0.015 * h - f.top.max(st.safe.top * h);
+        s0 = s0.min(available.max(1.) / ((feet_dy(spec, 0, cat) + head_top) * zoom));
+    }
     if let Some((_, def)) = grounded {
         let figure_height = feet_dy(spec, 0, cat) + head_top;
         let object_width = def.height_in_people * def.width_over_height;
@@ -1424,4 +1559,109 @@ pub fn compose(
     ));
     spec.motion = Some(motion_for(spec, cx.emotion));
     notes
+}
+
+/// Propone una toma para una reacción individual. El llamador valida el resultado
+/// completo antes de sustituir la composición del autor.
+pub fn cinematic_shot(
+    source: &SceneSpec,
+    emotion: Emotion,
+    previous: Option<&SceneSpec>,
+    st: &StyleTokens,
+    size: (u32, u32),
+) -> Option<SceneSpec> {
+    use ferimenty_domain::{CameraAnchor, CameraMove, FigureView, Focus, Framing};
+    if !matches!(source.style_ref.as_str(), "simple-eficaz" | "comic-warm")
+        || !is_composable(source.template)
+        || source.hero != "cast.0"
+        || source.cast.len() != 1
+        || !source.props.is_empty()
+        || source.art.is_some()
+        || source.fragment.is_some()
+        || source.framing.is_some()
+        || source.camera.anchor != CameraAnchor::Center
+        || source.camera.amount > 1
+        || source.camera.movement == CameraMove::ShakeSoft
+        || source
+            .composition
+            .as_ref()
+            .is_some_and(|c| c.staging.is_some() || c.note_number.is_some())
+        || !matches!(
+            source.cast[0].pose.as_str(),
+            "front" | "neutral" | "parado" | "side" | "slump" | "peek" | "levanta-mano"
+        )
+    {
+        return None;
+    }
+    let (mut shot, movement, amount) = match emotion {
+        Emotion::Neutral => return None,
+        Emotion::Tension => (ShotScale::PrimerPlano, CameraMove::PushIn, 2),
+        Emotion::Revelation => (ShotScale::PrimerPlano, CameraMove::PushIn, 3),
+        Emotion::Calm => (ShotScale::General, CameraMove::PullOut, 1),
+        Emotion::Humor => (ShotScale::Medio, CameraMove::PullOut, 2),
+    };
+    if shot == ShotScale::General && source.bg.scene.is_none() {
+        shot = ShotScale::Medio;
+    }
+    if previous
+        .and_then(|s| s.composition.as_ref())
+        .is_some_and(|c| c.shot == shot)
+    {
+        shot = match shot {
+            ShotScale::Medio if source.bg.scene.is_some() => ShotScale::General,
+            ShotScale::Medio => ShotScale::PrimerPlano,
+            _ => ShotScale::Medio,
+        };
+    }
+    let anchor = match source.viewpoint {
+        Some(FigureView::ProfileLeft | FigureView::TurnLeft) => Anchor::ThirdRight,
+        Some(FigureView::ProfileRight | FigureView::TurnRight) => Anchor::ThirdLeft,
+        _ => Anchor::Center,
+    };
+    let mut s = source.clone();
+    let comp = s.composition.get_or_insert(Composition {
+        shot,
+        anchor,
+        floor: s.bg.scene.is_none(),
+        staging: None,
+        rider_look: None,
+        note_number: None,
+    });
+    comp.shot = shot;
+    comp.anchor = anchor;
+    s.camera.movement = movement;
+    s.camera.amount = amount;
+    s.camera.anchor = CameraAnchor::Focus;
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    let cat = AssetCatalog::embedded();
+    let items = place_all(
+        &s,
+        cat.template(s.template),
+        st,
+        cat,
+        w,
+        h,
+        layout::is_vertical(s.aspect),
+    );
+    let hero = items.iter().find(|i| i.is_cast && i.idx == 0)?;
+    let zoom = layout::max_zoom(movement, amount);
+    let margin = layout::focus_margin(zoom);
+    let focus = Focus {
+        x: (hero.cx / w).clamp(margin, 1. - margin),
+        y: (hero.cy / h).clamp(margin, 1. - margin),
+    };
+    s.framing = Some(Framing {
+        focus,
+        safe_profile: "hero".into(),
+    });
+    let mut hints = motion_for(&s, Some(emotion));
+    if let Some(z) = &mut hints.zoom {
+        (z.from, z.to) = if movement == CameraMove::PullOut {
+            (zoom, 1.)
+        } else {
+            (1., zoom)
+        };
+    }
+    s.motion = Some(hints);
+    Some(s)
 }

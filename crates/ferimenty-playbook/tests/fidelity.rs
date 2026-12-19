@@ -675,3 +675,52 @@ fn visual_ellipsis_requires_the_selected_clue_instead_of_the_narrated_inventory(
     let regular = missing_drawables(&brief, None, &spec);
     assert!(regular.iter().any(|m| m.element == "prop:reloj"));
 }
+
+#[test]
+fn greetings_and_pointing_do_not_create_spurious_gaps() {
+    let mut brief = n01_brief();
+    brief.beat.concept = "El saludo".into();
+    brief.beat.narration = "Inés levanta una mano para saludar.".into();
+    assert!(
+        !expectations(&brief, None)
+            .iter()
+            .any(|e| e.label == "salud")
+    );
+    brief.beat.narration = "Cuida tu salud.".into();
+    assert!(
+        expectations(&brief, None)
+            .iter()
+            .any(|e| e.label == "salud")
+    );
+    for (word, pose) in [
+        ("señala hacia arriba", "senala-arriba"),
+        ("mano levantada", "levanta-mano"),
+        ("señala", "senala"),
+    ] {
+        let element = resolve_element(word, &brief);
+        assert_eq!(element.id.as_deref(), Some(pose));
+    }
+}
+
+#[test]
+fn actor_direction_and_fear_do_not_invent_an_arrow_or_a_ghost() {
+    for side in ["izquierda", "derecha"] {
+        let p = project(
+            &format!("Inés se gira hacia la {side} con miedo."),
+            &["cuerpo"],
+        );
+        let nouns = narration_nouns(&brief_of(&p));
+        assert!(
+            !nouns
+                .iter()
+                .any(|(word, _)| word == side || word == "miedo"),
+            "{nouns:?}"
+        );
+    }
+    let p = project("Inés mira un fantasma y una flecha.", &["cuerpo"]);
+    let nouns = narration_nouns(&brief_of(&p));
+    assert!(
+        nouns.iter().any(|(word, _)| word == "fantasma"),
+        "{nouns:?}"
+    );
+}

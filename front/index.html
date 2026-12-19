@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
   <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/js/nucleo/tema.js"></script>
+  <script type="module" src="/js/nucleo/idioma.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/app.css">
@@ -29,23 +30,21 @@
     </div>
   </header>
   <main id="contenido" class="container page">
-    <div class="page-head">
+    <div class="page-head page-head--projects">
       <div>
         <h1 class="page-title">Tus proyectos</h1>
         <p class="text-soft">Cada proyecto convierte una idea en un guion, una voz, escenas en PNG y un video.</p>
       </div>
-      <div class="row page-head__actions">
+      <div class="page-head__actions">
         <button type="button" id="btn-refrescar" class="button button--quiet">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#refrescar"/></svg>
           <span>Actualizar</span>
         </button>
-        <div class="page-head__acciones">
-          <button type="button" id="btn-nuevo" class="button">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
-            <span>Nuevo proyecto</span>
-          </button>
-          <p id="cuota-hoy" class="cuota-hoy text-small text-soft" hidden></p>
-        </div>
+        <button type="button" id="btn-nuevo" class="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons/sprite.svg#mas"/></svg>
+          <span>Nuevo proyecto</span>
+        </button>
+        <div id="cuota-hoy" class="cuota-hoy text-small text-soft" hidden></div>
       </div>
     </div>
     <div id="aviso-lista"></div>
@@ -85,8 +84,13 @@
       </div>
       <div class="field">
         <label for="f-prompt">Tu idea</label>
-        <textarea id="f-prompt" name="prompt_inicial" rows="4" maxlength="2000" required aria-describedby="f-prompt-ayuda"></textarea>
-        <p id="f-prompt-ayuda" class="field__help"><span id="f-prompt-cuenta">0</span> / 2000 · Cuenta de qué trata el video y a quién va dirigido.</p>
+        <textarea id="f-prompt" name="prompt_inicial" rows="4" maxlength="8000" required aria-describedby="f-prompt-ayuda"></textarea>
+        <p id="f-prompt-ayuda" class="field__help"><span id="f-prompt-cuenta">0</span> / 8000 · Cuenta de qué trata el video y a quién va dirigido.</p>
+      </div>
+
+      <div class="field">
+        <label for="f-idioma">Idioma del video</label>
+        <select id="f-idioma"><option value="es">Español</option><option value="en">English</option></select>
       </div>
 
       <fieldset class="field field--inline">
@@ -116,15 +120,15 @@
       </fieldset>
 
       <fieldset class="field" id="f-modo-ia" aria-describedby="f-modo-ia-ayuda">
-        <legend>Quién hace las imágenes</legend>
-        <p id="f-modo-ia-ayuda" class="field__help">Pulsa «?» para ver qué hace cada modo. Si no tienes una IA de pago vinculada, usa el híbrido.</p>
+        <legend>Quién hace el video</legend>
+        <p id="f-modo-ia-ayuda" class="field__help">Elige quién escribe el guion y quién dibuja las escenas.</p>
         <div class="choices choices--stack">
-          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="hibrido" checked><span>Híbrido: todo con la IA local</span></label><button type="button" class="help-button" data-ayuda="ayuda-hibrido" aria-expanded="false" aria-controls="ayuda-hibrido" aria-label="Qué es el modo híbrido">?</button></div>
+          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="hibrido" checked><span>Solo IA local</span></label><button type="button" class="help-button" data-ayuda="ayuda-hibrido" aria-expanded="false" aria-controls="ayuda-hibrido" aria-label="Qué es el modo híbrido">?</button></div>
           <p id="ayuda-hibrido" class="field__help help-text" hidden>Todo se hace con la IA local de tu equipo. Después puedes marcar (o dejar que la app marque, con su motivo) las escenas que salieron mal para que tu IA de pago las mejore con la memoria del proyecto.</p>
-          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="optimizado"><span>Optimizado: tu IA de pago solo ilustra</span></label><button type="button" class="help-button" data-ayuda="ayuda-optimizado" aria-expanded="false" aria-controls="ayuda-optimizado" aria-label="Qué es el modo optimizado">?</button></div>
-          <p id="ayuda-optimizado" class="field__help help-text" hidden>La IA local escribe el guion, la voz y la estructura; tu IA de pago solo hace las ilustraciones como HTML o SVG, que la app revisa antes de mostrarlas. Gasta pocos tokens.</p>
-          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="detallado"><span>Detallado: tu IA de pago escribe y dibuja</span></label><button type="button" class="help-button" data-ayuda="ayuda-detallado" aria-expanded="false" aria-controls="ayuda-detallado" aria-label="Qué es el modo detallado">?</button></div>
-          <p id="ayuda-detallado" class="field__help help-text" hidden>Tu IA de pago escribe y critica el guion y hace las imágenes. Es la calidad más alta y la que más tokens gasta.</p>
+          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="optimizado"><span>Ambas IA. La local escribe y la de pago ilustra</span></label><button type="button" class="help-button" data-ayuda="ayuda-optimizado" aria-expanded="false" aria-controls="ayuda-optimizado" aria-label="Qué es el modo optimizado">?</button></div>
+          <p id="ayuda-optimizado" class="field__help help-text" hidden>La IA local escribe el guion y tu IA de pago dibuja las escenas en SVG. Ferimenty genera la voz y monta el video. Esta opción usa menos de tu plan que delegar también el guion.</p>
+          <div class="choice-help"><label class="choice"><input type="radio" name="modo-ia" value="detallado"><span>Solo IA de pago para el guion y las ilustraciones</span></label><button type="button" class="help-button" data-ayuda="ayuda-detallado" aria-expanded="false" aria-controls="ayuda-detallado" aria-label="Qué es el modo detallado">?</button></div>
+          <p id="ayuda-detallado" class="field__help help-text" hidden>Tu IA de pago escribe y revisa el guion, planea las escenas y las dibuja. Ferimenty genera la voz y monta el video.</p>
         </div>
         <div id="f-estilo-propio" hidden>
           <fieldset class="field" id="f-ia-pago" aria-describedby="f-ia-pago-ayuda">
@@ -142,15 +146,53 @@
               <input id="f-ia-otra" type="text" maxlength="60" placeholder="Nombre de tu IA" aria-label="Nombre de tu IA" hidden>
             </div>
             <div class="choices choices--stack" role="radiogroup" aria-label="Cómo se conecta">
-              <label class="choice"><input type="radio" name="ia-ruta" value="mcp" checked><span>Por MCP: tu IA se conecta a Ferimenty y la abre ella misma (la más simple)</span></label>
+              <label class="choice"><input type="radio" name="ia-ruta" value="mcp" checked><span>Por MCP, desde tu IA conectada</span></label>
               <label class="choice"><input type="radio" name="ia-ruta" value="cli"><span>Por línea de comandos de tu suscripción</span></label>
               <label class="choice"><input type="radio" name="ia-ruta" value="api"><span>Con una clave de API</span></label>
             </div>
-            <label class="choice"><input type="checkbox" id="f-ia-consentimiento"><span>Autorizo que esa IA reciba el texto de este proyecto (guion, escenas y referencias de estilo) para hacer las ilustraciones.</span></label>
+            <p id="f-ia-mcp-ayuda" class="field__help">Después de crear el proyecto, pide a tu IA conectada que lo continúe por su nombre.</p>
+            <label class="choice"><input type="checkbox" id="f-ia-consentimiento"><span>Autorizo que esa IA reciba el texto y las referencias de este proyecto para el trabajo que elegí.</span></label>
             <label class="choice" id="f-ia-terminos-fila" hidden><input type="checkbox" id="f-ia-terminos"><span>Verifiqué que los términos de mi suscripción permiten usar su línea de comandos de esta forma.</span></label>
             <p id="f-ia-error" class="field__warn" role="alert" hidden></p>
           </fieldset>
-          <p class="field__help">Elige otro estilo de imágenes más allá de los predefinidos. Puedes describirlo, subir imágenes de referencia o hacer las dos cosas; ninguna es obligatoria por separado.</p>
+          <div class="field">
+            <label for="f-calidad-visual">Calidad visual de la IA de pago</label>
+            <select id="f-calidad-visual">
+              <option value="standard">Estándar · formas, degradados y máscaras</option>
+              <option value="cinematic">Cinematográfica · iluminación, profundidad y efectos</option>
+            </select>
+            <p class="field__help">La opción cinematográfica admite más elementos y movimiento por escena. Usa más de tu plan y tarda más en renderizar.</p>
+          </div>
+          <div class="field">
+            <label for="f-detalle-obra">Detalle de una obra o un hecho existente</label>
+            <select id="f-detalle-obra">
+              <option value="">Tema libre o historia original</option>
+              <option value="low">Lo esencial · 3 a 5 momentos clave</option>
+              <option value="medium">Historia completa · 6 a 10 momentos clave</option>
+              <option value="high">A fondo · 10 a 20 momentos clave</option>
+            </select>
+            <p class="field__help">Para resumir un libro, película, serie, juego o suceso. La IA usa esta selección al preparar el plan de escenas.</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="f-estilo">Estilo visual</label>
+        <select id="f-estilo" name="estilo"></select>
+      </div>
+      <div class="field" id="f-reparto-fila" hidden>
+        <label for="f-reparto">Personajes de otro proyecto</label>
+        <select id="f-reparto" aria-describedby="f-reparto-ayuda"></select>
+        <p class="field__help" id="f-reparto-ayuda">Para una continuación, elige un proyecto y usa los mismos nombres en la historia. Se copiará su aspecto.</p>
+      </div>
+      <fieldset class="field" id="f-estilo-pago" hidden>
+        <legend>Referencias de estilo para la IA de pago</legend>
+        <div class="field" id="f-estilo-biblioteca" hidden>
+          <label for="f-estilo-guardado">Estilo guardado</label>
+          <select id="f-estilo-guardado"><option value="">Sin estilo guardado</option></select>
+          <p class="field__help">Usa la descripción y las imágenes de tu biblioteca de Configuración.</p>
+        </div>
+        <div id="f-estilo-personalizado" class="style-fields">
           <div class="field">
             <label for="f-estilo-texto">Descripción del estilo <span class="text-soft">(opcional)</span></label>
             <textarea id="f-estilo-texto" rows="3" maxlength="800" aria-describedby="f-estilo-texto-cuenta"></textarea>
@@ -174,19 +216,15 @@
         <p class="field__help">Con un narrador, si los personajes hablan, él cuenta lo que dicen, como un cuentacuentos. Las voces distintas piden un guion con diálogo.</p>
       </fieldset>
 
-      <div class="field">
-        <label for="f-estilo">Estilo visual</label>
-        <select id="f-estilo" name="estilo"></select>
-      </div>
       <fieldset class="field">
         <legend>Formato de las escenas</legend>
+        <div class="field"><label for="f-aspecto">Proporción principal</label><select id="f-aspecto"></select></div>
         <div class="choices choices--stack">
           <label class="choice"><input type="radio" name="modo-formato" value="varios" checked><span>Una imagen para varios formatos</span></label>
           <label class="choice"><input type="radio" name="modo-formato" value="exacto"><span>Generar para un formato y resolución</span></label>
         </div>
         <p id="f-varios-ayuda" class="field__help">Genera un juego de escenas y expórtalo completo a distintas proporciones.</p>
         <div id="f-formato-exacto" hidden>
-          <div class="field"><label for="f-aspecto">Proporción</label><select id="f-aspecto"></select></div>
           <div class="row">
             <div class="field"><label for="f-ancho">Ancho (px)</label><input id="f-ancho" type="number" min="256" max="3840" step="2" inputmode="numeric"></div>
             <div class="field"><label for="f-alto">Alto (px)</label><input id="f-alto" type="number" min="256" max="3840" step="2" inputmode="numeric"></div>
@@ -208,6 +246,10 @@
         <legend>Tono del guion</legend>
         <p id="tonos-ayuda" class="field__help">Puedes elegir varios.</p>
         <div id="f-tonos" class="choices choices--stack"></div>
+        <div class="field">
+          <label for="f-tono-libre">Otro tono (opcional)</label>
+          <input id="f-tono-libre" type="text" maxlength="100">
+        </div>
       </fieldset>
       <fieldset class="field">
         <legend>Restricciones del guion</legend>
@@ -217,7 +259,7 @@
         <label for="f-restr-libre">Otras restricciones <span class="text-soft">(opcional)</span></label>
         <textarea id="f-restr-libre" rows="2" maxlength="500"></textarea>
       </div>
-      <label class="choice"><input type="checkbox" id="f-subs" checked><span>Quemar subtítulos en el video</span></label>
+      <label class="choice"><input type="checkbox" id="f-subs" checked><span>Subtítulos palabra por palabra en el video</span></label>
 
       <div class="field">
         <label for="f-profundidad">Profundidad de la historia</label>
@@ -242,10 +284,10 @@
       <div class="field">
         <label for="f-motor">Motor de render del video</label>
         <select id="f-motor" name="render_engine" aria-describedby="f-motor-ayuda">
-          <option value="static_png" selected>Imagen estática (predeterminado)</option>
-          <option value="animated_html">Animado</option>
+          <option value="static_png">Imagen estática</option>
+          <option value="animated_html" selected>Animado</option>
         </select>
-        <p id="f-motor-ayuda" class="field__help">Imagen estática: cada escena es una imagen y el video aplica zoom y desplazamiento suaves. Es el modo más rápido.</p>
+        <p id="f-motor-ayuda" class="field__help"></p>
       </div>
 
       <details class="advanced">

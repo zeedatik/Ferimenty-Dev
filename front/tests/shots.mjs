@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8799";
 const BASE_VACIO = process.env.BASE_VACIO || "";
@@ -454,7 +454,7 @@ async function verificarMocks(b) {
   ok(await b.evaluar("document.querySelector('input[name=modo-ia]:checked').value === 'hibrido' && document.querySelector('#f-estilo-propio').hidden"), "el modo híbrido es el predeterminado y no muestra el estilo propio");
   ok(await b.evaluar("document.querySelector('input[name=modo-voz]:checked').value === 'narrador'"), "el formato de voz predeterminado es un narrador");
   await b.clic("[data-ayuda=ayuda-optimizado]");
-  ok(await b.evaluar("!document.querySelector('#ayuda-optimizado').hidden && document.querySelector('[data-ayuda=ayuda-optimizado]').getAttribute('aria-expanded') === 'true' && document.querySelector('#ayuda-optimizado').textContent.includes('HTML o SVG')"), "el «?» del modo optimizado abre su explicación");
+  ok(await b.evaluar("!document.querySelector('#ayuda-optimizado').hidden && document.querySelector('[data-ayuda=ayuda-optimizado]').getAttribute('aria-expanded') === 'true' && document.querySelector('#ayuda-optimizado').textContent.includes('SVG')"), "el «?» del modo optimizado abre su explicación");
   await b.clic("[data-ayuda=ayuda-optimizado]");
   ok(await b.evaluar("document.querySelector('#ayuda-optimizado').hidden"), "el «?» se cierra al pulsarlo otra vez");
   await b.clic("input[name=modo-ia][value=optimizado]");
@@ -465,9 +465,9 @@ async function verificarMocks(b) {
   ok(await b.evaluar("document.querySelector('#f-estilo-propio').hidden"), "volver al híbrido lo oculta");
   await b.clic("input[name=modo-ia][value=optimizado]");
   // Una imagen de referencia válida y una que no lo es.
-  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(200, 7)]);
-  const rutaPng = join(OUT, "referencia-prueba.png"); writeFileSync(rutaPng, png);
-  const rutaTxt = join(OUT, "no-es-imagen.txt"); writeFileSync(rutaTxt, "hola");
+  const png = pngReferencia;
+  const rutaPng = resolve(OUT, "referencia-prueba.png"); writeFileSync(rutaPng, png);
+  const rutaTxt = resolve(OUT, "no-es-imagen.txt"); writeFileSync(rutaTxt, "hola");
   const doc = await b.s("DOM.getDocument", {});
   const nodo = await b.s("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "#f-estilo-archivos" });
   await b.s("DOM.setFileInputFiles", { nodeId: nodo.nodeId, files: [rutaPng, rutaTxt] });
@@ -499,6 +499,8 @@ async function verificarMocks(b) {
   ok(conEstilo.ajustes.ia?.mode === "optimizado" && conEstilo.ajustes.ia?.style?.description === "acuarela suave, trazos finos", "el alta envía el modo de IA y la descripción del estilo");
   ok(conEstilo.ajustes.ia?.provider === "Codex" && conEstilo.ajustes.ia?.route === "mcp" && conEstilo.ajustes.ia?.third_party_consent === true, "el alta envía la IA elegida, la vía y la autorización");
   ok(conEstilo.ajustes.modo_voz === "personajes", "el alta envía el formato de voz elegido");
+
+  await verificarParidad(b, png);
 
   console.log("Validacion y alta");
   await b.ancho(1100); await b.ir(`${BASE}/`);
@@ -680,9 +682,121 @@ async function verificarMocks(b) {
   ok(inesperados.length === 0, "sin errores de consola ni violaciones de CSP" + (inesperados.length ? ": " + inesperados.slice(0, 3).join(" | ") : ""));
 }
 
+async function verificarIdioma(b) {
+  await b.ancho(1100);
+  await b.ir(`${BASE}/configuracion.html`);
+  await b.esperar("document.querySelector('#idioma-app').value === 'es'");
+  await b.evaluar("const idioma = document.querySelector('#idioma-app'); idioma.value = 'en'; idioma.dispatchEvent(new Event('change'))");
+  await b.esperar("document.documentElement.lang === 'en' && document.querySelector('h1').textContent === 'Settings'");
+  await b.foto("settings-en");
+  await b.ir(`${BASE}/`);
+  await b.esperar("document.documentElement.lang === 'en' && document.querySelector('.project')");
+  await b.clic("#tema-oscuro");
+  ok(await b.evaluar(`(() => {
+    const refresh = document.querySelector('#btn-refrescar').getBoundingClientRect();
+    const create = document.querySelector('#btn-nuevo').getBoundingClientRect();
+    return refresh.top === create.top && refresh.height === create.height && refresh.width === create.width &&
+      document.querySelector('#btn-nuevo').textContent.includes('New project');
+  })()`), "English project buttons share the same top edge and size");
+  await b.foto("projects-en");
+  await b.clic("#btn-nuevo");
+  await b.esperar("document.querySelector('#f-voz option[value=qwen-en-ryan]')");
+  ok(await b.evaluar("document.querySelector('#f-idioma').value === 'en' && !document.querySelector('#f-voz option[value=qwen-es-f]')"),
+    "new projects default to English and offer English voices");
+  await b.foto("new-project-en");
+  await b.evaluar("const video = document.querySelector('#f-idioma'); video.value = 'es'; video.dispatchEvent(new Event('change'))");
+  await b.esperar("document.querySelector('#f-voz option[value=qwen-es-f]') && !document.querySelector('#f-voz option[value=qwen-en-ryan]')");
+  ok(await b.evaluar("document.documentElement.lang === 'en'"), "Spanish video language does not change the English app interface");
+  await b.ir(`${BASE}/configuracion.html`);
+  await b.evaluar("const idioma = document.querySelector('#idioma-app'); idioma.value = 'es'; idioma.dispatchEvent(new Event('change'))");
+  await b.esperar("document.documentElement.lang === 'es' && document.querySelector('h1').textContent === 'Configuración'");
+  await b.ir(`${BASE}/`);
+  await b.esperar("document.querySelector('#btn-nuevo').textContent.includes('Nuevo proyecto')");
+  await b.foto("projects-es");
+  await b.ancho(390);
+  await revisar(b, "bilingual project actions at 390 px");
+  ok(b.consola.length === 0, "language flow without console errors");
+}
+
+const pngReferencia = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZioAAAAASUVORK5CYII=", "base64");
+
+async function verificarParidad(b, png = pngReferencia) {
+  console.log("Paridad con las opciones de alta MCP");
+  const biblioteca = await (await fetch(`${BASE}/api/estilos`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre: "Acuarela guardada", descripcion: "Pincel y papel" }),
+  })).json();
+  await fetch(`${BASE}/api/estilos/${biblioteca.id}/imagenes`, { method: "POST", body: png });
+  await b.ir(`${BASE}/`);
+  await b.clic("#btn-nuevo");
+  await b.esperar("document.querySelector('#f-estilo-guardado').options.length > 1");
+  await b.clic("input[name=modo-ia][value=detallado]");
+  await b.evaluar(`(() => {
+    const valor = (id, value) => { const campo = document.getElementById(id); campo.value = value; campo.dispatchEvent(new Event("change", { bubbles: true })); };
+    valor("f-nombre", "Paridad con MCP");
+    valor("f-prompt", "Un resumen con contexto y desenlace. ".repeat(75));
+    valor("f-ia-proveedor", "Claude");
+    valor("f-estilo-guardado", ${JSON.stringify(biblioteca.id)});
+    valor("f-calidad-visual", "cinematic");
+    valor("f-detalle-obra", "medium");
+    valor("f-aspecto", "16:9");
+    valor("f-tono-libre", "amistoso y curioso");
+    document.querySelector("#f-ia-consentimiento").click();
+    document.querySelector("#f-subs").click();
+  })()`);
+  ok(await b.evaluar("document.querySelector('#f-estilo-personalizado').hidden"), "elegir un estilo guardado oculta la entrada de estilo libre");
+  await b.clic("#btn-crear");
+  await b.esperar("location.pathname === '/proyecto.html'");
+  const paridad = new URL(await b.evaluar("location.href")).searchParams.get("id");
+  const proyectoMcp = await (await fetch(`${BASE}/api/proyectos/${paridad}`)).json();
+  const a = proyectoMcp.ajustes;
+  ok(a.calidad_visual === "cinematic" && a.detalle_obra === "medium" &&
+    a.ia.style.description === "Pincel y papel" && a.ia.style.references.length === 1,
+  "el alta manual guarda detalle de obra, calidad y referencias de la biblioteca");
+  ok(a.estilo.aspecto === "16:9" && !a.estilo.resolucion && !a.incluir_subtitulos &&
+    a.render_engine === "animated_html" && a.restricciones_guion.includes("amistoso y curioso") &&
+    proyectoMcp.prompt_inicial.length > 2000,
+  "el alta manual conserva proporción, tono libre, animación, subtítulos e idea extensa");
+
+}
+
+async function verificarAlineacion(b) {
+  for (const [usados, nombre] of [[0, "disponible"], [1, "agotada"]]) {
+    await hookCuenta(`estado=invitado&usados=${usados}`);
+    for (const w of [390, 1100]) {
+      await b.ancho(w);
+      await b.ir(`${BASE}/`);
+      await b.esperar("!document.querySelector('#cuota-hoy').hidden");
+      if (await b.evaluar("document.documentElement.dataset.theme !== 'dark'")) await b.clic("#tema-oscuro");
+      ok(await b.evaluar(`(() => {
+        const rect = (id) => document.getElementById(id).getBoundingClientRect();
+        const refresh = rect("btn-refrescar"), create = rect("btn-nuevo"), quota = rect("cuota-hoy");
+        return (${w} === 390 ? refresh.bottom <= create.top : refresh.top === create.top && refresh.height === create.height) &&
+          quota.top >= create.bottom && !!document.querySelector("#btn-ver-planes") === ${usados === 1};
+      })()`), `cuota ${nombre} debajo de los botones a ${w} px`);
+      await b.foto(`cuota-${nombre}-${w}`);
+      await b.clic("#btn-nuevo");
+      await b.esperar("document.querySelector('#f-estilo option')");
+      ok(await b.evaluar(`(() => {
+        const filas = [...document.querySelectorAll(".choice-help")];
+        const botones = filas.map(fila => fila.querySelector("button").getBoundingClientRect());
+        return botones.every((r, i) => r.left === botones[0].left &&
+          Math.abs(r.top + r.height / 2 - (filas[i].querySelector("input").getBoundingClientRect().top + 12)) < 1);
+      })()`), `ayudas y radios alineados a ${w} px`);
+      await b.evaluar("document.querySelector('#f-modo-ia').scrollIntoView({block:'center'})");
+      await b.foto(`ayudas-${nombre}-${w}`);
+    }
+  }
+  await b.ir(`${BASE}/`);
+  await b.clic("#tema-oscuro");
+  await hookCuenta("estado=invitado&usados=0");
+}
+
 const b = await lanzar();
 try {
-  if (PROYECTO_REAL) await verificarReal(b);
+  if (process.env.FERIMENTY_UI_PARIDAD === "1") { await verificarAlineacion(b); await verificarParidad(b); }
+  else if (process.env.FERIMENTY_UI_IDIOMA === "1") await verificarIdioma(b);
+  else if (PROYECTO_REAL) await verificarReal(b);
   else await verificarMocks(b);
 } catch (e) {
   fallos.push("excepcion: " + e.message);

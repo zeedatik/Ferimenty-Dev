@@ -34,7 +34,9 @@
         try {
           await bridge.postMessage(theme);
         } catch {
-          status.textContent = "No se pudo guardar el tema. Vuelve a intentarlo.";
+          status.textContent = root.lang === "en"
+            ? "Couldn't save the theme. Try again."
+            : "No se pudo guardar el tema. Vuelve a intentarlo.";
           return;
         } finally {
           guardando = false;

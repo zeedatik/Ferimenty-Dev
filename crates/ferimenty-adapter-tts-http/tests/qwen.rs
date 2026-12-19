@@ -124,10 +124,14 @@ async fn catalog_marks_quality_and_falls_back_when_not_installed() {
         .iter()
         .filter(|v| v.id.starts_with("qwen-"))
         .collect();
-    assert_eq!(qwen.len(), 2, "{voices:?}");
+    assert_eq!(qwen.len(), 5, "{voices:?}");
     assert!(
         qwen.iter()
             .all(|v| v.requiere_modelo && v.calidad.as_deref() == Some("alta"))
+    );
+    assert_eq!(
+        qwen.iter().filter(|v| v.idioma.starts_with("en")).count(),
+        3
     );
     assert!(qwen.iter().any(|v| v.genero.as_deref() == Some("f")));
     assert!(qwen.iter().any(|v| v.genero.as_deref() == Some("m")));
@@ -162,7 +166,7 @@ async fn version_is_stable_whether_or_not_the_model_is_installed() {
     assert!(
         not_ready
             .version()
-            .starts_with("tts-qwen/2 (Qwen3-TTS-12Hz-0.6B-Base-8bit@")
+            .starts_with("tts-qwen/3 (Qwen3-TTS-12Hz-0.6B-Base-8bit@")
     );
     // El respaldo entra en la versión, el estado de la descarga no.
     assert_eq!(
@@ -199,7 +203,16 @@ async fn clone_store_lists_deletes_and_leaves_no_sample_behind() {
     assert!(c["fecha_utc"].is_string() && c["muestra_sha256"].is_string());
     assert!(!meta.to_string().to_lowercase().contains("ip"));
     assert!(tts.list_voices().await.unwrap().iter().any(|x| x.id == id));
-    // Se puede sintetizar con ella.
+    // Ni el catálogo ni la síntesis dependen de la instancia que guardó la muestra.
+    drop(tts);
+    let tts = QwenTts::new(ready_cfg(d.path()));
+    assert!(
+        tts.list_voices()
+            .await
+            .unwrap()
+            .iter()
+            .any(|x| x.id == id && x.nombre == "Mi voz")
+    );
     tts.synthesize(req(d.path(), "hola mundo", id), &CancelToken::default())
         .await
         .unwrap();

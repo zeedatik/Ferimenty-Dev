@@ -1,3 +1,4 @@
+import { t } from "./idioma.js";
 // Utilidades DOM sin innerHTML: todo texto de usuario o de LLM entra por textContent.
 
 import "./entorno.js";
@@ -102,7 +103,7 @@ export function boton(texto, { clase = "", onclick, tipo = "button", ic, ...rest
 /**
  * Confirmacion con <dialog> nativo. Devuelve Promise<boolean>. Devuelve el foco al disparador.
  */
-export function confirmar({ titulo, texto, aceptar = "Aceptar", cancelar = "Cancelar" }) {
+export function confirmar({ titulo, texto, aceptar = t("Aceptar"), cancelar = t("Cancelar") }) {
   return new Promise((resolve) => {
     const previo = document.activeElement;
     const dlg = h(

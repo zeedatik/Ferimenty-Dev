@@ -111,6 +111,50 @@ fn placed(spec: &SceneSpec, style: &StyleConfig, tokens: &StyleTokens) -> Vec<la
     )
 }
 
+/// Trayectorias absolutas del ilustrador local. El control de una Bézier puede quedar
+/// lejos de la tinta visible. Medimos el extremo interior en lugar de contar el control.
+fn local_path_extent(path: &str) -> Option<(f32, f32)> {
+    let mut parts = path.split_whitespace();
+    let number = |part: &str| part.parse::<f32>().ok().filter(|n| n.is_finite());
+    if parts.next()? != "M" {
+        return None;
+    }
+    number(parts.next()?)?;
+    let mut y = number(parts.next()?)?;
+    let (mut low, mut high) = (y, y);
+    while let Some(command) = parts.next() {
+        let end = match command {
+            "Z" if parts.next().is_none() => break,
+            "L" => {
+                number(parts.next()?)?;
+                number(parts.next()?)?
+            }
+            "Q" => {
+                number(parts.next()?)?;
+                let control = number(parts.next()?)?;
+                number(parts.next()?)?;
+                let end = number(parts.next()?)?;
+                let divisor = y - 2.0 * control + end;
+                if divisor != 0.0 {
+                    let t = (y - control) / divisor;
+                    if t > 0.0 && t < 1.0 {
+                        let u = 1.0 - t;
+                        let peak = u * u * y + 2.0 * u * t * control + t * t * end;
+                        low = low.min(peak);
+                        high = high.max(peak);
+                    }
+                }
+                end
+            }
+            _ => return None,
+        };
+        low = low.min(end);
+        high = high.max(end);
+        y = end;
+    }
+    Some((low, high))
+}
+
 /// Cota de la silueta de las primitivas que produce el dibujante local. Los fragmentos de autor
 /// sin procedencia o con geometría opaca no prueban que el sujeto alcance el mínimo.
 fn fragment_height(spec: &SceneSpec, size: f32) -> Option<f32> {
@@ -175,22 +219,9 @@ fn fragment_height(spec: &SceneSpec, size: f32) -> Option<f32> {
                 let (a, b) = (numeric("y1")?, numeric("y2")?);
                 (a.min(b), a.max(b))
             }
-            "polygon" | "polyline" | "path" => {
-                let coords = if element.name().as_ref() == "path" {
-                    // Solo el polígono en ruta M … L … Z que genera el dibujante, sin curvas.
-                    let path = attribute("d")?;
-                    if !path
-                        .split_whitespace()
-                        .all(|part| matches!(part, "M" | "L" | "Z") || part.parse::<f32>().is_ok())
-                    {
-                        return None;
-                    }
-                    path.split_whitespace()
-                        .filter_map(|part| part.parse::<f32>().ok())
-                        .collect()
-                } else {
-                    points("points")?
-                };
+            "path" => local_path_extent(attribute("d")?)?,
+            "polygon" | "polyline" => {
+                let coords = points("points")?;
                 let (pairs, remainder) = coords.as_chunks::<2>();
                 if pairs.len() < 2 || !remainder.is_empty() {
                     return None;
@@ -1073,6 +1104,26 @@ mod tests {
             height_fraction(&scene, SubjectArt::Prop(0), &style, &tokens).unwrap()
                 >= MIN_SUBJECT_HEIGHT
         );
+    }
+
+    #[test]
+    fn quadratic_extent_measures_the_visible_curve_and_rejects_unknown_commands() {
+        assert_eq!(
+            local_path_extent("M 0 50 Q 40 0 80 50 Q 90 100 95 50 Z"),
+            Some((25.0, 75.0))
+        );
+        assert_eq!(
+            local_path_extent("M 0 10 Q 15 20 30 30 L 50 60"),
+            Some((10.0, 60.0))
+        );
+        for path in [
+            "M 2 4 Q 1 4",
+            "M 0 0 C 1 2 3 4 5 6",
+            "M 0 0 L 1 NaN",
+            "M 0 0 Z L 3 4",
+        ] {
+            assert!(local_path_extent(path).is_none());
+        }
     }
 
     #[test]

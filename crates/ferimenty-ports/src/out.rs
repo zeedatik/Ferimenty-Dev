@@ -235,6 +235,46 @@ pub struct CaptureResult {
     pub height: u32,
 }
 
+/// Observaciones cerradas. Una respuesta dudosa nunca equivale a una ausencia.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Visibility {
+    Yes,
+    No,
+    Unclear,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VisualObservations {
+    pub glasses: Visibility,
+    pub raised_hand: Visibility,
+    pub cut_off_head: Visibility,
+    pub floating: Visibility,
+}
+
+#[async_trait]
+pub trait VisionReviewer: Send + Sync {
+    fn model(&self) -> &'static str;
+    async fn inspect(
+        &self,
+        png: &Path,
+        cancel: &CancelToken,
+    ) -> Result<VisualObservations, FerimentyError>;
+}
+
+/// Difusión local opcional. Devuelve un PNG estático en base64, sin prefijo de URI.
+#[async_trait]
+pub trait LocalIllustrator: Send + Sync {
+    async fn backdrop(
+        &self,
+        prompt: &str,
+        seed: u32,
+        aspect: ferimenty_domain::Aspect,
+        cancel: &CancelToken,
+    ) -> Result<String, FerimentyError>;
+}
+
 #[async_trait]
 pub trait SceneCapturer: Send + Sync {
     async fn capture(
@@ -462,6 +502,12 @@ pub trait FirstRun: Send + Sync {
         _model: &str,
     ) -> Result<(), FerimentyError> {
         Err(FerimentyError::NotFound("modelo local".into()))
+    }
+    fn ui_language(&self) -> &'static str {
+        "es"
+    }
+    fn set_ui_language(&self, _language: &str) -> Result<(), FerimentyError> {
+        Err(FerimentyError::NotFound("preferencia de idioma".into()))
     }
     async fn clear_local_model_choice(&self) -> Result<(), FerimentyError> {
         Ok(())

@@ -162,7 +162,74 @@ pub(crate) struct PendingMotion {
 
 const MOTION_DONE: &str = ".complete";
 
+async fn voice_bytes(path: &std::path::Path) -> Vec<u8> {
+    if tokio::fs::metadata(path)
+        .await
+        .is_ok_and(|m| m.len() <= 24 * 1024 * 1024)
+    {
+        return tokio::fs::read(path).await.unwrap_or_default();
+    }
+    Vec::new()
+}
+
+// Un gesto de soltar narrado puede no tener representación en el catálogo.
+fn releases_object(text: &str) -> bool {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphabetic())
+        .any(|w| {
+            matches!(
+                w,
+                "suelta"
+                    | "soltó"
+                    | "deja"
+                    | "dejó"
+                    | "guarda"
+                    | "guardó"
+                    | "pierde"
+                    | "perdió"
+                    | "arroja"
+                    | "arrojó"
+                    | "tira"
+                    | "tiró"
+            )
+        })
+}
+
+fn shot_links(p: &Project, frames: &[u32], fps: u32, limit: u32) -> Vec<rp::continuity::Cut> {
+    let shots = p
+        .beats
+        .iter()
+        .zip(frames)
+        .map(|(beat, &n)| {
+            let scene = beat.escena.as_ref()?;
+            if beat.active_split().is_some()
+                || n > limit
+                || n == 0
+                || (scene.spec.props.is_empty() && releases_object(&beat.texto_narracion))
+                || !matches!(scene.origen, SceneOrigin::Llm | SceneOrigin::Plantilla)
+                || scene.direction.as_ref().is_some_and(|d| {
+                    d.user_note.is_some()
+                        || d.data_point.is_some()
+                        || d.visual_action
+                            .as_ref()
+                            .is_some_and(|a| a.source == ferimenty_domain::ActionSource::User)
+                })
+            {
+                return None;
+            }
+            Some(rp::continuity::Shot {
+                scene: &scene.spec,
+                names: &beat.personajes_presentes,
+                seconds: n as f32 / fps as f32,
+            })
+        })
+        .collect::<Vec<_>>();
+    rp::continuity::link_shots(&shots)
+}
+
 fn compile_motion(
+    cut: &rp::continuity::Cut,
+    wav: &[u8],
     p: &Project,
     tokens: &ferimenty_scene::StyleTokens,
     i: usize,
@@ -174,24 +241,42 @@ fn compile_motion(
         .escena
         .as_ref()
         .ok_or_else(|| FerimentyError::NotFound(beat.id.to_string()))?;
+    let mut adjusted;
+    let spec = if cut.linked()
+        && cut.source() != i
+        && let Some(base) = &p.beats[cut.source()].escena
+    {
+        adjusted = scene.spec.clone();
+        cut.apply(&base.spec, &mut adjusted);
+        &adjusted
+    } else {
+        &scene.spec
+    };
     let catalog = AssetCatalog::embedded();
     let size = p.ajustes.estilo.size();
     let show_title = editorial_title(
         i == 0,
         beat,
-        &scene.spec,
+        spec,
         scene.direction.as_ref(),
         scene.origen == SceneOrigin::Manual,
     );
-    let compiled = compile_to_html_with_title(&scene.spec, tokens, catalog, size, show_title);
-    let plan = rp::motion_for_spec(
-        &scene.spec,
+    let compiled = compile_to_html_with_title(spec, tokens, catalog, size, show_title);
+    let mut plan = rp::motion_for_spec(
+        spec,
         frames as f32 / fps as f32,
         scene
             .direction
             .as_ref()
             .and_then(|d| d.visual_action.as_ref()),
     );
+    if scene.spec.art.is_none()
+        && !scene.spec.cast.is_empty()
+        && let Some(audio) = &beat.audio
+    {
+        plan.sync_voice(wav, &audio.palabras, beat.emocion);
+    }
+    cut.time(&mut plan);
     let html = rp::animate_html(&compiled.html, &plan);
     Ok((html, compiled.expected_size))
 }
@@ -236,13 +321,28 @@ pub(crate) async fn preview_motion(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let fps = inner.cfg.fps.max(1);
-    let frames = rp::snap_frames(&secs, fps)[i];
+    // Incluir los planos posteriores ya sonorizados para que la vista previa
+    // recorra la misma porción de la trayectoria que la exportación.
+    let mut secs = secs;
+    secs.extend(
+        p.beats[i + 1..]
+            .iter()
+            .map_while(|b| b.audio.as_ref().map(|a| a.duracion_real_seg)),
+    );
+    let all_frames = rp::snap_frames(&secs, fps);
+    let links = shot_links(&p, &all_frames, fps, inner.cfg.motion_max_frames);
+    let frames = all_frames[i];
     if frames > inner.cfg.motion_max_frames {
         return Err(bad(
             "esta escena supera el límite de animación y se exportaría estática",
         ));
     }
     let tokens = tokens_for(&p.ajustes.estilo)?;
+    let wav = if let Some(audio) = &p.beats[i].audio {
+        voice_bytes(&inner.path(id, &audio.ruta).await?).await
+    } else {
+        Vec::new()
+    };
     let baseline = if compare_detail {
         if times.len() > 4 {
             return Err(bad("máximo cuatro instantes para la comparación"));
@@ -269,7 +369,7 @@ pub(crate) async fn preview_motion(
                 })
         };
         let original = get_rig(&mut p).ok_or_else(|| bad("la comparación requiere motion.rig"))?;
-        let (html, _) = compile_motion(&p, &tokens, i, frames, fps)?;
+        let (html, _) = compile_motion(&links[i], &wav, &p, &tokens, i, frames, fps)?;
         if let Some(motion) = p.beats[i]
             .escena
             .as_mut()
@@ -286,7 +386,7 @@ pub(crate) async fn preview_motion(
         .iter()
         .map(|t| ((t * f64::from(frames)).floor() as u32).min(frames - 1))
         .collect();
-    let (html, size) = compile_motion(&p, &tokens, i, frames, fps)?;
+    let (html, size) = compile_motion(&links[i], &wav, &p, &tokens, i, frames, fps)?;
     let assets_dir = inner.path(id, "assets").await?;
     let _guard = inner.gate(tags::CHROMIUM).await?;
     let base = if let Some(html) = baseline {
@@ -361,6 +461,7 @@ async fn prepare_motion(
     let frames = rp::snap_frames(&secs, fps);
 
     let tokens = tokens_for(&p.ajustes.estilo)?;
+    let links = shot_links(p, &frames, fps, inner.cfg.motion_max_frames);
     let mut pending = Vec::new();
     for (i, beat) in p.beats.iter().enumerate() {
         if beat.active_split().is_some() {
@@ -381,7 +482,15 @@ async fn prepare_motion(
             .await;
             continue;
         }
-        let (html, size) = compile_motion(p, &tokens, i, frames[i], fps)?;
+        let (html, size) = compile_motion(
+            &links[i],
+            &voice_bytes(&inputs[i].wav).await,
+            p,
+            &tokens,
+            i,
+            frames[i],
+            fps,
+        )?;
         let tag = rp::motion_tag(&html, size, fps);
         let dir = inner.path(&ctx.pid, &format!("{base}/{i}")).await?;
         inputs[i].motion = Some(rp::MotionInput {

@@ -151,9 +151,12 @@ pub fn compose_with(input: &BriefInput<'_>, options: BriefOptions) -> SceneBrief
         !name.is_empty() && narration.windows(name.len()).any(|part| part == name)
     };
     let cast_named = |name: &str| {
-        beat.personajes_presentes
-            .iter()
-            .any(|present| words_of(present) == words_of(name))
+        beat.personajes_presentes.iter().any(|present| {
+            words_of(present) == words_of(name)
+                || memory.is_some_and(|m| {
+                    unique_name(present, m.cast.iter().map(|a| a.name.as_str())) == Some(name)
+                })
+        })
     };
     let explicit_cast =
         memory.is_some_and(|memory| memory.cast.iter().any(|anchor| cast_named(&anchor.name)));
@@ -222,6 +225,15 @@ pub fn compose_with(input: &BriefInput<'_>, options: BriefOptions) -> SceneBrief
                 anchor: short(&character.descripcion, 160),
                 accessories: Vec::new(),
             });
+        }
+    }
+    // Una continuación solo hereda anclas del reparto que aparece en esta toma.
+    for actor in &mut cast {
+        if let Some(card) = project.ajustes.ia.visual_cast.iter().find(|v| {
+            fold(&v.name.trim().to_lowercase()) == fold(&actor.name.trim().to_lowercase())
+        }) && !card.appearance.is_empty()
+        {
+            actor.anchor = short(&card.appearance, 160);
         }
     }
     let memory_source = match (memory.is_some(), derived || !cast.is_empty()) {
@@ -793,6 +805,25 @@ const SMALL_WORDS: &[&str] = &[
     "minima",
 ];
 
+// Aceptar una tilde omitida solo si la identidad sigue siendo inequívoca.
+fn unique_name<'a>(label: &str, names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let key = label.trim().to_lowercase();
+    let folded = fold(&key);
+    let mut candidate = None;
+    let mut ambiguous = false;
+    for name in names {
+        let actual = name.trim().to_lowercase();
+        if actual == key {
+            return Some(name);
+        }
+        if fold(&actual) == folded {
+            ambiguous |= candidate.is_some();
+            candidate = Some(name);
+        }
+    }
+    candidate.filter(|_| !ambiguous)
+}
+
 pub(crate) fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a str> {
     let key = who.trim().to_lowercase();
     brief
@@ -800,6 +831,14 @@ pub(crate) fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a st
         .iter()
         .find(|c| c.name.trim().to_lowercase() == key || c.symbol_id == key)
         .map(|c| c.symbol_id.as_str())
+        .or_else(|| {
+            let name = unique_name(who, brief.cast.iter().map(|c| c.name.as_str()))?;
+            brief
+                .cast
+                .iter()
+                .find(|c| c.name == name)
+                .map(|c| c.symbol_id.as_str())
+        })
         .or_else(|| {
             brief
                 .cast

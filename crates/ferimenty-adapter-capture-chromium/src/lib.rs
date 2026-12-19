@@ -472,7 +472,8 @@ fn dom_issues(metrics: &Value, w: u32, h: u32) -> Vec<ValidationIssue> {
     let num = |m: &Value, k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(0.0);
     for m in metrics.as_array().into_iter().flatten() {
         let id = m.get("id").and_then(Value::as_str).unwrap_or("?");
-        if num(m, "sw") > num(m, "cw") + 1.0 {
+        let actor = m["kind"] == "actor";
+        if !actor && num(m, "sw") > num(m, "cw") + 1.0 {
             out.push(ValidationIssue {
                 code: "text_overflow".into(),
                 path: format!("/{id}"),
@@ -488,11 +489,15 @@ fn dom_issues(metrics: &Value, w: u32, h: u32) -> Vec<ValidationIssue> {
         if num(m, "x") < -1.0
             || num(m, "y") < -1.0
             || num(m, "x") + num(m, "w") > w as f64 + 1.0
-            || num(m, "y") + num(m, "h") > h as f64 + 1.0
+            || (!(actor && m["cropBottom"] == true) && num(m, "y") + num(m, "h") > h as f64 + 1.0)
         {
             out.push(ValidationIssue {
                 code: "clipped_edges".into(),
-                path: format!("/{id}"),
+                path: if actor {
+                    format!("/cast/{}", id.rsplit('-').next().unwrap_or("?"))
+                } else {
+                    format!("/{id}")
+                },
                 message: format!("`{id}` se sale del lienzo {w}x{h}"),
                 hint: Some("mantén el elemento dentro del lienzo".into()),
                 fix: None,
@@ -614,6 +619,19 @@ mod tests {
         let iss = dom_issues(&m, 100, 100);
         assert_eq!(iss.len(), 1);
         assert_eq!(iss[0].code, "text_overflow");
+    }
+
+    #[test]
+    fn intentional_bottom_crop_does_not_hide_a_clipped_hand() {
+        let mut elements = json!([{"id":"s01-actor-0","kind":"actor","x":10,"y":5,"w":85,"h":135,"cropBottom":true}]);
+        assert!(dom_issues(&elements, 100, 100).is_empty());
+        elements[0]["w"] = json!(99);
+        let issues = dom_issues(&elements, 100, 100);
+        assert_eq!(issues[0].path, "/cast/0");
+        assert_eq!(issues[0].code, "clipped_edges");
+        elements[0]["w"] = json!(85);
+        elements[0]["cropBottom"] = json!(false);
+        assert_eq!(dom_issues(&elements, 100, 100).len(), 1);
     }
 
     #[test]

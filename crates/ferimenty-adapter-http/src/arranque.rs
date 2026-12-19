@@ -123,3 +123,20 @@ pub async fn clear_local_model(State(s): State<HttpState>) -> Result<Json<Value>
     s.first_run.clear_local_model_choice().await?;
     Ok(Json(json!({"actual": Value::Null})))
 }
+
+#[derive(Deserialize)]
+pub struct UiLanguage {
+    idioma: String,
+}
+
+pub async fn ui_language(State(s): State<HttpState>) -> Json<Value> {
+    Json(json!({"idioma": s.first_run.ui_language()}))
+}
+
+pub async fn set_ui_language(
+    State(s): State<HttpState>,
+    Payload(body): Payload<UiLanguage>,
+) -> Result<Json<Value>, Problem> {
+    s.first_run.set_ui_language(&body.idioma)?;
+    Ok(Json(json!({"idioma": s.first_run.ui_language()})))
+}

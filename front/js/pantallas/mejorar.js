@@ -1,3 +1,4 @@
+import { t } from "../nucleo/idioma.js";
 // «Escenas para mejorar con tu IA»: la app marca sola las escenas con problemas (con su motivo) y la persona puede
 // marcar las que quiera. Las marcas las lee la IA de pago cuando mejora las escenas. Aquí solo se ven y se editan.
 import * as api from "../nucleo/api.js";
@@ -9,7 +10,7 @@ const MOTIVO = {
   subject_missing: "Falta el sujeto de la narración",
   repeats: "Se parece a otra escena",
   low_coverage: "El dibujo cubre poco del cuadro",
-  manual: "La marcaste tú",
+  manual: t("La marcaste tú"),
 };
 
 let enCurso = false;
@@ -35,12 +36,12 @@ export async function pintarMejorar(proyecto) {
           h("span", null, h("span", { class: "mono" }, b.id), " · ", b.concepto,
             marca ? h("span", { class: "text-soft" }, ` · ${MOTIVO[marca.reason] || marca.reason}${automatica ? " (la app la marcó)" : ""}`) : null)));
     });
-    const guardar = boton("Guardar marcas", { onclick: async () => {
+    const guardar = boton(t("Guardar marcas"), { onclick: async () => {
       guardar.disabled = true;
       const elegidas = Array.from(cont.querySelectorAll("input[name=mejorar]:checked:not(:disabled)")).map((i) => i.value);
       try {
         await api.guardarMarcas(proyecto.id, elegidas);
-        anunciar("Marcas guardadas");
+        anunciar(t("Marcas guardadas"));
         enCurso = false;
         await pintarMejorar(proyecto);
       } catch (e) {

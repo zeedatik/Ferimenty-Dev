@@ -2,6 +2,7 @@
 
 use super::scene_drawing_shapes::{
     entity_template_layers, grounded_route, handled_head, handled_object, recipe_layers,
+    route_context,
 };
 use crate::core::Ctx;
 use crate::stages::issue;
@@ -19,7 +20,50 @@ use ferimenty_scene::{AssetCatalog, DRAWN_PROP_ID, StyleTokens, validate_spec};
 use serde_json::{Value, json};
 use std::fmt::Write;
 
+/// Encuadre conservador del dibujo libre. Incluye los controles de las curvas y el
+/// grosor de los trazos. No altera las coordenadas ni la relación de aspecto.
+struct DrawingBounds {
+    left: u64,
+    top: u64,
+    right: u64,
+    bottom: u64,
+}
+
+impl DrawingBounds {
+    fn include(&mut self, x: u64, y: u64, margin: u64) {
+        self.left = self.left.min(x.saturating_sub(margin));
+        self.top = self.top.min(y.saturating_sub(margin));
+        self.right = self.right.max((x + margin).min(100));
+        self.bottom = self.bottom.max((y + margin).min(100));
+    }
+
+    fn viewbox(&self) -> String {
+        // Dejar aire y no ampliar más de 2× un detalle pequeño o incompleto.
+        let span = (self.right - self.left).max(self.bottom - self.top);
+        let side = (span + 10).clamp(50, 100);
+        let start = |a: u64, b: u64| ((a + b).saturating_sub(side) / 2).min(100 - side);
+        let x = start(self.left, self.right);
+        let y = start(self.top, self.bottom);
+        format!("{x} {y} {side} {side}")
+    }
+}
+
 fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fragment> {
+    build_fragment(layers, tokens, background, false)
+}
+
+fn build_fragment(
+    layers: &Value,
+    tokens: &StyleTokens,
+    background: &str,
+    auto_frame: bool,
+) -> Option<Fragment> {
+    let mut bounds = DrawingBounds {
+        left: 100,
+        top: 100,
+        right: 0,
+        bottom: 0,
+    };
     let layers = layers.as_array()?;
     if !(1..=24).contains(&layers.len()) {
         return None;
@@ -53,12 +97,25 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
             .map(|v| v.as_u64().filter(|n| *n <= 100))
             .collect::<Option<_>>()?;
         let fill = format!("var(--tok-{color})");
-        match (layer.get("shape")?.as_str()?, coords.as_slice()) {
+        let shape = layer.get("shape")?.as_str()?;
+        if matches!(shape, "polygon" | "line" | "curve" | "curve-line") {
+            let margin = if matches!(shape, "line" | "curve-line") {
+                line_width(layer)?.div_ceil(2)
+            } else {
+                0
+            };
+            for &[x, y] in coords.as_chunks::<2>().0 {
+                bounds.include(x, y, margin);
+            }
+        }
+        match (shape, coords.as_slice()) {
             ("ellipse", [cx, cy, rx, ry])
                 if (1..100).contains(cx) && (1..100).contains(cy) && *rx > 0 && *ry > 0 =>
             {
                 let rx = (*rx).min(*cx).min(100 - cx);
                 let ry = (*ry).min(*cy).min(100 - cy);
+                bounds.include(cx - rx, cy - ry, 0);
+                bounds.include(cx + rx, cy + ry, 0);
                 let _ = write!(
                     svg,
                     r#"<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{fill}"/>"#
@@ -76,6 +133,8 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
             ("rect", [x, y, w, h]) if *x < 100 && *y < 100 && *w > 0 && *h > 0 => {
                 let w = (*w).min(100 - x);
                 let h = (*h).min(100 - y);
+                bounds.include(*x, *y, 0);
+                bounds.include(x + w, y + h, 0);
                 let _ = write!(
                     svg,
                     r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}"/>"#
@@ -99,6 +158,10 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
                     || rows.windows(2).any(|pair| pair[0][0] >= pair[1][0])
                 {
                     return None;
+                }
+                for &[y, left, right] in rows {
+                    bounds.include(left, y, 0);
+                    bounds.include(right, y, 0);
                 }
                 let mut path = format!("M {} {}", rows[0][1], rows[0][0]);
                 for [y, left, _] in &rows[1..] {
@@ -145,9 +208,13 @@ fn fragment(layers: &Value, tokens: &StyleTokens, background: &str) -> Option<Fr
             _ => return None,
         }
     }
-    (!svg.is_empty()).then_some(Fragment {
+    (!svg.is_empty()).then(|| Fragment {
         slot: "center".into(),
-        viewbox: "0 0 100 100".into(),
+        viewbox: if auto_frame {
+            bounds.viewbox()
+        } else {
+            "0 0 100 100".into()
+        },
         svg,
     })
 }
@@ -179,51 +246,91 @@ fn name_color(name: &str) -> Option<&'static str> {
         })
 }
 
+pub(super) fn specific_template(head: &str) -> Option<&'static str> {
+    Some(match head {
+        "delfin" => "dolphin",
+        "ballena" => "whale",
+        "serpiente" | "culebra" => "snake",
+        "elefante" => "elephant",
+        "pangolin" => "pangolin",
+        "jirafa" => "giraffe",
+        "ajolote" => "axolotl",
+        "tortuga" => "turtle",
+        "mariposa" => "butterfly",
+        "bicicleta" => "bicycle",
+        "piano" => "keyboard",
+        _ => return None,
+    })
+}
+
+/// El director local suele pedir el sujeto completo con @dibujo incluso en un plano
+/// de detalle. Las instrucciones del editor y las variantes físicas siguen la vía libre.
+fn automatic_subject<'a>(direction: &SceneDirection, label: &'a str) -> Option<&'a str> {
+    let action = direction.visual_action.as_ref()?;
+    let (name, pin) = split_pin(label);
+    if action.source != ActionSource::Model
+        || direction.user_note.is_some()
+        || action.metaphor.is_some()
+        || pin.is_some_and(|p| p != "dibujo")
+        || physical_state(&action.verb).is_some()
+        || action.moment.as_deref().and_then(physical_state).is_some()
+        || !name.eq_ignore_ascii_case(action.subject.trim())
+    {
+        return None;
+    }
+    let (head, _) = ferimenty_playbook::subject_class::known_subject(name)?;
+    specific_template(head)?;
+    // Una descripción adicional puede pedir otra postura o rasgos que la plantilla no incluye.
+    let mut words = name.split_whitespace().filter(|w| {
+        !matches!(
+            w.to_lowercase().as_str(),
+            "un" | "una" | "el" | "la" | "los" | "las" | "unos" | "unas"
+        )
+    });
+    words.next()?;
+    words.all(|w| name_color(w).is_some()).then_some(name)
+}
+
 fn subject_template(
     name: &str,
     class: Option<&str>,
     tokens: &StyleTokens,
     bg: &str,
 ) -> Option<Fragment> {
-    let head = ferimenty_playbook::subject_class::head_word(name)?;
-    // Para un sustantivo conocido manda la clase del código sobre la que escribió el modelo.
-    let inferred = ferimenty_playbook::subject_class::infer(name)
-        .or(class)
-        .unwrap_or(head.as_str());
-    let template = match inferred {
-        "mamifero" if head == "pangolin" => "pangolin",
-        "mamifero" if head == "jirafa" => "giraffe",
-        "mamifero" => "quadruped",
-        "reptil_anfibio" if head == "ajolote" => "axolotl",
-        "reptil_anfibio" if head == "tortuga" => "turtle",
-        "reptil_anfibio" => "amphibian",
-        "pez" => "fish",
-        "ave" => "bird",
-        "insecto" if head == "mariposa" => "butterfly",
-        "insecto" => "insect",
-        "cefalopodo" => "cephalopod",
-        "vehiculo_terrestre" if head == "bicicleta" => "bicycle",
-        "vehiculo_terrestre" => "vehicle",
-        "vehiculo_aereo" => "aircraft",
-        "vehiculo_acuatico" => "boat",
-        "maquina" => "machine",
-        "edificio" => "building",
-        "instrumento" if head == "piano" => "keyboard",
-        "instrumento" => "instrument",
-        _ => return None,
+    use ferimenty_playbook::subject_class::{head_word, known_subject};
+    let word = head_word(name)?;
+    let (head, inferred) = known_subject(name).unwrap_or((&word, class.unwrap_or(&word)));
+    let specific = specific_template(head);
+    let template = match (specific, inferred) {
+        (Some(template), _) => template,
+        (_, class) => match class {
+            "mamifero" => "quadruped",
+            "reptil_anfibio" => "amphibian",
+            "pez" => "fish",
+            "ave" => "bird",
+            "insecto" => "insect",
+            "cefalopodo" => "cephalopod",
+            "vehiculo_terrestre" => "vehicle",
+            "vehiculo_aereo" => "aircraft",
+            "vehiculo_acuatico" => "boat",
+            "maquina" => "machine",
+            "edificio" => "building",
+            "instrumento" => "instrument",
+            _ => return None,
+        },
     };
     // Rasgos que eligió el modelo (lista cerrada): una misma plantilla dibuja especies distintas.
     let mut template = template;
     let mut features = Value::Null;
-    if let Some(chosen) = super::subject_llm::features_for(name) {
+    if specific.is_none()
+        && let Some(chosen) = super::subject_llm::features_for(name)
+    {
         match inferred {
-            "mamifero" | "reptil_anfibio"
-                if !matches!(head.as_str(), "pangolin" | "jirafa" | "ajolote" | "tortuga") =>
-            {
+            "mamifero" | "reptil_anfibio" => {
                 template = "quadruped";
                 features = chosen;
             }
-            "vehiculo_terrestre" if head != "bicicleta" => {
+            "vehiculo_terrestre" => {
                 template = match chosen["form"].as_str() {
                     Some("two_wheeler") => "bicycle",
                     Some("board") => "skateboard",
@@ -234,6 +341,10 @@ fn subject_template(
         }
     }
     let preferred = match template {
+        "dolphin" => "celeste",
+        "whale" => "azul",
+        "elephant" => "gris",
+        "snake" => "verde",
         "axolotl" => "rosa",
         "pangolin" => "beige",
         _ => "",
@@ -248,6 +359,8 @@ fn subject_template(
         tokens.accent_token(bg)?
     };
     let preferred_detail = match template {
+        "dolphin" | "whale" | "elephant" => "blanco-d",
+        "snake" => "amarillo",
         "pangolin" => "beige-d",
         "axolotl" => "rojo",
         _ => "",
@@ -289,7 +402,7 @@ fn illustration(drawing: &Value, tokens: &StyleTokens, background: &str) -> Opti
             .as_array()
             .is_some_and(|layers| !layers.is_empty())
     {
-        return fragment(&drawing["layers"], tokens, background);
+        return build_fragment(&drawing["layers"], tokens, background, true);
     }
     let body = drawing["body"].as_str()?;
     let detail = drawing["detail"].as_str()?;
@@ -673,32 +786,20 @@ async fn draw_gap(
     let structured_subject = requested.is_some()
         && brief.beat.kind == BeatType::Prop
         && action.is_some_and(|a| a.source == ActionSource::Model);
-    let route_recipe = action.is_some_and(|a| a.source == ActionSource::Model);
-    let recipes = if structured_subject {
-        json!([
-            "frontal-creature",
-            "draped-silhouette",
-            "suspended-oval",
-            "obstructed-route",
-            "free",
-            "none"
-        ])
+    let route_recipe = action.is_some_and(|a| {
+        a.source == ActionSource::Model && route_context(&brief.beat.narration, &a.verb)
+    });
+    let mut recipes = if structured_subject {
+        vec!["frontal-creature", "draped-silhouette", "suspended-oval"]
     } else if requested.is_some() {
-        if route_recipe {
-            json!(["obstructed-route", "free", "none"])
-        } else {
-            json!(["free", "none"])
-        }
+        vec![]
     } else {
-        json!([
-            "quadruped",
-            "horn-base",
-            "appliance",
-            "obstructed-route",
-            "free",
-            "none"
-        ])
+        vec!["quadruped", "horn-base", "appliance"]
     };
+    if route_recipe {
+        recipes.push("obstructed-route");
+    }
+    recipes.extend(["free", "none"]);
     let tpl = AssetCatalog::embedded().template(spec.template);
     if candidates.is_empty() || tpl.props_max == 0 {
         return Ok(None);
@@ -790,6 +891,13 @@ async fn draw_gap(
                 .flatten()
         })
     });
+    let illustration_from_parts = illustration_from_parts.or_else(|| {
+        if route_recipe || !structured_subject {
+            return None;
+        }
+        let name = automatic_subject(direction?, requested.as_deref()?)?;
+        subject_template(name, None, tokens, &spec.bg.token)
+    });
     let selected = if let Some(fragment) = illustration_from_parts {
         Some((0, fragment, true))
     } else {
@@ -825,7 +933,7 @@ async fn draw_gap(
                     "narracion": brief.beat.narration,
                     "accion_visual": context,
                     "indicacion_usuario": direction.and_then(|d| d.user_note.as_deref()),
-                    "recorrido_obstruido_disponible": route_recipe || requested.is_none(),
+                    "recorrido_obstruido_disponible": route_recipe,
                     "dibujo_libre_solicitado": requested.is_some() && !structured_subject,
                     "silueta_protagonista": structured_subject,
                     "candidatos": candidates.iter().map(|label| split_pin(label).0).collect::<Vec<_>>(),
@@ -871,13 +979,8 @@ async fn draw_gap(
                 .as_u64()
                 .and_then(|n| usize::try_from(n).ok())?;
             candidates.get(index)?;
-            if requested.is_some()
-                && !structured_subject
-                && !matches!(
-                    drawing["recipe"].as_str(),
-                    Some("free" | "obstructed-route")
-                )
-            {
+            // Algunos proveedores no aplican el esquema de salida.
+            if !recipes.contains(&drawing["recipe"].as_str()?) {
                 return None;
             }
             let fragment = illustration(&drawing, tokens, &spec.bg.token)?;
@@ -958,7 +1061,7 @@ async fn draw_gap(
                 if action.is_none_or(|a| a.source == ActionSource::Model)
                     && direction.is_none_or(|d| d.user_note.is_none())
                 {
-                    super::scenes::justify_backdrop(&mut composed, &brief.beat.narration);
+                    super::scene_backdrop::justify_backdrop(&mut composed, &brief.beat.narration);
                 }
                 composed.cast.clear();
                 composed.marks.clear();
@@ -1172,6 +1275,70 @@ mod tests {
     }
 
     #[test]
+    fn automatic_drawing_distinguishes_director_requests_from_manual_edits() {
+        let mut direction = SceneDirection::basic("nada", "aleta dorsal", "perfil");
+        direction.visual_action = Some(
+            serde_json::from_value(json!({
+                "subject":"delfín","verb":"nada de perfil","form":"elipsis",
+                "must_show":["delfín @dibujo"],"source":"model","shot":"detalle"
+            }))
+            .unwrap(),
+        );
+        let label = "delfín @dibujo";
+        assert_eq!(automatic_subject(&direction, label), Some("delfín"));
+        assert!(automatic_subject(&direction, "delfín herido @dibujo").is_none());
+        assert!(automatic_subject(&direction, "delfín @ic-fish").is_none());
+        direction.user_note = Some("Con una cicatriz".into());
+        assert!(automatic_subject(&direction, label).is_none());
+        direction.user_note = None;
+        direction.visual_action.as_mut().unwrap().source = ActionSource::User;
+        assert!(automatic_subject(&direction, label).is_none());
+    }
+
+    #[test]
+    fn specialized_shapes_survive_plurals_and_conflicting_features() {
+        use super::super::subject_llm::remember_features;
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let svg = |name: &str| {
+            subject_template(name, Some("persona"), &tokens, "teal")
+                .unwrap()
+                .svg
+        };
+        let mut seen = std::collections::HashSet::new();
+        for (singular, plural) in [
+            ("delfín", "los delfines"),
+            ("ballena", "ballenas"),
+            ("serpiente", "las serpientes"),
+            ("elefante", "elefantes"),
+            ("pangolín", "pangolines"),
+            ("ajolote", "ajolotes"),
+            ("mariposa", "mariposas"),
+            ("bicicleta", "bicicletas"),
+        ] {
+            let art = svg(singular);
+            remember_features(plural, json!({"muzzle":"bill","tail":"paddle","ears":true}));
+            assert_eq!(art, svg(plural), "{singular}");
+            assert!(seen.insert(art), "{singular}");
+        }
+        assert_eq!(svg("culebra"), svg("serpiente"));
+        assert_ne!(svg("delfín"), svg("perro"));
+        assert_ne!(svg("serpiente"), svg("rana"));
+        assert!(svg("elefante rosa").contains("--tok-rosa"));
+    }
+
+    #[test]
+    fn route_requires_both_a_physical_path_and_an_obstruction() {
+        assert!(route_context("La caja bloquea la rampa.", "bloquea"));
+        assert!(!route_context("La ballena nada en el océano.", "nada"));
+        assert!(!route_context("En la pista nada un delfín.", "nada"));
+        assert!(!route_context("La puerta se atasca.", "se atasca"));
+        assert!(!route_context(
+            "El camino sigue libre en la rampa.",
+            "no bloquea"
+        ));
+    }
+
+    #[test]
     fn species_have_their_own_silhouette_and_the_code_class_wins() {
         use ferimenty_domain::logic::catalog::CORE_STYLE_PRESETS;
         let tokens = StyleTokens::load(CORE_STYLE_PRESETS[0], None).unwrap();
@@ -1267,7 +1434,8 @@ mod tests {
                     "template":template, "body":body, "detail":detail,
                     "layers":[{"shape":"script","xy":[0,0,90,90],"color":body}]
                 });
-                let art = class_illustration(&model, &tokens, bg).unwrap();
+                let art = class_illustration(&model, &tokens, bg)
+                    .unwrap_or_else(|| panic!("{preset}: {template}"));
                 assert!(art.svg.len() > 100, "{preset}: {template}");
                 assert!(!art.svg.contains("script"));
                 assert!(
@@ -1324,6 +1492,35 @@ mod tests {
             }
             assert!(illustration(&json!({"recipe":"unknown"}), &tokens, bg).is_none());
         }
+    }
+
+    #[test]
+    fn free_drawing_recenters_small_subjects_without_cropping_strokes_or_backgrounds() {
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let view = |layers: Value| {
+            illustration(&json!({"recipe":"free","layers":layers}), &tokens, "teal")
+                .unwrap()
+                .viewbox
+        };
+        assert_eq!(
+            view(json!([
+                {"shape":"rect","xy":[0,0,100,100],"color":"rojo"},
+                {"shape":"ellipse","xy":[70,30,10,12],"color":"azul"}
+            ])),
+            "45 5 50 50"
+        );
+        assert_eq!(
+            view(json!([{"shape":"line","xy":[15,50,85,50],"width":10,"color":"azul"}])),
+            "5 5 90 90"
+        );
+        assert_eq!(
+            view(json!([{"shape":"curve","xy":[5,50,100,0,5,70],"color":"azul"}])),
+            "0 0 100 100"
+        );
+        assert_eq!(
+            view(json!([{"shape":"strip","xy":[5,1,9,33,2,11],"color":"azul"}])),
+            "0 0 50 50"
+        );
     }
 
     #[test]

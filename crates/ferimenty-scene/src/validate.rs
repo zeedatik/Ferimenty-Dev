@@ -276,6 +276,28 @@ fn asset_issues(spec: &SceneSpec, cat: &AssetCatalog, errors: &mut Vec<Validatio
             );
         }
     }
+    if spec
+        .bg
+        .local_png
+        .as_deref()
+        .is_some_and(|png| crate::local_backdrop_uri(png).is_none())
+    {
+        errors.push(issue(
+            "invalid_backdrop",
+            "/bg/local_png",
+            "Fondo PNG local inválido",
+            "Regenera el fondo o elimina la capa local.",
+            None,
+        ));
+    }
+    if let Some(help) = &spec.bg.assistance
+        && (spec.art.is_none()
+            || spec.bg.scene.as_deref() != Some(help.place.as_str())
+            || (!help.contacts.is_empty()
+                && matches!(help.place.as_str(), "mar-abierto" | "bajo-agua")))
+    {
+        errors.push(issue("invalid_assistance", "/bg/assistance", "El fondo asistido requiere arte propio y el mismo lugar. El agua no admite apoyos en el suelo.", "Revisa el lugar y los contactos.", None));
+    }
     if let Some(scene) = &spec.bg.scene
         && !cat.backdrops.contains_key(scene)
     {
@@ -344,6 +366,28 @@ fn semantic(
     let tpl = cat.template(spec.template);
     let lay = if vert { &tpl.v } else { &tpl.h };
     let errors = &mut report.errors;
+    if spec.viewpoint.is_some()
+        && (spec.cast.len() != 1
+            || spec.art.is_some()
+            || spec.fragment.is_some()
+            || !crate::composition::is_composable(spec.template)
+            || spec
+                .composition
+                .as_ref()
+                .is_some_and(|c| c.staging.is_some())
+            || !matches!(
+                st.character_art,
+                ferimenty_playbook::CharacterArt::Human | ferimenty_playbook::CharacterArt::Comic
+            ))
+    {
+        errors.push(issue(
+            "bad_viewpoint",
+            "/viewpoint",
+            "la orientación requiere una figura local sin otra acción física",
+            "usa una figura en Simple y eficaz o Cómic cálido",
+            Some(json!({"path":"/viewpoint","value":null})),
+        ));
+    }
     if let Some(staging) = spec.composition.as_ref().and_then(|c| c.staging) {
         use ferimenty_domain::Staging;
         let valid = crate::composition::is_composable(spec.template)
@@ -363,6 +407,40 @@ fn semantic(
                         && spec.props.iter().all(|p| {
                             matches!(p.id.as_str(), "ic-bike" | "ic-car" | "ic-barrier-block")
                         })
+                }
+                Staging::Facing | Staging::Conversation | Staging::Embrace | Staging::Handoff => {
+                    matches!(
+                        st.character_art,
+                        ferimenty_playbook::CharacterArt::Human
+                            | ferimenty_playbook::CharacterArt::Comic
+                    ) && spec.cast.len() == 2
+                        && spec.props.len() == usize::from(staging == Staging::Handoff)
+                        && spec
+                            .props
+                            .iter()
+                            .all(|p| !cat.grounded_props.contains_key(&p.id))
+                        && spec
+                            .cast
+                            .iter()
+                            .all(|c| c.body.as_deref() == Some("parado"))
+                }
+                Staging::OpenDoor
+                | Staging::SitDown
+                | Staging::PickUp
+                | Staging::ClimbStairs
+                | Staging::Hammer => {
+                    matches!(
+                        st.character_art,
+                        ferimenty_playbook::CharacterArt::Human
+                            | ferimenty_playbook::CharacterArt::Comic
+                    ) && spec.cast.len() == 1
+                        && spec.cast[0].body.as_deref() == Some("parado")
+                        && spec.hero == "cast.0"
+                        && spec.props.len() == usize::from(staging == Staging::PickUp)
+                        && spec
+                            .props
+                            .iter()
+                            .all(|p| !cat.grounded_props.contains_key(&p.id))
                 }
                 Staging::Presenting => {
                     matches!(spec.cast.len(), 1 | 2)

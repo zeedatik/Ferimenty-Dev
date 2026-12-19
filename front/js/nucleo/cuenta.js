@@ -1,28 +1,29 @@
+import { idiomaApp, t, frase } from "./idioma.js";
 // Cuenta (docs/18 DD-1 y DD-13): textos de cuota y plan, el flujo «Iniciar sesión» con código y el botón de planes.
 // La app NUNCA pide contraseña ni muestra formularios de pago: la sesión se inicia solo en el navegador del sistema.
 import * as api from "./api.js";
 import { h, reemplazar, aviso, boton, anunciar } from "./dom.js";
 import { mensajeError, esSinConexion } from "./errores.js";
 
-export const MENSAJE_SIN_CONEXION = "No pudimos conectar con Ferimenty ahora. Puedes continuar sin cuenta y vincularla después.";
+export const MENSAJE_SIN_CONEXION = t("No pudimos conectar con Ferimenty ahora. Puedes continuar sin cuenta y vincularla después.");
 const SONDEO_MS = 2000;
 const unidad = (n, uno, varios) => (n === 1 ? uno : varios);
 
-export const nombrePlan = (plan) => (plan === "premium" ? "Premium" : "Gratis");
+export const nombrePlan = (plan) => (plan === "premium" ? "Premium" : t("Gratis"));
 
 function horaLocal(iso) {
   const t = Date.parse(iso);
-  return Number.isNaN(t) ? "" : new Date(t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(t) ? "" : new Date(t).toLocaleTimeString(idiomaApp() === "en" ? "en-US" : "es-MX", { hour: "2-digit", minute: "2-digit" });
 }
 
 /** Cuota de hoy en palabras: «Te queda 1 video hoy», «Sin tope». `null` si no hay datos. */
 export function textoCuota(cuenta) {
   const c = cuenta && cuenta.cuota;
   if (!c) return null;
-  if (c.limite === null || c.limite === undefined) return "Sin tope";
+  if (c.limite === null || c.limite === undefined) return t("Sin tope");
   const restan = c.restan ?? Math.max(0, c.limite - c.usados);
-  if (restan <= 0) return "Hoy ya usaste tus videos";
-  return `${unidad(restan, "Te queda", "Te quedan")} ${restan} ${unidad(restan, "video", "videos")} hoy`;
+  if (restan <= 0) return t("Hoy ya usaste tus videos");
+  return idiomaApp() === "en" ? `${restan} ${unidad(restan, "video", "videos")} left today` : `${unidad(restan, "Te queda", "Te quedan")} ${restan} ${unidad(restan, "video", "videos")} hoy`;
 }
 
 /** Versión corta para junto al botón «Nuevo proyecto»; `null` si no hay tope. */
@@ -30,20 +31,20 @@ export function textoCuotaCorto(cuenta) {
   const c = cuenta && cuenta.cuota;
   if (!c || c.limite === null || c.limite === undefined) return null;
   const restan = c.restan ?? Math.max(0, c.limite - c.usados);
-  if (restan <= 0) return "Hoy ya no te quedan videos";
-  return `Hoy ${unidad(restan, "te queda", "te quedan")} ${restan} ${unidad(restan, "video", "videos")}`;
+  if (restan <= 0) return t("Hoy ya no te quedan videos");
+  return idiomaApp() === "en" ? `${restan} ${unidad(restan, "video", "videos")} left today` : `Hoy ${unidad(restan, "te queda", "te quedan")} ${restan} ${unidad(restan, "video", "videos")}`;
 }
 
 export function textoRenovacion(cuenta) {
   const hora = cuenta && cuenta.cuota && horaLocal(cuenta.cuota.reinicia_en);
-  return hora ? `Se renueva a las ${hora}` : null;
+  return hora ? frase`Se renueva a las ${hora}` : null;
 }
 
 /** Abre la web oficial (destino: "cuenta" | "planes") en el navegador del sistema. Devuelve `{url, navegador_abierto}`. */
 export const abrirWeb = (destino) => api.cuentaAbrirWeb(destino);
 
 /** Enlace de respaldo cuando el servidor no pudo abrir el navegador. Solo https. */
-export function enlaceNavegador(url, texto = "Abrir en tu navegador") {
+export function enlaceNavegador(url, texto = t("Abrir en tu navegador")) {
   if (typeof url !== "string" || !url.startsWith("https://")) return null;
   return h("a", { class: "button button--quiet", href: url, target: "_blank", rel: "noopener noreferrer" }, texto, h("span", { class: "sr-only" }, " (se abre en tu navegador)"));
 }
@@ -63,7 +64,7 @@ function urlDeActivacion(cuenta, codigo) {
  * Devuelve `{nodo, retomar(cuenta), mostrarVinculada(cuenta), destruir()}`.
  * `alVincular(cuenta)` se llama una vez cuando el vínculo termina bien.
  */
-export function flujoVinculo({ alVincular, etiqueta = "Iniciar sesión", idBoton = "btn-iniciar-sesion" } = {}) {
+export function flujoVinculo({ alVincular, etiqueta = t("Iniciar sesión"), idBoton = "btn-iniciar-sesion" } = {}) {
   const nodo = h("div", { class: "vinculo" });
   let estado = "inicial";
   let datos = null; // {codigo, url, expira_en, navegador_abierto}
@@ -97,9 +98,9 @@ export function flujoVinculo({ alVincular, etiqueta = "Iniciar sesión", idBoton
         try { cuenta = await api.cuenta(); } catch { /* el correo se verá al recargar */ }
         correo = cuenta && cuenta.correo;
         cambiar("vinculada");
-        anunciar(correo ? `Cuenta vinculada: ${correo}` : "Cuenta vinculada");
+        anunciar(correo ? frase`Cuenta vinculada: ${correo}` : t("Cuenta vinculada"));
         if (alVincular) alVincular(cuenta);
-      } else if (v.estado === "expirada") { parar(); cambiar("expirada"); anunciar("El código venció"); }
+      } else if (v.estado === "expirada") { parar(); cambiar("expirada"); anunciar(t("El código venció")); }
       else if (v.estado === "error") { parar(); error = null; cambiar("error"); }
     } catch { /* un fallo momentáneo: se vuelve a intentar en el próximo ciclo */ }
     finally { sondeando = false; }
@@ -112,7 +113,7 @@ export function flujoVinculo({ alVincular, etiqueta = "Iniciar sesión", idBoton
       const s = resta();
       if (s === null) return;
       if (refResta) refResta.textContent = mmss(s);
-      if (s <= 0) { parar(); cambiar("expirada"); anunciar("El código venció"); }
+      if (s <= 0) { parar(); cambiar("expirada"); anunciar(t("El código venció")); }
     }, 1000);
   }
 
@@ -129,7 +130,7 @@ export function flujoVinculo({ alVincular, etiqueta = "Iniciar sesión", idBoton
       datos = { codigo: r.codigo, url: r.url, expira_en: r.expira_en, navegador_abierto: r.navegador_abierto !== false };
       cambiar("pendiente");
       empezarSondeo();
-      anunciar(`Abrimos tu navegador. Tu código es ${deletrear(datos.codigo)}`);
+      anunciar(frase`Abrimos tu navegador. Tu código es ${deletrear(datos.codigo)}`);
     } catch (e) {
       error = e;
       cambiar(esSinConexion(e) ? "sin_conexion" : "error");
@@ -142,41 +143,41 @@ export function flujoVinculo({ alVincular, etiqueta = "Iniciar sesión", idBoton
     if (!vivo) return;
     refResta = null;
     if (estado === "inicial") { reemplazar(nodo, btnIniciar()); return; }
-    if (estado === "iniciando") { reemplazar(nodo, h("p", { role: "status", class: "text-soft" }, "Preparando tu inicio de sesión…")); return; }
+    if (estado === "iniciando") { reemplazar(nodo, h("p", { role: "status", class: "text-soft" }, t("Preparando tu inicio de sesión…"))); return; }
     if (estado === "vinculada") {
-      reemplazar(nodo, aviso("info", correo ? `Cuenta vinculada: ${correo}` : "Cuenta vinculada"));
+      reemplazar(nodo, aviso("info", correo ? frase`Cuenta vinculada: ${correo}` : t("Cuenta vinculada")));
       return;
     }
     if (estado === "expirada") {
-      reemplazar(nodo, aviso("warn", "El código venció. Pide uno nuevo y vuelve a intentarlo.", btnIniciar("Intentar de nuevo", "button--quiet")));
+      reemplazar(nodo, aviso("warn", t("El código venció. Pide uno nuevo y vuelve a intentarlo."), btnIniciar(t("Intentar de nuevo"), "button--quiet")));
       return;
     }
     if (estado === "sin_conexion") {
-      reemplazar(nodo, aviso("warn", MENSAJE_SIN_CONEXION, btnIniciar("Intentar de nuevo", "button--quiet")));
+      reemplazar(nodo, aviso("warn", MENSAJE_SIN_CONEXION, btnIniciar(t("Intentar de nuevo"), "button--quiet")));
       return;
     }
     if (estado === "error") {
-      reemplazar(nodo, aviso("error", error ? mensajeError(error) : "No pudimos terminar de vincular tu cuenta. Inténtalo otra vez.", btnIniciar("Intentar de nuevo", "button--quiet")));
+      reemplazar(nodo, aviso("error", error ? mensajeError(error) : t("No pudimos terminar de vincular tu cuenta. Inténtalo otra vez."), btnIniciar(t("Intentar de nuevo"), "button--quiet")));
       return;
     }
     // pendiente
     const abrio = datos.navegador_abierto;
     const enlace = typeof datos.url === "string" && datos.url.startsWith("https://")
       ? h("a", { id: "btn-abrir-de-nuevo", class: "button button--quiet", href: datos.url, target: "_blank", rel: "noopener noreferrer" },
-        abrio ? "Abrir de nuevo" : "Abrir el navegador", h("span", { class: "sr-only" }, " (se abre en tu navegador)"))
+        abrio ? t("Abrir de nuevo") : t("Abrir el navegador"), h("span", { class: "sr-only" }, " (se abre en tu navegador)"))
       : null;
     const s = resta();
     refResta = h("strong", { id: "vinculo-resta" }, s === null ? "" : mmss(s));
     const panel = h("div", { class: "vinculo__panel", id: "vinculo-panel", tabindex: "-1" },
       h("p", null, abrio
-        ? "Abrimos tu navegador. Inicia sesión y escribe este código si te lo pide:"
-        : "No pudimos abrir tu navegador solo. Pulsa el botón, inicia sesión y escribe este código si te lo pide:"),
+        ? t("Abrimos tu navegador. Inicia sesión y escribe este código si te lo pide:")
+        : t("No pudimos abrir tu navegador solo. Pulsa el botón, inicia sesión y escribe este código si te lo pide:")),
       h("p", { class: "vinculo__codigo", id: "vinculo-codigo" },
-        h("span", { "aria-hidden": "true" }, datos.codigo), h("span", { class: "sr-only" }, `Tu código es ${deletrear(datos.codigo)}`)),
-      s === null ? null : h("p", { class: "text-small text-soft" }, "El código vence en ", refResta, "."),
+        h("span", { "aria-hidden": "true" }, datos.codigo), h("span", { class: "sr-only" }, frase`Tu código es ${deletrear(datos.codigo)}`)),
+      s === null ? null : h("p", { class: "text-small text-soft" }, t("El código vence en "), refResta, "."),
       h("div", { class: "row" }, enlace,
-        boton("Cancelar", { clase: "button--quiet", id: "btn-vinculo-cancelar", onclick: () => { parar(); cambiar("inicial"); anunciar("Inicio de sesión cancelado"); } })),
-      h("p", { class: "text-small text-soft" }, "Esperamos a que termines en el navegador. Esta pantalla se actualiza sola."));
+        boton(t("Cancelar"), { clase: "button--quiet", id: "btn-vinculo-cancelar", onclick: () => { parar(); cambiar("inicial"); anunciar(t("Inicio de sesión cancelado")); } })),
+      h("p", { class: "text-small text-soft" }, t("Esperamos a que termines en el navegador. Esta pantalla se actualiza sola.")));
     reemplazar(nodo, panel);
     if (enfocar) panel.focus();
     enfocar = true;
@@ -206,14 +207,14 @@ export function flujoVinculo({ alVincular, etiqueta = "Iniciar sesión", idBoton
 export function botonVerPlanes({ clase = "button--quiet" } = {}) {
   const caja = h("span", { class: "row" });
   const poner = (...n) => reemplazar(caja, ...n);
-  const crear = () => boton("Ver planes", {
+  const crear = () => boton(t("Ver planes"), {
     id: "btn-ver-planes",
     clase,
     onclick: async () => {
       try {
         const r = await abrirWeb("planes");
-        if (r.navegador_abierto) anunciar("Abrimos tu navegador con los planes");
-        else poner(enlaceNavegador(r.url, "Abrir los planes en tu navegador"));
+        if (r.navegador_abierto) anunciar(t("Abrimos tu navegador con los planes"));
+        else poner(enlaceNavegador(r.url, t("Abrir los planes en tu navegador")));
       } catch { poner(h("span", { class: "text-small" }, MENSAJE_SIN_CONEXION), crear()); }
     },
   });

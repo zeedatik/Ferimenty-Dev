@@ -8,6 +8,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22.1"
+image.workspace = true
 ferimenty-domain.workspace = true
 ferimenty-ports.workspace = true
 async-trait.workspace = true

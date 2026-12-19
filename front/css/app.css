@@ -334,10 +334,12 @@ kbd { background: var(--fer-surface); padding: 0 var(--space-2); }
 }
 
 /* Ayuda «?» de los modos de IA y lista de imágenes de referencia */
-.choice-help { display: flex; align-items: center; gap: var(--space-2); }
-.help-button { inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%; border: 1px solid var(--color-control-border); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; flex: none; }
+.choice-help { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); }
+.choice-help .choice { align-items: start; }
+.help-button { display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; margin-block-start: calc(var(--space-2) - .125rem); padding: 0; border-radius: 50%; border: 1px solid var(--color-control-border); background: transparent; color: inherit; font: inherit; line-height: 1; font-weight: 600; cursor: pointer; }
 .help-button[aria-expanded="true"] { background: var(--color-action); color: var(--color-on-action); }
 .help-text { margin-inline-start: 1.5rem; }
+.style-fields:not([hidden]) { display: grid; gap: var(--space-3); }
 .reference-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
 .reference-list li { display: flex; align-items: center; gap: .75rem; }
 .reference-list img { inline-size: 3.5rem; block-size: 3.5rem; object-fit: cover; border-radius: .25rem; }
@@ -354,8 +356,17 @@ kbd { background: var(--fer-surface); padding: 0 var(--space-2); }
 details.advanced { margin-top: var(--space-6); }
 @media (max-width: 52rem) { .result-video--grande { grid-template-columns: minmax(0, 1fr); } }
 
-.page-head__actions { gap: var(--space-3); align-items: center; }
-@media (max-width: 40rem) { .page-head__actions { width: 100%; } .page-head__actions > .button { flex: 1 1 0; } }
+.page-head--projects { align-items: flex-start; }
+.page-head--projects > :first-child { flex: 1 1 28rem; }
+.page-head__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); align-items: start; margin-inline-start: auto; }
+.page-head__actions > .button { align-self: stretch; grid-row: 1; }
+.page-head__actions .cuota-hoy { grid-column: 1 / -1; justify-self: end; }
+@media (max-width: 40rem) { .page-head__actions { width: 100%; } }
+@media (max-width: 25rem) {
+  .page-head__actions { grid-template-columns: minmax(0, 1fr); }
+  .page-head__actions > .button { grid-row: auto; }
+  .page-head__actions .cuota-hoy { justify-self: start; }
+}
 
 /* Configuración */
 .config-lista { display: grid; gap: var(--space-3); margin: var(--space-4) 0; padding: 0; list-style: none; }

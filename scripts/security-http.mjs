@@ -12,12 +12,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
+import { fileURLToPath } from 'node:url';
 
 const { values: options } = parseArgs({
   options: { bin: { type: 'string', default: 'target/debug/ferimenty' } },
 });
 const bin = resolve(options.bin);
-const root = resolve(new URL('..', import.meta.url).pathname);
+const root = fileURLToPath(new URL('..', import.meta.url));
+// Este contrato comprueba los límites predeterminados en ambos procesos de prueba.
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('FERIMENTY_LIMIT_')));
 const dir = await mkdtemp(join(tmpdir(), 'ferimenty-sec-'));
 let failures = 0;
 const check = (condition, message) => {
@@ -26,7 +29,7 @@ const check = (condition, message) => {
 };
 
 const server = spawn(bin, ['serve', '--profile', 'fake', '--data-dir', join(dir, 'data'),
-  '--bind', '127.0.0.1:0', '--front-dir', join(root, 'front')], { stdio: ['ignore', 'pipe', 'pipe'] });
+  '--bind', '127.0.0.1:0', '--front-dir', join(root, 'front')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 const base = await new Promise((done, fail) => {
   const watch = (stream) => createInterface({ input: stream }).on('line', (line) => {
@@ -97,7 +100,10 @@ try {
   rejected(await raw('POST', '/api/proyectos', { ...valid, nombre: 'a\u0000b' }), 'control_char', '/nombre', 'NUL en el nombre');
   rejected(await raw('POST', '/api/proyectos', { ...valid, prompt_inicial: 'x\u001b[31m' }), 'control_char', '/prompt_inicial', 'ESC en la idea');
   rejected(await raw('POST', '/api/proyectos', { ...valid, nombre: 'n'.repeat(121) }), 'too_long', '/nombre', 'nombre de 121 caracteres');
-  rejected(await raw('POST', '/api/proyectos', { ...valid, prompt_inicial: 'i'.repeat(4001) }), 'too_long', '/prompt_inicial', 'idea de 4001 caracteres');
+  const idea = 'á'.repeat(12_000);
+  const atLimit = await raw('POST', '/api/proyectos', { ...valid, prompt_inicial: idea });
+  check(atLimit.status === 201, 'idea de 12 000 caracteres Unicode aceptada');
+  rejected(await raw('POST', '/api/proyectos', { ...valid, prompt_inicial: idea + 'a' }), 'too_long', '/prompt_inicial', 'idea de 12 001 caracteres');
   rejected(await raw('POST', '/api/proyectos', { ...valid, nombre: '   ' }), 'empty', '/nombre', 'nombre vacío');
   const ajustes = await raw('GET', '/api/proyectos/' + lista.json[0].id);
   rejected(await raw('POST', '/api/proyectos', { ...valid, ajustes: { ...ajustes.json.ajustes, restricciones_guion: 'r'.repeat(1501) } }),
@@ -140,7 +146,7 @@ try {
   }
 
   // ---- MCP por stdio: los mismos servicios, los mismos rechazos ----
-  const mcp = spawn(bin, ['mcp-stdio', '--profile', 'fake', '--data-dir', join(dir, 'mcp')], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const mcp = spawn(bin, ['mcp-stdio', '--profile', 'fake', '--data-dir', join(dir, 'mcp')], { env, stdio: ['pipe', 'pipe', 'inherit'] });
   const replies = createInterface({ input: mcp.stdout })[Symbol.asyncIterator]();
   const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28',
     'io.modelcontextprotocol/clientInfo': { name: 'seguridad', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} };
@@ -171,7 +177,10 @@ try {
   const para = (text) => ({ text, emotion: 'neutral', phase: 'concepto' });
   mcpRejected(await tool('write_script', { project_id: pid, paragraphs: [para('a\u0000b')] }), 'control_char', 'NUL en el guion');
   mcpRejected(await tool('write_script', { project_id: pid, paragraphs: Array.from({ length: 201 }, () => para('hola')) }), 'too_many', '201 párrafos');
-  mcpRejected(await tool('write_script', { project_id: pid, paragraphs: [para('p'.repeat(3001))] }), 'too_long', 'párrafo de 3001');
+  const paragraph = 'ñ'.repeat(6_000);
+  const written = await tool('write_script', { project_id: pid, paragraphs: [para(paragraph)] });
+  check(!written.isError && written.structuredContent, 'MCP acepta un párrafo de 6000 caracteres Unicode');
+  mcpRejected(await tool('write_script', { project_id: pid, paragraphs: [para(paragraph + 'p')] }), 'too_long', 'párrafo de 6001');
   mcpRejected(await tool('get_project_status', { project_id: '../../etc/passwd' }), 'bad_id', 'id con ..');
   mcpRejected(await tool('get_project_status', { project_id: '%2e%2e%2f' }), 'bad_id', 'id con %2e');
   mcp.stdin.end();

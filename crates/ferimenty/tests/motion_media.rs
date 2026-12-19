@@ -474,3 +474,488 @@ async fn rig_solves_reach_and_reports_visible_overlaps() {
         ferimenty_adapter_capture_chromium::sha256_hex(&out.frames[3])
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requiere Chromium y FERIMENTY_IT_MEDIA=1"]
+async fn local_performance() {
+    if !enabled() {
+        return;
+    }
+    use ferimenty_domain::{CameraMove, Garment, PropRef, Staging::*};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/movimiento-local");
+    let comic = std::env::var("FERIMENTY_IT_COMIC").is_ok_and(|v| v == "1");
+    let root = if comic { root.join("comic") } else { root };
+    let frames = 90;
+    for (name, stage) in [
+        ("saludo", None),
+        ("dialogo", Some(Conversation)),
+        ("entrega", Some(Handoff)),
+        ("abrazo", Some(Embrace)),
+        ("marcha", None),
+    ] {
+        let mut scene: SceneSpec = serde_json::from_str(if stage.is_none() {
+            include_str!("../../../bench/fidelidad/iluminacion/P01.json")
+        } else {
+            include_str!("../../../bench/fidelidad/iluminacion/P02.json")
+        })
+        .unwrap();
+        scene.composition.as_mut().unwrap().staging = stage;
+        scene.motion = None;
+        scene.camera.movement = CameraMove::None;
+        for (i, actor) in scene.cast.iter_mut().enumerate() {
+            actor.look.as_mut().unwrap().garment = Some(if i == 0 {
+                Garment::Coat
+            } else {
+                Garment::Shirt
+            });
+            actor.expression = "happy".into();
+            if name == "marcha" {
+                actor.pose = "marcha".into();
+            }
+        }
+        if stage == Some(Handoff) {
+            scene.props.push(PropRef {
+                id: "ic-mail".into(),
+                slot: "below-right".into(),
+                tint: Some("rojo".into()),
+            });
+        }
+        if comic {
+            scene.style_ref = "comic-warm".into();
+        }
+        let tokens = StyleTokens::load(&scene.style_ref, None).unwrap();
+        let page = ferimenty_scene::compile_to_html_with_title(
+            &scene,
+            &tokens,
+            AssetCatalog::embedded(),
+            (540, 960),
+            false,
+        );
+        let html = animate_html(&page.html, &motion_for_spec(&scene, 3., None));
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        let result = capture(&html, dir.clone(), frames).await;
+        println!("{name}: {} / {frames}", result.distinct_frames);
+        assert!(result.distinct_frames > frames / 2);
+        if stage == Some(Handoff) {
+            let other = tempfile::tempdir().unwrap();
+            capture(&html, other.path().to_owned(), frames).await;
+            assert_eq!(hashes(&dir, frames), hashes(other.path(), frames));
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requiere Chromium y FERIMENTY_IT_MEDIA=1"]
+async fn voice_and_travel() {
+    if !enabled() {
+        return;
+    }
+    use ferimenty_domain::{AlignedWord, CameraMove, Emotion, PropRef, ShotScale, Staging};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/voz-recorrido");
+    let wav = std::env::var_os("FERIMENTY_TEST_WAV")
+        .map(|p| std::fs::read(p).unwrap())
+        .unwrap_or_default();
+    let words: Vec<_> = [
+        ("Hola", 0., 0.35),
+        ("Cómo", 0.67, 1.01),
+        ("estás", 1.01, 1.48),
+        ("Muy", 2.05, 2.28),
+        ("bien", 2.28, 2.65),
+        ("gracias", 2.86, 3.52),
+    ]
+    .into_iter()
+    .map(|(text, start, end)| AlignedWord {
+        texto: text.into(),
+        inicio_seg: start,
+        fin_seg: end,
+    })
+    .collect();
+    for name in ["dialogo", "sendero", "marcha", "entrando"] {
+        let mut s: SceneSpec = serde_json::from_str(if name == "dialogo" {
+            include_str!("../../../bench/fidelidad/iluminacion/P02.json")
+        } else {
+            include_str!("../../../bench/fidelidad/iluminacion/P01.json")
+        })
+        .unwrap();
+        s.camera.movement = CameraMove::None;
+        s.motion = None;
+        if name == "dialogo" {
+            s.composition.as_mut().unwrap().staging = Some(Staging::Conversation);
+        } else {
+            s.cast[0].pose = if name == "sendero" { "marcha" } else { name }.into();
+            s.composition.as_mut().unwrap().shot = ShotScale::General;
+            if name == "entrando" {
+                s.bg.scene = Some("habitacion".into());
+            } else if name == "marcha" {
+                s.bg.scene = Some("calle".into());
+                s.props.push(PropRef {
+                    id: "ic-bike".into(),
+                    slot: "below-right".into(),
+                    tint: None,
+                });
+            }
+        }
+        let tokens = StyleTokens::load(&s.style_ref, None).unwrap();
+        let page = ferimenty_scene::compile_to_html_with_title(
+            &s,
+            &tokens,
+            AssetCatalog::embedded(),
+            (540, 960),
+            false,
+        );
+        let mut plan = motion_for_spec(&s, 4., None);
+        if name == "dialogo" {
+            plan.sync_voice(&wav, &words, Emotion::Humor);
+        }
+        if name == "marcha" {
+            assert!(page.html.contains("data-obstacle="));
+        }
+        let html = animate_html(&page.html, &plan);
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("escena.html"), &html).unwrap();
+        let result = capture(&html, dir, 120).await;
+        println!("{name}: {} / 120", result.distinct_frames);
+        assert!(result.distinct_frames > 90);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requiere Chromium y FERIMENTY_IT_MEDIA=1"]
+async fn acting_and_contacts() {
+    if !enabled() {
+        return;
+    }
+    use ferimenty_domain::{CameraMove, PropRef, ShotScale, Staging::*};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/gestos-contactos");
+    let comic = std::env::var("FERIMENTY_IT_COMIC").is_ok_and(|v| v == "1");
+    let root = if comic { root.join("comic") } else { root };
+    for (name, emotion, stage) in [
+        ("sonrisa", "happy", None),
+        ("sorpresa", "surprised", None),
+        ("tristeza", "sad", None),
+        ("miedo", "scared", None),
+        ("puerta", "surprised", Some(OpenDoor)),
+        ("silla", "relieved", Some(SitDown)),
+        ("recoger", "happy", Some(PickUp)),
+        ("escalera", "determined", Some(ClimbStairs)),
+        ("martillo", "determined", Some(Hammer)),
+    ] {
+        let mut scene: SceneSpec = serde_json::from_str(include_str!(
+            "../../../bench/fidelidad/iluminacion/P01.json"
+        ))
+        .unwrap();
+        if comic {
+            scene.style_ref = "comic-warm".into();
+            scene.bg.token = "arcilla".into();
+        }
+        scene.motion = None;
+        scene.bg.scene = Some("habitacion".into());
+        scene.camera.movement = CameraMove::None;
+        let actor = &mut scene.cast[0];
+        actor.expression = emotion.into();
+        actor.pose = "front".into();
+        actor.outfit = None;
+        let comp = scene.composition.as_mut().unwrap();
+        comp.staging = stage;
+        comp.shot = if stage.is_some() {
+            ShotScale::General
+        } else {
+            ShotScale::PrimerPlano
+        };
+        if stage == Some(PickUp) {
+            scene.props.push(PropRef {
+                id: "ic-gift".into(),
+                slot: "below-right".into(),
+                tint: Some("rojo".into()),
+            });
+        }
+        let tokens = StyleTokens::load(&scene.style_ref, None).unwrap();
+        let page = ferimenty_scene::compile_to_html_with_title(
+            &scene,
+            &tokens,
+            AssetCatalog::embedded(),
+            (540, 960),
+            false,
+        );
+        let frames = if stage.is_some() { 90 } else { 45 };
+        let plan = motion_for_spec(&scene, frames as f32 / 30., None);
+        let html = animate_html(&page.html, &plan);
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("escena.html"), &html).unwrap();
+        let result = capture(&html, dir, frames).await;
+        println!("{name}: {} / {frames}", result.distinct_frames);
+        assert!(result.distinct_frames > frames / 2);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requiere Chromium y FERIMENTY_IT_MEDIA=1"]
+async fn light_and_cuts() {
+    if !enabled() {
+        return;
+    }
+    use ferimenty_domain::{CameraMove, PropRef, ShotScale, Staging};
+    use ferimenty_render_plan::continuity::{Shot, link_shots};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/luz-continuidad");
+    let comic = std::env::var("FERIMENTY_IT_COMIC").is_ok_and(|v| v == "1");
+    let root = if comic { root.join("comic") } else { root };
+    let mut base: SceneSpec = serde_json::from_str(include_str!(
+        "../../../bench/fidelidad/iluminacion/P01.json"
+    ))
+    .unwrap();
+    if comic {
+        base.style_ref = "comic-warm".into();
+        base.bg.token = "arcilla".into();
+    }
+    base.camera.movement = CameraMove::None;
+    base.motion = None;
+    base.composition.as_mut().unwrap().shot = ShotScale::General;
+    base.cast[0].pose = "marcha".into();
+    base.cast[0].expression = "happy".into();
+    let mut walk = base.clone();
+    walk.cast[0].expression = "neutral".into();
+    let mut rest = walk.clone();
+    rest.bg.scene = Some("habitacion".into());
+    rest.cast[0].pose = "front".into();
+    let mut gift = rest.clone();
+    gift.cast[0].expression = "happy".into();
+    gift.composition.as_mut().unwrap().staging = Some(Staging::PickUp);
+    gift.props.push(PropRef {
+        id: "ic-gift".into(),
+        slot: "below-right".into(),
+        tint: Some("rojo".into()),
+    });
+    let mut door = rest.clone();
+    door.composition.as_mut().unwrap().staging = Some(Staging::OpenDoor);
+    let scenes = [base, walk, gift, rest, door];
+    let shots: Vec<_> = scenes
+        .iter()
+        .map(|scene| {
+            Some(Shot {
+                scene,
+                names: &[],
+                seconds: 2.,
+            })
+        })
+        .collect();
+    let cuts = link_shots(&shots);
+    let tokens = StyleTokens::load(&scenes[0].style_ref, None).unwrap();
+    for (i, name) in ["camino1", "camino2", "regalo1", "regalo2", "puerta"]
+        .iter()
+        .enumerate()
+    {
+        let cut = &cuts[i];
+        assert_eq!(cut.source(), [0, 0, 2, 2, 4][i]);
+        let mut s = scenes[i].clone();
+        cut.apply(&scenes[cut.source()], &mut s);
+        let page = ferimenty_scene::compile_to_html_with_title(
+            &s,
+            &tokens,
+            AssetCatalog::embedded(),
+            (540, 960),
+            false,
+        );
+        let mut plan = motion_for_spec(&s, 2., None);
+        cut.time(&mut plan);
+        let html = animate_html(&page.html, &plan);
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("escena.html"), &html).unwrap();
+        let result = capture(&html, dir, 60).await;
+        println!("{name}: {} / 60", result.distinct_frames);
+        assert!(result.distinct_frames > 30);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requiere Chromium y FERIMENTY_IT_MEDIA=1"]
+async fn perspective_and_atmosphere() {
+    if !enabled() {
+        return;
+    }
+    use ferimenty_domain::{AmbientEffect::*, CameraMove, FigureView::*, ShotScale, ViewAngle::*};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/perspectiva-ambiente");
+    let comic = std::env::var("FERIMENTY_IT_COMIC").is_ok_and(|v| v == "1");
+    let root = if comic { root.join("comic") } else { root };
+    for (name, view, angle, place, pose, weather) in [
+        (
+            "giro",
+            TurnRight,
+            None,
+            "bosque",
+            "front",
+            vec![Vegetation, Wind],
+        ),
+        (
+            "perfil",
+            ProfileLeft,
+            Some(Low),
+            "calle",
+            "marcha",
+            vec![Rain],
+        ),
+        (
+            "vuelta",
+            TurnAway,
+            None,
+            "bosque",
+            "front",
+            vec![Vegetation],
+        ),
+        (
+            "sendero",
+            Back,
+            Some(High),
+            "bosque",
+            "marcha",
+            vec![Vegetation, Wind],
+        ),
+        (
+            "agua",
+            ProfileRight,
+            None,
+            "mar-abierto",
+            "front",
+            vec![Water],
+        ),
+        ("humo", TurnLeft, None, "ciudad", "front", vec![Smoke, Wind]),
+    ] {
+        let mut s: SceneSpec = serde_json::from_str(include_str!(
+            "../../../bench/fidelidad/iluminacion/P01.json"
+        ))
+        .unwrap();
+        if comic {
+            s.style_ref = "comic-warm".into();
+            s.bg.token = "oliva".into();
+        }
+        s.viewpoint = Some(view);
+        s.elevation = angle;
+        s.atmosphere = weather;
+        s.cast[0].pose = pose.into();
+        s.composition.as_mut().unwrap().shot = ShotScale::General;
+        s.bg.scene = Some(place.into());
+        s.camera.movement = CameraMove::None;
+        s.motion = None;
+        let tokens = StyleTokens::load(&s.style_ref, None).unwrap();
+        let page = ferimenty_scene::compile_to_html_with_title(
+            &s,
+            &tokens,
+            AssetCatalog::embedded(),
+            (540, 960),
+            false,
+        );
+        assert!(page.html.contains("data-rotation=") && page.html.contains("data-weather="));
+        let html = animate_html(&page.html, &motion_for_spec(&s, 2.5, None));
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("escena.html"), &html).unwrap();
+        let result = capture(&html, dir, 75).await;
+        println!("{name}: {} / 75", result.distinct_frames);
+        assert!(result.distinct_frames > 60);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requiere Chromium y FERIMENTY_IT_MEDIA=1"]
+async fn identity_and_camera() {
+    if !enabled() {
+        return;
+    }
+    use ferimenty_domain::{
+        Emotion::*, FacialHair::*, FigureView::*, Garment::*, HairShape::*, StyleConfig,
+    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/identidad-camara");
+    for preset in ["simple-eficaz", "comic-warm"] {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        let style = StyleConfig {
+            preset: preset.into(),
+            ..Default::default()
+        };
+        for (name, emotion, view, hair, garment, facial, outfit, expression) in [
+            (
+                "tension",
+                Tension,
+                TurnLeft,
+                Shaved,
+                Shirt,
+                Some(Mustache),
+                "gafas",
+                "scared",
+            ),
+            ("calma", Calm, TurnAway, Long, Dress, None, "corona", "calm"),
+            (
+                "humor",
+                Humor,
+                TurnAway,
+                Curly,
+                Sweater,
+                Some(Beard),
+                "banda",
+                "happy",
+            ),
+            (
+                "revelacion",
+                Revelation,
+                TurnRight,
+                Tied,
+                Coat,
+                None,
+                "gafas",
+                "surprised",
+            ),
+        ] {
+            let mut s: SceneSpec = serde_json::from_str(include_str!(
+                "../../../bench/fidelidad/iluminacion/P01.json"
+            ))
+            .unwrap();
+            s.style_ref = preset.into();
+            if preset == "comic-warm" {
+                s.bg.token = "oliva".into();
+            }
+            s.viewpoint = Some(view);
+            let actor = &mut s.cast[0];
+            actor.pose = "front".into();
+            actor.expression = expression.into();
+            actor.outfit = Some(outfit.into());
+            let look = actor.look.as_mut().unwrap();
+            look.hair = hair;
+            look.garment = Some(garment);
+            look.facial_hair = facial;
+            let shot = ferimenty_scene::composition::cinematic_shot(
+                &s,
+                emotion,
+                None,
+                &tokens,
+                (540, 960),
+            )
+            .unwrap();
+            let report = ferimenty_scene::validate_spec(&serde_json::json!(shot), &style);
+            assert!(report.ok, "{name} {:?}", report.errors);
+            let page = ferimenty_scene::compile_to_html_with_title(
+                &shot,
+                &tokens,
+                AssetCatalog::embedded(),
+                (540, 960),
+                false,
+            );
+            let html = animate_html(&page.html, &motion_for_spec(&shot, 2.5, None));
+            let dir = root.join(preset).join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("escena.html"), &html).unwrap();
+            std::fs::write(
+                dir.join("escena.json"),
+                serde_json::to_string_pretty(&shot).unwrap(),
+            )
+            .unwrap();
+            let result = capture(&html, dir, 75).await;
+            println!(
+                "{preset} {name} {:?} {:?} {} / 75",
+                shot.camera, shot.framing, result.distinct_frames
+            );
+            assert!(result.distinct_frames > 60);
+        }
+    }
+}

@@ -2,6 +2,7 @@
 //! compilar una `SceneSpec` a HTML estático determinista. Sin red, procesos ni reloj.
 
 mod art_assets;
+mod atmosphere;
 mod autofix;
 mod cast_art;
 mod compile;
@@ -11,6 +12,8 @@ mod fallback;
 pub mod image_metrics;
 mod info;
 mod layout;
+mod lighting;
+pub mod review;
 mod rig;
 pub mod subject_guard;
 mod svg;
@@ -38,7 +41,19 @@ use ferimenty_domain::SceneSpec;
 use sha2::{Digest, Sha256};
 
 /// Versión del compilador; entra en el hash de entrada de la escena (docs/14 §3.1).
-pub const COMPILER_VERSION: &str = "scene-compiler/11";
+pub const COMPILER_VERSION: &str = "scene-compiler/25";
+
+/// Solo se pintan píxeles estáticos recodificados, nunca la cadena del proyecto.
+pub fn local_backdrop_uri(data: &str) -> Option<String> {
+    local_backdrop(data).map(|(uri, _)| uri)
+}
+
+fn local_backdrop(data: &str) -> Option<(String, lighting::Environment)> {
+    if data.len() > 393216 {
+        return None;
+    }
+    svg::normalize_layer(&format!("data:image/png;base64,{data}")).ok()
+}
 
 /// Prop que ocupa un slot normal y toma su arte del fragmento de la escena.
 pub const DRAWN_PROP_ID: &str = "dibujo-local";

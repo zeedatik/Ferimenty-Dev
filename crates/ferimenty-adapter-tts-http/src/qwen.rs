@@ -12,7 +12,10 @@
 //! un proceso aparte que `unload()` termina (la memoria vuelve entera al sistema).
 
 use crate::installer::{self, Paths, Progress};
-use crate::manifest::{Manifest, SIDECAR_PY, VOICE_QWEN_ES_F, VOICE_QWEN_ES_M, VOICES_CATALOG};
+use crate::manifest::{
+    Manifest, SIDECAR_PY, VOICE_QWEN_EN_AIDEN, VOICE_QWEN_EN_RYAN, VOICE_QWEN_EN_SERENA,
+    VOICE_QWEN_ES_F, VOICE_QWEN_ES_M, VOICES_CATALOG,
+};
 use crate::{HttpTts, HttpTtsConfig};
 use async_trait::async_trait;
 use ferimenty_domain::logic::tts_text::normalize_for_speech;
@@ -28,7 +31,7 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
-pub const QWEN_ADAPTER_VERSION: &str = "tts-qwen/2";
+pub const QWEN_ADAPTER_VERSION: &str = "tts-qwen/3";
 /// Voz que resuelve `default` cuando el modelo está instalado.
 pub const DEFAULT_QWEN_VOICE: &str = "qwen-es-f";
 
@@ -198,11 +201,14 @@ impl QwenTts {
         let dir = self.cfg().paths.sidecar_dir();
         let voices = dir.join("voices");
         tokio::fs::create_dir_all(&voices).await.map_err(io)?;
-        let files: [(PathBuf, &[u8]); 4] = [
+        let files: [(PathBuf, &[u8]); 7] = [
             (dir.join("qwen_server.py"), SIDECAR_PY.as_bytes()),
             (voices.join("catalog.json"), VOICES_CATALOG.as_bytes()),
             (voices.join("qwen-es-f.wav"), VOICE_QWEN_ES_F),
             (voices.join("qwen-es-m.wav"), VOICE_QWEN_ES_M),
+            (voices.join("qwen-en-ryan.wav"), VOICE_QWEN_EN_RYAN),
+            (voices.join("qwen-en-aiden.wav"), VOICE_QWEN_EN_AIDEN),
+            (voices.join("qwen-en-serena.wav"), VOICE_QWEN_EN_SERENA),
         ];
         for (path, bytes) in files {
             if tokio::fs::read(&path).await.ok().as_deref() != Some(bytes) {
@@ -345,7 +351,14 @@ impl SpeechSynthesizer for QwenTts {
         }
         // El motor neuronal lee mal cifras, siglas y símbolos: se expanden a palabras. El texto
         // del beat y su hash no cambian.
-        req.text = normalize_for_speech(&req.text);
+        if req
+            .language
+            .split(['-', '_'])
+            .next()
+            .is_some_and(|lang| lang.eq_ignore_ascii_case("es"))
+        {
+            req.text = normalize_for_speech(&req.text);
+        }
         // Voz propia: el sidecar la resuelve por id dentro del almacén de voces.
         if let VoiceRef::Builtin(id) = &req.voice
             && is_clone_id(id)
@@ -419,10 +432,13 @@ impl SpeechSynthesizer for QwenTts {
             return Err(ext("el modelo de voz no está descargado"));
         }
         let dir = self.voice_dir(&req.id)?;
-        tokio::fs::create_dir_all(&dir).await.map_err(io)?;
-        let tmp = dir.join("sample.wav.tmp");
-        tokio::fs::copy(&req.sample_wav, &tmp).await.map_err(io)?;
-        tokio::fs::rename(&tmp, dir.join("sample.wav"))
+        let parent = &self.cfg().voices_dir;
+        tokio::fs::create_dir_all(parent).await.map_err(io)?;
+        let staging = tempfile::Builder::new()
+            .prefix(".voz-")
+            .tempdir_in(parent)
+            .map_err(io)?;
+        tokio::fs::copy(&req.sample_wav, staging.path().join("sample.wav"))
             .await
             .map_err(io)?;
         let meta = json!({
@@ -430,12 +446,20 @@ impl SpeechSynthesizer for QwenTts {
             "duracion_seg": req.duration_s, "consentimiento": req.consent,
         });
         tokio::fs::write(
-            dir.join("meta.json"),
+            staging.path().join("meta.json"),
             serde_json::to_vec_pretty(&meta).unwrap(),
         )
         .await
         .map_err(io)?;
-        restrict(&dir).await;
+        restrict(staging.path()).await?;
+        if dir.exists() {
+            if let Some(existing) = self.cloned().into_iter().find(|voice| voice.id == req.id) {
+                return Ok(existing);
+            }
+            // Una subida antigua pudo dejar solo el WAV. El nuevo registro ya está completo.
+            tokio::fs::remove_dir_all(&dir).await.map_err(io)?;
+        }
+        tokio::fs::rename(staging.path(), &dir).await.map_err(io)?;
         let mut v = VoiceInfo::new(req.id, req.name, req.language, "sample");
         v.calidad = Some("alta".into());
         Ok(v)
@@ -575,16 +599,20 @@ impl SpeechSynthesizer for QwenTts {
 }
 
 /// Permisos solo del dueño en la carpeta de la voz (muestra y registro).
-async fn restrict(dir: &Path) {
+async fn restrict(dir: &Path) -> Result<(), FerimentyError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = tokio::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).await;
+        tokio::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .await
+            .map_err(io)?;
         for f in ["sample.wav", "meta.json"] {
-            let _ = tokio::fs::set_permissions(dir.join(f), std::fs::Permissions::from_mode(0o600))
-                .await;
+            tokio::fs::set_permissions(dir.join(f), std::fs::Permissions::from_mode(0o600))
+                .await
+                .map_err(io)?;
         }
     }
     #[cfg(not(unix))]
     let _ = dir;
+    Ok(())
 }

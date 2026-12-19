@@ -1,3 +1,4 @@
+import { t, frase } from "../nucleo/idioma.js";
 // index.html: lista de proyectos, estado del sistema y alta de proyecto.
 import * as api from "../nucleo/api.js";
 import { $, h, icono, reemplazar, aviso, boton, confirmar, anunciar } from "../nucleo/dom.js";
@@ -21,26 +22,26 @@ function esqueleto() {
 
 function fila(p) {
   const abrir = h("a", { class: "project__name", href: `/proyecto.html?id=${encodeURIComponent(p.id)}` }, p.nombre);
-  const borrar = boton("Borrar", {
+  const borrar = boton(t("Borrar"), {
     clase: "button--quiet",
     ic: "borrar",
-    "aria-label": `Borrar el proyecto ${p.nombre}`,
+    "aria-label": frase`Borrar el proyecto ${p.nombre}`,
     onclick: async () => {
-      const si = await confirmar({ titulo: "Borrar proyecto", texto: `Se borrará «${p.nombre}» con su guion, voz, imágenes y videos. No se puede deshacer.`, aceptar: "Borrar" });
+      const si = await confirmar({ titulo: t("Borrar proyecto"), texto: frase`Se borrará «${p.nombre}» con su guion, voz, imágenes y videos. No se puede deshacer.`, aceptar: t("Borrar") });
       if (!si) return;
       try {
         await api.borrarProyecto(p.id);
         anunciar(`Proyecto ${p.nombre} borrado`);
         await cargar();
       } catch (e) {
-        reemplazar(avisoLista, aviso("error", e.status === 409 ? "Este proyecto tiene un trabajo en curso. Ábrelo y cancélalo primero." : mensajeError(e)));
+        reemplazar(avisoLista, aviso("error", e.status === 409 ? t("Este proyecto tiene un trabajo en curso. Ábrelo y cancélalo primero.") : mensajeError(e)));
       }
     },
   });
   return h("li", { class: "project" },
-    h("div", { class: "project__main" }, abrir, h("p", { class: "text-small text-soft" }, "Actualizado ", fechaRelativa(p.actualizado_en))),
+    h("div", { class: "project__main" }, abrir, h("p", { class: "text-small text-soft" }, t("Actualizado "), fechaRelativa(p.actualizado_en))),
     insignia(p.estado),
-    h("div", { class: "project__actions" }, h("a", { class: "button", href: `/proyecto.html?id=${encodeURIComponent(p.id)}` }, "Abrir"), borrar));
+    h("div", { class: "project__actions" }, h("a", { class: "button", href: `/proyecto.html?id=${encodeURIComponent(p.id)}` }, t("Abrir")), borrar));
 }
 
 async function cargar() {
@@ -51,14 +52,14 @@ async function cargar() {
     reemplazar(avisoLista);
     if (!proyectos.length) {
       reemplazar(lista, h("div", { class: "empty" },
-        h("p", { class: "empty__text" }, "Aún no tienes proyectos."),
-        boton("Crear el primero", { onclick: () => $("#btn-nuevo").click() })));
+        h("p", { class: "empty__text" }, t("Aún no tienes proyectos.")),
+        boton(t("Crear el primero"), { onclick: () => $("#btn-nuevo").click() })));
     } else {
       reemplazar(lista, h("ul", { class: "project-list", role: "list" }, proyectos.map(fila)));
     }
   } catch (e) {
     const previo = lista.querySelector(".project-list:not([aria-hidden])");
-    reemplazar(avisoLista, aviso("error", mensajeError(e), boton("Reintentar", { clase: "button--quiet", onclick: cargar })));
+    reemplazar(avisoLista, aviso("error", mensajeError(e), boton(t("Reintentar"), { clase: "button--quiet", onclick: cargar })));
     if (!previo) reemplazar(lista);
   } finally {
     lista.setAttribute("aria-busy", "false");
@@ -71,15 +72,15 @@ function diagnosticoLlm(llm) {
   if (!llm) return null;
   const faltan = llm.models.filter((m) => m.required && !m.installed).length;
   return h("div", null,
-    h("h3", { class: "subhead" }, "Modelo local de escritura"),
+    h("h3", { class: "subhead" }, t("Modelo local de escritura")),
     h("p", { class: "status-line" }, icono(llm.connected && !faltan ? "hecha" : "error"),
-      !llm.connected ? "No está activo. Si usas solo tu IA de pago no lo necesitas."
-        : faltan ? "Está activo, pero falta descargar parte del modelo." : "Listo"),
-    llm.error ? h("p", { class: "text-soft" }, "Si el problema sigue, vuelve a abrir la app.") : null);
+      !llm.connected ? t("No está activo. Si usas solo tu IA de pago no lo necesitas.")
+        : faltan ? t("Está activo, pero falta descargar parte del modelo.") : t("Listo")),
+    llm.error ? h("p", { class: "text-soft" }, t("Si el problema sigue, vuelve a abrir la app.")) : null);
 }
 
-const vozEstado = { listo: "Modelo instalado", no_instalado: "Modelo pendiente de descarga",
-  instalando: "Instalación en curso", error: "Error del motor de voz" };
+const vozEstado = { listo: t("Modelo instalado"), no_instalado: t("Modelo pendiente de descarga"),
+  instalando: t("Instalación en curso"), error: t("Error del motor de voz") };
 const comprobar = $("#btn-comprobar-servicios");
 
 async function cargarSalud() {
@@ -90,14 +91,14 @@ async function cargarSalud() {
     const [s, voz] = await Promise.all([api.sistema(), api.vozModelo().catch(() => null)]);
     const tools = Object.entries(s.tools || {});
     reemplazar(cont,
-      h("p", { class: "status-line" }, icono(s.status === "ok" ? "hecha" : "error"), h("span", null, s.status === "ok" ? "El servidor responde" : "El servidor tiene problemas"), h("span", { class: "text-soft" }, ` · versión ${s.version}`)),
+      h("p", { class: "status-line" }, icono(s.status === "ok" ? "hecha" : "error"), h("span", null, s.status === "ok" ? t("El servidor responde") : t("El servidor tiene problemas")), h("span", { class: "text-soft" }, frase` · versión ${s.version}`)),
       diagnosticoLlm(s.llm),
       voz && vozEstado[voz.estado] ? h("p", { class: "status-line" },
         `Voz · ${vozEstado[voz.estado]}`) : null,
       h("p", { class: "status-line" }, icono(tools.every(([, activo]) => activo) ? "hecha" : "error"),
-        tools.every(([, activo]) => activo) ? "Escenas y video listos" : "Falta algún componente de escenas o video"));
+        tools.every(([, activo]) => activo) ? t("Escenas y video listos") : t("Falta algún componente de escenas o video")));
   } catch (e) {
-    reemplazar(cont, aviso("error", mensajeError(e), boton("Reintentar", { clase: "button--quiet", onclick: cargarSalud })));
+    reemplazar(cont, aviso("error", mensajeError(e), boton(t("Reintentar"), { clase: "button--quiet", onclick: cargarSalud })));
   } finally {
     cont.setAttribute("aria-busy", "false");
     comprobar.disabled = false;
@@ -113,7 +114,7 @@ async function cargarCuota() {
     el.hidden = !texto;
     if (!texto) return;
     const sinVideos = c.cuota.restan !== null && c.cuota.restan <= 0;
-    reemplazar(el, texto, sinVideos ? " " : null, sinVideos ? botonVerPlanes() : null);
+    reemplazar(el, texto, sinVideos ? botonVerPlanes({ clase: "button--quota" }) : null);
   } catch { el.hidden = true; }
 }
 
@@ -124,7 +125,7 @@ iniciarNuevo();
 $("#btn-refrescar")?.addEventListener("click", async (e) => {
   const b = e.currentTarget;
   b.disabled = true;
-  try { await cargar(); anunciar("Lista actualizada"); } finally { b.disabled = false; }
+  try { await cargar(); anunciar(t("Lista actualizada")); } finally { b.disabled = false; }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 cargar();

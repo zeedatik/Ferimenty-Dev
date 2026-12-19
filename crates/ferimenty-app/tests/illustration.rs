@@ -17,7 +17,11 @@ use ferimenty_ports::{
 const GOOD_SVG: &str = r##"<g><ellipse cx="50" cy="55" rx="30" ry="22" fill="var(--tok-amarillo)"/><circle cx="40" cy="50" r="4" fill="var(--tok-ink)"/></g>"##;
 
 async fn ready_project(mode: AiMode) -> (common::Harness, ProjectId) {
-    let h = harness(Opts::default());
+    ready_with_options(mode, Opts::default()).await
+}
+
+async fn ready_with_options(mode: AiMode, opts: Opts) -> (common::Harness, ProjectId) {
+    let h = harness(opts);
     let mut request = create_req(4);
     request.ajustes.ia.mode = mode;
     let id = h.app.create(request).await.unwrap().id;
@@ -1310,9 +1314,7 @@ async fn an_animated_project_needs_the_motion_plan_and_the_tracks_must_follow_it
     let (w, hh) = project.ajustes.estilo.size();
     let filler = r##"<circle cx="10" cy="10" r="5" fill="#ffffff"/>"##.repeat(40);
     let scene = |camera: bool| {
-        let body = format!(
-            r##"<g id="ana"><circle cx="500" cy="400" r="60" fill="#c33"/></g><g id="lluvia"><rect x="5" y="5" width="9" height="30" fill="#9cf"/></g>"##
-        );
+        let body = r##"<g id="ana"><circle cx="500" cy="400" r="60" fill="#c33"/></g><g id="lluvia"><rect x="5" y="5" width="9" height="30" fill="#9cf"/></g>"##;
         if camera {
             format!(
                 r##"<svg viewBox="0 0 {w} {hh}"><g id="camera"><rect width="{w}" height="{hh}" fill="#1e2026"/>{filler}{body}</g></svg>"##
@@ -1445,4 +1447,219 @@ async fn beats_that_never_say_who_appears_are_flagged_when_the_story_has_named_c
         "{:?}",
         report.warnings
     );
+}
+
+#[tokio::test]
+async fn external_foreground_can_request_a_shared_backdrop_or_keep_its_own() {
+    use ferimenty_domain::{ArtBackdrop, GroundContact};
+    let (h, id) = ready_project(AiMode::Detallado).await;
+    plan_all(&h, &id).await;
+    let p = h.app.get(&id).await.unwrap();
+    let beat = &p.beats[0].id;
+    let (w, height) = p.ajustes.estilo.size();
+    let circles = (0..34)
+        .map(|i| {
+            format!(
+                r##"<circle cx="{}" cy="500" r="15" fill="#ffdb80"/>"##,
+                100 + i * 22
+            )
+        })
+        .collect::<String>();
+    let svg = format!(r#"<svg viewBox="0 0 {w} {height}"><g id="faroles">{circles}</g></svg>"#);
+    let mut help = ArtBackdrop {
+        place: "bajo-agua".into(),
+        contacts: vec![GroundContact {
+            x: 50,
+            y: 80,
+            width: 20,
+        }],
+    };
+    let bad = h
+        .app
+        .submit_scene_art_with_background(
+            &id,
+            beat,
+            svg.clone(),
+            None,
+            Some(help.clone()),
+            Some(p.version),
+        )
+        .await
+        .unwrap();
+    assert!(!bad.ok);
+    assert_eq!(h.app.get(&id).await.unwrap().version, p.version);
+    help.place = "bosque".into();
+    let report = h
+        .app
+        .submit_scene_art_with_background(
+            &id,
+            beat,
+            svg.clone(),
+            None,
+            Some(help.clone()),
+            Some(p.version),
+        )
+        .await
+        .unwrap();
+    assert!(report.ok, "{:?}", report.validation.errors);
+    let saved = h.app.get_scene(&id, beat).await.unwrap().escena.unwrap();
+    assert_eq!(saved.spec.bg.assistance, Some(help));
+    assert!(saved.spec.bg.local_png.is_none());
+    let render = |spec: &ferimenty_domain::SceneSpec| {
+        ferimenty_scene::compile_to_html(
+            spec,
+            &ferimenty_scene::StyleTokens::load(&spec.style_ref, None).unwrap(),
+            ferimenty_scene::AssetCatalog::embedded(),
+        )
+        .html
+    };
+    let html = render(&saved.spec);
+    assert!(html.contains("bg-bosque") && html.contains("data-assisted-background"));
+    assert!(html.find("data-assisted-background").unwrap() < html.find("faroles").unwrap());
+    let report = h
+        .app
+        .submit_scene_art(&id, beat, svg, None, None)
+        .await
+        .unwrap();
+    assert!(report.ok, "{:?}", report.validation.errors);
+    let stale = h
+        .app
+        .submit_scene_art(
+            &id,
+            beat,
+            include_str!("../../../bench/fidelidad/integracion/zorro.svg").into(),
+            None,
+            Some(p.version),
+        )
+        .await;
+    assert!(matches!(
+        stale,
+        Err(ferimenty_domain::FerimentyError::Conflict { .. })
+    ));
+    let full = h.app.get_scene(&id, beat).await.unwrap().escena.unwrap();
+    assert_eq!(full.spec.art, saved.spec.art);
+    assert!(!render(&full.spec).contains("data-assisted-background"));
+}
+
+#[tokio::test]
+async fn external_calls_reuse_checked_pixels_and_recover_from_corruption() {
+    use ferimenty_domain::{ArtBackdrop, Aspect, CancelToken, FerimentyError};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    struct Engine(AtomicUsize, bool);
+    #[async_trait::async_trait]
+    impl ferimenty_ports::LocalIllustrator for Engine {
+        async fn backdrop(
+            &self,
+            prompt: &str,
+            seed: u32,
+            _aspect: Aspect,
+            _cancel: &CancelToken,
+        ) -> Result<String, FerimentyError> {
+            assert!(prompt.contains("forest") && !prompt.contains("Ana"));
+            assert_eq!(seed, 42);
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(if self.1 {"invalid"} else {"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="}.into())
+        }
+    }
+    for corrupt in [false, true] {
+        let engine = Arc::new(Engine(AtomicUsize::new(0), corrupt));
+        let (h, id) = ready_with_options(
+            AiMode::Optimizado,
+            Opts {
+                illustrator: Some(engine.clone()),
+                ..Opts::default()
+            },
+        )
+        .await;
+        plan_all(&h, &id).await;
+        let p = h.app.get(&id).await.unwrap();
+        let (w, height) = p.ajustes.estilo.size();
+        let svg = include_str!("../../../bench/fidelidad/integracion/zorro.svg")
+            .replace("0 0 1080 1920", &format!("0 0 {w} {height}"));
+        for beat in p.beats.iter().take(if corrupt { 1 } else { 2 }) {
+            let report = h
+                .app
+                .submit_scene_art_with_background(
+                    &id,
+                    &beat.id,
+                    svg.clone(),
+                    None,
+                    Some(ArtBackdrop {
+                        place: "bosque".into(),
+                        contacts: vec![],
+                    }),
+                    None,
+                )
+                .await
+                .unwrap();
+            assert!(report.ok, "{:?}", report.validation.errors);
+            assert_eq!(
+                report.validation.metrics["assisted_background"]["source"],
+                if corrupt { "vector" } else { "local_png" }
+            );
+            assert_eq!(
+                report
+                    .validation
+                    .warnings
+                    .iter()
+                    .any(|i| i.code == "diffusion_unavailable"),
+                corrupt
+            );
+        }
+        assert_eq!(engine.0.load(Ordering::SeqCst), 1);
+    }
+}
+
+#[tokio::test]
+async fn continuation_imports_only_selected_pieces_and_dependencies() {
+    let (h, source) = ready_project(AiMode::Detallado).await;
+    let source_art = r##"<svg><defs><g id="tela"><circle cx="10" cy="10" r="5" fill="#ffffff"/></g><g id="ana"><use href="#tela"/></g><g id="plaza"><rect width="4" height="6" fill="#ff0000"/></g></defs></svg>"##;
+    h.app
+        .define_art_assets(&source, source_art.into())
+        .await
+        .unwrap();
+    assert!(
+        h.app
+            .import_art_assets(&source, vec!["ana".into()])
+            .await
+            .is_err()
+    );
+    let mut next = create_req(4);
+    next.ajustes.ia.mode = AiMode::Detallado;
+    next.ajustes.ia.cast_from_project = Some(source.clone());
+    let id = h.app.create(next).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::ImagenesListas).await;
+    h.app.submit_story_memory(&id,serde_json::json!({
+        "research":{"real_subject":false},"protagonist":{"name":"Ana","appearance":"pelo corto negro, abrigo rojo"}
+    })).await.unwrap();
+    assert!(
+        h.app
+            .import_art_assets(&id, vec!["falta".into(), "ana".into()])
+            .await
+            .is_err()
+    );
+    assert!(h.app.art_assets(&id).await.unwrap().is_empty());
+    for _ in 0..2 {
+        assert_eq!(
+            h.app
+                .import_art_assets(&id, vec!["ana".into()])
+                .await
+                .unwrap(),
+            ["ana", "tela"]
+        );
+    }
+    h.app
+        .define_art_assets(&source, source_art.replace("#ffffff", "#000000"))
+        .await
+        .unwrap();
+    assert!(
+        h.app
+            .import_art_assets(&id, vec!["ana".into(), "plaza".into()])
+            .await
+            .is_err()
+    );
+    assert_eq!(h.app.art_assets(&id).await.unwrap(), ["ana", "tela"]);
 }

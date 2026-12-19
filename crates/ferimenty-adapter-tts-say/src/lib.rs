@@ -20,10 +20,18 @@ pub const SILENCE_S: f32 = 1.5;
 pub const ADAPTER_VERSION: &str = "tts-say/1";
 /// Orden de preferencia para la voz por defecto del español.
 const PREFERRED: [&str; 4] = ["Paulina", "Mónica", "Monica", "Eddy"];
-const INCLUDED: [&str; 5] = ["Paulina", "Mónica", "Eddy", "Reed", "Shelley"];
+const INCLUDED: [(&str, &str); 7] = [
+    ("Paulina", "es"),
+    ("Mónica", "es"),
+    ("Eddy", "es"),
+    ("Reed", "es"),
+    ("Shelley", "es"),
+    ("Samantha", "en"),
+    ("Daniel", "en"),
+];
 
-fn voice_named(voice: &VoiceInfo, name: &str) -> bool {
-    voice.idioma.starts_with("es")
+fn voice_named(voice: &VoiceInfo, name: &str, language: &str) -> bool {
+    voice.idioma.split('-').next() == Some(language)
         && voice.nombre.split(" (").next().is_some_and(|candidate| {
             candidate == name || (name == "Mónica" && candidate == "Monica")
         })
@@ -91,7 +99,10 @@ impl SayTts {
         };
         if let Some(n) = want
             && let Some(v) = all.iter().find(|v| {
-                (v.id == n || v.nombre == n) && INCLUDED.iter().any(|name| voice_named(v, name))
+                (v.id == n || v.nombre == n)
+                    && INCLUDED
+                        .iter()
+                        .any(|(name, language)| voice_named(v, name, language))
             })
         {
             return Ok(v.id.clone());
@@ -324,12 +335,23 @@ impl SpeechSynthesizer for SayTts {
         let voices = self.raw_voices().await?;
         Ok(INCLUDED
             .iter()
-            .filter_map(|name| {
+            .filter_map(|(name, lang)| {
                 voices
                     .iter()
-                    .filter(|voice| voice_named(voice, name))
+                    .filter(|voice| voice_named(voice, name, lang))
                     .min_by_key(|voice| voice.idioma != "es-MX")
                     .cloned()
+                    .map(|mut voice| {
+                        voice.genero = Some(
+                            if matches!(*name, "Paulina" | "Mónica" | "Shelley" | "Samantha") {
+                                "f"
+                            } else {
+                                "m"
+                            }
+                            .into(),
+                        );
+                        voice
+                    })
             })
             .collect())
     }

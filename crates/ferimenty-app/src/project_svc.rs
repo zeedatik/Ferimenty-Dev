@@ -69,6 +69,37 @@ impl ProjectService for App {
         if !issues.is_empty() {
             return Err(validation(issues));
         }
+        // La referencia es voluntaria. El servidor construye la copia a partir del original.
+        req.ajustes.ia.visual_cast.clear();
+        if let Some(source) = req.ajustes.ia.cast_from_project.as_ref() {
+            if source.as_str().is_empty()
+                || source.as_str().len() > 100
+                || !source
+                    .as_str()
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            {
+                return Err(validation(vec![issue(
+                    "invalid_source",
+                    "/ajustes/ia/cast_from_project",
+                    "Proyecto de origen inválido.",
+                    None,
+                )]));
+            }
+            let previous = inner.load(source).await?;
+            req.ajustes.ia.visual_cast = crate::stages::scene_look::snapshot(
+                &previous,
+                &tokens_for(&previous.ajustes.estilo)?,
+            );
+            if req.ajustes.ia.visual_cast.is_empty() {
+                return Err(validation(vec![issue(
+                    "empty_cast",
+                    "/ajustes/ia/cast_from_project",
+                    "El proyecto elegido aún no tiene personajes con nombre.",
+                    Some("Elige otro reparto o crea el proyecto sin referencia."),
+                )]));
+            }
+        }
         apply_policy_on_create(&mut req.ajustes);
         // Contrato v15: un proyecto nuevo sin modo pide la cantidad EXACTA que indica `nodos_objetivo`.
         req.ajustes.densidad.get_or_insert(SceneDensity::Cantidad);
@@ -158,6 +189,9 @@ impl ProjectService for App {
             );
         }
         if let Some(a) = patch.ajustes.as_mut() {
+            a.ia.cast_from_project
+                .clone_from(&p.ajustes.ia.cast_from_project);
+            a.ia.visual_cast.clone_from(&p.ajustes.ia.visual_cast);
             for (changed, path, label) in [
                 (
                     a.estilo.preset != p.ajustes.estilo.preset,

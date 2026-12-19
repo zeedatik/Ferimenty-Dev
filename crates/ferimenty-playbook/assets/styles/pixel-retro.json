@@ -83,6 +83,7 @@
     "cierre": "noche"
   },
   "scene_bg": {
+    "mar-abierto": "petroleo", "bajo-agua": "noche", "bosque": "bosque",
     "rain": "noche", "fog": "noche",
     "parque": "bosque", "estacion": "bruma", "cafeteria": "bosque",
     "calle": "bruma",

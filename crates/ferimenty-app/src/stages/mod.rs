@@ -3,9 +3,10 @@
 
 pub(crate) mod assemble;
 pub(crate) mod narration;
+mod scene_backdrop;
 mod scene_drawing;
 mod scene_drawing_shapes;
-mod scene_look;
+pub(crate) mod scene_look;
 mod scene_mechanism;
 mod scene_staging;
 pub(crate) mod scenes;

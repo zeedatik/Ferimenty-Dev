@@ -60,6 +60,8 @@ Marca con `key_moment` («la pelea del club», «la alfombra roja con la cara re
 ## Después del plan
 Del plan sale lo que necesitas definir **una vez** con `define_art_assets`: los personajes de cuerpo completo (skill `ferimenty-cuerpos`) con sus expresiones (skill `ferimenty-rostros`) y un fondo por cada lugar distinto. Luego dibujas cada escena siguiendo SU plan (skill `ferimenty-movimiento-2d`) y revisas todo con `get_contact_sheet`: si varias escenas se parecen, cambia las que repiten.
 
+Para un paisaje de catálogo, consulta `get_illustration_tasks.background_guide`. Puedes enviar el primer plano sobre transparencia y pedir en `submit_scene_art` un `assisted_background` como `{"place":"bosque","contacts":[{"x":50,"y":80,"width":22}]}`. El centro del apoyo y su ancho se expresan en porcentajes enteros del lienzo. Omite los contactos en saltos, agua o si se mueven los pies o la cámara. Conserva los gestos y los objetos de la historia. Revisa el PNG antes de continuar. Si necesitas un lugar preciso o ya dibujaste el fondo, omite la ayuda.
+
 ## Una o varias ilustraciones por narración
 Tú decides cuántas necesita cada idea. Si una basta, una. Si la narración cuenta un cambio, un contraste, una secuencia o algo que un dibujo no explica bien, divídela con `define_beats` en dos o más beats seguidos. Corta en la palabra donde de verdad cambia lo que se ve, para que cada dibujo dure lo que dura su parte narrada (el audio real fija cuándo aparece cada uno; evita tomas menores de 1,5 s). Cuando son tomas de una misma idea, conserva encuadre, paleta y personajes, marca la siguiente con `before_after: true` (puede repetir plano y lugar) y di en `different_from_previous` qué cambió.
 

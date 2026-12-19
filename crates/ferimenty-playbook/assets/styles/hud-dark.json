@@ -62,6 +62,7 @@
     "cierre": "azulnoche"
   },
   "scene_bg": {
+    "mar-abierto": "canal", "bajo-agua": "azulnoche", "bosque": "acero",
     "rain": "azulnoche", "fog": "negro",
     "parque": "acero", "estacion": "canal", "cafeteria": "canal",
     "calle": "canal", "ciudad": "canal", "montana": "acero", "habitacion": "acero", "biblioteca": "malva-hud",

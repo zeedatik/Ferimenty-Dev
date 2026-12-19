@@ -16,5 +16,32 @@
     "calidad": "alta",
     "ref_wav": "qwen-es-m.wav",
     "ref_text": "Hola, soy tu narrador. Con esta voz voy a contar tu historia, de principio a fin, con calma y con claridad. Los pequeños hábitos de cada día construyen grandes cambios, y entenderlos paso a paso nos ayuda a avanzar con confianza."
+  },
+  {
+    "id": "qwen-en-ryan",
+    "nombre": "Ryan",
+    "idioma": "en-US",
+    "genero": "m",
+    "calidad": "alta",
+    "ref_wav": "qwen-en-ryan.wav",
+    "ref_text": "Welcome. Every great story begins with a small detail. Take a breath, look closer, and follow the clues. You might discover something wonderful along the way."
+  },
+  {
+    "id": "qwen-en-aiden",
+    "nombre": "Aiden",
+    "idioma": "en-US",
+    "genero": "m",
+    "calidad": "alta",
+    "ref_wav": "qwen-en-aiden.wav",
+    "ref_text": "Welcome. Every great story begins with a small detail. Take a breath, look closer, and follow the clues. You might discover something wonderful along the way."
+  },
+  {
+    "id": "qwen-en-serena",
+    "nombre": "Serena",
+    "idioma": "en",
+    "genero": "f",
+    "calidad": "alta",
+    "ref_wav": "qwen-en-serena.wav",
+    "ref_text": "Welcome. Every great story begins with a small detail. Take a breath, look closer, and follow the clues. You might discover something wonderful along the way."
   }
 ]

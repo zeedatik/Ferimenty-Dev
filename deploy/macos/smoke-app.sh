@@ -76,6 +76,9 @@ first_cert="$(/usr/bin/openssl x509 -in "$cert" -noout -fingerprint -sha256)"
 app_curl "$base/" >"$work/index.html"
 grep -q 'Ferimenty' "$work/index.html"
 app_curl "$base/js/nucleo/api.js" > /dev/null
+test "$(app_curl "$base/api/configuracion/idioma" | json_field idioma)" = "es"
+app_curl -X PUT -H "Origin: $base" -H 'Content-Type: application/json' \
+  -d '{"idioma":"en"}' "$base/api/configuracion/idioma" > /dev/null
 id="$(app_curl -H "Origin: $base" -H 'Content-Type: application/json' \
   -d '{"nombre":"Persistencia desde Ferimenty.app","prompt_inicial":"Una historia para validar la aplicación.","duracion_objetivo_seg":60}' \
   "$base/api/proyectos" | json_field id)"
@@ -84,13 +87,14 @@ stop
 test ! -e "$cert"
 start fake
 test "$first_cert" != "$(/usr/bin/openssl x509 -in "$cert" -noout -fingerprint -sha256)"
+test "$(app_curl "$base/api/configuracion/idioma" | json_field idioma)" = "en"
 test "$(app_curl "$base/api/proyectos/$id" | json_field nombre)" = "Persistencia desde Ferimenty.app"
 stop
 "$launcher" --profile fake --check-theme --data-dir "$data"
 test "$(cat "$data/tema.txt")" = "dark"
 "$launcher" --profile fake --check-theme --data-dir "$data"
 test "$(cat "$data/tema.txt")" = "light"
-echo "Launcher arm64, HTTPS local, rechazo de HTTP y certificados sin confianza, rotación TLS, front, cierre y SQLite persistente: correctos."
+echo "Launcher arm64, HTTPS local, rechazo de HTTP y certificados sin confianza, rotación TLS, front, cierre, idioma y SQLite persistentes: correctos."
 
 if [ "$mode" = --render ]; then
   data="$work/Medios locales"

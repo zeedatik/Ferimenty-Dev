@@ -306,7 +306,11 @@ pub const MAX_PNG_LAYERS: usize = 4;
 pub const MAX_PNG_EDGE: u32 = 2048;
 
 /// El navegador solo recibe píxeles recodificados. Descarta metadatos, animación y datos anexos.
-fn normalize_png(uri: &str) -> Result<String, String> {
+pub(crate) fn normalize_png(uri: &str) -> Result<String, String> {
+    normalize_layer(uri).map(|(uri, _)| uri)
+}
+
+pub(crate) fn normalize_layer(uri: &str) -> Result<(String, crate::lighting::Environment), String> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     use image::{ImageDecoder, codecs::png::PngDecoder};
     use std::io::Cursor;
@@ -335,7 +339,10 @@ fn normalize_png(uri: &str) -> Result<String, String> {
     if out.get_ref().len() > CINE_EXPANDED_MAX_BYTES * 3 / 4 {
         return Err("PNG normalizado demasiado grande".into());
     }
-    Ok(format!("{PNG_PREFIX}{}", STANDARD.encode(out.into_inner())))
+    Ok((
+        format!("{PNG_PREFIX}{}", STANDARD.encode(out.into_inner())),
+        crate::lighting::Environment::sample(&pixels),
+    ))
 }
 
 fn push_start(
@@ -492,8 +499,10 @@ pub fn art_minimum(clean: &str, cine: bool) -> usize {
             };
             header.len() == 24
                 && header[16..24]
-                    .chunks_exact(4)
-                    .all(|n| u32::from_be_bytes([n[0], n[1], n[2], n[3]]) >= 256)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .all(|&n| u32::from_be_bytes(n) >= 256)
         })
         .count();
     if substantial >= 2 { 6 } else { ART_MIN_NODES }

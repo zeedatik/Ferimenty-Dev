@@ -681,12 +681,13 @@ impl ferimenty_ports::IllustrationService for Mock {
     ) -> Result<SceneSubmitReport, FerimentyError> {
         unimplemented!()
     }
-    async fn submit_scene_art(
+    async fn submit_scene_art_with_background(
         &self,
         _: &ProjectId,
         _: &ferimenty_domain::BeatId,
         _: String,
         _: Option<ferimenty_domain::ArtMotion>,
+        _: Option<ferimenty_domain::ArtBackdrop>,
         _: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError> {
         unimplemented!()

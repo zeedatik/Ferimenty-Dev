@@ -14,6 +14,8 @@
 //! - `unload()` confirma por `/api/ps` la descarga de los modelos administrados.
 
 mod config;
+mod vision;
+pub use vision::LocalVision;
 mod pull;
 mod stream;
 

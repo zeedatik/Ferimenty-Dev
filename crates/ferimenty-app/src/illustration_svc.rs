@@ -790,6 +790,57 @@ impl IllustrationService for App {
         Ok(all.keys().cloned().collect())
     }
 
+    async fn import_art_assets(
+        &self,
+        id: &ProjectId,
+        mut pieces: Vec<String>,
+    ) -> Result<Vec<String>, FerimentyError> {
+        let fail = |message: &str| {
+            validation(vec![issue(
+                "art_import",
+                "/from_cast",
+                message,
+                Some("Revisa los ids del reparto original y del proyecto actual."),
+            )])
+        };
+        if pieces.is_empty() || pieces.len() > 64 {
+            return Err(fail("Elige entre una y 64 piezas."));
+        }
+        let source = self
+            .inner
+            .load(id)
+            .await?
+            .ajustes
+            .ia
+            .cast_from_project
+            .ok_or_else(|| fail("Este proyecto no tiene reparto de origen."))?;
+        self.inner.load(&source).await?;
+        let originals = self.read_art_assets(&source).await?;
+        let current = self.read_art_assets(id).await?;
+        let mut selected = std::collections::BTreeSet::new();
+        while let Some(key) = pieces.pop() {
+            if !selected.insert(key.clone()) {
+                continue;
+            }
+            let part = originals
+                .get(&key)
+                .ok_or_else(|| fail(&format!("Falta la pieza {key} en el origen.")))?;
+            if current.get(&key).is_some_and(|other| other != part) {
+                return Err(fail(&format!(
+                    "Ya existe una pieza distinta con el id {key}."
+                )));
+            }
+            pieces.extend(ferimenty_scene::used_assets(part));
+        }
+        let mut svg = String::from("<svg><defs>");
+        for key in selected {
+            svg.push_str(&originals[&key]);
+        }
+        svg.push_str("</defs></svg>");
+        // Volver a sanear con el nivel y los límites del destino antes de guardar.
+        self.define_art_assets(id, svg).await
+    }
+
     async fn art_assets(&self, id: &ProjectId) -> Result<Vec<String>, FerimentyError> {
         self.inner.load(id).await?;
         Ok(self.read_art_assets(id).await?.keys().cloned().collect())
@@ -1144,6 +1195,8 @@ impl IllustrationService for App {
         // El dibujo de la IA externa es el protagonista: se compone como el dibujo libre local (un solo sujeto,
         // en primer plano y centrado, sin personajes ni otros objetos).
         let mut spec = scene.spec.clone();
+        spec.art = None;
+        spec.bg.assistance = None;
         spec.template = Template::PropFocus;
         spec.cast.clear();
         spec.marks.clear();
@@ -1189,15 +1242,24 @@ impl IllustrationService for App {
         Ok(report)
     }
 
-    async fn submit_scene_art(
+    async fn submit_scene_art_with_background(
         &self,
         id: &ProjectId,
         beat: &BeatId,
         svg_text: String,
         motion: Option<ferimenty_domain::ArtMotion>,
+        background: Option<ferimenty_domain::ArtBackdrop>,
         expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError> {
         let p = self.inner.load(id).await?;
+        if let Some(e) = expected_version
+            && e != p.version
+        {
+            return Err(FerimentyError::Conflict {
+                expected: e,
+                actual: p.version,
+            });
+        }
         let canvas = p.ajustes.estilo.size();
         let rejected_early = |errors| SceneSubmitReport {
             ok: false,
@@ -1432,6 +1494,18 @@ impl IllustrationService for App {
         let nodes = ferimenty_scene::count_nodes(&clean.svg);
         let minimum = ferimenty_scene::art_minimum(&clean.svg, cine);
         if nodes < minimum {
+            if background.is_some() {
+                return Ok(rejected(vec![issue(
+                    "art_rejected",
+                    "/svg",
+                    format!(
+                        "El primer plano tiene {nodes} elementos y requiere al menos {minimum}."
+                    ),
+                    Some(
+                        "Detalla el sujeto, los gestos y los objetos del primer plano. Mantén la transparencia.",
+                    ),
+                )]));
+            }
             return Ok(rejected(vec![issue(
                 "art_rejected",
                 "/svg",
@@ -1522,11 +1596,73 @@ impl IllustrationService for App {
             svg: clean.svg,
             motion,
         });
+        // La ayuda es explícita. Una entrega completa nunca hereda un paisaje previo.
+        spec.bg.local_png = None;
+        spec.bg.assistance = background;
+        if spec
+            .resolution
+            .as_ref()
+            .is_some_and(|r| r.resolved_by == ResolvedBy::Placeholder)
+        {
+            spec.resolution = None;
+        }
+        let mut fallback = None;
+        if let Some(help) = &spec.bg.assistance {
+            use crate::stages::scenes::diffusion;
+            self.inner.ensure_idle(id)?;
+            spec.bg.scene = Some(help.place.clone());
+            let tokens = tokens_for(&p.ajustes.estilo)?;
+            if let Some(token) = tokens.scene_bg.get(&help.place) {
+                spec.bg.token.clone_from(token);
+            }
+            let check = ferimenty_scene::validate_spec(&serde_json::json!(spec), &p.ajustes.estilo);
+            if !check.ok {
+                return Ok(rejected(check.errors));
+            }
+            // En MCP cada plano es una llamada. Reutilizar el PNG del proyecto, incluso al refrescar piezas.
+            spec.bg.local_png = p
+                .beats
+                .iter()
+                .filter_map(|b| b.escena.as_ref())
+                .map(|s| &s.spec)
+                .filter(|s| {
+                    s.style_ref == spec.style_ref
+                        && s.aspect == spec.aspect
+                        && s.bg.scene == spec.bg.scene
+                })
+                .filter_map(|s| s.bg.local_png.as_ref())
+                .find(|png| ferimenty_scene::local_backdrop_uri(png).is_some())
+                .cloned();
+            if let Some(engine) = &self.inner.d.illustrator
+                && let Some(description) = diffusion::prompt(&spec)
+            {
+                match diffusion::generate(
+                    &self.inner,
+                    engine.as_ref(),
+                    &description,
+                    spec.aspect,
+                    &ferimenty_domain::CancelToken::new(),
+                )
+                .await?
+                {
+                    Ok(png) => spec.bg.local_png = Some(png),
+                    Err(reason) => fallback = Some(reason),
+                }
+            }
+        }
         let value = serde_json::to_value(&spec)
             .map_err(|e| FerimentyError::Internal(format!("spec de la escena: {e}")))?;
-        let report = self
-            .submit_scene_spec_with_level(id, beat, value, ValidateLevel::Full, expected_version)
+        let mut report = self
+            .submit_scene_spec_with_level(id, beat, value, ValidateLevel::Full, Some(p.version))
             .await?;
+        if let Some(reason) = fallback {
+            report.validation.warnings.push(issue(
+                "diffusion_unavailable",
+                "/bg",
+                format!("Se conservó el fondo vectorial porque {reason}."),
+                None,
+            ));
+        }
         if report.ok {
             if !versions.is_empty()
                 && let Some(hash) = &report.spec_hash

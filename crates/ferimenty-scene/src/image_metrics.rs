@@ -87,6 +87,11 @@ impl ImageSequence {
     }
 }
 
+/// Verifica la decodificación completa y las dimensiones antes de sustituir una captura.
+pub fn valid_dimensions(png: &[u8], width: u32, height: u32) -> bool {
+    decode(png).is_ok_and(|image| image.dimensions() == (width, height))
+}
+
 fn decode(png: &[u8]) -> Result<RgbImage, String> {
     let mut reader = ImageReader::with_format(Cursor::new(png), ImageFormat::Png);
     let mut limits = Limits::default();

@@ -1,3 +1,4 @@
+import { t, frase } from "../nucleo/idioma.js";
 // proyecto.html: cabecera, estado del pipeline en tiempo real (SSE + respaldo), momentos clave y resultado.
 import { pintarMejorar } from "./mejorar.js";
 import * as api from "../nucleo/api.js";
@@ -18,17 +19,17 @@ import { miniaturaAmpliable } from "../nucleo/ampliar.js";
 import { nombreArchivo } from "../nucleo/formato.js";
 
 const id = parametro("id");
-const ETIQUETA_ESFUERZO = { low: "rápido", medium: "equilibrado", high: "a fondo" };
-const ETIQUETA_PROFUNDIDAD = { low: "Breve", medium: "Equilibrada", high: "A fondo" };
+const ETIQUETA_ESFUERZO = { low: t("rápido"), medium: "equilibrado", high: "a fondo" };
+const ETIQUETA_PROFUNDIDAD = { low: t("Breve"), medium: t("Equilibrada"), high: "A fondo" };
 /** Esfuerzo efectivo: el explícito o, en proyectos anteriores a v8, el derivado de modo_guion. */
 const esfuerzoDe = (a) => a.esfuerzo || (a.modo_guion === "thinking" ? "medium" : "low");
 const ETAPAS = ["script", "segment", "voice", "scenes", "assemble"];
 const CONEXION = {
-  conectando: ["en_curso", "Conectando..."],
-  en_vivo: ["hecha", "En vivo: conectada"],
-  reconectando: ["en_curso", "Reconectando..."],
-  sondeo: ["aviso", "Sin conexión en vivo: consultando cada pocos segundos"],
-  pausado: ["pendiente", "En pausa mientras la pestaña está oculta"],
+  conectando: ["en_curso", t("Conectando...")],
+  en_vivo: ["hecha", t("En vivo: conectada")],
+  reconectando: ["en_curso", t("Reconectando...")],
+  sondeo: ["aviso", t("Sin conexión en vivo: consultando cada pocos segundos")],
+  pausado: ["pendiente", t("En pausa mientras la pestaña está oculta")],
 };
 
 let proyecto = null;
@@ -55,14 +56,14 @@ async function cargar({ inicial = false } = {}) {
   } catch (err) {
     if (inicial) {
       reemplazar($("#cabecera"), h("div", { class: "empty" },
-        h("h1", { class: "page-title" }, err.status === 404 ? "Proyecto no encontrado" : "No se pudo abrir el proyecto"),
+        h("h1", { class: "page-title" }, err.status === 404 ? t("Proyecto no encontrado") : t("No se pudo abrir el proyecto")),
         h("p", { class: "text-soft" }, mensajeError(err)),
         h("div", { class: "row" },
-          boton("Reintentar", { onclick: () => cargar({ inicial: true }) }),
-          h("a", { class: "button button--quiet", href: "/" }, "Volver a proyectos"))));
+          boton(t("Reintentar"), { onclick: () => cargar({ inicial: true }) }),
+          h("a", { class: "button button--quiet", href: "/" }, t("Volver a proyectos")))));
       $("#cabecera").setAttribute("aria-busy", "false");
     } else {
-      reemplazar($("#avisos"), aviso("error", mensajeError(err), boton("Reintentar", { clase: "button--quiet", onclick: () => cargar() })));
+      reemplazar($("#avisos"), aviso("error", mensajeError(err), boton(t("Reintentar"), { clase: "button--quiet", onclick: () => cargar() })));
     }
     return false;
   }
@@ -74,10 +75,10 @@ function recargarPronto() {
 }
 
 // ------------------------------------------------------------------ cabecera
-const ETIQUETA_MOTOR = { static_png: "Imagen estática", animated_html: "Animado" };
-const ETIQUETA_AUTORIA = { single: "Una etapa", two_stage: "Dos etapas" };
+const ETIQUETA_MOTOR = { static_png: t("Imagen estática"), animated_html: t("Animado") };
+const ETIQUETA_AUTORIA = { single: t("Una etapa"), two_stage: t("Dos etapas") };
 const etiquetaId = (id) => id.replaceAll(/[-_]/g, " ").replace(/^./u, letra => letra.toUpperCase());
-const listaAjustes = (values) => values.length ? values.map(etiquetaId).join(", ") : "Sin selección";
+const listaAjustes = (values) => values.length ? values.map(etiquetaId).join(", ") : t("Sin selección");
 const vozDelProyecto = (ref) => voces.find(voz => voz.id === nombreVoz(ref))?.nombre ?? nombreVoz(ref);
 const estiloDelProyecto = (id) => estilos.find(estilo => estilo.id === id)?.nombre ?? etiquetaId(id);
 function hechos(items) {
@@ -85,10 +86,11 @@ function hechos(items) {
 }
 function ajustesFijos(a) {
   return [
-    ["Estilo visual", estiloDelProyecto(a.estilo.preset)],
-    ...(a.estilo.acento ? [["Acento visual", etiquetaId(a.estilo.acento)]] : []),
-    ["Voz de narración", vozDelProyecto(a.voz)],
-    ["Tono del guion", listaAjustes(a.tonos_guion)],
+    [t("Estilo visual"), estiloDelProyecto(a.estilo.preset)],
+    ...(a.estilo.acento ? [[t("Acento visual"), etiquetaId(a.estilo.acento)]] : []),
+    [t("Voz de narración"), vozDelProyecto(a.voz)],
+    [t("Idioma del video"), ({ es: "Español", en: "English" })[a.idioma.split("-")[0]] ?? a.idioma],
+    [t("Tono del guion"), listaAjustes(a.tonos_guion)],
   ];
 }
 function detalleAjustes(p) {
@@ -96,24 +98,24 @@ function detalleAjustes(p) {
   const formato = FORMATOS[a.estilo.aspecto];
   const size = a.estilo.resolucion || formato;
   return h("details", { id: "detalle-ajustes", class: "advanced", open: $("#detalle-ajustes")?.open },
-    h("summary", null, "Ajustes del proyecto"),
+    h("summary", null, t("Ajustes del proyecto")),
     hechos([
       ...ajustesFijos(a),
-      ["Idea", p.prompt_inicial],
-      ["Duración", duracionLarga(p.duracion_objetivo_seg)],
-      ["Densidad", etiquetaDensidad(a, p.duracion_objetivo_seg)],
-      ["Formato de las escenas", a.estilo.resolucion ? formato.nombre : "Generación para varios formatos"],
-      ["Lienzo", `${size.ancho} × ${size.alto} px`],
-      ["Profundidad", ETIQUETA_PROFUNDIDAD[a.profundidad_historia] || "Ajuste anterior"],
-      ["Esfuerzo", ETIQUETA_ESFUERZO[esfuerzoDe(a)]],
-      ["Motor de render", ETIQUETA_MOTOR[a.render_engine || "static_png"]],
-      ["Autoría de escenas", ETIQUETA_AUTORIA[a.scene_authoring || "single"]],
-      ["Restricciones", listaAjustes(a.restricciones_guion_catalogo)],
-      ["Restricciones adicionales", a.restricciones_guion || "Sin restricciones adicionales"],
-      ["Umbral de aprobación", a.umbral_aprobacion_guion],
-      ["Rondas máximas", a.max_iteraciones_guion],
-      ["Partes", a.partes_video],
-      ["Subtítulos", a.incluir_subtitulos ? "Sí" : "No"],
+      [t("Idea"), p.prompt_inicial],
+      [t("Duración"), duracionLarga(p.duracion_objetivo_seg)],
+      [t("Densidad"), etiquetaDensidad(a, p.duracion_objetivo_seg)],
+      [t("Formato de las escenas"), a.estilo.resolucion ? formato.nombre : t("Generación para varios formatos")],
+      [t("Lienzo"), `${size.ancho} × ${size.alto} px`],
+      [t("Profundidad"), ETIQUETA_PROFUNDIDAD[a.profundidad_historia] || t("Ajuste anterior")],
+      [t("Esfuerzo"), ETIQUETA_ESFUERZO[esfuerzoDe(a)]],
+      [t("Motor de render"), ETIQUETA_MOTOR[a.render_engine || "static_png"]],
+      [t("Autoría de escenas"), ETIQUETA_AUTORIA[a.scene_authoring || "single"]],
+      [t("Restricciones"), listaAjustes(a.restricciones_guion_catalogo)],
+      [t("Restricciones adicionales"), a.restricciones_guion || t("Sin restricciones adicionales")],
+      [t("Umbral de aprobación"), a.umbral_aprobacion_guion],
+      [t("Rondas máximas"), a.max_iteraciones_guion],
+      [t("Partes"), a.partes_video],
+      [t("Subtítulos"), a.incluir_subtitulos ? t("Sí") : "No"],
     ]));
 }
 
@@ -131,11 +133,11 @@ function pintarCabecera() {
   ];
   const info = infoEstado(proyecto.estado);
   const acciones = h("div", { class: "row head-actions" },
-    puedeAutomatico() ? boton("Correr todo automático", { disabled: activo, onclick: correrAutomatico }) : null,
-    versionesVideo().length ? boton("Ver video final", { clase: "button--quiet", ic: "descarga", onclick: irAlResultado }) : null,
-    proyecto.beats.length ? h("a", { class: "button button--quiet", href: `/editor.html?id=${encodeURIComponent(id)}` }, "Editor de escenas") : null,
-    boton("Editar detalles", { clase: "button--quiet", disabled: activo, onclick: editarDetalles }),
-    boton("Borrar", { clase: "button--quiet", ic: "borrar", disabled: activo, onclick: borrar }));
+    puedeAutomatico() ? boton(t("Correr todo automático"), { disabled: activo, onclick: correrAutomatico }) : null,
+    versionesVideo().length ? boton(t("Ver video final"), { clase: "button--quiet", ic: "descarga", onclick: irAlResultado }) : null,
+    proyecto.beats.length ? h("a", { class: "button button--quiet", href: `/editor.html?id=${encodeURIComponent(id)}` }, t("Editor de escenas")) : null,
+    boton(t("Editar detalles"), { clase: "button--quiet", disabled: activo, onclick: editarDetalles }),
+    boton(t("Borrar"), { clase: "button--quiet", ic: "borrar", disabled: activo, onclick: borrar }));
   reemplazar($("#cabecera"),
     h("div", { class: "project-head" },
       h("div", { class: "project-head__main" },
@@ -143,14 +145,14 @@ function pintarCabecera() {
         h("p", { class: "lead lead--clamp" }, proyecto.prompt_inicial),
         h("p", { class: "text-small text-soft" }, meta.join(" · "))),
       h("span", { class: "badge badge--" + proyecto.estado.toLowerCase() }, icono(info.glifo), h("span", null, info.texto))),
-    iaControla > 0 ? aviso("info", "Tu IA está trabajando en este proyecto. Mientras tanto no se puede correr todo ni lanzar etapas desde aquí, para que no se empalmen.",
-      boton("Retomar el control", { clase: "button--quiet", onclick: retomarControl })) : null,
+    iaControla > 0 ? aviso("info", t("Tu IA está trabajando en este proyecto. Mientras tanto no se puede correr todo ni lanzar etapas desde aquí, para que no se empalmen."),
+      boton(t("Retomar el control"), { clase: "button--quiet", onclick: retomarControl })) : null,
     acciones, detalleAjustes(proyecto));
   $("#cabecera").setAttribute("aria-busy", "false");
 }
 
 async function retomarControl() {
-  try { await api.retomarControlIa(id); iaControla = 0; anunciar("Retomaste el control del proyecto"); pintar(); }
+  try { await api.retomarControlIa(id); iaControla = 0; anunciar(t("Retomaste el control del proyecto")); pintar(); }
   catch (e) { anunciar(mensajeError(e)); }
 }
 
@@ -169,16 +171,16 @@ const puedeAutomatico = () => ["BORRADOR", "GUION_GENERADO", "GUION_APROBADO", "
 async function correrAutomatico() {
   try {
     await api.correrAutomatico(id, false);
-    anunciar("Pipeline automático lanzado");
+    anunciar(t("Pipeline automático lanzado"));
     await cargar();
   } catch (e) { mostrarError(e); }
 }
 
 async function borrar() {
-  const si = await confirmar({ titulo: "Borrar proyecto", texto: `Se borrará «${proyecto.nombre}» con todo su contenido. No se puede deshacer.`, aceptar: "Borrar" });
+  const si = await confirmar({ titulo: t("Borrar proyecto"), texto: frase`Se borrará «${proyecto.nombre}» con todo su contenido. No se puede deshacer.`, aceptar: t("Borrar") });
   if (!si) return;
   try { await api.borrarProyecto(id); location.href = "/"; }
-  catch (e) { mostrarError(e, e.status === 409 ? "Cancela primero la ejecución en curso." : null); }
+  catch (e) { mostrarError(e, e.status === 409 ? t("Cancela primero la ejecución en curso.") : null); }
 }
 
 async function editarDetalles() {
@@ -197,38 +199,38 @@ async function editarDetalles() {
   const form = h("form", { class: "form" },
     h("div", { id: "ed-errores", class: "form-errors", role: "alert" }),
     hechos(ajustesFijos(a)),
-    campo("e-nombre", "Nombre", p.nombre, { type: "text", maxlength: 120, required: true, autofocus: true }),
-    h("div", { class: "field" }, h("label", { for: "e-prompt" }, "Tu idea"),
+    campo("e-nombre", t("Nombre"), p.nombre, { type: "text", maxlength: 120, required: true, autofocus: true }),
+    h("div", { class: "field" }, h("label", { for: "e-prompt" }, t("Tu idea")),
       h("textarea", { id: "e-prompt", rows: 3, maxlength: 2000, required: true }, p.prompt_inicial)),
-    numero("e-duracion", "Duración objetivo (segundos)", p.duracion_objetivo_seg, 30, 600, "any"),
-    seleccion("e-densidad", "Cantidad de imágenes", a.densidad?.modo || "", {
-      ...(a.densidad ? {} : { "": "Tope heredado" }), cantidad: "Cantidad exacta", ritmo: "Por ritmo", automatico: "Automático",
+    numero("e-duracion", t("Duración objetivo (segundos)"), p.duracion_objetivo_seg, 30, 600, "any"),
+    seleccion("e-densidad", t("Cantidad de imágenes"), a.densidad?.modo || "", {
+      ...(a.densidad ? {} : { "": t("Tope heredado") }), cantidad: t("Cantidad exacta"), ritmo: t("Por ritmo"), automatico: t("Automático"),
     }),
-    numero("e-nodos", "Cantidad o tope de imágenes", a.nodos_objetivo, 3, 60),
-    numero("e-ritmo", "Segundos por imagen", a.densidad?.segundos ?? 3, 1.5, 30, "any"),
-    seleccion("e-aspecto", "Proporción del lienzo", a.estilo.aspecto, Object.fromEntries(Object.entries(FORMATOS).map(([key, value]) => [key, value.nombre]))),
-    caja("e-exacto", "Fijar resolución de las escenas", !!a.estilo.resolucion),
-    numero("e-ancho", "Ancho (px)", a.estilo.resolucion?.ancho ?? FORMATOS[a.estilo.aspecto].ancho, 256, 3840, 2),
-    numero("e-alto", "Alto (px)", a.estilo.resolucion?.alto ?? FORMATOS[a.estilo.aspecto].alto, 256, 3840, 2),
-    seleccion("e-profundidad", "Profundidad de la historia", a.profundidad_historia || "", {
-      ...(a.profundidad_historia ? {} : { "": "Ajuste anterior" }), ...ETIQUETA_PROFUNDIDAD,
+    numero("e-nodos", t("Cantidad o tope de imágenes"), a.nodos_objetivo, 3, 60),
+    numero("e-ritmo", t("Segundos por imagen"), a.densidad?.segundos ?? 3, 1.5, 30, "any"),
+    seleccion("e-aspecto", t("Proporción del lienzo"), a.estilo.aspecto, Object.fromEntries(Object.entries(FORMATOS).map(([key, value]) => [key, value.nombre]))),
+    caja("e-exacto", t("Fijar resolución de las escenas"), !!a.estilo.resolucion),
+    numero("e-ancho", t("Ancho (px)"), a.estilo.resolucion?.ancho ?? FORMATOS[a.estilo.aspecto].ancho, 256, 3840, 2),
+    numero("e-alto", t("Alto (px)"), a.estilo.resolucion?.alto ?? FORMATOS[a.estilo.aspecto].alto, 256, 3840, 2),
+    seleccion("e-profundidad", t("Profundidad de la historia"), a.profundidad_historia || "", {
+      ...(a.profundidad_historia ? {} : { "": t("Ajuste anterior") }), ...ETIQUETA_PROFUNDIDAD,
     }),
-    seleccion("e-esfuerzo", "Esfuerzo del guion", esfuerzoDe(a), ETIQUETA_ESFUERZO),
-    seleccion("e-motor", "Motor de render", a.render_engine || "static_png", ETIQUETA_MOTOR),
-    seleccion("e-autoria", "Autoría de escenas", a.scene_authoring || "single", ETIQUETA_AUTORIA),
-    h("fieldset", { id: "e-restricciones", class: "choices choices--stack" }, h("legend", null, "Restricciones del guion"),
+    seleccion("e-esfuerzo", t("Esfuerzo del guion"), esfuerzoDe(a), ETIQUETA_ESFUERZO),
+    seleccion("e-motor", t("Motor de render"), a.render_engine || "static_png", ETIQUETA_MOTOR),
+    seleccion("e-autoria", t("Autoría de escenas"), a.scene_authoring || "single", ETIQUETA_AUTORIA),
+    h("fieldset", { id: "e-restricciones", class: "choices choices--stack" }, h("legend", null, t("Restricciones del guion")),
       ...opciones.map(key => caja(`e-restr-${key}`, etiquetaId(key), a.restricciones_guion_catalogo.includes(key)))),
-    h("div", { class: "field" }, h("label", { for: "e-restr-libre" }, "Restricciones adicionales"),
+    h("div", { class: "field" }, h("label", { for: "e-restr-libre" }, t("Restricciones adicionales")),
       h("textarea", { id: "e-restr-libre", rows: 2, maxlength: 500 }, a.restricciones_guion)),
-    numero("e-umbral", "Umbral de aprobación del crítico (0 a 10)", a.umbral_aprobacion_guion, 0, 10, "any"),
-    numero("e-rondas", "Rondas máximas del crítico (1 a 15)", a.max_iteraciones_guion, 1, 15),
-    numero("e-partes", "Partes del video", a.partes_video, 1, Math.max(10, a.partes_video)),
-    caja("e-subs", "Quemar subtítulos en el video", a.incluir_subtitulos),
-    h("p", { class: "field__help" }, "Si ya generaste un video, los cambios se reflejan al rehacer las etapas correspondientes."),
+    numero("e-umbral", t("Umbral de aprobación del crítico (0 a 10)"), a.umbral_aprobacion_guion, 0, 10, "any"),
+    numero("e-rondas", t("Rondas máximas del crítico (1 a 15)"), a.max_iteraciones_guion, 1, 15),
+    numero("e-partes", t("Partes del video"), a.partes_video, 1, Math.max(10, a.partes_video)),
+    caja("e-subs", t("Quemar subtítulos en el video"), a.incluir_subtitulos),
+    h("p", { class: "field__help" }, t("Si ya generaste un video, los cambios se reflejan al rehacer las etapas correspondientes.")),
     h("div", { class: "row dialog__actions" },
-      h("button", { class: "button", type: "submit" }, "Guardar"),
-      h("button", { class: "button button--quiet", type: "button", id: "e-cancelar" }, "Cancelar")));
-  const dlg = dialogo("Editar detalles", form, { ancho: true });
+      h("button", { class: "button", type: "submit" }, t("Guardar")),
+      h("button", { class: "button button--quiet", type: "button", id: "e-cancelar" }, t("Cancelar"))));
+  const dlg = dialogo(t("Editar detalles"), form, { ancho: true });
   const input = (key) => $(`#e-${key}`, dlg);
   const valor = (key) => input(key).value;
   const num = (key) => Number(valor(key));
@@ -258,7 +260,7 @@ async function editarDetalles() {
     const aspecto = valor("aspecto");
     const resolucion = input("exacto").checked ? { ancho: num("ancho"), alto: num("alto") } : null;
     if (resolucion && !resolucionValida(aspecto, resolucion.ancho, resolucion.alto)) {
-      return mostrar("La resolución debe usar dimensiones pares y mantener la proporción elegida.");
+      return mostrar(t("La resolución debe usar dimensiones pares y mantener la proporción elegida."));
     }
     const modo = valor("densidad");
     const densidad = modo ? densidadApi({ modo, nodos: num("nodos"), segundos: num("ritmo") }, duracion) : { nodos_objetivo: num("nodos") };
@@ -274,7 +276,7 @@ async function editarDetalles() {
           partes_video: num("partes"), incluir_subtitulos: input("subs").checked },
       }, p.version);
       dlg.close();
-      anunciar("Detalles guardados");
+      anunciar(t("Detalles guardados"));
       await cargar();
     } catch (e) { mostrar(mensajeError(e)); }
   });
@@ -283,7 +285,7 @@ async function editarDetalles() {
 function mostrarError(e, texto) {
   reemplazar($("#avisos"), aviso("error", texto || mensajeError(e),
     esCuotaAgotada(e) ? botonVerPlanes() : null,
-    boton("Actualizar estado", { clase: "button--quiet", onclick: () => cargar() })));
+    boton(t("Actualizar estado"), { clase: "button--quiet", onclick: () => cargar() })));
 }
 
 // ------------------------------------------------------------------ pila de etapas
@@ -295,14 +297,14 @@ async function lanzar(etapa) {
     await cargar();
   } catch (e) {
     await cargar(); // cargar() limpia los avisos: el error se muestra después para que no desaparezca
-    mostrarError(e, e.status === 409 && e.code === "STAGE_RUNNING" ? "Ya hay un trabajo en curso. Mira el registro o cancélalo." : null);
+    mostrarError(e, e.status === 409 && e.code === "STAGE_RUNNING" ? t("Ya hay un trabajo en curso. Mira el registro o cancélalo.") : null);
   }
 }
 
 async function reabrir(etapa) {
-  const si = await confirmar({ titulo: `Reabrir desde ${ETAPA_NOMBRE[etapa].toLowerCase()}`, texto: "Lo que depende de esta etapa quedará marcado como obsoleto (no se borra) y tendrás que volver a generarlo.", aceptar: "Reabrir" });
+  const si = await confirmar({ titulo: frase`Reabrir desde ${ETAPA_NOMBRE[etapa].toLowerCase()}`, texto: t("Lo que depende de esta etapa quedará marcado como obsoleto (no se borra) y tendrás que volver a generarlo."), aceptar: t("Reabrir") });
   if (!si) return;
-  try { await api.reabrir(id, etapa); anunciar("Etapa reabierta"); await cargar(); } catch (e) { mostrarError(e); }
+  try { await api.reabrir(id, etapa); anunciar(t("Etapa reabierta")); await cargar(); } catch (e) { mostrarError(e); }
 }
 
 function tarjeta(et, i) {
@@ -311,26 +313,26 @@ function tarjeta(et, i) {
   const puede = !activo && ESTADOS_PARA_ETAPA[et.etapa].includes(proyecto.estado);
   const hecha = et.estado === "hecha";
   let verbo = ETAPA_VERBO[et.etapa];
-  if (et.etapa === "script" && proyecto.guion.versiones.length) verbo = "Pedir otra reescritura";
-  else if (et.etapa === "assemble" && hecha) verbo = "Renderizar de nuevo";
-  else if (et.estado === "fallida") verbo = "Reintentar";
-  else if (hecha && et.etapa !== "script") verbo = "Regenerar";
+  if (et.etapa === "script" && proyecto.guion.versiones.length) verbo = t("Pedir otra reescritura");
+  else if (et.etapa === "assemble" && hecha) verbo = t("Renderizar de nuevo");
+  else if (et.estado === "fallida") verbo = t("Reintentar");
+  else if (hecha && et.etapa !== "script") verbo = t("Regenerar");
   const progreso = et.progreso;
   return h("li", { class: `stage stage--${et.estado}${et.obsoleta ? " stage--stale" : ""}`, "data-etapa": et.etapa, "aria-current": et.estado === "en_curso" ? "step" : null },
     h("div", { class: "stage__glyph" }, icono(e.glifo)),
     h("div", { class: "stage__body" },
       h("h3", { class: "stage__name" }, h("span", { class: "stage__num" }, `${i + 1} `), ETAPA_NOMBRE[et.etapa]),
       h("p", { class: "stage__state" }, h("span", { class: "stage__status" }, e.texto), et.detalle && et.estado !== "fallida" ? h("span", { class: "text-soft" }, " · " + et.detalle) : null,
-        et.obsoleta ? h("span", { class: "stale-tag" }, "Obsoleta") : null),
+        et.obsoleta ? h("span", { class: "stale-tag" }, t("Obsoleta")) : null),
       et.estado === "en_curso" ? h("div", { class: "stage__progress" },
-        h("progress", { class: "bar bar--light", max: progreso?.total || 100, value: progreso ? progreso.paso : 0, "aria-label": `Progreso de ${ETAPA_NOMBRE[et.etapa]}` }),
-        h("span", { class: "text-small" }, progreso ? `paso ${progreso.paso} de ${progreso.total}` : "Preparando...")) : null,
-      et.estado === "fallida" ? h("p", { class: "stage__error" }, ultimoFallo && ultimoFallo.stage === et.etapa ? mensajeError({ code: ultimoFallo.code }) : "Esta etapa falló. Revisa el registro y vuelve a intentarlo.") : null,
+        h("progress", { class: "bar bar--light", max: progreso?.total || 100, value: progreso ? progreso.paso : 0, "aria-label": frase`Progreso de ${ETAPA_NOMBRE[et.etapa]}` }),
+        h("span", { class: "text-small" }, progreso ? `paso ${progreso.paso} de ${progreso.total}` : t("Preparando..."))) : null,
+      et.estado === "fallida" ? h("p", { class: "stage__error" }, ultimoFallo && ultimoFallo.stage === et.etapa ? mensajeError({ code: ultimoFallo.code }) : t("Esta etapa falló. Revisa el registro y vuelve a intentarlo.")) : null,
       et.estado === "fallida" && ultimoFallo && ultimoFallo.stage === et.etapa && esCuotaAgotada(ultimoFallo) ? botonVerPlanes() : null,
       !hecha && et.estado !== "fallida" ? h("p", { class: "text-small text-soft" }, ETAPA_AYUDA[et.etapa]) : null),
     h("div", { class: "stage__actions" },
-      boton(et.estado === "en_curso" ? "En curso..." : verbo, { clase: hecha && !et.obsoleta ? "button--quiet" : "", disabled: !puede, onclick: () => lanzar(et.etapa) }),
-      hecha && !activo && et.etapa !== "assemble" ? boton("Reabrir desde aquí", { clase: "button--text", onclick: () => reabrir(et.etapa) }) : null));
+      boton(et.estado === "en_curso" ? t("En curso...") : verbo, { clase: hecha && !et.obsoleta ? "button--quiet" : "", disabled: !puede, onclick: () => lanzar(et.etapa) }),
+      hecha && !activo && et.etapa !== "assemble" ? boton(t("Reabrir desde aquí"), { clase: "button--text", onclick: () => reabrir(et.etapa) }) : null));
 }
 
 function pintarEtapas() {
@@ -342,14 +344,14 @@ function lineaLog(ev) {
   const t = hora(ev.ts);
   const et = ETAPA_NOMBRE[ev.stage]?.toLowerCase() || "";
   switch (ev.type) {
-    case "stage_queued": return `[${et}] en cola`;
+    case "stage_queued": return frase`[${et}] en cola`;
     case "stage_started": return `[${et}] iniciada`;
     case "progress": return `[${et}] ${ev.message} [${ev.step}/${ev.total}]${ev.tok_s ? ` · ${ev.tok_s} tok/s` : ""}`;
     case "warning": return `[${et}] aviso: ${ev.message}`;
     case "scene_ready": return `[escenas] ${ev.beat_id} lista (${ev.origin}, ${ev.attempts} intento${ev.attempts === 1 ? "" : "s"})`;
-    case "scene_fallback": return `[escenas] ${ev.beat_id} con plantilla de respaldo`;
+    case "scene_fallback": return frase`[escenas] ${ev.beat_id} con plantilla de respaldo`;
     case "scene_stale": return `[escenas] ${ev.beat_id} obsoleta`;
-    case "script_version": return `[guion] versión ${ev.version}${ev.score != null ? ` · score ${ev.score}` : ""}`;
+    case "script_version": return frase`[guion] versión ${ev.version}${ev.score != null ? ` · score ${ev.score}` : ""}`;
     case "stage_completed": return `[${et}] completada`;
     case "stage_failed": return `[${et}] error: ${mensajeError({ code: ev.code })}`;
     case "stage_canceled": return `[${et}] cancelada`;
@@ -395,7 +397,7 @@ function pintarPanel() {
   if (curso && $("#panel-fase").dataset.etapa !== curso.etapa) {
     // Cambió de fase (o se recargó la página): se muestra la actual con lo que reporte el servidor.
     const pr = curso.progreso;
-    mostrarFase(curso.etapa, pr && pr.total ? (pr.paso / pr.total) * 100 : 0, pr ? `paso ${pr.paso} de ${pr.total}` : "Preparando...");
+    mostrarFase(curso.etapa, pr && pr.total ? (pr.paso / pr.total) * 100 : 0, pr ? `paso ${pr.paso} de ${pr.total}` : t("Preparando..."));
     $("#panel-fase").dataset.etapa = curso.etapa;
   }
 }
@@ -412,14 +414,14 @@ function alEvento(ev) {
     }
     case "stage_started":
       // La fase nueva empieza desde cero: la anterior se da por terminada.
-      mostrarFase(ev.stage, 0, "Iniciada");
+      mostrarFase(ev.stage, 0, t("Iniciada"));
       $("#panel-fase").dataset.etapa = ev.stage;
       $("#btn-cancelar").hidden = false;
-      anunciar(`${ETAPA_NOMBRE[ev.stage]} en curso`); recargarPronto(); break;
+      anunciar(frase`${ETAPA_NOMBRE[ev.stage]} en curso`); recargarPronto(); break;
     case "stage_completed":
-      mostrarFase(ev.stage, 100, "Completada");
+      mostrarFase(ev.stage, 100, t("Completada"));
       anunciar(`${ETAPA_NOMBRE[ev.stage]} completada`); recargarPronto(); break;
-    case "stage_failed": ultimoFallo = { stage: ev.stage, code: ev.code }; anunciar(`${ETAPA_NOMBRE[ev.stage]} falló`); recargarPronto(); break;
+    case "stage_failed": ultimoFallo = { stage: ev.stage, code: ev.code }; anunciar(frase`${ETAPA_NOMBRE[ev.stage]} falló`); recargarPronto(); break;
     case "stage_canceled": anunciar(`${ETAPA_NOMBRE[ev.stage]} cancelada`); recargarPronto(); break;
     case "warning": anunciar("Aviso: " + ev.message); break;
     case "stage_queued": case "state_changed": case "script_version": case "scene_ready": case "scene_fallback": case "scene_stale": recargarPronto(); break;
@@ -441,15 +443,15 @@ function pintarMomentos() {
   $("#enlace-editor").setAttribute("href", `/editor.html?id=${encodeURIComponent(id)}`);
   const real = proyecto.beats.every((b) => b.audio);
   const total = proyecto.beats.reduce((s, b) => s + (real ? b.audio.duracion_real_seg : b.duracion_estimada_seg), 0);
-  $("#momentos-resumen").textContent = `${proyecto.beats.length} momentos clave · duración ${real ? "real" : "estimada"} ${segundos(total)}`;
+  $("#momentos-resumen").textContent = frase`${proyecto.beats.length} momentos clave · duración ${real ? "real" : "estimada"} ${segundos(total)}`;
   reemplazar($("#personajes"), proyecto.personajes.length ? h("div", { class: "cast" },
-    h("h3", { class: "subhead" }, "Personajes"),
+    h("h3", { class: "subhead" }, t("Personajes")),
     h("ul", { class: "cast__list", role: "list" }, proyecto.personajes.map((c) => h("li", null, h("strong", null, c.nombre), h("span", { class: "text-soft" }, " · " + c.descripcion))))) : null);
   reemplazar($("#momentos"), proyecto.beats.map((b) => {
     const e = estado.nodos.find((n) => n.id === b.id);
     return h("li", { class: "moment" },
       h("div", { class: "moment__head" }, h("span", { class: "mono" }, b.id), h("strong", null, b.concepto),
-        e?.obsoleto ? h("span", { class: "stale-tag" }, "Obsoleto") : null),
+        e?.obsoleto ? h("span", { class: "stale-tag" }, t("Obsoleto")) : null),
       h("p", { class: "moment__text" }, b.texto_narracion),
       h("p", { class: "text-small text-soft" }, [TIPO_BEAT[b.tipo] || b.tipo, EMOCION[b.emocion] || b.emocion, FASE[b.fase] || b.fase, b.audio ? segundos(b.audio.duracion_real_seg) : "~" + segundos(b.duracion_estimada_seg)].join(" · ")));
   }));
@@ -468,7 +470,7 @@ function versionesVideo() {
 }
 
 // Tamaño del video en «Resultado»: normal, grande (más visible a la izquierda) o cine (todo el ancho, fondo oscuro).
-const TAMANOS_VIDEO = [["normal", "Normal"], ["grande", "Grande"], ["cine", "Cine"]];
+const TAMANOS_VIDEO = [["normal", "Normal"], ["grande", t("Grande")], ["cine", t("Cine")]];
 let tamanoVideo = (() => { try { const v = localStorage.getItem("fer-video-tamano"); return TAMANOS_VIDEO.some(([k]) => k === v) ? v : "grande"; } catch { return "grande"; } })();
 function elegirTamanoVideo(k) {
   tamanoVideo = k;
@@ -515,18 +517,18 @@ function pintarResultado() {
   const retomar = viejo ? { src: viejo.getAttribute("src"), t: viejo.currentTime, sonaba: !viejo.paused && !viejo.ended } : null;
   if (elegida) {
     const principal = elegida.partes[0];
-    partes.push(h("div", { class: "result-tools row", role: "group", "aria-label": "Tamaño del video" },
-      h("span", { class: "text-small text-soft" }, "Tamaño"),
+    partes.push(h("div", { class: "result-tools row", role: "group", "aria-label": t("Tamaño del video") },
+      h("span", { class: "text-small text-soft" }, t("Tamaño")),
       ...TAMANOS_VIDEO.map(([k, nombre]) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": k === tamanoVideo ? "true" : "false", onclick: () => elegirTamanoVideo(k) }, nombre)),
-      h("button", { type: "button", class: "button button--quiet", onclick: pantallaCompleta }, "Pantalla completa")));
+      h("button", { type: "button", class: "button button--quiet", onclick: pantallaCompleta }, t("Pantalla completa"))));
     partes.push(h("div", { class: "result-video result-video--" + tamanoVideo, "data-clave": claveVideo },
-      h("div", { class: "viewer " + (tamanoVideo === "cine" ? "viewer--cine" : "viewer--light") }, h("video", { controls: true, preload: "metadata", src: principal.url, "aria-label": `Video ${proyecto.nombre}, versión ${elegida.v}`, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })),
+      h("div", { class: "viewer " + (tamanoVideo === "cine" ? "viewer--cine" : "viewer--light") }, h("video", { controls: true, preload: "metadata", src: principal.url, "aria-label": frase`Video ${proyecto.nombre}, versión ${elegida.v}`, class: FORMATOS[proyecto.ajustes.estilo.aspecto].vista })),
       h("div", { class: "result-video__side" },
-        h("p", null, h("span", { class: "ai-label" }, "Generado con IA")),
-        h("p", { class: "text-small text-soft" }, "Este video usa voz sintética. No lo presentes como una grabación real."),
+        h("p", null, h("span", { class: "ai-label" }, t("Generado con IA"))),
+        h("p", { class: "text-small text-soft" }, t("Este video usa voz sintética. No lo presentes como una grabación real.")),
         h("ul", { class: "downloads", role: "list" }, elegida.partes.map((p) => h("li", null,
-          h("a", { class: "button", href: p.url, download: nombreArchivo(proyecto.nombre, "mp4", elegida.v > 1 ? "v" + elegida.v : "", elegida.partes.length > 1 ? "parte " + p.parte : "") }, icono("descarga"), h("span", null, `Descargar MP4 maestro${elegida.partes.length > 1 ? " parte " + p.parte : ""} · ${bytes(p.bytes)}`))))),
-        vids.length > 1 ? h("div", { class: "versions" }, h("h3", { class: "subhead" }, "Versiones"),
+          h("a", { class: "button", href: p.url, download: nombreArchivo(proyecto.nombre, "mp4", elegida.v > 1 ? "v" + elegida.v : "", elegida.partes.length > 1 ? "parte " + p.parte : "") }, icono("descarga"), h("span", null, frase`Descargar MP4 maestro${elegida.partes.length > 1 ? " parte " + p.parte : ""} · ${bytes(p.bytes)}`))))),
+        vids.length > 1 ? h("div", { class: "versions" }, h("h3", { class: "subhead" }, t("Versiones")),
           h("div", { class: "row" }, vids.map((x) => h("button", { type: "button", class: "button button--quiet", "aria-pressed": x.v === elegida.v ? "true" : "false", onclick: () => { versionVideo = x.v; pintarResultado(); } }, "v" + x.v)))) : null)));
   }
   const imagenesListas = estado.etapas.some((e) => e.etapa === "scenes" && e.estado === "hecha");
@@ -545,7 +547,7 @@ function pintarResultado() {
       guardarComo: nombreArchivo(proyecto.nombre, "png", file.replace(/\.png$/, "")),
     }));
     partes.push(h("div", { class: "pngs" },
-      h("h3", { class: "subhead" }, `${conPng.length} PNG · ${proyecto.beats.length} momentos clave`),
+      h("h3", { class: "subhead" }, frase`${conPng.length} PNG · ${proyecto.beats.length} momentos clave`),
       h("ul", { class: "png-grid", role: "list" }, conPng.map(({ png, file, text }, n) => {
         const url = api.mediaUrl(id, "png", file, png.sha256.slice(0, 10));
         const alt = text.length > 80 ? text.slice(0, 77) + "..." : text;
@@ -604,28 +606,28 @@ function pintar() {
 }
 
 async function reextraerMemoria(version) {
-  try { await api.refrescarMemoria(id, version); anunciar("Extrayendo la memoria del guion"); await cargar(); }
+  try { await api.refrescarMemoria(id, version); anunciar(t("Extrayendo la memoria del guion")); await cargar(); }
   catch (e) { mostrarError(e); }
 }
 
 async function aprobarVersion(version) {
-  try { await api.aprobarGuion(id, version); anunciar(`Versión ${version} aprobada`); await cargar(); }
+  try { await api.aprobarGuion(id, version); anunciar(frase`Versión ${version} aprobada`); await cargar(); }
   catch (e) { mostrarError(e); await cargar(); }
 }
 
 async function iniciar() {
   if (!id) {
-    reemplazar($("#cabecera"), h("div", { class: "empty" }, h("h1", { class: "page-title" }, "Falta el proyecto"), h("a", { class: "button", href: "/" }, "Ir a la lista de proyectos")));
+    reemplazar($("#cabecera"), h("div", { class: "empty" }, h("h1", { class: "page-title" }, t("Falta el proyecto")), h("a", { class: "button", href: "/" }, t("Ir a la lista de proyectos"))));
     return;
   }
-  reemplazar($("#conexion"), icono("en_curso"), h("span", null, "Conectando..."));
+  reemplazar($("#conexion"), icono("en_curso"), h("span", null, t("Conectando...")));
   Promise.allSettled([api.voces(), api.presetsEstilo()]).then(([catalogoVoces, catalogoEstilos]) => {
     if (catalogoVoces.status === "fulfilled") voces = catalogoVoces.value.voces;
     if (catalogoEstilos.status === "fulfilled") estilos = catalogoEstilos.value.presets;
     if (proyecto) pintarCabecera();
   });
   if (!(await cargar({ inicial: true }))) return;
-  $("#btn-cancelar").addEventListener("click", async () => { try { await api.cancelar(id); anunciar("Cancelando"); } catch (e) { mostrarError(e); } });
+  $("#btn-cancelar").addEventListener("click", async () => { try { await api.cancelar(id); anunciar(t("Cancelando")); } catch (e) { mostrarError(e); } });
   // Re-adjuntar al recargar: se retoma desde el último evento y se recupera el fallo previo si lo hubo.
   let desde = 0;
   try {

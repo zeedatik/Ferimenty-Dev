@@ -1,8 +1,9 @@
 //! Generación de piezas con un modelo local configurado por el propietario.
 //! Ningún argumento MCP selecciona procesos, modelos, rutas ni destinos de red.
+mod library;
 use crate::invalid;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use ferimenty_domain::FerimentyError;
+use ferimenty_domain::{Aspect, CancelToken, FerimentyError};
 use image::{ImageFormat, ImageReader, Rgba, RgbaImage};
 use serde_json::{Value, json};
 use std::{io::Cursor, path::PathBuf, time::Duration};
@@ -31,7 +32,61 @@ fn unavailable(msg: &str) -> FerimentyError {
     )
 }
 
-async fn diffusion(prompt: &str, seed: u32) -> Result<RgbaImage, FerimentyError> {
+/// El mismo proceso aislado sirve a las piezas MCP y a los fondos de escenas locales.
+pub struct LocalDiffusion(pub PathBuf);
+
+#[async_trait::async_trait]
+impl ferimenty_ports::LocalIllustrator for LocalDiffusion {
+    async fn backdrop(
+        &self,
+        prompt: &str,
+        seed: u32,
+        aspect: Aspect,
+        cancel: &CancelToken,
+    ) -> Result<String, FerimentyError> {
+        let size = match aspect {
+            Aspect::Vertical => [384, 640],
+            Aspect::Horizontal => [640, 384],
+            Aspect::Square => [512, 512],
+            Aspect::Portrait => [448, 576],
+        };
+        if cancel.is_cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        let request = json!({"prompt":prompt,"seed":seed,"size":size,"background":true});
+        let root = self.0.clone();
+        let lookup = request.clone();
+        let (path, hit) = tokio::task::spawn_blocking(move || {
+            let path = config().and_then(|(_, model)| library::entry(&root, &model, &lookup));
+            let hit = path.as_deref().and_then(|p| library::read(p, size));
+            (path, hit)
+        })
+        .await
+        .unwrap_or_default();
+        if cancel.is_cancelled() {
+            return Err(FerimentyError::Cancelled);
+        }
+        if let Some(data) = hit {
+            return Ok(STANDARD.encode(data));
+        }
+        let data = generate(request, cancel).await?;
+        if !library::valid(&data, size) {
+            return Err(unavailable(
+                "El fondo generado no tiene el tamaño o el formato previsto",
+            ));
+        }
+        if let Some(path) = path {
+            let copy = data.clone();
+            let _ = tokio::task::spawn_blocking(move || library::save(&path, &copy)).await;
+        }
+        Ok(STANDARD.encode(data))
+    }
+}
+
+async fn generate(request: Value, cancel: &CancelToken) -> Result<Vec<u8>, FerimentyError> {
+    if cancel.is_cancelled() {
+        return Err(FerimentyError::Cancelled);
+    }
     let (python, model) =
         config().ok_or_else(|| unavailable("no hay modelo de fotografía local configurado"))?;
     let _permit = GENERATION
@@ -56,17 +111,30 @@ async fn diffusion(prompt: &str, seed: u32) -> Result<RgbaImage, FerimentyError>
         .take()
         .ok_or_else(|| unavailable("motor sin entrada"))?;
     stream
-        .write_all(json!({"prompt":prompt,"seed":seed}).to_string().as_bytes())
+        .write_all(request.to_string().as_bytes())
         .await
         .map_err(|_| unavailable("falló la entrada del modelo"))?;
     drop(stream);
-    let status = tokio::time::timeout(Duration::from_secs(300), child.wait())
-        .await
-        .map_err(|_| unavailable("generación cancelada tras cinco minutos"))?
-        .map_err(|_| unavailable("falló el motor de imagen"))?;
+    let stop = async {
+        while !cancel.is_cancelled() {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+        }
+    };
+    let status = tokio::select! {
+        _ = stop => {
+            let _ = child.kill().await;
+            return Err(FerimentyError::Cancelled);
+        }
+        _ = tokio::time::sleep(Duration::from_secs(300)) => {
+            let _ = child.kill().await;
+            return Err(unavailable("generación cancelada tras cinco minutos"));
+        }
+        result = child.wait() => result.map_err(|_| unavailable("falló el motor de imagen"))?,
+    };
     if !status.success() {
         return Err(unavailable(match status.code() {
             Some(20) => "el modelo carece de verificador de contenido",
+            Some(22) => "el motor produjo una imagen vacía o inválida",
             Some(21) => "el verificador no autorizó la imagen",
             _ => "no se pudo ejecutar el modelo, comprueba el entorno local y los pesos",
         }));
@@ -79,7 +147,12 @@ async fn diffusion(prompt: &str, seed: u32) -> Result<RgbaImage, FerimentyError>
     if !meta.is_file() || meta.len() > 4 * 1024 * 1024 {
         return Err(bad());
     }
-    let bytes = tokio::fs::read(path).await.map_err(|_| bad())?;
+    tokio::fs::read(path).await.map_err(|_| bad())
+}
+
+async fn diffusion(prompt: &str, seed: u32) -> Result<RgbaImage, FerimentyError> {
+    let bytes = generate(json!({"prompt":prompt,"seed":seed}), &CancelToken::new()).await?;
+    let bad = || unavailable("la salida del modelo no es un PNG válido");
     let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(512);
@@ -285,4 +358,38 @@ mod tests {
             );
         }
     }
+}
+
+#[cfg(test)]
+#[tokio::test]
+#[ignore = "requiere el entorno local de difusión con SD 1.5"]
+async fn shared_background_on_disk() {
+    use ferimenty_ports::LocalIllustrator;
+    use std::time::Instant;
+    let root =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/personajes-biblioteca");
+    std::fs::create_dir_all(&root).unwrap();
+    let temp = tempfile::tempdir_in(&root).unwrap();
+    let prompt = "Beautiful children's storybook background illustration, a sunlit forest clearing, tall pines framing the edges, winding sandy trail in the center, lush moss, distant hills, golden shafts of light through leaves, layered hand painted gouache, soft shapes, wide establishing shot, empty landscape";
+    let render = || async {
+        let started = Instant::now();
+        let data = LocalDiffusion(temp.path().to_owned())
+            .backdrop(prompt, 42, Aspect::Vertical, &CancelToken::new())
+            .await
+            .unwrap();
+        println!("fondo {} bytes en {:?}", data.len(), started.elapsed());
+        data
+    };
+    let first = render().await;
+    let path = std::fs::read_dir(temp.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let stamp = std::fs::metadata(&path).unwrap().modified().unwrap();
+    let second = render().await;
+    assert_eq!(first, second);
+    assert_eq!(std::fs::metadata(path).unwrap().modified().unwrap(), stamp);
+    std::fs::write(root.join("bosque.png"), STANDARD.decode(first).unwrap()).unwrap();
 }

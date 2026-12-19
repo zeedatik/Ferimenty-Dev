@@ -196,6 +196,9 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         "title"
     };
     SceneSpec {
+        viewpoint: None,
+        elevation: None,
+        atmosphere: vec![],
         schema_version: 1,
         scene_id: beat.id.scene_id(),
         beat_id: beat.id.as_str().to_string(),
@@ -206,6 +209,8 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         style_ref: style.preset.clone(),
         phase: beat.fase,
         bg: Background {
+            assistance: None,
+            local_png: None,
             scene: None,
             token: bg,
             vignette: 1,

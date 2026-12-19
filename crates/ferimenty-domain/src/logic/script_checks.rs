@@ -608,6 +608,12 @@ const SPANISH_FUNCTION_WORDS: &[&str] = &[
     "pero", "como", "mas", "si", "este", "esta", "eso", "o", "sin", "sobre", "entre",
 ];
 
+const ENGLISH_FUNCTION_WORDS: &[&str] = &[
+    "the", "a", "an", "of", "to", "and", "or", "in", "on", "at", "with", "for", "from", "as",
+    "but", "if", "is", "are", "was", "were", "he", "she", "it", "they", "we", "you", "her", "his",
+    "their", "its", "not", "then", "that", "this", "when", "before", "after",
+];
+
 // ---------- validador principal ----------
 
 /// Valida un guion contra la duración objetivo. `suggested_name` es un nombre dado en la idea.
@@ -619,6 +625,15 @@ pub fn check_script_with_band(
     text: &str,
     band: WordsBand,
     suggested_name: Option<&str>,
+) -> ScriptFindings {
+    check_script_with_language(text, band, suggested_name, "es")
+}
+
+pub fn check_script_with_language(
+    text: &str,
+    band: WordsBand,
+    suggested_name: Option<&str>,
+    language: &str,
 ) -> ScriptFindings {
     let mut out = ScriptFindings::default();
     let narration = strip_sound_annotations(text);
@@ -805,18 +820,31 @@ pub fn check_script_with_band(
         ));
     }
 
-    // Idioma
+    // La proporción de palabras funcionales es un aviso, no una prueba de idioma.
+    let language = language.split(['-', '_']).next().unwrap_or_default();
+    let pattern = match language {
+        "es" => Some((
+            SPANISH_FUNCTION_WORDS,
+            25,
+            "el texto no parece estar en español",
+        )),
+        "en" => Some((
+            ENGLISH_FUNCTION_WORDS,
+            18,
+            "the text does not appear to be in English",
+        )),
+        _ => None,
+    };
     let all = tokenize(&narration);
-    if all.len() >= 20 {
+    if let Some((function_words, minimum, message)) = pattern
+        && all.len() >= 20
+    {
         let function = all
             .iter()
-            .filter(|t| SPANISH_FUNCTION_WORDS.contains(&t.folded.as_str()))
+            .filter(|t| function_words.contains(&t.folded.as_str()))
             .count();
-        if function * 100 < all.len() * 25 {
-            out.warnings.push(Finding::new(
-                "idioma",
-                "el texto no parece estar en español",
-            ));
+        if function * 100 < all.len() * minimum {
+            out.warnings.push(Finding::new("idioma", message));
         }
     }
 
@@ -973,6 +1001,16 @@ mod tests {
             "Faro de la isla Norte"
         ));
         assert!(!name_in_text("Subió a la torre.", "Faro de la isla Norte"));
+    }
+
+    #[test]
+    fn english_project_checks_english_instead_of_spanish() {
+        let english = "When Nora found the compass, she followed the river and opened a box. In the box was a map with a note that told her to look for the bridge.";
+        let band = words_band(30.0);
+        assert!(
+            !check_script_with_language(english, band, Some("Nora"), "en-US").has_code("idioma")
+        );
+        assert!(check_script_with_language(GOOD, band, Some("Marta"), "en").has_code("idioma"));
     }
 
     #[test]

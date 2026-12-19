@@ -264,6 +264,9 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     (
         "ferimenty-cloud",
         &[
+            "reqwest",
+            "rusqlite",
+            "serde",
             "axum",
             "tokio",
             "tracing",
@@ -312,7 +315,14 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ),
     (
         "ferimenty-adapter-tts-http",
-        &["reqwest", "tokio", "serde_json", "async-trait", "sha2"],
+        &[
+            "reqwest",
+            "tokio",
+            "serde_json",
+            "async-trait",
+            "tempfile",
+            "sha2",
+        ],
     ),
     ("ferimenty-adapter-align-proportional", &["async-trait"]),
     (
@@ -409,7 +419,12 @@ struct Pkg {
     deps: Vec<(String, Option<String>)>,
 }
 
-fn metadata() -> (Vec<Pkg>, Value) {
+fn metadata() -> &'static (Vec<Pkg>, Value) {
+    static META: std::sync::LazyLock<(Vec<Pkg>, Value)> = std::sync::LazyLock::new(load_metadata);
+    &META
+}
+
+fn load_metadata() -> (Vec<Pkg>, Value) {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let root = std::path::Path::new(&manifest).join("../..");
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
@@ -472,7 +487,7 @@ fn internal_edges_follow_table_1_1() {
     let (pkgs, _) = metadata();
     let allowed = table(INTERNAL);
     let mut violations = Vec::new();
-    for p in &pkgs {
+    for p in pkgs {
         let ok = allowed[p.name.as_str()];
         for (dep, kind) in &p.deps {
             let dev_testkit = kind.as_deref() == Some("dev")
@@ -498,7 +513,7 @@ fn external_dependencies_follow_table_1_1() {
     let (pkgs, _) = metadata();
     let allowed = table(EXTERNAL);
     let mut violations = Vec::new();
-    for p in &pkgs {
+    for p in pkgs {
         let ok = allowed[p.name.as_str()];
         for (dep, kind) in &p.deps {
             if dep.starts_with("ferimenty") {

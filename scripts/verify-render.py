@@ -67,7 +67,7 @@ def cached_clips(root, beats):
         png_hash = beat["escena"]["png"]["sha256"][:16]
         wav_hash = beat["audio"]["sha256"][:16]
         key = (png_hash, wav_hash)
-        matches = sorted((root / "renders" / ".clips").glob(f"{png_hash}-{wav_hash}-*.mp4"))
+        matches = sorted((root / "renders" / ".clips").glob(f"{png_hash}-{wav_hash}-*.mov"))
         count = sum(
             (b["escena"]["png"]["sha256"][:16], b["audio"]["sha256"][:16]) == key for b in beats)
         index = taken.get(key, 0)

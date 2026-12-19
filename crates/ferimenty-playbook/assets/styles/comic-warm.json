@@ -68,6 +68,7 @@
     "cierre": "sepia"
   },
   "scene_bg": {
+    "mar-abierto": "pizarra", "bajo-agua": "pizarra", "bosque": "oliva",
     "rain": "pizarra", "fog": "cafe",
     "parque": "oliva", "estacion": "ocre", "cafeteria": "oliva",
     "calle": "ocre", "ciudad": "ocre", "montana": "oliva", "habitacion": "arcilla", "biblioteca": "sepia",

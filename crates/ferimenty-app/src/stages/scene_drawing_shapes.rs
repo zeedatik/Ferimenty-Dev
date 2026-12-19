@@ -17,21 +17,15 @@ pub(super) fn obstructed_action(verb: &str) -> bool {
     })
 }
 
-/// Usa la geometría compartida cuando la voz confirma un recorrido y la forma del obstáculo.
-pub(super) fn grounded_route(narration: &str, moment: &str, verb: &str) -> Option<Value> {
+/// Exige un recorrido físico en la voz y una obstrucción en la acción.
+pub(super) fn route_context(narration: &str, verb: &str) -> bool {
     if !obstructed_action(verb) {
-        return None;
+        return false;
     }
     use ferimenty_playbook::brief::fold;
     let narration = fold(&narration.to_lowercase());
-    let moment = fold(&moment.to_lowercase());
-    let mentions = |text: &str, terms: &[&str]| {
-        text.split(|c: char| !c.is_alphanumeric())
-            .any(|word| terms.contains(&word))
-    };
-    if !mentions(
-        &narration,
-        &[
+    narration.split(|c: char| !c.is_alphanumeric()).any(|word| {
+        [
             "canal",
             "canaleta",
             "rampa",
@@ -46,10 +40,22 @@ pub(super) fn grounded_route(narration: &str, moment: &str, verb: &str) -> Optio
             "conducto",
             "via",
             "cinta",
-        ],
-    ) {
+        ]
+        .contains(&word)
+    })
+}
+
+pub(super) fn grounded_route(narration: &str, moment: &str, verb: &str) -> Option<Value> {
+    if !route_context(narration, verb) {
         return None;
     }
+    use ferimenty_playbook::brief::fold;
+    let narration = fold(&narration.to_lowercase());
+    let moment = fold(&moment.to_lowercase());
+    let mentions = |text: &str, terms: &[&str]| {
+        text.split(|c: char| !c.is_alphanumeric())
+            .any(|word| terms.contains(&word))
+    };
     let obstacles = [
         (&["rama", "ramas"][..], "branches", "beige-d"),
         (&["caja", "cajas"][..], "box", "naranja-d"),
@@ -159,7 +165,11 @@ pub(super) fn handled_object(head: &str, bent: bool, stain: Option<&str>) -> Opt
 }
 
 #[cfg(test)]
-pub(super) const ENTITY_TEMPLATES: [&str; 20] = [
+pub(super) const ENTITY_TEMPLATES: [&str; 24] = [
+    "whale",
+    "dolphin",
+    "elephant",
+    "snake",
     "skateboard",
     "bicycle",
     "butterfly",
@@ -192,7 +202,106 @@ pub(super) fn entity_template_layers(
     let ellipse = |xy: [u8; 4], color: &str| json!({"shape":"ellipse","xy":xy,"color":color});
     let polygon = |xy: &[u8], color: &str| json!({"shape":"polygon","xy":xy,"color":color});
     let stroke = |xy: &[u8], width: u8, color: &str| json!({"shape":"line","xy":xy,"width":width,"color":color});
+    let curve = |xy: &[u8], color: &str| json!({"shape":"curve","xy":xy,"color":color});
+    let arc = |xy: &[u8], width: u8, color: &str| json!({"shape":"curve-line","xy":xy,"width":width,"color":color});
     let layers = match drawing["template"].as_str()? {
+        "dolphin" => vec![
+            curve(&[43, 39, 53, 21, 66, 22, 57, 30, 60, 41], body),
+            curve(
+                &[
+                    79, 54, 92, 51, 97, 60, 89, 60, 85, 63, 86, 73, 80, 78, 80, 68, 75, 63,
+                ],
+                body,
+            ),
+            curve(
+                &[
+                    4, 51, 8, 48, 15, 47, 29, 25, 58, 35, 77, 41, 84, 63, 69, 50, 53, 51, 30, 63,
+                    8, 55, 3, 54, 4, 51,
+                ],
+                body,
+            ),
+            curve(
+                &[
+                    10, 54, 30, 54, 42, 49, 60, 43, 73, 53, 57, 49, 46, 55, 26, 61, 10, 54,
+                ],
+                detail,
+            ),
+            curve(&[35, 49, 43, 52, 51, 68, 38, 64, 32, 54], body),
+            ellipse([23, 46, 2, 2], line),
+            arc(&[8, 53, 17, 54, 21, 51], 1, line),
+        ],
+        "whale" => vec![
+            curve(
+                &[
+                    72, 54, 83, 47, 80, 34, 72, 40, 64, 27, 79, 25, 85, 32, 89, 24, 98, 23, 98, 39,
+                    87, 39, 87, 60, 73, 68,
+                ],
+                body,
+            ),
+            curve(
+                &[
+                    5, 50, 5, 32, 28, 32, 47, 29, 64, 49, 71, 55, 81, 49, 80, 76, 42, 77, 6, 78, 5,
+                    50,
+                ],
+                body,
+            ),
+            curve(
+                &[
+                    7, 59, 20, 65, 35, 61, 45, 74, 68, 70, 56, 78, 33, 76, 12, 74, 7, 59,
+                ],
+                detail,
+            ),
+            arc(&[9, 59, 20, 64, 34, 60], 2, line),
+            ellipse([26, 51, 2, 2], line),
+            curve(&[40, 57, 55, 56, 62, 68, 47, 69, 40, 57], body),
+            arc(&[34, 26, 32, 14, 23, 16], 3, body),
+            arc(&[38, 26, 43, 12, 50, 17], 3, body),
+        ],
+        "snake" => vec![
+            curve(
+                &[
+                    3, 79, 14, 80, 26, 68, 47, 53, 67, 66, 79, 75, 84, 68, 91, 58, 68, 55, 40, 52,
+                    40, 34, 51, 26, 70, 40, 99, 43, 96, 67, 94, 91, 65, 82, 43, 68, 29, 77, 17, 86,
+                    3, 79,
+                ],
+                body,
+            ),
+            curve(
+                &[21, 29, 29, 12, 50, 19, 65, 28, 49, 37, 30, 43, 21, 29],
+                body,
+            ),
+            arc(&[23, 32, 35, 38, 44, 32], 2, detail),
+            stroke(&[24, 31, 13, 32, 7, 29], 2, line),
+            stroke(&[13, 32, 8, 36], 2, line),
+            ellipse([35, 25, 3, 3], line),
+            arc(&[57, 44, 63, 46, 67, 46], 3, detail),
+            arc(&[81, 50, 87, 53, 88, 60], 3, detail),
+            arc(&[45, 69, 52, 68, 57, 71], 3, detail),
+        ],
+        "elephant" => vec![
+            arc(&[82, 41, 95, 48, 92, 68], 3, body),
+            stroke(&[92, 66, 94, 71], 4, line),
+            polygon(&[37, 51, 51, 50, 48, 87, 37, 87], detail),
+            polygon(&[61, 54, 76, 55, 74, 87, 63, 87], detail),
+            curve(
+                &[
+                    29, 43, 29, 20, 58, 20, 90, 18, 87, 52, 85, 66, 87, 88, 75, 88, 73, 64, 57, 72,
+                    45, 65, 43, 78, 43, 89, 29, 89, 31, 60, 29, 54, 29, 43,
+                ],
+                body,
+            ),
+            ellipse([32, 39, 20, 20], body),
+            arc(&[19, 42, 18, 55, 17, 69, 16, 81, 7, 73], 9, body),
+            curve(&[24, 53, 20, 65, 10, 61, 17, 71, 30, 55], detail),
+            curve(
+                &[32, 30, 42, 11, 58, 24, 68, 40, 47, 58, 32, 54, 32, 30],
+                detail,
+            ),
+            arc(&[39, 30, 49, 23, 54, 31], 2, body),
+            ellipse([23, 39, 2, 2], line),
+            stroke(&[31, 86, 40, 86], 2, detail),
+            stroke(&[76, 86, 85, 86], 2, detail),
+        ],
         "pangolin" => {
             let mut layers = vec![
                 polygon(

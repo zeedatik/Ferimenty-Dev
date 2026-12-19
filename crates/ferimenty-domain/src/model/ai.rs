@@ -105,6 +105,11 @@ impl StyleRequest {
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq, Eq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct AiSettings {
+    /// Solo se lee el proyecto de origen al crear la continuación.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cast_from_project: Option<super::ProjectId>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub visual_cast: Vec<VisualIdentity>,
     #[serde(default)]
     pub mode: AiMode,
     /// `None`: no hay IA externa vinculada.
@@ -129,6 +134,16 @@ pub struct AiSettings {
     /// Estilo propio de las ilustraciones (solo con IA de pago). Ausente = el estilo del proyecto.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<StyleRequest>,
+}
+
+/// Copia autónoma del personaje. No contiene guion, rutas ni píxeles del proyecto de origen.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct VisualIdentity {
+    pub name: String,
+    pub appearance: String,
+    pub look: super::CharacterLook,
+    pub outfit: Option<String>,
 }
 
 impl AiSettings {

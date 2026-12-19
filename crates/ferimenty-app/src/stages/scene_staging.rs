@@ -149,11 +149,11 @@ fn stairs_in_depth(
     {
         return false;
     }
-    stage_from_behind(spec, Staging::StepsIntoDepth);
+    stage_solo(spec, Staging::StepsIntoDepth);
     true
 }
 
-fn stage_from_behind(spec: &mut SceneSpec, staging: Staging) {
+fn stage_solo(spec: &mut SceneSpec, staging: Staging) {
     spec.template = Template::SoloReaction;
     spec.cast[0].slot = "center".into();
     spec.props.clear();
@@ -169,7 +169,487 @@ fn stage_from_behind(spec: &mut SceneSpec, staging: Staging) {
     });
 }
 
+/// Una única acción explícita. El primer actor habla u ofrece el objeto.
+fn interaction(spec: &mut SceneSpec, brief: &SceneBrief, words: &[&str]) -> bool {
+    if !matches!(spec.style_ref.as_str(), "simple-eficaz" | "comic-warm")
+        || spec.art.is_some()
+        || spec.fragment.is_some()
+        || spec.cast.len() > 2
+        || spec
+            .composition
+            .as_ref()
+            .is_some_and(|c| c.staging.is_some())
+        || words.iter().any(|w| {
+            matches!(
+                *w,
+                "no" | "nunca" | "sin" | "tampoco" | "jamas" | "evita" | "evito" | "ni"
+            )
+        })
+    {
+        return false;
+    }
+    let mut cues = words.iter().enumerate().filter_map(|(i, w)| {
+        let stage = match *w {
+            "abrazan" | "abrazaron" if i > 0 && words[i - 1] == "se" => Staging::Embrace,
+            "dan" | "dieron" if words[i + 1..].starts_with(&["un", "abrazo"]) => Staging::Embrace,
+            "abraza" | "abrazo" if words.get(i + 1) == Some(&"a") => Staging::Embrace,
+            "conversan" | "conversaron" | "hablan" | "hablaron" | "charlan" | "dialogan"
+            | "dice" | "dijo" | "pregunta" | "pregunto" | "responde" | "respondio" | "habla" => {
+                Staging::Conversation
+            }
+            "miran" | "miraron"
+                if i > 0 && words[i - 1] == "se" && !words[i + 1..].contains(&"espejo") =>
+            {
+                Staging::Facing
+            }
+            "mira" | "miro" if words.get(i + 1) == Some(&"a") => Staging::Facing,
+            "entrega" | "entrego" | "regala" | "regalo" | "pasa" | "paso" | "da" | "dio"
+            | "ofrece" | "ofrecio" | "intercambian" | "intercambiaron"
+                if i == 0 || !matches!(words[i - 1], "el" | "un" | "la" | "una" | "su") =>
+            {
+                Staging::Handoff
+            }
+            "sostiene" | "sostuvo" | "muestra" | "mostro" | "ensena" | "enseno" => {
+                Staging::Presenting
+            }
+            _ => return None,
+        };
+        Some((i, stage))
+    });
+    let Some((at, stage)) = cues.next() else {
+        return false;
+    };
+    if cues.next().is_some() {
+        return false;
+    }
+    let count = brief.cast.len();
+    if count != 2 && !(stage == Staging::Presenting && count == 1) {
+        return false;
+    }
+    let catalog = AssetCatalog::embedded();
+    if brief
+        .cast
+        .iter()
+        .any(|c| !catalog.cast.contains_key(&c.symbol_id))
+        || count == 2 && brief.cast[0].symbol_id == brief.cast[1].symbol_id
+    {
+        return false;
+    }
+    if matches!(stage, Staging::Embrace | Staging::Facing)
+        && words.get(at + 1) == Some(&"a")
+        && !brief.cast.iter().any(|c| {
+            let name = fold(&c.name.to_lowercase());
+            let parts: Vec<_> = name.split_whitespace().collect();
+            !parts.is_empty() && words[at + 2..].starts_with(&parts)
+        })
+    {
+        return false;
+    }
+    let mut props = Vec::new();
+    if matches!(stage, Staging::Handoff | Staging::Presenting) {
+        let mut nouns = words.iter().enumerate().filter_map(|(i, w)| {
+            Some((
+                i,
+                match *w {
+                    "sobre" | "carta" => "ic-mail",
+                    "llave" => "ic-key",
+                    "libro" | "cuaderno" => "libro",
+                    "flor" => "flor",
+                    "taza" => "ic-cup",
+                    "boleto" | "billete" => "ic-ticket",
+                    "regalo" if i != at => "ic-gift",
+                    _ => return None,
+                },
+            ))
+        });
+        let Some((i, id)) = nouns.next() else {
+            return false;
+        };
+        if nouns.next().is_some()
+            || (words[i] == "sobre"
+                && words.get(i + 1).is_some_and(|w| {
+                    matches!(*w, "la" | "el" | "los" | "las" | "su" | "una" | "un")
+                }))
+        {
+            return false;
+        }
+        let mut item = prop(id, "below-right");
+        item.tint = words
+            .get(i + 1)
+            .and_then(|w| color_name(w))
+            .map(str::to_owned)
+            .or_else(|| {
+                spec.props
+                    .iter()
+                    .find(|p| p.id == id)
+                    .and_then(|p| p.tint.clone())
+            });
+        props.push(item);
+    }
+    // No perder objetos narrados ajenos al contacto al cambiar de plantilla.
+    if spec.props.iter().any(|p| {
+        !props.iter().any(|selected| selected.id == p.id)
+            && words
+                .iter()
+                .any(|word| resolve_element(word, brief).id.as_ref() == Some(&p.id))
+    }) {
+        return false;
+    }
+    let mut actors = Vec::new();
+    let mut first = 0;
+    let mut subject_at = None;
+    for (i, card) in brief.cast.iter().enumerate() {
+        let name = fold(&card.name.to_lowercase());
+        let parts: Vec<_> = name.split_whitespace().collect();
+        if !parts.is_empty()
+            && let Some(pos) = words[..at].windows(parts.len()).position(|w| w == parts)
+            && subject_at.is_none_or(|old| pos < old)
+        {
+            first = i;
+            subject_at = Some(pos);
+        }
+        let mut actor = spec
+            .cast
+            .iter()
+            .find(|actor| actor.id == card.symbol_id)
+            .cloned()
+            .unwrap_or_else(|| CastMember {
+                id: card.symbol_id.clone(),
+                pose: "front".into(),
+                expression: "neutral".into(),
+                slot: String::new(),
+                scale: 1.,
+                outfit: None,
+                body: None,
+                look: None,
+            });
+        actor.pose = "front".into();
+        actor.body = Some("parado".into());
+        actor.scale = 1.;
+        actors.push(actor);
+    }
+    if stage == Staging::Handoff && subject_at.is_none() {
+        return false;
+    }
+    actors.swap(0, first);
+    for (i, actor) in actors.iter_mut().enumerate() {
+        actor.slot = if count == 1 {
+            "center"
+        } else if i == 0 {
+            "left"
+        } else {
+            "right"
+        }
+        .into();
+    }
+    spec.cast = actors;
+    spec.props = props;
+    spec.template = if count == 1 {
+        Template::SoloReaction
+    } else {
+        Template::DuoDialogue
+    };
+    spec.hero = "cast.0".into();
+    spec.motion = None;
+    spec.framing = None;
+    spec.composition = Some(Composition {
+        shot: ShotScale::General,
+        anchor: Anchor::Center,
+        floor: false,
+        staging: Some(stage),
+        rider_look: None,
+        note_number: None,
+    });
+    true
+}
+
+fn environment_action(spec: &mut SceneSpec, words: &[&str]) -> bool {
+    if spec.cast.len() != 1
+        || spec.art.is_some()
+        || spec.fragment.is_some()
+        || !matches!(spec.style_ref.as_str(), "simple-eficaz" | "comic-warm")
+        || spec
+            .composition
+            .as_ref()
+            .is_some_and(|c| c.staging.is_some())
+        || words.iter().any(|w| {
+            matches!(
+                *w,
+                "sin" | "no" | "nunca" | "evita" | "evito" | "ni" | "tampoco" | "jamas"
+            )
+        })
+    {
+        return false;
+    }
+    let mut actions = words.iter().enumerate().filter_map(|(i, w)| {
+        let after = &words[i + 1..];
+        let stage = match *w {
+            "abre" | "abrio" | "abriendo" if after.contains(&"puerta") => Staging::OpenDoor,
+            "sienta" | "sento" | "sentando"
+                if i > 0 && words[i - 1] == "se" && after.contains(&"silla") =>
+            {
+                Staging::SitDown
+            }
+            "recoge" | "recogio" | "recogiendo" => Staging::PickUp,
+            "sube" | "subio" | "subiendo"
+                if after
+                    .iter()
+                    .any(|w| matches!(*w, "escalera" | "escaleras" | "escalones" | "peldanos")) =>
+            {
+                Staging::ClimbStairs
+            }
+            "martilla" | "martillo" | "golpea" | "golpeo" | "clava" | "clavo"
+                if !(*w == "martillo"
+                    && i > 0
+                    && matches!(words[i - 1], "el" | "un" | "con" | "su" | "del"))
+                    && after.contains(&"clavo")
+                    && (words.contains(&"martillo") || *w == "martilla") =>
+            {
+                Staging::Hammer
+            }
+            _ => return None,
+        };
+        Some((stage, i))
+    });
+    let Some((stage, i)) = actions.next() else {
+        return false;
+    };
+    if actions.next().is_some() {
+        return false;
+    }
+    let item = if stage == Staging::PickUp {
+        let mut matches = words
+            .iter()
+            .enumerate()
+            .skip(i + 1)
+            .filter_map(|(index, noun)| {
+                let id = match *noun {
+                    "regalo" => "ic-gift",
+                    "llave" => "ic-key",
+                    "libro" | "cuaderno" => "libro",
+                    "sobre" | "carta" => "ic-mail",
+                    "taza" => "ic-cup",
+                    "flor" => "flor",
+                    _ => return None,
+                };
+                let mut item = prop(id, "below-right");
+                item.tint = words
+                    .get(index + 1)
+                    .and_then(|w| color_name(w))
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        spec.props
+                            .iter()
+                            .find(|p| p.id == id)
+                            .and_then(|p| p.tint.clone())
+                    });
+                Some(item)
+            });
+        let Some(item) = matches.next() else {
+            return false;
+        };
+        if matches.next().is_some() {
+            return false;
+        }
+        Some(item)
+    } else {
+        None
+    };
+    if spec.props.iter().any(|p| !match stage {
+        Staging::OpenDoor => matches!(
+            p.id.as_str(),
+            "puerta" | "ic-door" | "ic-door-open" | "ic-door-closed"
+        ),
+        Staging::SitDown => matches!(p.id.as_str(), "silla" | "ic-armchair"),
+        Staging::Hammer => p.id == "ic-hammer",
+        Staging::ClimbStairs => matches!(p.id.as_str(), "ic-stairs" | "escalera"),
+        _ => item.as_ref().is_some_and(|obj| obj.id == p.id),
+    }) {
+        return false;
+    }
+    stage_solo(spec, stage);
+    spec.props.extend(item);
+    spec.cast[0].body = Some("parado".into());
+    spec.cast[0].pose = "front".into();
+    spec.framing = None;
+    true
+}
+
+fn emotion_cue(words: &[&str]) -> Option<&'static str> {
+    if words
+        .iter()
+        .any(|w| matches!(*w, "no" | "sin" | "nunca" | "ni" | "tampoco"))
+    {
+        return None;
+    }
+    let mut cues = words.iter().filter_map(|w| match *w {
+        "sonrie" | "sonrio" | "sonriendo" | "sonrisa" | "feliz" => Some("happy"),
+        "sorprendido" | "sorprendida" | "sorprendio" | "sorprende" | "asombro" => Some("surprised"),
+        "triste" | "tristeza" | "llora" | "lloro" => Some("sad"),
+        "miedo" | "asustado" | "asustada" | "asusto" | "aterrorizado" | "aterrorizada" => {
+            Some("scared")
+        }
+        _ => None,
+    });
+    let first = cues.next()?;
+    cues.all(|v| v == first).then_some(first)
+}
+
+fn travel_pose(words: &[&str]) -> Option<&'static str> {
+    if words
+        .iter()
+        .any(|w| matches!(*w, "no" | "sin" | "nunca" | "tampoco"))
+    {
+        return None;
+    }
+    let mut actions = words.iter().filter_map(|w| match *w {
+        "camina" | "camino" | "caminaba" | "caminando" | "marcha"
+            if *w != "camino"
+                || !words.windows(2).any(|p| {
+                    matches!(p[0], "el" | "un" | "del" | "su" | "al") && p[1] == "camino"
+                }) =>
+        {
+            Some("marcha")
+        }
+        "corre" | "corrio" | "corriendo" | "corria" => Some("corre"),
+        "entra" | "entro" | "entrando" | "entraba"
+            if words.iter().any(|w| {
+                matches!(
+                    *w,
+                    "sala"
+                        | "habitacion"
+                        | "casa"
+                        | "oficina"
+                        | "aula"
+                        | "cuarto"
+                        | "tienda"
+                        | "puerta"
+                )
+            }) =>
+        {
+            Some("entrando")
+        }
+        _ => None,
+    });
+    let first = actions.next()?;
+    actions.next().is_none().then_some(first)
+}
+
 pub(super) fn apply(
+    spec: &mut SceneSpec,
+    brief: &SceneBrief,
+    direction: Option<&SceneDirection>,
+) -> bool {
+    let changed = stage_action(spec, brief, direction);
+    if spec.art.is_some()
+        || spec.fragment.is_some()
+        || !ferimenty_scene::composition::is_composable(spec.template)
+        || direction.is_some_and(|d| {
+            d.user_note.is_some()
+                || d.data_point.is_some()
+                || d.visual_action
+                    .as_ref()
+                    .is_some_and(|a| a.source == ActionSource::User)
+        })
+    {
+        return changed;
+    }
+    direct_view(spec, &fold(&brief.beat.narration.to_lowercase())) || changed
+}
+
+fn direct_view(spec: &mut SceneSpec, text: &str) -> bool {
+    use ferimenty_domain::{AmbientEffect::*, FigureView::*, ViewAngle};
+    let words: Vec<_> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let cue = |phrase: &[&str]| {
+        words.windows(phrase.len()).enumerate().any(|(i, w)| {
+            w == phrase
+                && !words[i.saturating_sub(3)..i]
+                    .iter()
+                    .any(|w| matches!(*w, "no" | "sin" | "nunca" | "ni"))
+        })
+    };
+    let any = |cues: &[&str]| cues.iter().any(|w| cue(&[w]));
+    let mut changed = false;
+    if spec.atmosphere.is_empty() && spec.bg.local_png.is_none() {
+        let wind = any(&["viento", "brisa", "vendaval"]);
+        for (effect, visible) in [
+            (
+                Vegetation,
+                any(&["vegetacion", "arbustos"])
+                    || (wind && matches!(spec.bg.scene.as_deref(), Some("bosque" | "parque"))),
+            ),
+            (Wind, wind),
+            (
+                Rain,
+                any(&["lluvia", "llueve", "llovia", "llovizna", "lloviendo"]),
+            ),
+            (
+                Water,
+                any(&["olas", "oleaje"])
+                    || (spec.bg.scene.as_deref() == Some("mar-abierto") && any(&["mar", "oceano"])),
+            ),
+            (Smoke, any(&["humo", "humea", "humeante"])),
+        ] {
+            if visible {
+                spec.atmosphere.push(effect);
+                changed = true;
+            }
+        }
+    }
+    if spec.elevation.is_none() {
+        spec.elevation = if cue(&["contrapicado"]) || cue(&["camara", "desde", "abajo"]) {
+            Some(ViewAngle::Low)
+        } else if cue(&["plano", "picado"]) || cue(&["camara", "desde", "arriba"]) {
+            Some(ViewAngle::High)
+        } else {
+            None
+        };
+        changed |= spec.elevation.is_some();
+    }
+    if spec.viewpoint.is_none()
+        && spec.cast.len() == 1
+        && spec.hero == "cast.0"
+        && matches!(spec.style_ref.as_str(), "simple-eficaz" | "comic-warm")
+        && spec
+            .composition
+            .as_ref()
+            .is_none_or(|c| c.staging.is_none())
+        && matches!(
+            spec.cast[0].pose.as_str(),
+            "front" | "neutral" | "parado" | "marcha" | "corre" | "entrando" | "side"
+        )
+    {
+        let left = cue(&["izquierda"]);
+        spec.viewpoint = if cue(&["media", "vuelta"])
+            || cue(&["se", "da", "la", "vuelta"])
+            || cue(&["se", "gira", "de", "espaldas"])
+        {
+            Some(TurnAway)
+        } else if cue(&["de", "espaldas"]) {
+            Some(Back)
+        } else if cue(&["se", "gira"])
+            || cue(&["se", "giro"])
+            || cue(&["gira", "a", "la", "derecha"])
+            || cue(&["gira", "a", "la", "izquierda"])
+        {
+            Some(if left { TurnLeft } else { TurnRight })
+        } else if cue(&["de", "perfil"]) {
+            Some(if left { ProfileLeft } else { ProfileRight })
+        } else {
+            None
+        };
+        if spec.viewpoint.is_some() {
+            spec.cast[0].body = Some("parado".into());
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn stage_action(
     spec: &mut SceneSpec,
     brief: &SceneBrief,
     direction: Option<&SceneDirection>,
@@ -186,6 +666,38 @@ pub(super) fn apply(
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .collect();
+    let mut expression = false;
+    if direction.is_none_or(|d| d.user_note.is_none() && d.data_point.is_none()) {
+        if spec.cast.len() == 1
+            && brief.cast.len() <= 1
+            && spec.art.is_none()
+            && spec.fragment.is_none()
+            && matches!(spec.cast[0].expression.as_str(), "neutral" | "calm")
+            && let Some(cue) = emotion_cue(&visible_words)
+        {
+            spec.cast[0].expression = cue.into();
+            expression = true;
+        }
+        if interaction(spec, brief, &visible_words)
+            || (brief.cast.len() <= 1 && environment_action(spec, &visible_words))
+        {
+            return true;
+        }
+    }
+    if spec.cast.len() == 1
+        && spec.art.is_none()
+        && direction.is_none_or(|d| d.user_note.is_none() && d.data_point.is_none())
+        && spec
+            .composition
+            .as_ref()
+            .is_none_or(|c| c.staging.is_none())
+        && matches!(spec.cast[0].pose.as_str(), "front" | "neutral" | "parado")
+        && let Some(pose) = travel_pose(&visible_words)
+    {
+        spec.cast[0].pose = pose.into();
+        spec.cast[0].body = Some("parado".into());
+        return true;
+    }
     // Si al mover un objeto aparece una pista, el detalle muestra la pista ya descubierta.
     let note_number = visible_words
         .iter()
@@ -215,7 +727,7 @@ pub(super) fn apply(
     ]
     .iter()
     .any(|phrase| normalized.contains(phrase));
-    let mut changed = false;
+    let mut changed = expression;
     if inside_railcar && !spec.cast.is_empty() && spec.bg.scene.as_deref() != Some("vagon") {
         spec.bg.scene = Some("vagon".into());
         changed = true;
@@ -227,23 +739,8 @@ pub(super) fn apply(
             word.starts_with("mir") || word.starts_with("asom") || word.starts_with("observ")
         })
     {
-        stage_from_behind(spec, Staging::LookingOut);
+        stage_solo(spec, Staging::LookingOut);
         return true;
-    }
-    if spec.cast.len() == 1
-        && [
-            "levanto el brazo",
-            "alzo el brazo",
-            "levanto la mano",
-            "alzo la mano",
-            "hizo senas",
-        ]
-        .iter()
-        .any(|phrase| normalized.contains(phrase))
-        && spec.cast[0].pose != "levanta-mano"
-    {
-        spec.cast[0].pose = "levanta-mano".into();
-        changed = true;
     }
     changed |= direction.is_some_and(|d| separate_architecture(spec, d));
     if stairs_in_depth(spec, &visible_words, direction) {
@@ -294,7 +791,10 @@ pub(super) fn apply(
         spec.motion = None;
         changed = true;
     }
-    if matches!(spec.cast.len(), 1 | 2)
+    if !visible_words
+        .iter()
+        .any(|w| matches!(*w, "no" | "nunca" | "sin" | "jamas" | "ni"))
+        && matches!(spec.cast.len(), 1 | 2)
         && spec.props.len() == 1
         && !catalog.grounded_props.contains_key(&spec.props[0].id)
         && action.is_some_and(|a| {
@@ -558,7 +1058,204 @@ pub(super) fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weather_and_view_respect_direction_and_validate() {
+        use ferimenty_domain::{AmbientEffect::*, FigureView::*, ViewAngle};
+        for preset in ["simple-eficaz", "comic-warm"] {
+            let mut s: SceneSpec = serde_json::from_str(include_str!(
+                "../../../../bench/fidelidad/iluminacion/P01.json"
+            ))
+            .unwrap();
+            s.style_ref = preset.into();
+            if preset == "comic-warm" {
+                s.bg.token = "arcilla".into();
+            }
+            s.cast[0].pose = "marcha".into();
+            assert!(!direct_view(&mut s, "no se gira, sin lluvia ni viento"));
+            assert!(direct_view(
+                &mut s,
+                "camina de perfil hacia la izquierda bajo la lluvia y el viento en contrapicado"
+            ));
+            assert_eq!(s.viewpoint, Some(ProfileLeft));
+            assert_eq!(s.elevation, Some(ViewAngle::Low));
+            assert_eq!(s.atmosphere, [Vegetation, Wind, Rain]);
+            assert!(!direct_view(
+                &mut s,
+                "da media vuelta entre el humo en plano picado"
+            ));
+            let style = ferimenty_domain::StyleConfig {
+                preset: preset.into(),
+                ..Default::default()
+            };
+            let report = ferimenty_scene::validate_spec(&serde_json::json!(s), &style);
+            assert!(report.ok, "{:?}", report.errors);
+            s.cast.clear();
+            assert!(
+                ferimenty_scene::validate_spec(&serde_json::json!(s), &style)
+                    .errors
+                    .iter()
+                    .any(|e| e.code == "bad_viewpoint")
+            );
+        }
+    }
+
+    #[test]
+    fn physical_actions_are_exclusive_and_valid() {
+        for preset in ["simple-eficaz", "comic-warm"] {
+            for (text, stage) in [
+                ("abre la puerta", Staging::OpenDoor),
+                ("se sienta en una silla", Staging::SitDown),
+                ("recoge un regalo rojo", Staging::PickUp),
+                ("sube tres escalones", Staging::ClimbStairs),
+                ("golpea el clavo con un martillo", Staging::Hammer),
+            ] {
+                let mut s: SceneSpec = serde_json::from_str(include_str!(
+                    "../../../../bench/fidelidad/iluminacion/P01.json"
+                ))
+                .unwrap();
+                s.style_ref = preset.into();
+                if preset == "comic-warm" {
+                    s.bg.token = "arcilla".into();
+                }
+                let style = ferimenty_domain::StyleConfig {
+                    preset: preset.into(),
+                    ..Default::default()
+                };
+                assert!(!environment_action(&mut s, &["no", "abre", "la", "puerta"]));
+                assert!(!environment_action(
+                    &mut s,
+                    &["el", "martillo", "y", "el", "clavo"]
+                ));
+                assert!(!environment_action(
+                    &mut s,
+                    &["abre", "la", "puerta", "y", "recoge", "un", "libro"]
+                ));
+                assert!(environment_action(
+                    &mut s,
+                    &text.split_whitespace().collect::<Vec<_>>()
+                ));
+                assert_eq!(s.composition.as_ref().unwrap().staging, Some(stage));
+                let report = ferimenty_scene::validate_spec(&serde_json::json!(s), &style);
+                assert!(report.ok, "{text} {preset}: {:?}", report.errors);
+            }
+        }
+        assert_eq!(emotion_cue(&["sonrie"]), Some("happy"));
+        assert_eq!(emotion_cue(&["sin", "miedo"]), None);
+        assert_eq!(emotion_cue(&["triste", "o", "feliz"]), None);
+    }
+
+    #[test]
+    fn travel_requires_one_affirmative_action() {
+        assert_eq!(
+            travel_pose(&["ana", "camina", "por", "el", "camino"]),
+            Some("marcha")
+        );
+        assert_eq!(travel_pose(&["entra", "al", "cuarto"]), Some("entrando"));
+        assert_eq!(travel_pose(&["bruno", "corrio"]), Some("corre"));
+        for text in ["el camino", "no corre", "entra en panico", "camina y corre"] {
+            assert_eq!(
+                travel_pose(&text.split_whitespace().collect::<Vec<_>>()),
+                None
+            );
+        }
+    }
     use ferimenty_domain::VisualAction;
+
+    #[test]
+    fn explicit_interaction_preserves_the_named_speaker_and_the_object() {
+        let mut project = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Reencuentro",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        project.beats = crate::segmenter::RuleSegmenter::segment("Ana y Bruno.", 1).beats;
+        let tokens = ferimenty_playbook::StyleTokens::load("simple-eficaz", None).unwrap();
+        let mut brief =
+            ferimenty_playbook::brief::compose(&ferimenty_playbook::brief::BriefInput {
+                project: &project,
+                beat: &project.beats[0],
+                shot: ferimenty_domain::ShotKind::Single,
+                tokens: &tokens,
+                findings: &[],
+            });
+        brief.cast = serde_json::from_value(serde_json::json!([
+            {"name":"Inés","symbol_id":"cuerpo","anchor":"gafas","accessories":[]},
+            {"name":"Bruno","symbol_id":"defensa","anchor":"camisa","accessories":[]}
+        ]))
+        .unwrap();
+        let original: SceneSpec = serde_json::from_str(include_str!(
+            "../../../../bench/fidelidad/iluminacion/P02.json"
+        ))
+        .unwrap();
+        for (text, stage, first) in [
+            ("Inés y Bruno se miran.", Staging::Facing, "cuerpo"),
+            (
+                "Bruno le dice algo a Inés.",
+                Staging::Conversation,
+                "defensa",
+            ),
+            ("Inés y Bruno se abrazan.", Staging::Embrace, "cuerpo"),
+            ("Bruno abrazó a Inés.", Staging::Embrace, "defensa"),
+            ("Inés y Bruno se dan un abrazo.", Staging::Embrace, "cuerpo"),
+            (
+                "Inés y Bruno intercambian un sobre rojo.",
+                Staging::Handoff,
+                "cuerpo",
+            ),
+            (
+                "Bruno le entrega un sobre rojo a Inés.",
+                Staging::Handoff,
+                "defensa",
+            ),
+            (
+                "Inés le muestra la llave a Bruno.",
+                Staging::Presenting,
+                "cuerpo",
+            ),
+        ] {
+            brief.beat.narration = text.into();
+            let mut scene = original.clone();
+            scene.cast.truncate(1);
+            assert!(apply(&mut scene, &brief, None), "{text}");
+            assert_eq!(scene.composition.as_ref().unwrap().staging, Some(stage));
+            assert_eq!(scene.cast.len(), 2);
+            assert_eq!(scene.cast[0].id, first);
+            assert_eq!(
+                scene
+                    .cast
+                    .iter()
+                    .find(|a| a.id == "cuerpo")
+                    .unwrap()
+                    .outfit
+                    .as_deref(),
+                Some("gafas")
+            );
+            if stage == Staging::Handoff {
+                assert_eq!(scene.props.len(), 1);
+                assert_eq!(scene.props[0].id, "ic-mail");
+                assert_eq!(scene.props[0].tint.as_deref(), Some("rojo"));
+            }
+            let report =
+                ferimenty_scene::validate_spec(&serde_json::json!(scene), &project.ajustes.estilo);
+            assert!(report.ok, "{text} {:?}", report.errors);
+        }
+        for text in [
+            "No se abrazan.",
+            "Bruno entrega una mesa a Inés.",
+            "Bruno mira al cielo.",
+            "Bruno abraza un árbol.",
+            "Bruno e Inés se miran en el espejo.",
+            "Bruno mira a la puerta.",
+            "Se miran y se abrazan.",
+            "Inés entrega una llave y un libro a Bruno.",
+        ] {
+            let mut scene = original.clone();
+            brief.beat.narration = text.into();
+            apply(&mut scene, &brief, None);
+            assert_eq!(scene.composition.unwrap().staging, None, "{text}");
+        }
+    }
 
     #[test]
     fn a_library_prop_keeps_its_narrated_color() {

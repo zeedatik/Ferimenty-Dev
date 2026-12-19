@@ -1,0 +1,11 @@
+{
+  "memoria": {
+    "setting": {"place":"Bosque","era":"Actual","backdrop":"Árboles y sendero"},
+    "cast": [
+      {"name":"Inés","symbol_id":"cuerpo","anchor":"Mujer de pelo castaño recogido, con abrigo amarillo y gafas","accessories":["gafas"]}
+    ]
+  },
+  "narraciones": [
+    {"id":"I01","tipo":"solo","fase":"gancho","emocion":"tension","reparto":["Inés"],"concepto":"El sobresalto","texto":"En el bosque, Inés se gira hacia la izquierda con miedo."}
+  ]
+}

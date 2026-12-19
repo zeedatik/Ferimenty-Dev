@@ -17,7 +17,7 @@ export class ApiError extends Error {
 
 const enc = encodeURIComponent;
 
-async function req(method, path, { body, crudo, headers, query = "" } = {}) {
+async function req(method, path, { body, crudo, headers, query = "", imagen = false } = {}) {
   const init = { method, headers: { Accept: "application/json", ...(headers || {}) } };
   if (crudo !== undefined) {
     // Cuerpo binario (la muestra de voz): el servidor decide el tipo por el contenido.
@@ -33,6 +33,7 @@ async function req(method, path, { body, crudo, headers, query = "" } = {}) {
   } catch (e) {
     throw new ApiError(0, "RED", null);
   }
+  if (imagen && resp.ok) return resp.blob();
   const texto = await resp.text();
   let datos = null;
   if (texto) {
@@ -47,6 +48,9 @@ async function req(method, path, { body, crudo, headers, query = "" } = {}) {
   }
   return datos;
 }
+
+export const idiomaInterfaz = () => req("GET", "/api/configuracion/idioma");
+export const idiomaInterfazGuardar = (idioma) => req("PUT", "/api/configuracion/idioma", { body: { idioma } });
 
 // ---- catalogos y salud ----
 export const salud = () => req("GET", "/api/salud");
@@ -76,7 +80,7 @@ export const clonarVoz = (archivo, datos) => {
     atestacion_sha256: datos.atestacion_sha256,
     declaraciones: datos.declaraciones.join(","),
     mayor_de_edad: String(datos.mayor_de_edad),
-    idioma: "es",
+    idioma: datos.idioma || "es",
   });
   if (datos.texto_muestra) q.set("texto_muestra", datos.texto_muestra);
   return req("POST", "/api/voces/propias", { crudo: archivo, query: "?" + q.toString() });
@@ -106,6 +110,8 @@ export const estiloBorrar = (id) => req("DELETE", `/api/estilos/${enc(id)}`);
 export const estiloSubirImagen = (id, archivo) => req("POST", `/api/estilos/${enc(id)}/imagenes`, { crudo: archivo });
 export const estiloQuitarImagen = (id, imagen) => req("DELETE", `/api/estilos/${enc(id)}/imagenes/${enc(imagen)}`);
 export const estiloImagenUrl = (id, imagen) => `/api/estilos/${enc(id)}/imagenes/${enc(imagen)}`;
+export const descargarImagenEstilo = (id, imagen) =>
+  req("GET", `/api/estilos/${enc(id)}/imagenes/${enc(imagen)}`, { imagen: true });
 /** Modelos locales que ya hay en el equipo (Ollama, LM Studio…) y cuál eligió la persona. */
 export const modeloLocalEstado = () => req("GET", "/api/configuracion/modelo-local");
 export const modeloLocalElegir = (adapter, base_url, model) => req("PUT", "/api/configuracion/modelo-local", { body: { adapter, base_url, model } });

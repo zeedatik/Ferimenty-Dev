@@ -1,0 +1,37 @@
+<svg viewBox="0 0 1080 1920">
+  <g id="cola" stroke="#492d32" stroke-width="12" stroke-linejoin="round">
+    <path fill="#cd542d" d="M568 1439Q840 1490 879 1228Q924 1035 953 1019C683 1012 762 1274 584 1250Z"/>
+    <path fill="#ffeac9" d="M777 1134Q816 1011 953 1019Q901 1095 884 1209L857 1158L824 1174L824 1134Z"/>
+  </g>
+  <g id="cuerpo" stroke="#492d32" stroke-width="14" stroke-linejoin="round">
+    <path fill="#593337" d="M402 1324L411 1513Q437 1545 501 1521L514 1357ZM565 1351L578 1527Q637 1545 673 1515L683 1337Z"/>
+    <path fill="none" stroke="#92604c" stroke-linecap="round" stroke-width="9" d="M440 1518L440 1497M468 1519L468 1499M612 1521L612 1501M642 1519L642 1498"/>
+    <path fill="#ed7737" d="M440 950Q321 1148 375 1371Q536 1459 710 1366Q745 1148 633 950Z"/>
+    <path fill="#ffeac9" stroke="none" d="M493 1028Q402 1228 465 1387Q539 1415 609 1388Q651 1217 574 1024Z"/>
+    <path fill="#de602c" d="M408 1042Q296 1126 315 1274Q330 1320 379 1293L428 1130M672 1042Q792 1136 765 1274Q747 1320 701 1293L652 1130"/>
+    <path fill="#593337" d="M312 1230L389 1252Q388 1322 340 1305Q305 1292 312 1230ZM768 1230L691 1252Q692 1322 740 1305Q775 1292 768 1230Z"/>
+    <path fill="#168487" d="M616 1044L698 1212L620 1238L559 1044Z"/>
+    <path fill="#22aa9e" d="M362 931Q547 994 711 930L693 1030Q543 1100 374 1030Z"/>
+    <path fill="none" stroke="#8fe6c4" stroke-width="9" d="M399 1000Q542 1045 668 1000M618 1195L674 1177"/>
+    <circle cx="608" cy="1003" r="24" fill="#ffda6e" stroke-width="9"/>
+    <path fill="none" stroke="#b97438" stroke-width="6" d="M598 1003L605 1010L619 994"/>
+  </g>
+  <g id="cabeza" stroke="#492d32" stroke-width="15" stroke-linejoin="round">
+    <path fill="#ec7537" d="M269 693Q186 532 227 368Q354 406 429 545Q539 512 650 545Q726 406 853 368Q894 532 811 693L872 821L810 810L853 861Q733 988 540 1003Q347 988 227 861L270 810L208 821Z"/>
+    <path fill="#743c3b" stroke="none" d="M300 619Q243 537 259 438Q335 476 380 565ZM780 619Q837 537 821 438Q745 476 700 565Z"/>
+    <path fill="#ffebcf" stroke="none" d="M265 852Q415 755 540 860Q665 755 815 852Q694 979 540 992Q386 979 265 852Z"/>
+    <path fill="#ffb35a" stroke="none" d="M499 595Q541 563 583 595L540 761Z"/>
+    <path fill="none" d="M354 676Q390 646 424 666M656 666Q692 646 726 676"/>
+    <ellipse fill="#382936" cx="410" cy="740" rx="24" ry="38"/>
+    <ellipse fill="#382936" cx="670" cy="740" rx="24" ry="38"/>
+    <circle fill="#ffffff" stroke="none" cx="401" cy="723" r="10"/>
+    <circle fill="#ffffff" stroke="none" cx="661" cy="723" r="10"/>
+    <path fill="#372635" d="M493 834Q540 811 587 834Q588 862 540 888Q492 862 493 834Z"/>
+    <path fill="none" stroke-width="10" stroke-linecap="round" d="M540 884V911Q499 941 465 903M540 911Q581 941 615 903"/>
+    <circle fill="#d88664" stroke="none" cx="354" cy="857" r="8"/>
+    <circle fill="#d88664" stroke="none" cx="385" cy="871" r="6"/>
+    <circle fill="#d88664" stroke="none" cx="726" cy="857" r="8"/>
+    <circle fill="#d88664" stroke="none" cx="695" cy="871" r="6"/>
+    <path stroke="#fff1ca" stroke-width="10" fill="none" stroke-linecap="round" d="M302 642L330 613M349 600L368 591"/>
+  </g>
+</svg>

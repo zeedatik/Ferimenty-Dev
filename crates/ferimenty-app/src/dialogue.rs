@@ -4,7 +4,7 @@ use crate::segmenter::{RuleSegmenter, SegmentProposal};
 use ferimenty_domain::logic::{
     density::{SegmentTarget, adjust_to_target},
     llm_text::strip_sound_annotations,
-    script_checks::{Finding, ScriptFindings, WordsBand, check_script_with_band, fold},
+    script_checks::{Finding, ScriptFindings, WordsBand, check_script_with_language, fold},
 };
 use ferimenty_domain::{BeatType, CastAnchor, Character, Phase, VoiceInfo, VoiceRef};
 use std::collections::BTreeMap;
@@ -23,8 +23,8 @@ fn turn(paragraph: &str) -> (Option<Speaker>, &str) {
         return (None, paragraph);
     };
     let gender = match kind.trim().to_lowercase().as_str() {
-        "voz femenina" => "f",
-        "voz masculina" => "m",
+        "voz femenina" | "female voice" => "f",
+        "voz masculina" | "male voice" => "m",
         _ => return (None, paragraph),
     };
     let name = name.trim();
@@ -67,13 +67,18 @@ pub fn has_voice_marks(script: &str) -> bool {
     script.lines().any(|line| turn(line.trim()).0.is_some())
 }
 
-pub fn check_script(script: &str, band: WordsBand, protagonist: Option<&str>) -> ScriptFindings {
+pub fn check_script(
+    script: &str,
+    band: WordsBand,
+    protagonist: Option<&str>,
+    language: &str,
+) -> ScriptFindings {
     let spoken = script
         .lines()
         .map(|line| turn(line.trim()).1)
         .collect::<Vec<_>>()
         .join("\n");
-    let mut findings = check_script_with_band(&spoken, band, protagonist);
+    let mut findings = check_script_with_language(&spoken, band, protagonist, language);
     match Dialogue::from_script(script) {
         Ok(Some(_)) => findings
             .errors
@@ -284,9 +289,34 @@ mod tests {
                 .is_err()
         );
         let band = ferimenty_domain::logic::script_checks::words_band(30.);
-        let checked = check_script(script, band, None);
+        let checked = check_script(script, band, None, "es");
         assert!(!checked.has_code("corchetes_en_linea"));
         assert!(!checked.has_code("sin_protagonista_nombrado"));
+    }
+
+    #[test]
+    fn english_dialogue_uses_voices_from_the_project_language() {
+        let script = "[female voice: Nora] Where does the needle point?\n\n[male voice: Leo] Toward the old bridge.";
+        assert!(has_voice_marks(script));
+        let voices = [
+            ("es-f", "es", "f"),
+            ("en-serena", "en-US", "f"),
+            ("en-ryan", "en-US", "m"),
+        ]
+        .map(|(id, language, gender)| {
+            let mut voice = VoiceInfo::new(id, id, language, "builtin");
+            voice.genero = Some(gender.into());
+            voice
+        });
+        let beats = Dialogue::from_script(script)
+            .unwrap()
+            .unwrap()
+            .segment(SegmentTarget::exact(2), &voices, "en", &[])
+            .unwrap()
+            .beats;
+        assert_eq!(beats[0].voz, Some(VoiceRef::Builtin("en-serena".into())));
+        assert_eq!(beats[1].voz, Some(VoiceRef::Builtin("en-ryan".into())));
+        assert_eq!(beats[0].texto_narracion, "Where does the needle point?");
     }
 
     #[test]

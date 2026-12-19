@@ -341,6 +341,20 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         } else {
             Arc::new(FakeAligner)
         },
+        vision: if real_capture && std::env::var("FERIMENTY_LOCAL_VISION").as_deref() == Ok("1") {
+            Some(Arc::new(ferimenty_adapter_llm_ollama::LocalVision))
+        } else {
+            None
+        },
+        illustrator: if real_capture
+            && std::env::var("FERIMENTY_LOCAL_DIFFUSION").as_deref() == Ok("1")
+        {
+            Some(Arc::new(ferimenty_adapter_mcp::LocalDiffusion(
+                data_dir.join("biblioteca/fondos"),
+            )))
+        } else {
+            None
+        },
         capturer,
         motion,
         assembler,

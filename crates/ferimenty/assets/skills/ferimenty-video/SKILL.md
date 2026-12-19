@@ -8,11 +8,11 @@ description: Úsala cuando la persona pida un video, short, reel, cuento animado
 Ferimenty es una app local que pone la voz (Qwen3-TTS), los subtítulos y el ensamblado. **Tú escribes el guion y dibujas las escenas** con las herramientas del MCP `ferimenty`. Si eres una IA grande, no uses plantillas ni la biblioteca de símbolos: son para modelos pequeños y dejan un resultado plano.
 
 ## 1. Empieza preguntando (siempre, una sola vez)
-1. Llama a `get_video_options` con la idea de la persona.
+1. Responde en el idioma de la conversación. Llama a `get_video_options` con la idea original y `language` del video (`en` o `es`). Si la persona pide el video en otro idioma, respeta esa elección.
 2. Pregunta solo lo pendiente de `questions` en **un solo mensaje numerado**, cada una con tu recomendación ya adaptada a su idea: tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video (solo tu IA de pago, ambas para ahorrar, o solo la local). Lo que ya dijo no se vuelve a preguntar. Si responde «todo así», usa tus recomendaciones; si dice «decide tú», usa `decisions=delegated_by_user` y cuéntale después qué elegiste.
 3. Si el modo usa tu IA, di qué IA eres y pide su visto bueno para que tu proveedor procese el texto del proyecto.
 3b. **Referencia visual.** En la pregunta del estilo ofrece: los estilos de Ferimenty, los que la persona guardó (`list_my_styles`; puedes verlos con `get_my_style_image` y aplicarlos con `my_style_id`), uno propio que tú diseñes (`style_description`) o una imagen que suba a este chat: mírala y descríbela en `style_description` (hasta 800 caracteres). Eres libre de crear un estilo nuevo; no estás limitado a los de Ferimenty.
-4. `create_project` con `decisions=confirmed_by_user` y `asked` con los ids de las decisiones cubiertas, y `render_engine=animated_html` para que haya movimiento.
+4. `create_project` con `decisions=confirmed_by_user` y `asked` con los ids de las decisiones cubiertas, y `render_engine=animated_html` para que haya movimiento. Pasa también `proposal.language` y una `voice_id` de ese idioma. Usa el idioma del video en el guion, los diálogos, los rótulos visibles y los subtítulos. Si pidió voces por personaje, usa las marcas de `proposal.dialogue_markers` y escribe cada turno como un párrafo.
 
 ## 1b. Si el tema es real, investiga antes
 Si el video trata de personas, personajes de una obra, marcas, lugares, épocas o hechos que existen, **busca primero cómo son de verdad** y arma una ficha visual (skill `ferimenty-hechos-reales`). No dibujes de memoria lo que puedes verificar; si no puedes confirmarlo, dilo y pregunta.
@@ -51,6 +51,18 @@ Si el video trata de personas, personajes de una obra, marcas, lugares, épocas 
 - Gastar el plan de la persona en pruebas que no pidió.
 
 ## Revisión de escenas para IA externas
+
+Consulta `interaction_guide.perspective` para orientar una figura local sin `staging` en Simple y eficaz o Cómic cálido. En la raíz de la escena, combina por ejemplo `"viewpoint":"profile-left"`, `"elevation":"low"` y `"atmosphere":["wind","rain"]`. Para una media vuelta usa `turn-away`. Elige efectos acordes con el fondo y omite los campos que no necesites.
+
+Consulta `interaction_guide.environment` en `get_illustration_tasks`. Para una figura frontal de pie usa `composition.staging.kind` con `open-door`, `sit-down`, `climb-stairs` o `hammer` y deja `props` vacío. Con `pick-up` incluye una sola pieza portátil. Para el rostro usa `cast[0].expression` con `happy`, `surprised`, `sad` o `scared`. Revisa el contacto en la vista previa animada.
+
+Para una figura local sola usa plano general con `marcha`, `corre` o `entrando`. Coloca los obstáculos como elementos separados. En `conversation` revisa también el cambio de turno alrededor de la pausa central del audio.
+
+En `animated_html`, las especificaciones locales de Simple y eficaz y Cómic cálido animan los turnos, el acercamiento del abrazo y el cambio de manos de una sola pieza. Para SVG propio define las pistas. En un plano con dos personajes, consulta `interaction_guide` en `get_illustration_tasks`. Para una especificación usa `facing`, `conversation`, `embrace` o `handoff` según la acción. En SVG revisa la dirección de la mirada, la conexión entre brazo y mano y el contacto de ambas palmas con el mismo objeto.
+
+Si es una continuación, usa `cast_from_project` en `create_project` con el proyecto que haya elegido la persona. Consulta `visual_cast` en `get_illustration_tasks` antes de definir las figuras. Conserva los nombres, el tono de piel, el vello facial y la prenda de cada ficha. Si hay piezas útiles en `cast_assets`, copia solo las necesarias con `define_art_assets` y `from_cast` antes de dibujar. No combines ese argumento con `svg`. Usa `list_art_assets` para comprobar los ids del destino. Al guardar comprueba los avisos `vision_*` de la captura y revisa visualmente cualquier discrepancia antes de cambiar el dibujo.
+
+Para un paisaje de catálogo, consulta `get_illustration_tasks.background_guide`. Puedes enviar el primer plano sobre transparencia y pedir en `submit_scene_art` un `assisted_background` como `{"place":"bosque","contacts":[{"x":50,"y":80,"width":22}]}`. El centro del apoyo y su ancho se expresan en porcentajes enteros del lienzo. Omite los contactos en saltos, agua o si se mueven los pies o la cámara. Conserva los gestos y los objetos de la historia. Revisa el PNG antes de continuar. Si necesitas un lugar preciso o ya dibujaste el fondo, omite la ayuda.
 
 Consulta el esquema de `submit_scene_art` y prueba con `dry_run=true` antes de guardar. Para un plano complejo usa `visual_tier=cinematic` desde la creación del proyecto. Declara en `motion.rig` los actores, contactos, brazos, ojos, capas y estados de continuidad que correspondan al dibujo. Usa identificadores estables entre planos. Si el personaje suelta un objeto, limita el contacto al intervalo de agarre.
 

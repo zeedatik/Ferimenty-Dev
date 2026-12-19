@@ -80,9 +80,12 @@ fn folded_words(text: &str) -> Vec<String> {
 }
 
 fn has_lemma(words: &[String], lemmas: &[String]) -> bool {
-    words
-        .iter()
-        .any(|w| lemmas.iter().any(|l| w.starts_with(l.as_str())))
+    words.iter().any(|w| {
+        lemmas.iter().any(|l| match l.as_str() {
+            "salud" => w == "salud" || w.starts_with("saludabl"),
+            _ => w.starts_with(l.as_str()),
+        })
+    })
 }
 
 fn tokens(text: &str) -> Vec<String> {
@@ -487,6 +490,7 @@ fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> Resolv
             return done("outfit", id);
         }
     }
+    let mut best_pose = None;
     for (id, def) in &cat.pose_defs {
         let own = if BASE_POSES.contains(&id.as_str()) {
             ""
@@ -495,9 +499,18 @@ fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> Resolv
         };
         let mut names = names_of(own, "", &def.aliases);
         names.retain(|n| !n.is_empty());
-        if names.iter().any(|n| contains_phrase(&toks, n)) && !BASE_POSES.contains(&id.as_str()) {
-            return done("pose", id);
+        if !BASE_POSES.contains(&id.as_str()) {
+            for term in names {
+                if contains_phrase(&toks, &term)
+                    && best_pose.is_none_or(|(len, _)| term.len() > len)
+                {
+                    best_pose = Some((term.len(), id.as_str()));
+                }
+            }
         }
+    }
+    if let Some((_, id)) = best_pose {
+        return done("pose", id);
     }
     for (id, def) in &cat.backdrops {
         if names_of(id, &def.label, &def.aliases)
@@ -698,6 +711,10 @@ pub fn spec_evidence(spec: &SceneSpec) -> BTreeSet<String> {
     for c in &spec.cast {
         ev.insert(format!("cast:{}", c.id));
         ev.insert(format!("pose:{}", c.pose));
+        if c.pose == "senala-arriba" {
+            ev.insert("pose:senala".into());
+            ev.insert("pose:levanta-mano".into());
+        }
         if let Some(o) = &c.outfit {
             ev.insert(format!("outfit:{o}"));
         }
@@ -1038,6 +1055,29 @@ pub fn narration_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let words = words_of(&brief.beat.narration.to_lowercase().replace("wi-fi", "wifi"));
     for (index, word) in words.iter().enumerate() {
+        // El léxico asocia miedo con fantasma e izquierda con flecha. En una
+        // reacción son indicaciones de expresión y orientación, no objetos.
+        if !brief.cast.is_empty()
+            && (word == "miedo"
+                || (matches!(word.as_str(), "izquierda" | "derecha")
+                    && words[index.saturating_sub(6)..index].iter().any(|w| {
+                        matches!(
+                            w.as_str(),
+                            "gira"
+                                | "giró"
+                                | "giro"
+                                | "mira"
+                                | "miró"
+                                | "miro"
+                                | "camina"
+                                | "corre"
+                                | "perfil"
+                                | "voltea"
+                        )
+                    })))
+        {
+            continue;
+        }
         if word.chars().count() < MIN_NOUN_LEN
             || out.len() >= MAX_NOUN_EXPECTATIONS
             || explicitly_absent(&words, index)

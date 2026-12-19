@@ -142,3 +142,35 @@ async fn hostile_paths_and_ids_never_leave_the_project_dir() {
     s.remove_project(&id).await.unwrap();
     assert!(tmp.path().exists());
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn hostile_links_are_rejected_before_access_or_directory_creation() {
+    use std::os::unix::fs::symlink;
+    let tmp = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let store = FsArtifactStore::new(tmp.path());
+    let id = ProjectId::new("p1");
+    let project = tmp.path().join("p1");
+    let original = outside.path().join("clip");
+    std::fs::write(&original, b"original").unwrap();
+    std::fs::create_dir(&project).unwrap();
+    symlink(outside.path(), project.join("renders")).unwrap();
+    symlink(&original, project.join("clip")).unwrap();
+    for rel in ["renders/clip", "clip", "renders/new/clip"] {
+        assert!(matches!(
+            store.resolve(&id, rel).await,
+            Err(FerimentyError::PathDenied(_))
+        ));
+        assert!(!store.exists(&id, rel).await);
+        assert!(store.put_bytes(&id, rel, b"new").await.is_err());
+        assert!(store.remove_file(&id, rel).await.is_err());
+    }
+    assert!(store.list_renders(&id).await.is_err());
+    assert!(!outside.path().join("new").exists());
+    symlink(outside.path(), tmp.path().join("p2")).unwrap();
+    let linked = ProjectId::new("p2");
+    assert!(store.resolve(&linked, "clip").await.is_err());
+    assert!(store.remove_project(&linked).await.is_err());
+    assert_eq!(std::fs::read(original).unwrap(), b"original");
+}

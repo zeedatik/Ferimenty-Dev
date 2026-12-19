@@ -208,13 +208,22 @@ pub fn head_word(name: &str) -> Option<String> {
 
 /// Clase de un sustantivo conocido (singular o plural), o `None` si el código no lo conoce.
 pub fn infer(name: &str) -> Option<&'static str> {
+    known_subject(name).map(|(_, class)| class)
+}
+
+/// Conserva el sustantivo singular que identificó la clase, también para elegir la silueta.
+pub fn known_subject(name: &str) -> Option<(&'static str, &'static str)> {
     let head = head_word(name)?;
     let lookup = |word: &str| {
         LEXICON
             .iter()
-            .find(|(_, words)| words.contains(&word))
-            .map(|(class, _)| *class)
-            .or_else(|| BUILDINGS.contains(&word).then_some("edificio"))
+            .find_map(|(class, words)| words.iter().find(|&&w| w == word).map(|&w| (w, *class)))
+            .or_else(|| {
+                BUILDINGS
+                    .iter()
+                    .find(|&&w| w == word)
+                    .map(|&w| (w, "edificio"))
+            })
     };
     lookup(&head).or_else(|| {
         head.strip_suffix("es")

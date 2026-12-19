@@ -104,6 +104,10 @@ fn motion_brief_schema() -> Value {
         "different_from_previous":{"type":"string","maxLength":300,"description":"en qué se distingue el movimiento del de la escena anterior; obligatorio desde la segunda"}}})
 }
 
+fn language() -> Value {
+    json!({"type":"string","maxLength":35,"description":"Language of the finished video, e.g. en for English or es for Spanish. Use the language the user requests, even if the conversation is in a different language. Pass this same value to create_project."})
+}
+
 fn text(max: u32) -> Value {
     json!({"type": "string", "minLength": 1, "maxLength": max})
 }
@@ -336,6 +340,9 @@ fn build() -> Catalog {
         let mut schema = object(&required, &props);
         schema["$schema"] = json!(DRAFT);
         let mut validation = schema.clone();
+        if name == "define_art_assets" {
+            validation["oneOf"] = json!([{"required":["svg"]},{"required":["from_cast"]}]);
+        }
         if name == "submit_scene_art" {
             validation["oneOf"] = json!([
                 {"required":["svg"],"not":{"required":["refresh_assets"]}},
@@ -399,6 +406,10 @@ fn build() -> Catalog {
             ),
             ("style_description", text(800)),
             (
+                "cast_from_project",
+                json!({"type":"string","pattern":"^[a-zA-Z0-9_-]{1,100}$","description":"Para una continuación, copia el reparto visual del proyecto elegido. Mantén los nombres y consulta visual_cast en get_illustration_tasks."}),
+            ),
+            (
                 "my_style_id",
                 json!({"type":"string","pattern":"^[0-9a-fA-F]{32}$",
                 "description":"id de un estilo guardado por la persona (list_my_styles): su descripción y sus imágenes de referencia pasan al proyecto. No se combina con style_description."}),
@@ -419,7 +430,7 @@ fn build() -> Catalog {
             ("resolution", resolution()),
             ("subtitles", choice(&["karaoke", "none"])),
             ("style_preset", text(100)),
-            ("language", text(35)),
+            ("language", language()),
             ("target_beats", integer(3, 200)),
             (
                 "rhythm_seconds",
@@ -804,12 +815,18 @@ fn build() -> Catalog {
     );
     add(
         "define_art_assets",
-        "Define UNA vez las piezas que se repiten en el video (cada personaje con sus expresiones, los fondos, los objetos recurrentes) para no volver a dibujarlas en cada escena. Entrega un <svg><defs> con elementos que llevan `id` (por ejemplo <g id=\"ana-neutral\">, <g id=\"ana-sorpresa\">, <g id=\"plaza-fondo\">). Cada escena las compone después con <use href=\"#ana-neutral\" x=\"…\" y=\"…\"/> dentro de sus grupos, y mueve, escala o gira cada uso con transform o con motion.tracks: lo que se repite no lo reescribes; el fondo, la luz, los objetos y los gestos propios de cada escena sí los dibujas completos. Mismas reglas de dibujo que submit_scene_art (formas básicas, hex o var(--tok-*), sin texto ni scripts); hasta 200 KiB y 1500 elementos en estándar o 640 KiB y 5000 en cinematic entre todas las piezas. Si defines un id que ya existe, lo reemplaza; devuelve los ids disponibles. Hazlo después de planear las escenas (plan_scene_visuals) y antes de la primera escena, con todos los personajes de cuerpo completo y los fondos que ya sabes que vas a usar. Una mano nunca es una pieza suelta: va dentro del brazo.",
+        "Usa exactamente una opción, svg o from_cast. Para una continuación puedes pasar from_cast con los ids de get_illustration_tasks.cast_assets para copiar las piezas y sus dependencias sin reemplazar piezas distintas. Define UNA vez las piezas que se repiten en el video (cada personaje con sus expresiones, los fondos, los objetos recurrentes) para no volver a dibujarlas en cada escena. Entrega un <svg><defs> con elementos que llevan `id` (por ejemplo <g id=\"ana-neutral\">, <g id=\"ana-sorpresa\">, <g id=\"plaza-fondo\">). Cada escena las compone después con <use href=\"#ana-neutral\" x=\"…\" y=\"…\"/> dentro de sus grupos, y mueve, escala o gira cada uso con transform o con motion.tracks: lo que se repite no lo reescribes; el fondo, la luz, los objetos y los gestos propios de cada escena sí los dibujas completos. Mismas reglas de dibujo que submit_scene_art (formas básicas, hex o var(--tok-*), sin texto ni scripts); hasta 200 KiB y 1500 elementos en estándar o 640 KiB y 5000 en cinematic entre todas las piezas. Si defines un id que ya existe, lo reemplaza; devuelve los ids disponibles. Hazlo después de planear las escenas (plan_scene_visuals) y antes de la primera escena, con todos los personajes de cuerpo completo y los fondos que ya sabes que vas a usar. Una mano nunca es una pieza suelta: va dentro del brazo.",
         Add,
         true,
         false,
-        &["svg"],
-        &[("svg", text(ASSETS_MAX_BYTES))],
+        &[],
+        &[
+            ("svg", text(ASSETS_MAX_BYTES)),
+            (
+                "from_cast",
+                json!({"type":"array","items":text(128),"minItems":1,"maxItems":64,"uniqueItems":true}),
+            ),
+        ],
     );
     add(
         "list_art_assets",
@@ -822,13 +839,20 @@ fn build() -> Catalog {
     );
     add(
         "submit_scene_art",
-        "Para IAs grandes: entrega la ESCENA COMPLETA dibujada por ti, siguiendo su plan (REQUIERE que antes hayas planeado TODAS las escenas con plan_scene_visuals y que el plan tenga variedad: si no, devuelve plan_needs_work), a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, URL remotas ni estilos. Solo cinematic permite hasta cuatro capas PNG estáticas de 2048 × 2048 máx. con transparencia, también en define_art_assets, usando <image width=\"…\" height=\"…\" href=\"data:image/png;base64,…\"/>. Usa dry_run para medir el coste antes de guardar. Guarda en motion.rig actores, contactos y continuidad. arms resuelve el codo y la muñeca, eyes controla la mirada y el parpadeo, actors[].verify comprueba move, hold, blink o pose por parte e intervalo, poses selecciona vistas alternativas, landmarks ajusta rasgos alrededor de un pivote, parallax desplaza capas según profundidad y hide_titles oculta rótulos editoriales. Hasta 96 KB y 600 nodos; con visual_tier=cinematic, además filtros acotados, patrones y mezcla de capas, hasta 400 KB y 3000 nodos (skill ferimenty-cine). LA CALIDAD VA PRIMERO; el ahorro sale de no repetir lo que ya hiciste: define personajes (con cabeza, cuello, torso, brazos y piernas), fondos y objetos que se repiten una vez con define_art_assets y compón cada escena con <use href=\"#id\">, pero dibuja completo lo propio de la escena (fondo de ese lugar, luz, objetos y gestos de esa acción). Acierta a la primera y reenvía una escena si se ve una mano suelta, personajes encimados, una cara deforme o amontonamiento; revisa la composición con get_contact_sheet y el movimiento con get_scene_preview. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) la entrada automática afecta a los grupos principales. Con rig.arms usa tres grupos hermanos sin transform y una meta independiente. Para pistas manuales anida mano, antebrazo y brazo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos (6 en cinematic con dos PNG de 256 × 256 o más, consulta usage.minimum_nodes) y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = alterna apoyos de pies, flexiona rodillas y contrapesa los brazos. Para bailar, varía rostros y tiempos entre parejas. Verifica agarres con get_scene_preview y contacts; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. Si planeaste cámara, anima el grupo camera. Al terminar llama a get_scene_preview con times, actors y contacts para revisar la acción y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
+        "Para IAs grandes, entrega una escena completa o un primer plano transparente con assisted_background según get_illustration_tasks.background_guide, siguiendo su plan (REQUIERE que antes hayas planeado TODAS las escenas con plan_scene_visuals y que el plan tenga variedad: si no, devuelve plan_needs_work), a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, URL remotas ni estilos. Solo cinematic permite hasta cuatro capas PNG estáticas de 2048 × 2048 máx. con transparencia, también en define_art_assets, usando <image width=\"…\" height=\"…\" href=\"data:image/png;base64,…\"/>. Usa dry_run para medir el coste antes de guardar. Guarda en motion.rig actores, contactos y continuidad. arms resuelve el codo y la muñeca, eyes controla la mirada y el parpadeo, actors[].verify comprueba move, hold, blink o pose por parte e intervalo, poses selecciona vistas alternativas, landmarks ajusta rasgos alrededor de un pivote, parallax desplaza capas según profundidad y hide_titles oculta rótulos editoriales. Hasta 96 KB y 600 nodos; con visual_tier=cinematic, además filtros acotados, patrones y mezcla de capas, hasta 400 KB y 3000 nodos (skill ferimenty-cine). LA CALIDAD VA PRIMERO; el ahorro sale de no repetir lo que ya hiciste: define personajes (con cabeza, cuello, torso, brazos y piernas), fondos y objetos que se repiten una vez con define_art_assets y compón cada escena con <use href=\"#id\">, pero dibuja completo lo propio de la escena (fondo de ese lugar, luz, objetos y gestos de esa acción). Acierta a la primera y reenvía una escena si se ve una mano suelta, personajes encimados, una cara deforme o amontonamiento; revisa la composición con get_contact_sheet y el movimiento con get_scene_preview. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) la entrada automática afecta a los grupos principales. Con rig.arms usa tres grupos hermanos sin transform y una meta independiente. Para pistas manuales anida mano, antebrazo y brazo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos (6 en cinematic con dos PNG de 256 × 256 o más, consulta usage.minimum_nodes) y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = alterna apoyos de pies, flexiona rodillas y contrapesa los brazos. Para bailar, varía rostros y tiempos entre parejas. Verifica agarres con get_scene_preview y contacts; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. Si planeaste cámara, anima el grupo camera. Al terminar llama a get_scene_preview con times, actors y contacts para revisar la acción y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
         Change,
         true,
         true,
         &[],
         &[
             ("svg", text(ART_MAX_BYTES)),
+            ("assisted_background", {
+                let mut help = serde_json::from_str::<Value>(SCENE_SCHEMA).unwrap()["properties"]["bg"]["properties"]["assistance"].take();
+                help["description"] = json!(
+                    "Opcional para SVG transparente. El motor aporta paisaje y luz. contacts indica centro de los pies (x,y) y ancho entre los pies (width) en porcentajes enteros del lienzo. Omite contactos en agua, saltos o figuras en movimiento. Omite la ayuda si ya dibujaste el fondo."
+                );
+                help
+            }),
             (
                 "refresh_assets",
                 json!({"type":"boolean","const":true,"description":"Recompone solo esta escena desde su SVG original con las piezas actuales. Requiere expected_version del proyecto. Omite svg y motion. Consulta list_scenes con audit=true."}),
@@ -1047,6 +1071,7 @@ fn build() -> Catalog {
         &[],
         &[
             ("idea", text(2000)),
+            ("language", language()),
             ("target_seconds", integer(30, 600)),
             ("aspect", aspect()),
         ],
@@ -1183,6 +1208,31 @@ mod tests {
         "validate_scene",
         "write_script",
     ];
+
+    #[test]
+    fn import_or_define_assets() {
+        let valid = |v: Value| check("define_art_assets", &v).unwrap().is_ok();
+        assert!(valid(json!({"project_id":"test","from_cast":["ana"]})));
+        assert!(valid(json!({"project_id":"test","svg":"<svg/>"})));
+        assert!(!valid(json!({"project_id":"test","from_cast":[]})));
+        assert!(!valid(
+            json!({"project_id":"test","from_cast":["ana"],"svg":"<svg/>"})
+        ));
+        assert!(!valid(json!({"project_id":"test"})));
+    }
+
+    #[test]
+    fn assisted_background_is_bounded_and_optional() {
+        let mut args = json!({"project_id":"test","scene_id":"s01","svg":"<svg/>","assisted_background":{"place":"bosque","contacts":[{"x":50,"y":81,"width":18}]}});
+        let valid = |v: &Value| check("submit_scene_art", v).unwrap().is_ok();
+        assert!(valid(&args));
+        args["assisted_background"]["contacts"][0]["y"] = json!(101);
+        assert!(!valid(&args));
+        args["assisted_background"] = json!({"place":"https://example.org"});
+        assert!(!valid(&args));
+        args.as_object_mut().unwrap().remove("assisted_background");
+        assert!(valid(&args));
+    }
 
     #[test]
     fn asset_refresh_requires_the_revision_and_keeps_original_motion() {

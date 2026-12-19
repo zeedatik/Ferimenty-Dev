@@ -55,6 +55,8 @@ pub(crate) async fn clone_voice(
     let head = &up.data[..up.data.len().min(64)];
     let kind = check_upload(up.data.len() as u64, head, max_upload_bytes())
         .map_err(|i| FerimentyError::from_issues(vec![i]))?;
+    // Serializa las altas y bajas del almacén, también entre HTTP y MCP.
+    let _guard = app.inner.gate(crate::tags::TTS).await?;
     // 3. Tope de voces propias.
     let existing: Vec<VoiceInfo> = d
         .tts
@@ -63,17 +65,6 @@ pub(crate) async fn clone_voice(
         .into_iter()
         .filter(|v| v.tipo == "sample")
         .collect();
-    if existing.len() >= SAMPLE_MAX_OWN_VOICES {
-        return Err(FerimentyError::invalid(
-            "voice_limit",
-            "/nombre",
-            format!(
-                "ya tienes {} voces propias (el máximo es {SAMPLE_MAX_OWN_VOICES})",
-                existing.len()
-            ),
-            "olvida una voz propia antes de añadir otra",
-        ));
-    }
     // 4. Decodificación segura a WAV mono. Los temporales se borran pase lo que pase.
     let store = ProjectId::new(TMP_STORE);
     let tmp = d.ids.new_id();
@@ -100,6 +91,17 @@ pub(crate) async fn clone_voice(
         let id = clone_voice_id(&sha);
         if let Some(same) = existing.iter().find(|v| v.id == id) {
             return Ok(same.clone()); // misma muestra: no se duplica
+        }
+        if existing.len() >= SAMPLE_MAX_OWN_VOICES {
+            return Err(FerimentyError::invalid(
+                "voice_limit",
+                "/nombre",
+                format!(
+                    "ya tienes {} voces propias (el máximo es {SAMPLE_MAX_OWN_VOICES})",
+                    existing.len()
+                ),
+                "olvida una voz propia antes de añadir otra",
+            ));
         }
         let consent = ConsentRecord {
             atestacion_version: up.attestation_version.clone(),
@@ -136,5 +138,6 @@ pub(crate) async fn forget_voice(app: &App, id: &str) -> Result<(), FerimentyErr
         // Las voces incluidas no se borran; cualquier otro id no existe como voz propia.
         return Err(FerimentyError::NotFound(format!("voz propia {id}")));
     }
+    let _guard = app.inner.gate(crate::tags::TTS).await?;
     app.inner.d.tts.delete_voice(id).await
 }

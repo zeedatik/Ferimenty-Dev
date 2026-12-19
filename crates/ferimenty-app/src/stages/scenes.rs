@@ -6,6 +6,9 @@
 //! El LLM y Chromium NUNCA están vivos a la vez: fase LLM (puerta `llm`, `unload` al terminar) ->
 //! fase de captura (puerta `chromium`) -> (si hay correcciones) otra ronda.
 
+#[path = "scenes_diffusion.rs"]
+pub(crate) mod diffusion;
+use super::scene_backdrop::justify_backdrop;
 use super::subject_llm;
 use crate::core::{Ctx, Inner, Outcome};
 use crate::llm::{Generation, system_prompt};
@@ -123,6 +126,19 @@ struct Work {
 }
 
 impl Work {
+    fn allows_visual_review(&self) -> bool {
+        matches!(self.origin, SceneOrigin::Llm | SceneOrigin::Plantilla)
+            && !self.fixed_direction
+            && self.user_action.is_none()
+            && self.direction.as_ref().is_none_or(|d| {
+                d.user_note.is_none()
+                    && d.visual_action
+                        .as_ref()
+                        .is_none_or(|a| a.source == ActionSource::Model)
+                    && !ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(d))
+            })
+    }
+
     fn new(idx: usize, after: bool) -> Self {
         Self {
             idx,
@@ -222,6 +238,7 @@ pub(crate) fn shot_beat(original: &Beat, after: bool) -> Beat {
 /// Avisos informativos de fidelidad (contrato v10): se guardan en el informe de la escena pero no son
 /// «hallazgos que evitar» al regenerar (no entran al brief ni a su hash).
 const INFO_CODES: &[&str] = &[
+    "diffusion_unavailable",
     "catalog_gap",
     "local_drawing",
     "local_drawing_unavailable",
@@ -646,6 +663,10 @@ pub(crate) fn check_spec(
 /// Campos de identidad que no necesitan al LLM: se imponen antes de validar.
 pub(crate) fn normalize_identity(v: &mut Value, b: &Beat, style: &StyleConfig) {
     if let Some(o) = v.as_object_mut() {
+        if let Some(bg) = o.get_mut("bg").and_then(Value::as_object_mut) {
+            bg.remove("assistance");
+            bg.remove("local_png");
+        }
         o.insert("beat_id".into(), json!(b.id));
         o.insert("scene_id".into(), json!(b.id.scene_id()));
         o.insert("aspect".into(), json!(style.aspecto));
@@ -867,6 +888,14 @@ fn single_scene_schema() -> Value {
             .expect("schema de escena embebido"),
     )
     .expect("schema de escena válido");
+    // El modelo solo selecciona el escenario. Los píxeles los proporciona el motor local.
+    if let Some(bg) = scene
+        .pointer_mut("/properties/bg/properties")
+        .and_then(Value::as_object_mut)
+    {
+        bg.remove("assistance");
+        bg.remove("local_png");
+    }
     let definitions = scene.as_object_mut().and_then(|s| s.remove("$defs"));
     let mut schema = json!({
         "type":"object", "additionalProperties":false, "required":["direction","spec"],
@@ -1351,6 +1380,92 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
     };
     if action.source != ActionSource::Model {
         return;
+    }
+    // Conservar en el prompt editable el mismo lugar que se llevará al PNG.
+    if direction.user_note.is_none()
+        && let Some(place) = super::scene_backdrop::infer(&brief.beat.narration)
+        && action.place.as_ref() != Some(&place)
+        && (action.place.is_none()
+            || matches!(place.as_str(), "mar-abierto" | "bajo-agua" | "bosque"))
+    {
+        action.place = Some(place);
+        finish_action(action, brief);
+        direction.action = action_prompt(action).chars().take(160).collect();
+    }
+    // El director puede asignar al lugar un símbolo de actor. Solo descartamos
+    // ese rol cuando coincide con el fondo y hay un protagonista confirmado.
+    if direction.user_note.is_none()
+        && direction.data_point.is_none()
+        && let [actor] = brief.cast.as_slice()
+        && !actor.name.trim().is_empty()
+    {
+        let subject = fold(
+            &action
+                .subject
+                .split('[')
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .to_lowercase(),
+        );
+        let named =
+            subject == fold(&actor.name.trim().to_lowercase()) || subject == actor.symbol_id;
+        if named {
+            // Las indicaciones de actuación no son objetos del catálogo. Mantener
+            // etiquetas fijadas por el usuario y cualquier objeto literal.
+            let cue = |label: &str| {
+                matches!(
+                    fold(&label.trim().to_lowercase()).as_str(),
+                    "miedo"
+                        | "con miedo"
+                        | "izquierda"
+                        | "derecha"
+                        | "hacia la izquierda"
+                        | "hacia la derecha"
+                )
+            };
+            if action.must_show.iter().any(|label| cue(label)) {
+                action.must_show.retain(|label| !cue(label));
+                if action.must_show.is_empty() {
+                    action.must_show.push(actor.name.clone());
+                }
+                finish_action(action, brief);
+                direction.action = action_prompt(action).chars().take(160).collect();
+            }
+            let setting = |f: &ferimenty_domain::DirectedFigure| {
+                f.role.as_deref().is_some_and(|role| {
+                    let label = fold(&role.trim().to_lowercase());
+                    action
+                        .place
+                        .as_deref()
+                        .is_some_and(|place| fold(&place.trim().to_lowercase()) == label)
+                        || ferimenty_playbook::fidelity::resolve_element(role, brief)
+                            .kind
+                            .as_deref()
+                            == Some("bg")
+                })
+            };
+            direction.cast.retain(|figure| !setting(figure));
+            // El director también puede nombrar al sujeto y omitir el reparto.
+            // Restauramos la ficha solo si la acción la exige de forma explícita.
+            let required = action.resolved.iter().any(|entry| {
+                entry.kind.as_deref() == Some("cast")
+                    && entry.id.as_deref() == Some(actor.symbol_id.as_str())
+            });
+            if direction.cast.is_empty() && required {
+                direction.cast.push(ferimenty_domain::DirectedFigure {
+                    who: actor.name.clone(),
+                    role: None,
+                    outfit: None,
+                    intent: if action.verb.is_empty() {
+                        "de frente".into()
+                    } else {
+                        action.verb.chars().take(80).collect()
+                    },
+                    size: ferimenty_domain::FigureSize::Large,
+                });
+            }
+        }
     }
     // En un plano cuyo sujeto es una cosa o criatura, el dibujo hereda el papel de héroe.
     // Un rol libre del director no puede convertir su silueta en la de un humano del catálogo.
@@ -1984,35 +2099,7 @@ fn narrated_comparison(spec: &Value, narration: &str) -> bool {
         })
 }
 
-/// Los fondos automáticos requieren evidencia en la narración del plano.
-pub(super) fn justify_backdrop(spec: &mut SceneSpec, narration: &str) {
-    let Some(id) = spec.bg.scene.clone() else {
-        return;
-    };
-    let cat = AssetCatalog::embedded();
-    let Some(def) = cat.backdrops.get(&id) else {
-        return;
-    };
-    let text = ferimenty_playbook::brief::fold(&narration.to_lowercase());
-    let normalized = |text: &str| {
-        text.split(|c: char| !c.is_alphanumeric())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
-    let text = format!(" {} ", normalized(&text));
-    let named = std::iter::once(def.label.as_str())
-        .chain(def.aliases.iter().map(String::as_str))
-        .any(|alias| {
-            let alias = ferimenty_playbook::brief::fold(&alias.to_lowercase());
-            text.contains(&format!(" {} ", normalized(&alias)))
-        });
-    if !named {
-        spec.bg.scene = None;
-    }
-}
-
-fn apply_narrative_palette(
+fn apply_backdrop_color(
     spec: &mut SceneSpec,
     tokens: &StyleTokens,
     brief: &SceneBrief,
@@ -2077,6 +2164,15 @@ fn apply_narrative_palette(
     {
         spec.bg.token.clone_from(token);
     }
+}
+
+fn apply_narrative_palette(
+    spec: &mut SceneSpec,
+    tokens: &StyleTokens,
+    brief: &SceneBrief,
+    previous: Option<&SceneSpec>,
+) {
+    apply_backdrop_color(spec, tokens, brief, previous);
     if let Some((background, accent)) = tokens.color(&spec.bg.token).zip(
         tokens
             .accent_token(&spec.bg.token)
@@ -2161,14 +2257,12 @@ fn compose_final(
     }
     let narrative_palette =
         !tokens.scene_bg.is_empty() && va.is_none_or(|action| action.source == ActionSource::Model);
-    let deliberate_backdrop = va.is_some_and(|action| {
-        action.source == ActionSource::User
-            && action
-                .resolved
-                .iter()
-                .any(|item| item.kind.as_deref() == Some("bg") && item.id == composed.bg.scene)
-    });
-    if !deliberate_backdrop {
+    let deliberate_backdrop = direction.user_note.is_some()
+        || va.is_some_and(|action| action.source == ActionSource::User);
+    if !deliberate_backdrop
+        && (composed.bg.scene.is_some()
+            || (narrative_palette && comp::is_composable(composed.template)))
+    {
         justify_backdrop(&mut composed, &brief.beat.narration);
     }
     if narrative_palette {
@@ -2690,6 +2784,23 @@ pub(crate) async fn run(
                 RegenMode::ApplySpec(v) => {
                     let mut v = v.clone();
                     normalize_identity(&mut v, &p.beats[i], &style);
+                    // Una edición del reparto conserva únicamente el fondo ya validado
+                    // por el proyecto. Nunca se incorpora un PNG enviado por el editor.
+                    if let Some(prev) = p.beats[i].escena.as_ref()
+                        && prev.spec.style_ref == style.preset
+                        && prev.spec.aspect == style.aspecto
+                        && let Some(place) = prev.spec.bg.scene.as_deref()
+                        && v.pointer("/bg/scene").and_then(Value::as_str) == Some(place)
+                    {
+                        if let Some(png) = &prev.spec.bg.local_png {
+                            v["bg"]["local_png"] = json!(png);
+                        }
+                        if let Some(help) = &prev.spec.bg.assistance
+                            && v.get("art").is_some_and(|art| !art.is_null())
+                        {
+                            v["bg"]["assistance"] = json!(help);
+                        }
+                    }
                     match check_spec(&v, &style) {
                         Ok((spec, report)) => {
                             w.spec = Some(spec);
@@ -2717,13 +2828,16 @@ pub(crate) async fn run(
             .sum(),
     };
     let mut canceled = false;
+    let mut backgrounds = diffusion::Backgrounds::default();
     let mut round = 0u32;
     loop {
         if llm_phase(ctx, p, &tokens, &mut works, &mut steps).await? {
             canceled = true;
             break;
         }
-        if capture_phase(ctx, p, &tokens, &mut works, &mut steps, round).await? {
+        if backgrounds.apply(ctx, p, &mut works, &mut steps).await?
+            || capture_phase(ctx, p, &tokens, &mut works, &mut steps, round).await?
+        {
             canceled = true;
             break;
         }
@@ -2804,6 +2918,37 @@ async fn llm_phase(
     }
 }
 
+fn refresh_camera_report(
+    report: &mut ValidationReport,
+    checked: ValidationReport,
+    scene: &SceneSpec,
+) {
+    let obsolete = |code: &str| {
+        matches!(
+            code,
+            "hero_too_small" | "empty_quadrant" | "composition_repeats"
+        )
+    };
+    report.warnings.retain(|w| {
+        !(obsolete(&w.code) || (w.code == "composition_imposed" && w.path == "/composition"))
+    });
+    report
+        .warnings
+        .extend(checked.warnings.into_iter().filter(|w| obsolete(&w.code)));
+    if let Some(c) = &scene.composition {
+        report.warnings.push(issue(
+            "composition_imposed",
+            "/composition",
+            format!(
+                "plano {:?}, anclaje {:?}, suelo {}, cámara {:?} de intensidad {}",
+                c.shot, c.anchor, c.floor, scene.camera.movement, scene.camera.amount
+            ),
+            None,
+        ));
+    }
+    report.metrics = checked.metrics;
+}
+
 async fn llm_loop(
     ctx: &Ctx,
     p: &mut Project,
@@ -2836,6 +2981,24 @@ async fn llm_loop(
         let mut spec = w.spec.take().expect("author deja una spec");
         let beat = w.shot_beat(&p.beats[w.idx]);
         let brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+        // También cubre autoría de una llamada sin dirección y respaldos sin elementos.
+        if spec.bg.scene.is_none()
+            && !w.fixed_direction
+            && w.user_action.is_none()
+            && w.direction.as_ref().is_none_or(|d| {
+                d.user_note.is_none()
+                    && d.visual_action
+                        .as_ref()
+                        .is_none_or(|a| a.source == ActionSource::Model)
+            })
+            && ferimenty_scene::composition::is_composable(spec.template)
+            && !tokens.scene_bg.is_empty()
+            && let Some(scene) = super::scene_backdrop::infer(&brief.beat.narration)
+        {
+            spec.bg.scene = Some(scene);
+            // No borrar marcas o cifras de una spec que ya pasó por el autor.
+            apply_backdrop_color(&mut spec, tokens, &brief, previous_spec(p, w).as_ref());
+        }
         let mechanism = brief.cast.is_empty()
             && !w.fixed_direction
             && w.user_action.is_none()
@@ -2963,9 +3126,50 @@ async fn llm_loop(
             continue;
         }
         super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
+        // Una decisión de cámara no debe invalidar la puesta en escena ya resuelta.
+        if !w.fixed_direction
+            && w.user_action.is_none()
+            && w.origin != SceneOrigin::Manual
+            && w.direction.as_ref().is_none_or(|d| {
+                d.user_note.is_none()
+                    && d.data_point.is_none()
+                    && d.visual_action
+                        .as_ref()
+                        .is_none_or(|a| a.source == ActionSource::Model)
+            })
+            && let Some(candidate) = ferimenty_scene::composition::cinematic_shot(
+                &spec,
+                brief.beat.emotion,
+                previous_spec(p, w).as_ref(),
+                tokens,
+                p.ajustes.estilo.size(),
+            )
+            && let checked = validate_spec(&json!(candidate), &p.ajustes.estilo)
+            && checked.ok
+        {
+            refresh_camera_report(&mut w.report, checked, &candidate);
+            spec = candidate;
+        }
+        if w.allows_visual_review()
+            && let Some(corrected) = ferimenty_scene::review::corrected_gesture(
+                &spec,
+                &brief.beat.narration,
+                &p.ajustes.estilo,
+            )
+        {
+            w.report.auto_fixes.push(format!(
+                "Gesto revisado en /cast/0/pose de {} a {}",
+                spec.cast[0].pose, corrected.cast[0].pose
+            ));
+            spec = corrected;
+            w.report
+                .warnings
+                .retain(|warning| warning.code != "action_not_shown");
+        }
         // FI.2.3: nada se pierde en silencio. Si el director escribió un lugar que el catálogo no puede
         // dibujar, queda anotado (el fondo propio por lugar llega con F4.4/F5.5).
         if ferimenty_playbook::brief::free_place_enabled()
+            && spec.bg.scene.is_none()
             && let Some(finding) = place_unmapped(w.direction.as_ref())
         {
             w.report.warnings.push(finding);
@@ -3069,8 +3273,23 @@ async fn capture_phase(
             w.direction.as_ref(),
             w.fixed_direction || w.origin == SceneOrigin::Manual,
         );
-        let compiled =
-            compile_to_html_with_title(&spec, tokens, catalog, p.ajustes.estilo.size(), show_title);
+        let (width, height) = p.ajustes.estilo.size();
+        let capture = |scene: &SceneSpec, path: &std::path::Path| {
+            let compiled =
+                compile_to_html_with_title(scene, tokens, catalog, (width, height), show_title);
+            inner.d.capturer.capture(
+                CaptureRequest {
+                    html: compiled.html,
+                    assets_dir: assets_dir.clone(),
+                    width,
+                    height,
+                    scale: 1,
+                    out_png: path.to_owned(),
+                    level: CaptureLevel::DomAndPixels,
+                },
+                &ctx.cancel,
+            )
+        };
         let mut rel = format!("png/{}.png", spec.scene_id);
         // Un PNG que la escena vigente o una revisión archivada ya referencia no se sobrescribe.
         let in_use = |png: Option<&PngArtifact>| png.is_some_and(|x| x.ruta == rel);
@@ -3086,30 +3305,14 @@ async fn capture_phase(
         if taken {
             rel = format!("png/{}-{}.png", spec.scene_id, inner.d.ids.new_id());
         }
-        let out_png = match inner.path(&p.id, &rel).await {
+        let mut out_png = match inner.path(&p.id, &rel).await {
             Ok(x) => x,
             Err(e) => {
                 out = Err(e);
                 break;
             }
         };
-        let (width, height) = compiled.expected_size;
-        let res = inner
-            .d
-            .capturer
-            .capture(
-                CaptureRequest {
-                    html: compiled.html,
-                    assets_dir: assets_dir.clone(),
-                    width,
-                    height,
-                    scale: 1,
-                    out_png: out_png.clone(),
-                    level: CaptureLevel::DomAndPixels,
-                },
-                &ctx.cancel,
-            )
-            .await;
+        let res = capture(&spec, &out_png).await;
         let mut cap = match res {
             Ok(c) => c,
             Err(FerimentyError::Cancelled) => {
@@ -3121,14 +3324,71 @@ async fn capture_phase(
                 break;
             }
         };
+        // Chromium mide la silueta dibujada. Probar un encuadre más amplio antes de
+        // llamar de nuevo al modelo. Nunca sobrescribir el PNG original al probarlo.
+        let mut reframed = false;
+        if w.allows_visual_review()
+            && cap
+                .issues
+                .iter()
+                .any(|e| e.code == "clipped_edges" && e.path.starts_with("/cast/"))
+            && cap
+                .issues
+                .iter()
+                .filter(|e| is_capture_error(e))
+                .all(|e| e.code == "clipped_edges" && e.path.starts_with("/cast/"))
+            && let Some(candidate) = ferimenty_scene::review::wider_frame(&spec, &p.ajustes.estilo)
+        {
+            let alt_rel = format!("png/{}-{}.png", spec.scene_id, inner.d.ids.new_id());
+            let alt_path = inner.path(&p.id, &alt_rel).await?;
+            let result = capture(&candidate, &alt_path).await;
+            if matches!(result, Err(FerimentyError::Cancelled)) {
+                let _ = tokio::fs::remove_file(&alt_path).await;
+                return Ok(true);
+            }
+            if let Ok(second) = result
+                && !second.issues.iter().any(is_capture_error)
+                && second.dom_metrics["elements"]
+                    .as_array()
+                    .is_some_and(|elements| {
+                        elements
+                            .iter()
+                            .filter(|m| {
+                                m["kind"] == "actor"
+                                    && m["w"].as_f64().unwrap_or_default() > 0.
+                                    && m["h"].as_f64().unwrap_or_default() > 0.
+                            })
+                            .count()
+                            == candidate.cast.len()
+                    })
+                && let Ok(bytes) = tokio::fs::read(&alt_path).await
+                && ferimenty_scene::image_metrics::valid_dimensions(&bytes, width, height)
+            {
+                let _ = tokio::fs::remove_file(&out_png).await;
+                rel = alt_rel;
+                out_png = alt_path;
+                spec = candidate;
+                cap = second;
+                reframed = true;
+                w.report.metrics = validate_spec(&json!(spec), &p.ajustes.estilo).metrics;
+                w.report
+                    .auto_fixes
+                    .push("Se centró y amplió el encuadre para incluir la figura completa.".into());
+            } else {
+                let _ = tokio::fs::remove_file(&alt_path).await;
+            }
+        }
         let (errors, mut notes): (Vec<_>, Vec<_>) =
             cap.issues.iter().cloned().partition(is_capture_error);
         let can_retry = !errors.is_empty()
             && w.origin == SceneOrigin::Llm
+            && (w.allows_visual_review() || errors.iter().any(|e| !e.path.starts_with("/cast/")))
             && !w.fallback
             && w.attempts < inner.cfg.scene_max_attempts
             && round < inner.cfg.scene_capture_rounds;
         if can_retry {
+            // El corrector de texto nunca recibe el contenido binario del fondo.
+            spec.bg.local_png = None;
             w.issues = errors;
             w.last_json = Some(json!(spec));
             w.need_llm = true;
@@ -3167,8 +3427,9 @@ async fn capture_phase(
                 ferimenty_scene::continuity::png_repeat_finding(&sequence, &original)
             {
                 let mut remaining = Some(duplicate);
-                if let Some(alternative) =
-                    ferimenty_scene::continuity::reframe_repeat(&spec, &p.ajustes.estilo)
+                if !reframed
+                    && let Some(alternative) =
+                        ferimenty_scene::continuity::reframe_repeat(&spec, &p.ajustes.estilo)
                 {
                     let alt_rel = format!("png/{}-{}.png", spec.scene_id, inner.d.ids.new_id());
                     let alt_png = match inner.path(&p.id, &alt_rel).await {
@@ -3178,29 +3439,7 @@ async fn capture_phase(
                             break;
                         }
                     };
-                    let recompiled = compile_to_html_with_title(
-                        &alternative,
-                        tokens,
-                        catalog,
-                        p.ajustes.estilo.size(),
-                        show_title,
-                    );
-                    let again = inner
-                        .d
-                        .capturer
-                        .capture(
-                            CaptureRequest {
-                                html: recompiled.html,
-                                assets_dir: assets_dir.clone(),
-                                width,
-                                height,
-                                scale: 1,
-                                out_png: alt_png.clone(),
-                                level: CaptureLevel::DomAndPixels,
-                            },
-                            &ctx.cancel,
-                        )
-                        .await;
+                    let again = capture(&alternative, &alt_png).await;
                     match again {
                         Err(FerimentyError::Cancelled) => {
                             out = Ok(true);
@@ -3252,6 +3491,23 @@ async fn capture_phase(
         report.warnings.extend(errors.iter().cloned());
         report.warnings.extend(notes);
         report.warnings.extend(repeat_notes);
+        if inner.d.vision.is_some() && errors.is_empty() {
+            steps.total += 1;
+            steps
+                .next(
+                    ctx,
+                    format!("escena {bid}: revisando la imagen con visión local"),
+                    &bid,
+                )
+                .await;
+            if let Ok(path) = inner.path(&p.id, &rel).await {
+                crate::vision::review(inner, &spec, &path, &mut report, &ctx.cancel).await;
+            }
+            if ctx.cancelled() {
+                out = Ok(true);
+                break;
+            }
+        }
         let estado = if w.fallback {
             SceneStatus::Respaldo
         } else if report.warnings.is_empty() {
@@ -3288,6 +3544,51 @@ async fn capture_phase(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn camera_report_describes_only_the_final_shot() {
+        let mut scene: SceneSpec = serde_json::from_str(include_str!(
+            "../../../../bench/fidelidad/iluminacion/P01.json"
+        ))
+        .unwrap();
+        scene.composition.as_mut().unwrap().shot = ferimenty_domain::ShotScale::PrimerPlano;
+        let mut report = ValidationReport::default();
+        report.warnings.push(issue(
+            "composition_imposed",
+            "/composition",
+            "plano Medio",
+            None,
+        ));
+        report.warnings.push(issue(
+            "composition_imposed",
+            "/cast/0/expression",
+            "miedo",
+            None,
+        ));
+        report
+            .warnings
+            .push(issue("empty_quadrant", "/composition", "vacío", None));
+        refresh_camera_report(&mut report, ValidationReport::default(), &scene);
+        assert_eq!(report.warnings.len(), 2);
+        assert_eq!(report.warnings[0].message, "miedo");
+        assert!(report.warnings[1].message.contains("PrimerPlano"));
+    }
+
+    #[test]
+    fn automatic_review_respects_author_choices() {
+        let mut work = Work::new(0, false);
+        assert!(work.allows_visual_review());
+        work.fixed_direction = true;
+        assert!(!work.allows_visual_review());
+        work.fixed_direction = false;
+        let mut direction = SceneDirection::basic("saluda", "Inés", "centro");
+        direction.user_note = Some("Con las manos abajo".into());
+        work.direction = Some(direction);
+        assert!(!work.allows_visual_review());
+        work.direction = None;
+        work.origin = SceneOrigin::Manual;
+        assert!(!work.allows_visual_review());
+    }
+
     #[test]
     fn blocking_and_info_codes_are_disjoint_and_known() {
         for code in BLOCKING_CODES {
@@ -3350,6 +3651,72 @@ mod tests {
             "ilegible no es cero duplicados"
         );
         assert!(!keep_alternative(None, Some(0), true));
+    }
+
+    #[test]
+    fn named_solo_actor_has_priority_over_a_setting_mistaken_for_cast() {
+        let mut p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Bosque",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let mut beat = crate::segmenter::RuleSegmenter::segment("Inés se gira en el bosque.", 1)
+            .beats
+            .remove(0);
+        p.personajes = serde_json::from_value(
+            json!([{"nombre":"Inés","symbol_id":"cuerpo","descripcion":"gafas"}]),
+        )
+        .unwrap();
+        beat.personajes_presentes = vec!["Inés".into()];
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        let mut d = SceneDirection::basic("girar", "Inés", "centro");
+        d.visual_action = Some(VisualAction {
+            subject: "Inés [símbolo cuerpo]".into(),
+            verb: "gira".into(),
+            must_show: vec!["Inés".into(), "miedo".into(), "bosque".into()],
+            source: ActionSource::Model,
+            ..Default::default()
+        });
+        d.cast = serde_json::from_value(
+            json!([{"who":"defensa","role":"bosque","intent":"fondo","size":"large"}]),
+        )
+        .unwrap();
+        finish_action(d.visual_action.as_mut().unwrap(), &brief);
+        let mut empty = d.clone();
+        empty.cast.clear();
+        complete_local_direction(&mut empty, &brief);
+        assert_eq!(empty.cast.len(), 1);
+        let action = empty.visual_action.as_ref().unwrap();
+        assert_eq!(action.must_show, ["Inés", "bosque"]);
+        assert!(
+            !action
+                .resolved
+                .iter()
+                .any(|r| r.id.as_deref() == Some("ic-ghost"))
+        );
+        assert_eq!(empty.cast[0].who, "Inés");
+        let mut manual = d.clone();
+        manual.user_note = Some("usar una figura distinta".into());
+        complete_local_direction(&mut manual, &brief);
+        assert_eq!(manual.cast[0].who, "defensa");
+        complete_local_direction(&mut d, &brief);
+        assert_eq!(d.cast[0].who, "Inés");
+        assert!(d.cast[0].role.is_none());
+        assert_eq!(
+            ferimenty_playbook::brief::directed_symbol(&brief, &d.cast[0]),
+            Some("cuerpo")
+        );
+        d.visual_action.as_mut().unwrap().subject = "cuerpo".into();
+        let mut forest = manual.cast[0].clone();
+        d.cast.push(forest.clone());
+        complete_local_direction(&mut d, &brief);
+        assert_eq!(d.cast.len(), 1);
+        assert_eq!(d.cast[0].who, "Inés");
+        forest.role = Some("guía".into());
+        d.cast.push(forest);
+        complete_local_direction(&mut d, &brief);
+        assert_eq!(d.cast.len(), 2);
     }
 
     #[test]
@@ -3491,6 +3858,44 @@ mod tests {
         let action = direction.visual_action.unwrap();
         assert_eq!(action.subject, "lámina zafril");
         assert_eq!(action.must_show, ["lámina zafril @dibujo"]);
+    }
+
+    #[test]
+    fn narrated_surface_corrects_underwater_direction_only_for_automatic_shots() {
+        let p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Océano",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let beat = crate::segmenter::RuleSegmenter::segment("La ballena sube a la superficie.", 1)
+            .beats
+            .remove(0);
+        let tokens = StyleTokens::load(&p.ajustes.estilo.preset, None).unwrap();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        for (source, expected) in [
+            (ActionSource::Model, "mar-abierto"),
+            (ActionSource::User, "bajo-agua"),
+        ] {
+            let mut direction = SceneDirection::basic("nada", "ballena", "centro");
+            direction.visual_action = Some(VisualAction {
+                subject: "ballena".into(),
+                place: Some("bajo-agua".into()),
+                must_show: vec!["ballena".into()],
+                source,
+                ..VisualAction::default()
+            });
+            complete_local_direction(&mut direction, &brief);
+            let action = direction.visual_action.unwrap();
+            assert_eq!(action.place.as_deref(), Some(expected));
+            if source == ActionSource::Model {
+                assert!(
+                    action
+                        .resolved
+                        .iter()
+                        .any(|item| item.id.as_deref() == Some(expected))
+                );
+            }
+        }
     }
 
     #[test]

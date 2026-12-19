@@ -560,3 +560,349 @@ fn a_visible_change_of_time_allows_the_same_clock() {
         .any(|issue| issue.code == "clock_repeats")
     );
 }
+
+#[test]
+fn hair_and_coat_colors_follow_the_actor_when_turning_away() {
+    for preset in ["simple-eficaz", "pixel-retro"] {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        let mut value = base();
+        value["style_ref"] = json!(preset);
+        value["cast"][0]["look"] = json!({
+            "variant": 123, "hair":"curly", "presentation":"feminine",
+            "hair_color":"brown", "garment_color":"yellow"
+        });
+        for staging in [
+            Value::Null,
+            json!({"kind":"looking-out"}),
+            json!({"kind":"steps-into-depth"}),
+        ] {
+            value["composition"] = json!({"shot":"general","anchor":"center","staging":staging});
+            let html = compile_to_html(&spec(&value), &tokens, AssetCatalog::embedded()).html;
+            for color in ["#67482e", "#c39534"] {
+                assert!(
+                    html.contains(&format!(r#"fill="{color}""#)),
+                    "{preset} {staging} {color}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn lighting_follows_the_style_and_stays_behind_the_cast() {
+    use ferimenty_domain::{Aspect, logic::catalog::CORE_STYLE_PRESETS};
+    for preset in CORE_STYLE_PRESETS {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        for aspect in Aspect::ALL {
+            let mut value = base();
+            value["aspect"] = json!(aspect);
+            value["style_ref"] = json!(preset);
+            value["bg"] =
+                json!({"token":tokens.scene_bg["biblioteca"], "vignette":0, "scene":"biblioteca"});
+            value["composition"] = json!({"shot":"general","anchor":"center"});
+            value["cast"][0]["body"] = json!("parado");
+            let scene = spec(&value);
+            let render = || compile_to_html(&scene, &tokens, AssetCatalog::embedded()).html;
+            let html = render();
+            assert_eq!(html, render());
+            let illustrated = matches!(*preset, "simple-eficaz" | "comic-warm" | "flat-night");
+            assert_eq!(html.contains("data-light=\"ambient\""), illustrated);
+            assert_eq!(html.contains("data-light=\"floor\""), illustrated);
+            assert_eq!(
+                html.contains("data-light=\"volume\""),
+                matches!(*preset, "simple-eficaz" | "comic-warm")
+            );
+            let contact = html.find("data-light=\"contact\"");
+            assert_eq!(
+                contact.is_some(),
+                *preset != "trazo-stickman",
+                "{preset} {aspect:?}"
+            );
+            if let Some(index) = contact {
+                assert!(index < html.find("data-character-art=").unwrap());
+                if illustrated {
+                    assert!(html.find("data-light=\"floor\"").unwrap() < index);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_ground_shadow_in_water_space_or_midair() {
+    for (place, pose) in [
+        ("bajo-agua", "front"),
+        ("mar-abierto", "front"),
+        ("espacio", "front"),
+        ("bosque", "jump"),
+    ] {
+        let mut value = base();
+        value["bg"]["scene"] = json!(place);
+        value["composition"] = json!({"shot":"general","anchor":"center"});
+        value["cast"][0]["body"] = json!("parado");
+        value["cast"][0]["pose"] = json!(pose);
+        let html = compile_to_html(&spec(&value), &st(), AssetCatalog::embedded()).html;
+        assert!(!html.contains("data-light=\"contact\""));
+    }
+}
+
+#[test]
+fn review_corrects_only_unambiguous_actions_and_preserves_the_rest() {
+    use ferimenty_scene::review::{corrected_gesture, wider_frame};
+    let scene: SceneSpec = serde_json::from_str(include_str!(
+        "../../../bench/fidelidad/iluminacion/P03.json"
+    ))
+    .unwrap();
+    let style = StyleConfig::default();
+    let voice = "En la biblioteca, Inés señala hacia arriba con expresión de sorpresa.";
+    let revised = corrected_gesture(&scene, voice, &style).unwrap();
+    let mut expected = scene.clone();
+    expected.cast[0].pose = "senala-arriba".into();
+    assert_eq!(revised, expected);
+    assert!(corrected_gesture(&revised, voice, &style).is_none());
+    for phrase in [
+        "Inés no señala hacia arriba.",
+        "Una flecha apunta hacia arriba.",
+        "Señala arriba y luego abajo.",
+        "Mira hacia arriba.",
+    ] {
+        assert!(
+            corrected_gesture(&scene, phrase, &style).is_none(),
+            "{phrase}"
+        );
+    }
+    let duo: SceneSpec = serde_json::from_str(include_str!(
+        "../../../bench/fidelidad/iluminacion/P02.json"
+    ))
+    .unwrap();
+    assert!(corrected_gesture(&duo, voice, &style).is_none());
+    let centered = wider_frame(&scene, &style).unwrap();
+    assert_eq!(centered.cast, scene.cast);
+    assert_eq!(centered.props, scene.props);
+    assert!(wider_frame(&centered, &style).is_none());
+}
+
+#[test]
+fn paired_contacts_are_aligned_in_every_format() {
+    use ferimenty_domain::{Aspect, PropRef, Staging::*};
+    let cat = AssetCatalog::embedded();
+    for preset in ["simple-eficaz", "comic-warm"] {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        for aspect in [
+            Aspect::Vertical,
+            Aspect::Horizontal,
+            Aspect::Square,
+            Aspect::Portrait,
+        ] {
+            let style = StyleConfig {
+                preset: preset.into(),
+                aspecto: aspect,
+                ..Default::default()
+            };
+            let (w, h) = style.size();
+            let mut scene: SceneSpec = serde_json::from_str(include_str!(
+                "../../../bench/fidelidad/iluminacion/P02.json"
+            ))
+            .unwrap();
+            scene.style_ref = preset.into();
+            scene.aspect = aspect;
+            scene.bg.token = tokens.bgs.keys().next().unwrap().clone();
+            scene.motion = None;
+            for kind in [Facing, Conversation, Embrace, Handoff] {
+                scene.composition.as_mut().unwrap().staging = Some(kind);
+                if kind == Handoff {
+                    scene.props.push(PropRef {
+                        id: "ic-mail".into(),
+                        slot: "below-right".into(),
+                        tint: None,
+                    });
+                }
+                let report = validate_spec(&json!(scene), &style);
+                assert!(
+                    report.ok,
+                    "{preset} {aspect:?} {kind:?} {:?}",
+                    report.errors
+                );
+                let items = composition::place_all(
+                    &scene,
+                    cat.template(scene.template),
+                    &tokens,
+                    cat,
+                    w as f32,
+                    h as f32,
+                    h >= w,
+                );
+                let (a, b) = (items[0], items[1]);
+                assert!(a.cx < b.cx);
+                assert_eq!(a.cy + a.feet, b.cy + b.feet);
+                let html = compile_to_html(&scene, &tokens, cat).html;
+                assert_eq!(html.matches("data-gaze=\"partner\"").count(), 2);
+                assert_eq!(
+                    html.matches("data-contact=\"embrace\"").count(),
+                    if kind == Embrace { 2 } else { 0 }
+                );
+                assert_eq!(html.matches("data-performer=").count(), 2);
+                assert_eq!(
+                    html.matches(r#"data-part="rear""#).count(),
+                    if kind == Embrace { 2 } else { 0 }
+                );
+                assert_eq!(
+                    html.matches(r#"data-part="held""#).count(),
+                    usize::from(kind == Handoff)
+                );
+                if kind == Handoff {
+                    let object = items[2];
+                    assert!((object.cx - (a.cx + b.cx) * 0.5).abs() < 0.01);
+                    for (actor, sign) in [(a, 1.), (b, -1.)] {
+                        let palm = actor.cx + sign * actor.size * 0.55;
+                        assert!((object.cx - palm).abs() < object.size * 0.5);
+                        assert!(
+                            (object.cy + object.size * 0.5 - actor.cy - actor.size * 0.43).abs()
+                                < actor.size * 0.04
+                        );
+                    }
+                }
+            }
+            scene.props.clear();
+            assert!(!validate_spec(&json!(scene), &style).ok);
+            scene.composition.as_mut().unwrap().staging = Some(Embrace);
+            scene.cast.pop();
+            assert!(!validate_spec(&json!(scene), &style).ok);
+        }
+    }
+}
+
+#[test]
+fn both_illustrated_styles_have_two_hands_and_jointed_limbs_for_all_poses() {
+    let cat = AssetCatalog::embedded();
+    let mut scene: SceneSpec = serde_json::from_str(include_str!(
+        "../../../bench/fidelidad/iluminacion/P01.json"
+    ))
+    .unwrap();
+    for preset in ["simple-eficaz", "comic-warm"] {
+        let style = StyleTokens::load(preset, None).unwrap();
+        scene.style_ref = preset.into();
+        scene.bg.token = style.bgs.keys().next().unwrap().clone();
+        for pose in &cat.poses {
+            scene.cast[0].pose = pose.clone();
+            let html = compile_to_html(&scene, &style, cat).html;
+            for joint in ["elbow", "wrist", "knee"] {
+                assert_eq!(
+                    html.matches(&format!("data-joint=\"{joint}\"")).count(),
+                    2,
+                    "{preset} {pose} {joint}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn cinematic_camera_validates_across_formats_and_keeps_manual_focus() {
+    use ferimenty_domain::{Aspect, CameraMove, FigureView};
+    for preset in ["simple-eficaz", "comic-warm"] {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        for aspecto in [
+            Aspect::Vertical,
+            Aspect::Horizontal,
+            Aspect::Square,
+            Aspect::Portrait,
+        ] {
+            let style = StyleConfig {
+                preset: preset.into(),
+                aspecto,
+                ..Default::default()
+            };
+            let mut s: SceneSpec = serde_json::from_str(include_str!(
+                "../../../bench/fidelidad/iluminacion/P01.json"
+            ))
+            .unwrap();
+            s.aspect = aspecto;
+            s.style_ref = preset.into();
+            if preset == "comic-warm" {
+                s.bg.token = "oliva".into();
+            }
+            s.cast[0].pose = "front".into();
+            let choose = |s: &SceneSpec, e, prev: Option<&SceneSpec>| {
+                composition::cinematic_shot(s, e, prev, &tokens, style.size())
+            };
+            assert!(choose(&s, Emotion::Neutral, None).is_none());
+            for (mood, scale, movement, amount) in [
+                (
+                    Emotion::Tension,
+                    ShotScale::PrimerPlano,
+                    CameraMove::PushIn,
+                    2,
+                ),
+                (Emotion::Humor, ShotScale::Medio, CameraMove::PullOut, 2),
+                (Emotion::Calm, ShotScale::General, CameraMove::PullOut, 1),
+                (
+                    Emotion::Revelation,
+                    ShotScale::PrimerPlano,
+                    CameraMove::PushIn,
+                    3,
+                ),
+            ] {
+                s.viewpoint = Some(FigureView::TurnLeft);
+                let a = choose(&s, mood, None).unwrap();
+                assert_eq!(a.camera.movement, movement);
+                assert_eq!(a.camera.amount, amount);
+                assert_eq!(a.composition.as_ref().unwrap().shot, scale);
+                assert!(a.framing.as_ref().unwrap().focus.x >= 0.5);
+                let report = validate_spec(&json!(a), &style);
+                assert!(
+                    report.ok,
+                    "{preset} {aspecto:?} {mood:?} {:?}",
+                    report.errors
+                );
+                assert!(choose(&a, mood, None).is_none());
+                let b = choose(&s, mood, Some(&a)).unwrap();
+                assert_ne!(b.composition.unwrap().shot, scale);
+            }
+            s.cast[0].pose = "marcha".into();
+            assert!(choose(&s, Emotion::Tension, None).is_none());
+            s.cast[0].pose = "front".into();
+            s.composition.as_mut().unwrap().staging = Some(ferimenty_domain::Staging::Hammer);
+            assert!(choose(&s, Emotion::Tension, None).is_none());
+        }
+    }
+}
+
+#[test]
+fn alternate_views_retain_shaved_hair_mustache_and_accessories() {
+    use ferimenty_domain::{FacialHair, FigureView, Garment, HairShape};
+    for preset in ["simple-eficaz", "comic-warm"] {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        let mut s: SceneSpec = serde_json::from_str(include_str!(
+            "../../../bench/fidelidad/iluminacion/P01.json"
+        ))
+        .unwrap();
+        s.style_ref = preset.into();
+        s.viewpoint = Some(FigureView::TurnAway);
+        let look = s.cast[0].look.as_mut().unwrap();
+        look.hair = HairShape::Shaved;
+        look.facial_hair = Some(FacialHair::Mustache);
+        look.garment = Some(Garment::Sweater);
+        for (outfit, token) in [
+            ("corona", "--tok-amarillo"),
+            ("casco-militar", "--tok-verde-d"),
+            ("gorro-militar", "--tok-granate"),
+            ("banda", "--tok-rojo"),
+            ("capa", "--tok-rojo"),
+            ("bata", "--tok-blanco"),
+        ] {
+            s.cast[0].outfit = Some(outfit.into());
+            let html = compile_to_html(&s, &tokens, AssetCatalog::embedded()).html;
+            let (_, views) = html.split_once("data-view=\"side\"").unwrap();
+            let (side, back) = views.split_once("data-view=\"back\"").unwrap();
+            assert!(side.contains("M17 5Q11 3") && !side.contains("M-5 4Q3 14"));
+            assert!(!back.contains("M17 5Q11 3"));
+            for view in [side, back] {
+                assert!(
+                    view.contains(token) && view.contains("#c39534") && view.contains("#67482e")
+                );
+                assert!(!view.contains("M-17-9Q0-27"));
+            }
+        }
+    }
+}

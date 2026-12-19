@@ -152,6 +152,8 @@ pub struct Opts {
     pub repeat_guard: bool,
     /// Sustituye el capturador de escenas (pruebas con capturas controladas).
     pub capturer: Option<Arc<dyn SceneCapturer>>,
+    pub vision: Option<Arc<dyn ferimenty_ports::VisionReviewer>>,
+    pub illustrator: Option<Arc<dyn ferimenty_ports::LocalIllustrator>>,
 }
 
 impl Default for Opts {
@@ -167,6 +169,8 @@ impl Default for Opts {
             subject_guard: false,
             class_templates: false,
             repeat_guard: false,
+            vision: None,
+            illustrator: None,
             capturer: None,
         }
     }
@@ -195,6 +199,8 @@ pub fn harness(o: Opts) -> Harness {
         },
         tts: tts.clone(),
         aligner: Arc::new(FakeAligner),
+        vision: o.vision.clone(),
+        illustrator: o.illustrator.clone(),
         capturer: o.capturer.clone().unwrap_or_else(|| {
             Arc::new(SpyCapturer {
                 inner: FakeCapturer::new(),

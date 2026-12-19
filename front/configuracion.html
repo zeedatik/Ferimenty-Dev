@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon.png">
   <link rel="preload" href="/assets/fonts/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/js/nucleo/tema.js"></script>
+  <script type="module" src="/js/nucleo/idioma.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/app.css">
@@ -35,6 +36,16 @@
         <p class="text-soft">Conecta tu IA de pago, elige si usas un modelo local y revisa tu voz y tus documentos. Todo esto se puede cambiar cuando quieras.</p>
       </div>
     </div>
+
+    <section aria-labelledby="h-idioma" class="section">
+      <h2 id="h-idioma" class="section-title">Idioma</h2>
+      <div class="field">
+        <label for="idioma-app">Idioma de la aplicación</label>
+        <select id="idioma-app"><option value="es">Español</option><option value="en">English</option></select>
+        <p class="field__help">Los proyectos nuevos empiezan en este idioma. Puedes cambiarlo al crear el video.</p>
+        <p id="idioma-estado" role="status" class="field__help"></p>
+      </div>
+    </section>
 
     <section aria-labelledby="h-cuenta" class="section" id="cuenta">
       <h2 id="h-cuenta" class="section-title">Tu cuenta</h2>

@@ -19,6 +19,26 @@ def digest(path):
     return value.hexdigest()
 
 
+SCHEMA = Path(__file__).resolve().parents[1] / "crates/ferimenty-adapter-sqlite/src/v1.sql"
+
+
+def project_files(folder, relative=Path()):
+    # iterdir propaga errores de lectura. No recorrer trabajos ni copiar escrituras en curso.
+    for path in sorted((folder / relative).iterdir()):
+        rel = relative / path.name
+        if not relative.parts and path.name in {"work", "ia-control.json"}:
+            continue
+        if path.is_symlink() or path.resolve(strict=True) != path:
+            raise ValueError(f"enlace en {rel}")
+        if path.is_dir():
+            yield rel, True
+            yield from project_files(folder, rel)
+        elif not path.is_file():
+            raise ValueError(f"archivo especial en {rel}")
+        elif not path.name.endswith(".tmp"):
+            yield rel, False
+
+
 def copy_project(root, project, dest):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", project):
         raise ValueError("identificador no válido")
@@ -30,7 +50,10 @@ def copy_project(root, project, dest):
     if folder.resolve(strict=True) != folder:
         raise ValueError("directorio del proyecto indirecto")
     query = "SELECT id,version,nombre,estado,actualizado_us,doc FROM projects WHERE id=?"
-    database = (root / "ferimenty.db").as_uri() + "?mode=ro"
+    source_db = root / "ferimenty.db"
+    if source_db.resolve(strict=True) != source_db or not source_db.is_file():
+        raise ValueError("base de origen indirecta o no regular")
+    database = source_db.as_uri() + "?mode=ro"
     with closing(sqlite3.connect(database, uri=True)) as src, tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         if src.execute("PRAGMA user_version").fetchone() != (1,):
             raise ValueError("versión de base no admitida")
@@ -45,34 +68,26 @@ def copy_project(root, project, dest):
         target.mkdir(parents=True, mode=0o700)
         profile.chmod(0o700)
         hashes = {}
-        for path in sorted(folder.rglob("*")):
-            rel = path.relative_to(folder)
-            if rel.parts[0] in {"work", "ia-control.json"}:
-                continue
-            if path.is_symlink() or path.resolve() != path:
-                raise ValueError(f"enlace en {rel}")
-            if path.is_dir():
-                (target / rel).mkdir(exist_ok=True)
-                continue
-            if not path.is_file():
-                raise ValueError(f"archivo especial en {rel}")
+        for rel, directory in project_files(folder):
+            path = folder / rel
             copied = target / rel
-            copied.parent.mkdir(parents=True, exist_ok=True)
+            if directory:
+                copied.mkdir()
+                continue
             shutil.copyfile(path, copied)
-            hashes[str(rel)] = digest(copied)
-            if digest(path) != hashes[str(rel)]:
+            hashes[rel.as_posix()] = digest(copied)
+            if digest(path) != hashes[rel.as_posix()]:
                 raise ValueError(f"cambió el recurso {rel}")
         for beat in doc["beats"]:
             scene = beat.get("escena") or {}
             after = (beat.get("visual_split") or {}).get("scene_after") or {}
             for asset in (beat.get("audio"), scene.get("png"), after.get("png")):
-                if asset and hashes.get(asset["ruta"]) != asset["sha256"]:
+                if asset is not None and (asset["ruta"] not in hashes or hashes[asset["ruta"]] != asset["sha256"]):
                     raise ValueError(f"falta un recurso vigente o su huella difiere en {beat['id']}")
         if src.execute(query, (project,)).fetchone() != row:
             raise ValueError("el proyecto cambió durante la copia")
         # Usar solo la migración del repositorio, nunca ejecutar SQL procedente del perfil.
-        code = (Path(__file__).resolve().parents[1] / "crates/ferimenty-adapter-sqlite/src/lib.rs").read_text()
-        schema = code.split('pub const MIGRATIONS: &[&str] = &["', 1)[1].split('"', 1)[0]
+        schema = SCHEMA.read_text(encoding="utf-8")
         db = profile / "ferimenty.db"
         with closing(sqlite3.connect(db)) as dst:
             dst.executescript(schema)

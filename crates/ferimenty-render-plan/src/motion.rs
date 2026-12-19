@@ -11,7 +11,7 @@ use ferimenty_domain::{CameraMove, SceneSpec, Template, VisualAction};
 use std::fmt::Write;
 
 /// Versión del runtime y de los presets; entra en la clave de caché de los clips.
-pub const MOTION_VERSION: &str = "motion/5";
+pub const MOTION_VERSION: &str = "motion/11";
 
 /// Runtime embebido (sin red, `Date.now`, `Math.random` ni capas del compositor).
 pub const RUNTIME_JS: &str = include_str!("motion_runtime.js");
@@ -58,6 +58,8 @@ impl Emphasis {
 /// Movimiento acotado de una escena: solo valores de enums cerrados y números.
 #[derive(Clone, PartialEq, Debug)]
 pub struct MotionPlan {
+    pub(crate) cut: Option<serde_json::Value>,
+    pub(crate) voice: Option<serde_json::Value>,
     pub rig: Option<serde_json::Value>,
     pub entrance: Entrance,
     pub emphasis: Emphasis,
@@ -160,6 +162,8 @@ pub fn motion_for_spec(
         _ => (None, Emphasis::None),
     };
     MotionPlan {
+        cut: None,
+        voice: None,
         rig: spec
             .art
             .as_ref()
@@ -184,7 +188,7 @@ impl MotionPlan {
         let _ = write!(
             s,
             "{{\"duration\":{:.4},\"entrance\":\"{}\",\"emphasis\":\"{}\",\"hero_selector\":{},\
-             \"camera\":{{\"move\":\"{}\",\"amount\":{}}},\"focus\":[{:.3},{:.3}],\"tracks\":{},\"rig\":{}}}",
+             \"camera\":{{\"move\":\"{}\",\"amount\":{}}},\"focus\":[{:.3},{:.3}],\"tracks\":{},\"cut\":{},\"voice\":{},\"rig\":{}}}",
             self.duration_s,
             self.entrance.name(),
             self.emphasis.name(),
@@ -196,6 +200,8 @@ impl MotionPlan {
             self.focus.0,
             self.focus.1,
             serde_json::to_string(&self.tracks).unwrap_or_else(|_| "[]".into()),
+            serde_json::to_string(&self.cut).unwrap_or_else(|_| "null".into()),
+            serde_json::to_string(&self.voice).unwrap_or_else(|_| "null".into()),
             serde_json::to_string(&self.rig).unwrap_or_else(|_| "null".into())
         );
         s.replace('<', "\\u003c")
@@ -242,6 +248,30 @@ mod tests {
     fn spec() -> SceneSpec {
         let s = include_str!("../../ferimenty-domain/src/model/fixtures/scene_spec_duo.json");
         serde_json::from_str(s).unwrap()
+    }
+
+    #[test]
+    fn word_timing_closes_lips_and_changes_turn_in_a_pause() {
+        use ferimenty_domain::{AlignedWord, Emotion};
+        let mut plan = motion_for_spec(&spec(), 4., None);
+        let word = |t: &str, start, end| AlignedWord {
+            texto: t.into(),
+            inicio_seg: start,
+            fin_seg: end,
+        };
+        plan.sync_voice(
+            &[],
+            &[word("mou", 0., 1.), word("ya", 2., 3.)],
+            Emotion::Calm,
+        );
+        let cfg: serde_json::Value = serde_json::from_str(&plan.config_json()).unwrap();
+        let voice = &cfg["voice"];
+        assert_eq!(voice["turn"], 0.375);
+        assert_eq!(voice["curve"][5][1], 0);
+        assert_eq!(voice["curve"][20][1], 2);
+        assert_eq!(voice["curve"][60][0], 0);
+        assert_eq!(voice["curve"][110][1], 3);
+        assert!(!voice.to_string().contains("mou"));
     }
 
     #[test]

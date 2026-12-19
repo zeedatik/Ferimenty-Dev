@@ -33,6 +33,7 @@
   },
   "phase_bg": {"gancho": "blanco", "concepto": "teal", "mecanismo": "granate", "ejemplo": "teal", "peligro": "carbon", "cierre": "marino"},
   "scene_bg": {
+    "mar-abierto": "teal", "bajo-agua": "marino", "bosque": "pino",
     "rain": "marino", "fog": "carbon",
     "parque": "pino", "estacion": "cielo", "cafeteria": "pino",
     "calle": "cielo", "ciudad": "cielo", "montana": "pino", "habitacion": "arcilla", "biblioteca": "arcilla",

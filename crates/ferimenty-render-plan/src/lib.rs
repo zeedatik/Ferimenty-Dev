@@ -6,11 +6,13 @@
 
 pub mod argv;
 pub mod captions;
+pub mod continuity;
 pub mod fx;
 pub mod motion;
 pub mod parts;
 pub mod plan;
 pub mod probe;
+mod speech;
 pub mod timing;
 
 pub use argv::{

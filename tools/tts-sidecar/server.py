@@ -8,16 +8,19 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VOICE_ID = "espeak-es"
-VOICE_INFO = {"id": VOICE_ID, "nombre": "Español (eSpeak NG)", "idioma": "es", "tipo": "builtin"}
+VOICES = {
+    "es": {"id": "espeak-es", "nombre": "Español (eSpeak NG)", "idioma": "es", "tipo": "builtin", "calidad": "baja"},
+    "en": {"id": "espeak-en", "nombre": "English (eSpeak NG)", "idioma": "en", "tipo": "builtin", "calidad": "baja"},
+}
+ENGINES = {"es": "es", "en": "en-us"}
 MAX_BODY_BYTES = 64 * 1024
 
 
-def synthesize(text):
+def synthesize(text, language):
     with tempfile.TemporaryDirectory(prefix="ferimenty-tts-") as temporary:
         wav = Path(temporary) / "voice.wav"
         subprocess.run(
-            ["espeak-ng", "-v", "es", "-b", "1", "-w", wav, "--stdin"],
+            ["espeak-ng", "-v", ENGINES[language], "-b", "1", "-w", wav, "--stdin"],
             input=text.encode("utf-8"),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
@@ -40,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/voices":
-            self.reply_json(200, {"voices": [VOICE_INFO]})
+            self.reply_json(200, {"voices": list(VOICES.values())})
         else:
             self.reply_json(404, {"error": "ruta desconocida"})
 
@@ -56,15 +59,16 @@ class Handler(BaseHTTPRequestHandler):
             text, language, voice = data["text"], data["language"], data["voice"]
             if not isinstance(text, str) or not text.strip():
                 raise ValueError("se requiere el texto de narración")
-            if not isinstance(language, str) or language.lower().split("-", 1)[0] != "es":
-                raise ValueError("la voz disponible es en español")
-            if voice["kind"] != "builtin" or voice["id"] not in ("default", VOICE_ID):
+            language = language.lower().replace("_", "-").split("-", 1)[0] if isinstance(language, str) else ""
+            if language not in VOICES:
+                raise ValueError("el motor admite los idiomas es y en")
+            if voice["kind"] != "builtin" or voice["id"] not in ("default", VOICES[language]["id"]):
                 raise ValueError("voz desconocida")
         except (ValueError, KeyError, TypeError) as error:
             self.reply_json(400, {"error": str(error)})
             return
         try:
-            audio = synthesize(text)
+            audio = synthesize(text, language)
         except (OSError, subprocess.SubprocessError):
             self.reply_json(502, {"error": "eSpeak NG no produjo el WAV"})
             return

@@ -248,6 +248,8 @@ async fn main() {
                 llm,
                 tts: Arc::new(FakeTts::new()),
                 aligner: Arc::new(FakeAligner),
+                vision: None,
+                illustrator: None,
                 capturer: Arc::new(FakeCapturer::new()),
                 motion: Arc::new(FakeCapturer::new()),
                 assembler: Arc::new(FakeAssembler::new()),

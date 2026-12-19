@@ -9,6 +9,8 @@ pesada por ejecución). Registra intentos, validez al primer intento, tiempo por
 Uso: run_ronda4.py --bin RUTA/ferimenty --out DIR_BENCH [--only a:single]
 NO compilar mientras corre (Qwen en memoria). Requiere Ollama en :11434 con el modelo instruct.
 """
+import ssl
+import urllib.parse
 import argparse, http.client, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -129,7 +131,7 @@ class Proxy(BaseHTTPRequestHandler):
             rec["hallazgos"] = h.group(0)[:700] if h else None
             rec.update(beat=m.group(1) if m else None, system=sys_txt, options=j.get("options"), user_chars=len(usr),
                        system_chars=len(system))
-            rec["role"] = ("director" if "director de escena" in sys_txt else
+            rec["role"] = ("director" if "director de escena" in sys_txt or sys_txt.startswith("PIENSA COMO DIRECTOR") else
                            "dibujante" if "ilustrador vectorial" in sys_txt else
                            "autor2" if "autor de escenas" in sys_txt else
                            "autor1" if sys_txt.startswith("Diriges") else
@@ -196,9 +198,13 @@ def start_proxy():
     return srv
 
 # ---------------------------------------------------------------- ferimenty
+LOCAL_TLS = {}
+
+
 def call(method, url, body=None):
     req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    context = LOCAL_TLS.get(urllib.parse.urlsplit(url).netloc)
+    with urllib.request.urlopen(req, timeout=60, context=context) as r:
         t = r.read(); return json.loads(t) if t else None
 
 def serve(bin_, profile, data_dir, front):
@@ -209,7 +215,12 @@ def serve(bin_, profile, data_dir, front):
     for _ in range(300):
         txt = open(path, errors="ignore").read()[skip:]
         m = re.findall(r"Ferimenty disponible en (\S+)", txt)
-        if m: return p, m[-1]
+        if m:
+            base = m[-1]
+            if base.startswith("https://"):
+                cert = os.path.join(data_dir, "ferimenty-local.crt")
+                LOCAL_TLS[urllib.parse.urlsplit(base).netloc] = ssl.create_default_context(cafile=cert)
+            return p, base
         time.sleep(0.1)
     p.kill(); raise SystemExit("el servidor no arrancó")
 

@@ -39,6 +39,60 @@ fn work_detail_option(level: ferimenty_domain::WorkDetail) -> Value {
         "named_characters": p.named_characters, "instructions": p.instructions()})
 }
 
+/// The client can pass the intended video language explicitly. Older MCP clients
+/// that only pass the request still get a conservative English/Spanish default.
+fn requested_language(text: &str) -> &'static str {
+    let lower = text.to_lowercase();
+    let explicit = [
+        ("in english", "en"),
+        ("en inglés", "en"),
+        ("en ingles", "en"),
+        ("english video", "en"),
+        ("english voiceover", "en"),
+        ("in spanish", "es"),
+        ("en español", "es"),
+        ("spanish video", "es"),
+        ("spanish voiceover", "es"),
+    ]
+    .into_iter()
+    .filter_map(|(phrase, language)| lower.rfind(phrase).map(|index| (index, language)))
+    .max_by_key(|(index, _)| *index);
+    if let Some((_, language)) = explicit {
+        return language;
+    }
+    let mut english = 0;
+    let mut spanish = 0;
+    for word in lower.split(|c: char| !c.is_alphabetic()) {
+        match word {
+            "about" | "the" | "with" | "make" | "tell" | "please" | "how" | "would" | "a"
+            | "an" | "of" | "to" | "and" | "for" | "story" | "explain" | "create" | "why"
+            | "voiceover" => english += 1,
+            "de" | "del" | "con" | "haz" | "hazme" | "una" | "que" | "sobre" | "para" | "cómo"
+            | "historia" | "crea" | "explica" | "quiero" => spanish += 1,
+            _ => {}
+        }
+    }
+    if english >= 2 && english > spanish {
+        "en"
+    } else {
+        "es"
+    }
+}
+
+fn video_language(args: &Value, text: &str) -> String {
+    args["language"]
+        .as_str()
+        .unwrap_or_else(|| requested_language(text))
+        .to_owned()
+}
+
+fn same_language(a: &str, b: &str) -> bool {
+    a.split(['-', '_'])
+        .next()
+        .zip(b.split(['-', '_']).next())
+        .is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+}
+
 const REQUIRED_QUESTIONS: [&str; 8] = [
     "topic",
     "duration",
@@ -448,7 +502,11 @@ where
             }
             "define_art_assets" => {
                 let id = project()?;
-                let ids = self.app.define_art_assets(&id, arg(args, "svg")?).await?;
+                let ids = if let Some(pieces) = arg::<Option<Vec<String>>>(args, "from_cast")? {
+                    self.app.import_art_assets(&id, pieces).await?
+                } else {
+                    self.app.define_art_assets(&id, arg(args, "svg")?).await?
+                };
                 (
                     json!({"ok": true, "asset_ids": ids, "next": "Compón cada escena con submit_scene_art usando <use href=\"#id\"> de estas piezas."}),
                     "Piezas reutilizables guardadas.",
@@ -710,11 +768,30 @@ where
                 let id = project()?;
                 let tasks = self.app.illustration_tasks(&id).await?;
                 let mut body = json!(tasks);
+                body["interaction_guide"] = json!({
+                    "spec":"En simple-eficaz y comic-warm usa composition.staging.kind con facing, conversation, embrace o handoff, dos personajes de pie (body=parado), primero a la izquierda y segundo a la derecha. El primero habla u ofrece. Solo handoff lleva un objeto portátil en props. Para mostrarlo usa presenting y hero=cast.0.",
+                    "perspective":"Con una figura local de pie sin staging en simple-eficaz o comic-warm usa viewpoint profile-left, profile-right, back, turn-left, turn-right o turn-away. elevation high o low inclina el plano. atmosphere acepta una lista sin repetir de vegetation, wind, rain, water y smoke según el fondo.",
+                    "environment":"Para un personaje frontal con body=parado y hero=cast.0 usa composition.staging.kind. Usa open-door, sit-down, climb-stairs o hammer con props vacío. Para pick-up coloca un solo objeto portátil en props. En cast[0].expression usa happy, surprised, sad o scared.",
+                    "motion":"Con animated_html y especificación local, conversation usa la voz y alterna los turnos. Para una figura sola usa marcha, corre o entrando en plano general. Los objetos del plano guían los desvíos. embrace acerca a la pareja y handoff transfiere una pieza de izquierda a derecha. Comprueba el inicio, el contacto a mitad de escena y el final con get_scene_preview. En SVG propio declara tus pistas y controles.",
+                    "svg":"En arte propio orienta las miradas hacia el interlocutor. Une hombro, codo y muñeca. En un abrazo cruza los brazos por delante de los torsos. En una entrega dibuja el objeto una vez y apóyalo en ambas palmas. Comprueba el contacto en la vista previa."
+                });
+                body["background_guide"] = json!({
+                    "how": "En submit_scene_art usa assisted_background con un SVG de primer plano transparente. Conserva tus grupos, expresiones y movimientos. Revisa el PNG con get_scene_preview. Para un fondo propio omite el campo.",
+                    "places": ["bosque","biblioteca","calle","parque","montana","mar-abierto","bajo-agua"],
+                    "example": {"place":"bosque","contacts":[{"x":50,"y":82,"width":18}]},
+                    "units": "porcentaje entero del lienzo. Solo pies fijos en tierra. Se usa un fondo vectorial si no hay difusión."
+                });
                 body["art_budget"] = self.app.inspect_art(&id, None, None).await?;
                 // La memoria de la historia (personajes con su aspecto, lugares, época y tono) llega junto a las
                 // escenas: es contexto para ilustrar con coherencia, no un límite.
-                if let Ok(p) = self.app.get(&id).await
-                    && let Ok(script) = script_view(&p, None)
+                let project = self.app.get(&id).await?;
+                body["visual_cast"] = json!(project.ajustes.ia.visual_cast);
+                if let Some(source) = &project.ajustes.ia.cast_from_project
+                    && let Ok(ids) = self.app.art_assets(source).await
+                {
+                    body["cast_assets"] = json!(ids);
+                }
+                if let Ok(script) = script_view(&project, None)
                     && let Some(memory) =
                         script.get("story_memory").or_else(|| script.get("memory"))
                 {
@@ -768,6 +845,13 @@ where
                     })?;
                     refreshed = args.clone();
                     refreshed["svg"] = original["svg"].take();
+                    if refreshed.get("assisted_background").is_none() {
+                        refreshed["assisted_background"] = json!(
+                            b.escena
+                                .as_ref()
+                                .and_then(|s| s.spec.bg.assistance.as_ref())
+                        );
+                    }
                     refreshed["motion"] = json!(
                         b.escena
                             .as_ref()
@@ -778,6 +862,17 @@ where
                 } else {
                     args
                 };
+                if let Some(help) = args.get("assisted_background")
+                    && matches!(help["place"].as_str(), Some("mar-abierto" | "bajo-agua"))
+                    && help["contacts"].as_array().is_some_and(|c| !c.is_empty())
+                {
+                    return Err(invalid(
+                        "invalid_assistance",
+                        "/assisted_background/contacts",
+                        "No hay suelo para estos apoyos en el agua",
+                        "Omite contacts en escenas acuáticas",
+                    ));
+                }
                 if args["dry_run"].as_bool().unwrap_or(false) {
                     let report = self
                         .app
@@ -790,11 +885,12 @@ where
                 }
                 let report = self
                     .app
-                    .submit_scene_art(
+                    .submit_scene_art_with_background(
                         &id,
                         &beat,
                         arg(args, "svg")?,
                         arg::<Option<ferimenty_domain::ArtMotion>>(args, "motion")?,
+                        arg(args, "assisted_background")?,
                         arg(args, "expected_version")?,
                     )
                     .await?;
@@ -1289,6 +1385,7 @@ where
     /// Propuesta completa para que la IA pregunte UNA sola vez, con lo que de verdad hay disponible.
     async fn video_options(&self, args: &Value) -> Result<Value, FerimentyError> {
         let idea = args["idea"].as_str().unwrap_or("").to_lowercase();
+        let language = video_language(args, &idea);
         let has = |words: &[&str]| words.iter().any(|w| idea.contains(w));
         let (aspect, aspect_why) = if has(&[
             "tiktok",
@@ -1309,6 +1406,8 @@ where
         ]) {
             (45.0_f32, "suena a un video corto")
         } else if has(&[
+            "story",
+            "fairy tale",
             "cuento",
             "historia",
             "fábula",
@@ -1322,7 +1421,16 @@ where
                 150.0,
                 "una historia con inicio, nudo y final necesita tiempo para respirar",
             )
-        } else if has(&["explica", "tutorial", "cómo", "como funciona", "documental"]) {
+        } else if has(&[
+            "explica",
+            "tutorial",
+            "cómo",
+            "como funciona",
+            "documental",
+            "explain",
+            "documentary",
+            "how it works",
+        ]) {
             (120.0, "explicar algo con ejemplos pide un par de minutos")
         } else {
             (60.0, "un minuto es un punto medio razonable")
@@ -1346,7 +1454,15 @@ where
         // Una imagen cada ~5 s mantiene el video vivo; el máximo del proyecto lo marca la app.
         let recommended_scenes = ((target_seconds / 5.0).round() as u32).clamp(3, 60);
         let voices = self.app.voices().await?;
-        let usable: Vec<_> = voices.iter().filter(|v| !v.requiere_modelo).collect();
+        let matching: Vec<_> = voices
+            .iter()
+            .filter(|voice| same_language(&voice.idioma, &language))
+            .collect();
+        let usable: Vec<_> = matching
+            .iter()
+            .copied()
+            .filter(|v| !v.requiere_modelo)
+            .collect();
         let best = usable
             .iter()
             .find(|v| v.calidad.as_deref() == Some("alta"))
@@ -1363,12 +1479,17 @@ where
                 "A la persona ya no le quedan videos hoy en su plan: dile que se renueva a medianoche UTC (cuota.reinicia_en) y que puede ver sus planes desde la app; create_project y run_all fallarán con quota_exceeded.",
             );
         }
-        if !high_quality {
+        if usable.is_empty() {
+            warnings.push("No hay una voz lista para el idioma pedido. Ofrece instalar la voz de calidad en la app o pide elegir explícitamente otra voz compatible.");
+        } else if !high_quality {
             warnings.push(
                 "Solo hay voces de calidad baja (voz del sistema). La voz de alta calidad no está instalada y no puede instalarse desde aquí: dile a la persona que se instala desde la pantalla Voz de la app, y ofrécele seguir con la voz disponible.",
             );
         }
         let voice_mode = if has(&[
+            "dialogue",
+            "conversation",
+            "character voices",
             "diálogo",
             "dialogo",
             "conversación",
@@ -1389,6 +1510,7 @@ where
             .collect();
         Ok(json!({
             "proposal": {
+                "language": language,
                 "target_seconds": target_seconds,
                 "target_reason": target_why,
                 "sources":{"aspect":if aspect_arg.is_some(){"user"}else{"recommendation"},"target_seconds":if duration.is_some(){"user"}else{"recommendation"}},
@@ -1408,6 +1530,11 @@ where
                 "aspect": aspect,
                 "aspect_reason": aspect_why,
                 "voice_mode": voice_mode,
+                "dialogue_markers": if same_language(&language, "en") {
+                    ["[female voice: NAME]", "[male voice: NAME]"]
+                } else {
+                    ["[voz femenina: NOMBRE]", "[voz masculina: NOMBRE]"]
+                },
                 "voice_id": best.map(|v| v.id.clone()),
                 "voice_name": best.map(|v| v.nombre.clone()),
                 "voice_quality": best.and_then(|v| v.calidad.clone()),
@@ -1434,7 +1561,9 @@ where
                 "editorial_titles": "Los títulos y rótulos dependen de cada escena. La marca depende de la instalación. Quitar los subtítulos solo elimina el karaoke.",
                 "subtitles": {"karaoke": "con subtítulos palabra por palabra", "none": "sin subtítulos"},
                 "styles": styles,
+                "voices": matching.iter().map(|v| json!({"voice_id":v.id,"name":v.nombre,"language":v.idioma,"quality":v.calidad,"kind":v.tipo,"requires_model":v.requiere_modelo})).collect::<Vec<_>>(),
                 "my_styles": self.app.style_library().await.unwrap_or_default().into_iter().map(|m| json!({"my_style_id": m.id, "name": m.nombre, "description": m.descripcion, "images": m.imagenes.len()})).collect::<Vec<_>>(),
+                "visual_cast": "Para una continuación usa cast_from_project al crear el proyecto, solo con el origen elegido por la persona. Consulta visual_cast en get_illustration_tasks y conserva la apariencia de cada nombre.",
                 "visual_reference": "Puedes diseñar un estilo propio (style_description) en vez de usar uno de los de Ferimenty. Si la persona tiene una imagen de referencia, pídele que la suba a este chat: mírala, descríbela en style_description (hasta 800 caracteres) y dibuja siguiéndola. Si tiene estilos guardados en la app (my_styles), ofrécelos y usa my_style_id.",
             },
             "questions": [
@@ -1456,6 +1585,7 @@ where
                 "warnings": warnings,
             },
             "how_to_ask": [
+                "Reply to the user in the language they use in the conversation. Preserve proposal.language when calling create_project, and write and narrate the script, dialogue, captions, and visible scene labels in that video language. If the user asked for a different video language, pass it explicitly as language. Confirm it without asking again when already stated.",
                 "Presenta juntas las decisiones aplicables. Respeta lo que ya indicó la persona y pregunta solo lo pendiente. Incluye en asked los campos ya confirmados.",
                 "La duración propuesta (proposal.target_seconds) depende de la historia: dila en segundos y minutos y ofrece cambiarla; escribe el guion con proposal.script_words (palabras) y no lo acortes por tu cuenta. Un cuento con inicio, nudo y final no cabe bien en menos de dos minutos.",
                 "Si la idea menciona algo real (personas, películas, series, marcas, lugares, hechos), dilo en una línea («voy a verificar cómo se ve X antes de dibujarlo») y busca sus rasgos reales antes de ilustrar; arma una ficha visual y úsala en todas las escenas. Si no puedes verificarlos, pregunta.",
@@ -1465,7 +1595,7 @@ where
                 "Si usas modo optimizado o detallado, di qué IA eres (tu proveedor) y pide el visto bueno para que tu proveedor procese el texto del proyecto al ilustrar. Es la única pregunta que no se puede omitir.",
                 "Si hay avisos en readiness.warnings, dilos en una frase, sin bloquear.",
             ],
-            "next": "create_project con los valores aceptados (ai_mode, voice_mode, style_description, subtitles, aspect, target_seconds) y luego sigue el prompt make_story_video.",
+            "next": "create_project con los valores aceptados (language, voice_id, ai_mode, voice_mode, style_description, subtitles, aspect, target_seconds) y luego sigue el prompt make_story_video.",
         }))
     }
 
@@ -1492,7 +1622,9 @@ where
             }
         }
         let title: String = arg(args, "title")?;
+        let topic = arg::<Option<String>>(args, "topic")?.unwrap_or_else(|| title.clone());
         let mut settings = ProjectSettings {
+            idioma: video_language(args, &topic),
             profundidad_historia: arg::<Option<StoryDepth>>(args, "story_depth")?,
             ..ProjectSettings::default()
         };
@@ -1550,15 +1682,13 @@ where
         if let Some(style) = args["style_preset"].as_str() {
             settings.estilo.preset = style.into();
         }
-        if let Some(language) = args["language"].as_str() {
-            settings.idioma = language.into();
-        }
         if let Some(mode) = arg::<Option<ferimenty_domain::VoiceMode>>(args, "voice_mode")? {
             settings.modo_voz = Some(mode);
         }
         if let Some(mode) = arg::<Option<ferimenty_domain::AiMode>>(args, "ai_mode")? {
             settings.ia.mode = mode;
         }
+        settings.ia.cast_from_project = arg(args, "cast_from_project")?;
         if let Some(description) = args["style_description"].as_str() {
             settings.ia.style = Some(ferimenty_domain::StyleRequest {
                 description: Some(description.into()),
@@ -1581,7 +1711,7 @@ where
         }
 
         let request = CreateProject {
-            prompt_inicial: arg::<Option<String>>(args, "topic")?.unwrap_or_else(|| title.clone()),
+            prompt_inicial: topic,
             nombre: title,
             duracion_objetivo_seg: arg(args, "target_seconds")?,
             ajustes: settings,
@@ -1612,6 +1742,7 @@ where
         }
         // Lo que quedó decidido, para que quien llama se lo cuente a la persona (sobre todo si delegó).
         let chosen = json!({
+            "language": request.ajustes.idioma,
             "aspect": request.ajustes.estilo.aspecto,
             "voice_mode": request.ajustes.modo_voz,
             "ai_mode": request.ajustes.ia.mode,
@@ -2057,5 +2188,28 @@ fn draw_number(sheet: &mut image::RgbaImage, x: u32, y: u32, n: u32) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::{requested_language, same_language, video_language};
+    use serde_json::json;
+
+    #[test]
+    fn explicit_language_precedes_the_conversation_language() {
+        assert_eq!(requested_language("Make a video"), "en");
+        assert_eq!(requested_language("Hazme un video de la aurora"), "es");
+        assert_eq!(
+            requested_language("Can you make a Spanish video about the moon?"),
+            "es"
+        );
+        assert_eq!(requested_language("Explica la luna en inglés"), "en");
+        assert_eq!(
+            video_language(&json!({"language": "en-US"}), "Hazme un video"),
+            "en-US"
+        );
+        assert!(same_language("en_US", "en-GB"));
+        assert!(!same_language("en", "es-MX"));
     }
 }

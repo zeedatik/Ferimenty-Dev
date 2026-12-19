@@ -109,6 +109,7 @@ fn need_beats(p: &Project) -> Result<(), FerimentyError> {
 }
 
 fn add_capture_diagnostics(report: &mut ValidationReport, capture: &CaptureResult) {
+    report.warnings.retain(|w| !w.code.starts_with("vision_"));
     report.errors.extend(capture.issues.clone());
     report.ok = report.errors.is_empty();
     report.metrics = json!({"dom":capture.dom_metrics, "pixels":capture.pixel_metrics});
@@ -321,6 +322,7 @@ impl App {
         beat: &Beat,
         scale: u32,
         rel: &str,
+        report: &mut ValidationReport,
     ) -> Result<CaptureResult, FerimentyError> {
         let inner = &self.inner;
         let sc = beat.escena.as_ref().ok_or_else(|| {
@@ -348,12 +350,18 @@ impl App {
                     width,
                     height,
                     scale,
-                    out_png,
+                    out_png: out_png.clone(),
                     level: CaptureLevel::DomAndPixels,
                 },
                 &CancelToken::new(),
             )
             .await;
+        if let Ok(cap) = &r {
+            add_capture_diagnostics(report, cap);
+            if report.ok {
+                crate::vision::review(inner, &sc.spec, &out_png, report, &CancelToken::new()).await;
+            }
+        }
         drop(guard);
         r
     }
@@ -931,7 +939,9 @@ impl SceneEditService for App {
         let mut new_png = None;
         if level == ValidateLevel::Full {
             let rel = format!("png/{}-{}.png", beat.scene_id(), inner.d.ids.new_id());
-            let cap = self.capture_beat(&p, &p.beats[i], 1, &rel).await;
+            let cap = self
+                .capture_beat(&p, &p.beats[i], 1, &rel, &mut report)
+                .await;
             let cap = match cap {
                 Ok(capture) => capture,
                 Err(err) => {
@@ -939,7 +949,7 @@ impl SceneEditService for App {
                     return Err(err);
                 }
             };
-            add_capture_diagnostics(&mut report, &cap);
+
             if !report.ok {
                 self.remove_capture(id, &rel).await;
                 return Ok(SceneSubmitReport {
@@ -950,11 +960,22 @@ impl SceneEditService for App {
                     png: None,
                 });
             }
+            if let Some(scene) = &p.beats[i].escena
+                && let Some(help) = &scene.spec.bg.assistance
+            {
+                report.metrics["assisted_background"] = json!({
+                    "place": help.place,
+                    "source": if scene.spec.bg.local_png.is_some() { "local_png" } else { "vector" },
+                    "contacts": help.contacts.len()
+                });
+            }
             let png = make_png(&p, &sh, rel, cap);
             let scene = p.beats[i].escena.as_mut().expect("escena recién validada");
             scene.png = Some(png.clone());
             scene.informe = Some(report.clone());
-            if scene.estado == SceneStatus::Valida {
+            if !report.warnings.is_empty() {
+                scene.estado = SceneStatus::ConAdvertencias;
+            } else if scene.estado == SceneStatus::Valida {
                 scene.estado = SceneStatus::Capturada;
             }
             new_png = Some(png);
@@ -1005,8 +1026,7 @@ impl SceneEditService for App {
         let mut report = validate_spec(&json!(sc.spec), &p.ajustes.estilo);
         if level == ValidateLevel::Full && report.ok {
             let rel = format!("tmp/validate_{}.png", b.id.scene_id());
-            let cap = self.capture_beat(&p, b, 1, &rel).await?;
-            add_capture_diagnostics(&mut report, &cap);
+            self.capture_beat(&p, b, 1, &rel, &mut report).await?;
         }
         Ok(report)
     }
@@ -1054,19 +1074,22 @@ impl SceneEditService for App {
         }) {
             rel = format!("png/{sid}-{}.png", inner.d.ids.new_id());
         }
-        let cap = self.capture_beat(&p, &p.beats[i], scale, &rel).await?;
         let scene = p.beats[i].escena.as_ref().expect("escena capturada");
         let mut report = scene.informe.clone().unwrap_or_default();
-        add_capture_diagnostics(&mut report, &cap);
+        let cap = self
+            .capture_beat(&p, &p.beats[i], scale, &rel, &mut report)
+            .await?;
         let png = make_png(&p, &scene.spec_hash, rel, cap);
         if scale == 1 {
             if let Some(e) = p.beats[i].escena.as_mut() {
                 e.png = Some(png.clone());
-                if matches!(
-                    e.estado,
-                    SceneStatus::Valida | SceneStatus::Pendiente | SceneStatus::Fallida
-                ) {
-                    e.estado = SceneStatus::Capturada;
+                e.informe = Some(report.clone());
+                if e.estado != SceneStatus::Respaldo {
+                    e.estado = if report.warnings.is_empty() {
+                        SceneStatus::Capturada
+                    } else {
+                        SceneStatus::ConAdvertencias
+                    };
                 }
             }
             let ready = promote_complete_scenes(&mut p);

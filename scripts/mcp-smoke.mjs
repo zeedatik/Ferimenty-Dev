@@ -289,6 +289,9 @@ async function cinematic(tools) {
   assert.equal(settings.editorial_titles,'scene_dependent');
   assert.equal(settings.visual_tier,visual_tier);
   const args={project_id,scene_id:'s01',dry_run:true,svg:'<svg viewBox="0 0 900 1600"><g id="arm">'+ '<circle r="10" fill="#ffffff"/>'.repeat(35)+'</g></svg>'};
+  const assisted_background={place:'bosque',contacts:[{x:50,y:80,width:18}]};
+  await call('submit_scene_art',{...args,assisted_background});
+  await call('submit_scene_art',{...args,assisted_background:{...assisted_background,place:'bajo-agua'}},true);
   const out=await call('submit_scene_art',args);
   assert.equal(out.limits.tracks, visual_tier==='standard'?40:120);
   assert.equal(out.usage.expanded_nodes,36);
@@ -335,6 +338,22 @@ async function materials() {
     const replaced = await call('generate_art_asset', { ...args, replace: true });
     assert.equal(replaced.asset.sha256, asset.sha256);
   }
+  const next = await call('create_project', {
+    ...common, ai_mode: 'optimizado', visual_tier: 'cinematic', render_engine: 'animated_html',
+    cast_from_project: project_id,
+  });
+  const sequel = { project_id: next.project_id };
+  await wait((await call('run_all', { ...sequel, force_approve: true })).job_id);
+  await call('submit_story_memory', {
+    ...sequel, research: { real_subject: false },
+    protagonist: { name: 'Ana', appearance: 'Pelo negro corto y abrigo rojo' },
+  });
+  const tasks = await call('get_illustration_tasks', sequel);
+  assert(tasks.visual_cast.some(person => person.name === 'Ana' && person.look.garment === 'coat'));
+  assert.deepEqual(tasks.cast_assets, ['brushed_bronze', 'grain']);
+  const copied = await call('define_art_assets', { ...sequel, from_cast: ['grain'] });
+  assert.deepEqual(copied.asset_ids, ['grain']);
+  assert.deepEqual((await call('list_art_assets', sequel)).asset_ids, ['grain']);
 }
 
 // Una IA externa ilustra el proyecto por MCP: pide las tareas (modo optimizado, con estilo propio), prueba un dibujo
@@ -351,6 +370,11 @@ async function externalIllustration() {
   await wait((await call('run_all', { project_id, force_approve: true })).job_id, 240_000);
   const tasks = await call('get_illustration_tasks', { project_id });
   assert.equal(tasks.mode, 'optimizado');
+  assert(tasks.background_guide.places.includes('bosque'));
+  assert(tasks.interaction_guide.spec.includes('handoff'));
+  assert(tasks.interaction_guide.motion.includes('animated_html'));
+  assert(tasks.interaction_guide.perspective.includes('turn-away'));
+  assert(tasks.interaction_guide.environment.includes('pick-up'));
   assert.equal(tasks.style.description, 'acuarela suave, trazos finos');
   assert(tasks.tasks.length >= 3 && tasks.tasks.every((t) => t.ready && t.narration && t.scene_id));
   assert(tasks.rules.allowed_elements.includes('path') && !tasks.rules.allowed_elements.includes('script'));

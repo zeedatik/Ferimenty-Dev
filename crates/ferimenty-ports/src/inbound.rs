@@ -156,6 +156,19 @@ pub trait IllustrationService: Send + Sync {
         svg: String,
         motion: Option<ferimenty_domain::ArtMotion>,
         expected_version: Option<u64>,
+    ) -> Result<SceneSubmitReport, FerimentyError> {
+        self.submit_scene_art_with_background(id, beat, svg, motion, None, expected_version)
+            .await
+    }
+    /// Primer plano transparente con decorado del motor local si se solicita.
+    async fn submit_scene_art_with_background(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        svg: String,
+        motion: Option<ferimenty_domain::ArtMotion>,
+        background: Option<ferimenty_domain::ArtBackdrop>,
+        expected_version: Option<u64>,
     ) -> Result<SceneSubmitReport, FerimentyError>;
     /// Plan visual: por escena, qué se debe ver, dónde, con qué plano, quién actúa y qué se mueve. Se revisa con reglas
     /// deterministas (acción con cuerpo, variedad de planos, dos piezas en movimiento, en qué se distingue de la
@@ -208,6 +221,14 @@ pub trait IllustrationService: Send + Sync {
         _svg: String,
     ) -> Result<Vec<String>, FerimentyError> {
         Err(FerimentyError::NotFound("piezas del proyecto".into()))
+    }
+    /// Copia piezas de la historia elegida para la continuación, incluidas sus dependencias.
+    async fn import_art_assets(
+        &self,
+        _id: &ProjectId,
+        _pieces: Vec<String>,
+    ) -> Result<Vec<String>, FerimentyError> {
+        Err(FerimentyError::NotFound("piezas del reparto".into()))
     }
     /// Ids de las piezas reutilizables que ya tiene el proyecto.
     async fn art_assets(&self, _id: &ProjectId) -> Result<Vec<String>, FerimentyError> {

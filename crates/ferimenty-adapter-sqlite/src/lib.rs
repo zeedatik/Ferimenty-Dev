@@ -17,32 +17,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// Migraciones en orden; `user_version = índice + 1` tras aplicarlas. Nunca se editan, solo se añaden.
-pub const MIGRATIONS: &[&str] = &["
-CREATE TABLE projects (
-    id            TEXT PRIMARY KEY,
-    version       INTEGER NOT NULL,
-    nombre        TEXT NOT NULL,
-    estado        TEXT NOT NULL,
-    actualizado_us INTEGER NOT NULL,
-    doc           TEXT NOT NULL
-);
-CREATE INDEX idx_projects_updated ON projects(actualizado_us DESC);
-CREATE TABLE jobs (
-    id         TEXT PRIMARY KEY,
-    project_id TEXT NOT NULL,
-    status     TEXT NOT NULL,
-    creado_us  INTEGER NOT NULL,
-    doc        TEXT NOT NULL
-);
-CREATE INDEX idx_jobs_project ON jobs(project_id, creado_us DESC);
-CREATE TABLE events (
-    project_id TEXT NOT NULL,
-    seq        INTEGER NOT NULL,
-    ts_us      INTEGER NOT NULL,
-    doc        TEXT NOT NULL,
-    PRIMARY KEY (project_id, seq)
-) WITHOUT ROWID;
-"];
+pub const MIGRATIONS: &[&str] = &[include_str!("v1.sql")];
 
 fn internal(e: impl std::fmt::Display) -> FerimentyError {
     FerimentyError::Internal(format!("sqlite: {e}"))

@@ -1,42 +1,43 @@
+import { idiomaApp, t, frase } from "./idioma.js";
 // Formato de fechas, duraciones, estados y etiquetas legibles.
 
 export const ESTADOS = {
-  BORRADOR: { texto: "Borrador", glifo: "pendiente" },
-  GUION_GENERADO: { texto: "Guion por revisar", glifo: "en_curso" },
-  GUION_APROBADO: { texto: "Guion aprobado", glifo: "hecha" },
-  SEGMENTADO: { texto: "Momentos clave listos", glifo: "hecha" },
-  AUDIO_LISTO: { texto: "Voz lista", glifo: "hecha" },
-  IMAGENES_LISTAS: { texto: "Escenas listas", glifo: "hecha" },
-  ENSAMBLADO: { texto: "Video listo", glifo: "hecha" },
+  BORRADOR: { texto: t("Borrador"), glifo: "pendiente" },
+  GUION_GENERADO: { texto: t("Guion por revisar"), glifo: "en_curso" },
+  GUION_APROBADO: { texto: t("Guion aprobado"), glifo: "hecha" },
+  SEGMENTADO: { texto: t("Momentos clave listos"), glifo: "hecha" },
+  AUDIO_LISTO: { texto: t("Voz lista"), glifo: "hecha" },
+  IMAGENES_LISTAS: { texto: t("Escenas listas"), glifo: "hecha" },
+  ENSAMBLADO: { texto: t("Video listo"), glifo: "hecha" },
   EDITADO: { texto: "Editado, falta renderizar", glifo: "en_curso" },
 };
 
 export const infoEstado = (estado) => ESTADOS[estado] || { texto: String(estado), glifo: "pendiente" };
 
 export const ETAPA_NOMBRE = {
-  script: "Guion",
-  segment: "Segmentación",
-  voice: "Voz",
-  scenes: "Escenas",
-  assemble: "Ensamblado",
+  script: t("Guion"),
+  segment: t("Segmentación"),
+  voice: t("Voz"),
+  scenes: t("Escenas"),
+  assemble: t("Ensamblado"),
 };
 // Etapa del servidor -> alias de ruta POST /etapas/{...}
 export const ETAPA_RUTA = { script: "guion", segment: "segmentar", voice: "audio", scenes: "imagenes", assemble: "ensamblar" };
 export const ETAPA_DESDE_RUTA = Object.fromEntries(Object.entries(ETAPA_RUTA).map(([k, v]) => [v, k]));
 
 export const ETAPA_AYUDA = {
-  script: "Escribe el guion y lo evalúa un critico hasta superar el umbral.",
-  segment: "Divide el guion aprobado en momentos clave.",
-  voice: "Sintetiza la voz de cada momento clave y calcula los tiempos.",
-  scenes: "Diseña y captura una imagen PNG por momento clave.",
-  assemble: "Une voz, imágenes y subtítulos en un MP4.",
+  script: t("Escribe el guion y lo evalúa un critico hasta superar el umbral."),
+  segment: t("Divide el guion aprobado en momentos clave."),
+  voice: t("Sintetiza la voz de cada momento clave y calcula los tiempos."),
+  scenes: t("Diseña y captura una imagen PNG por momento clave."),
+  assemble: t("Une voz, imágenes y subtítulos en un MP4."),
 };
 export const ETAPA_VERBO = {
-  script: "Generar guion",
-  segment: "Segmentar",
-  voice: "Generar voz",
-  scenes: "Generar escenas",
-  assemble: "Renderizar video",
+  script: t("Generar guion"),
+  segment: t("Segmentar"),
+  voice: t("Generar voz"),
+  scenes: t("Generar escenas"),
+  assemble: t("Renderizar video"),
 };
 
 // Estados del proyecto en los que cada etapa puede lanzarse (docs/14 §3.2, required_state_for).
@@ -50,42 +51,42 @@ export const ESTADOS_PARA_ETAPA = {
 };
 
 export const ESTADO_ETAPA = {
-  pendiente: { texto: "Pendiente", glifo: "pendiente" },
-  en_curso: { texto: "En curso", glifo: "en_curso" },
-  hecha: { texto: "Hecha", glifo: "hecha" },
-  fallida: { texto: "Con error", glifo: "error" },
-  cancelada: { texto: "Cancelada", glifo: "cancelada" },
-  bloqueada: { texto: "Esperando la etapa anterior", glifo: "bloqueada" },
+  pendiente: { texto: t("Pendiente"), glifo: "pendiente" },
+  en_curso: { texto: t("En curso"), glifo: "en_curso" },
+  hecha: { texto: t("Hecha"), glifo: "hecha" },
+  fallida: { texto: t("Con error"), glifo: "error" },
+  cancelada: { texto: t("Cancelada"), glifo: "cancelada" },
+  bloqueada: { texto: t("Esperando la etapa anterior"), glifo: "bloqueada" },
 };
 
 export const TIPO_BEAT = {
-  title: "Título", solo: "Un personaje", duo: "Dos personajes", prop: "Objeto", compare: "Comparación",
-  thought: "Pensamiento", alert: "Alerta", stat: "Dato", quote: "Cita", list: "Lista", cta: "Cierre",
+  title: t("Título"), solo: t("Un personaje"), duo: t("Dos personajes"), prop: t("Objeto"), compare: t("Comparación"),
+  thought: t("Pensamiento"), alert: t("Alerta"), stat: t("Dato"), quote: t("Cita"), list: t("Lista"), cta: t("Cierre"),
 };
-export const EMOCION = { neutral: "neutral", tension: "tensión", humor: "humor", revelation: "revelación", calm: "calma" };
+export const EMOCION = { neutral: "neutral", tension: t("tensión"), humor: "humor", revelation: t("revelación"), calm: "calma" };
 export const FASE = { gancho: "gancho", concepto: "concepto", mecanismo: "mecanismo", ejemplo: "ejemplo", peligro: "peligro", cierre: "cierre" };
 export const ESTADO_ESCENA = {
-  pendiente: "Pendiente", valida: "Válida", capturada: "Capturada", con_advertencias: "Con advertencias",
-  fallida: "Fallida", respaldo: "Plantilla de respaldo",
+  pendiente: t("Pendiente"), valida: t("Válida"), capturada: t("Capturada"), con_advertencias: t("Con advertencias"),
+  fallida: t("Fallida"), respaldo: t("Plantilla de respaldo"),
 };
 
 export function fechaRelativa(iso) {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "";
-  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  if (s < 60) return "hace unos segundos";
+  const fecha = Date.parse(iso);
+  if (Number.isNaN(fecha)) return "";
+  const s = Math.max(0, Math.round((Date.now() - fecha) / 1000));
+  if (s < 60) return t("hace unos segundos", "a few seconds ago");
   const m = Math.round(s / 60);
-  if (m < 60) return `hace ${m} min`;
+  if (m < 60) return t(`hace ${m} min`, `${m} min ago`);
   const hh = Math.round(m / 60);
-  if (hh < 24) return `hace ${hh} h`;
+  if (hh < 24) return t(`hace ${hh} h`, `${hh} h ago`);
   const d = Math.round(hh / 24);
-  if (d < 30) return d === 1 ? "ayer" : `hace ${d} días`;
-  return new Date(t).toLocaleDateString("es");
+  if (d < 30) return d === 1 ? t("ayer", "yesterday") : frase`hace ${d} días`;
+  return new Date(fecha).toLocaleDateString(idiomaApp());
 }
 
 export function segundos(n) {
   if (n == null || Number.isNaN(Number(n))) return "–";
-  return `${Number(n).toFixed(1).replace(".", ",")} s`;
+  return `${Number(n).toLocaleString(idiomaApp(), { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} s`;
 }
 
 export function duracionLarga(seg) {

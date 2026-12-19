@@ -155,11 +155,11 @@ pub fn v2_part(name: &str) -> &'static str {
     part(name)
 }
 
-/// Variable de entorno que activa el prompt v2 del dibujante (sin los ejemplos que el modelo copia).
+/// El valor 0 recupera el prompt histórico del dibujante para comparaciones.
 pub const DRAWER_V2_FLAG: &str = "FERIMENTY_SCENE_DRAWER_V2";
 
 pub fn drawer_v2_enabled() -> bool {
-    std::env::var(DRAWER_V2_FLAG).is_ok_and(|v| v == "1")
+    !std::env::var(DRAWER_V2_FLAG).is_ok_and(|v| v == "0")
 }
 
 /// El prompt de sistema del dibujante local. La v2 quita la media luna y la franja de ejemplo (el

@@ -26,6 +26,8 @@ pub struct AppDeps {
     pub tts: Arc<dyn SpeechSynthesizer>,
     pub aligner: Arc<dyn SubtitleAligner>,
     pub capturer: Arc<dyn SceneCapturer>,
+    pub vision: Option<Arc<dyn ferimenty_ports::VisionReviewer>>,
+    pub illustrator: Option<Arc<dyn ferimenty_ports::LocalIllustrator>>,
     /// Captura de fotogramas del motor `animated_html` (contrato v11).
     pub motion: Arc<dyn MotionCapturer>,
     pub assembler: Arc<dyn VideoAssembler>,

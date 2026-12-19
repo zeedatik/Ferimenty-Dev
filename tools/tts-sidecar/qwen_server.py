@@ -65,7 +65,7 @@ def load_builtin(builtin_dir):
         if not ID_RE.match(v["id"]):
             continue
         wav = (Path(builtin_dir) / v["ref_wav"]).resolve()
-        if not str(wav).startswith(str(Path(builtin_dir).resolve())) or not wav.is_file():
+        if not wav.is_relative_to(Path(builtin_dir).resolve()) or not wav.is_file():
             continue
         out[v["id"]] = {**v, "wav": str(wav), "tipo": "builtin"}
     return out
@@ -135,7 +135,7 @@ def ensure_model():
 def split_text(text):
     """Frases cortas: el motor neuronal mantiene mejor el ritmo y no divaga en textos largos."""
     text = " ".join(text.split())
-    parts = re.split(r"(?<=[.!?…;:])\s+", text)
+    parts = re.split(r"(?<!a\.m\.)(?<!p\.m\.)(?<=[.!?…;:])\s+", text, flags=re.IGNORECASE)
     out = []
     for p in parts:
         p = p.strip()
@@ -161,7 +161,7 @@ def synthesize(text, language, voice):
     import numpy as np
 
     model = ensure_model()
-    lang = LANGS.get(language.split("-")[0].lower(), "auto")
+    lang = LANGS.get(language.lower().replace("_", "-").split("-")[0], "auto")
     pieces = []
     for seg in split_text(text):
         words = len(seg.split())
@@ -292,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 vid = str(voice_req.get("id", "default"))
                 if vid == "default":
-                    vid = State.args.default_voice
+                    vid = "qwen-en-ryan" if language.lower().replace("_", "-").split("-")[0] == "en" and "qwen-en-ryan" in voices else State.args.default_voice
                 voice = voices.get(vid) if ID_RE.match(vid) else None
             if voice is None:
                 return self._send(404, {"error": "voz desconocida"})

@@ -385,7 +385,7 @@ const TOTAL_MODELO = 1_309_000_000;
 let motor = { estado: "no_instalado", motor: "Qwen3-TTS (local, MLX)", modelo: "Qwen3-TTS-12Hz-0.6B-Base-8bit", bytes_hechos: 0, bytes_total: TOTAL_MODELO, clonacion: true };
 let temporizador = null;
 const vocesPropias = [];
-const referenciasEstilo = [];
+const bibliotecaEstilos = new Map();
 const marcasManuales = new Map();
 async function crudo(req) { const trozos = []; let n = 0; for await (const t of req) { n += t.length; if (n > 6 * 1024 * 1024) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "imagen demasiado grande"); trozos.push(t); } return Buffer.concat(trozos); }
 
@@ -503,6 +503,7 @@ async function arranqueMock(req, res, m, s) {
   }
   throw new HttpError(404, "NOT_FOUND", "ruta desconocida");
 }
+let idiomaMock = "es";
 reiniciarCuenta({ estado: process.argv.includes("--primer-arranque") ? "sin_decidir" : "invitado" });
 reiniciarArranque({ primer: process.argv.includes("--primer-arranque") });
 
@@ -558,7 +559,7 @@ async function clonarMock(req, res, q) {
   if (!(datos.subarray(0, 4).toString() === "RIFF" || datos.subarray(0, 3).toString() === "ID3" || datos.subarray(0, 4).toString() === "OggS")) err("sample_format", "el archivo no es un audio admitido");
   if (vocesPropias.length >= 3) err("voice_limit", "ya tienes 3 voces propias");
   const id = "clon-" + sha(datos).slice(0, 12);
-  if (!vocesPropias.some((v) => v.id === id)) vocesPropias.push({ id, nombre: (q.get("nombre") || "Mi voz").slice(0, 60), idioma: "es", tipo: "sample", calidad: "alta" });
+  if (!vocesPropias.some((v) => v.id === id)) vocesPropias.push({ id, nombre: (q.get("nombre") || "Mi voz").slice(0, 60), idioma: q.get("idioma") || "es", tipo: "sample", calidad: "alta" });
   return ok(res, vocesPropias.find((v) => v.id === id), 201);
 }
 
@@ -579,6 +580,9 @@ async function api(req, res, url) {
   }
   if (s[1] === "proyectos" && s[3] === "ilustraciones" && m === "GET") return ok(res, { mode: "hibrido", style: null, width: 1080, height: 1920, rules: { viewbox: "0 0 100 100", max_bytes: 16384, max_nodes: 40, allowed_elements: ["path"], palette: ["ink"], notes: [] }, tasks: [] });
   if (s[1] === "proyectos" && s[3] === "estilo" && s[4] === "referencias") {
+    const p = get(s[2]);
+    const estilo = (p.ajustes.ia ??= {}).style ??= {};
+    const referenciasEstilo = estilo.references ??= [];
     if (m === "POST") {
       const datos = await crudo(req);
       const png = datos.subarray(0, 8).toString("latin1") === "\x89PNG\r\n\x1a\n";
@@ -601,9 +605,44 @@ async function api(req, res, url) {
   if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
   if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
   if (s[1] === "estilos") {
-    if (m === "GET" && !s[2]) return ok(res, { estilos: [] });
-    if (m === "POST" && !s[2]) { const c = await cuerpo(req); return ok(res, { id: "estilo-1", nombre: c.nombre, descripcion: c.descripcion, imagenes: [] }); }
-    if (m === "DELETE" || m === "PUT") return ok(res, { ok: true });
+    if (m === "GET" && !s[2]) return ok(res, { estilos: [...bibliotecaEstilos.values()].map(({ estilo }) => estilo) });
+    if (m === "POST" && !s[2]) {
+      const { nombre, descripcion } = await cuerpo(req);
+      const estilo = { id: randomUUID(), nombre, descripcion, imagenes: [] };
+      bibliotecaEstilos.set(estilo.id, { estilo, archivos: new Map() });
+      return ok(res, estilo, 201);
+    }
+    const guardado = bibliotecaEstilos.get(s[2]);
+    if (!guardado) throw new HttpError(404, "NOT_FOUND", "estilo no encontrado");
+    const { estilo, archivos } = guardado;
+    if (m === "POST" && s[3] === "imagenes" && !s[4]) {
+      const buf = await crudo(req);
+      const id = sha(buf).slice(0, 32);
+      if (!archivos.has(id)) {
+        archivos.set(id, buf);
+        estilo.imagenes.push({ id, mime: "image/png" });
+      }
+      return ok(res, estilo, 201);
+    }
+    if (m === "GET" && s[3] === "imagenes" && archivos.has(s[4])) return enviarRango(req, res, archivos.get(s[4]), "image/png");
+    if (m === "DELETE" && s[3] === "imagenes" && archivos.delete(s[4])) {
+      estilo.imagenes = estilo.imagenes.filter((imagen) => imagen.id !== s[4]);
+      return ok(res, estilo);
+    }
+    if (m === "DELETE" && !s[3]) { bibliotecaEstilos.delete(s[2]); return ok(res, { ok: true }); }
+    if (m === "PUT" && !s[3]) {
+      const { nombre, descripcion } = await cuerpo(req);
+      return ok(res, Object.assign(estilo, { nombre, descripcion }));
+    }
+  }
+  if (s[1] === "configuracion" && s[2] === "idioma") {
+    if (m === "GET") return ok(res, { idioma: idiomaMock });
+    if (m === "PUT") {
+      const body = await cuerpo(req);
+      if (!["es", "en"].includes(body.idioma)) throw new HttpError(400, "SCHEMA_INVALID", "idioma inválido");
+      idiomaMock = body.idioma;
+      return ok(res, { idioma: idiomaMock });
+    }
   }
   if (s[1] === "configuracion" && s[2] === "modelo-local") {
     if (m === "GET") return ok(res, { actual: null, servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M"] }] });
@@ -630,7 +669,7 @@ async function api(req, res, url) {
     if (m === "POST") {
       const c = await cuerpo(req);
       if (!c.nombre || !String(c.nombre).trim()) throw new HttpError(400, "SCHEMA_INVALID", "falta el nombre", { campo: "nombre" });
-      if (!c.prompt_inicial || String(c.prompt_inicial).length > 2000) throw new HttpError(400, "SCHEMA_INVALID", "idea ausente o demasiado larga", { campo: "prompt_inicial" });
+      if (!c.prompt_inicial || Array.from(String(c.prompt_inicial)).length > 12000) throw new HttpError(400, "SCHEMA_INVALID", "idea ausente o demasiado larga", { campo: "prompt_inicial" });
       const d = Number(c.duracion_objetivo_seg); if (!(d >= 30 && d <= 600)) throw new HttpError(400, "SCHEMA_INVALID", "duración fuera de 30..600 s", { campo: "duracion_objetivo_seg" });
       const p = { id: randomUUID(), nombre: c.nombre.trim(), prompt_inicial: c.prompt_inicial, duracion_objetivo_seg: d, estado: "BORRADOR", version: 1, ajustes: { ...json("proyecto-borrador.json").ajustes, ...(c.ajustes || {}) }, guion: { versiones: [], aprobado_por_usuario: false, version_aprobada: null }, personajes: [], beats: [], siguiente_beat: 1, creado_en: ahora(), actualizado_en: ahora(), _ev: [], _seq: 0, _stale: { audio: new Set(), escena: new Set() }, _activo: null, _cancelar: false, _subs: new Set(), _renders: [] };
       proyectos.set(p.id, p); return ok(res, { id: p.id, estado: p.estado }, 201);

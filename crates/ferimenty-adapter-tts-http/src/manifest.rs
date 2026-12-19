@@ -16,6 +16,14 @@ pub const VOICE_QWEN_ES_F: &[u8] =
 pub const VOICE_QWEN_ES_M: &[u8] =
     include_bytes!("../../../tools/tts-sidecar/voices/qwen-es-m.wav");
 
+pub const VOICE_QWEN_EN_RYAN: &[u8] =
+    include_bytes!("../../../tools/tts-sidecar/voices/qwen-en-ryan.wav");
+pub const VOICE_QWEN_EN_AIDEN: &[u8] =
+    include_bytes!("../../../tools/tts-sidecar/voices/qwen-en-aiden.wav");
+
+pub const VOICE_QWEN_EN_SERENA: &[u8] =
+    include_bytes!("../../../tools/tts-sidecar/voices/qwen-en-serena.wav");
+
 /// Servidores desde los que se acepta descargar (y redirecciones). Todo `https`.
 pub const ALLOWED_HOST_SUFFIXES: [&str; 4] = [
     "huggingface.co",

@@ -22,7 +22,7 @@ pub struct CompiledScene {
     pub metrics_script_present: bool,
 }
 
-const SCRIPT: &str = "window.__scene={ready:document.fonts.ready.then(()=>true),metrics:()=>[...document.querySelectorAll('[data-m]')].map(e=>{const r=e.getBoundingClientRect();return{id:e.id,kind:e.dataset.m,x:r.x,y:r.y,w:r.width,h:r.height,sw:e.scrollWidth,cw:e.clientWidth}})};";
+const SCRIPT: &str = "window.__scene={ready:document.fonts.ready.then(()=>true),metrics:()=>[...document.querySelectorAll('[data-m]')].map(e=>{const r=e.getBoundingClientRect();return{id:e.id,kind:e.dataset.m,cropBottom:e.hasAttribute('data-crop-bottom'),x:r.x,y:r.y,w:r.width,h:r.height,sw:e.scrollWidth,cw:e.clientWidth}})};";
 
 fn n(x: f32) -> String {
     let s = format!("{x:.1}");
@@ -92,6 +92,7 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
     let (left_y, right_y) = match c.pose.as_str() {
         "corre" | "marcha" => (shoulder - 0.12, shoulder + 0.12),
         "senala" | "point" => (shoulder + 0.18, shoulder - 0.10),
+        "senala-arriba" => (shoulder + 0.18, -0.26),
         "levanta-mano" => (shoulder + 0.18, shoulder - 0.38),
         "guardia" | "jump" | "cover" => (shoulder - 0.15, shoulder - 0.15),
         _ => (shoulder + 0.19, shoulder + 0.19),
@@ -160,6 +161,7 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
 fn cast_from_behind(spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut String) {
     let look = spec.cast[it.idx].look.as_ref();
     let (skin, coat) = look.map_or(("#b67a5c", "#3d628b"), crate::cast_art::rider_colors);
+    let hair_color = look.map_or("var(--ink)", crate::cast_art::hair_color);
     let hair = look.map_or(
         "M-18 5Q-21-26 1-29Q23-27 20 6Z",
         crate::cast_art::hair_shape,
@@ -172,6 +174,15 @@ fn cast_from_behind(spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut 
         n(it.size / 100.0)
     );
     match style {
+        CharacterArt::Human | CharacterArt::Comic => {
+            crate::cast_art::alternate_views(
+                out,
+                &spec.cast[it.idx],
+                ferimenty_domain::FigureView::Back,
+                115,
+                style == CharacterArt::Comic,
+            );
+        }
         CharacterArt::Stickman => {
             let _ = write!(
                 out,
@@ -181,13 +192,13 @@ fn cast_from_behind(spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut 
         CharacterArt::Pixel => {
             let _ = write!(
                 out,
-                r#"<path d="M-12-28H12V-22H20V5H-20V-22H-12ZM-16 56H18V115H5V79H-3V115H-16Z" fill="var(--ink)"/><path d="M-7 5H8V20H-7Z" fill="{skin}"/><path d="M-18 18H19V25H28V62H-27V25H-18Z" fill="{coat}"/><path d="M-16 28H17V34H-16Z" fill="var(--fg)" opacity=".3"/>"#
+                r#"<path d="M-12-28H12V-22H20V5H-20V-22H-12Z" fill="{hair_color}"/><path d="M-16 56H18V115H5V79H-3V115H-16Z" fill="var(--ink)"/><path d="M-7 5H8V20H-7Z" fill="{skin}"/><path d="M-18 18H19V25H28V62H-27V25H-18Z" fill="{coat}"/><path d="M-16 28H17V34H-16Z" fill="var(--fg)" opacity=".3"/>"#
             );
         }
         _ => {
             let _ = write!(
                 out,
-                r#"<path d="M-13 55L-16 112H-3L3 73L8 112H22L15 53Z" fill="var(--ink)"/><path d="M-23 29Q-17 14 0 14Q17 14 23 29L19 61H-17Z" fill="{coat}" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M-6 0H8V20H-6Z" fill="{skin}"/><ellipse cy="-8" rx="19" ry="21" fill="{skin}"/><path d="M-15 0Q-24-21-11-27Q8-34 18-17Q24-5 14 6Q3 14-10 7Z" fill="var(--ink)"/><path d="{hair}" fill="var(--ink)"/><path d="M-21 31L-30 56M22 31L29 53" stroke="{coat}" stroke-width="9" stroke-linecap="round"/><path d="M-4 29L-1 51" stroke="var(--fg)" opacity=".32" stroke-width="2"/>"#
+                r#"<path d="M-13 55L-16 112H-3L3 73L8 112H22L15 53Z" fill="var(--ink)"/><path d="M-23 29Q-17 14 0 14Q17 14 23 29L19 61H-17Z" fill="{coat}" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M-6 0H8V20H-6Z" fill="{skin}"/><ellipse cy="-8" rx="19" ry="21" fill="{skin}"/><path d="M-15 0Q-24-21-11-27Q8-34 18-17Q24-5 14 6Q3 14-10 7Z" fill="{hair_color}"/><path d="{hair}" fill="{hair_color}"/><path d="M-21 31L-30 56M22 31L29 53" stroke="{coat}" stroke-width="9" stroke-linecap="round"/><path d="M-4 29L-1 51" stroke="var(--fg)" opacity=".32" stroke-width="2"/>"#
             );
         }
     }
@@ -218,20 +229,82 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, style: CharacterArt, out:
             n(y),
             n(size / 100.0)
         );
+        let stage = spec.composition.as_ref().and_then(|comp| comp.staging);
+        let pose = match (stage, it.idx) {
+            (Some(Staging::OpenDoor), _) => "door",
+            (Some(Staging::SitDown), _) => "sit",
+            (Some(Staging::PickUp), _) => "pickup",
+            (Some(Staging::ClimbStairs), _) => "stairs",
+            (Some(Staging::Hammer), _) => "hammer",
+            (Some(Staging::Presenting | Staging::Handoff), 0) => "offer",
+            (Some(Staging::Handoff), _) => "receive",
+            (Some(Staging::Conversation), 0) => "speak",
+            (Some(Staging::Conversation | Staging::Presenting), _) => "listen",
+            (Some(Staging::Facing), _) => "gaze",
+            (Some(Staging::Embrace), _) => "embrace",
+            _ => &c.pose,
+        };
+        let detailed = matches!(style, CharacterArt::Human | CharacterArt::Comic);
+        if detailed {
+            crate::cast_art::environment(out, pose);
+            let emotion = match c.expression.as_str() {
+                "happy" | "joy" | "relieved" => "smile",
+                "sad" | "worried" => "sad",
+                "surprised" => "surprise",
+                "scared" => "fear",
+                _ => "rest",
+            };
+            let action = match pose {
+                "door" | "sit" | "pickup" | "stairs" | "hammer" => pose,
+                "offer" | "receive" | "speak" | "listen" | "gaze" | "embrace" | "levanta-mano"
+                | "senala-arriba" | "senala" | "entrando" | "corre" | "marcha" | "escribe" => pose,
+                _ => "rest",
+            };
+            let _ = write!(
+                out,
+                r#"<g data-performer="{}" data-action="{action}" data-emotion="{emotion}" data-unit="{}" data-stage="{} {} {feet}">"#,
+                it.idx,
+                n(size / 100.),
+                n(it.cx),
+                n(y)
+            );
+        }
+        let view = spec
+            .viewpoint
+            .filter(|_| detailed && spec.cast.len() == 1 && stage.is_none());
+        if view.is_some() {
+            out.push_str(r#"<g data-forward="" display="none">"#);
+        }
+        let mirrored = detailed && it.idx == 1 && pose != c.pose;
+        if mirrored {
+            out.push_str(r#"<g transform="scale(-1 1)">"#);
+        }
         crate::cast_art::figure(
             out,
             style,
             &c.id,
-            &c.pose,
+            if detailed { pose } else { &c.pose },
             &c.expression,
             feet,
             c.look.as_ref(),
         );
+        if mirrored {
+            out.push_str("</g>");
+        }
         if let Some(outfit) = &c.outfit {
             let symbol = format!("o-{outfit}");
             if cx.cat.symbol(&symbol).is_some() {
+                out.push_str(r#"<g data-part="accessory">"#);
                 out.push_str(&cx.use_(&symbol, -28.0, -29.0, 56.0, 56.0));
+                out.push_str("</g>");
             }
+        }
+        if let Some(view) = view {
+            out.push_str("</g>");
+            crate::cast_art::alternate_views(out, c, view, feet, style == CharacterArt::Comic);
+        }
+        if detailed {
+            out.push_str("</g>");
         }
         out.push_str("</g>\n");
         return;
@@ -732,6 +805,9 @@ pub fn compile_to_html_with_title(
             match spec.bg.scene.as_deref() {
                 Some("calle" | "ciudad") => "bg-pixel-pueblo",
                 Some("montana") => "bg-pixel-campo",
+                Some("bosque") => "bg-pixel-bosque",
+                Some("mar-abierto") => "bg-pixel-mar-abierto",
+                Some("bajo-agua") => "bg-pixel-bajo-agua",
                 Some("espacio") => "bg-pixel-espacio",
                 Some("vagon") => "bg-vagon",
                 Some(_) => "bg-pixel-interior",
@@ -748,9 +824,67 @@ pub fn compile_to_html_with_title(
             }
         })
     };
-    if let Some(backdrop) = backdrop.filter(|id| assets.symbol(id).is_some()) {
+    let assisted = spec.art.is_some() && spec.bg.assistance.is_some();
+    let hide_titles = spec
+        .art
+        .as_ref()
+        .and_then(|a| a.motion.as_ref())
+        .and_then(|m| m.rig.as_ref())
+        .is_some_and(|r| r["hide_titles"] == true);
+    let mut glow = None;
+    let local = spec
+        .bg
+        .local_png
+        .as_deref()
+        .filter(|_| assisted || (spec.art.is_none() && !is_info && staging.is_none()))
+        .and_then(crate::local_backdrop);
+    let environment = local.as_ref().map(|(_, light)| *light).or_else(|| {
+        spec.bg
+            .assistance
+            .as_ref()
+            .map(|bg| crate::lighting::Environment::vector(&bg.place))
+    });
+    if let Some((uri, _)) = &local {
+        let _ = writeln!(
+            art,
+            r#"<image data-local-background="true" href="{uri}" width="{wu}" height="{hu}" preserveAspectRatio="xMidYMid slice"/><rect width="{wu}" height="{hu}" fill="var(--bg)" opacity=".16"/>"#
+        );
+    } else if let Some(backdrop) = backdrop.filter(|id| assets.symbol(id).is_some()) {
         let _ = writeln!(art, "{}", cx.use_(&backdrop, 0.0, 0.0, w, h));
+        if (!is_info || assisted)
+            && let Some(scene) = spec.bg.scene.as_deref()
+        {
+            glow = crate::lighting::ambient(&mut art, scene, style.character_art, w, h);
+            if !assisted
+                && scene == "biblioteca"
+                && glow.is_some()
+                && staging.is_none()
+                && !spec.composition.as_ref().is_some_and(|c| c.floor)
+            {
+                crate::lighting::library_floor(&mut art, &items, w, h);
+            }
+        }
     }
+    if spec.art.is_none() && !is_info {
+        let feet = items
+            .iter()
+            .filter(|i| i.is_cast && i.feet > 0.)
+            .map(|i| i.cy + i.feet)
+            .reduce(f32::max);
+        crate::atmosphere::draw(&mut art, spec, w, h, feet);
+    }
+    if let Some(light) = &environment {
+        if show_title && !hide_titles {
+            let _ = write!(
+                art,
+                r#"<rect width="{wu}" height="{}" fill="url(#{sid}-title-shade)"/>"#,
+                n(h * 0.235)
+            );
+        }
+        light.supports(&mut art, &sid, spec, &items, (w, h));
+    }
+    // Separado del SVG del autor para no alterar sus grupos, pistas ni coordenadas.
+    let underlay = assisted.then(|| std::mem::take(&mut art));
     if staging == Some(Staging::Riding)
         && let Some(bike) = placed
             .iter()
@@ -919,6 +1053,7 @@ pub fn compile_to_html_with_title(
     }
     // Suelo (contrato v12): banda bajo los pies que usa el espacio inferior.
     if composed
+        && environment.is_none()
         && (spec.composition.as_ref().is_some_and(|c| c.floor)
             || composition::grounded_prop(spec, assets).is_some())
         && let Some(fy) = placed
@@ -941,6 +1076,9 @@ pub fn compile_to_html_with_title(
     if is_info {
         info_art(&mut cx, spec, style, &mut art, &mut labels, (w, h, vert));
     }
+    if !is_info && environment.is_none() {
+        crate::lighting::shadows(&mut art, spec, style.character_art, &items);
+    }
     let floating_fragment = !spec.props.iter().any(|p| p.id == crate::DRAWN_PROP_ID);
     let [fx, fy, fs] = lay.fragment;
     let fragment_position = [fx * w, fy * h, fs * base];
@@ -952,9 +1090,57 @@ pub fn compile_to_html_with_title(
             if matches!(staging, Some(Staging::StepsIntoDepth | Staging::LookingOut)) {
                 cast_from_behind(spec, it, style.character_art, &mut art);
             } else {
+                let measure = composed
+                    && it.feet > 0.0
+                    && !matches!(
+                        style.character_art,
+                        CharacterArt::Legacy | CharacterArt::Stickman
+                    );
+                if measure {
+                    let crop = if spec
+                        .composition
+                        .as_ref()
+                        .is_some_and(|c| c.shot != ferimenty_domain::ShotScale::General)
+                    {
+                        r#" data-crop-bottom="true""#
+                    } else {
+                        ""
+                    };
+                    let _ = write!(
+                        art,
+                        r#"<g data-m="actor" id="{sid}-actor-{}"{crop}>"#,
+                        it.idx
+                    );
+                }
                 cast_svg(&mut cx, spec, it, style.character_art, &mut art);
+                if measure {
+                    art.push_str("</g>");
+                }
             }
         } else if let Some(p) = spec.props.get(it.idx) {
+            let held = matches!(
+                staging,
+                Some(Staging::Handoff | Staging::Presenting | Staging::PickUp)
+            ) && matches!(
+                style.character_art,
+                CharacterArt::Human | CharacterArt::Comic
+            );
+            let obstacle = !held
+                && spec.cast.len() == 1
+                && matches!(spec.cast[0].pose.as_str(), "marcha" | "corre" | "entrando");
+            if obstacle {
+                let _ = write!(
+                    art,
+                    r#"<g data-obstacle="{} {} {} {}">"#,
+                    n(it.cx),
+                    n(it.cy),
+                    n(it.hw),
+                    n(it.down)
+                );
+            }
+            if held {
+                art.push_str(r#"<g data-part="held">"#);
+            }
             let custom = format!("draw-{}", p.id);
             let symbol = if assets.symbol(&custom).is_some() {
                 custom
@@ -1041,6 +1227,9 @@ pub fn compile_to_html_with_title(
                     );
                 }
             }
+            if held || obstacle {
+                art.push_str("</g>");
+            }
         }
         if tpl.has_deco("labels") {
             let name = if it.is_cast {
@@ -1065,6 +1254,27 @@ pub fn compile_to_html_with_title(
                     esc(&l)
                 );
             }
+        }
+    }
+    if staging == Some(Staging::Embrace) && spec.cast.len() == 2 {
+        for actor in items.iter().filter(|it| it.is_cast) {
+            let side = if actor.idx == 0 { 1.0 } else { -1.0 };
+            let _ = write!(
+                art,
+                r#"<g data-contact="embrace" data-owner="{}" transform="translate({} {}) scale({} {})">"#,
+                actor.idx,
+                n(actor.cx),
+                n(actor.cy),
+                n(side * actor.size / 100.),
+                n(actor.size / 100.)
+            );
+            crate::cast_art::embrace(
+                &mut art,
+                &spec.cast[actor.idx],
+                style.character_art == CharacterArt::Comic,
+                actor.idx == 0,
+            );
+            art.push_str("</g>");
         }
     }
     if let Some(c) = hero_item {
@@ -1176,6 +1386,18 @@ pub fn compile_to_html_with_title(
         css,
         ".pl{{position:absolute;font-weight:700;text-transform:uppercase;line-height:1.02;transform:translateY(-50%);color:var(--fg)}}.nm{{position:absolute;font-weight:700;line-height:1;color:var(--ink);transform:translate(-50%,-50%)}}.hd{{position:absolute;left:0;width:{wu}px;text-align:center;font-weight:700;text-transform:uppercase;line-height:1;transform:translateY(-50%);color:var(--fg)}}.hd em{{font-style:normal;color:var(--ac)}}"
     );
+    if let Some(color) = glow
+        && spec.art.is_none()
+    {
+        let _ = writeln!(
+            css,
+            ".art{{background:radial-gradient(ellipse 72% 65% at 19% 27%,{color}52,transparent)}}"
+        );
+    }
+    if environment.is_some() {
+        let selector = if assisted { ".art" } else { "[data-m=actor]" };
+        let _ = writeln!(css, "#{sid}-root {selector}{{filter:url(#{sid}-bounce)}}");
+    }
     let extra_icons: Vec<&str> = spec
         .figures
         .iter()
@@ -1200,12 +1422,27 @@ pub fn compile_to_html_with_title(
         }
     }
 
+    if spec.art.is_none()
+        && let Some(angle) = spec.elevation
+    {
+        let degrees = if angle == ferimenty_domain::ViewAngle::High {
+            -15
+        } else {
+            15
+        };
+        let distance = h * 4.;
+        let _ = write!(
+            css,
+            ".art{{transform-origin:50% 50%;transform:perspective({distance}px) rotateX({degrees}deg) scale(1.075)}}"
+        );
+    }
     let mut html = String::new();
     let mut policy = csp::scene_meta(&[csp::script_hash_source(SCRIPT)]);
-    if spec
-        .art
-        .as_ref()
-        .is_some_and(|a| a.svg.contains("href=\"data:image/png;base64,"))
+    if local.is_some()
+        || spec
+            .art
+            .as_ref()
+            .is_some_and(|a| a.svg.contains("href=\"data:image/png;base64,"))
     {
         policy = policy.replace("img-src 'none'", "img-src data:");
     }
@@ -1224,6 +1461,9 @@ pub fn compile_to_html_with_title(
         html,
         "<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><defs>"
     );
+    if let Some(light) = &environment {
+        light.defs(&mut html, &sid);
+    }
     for dom in &cx.need {
         if let Some(sym) = assets.symbol(dom) {
             let one: String = sym.lines().map(str::trim).collect();
@@ -1252,6 +1492,12 @@ pub fn compile_to_html_with_title(
         );
     }
     if let Some(drawn) = &spec.art {
+        if let Some(layer) = underlay {
+            let _ = writeln!(
+                html,
+                r#"<svg data-assisted-background="true" style="position:absolute;inset:0" width="{wu}" height="{hu}" viewBox="0 0 {wu} {hu}">{layer}</svg>"#
+            );
+        }
         // Escena completa de una IA de pago: sustituye al arte de la plantilla (el SVG ya viene saneado).
         let _ = writeln!(
             html,
@@ -1283,12 +1529,6 @@ pub fn compile_to_html_with_title(
             name = esc(&marker.subject),
         );
     }
-    let hide_titles = spec
-        .art
-        .as_ref()
-        .and_then(|art| art.motion.as_ref())
-        .and_then(|m| m.rig.as_ref())
-        .is_some_and(|r| r["hide_titles"] == true);
     if !hide_titles && !labels.is_empty() {
         html.push_str(&labels);
     }

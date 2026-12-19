@@ -89,3 +89,29 @@ fn schema_rejects_out_of_contract() {
         "hero requerido"
     );
 }
+
+#[test]
+fn perspective_and_atmosphere_are_closed_and_optional() {
+    let v = validator();
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../bench/fidelidad/iluminacion/P01.json"
+    ))
+    .unwrap();
+    assert!(v.is_valid(&doc));
+    doc["viewpoint"] = json!("turn-away");
+    doc["elevation"] = json!("high");
+    doc["atmosphere"] = json!(["rain", "water", "wind", "smoke", "vegetation"]);
+    assert!(v.is_valid(&doc));
+    let spec: SceneSpec = serde_json::from_value(doc.clone()).unwrap();
+    assert_eq!(spec.atmosphere.len(), 5);
+    for (key, invalid) in [
+        ("viewpoint", json!("orbit")),
+        ("elevation", json!("overhead")),
+        ("atmosphere", json!(["wind", "wind"])),
+        ("atmosphere", json!(["script"])),
+    ] {
+        let mut bad = doc.clone();
+        bad[key] = invalid;
+        assert!(!v.is_valid(&bad));
+    }
+}

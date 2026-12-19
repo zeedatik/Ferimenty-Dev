@@ -74,6 +74,10 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
         .route("/cuenta/cerrar-sesion", post(cuenta::sign_out))
         .route("/cuenta/abrir-web", post(cuenta::open_web))
         .route(
+            "/configuracion/idioma",
+            get(arranque::ui_language).put(arranque::set_ui_language),
+        )
+        .route(
             "/configuracion/modelo-local",
             get(arranque::local_model)
                 .put(arranque::set_local_model)

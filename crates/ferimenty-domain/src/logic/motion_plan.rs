@@ -643,7 +643,7 @@ mod tests {
     #[test]
     fn amplitude_ignores_static_offsets_and_counts_both_extremes() {
         let mut t = track("actor", 350.0, 45.0, 1.5);
-        t.keys[0] = t.keys[1].clone();
+        t.keys[0] = t.keys[1];
         t.keys[0].t = 0.0;
         assert_eq!(measure(&t, 1000.0), (0.0, 0.0, 0.0));
         t.keys[0].x = -350.0;

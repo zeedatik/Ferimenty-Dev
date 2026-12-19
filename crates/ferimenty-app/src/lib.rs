@@ -22,6 +22,7 @@ mod script_prompts;
 mod segmenter;
 mod stages;
 mod status;
+mod vision;
 mod voice_svc;
 
 pub mod scenario;
@@ -36,5 +37,6 @@ pub use segmenter::{RuleSegmenter, SegmentProposal};
 pub mod tags {
     pub const LLM: &str = "llm";
     pub const TTS: &str = "tts";
+    pub const DIFFUSION: &str = "diffusion";
     pub const CHROMIUM: &str = "chromium";
 }

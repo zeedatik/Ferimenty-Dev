@@ -97,7 +97,7 @@ fn supported_objects_and_riders_validate_in_every_preset_and_aspect() {
 fn every_new_pose_and_outfit_validates_and_compiles_deterministically() {
     let cat = AssetCatalog::embedded();
     assert!(cat.outfits.contains_key("bigote"));
-    assert_eq!(cat.poses.len(), 13);
+    assert_eq!(cat.poses.len(), 14);
     for outfit in cat.outfits.keys() {
         let v = spec_with("front", Some(outfit), "cuerpo");
         let r = validate_spec(&v, &style());
@@ -466,6 +466,52 @@ fn objects_use_catalog_scale_and_support_across_scenes() {
             }
             let html = compile_to_html(&spec, &tokens, catalog).html;
             assert!(html.contains(&catalog.grounded_props[prop].symbol));
+        }
+    }
+}
+
+#[test]
+fn natural_backdrops_compile_behind_the_subject_in_each_format_and_style() {
+    use ferimenty_domain::{Aspect, logic::catalog::CORE_STYLE_PRESETS};
+    let assets = AssetCatalog::embedded();
+    for preset in CORE_STYLE_PRESETS {
+        let tokens = StyleTokens::load(preset, None).unwrap();
+        for aspect in Aspect::ALL {
+            let cfg = StyleConfig {
+                preset: (*preset).into(),
+                aspecto: aspect,
+                ..style()
+            };
+            for scene in ["mar-abierto", "bajo-agua", "bosque"] {
+                let mut v = spec_with("front", None, "cuerpo");
+                v["style_ref"] = json!(preset);
+                v["aspect"] = json!(aspect);
+                v["bg"]["scene"] = json!(scene);
+                v["bg"]["token"] = json!(tokens.scene_bg[scene]);
+                v["title"]["text"] = json!("EL VIAJE");
+                v["cast"][0]["scale"] = json!(0.7);
+                let report = validate_spec(&v, &cfg);
+                assert!(
+                    report.ok,
+                    "{preset} {aspect:?} {scene}: {:?}",
+                    report.errors
+                );
+                let spec: SceneSpec = serde_json::from_value(v).unwrap();
+                let page = compile_to_html(&spec, &tokens, assets);
+                let variant = if *preset == "pixel-retro" {
+                    "pixel-"
+                } else {
+                    ""
+                };
+                let key = format!("-bg-{variant}{scene}");
+                let art = page.html.split_once("<svg class=\"art\"").unwrap().1;
+                assert!(
+                    art.split_once("/>").unwrap().0.contains(&key),
+                    "{preset} {aspect:?}: {key}"
+                );
+                assert_eq!(page.expected_size, aspect.size());
+                assert_eq!(page.html, compile_to_html(&spec, &tokens, assets).html);
+            }
         }
     }
 }

@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 /// Frase fija de la muestra de voz (~15 palabras, vocales y consonantes variadas).
 pub const PREVIEW_TEXT: &str =
     "Hola, soy tu narrador. Con esta voz voy a contar tu historia, de principio a fin.";
+const PREVIEW_EN: &str =
+    "Hello. This is your narrator. Let's tell your story, one scene at a time.";
 /// Carpeta reservada del almacén de artefactos para la caché de muestras (no es un proyecto).
 const PREVIEW_STORE: &str = "_voces";
 
@@ -135,13 +137,18 @@ impl CatalogService for App {
             .into_iter()
             .find(|v| v.id == id)
             .ok_or_else(|| FerimentyError::NotFound(format!("voz {id}")))?;
+        let preview = if voice.idioma.split(['-', '_']).next() == Some("en") {
+            PREVIEW_EN
+        } else {
+            PREVIEW_TEXT
+        };
         let key = sha256_hex(
             format!(
                 "{}\n{}\n{}\n{}",
                 d.tts.version(),
                 voice.id,
                 voice.idioma,
-                PREVIEW_TEXT
+                preview
             )
             .as_bytes(),
         );
@@ -167,7 +174,7 @@ impl CatalogService for App {
             .tts
             .synthesize(
                 SpeechRequest {
-                    text: PREVIEW_TEXT.into(),
+                    text: preview.into(),
                     voice: VoiceRef::Builtin(voice.id.clone()),
                     language: voice.idioma.clone(),
                     out_wav: tmp.clone(),

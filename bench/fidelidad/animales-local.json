@@ -1,0 +1,6 @@
+{
+  "narraciones": [
+    {"id":"A01","tipo":"prop","fase":"gancho","emocion":"neutral","reparto":[],"concepto":"Delfín de perfil","texto":"Un delfín nada de perfil. Su aleta dorsal asoma sobre el agua y su cola lo impulsa hacia adelante."},
+    {"id":"A02","tipo":"prop","fase":"concepto","emocion":"neutral","reparto":[],"concepto":"Ballena azul","texto":"La ballena azul sube a la superficie y expulsa un chorro de agua por encima de su cabeza."}
+  ]
+}
