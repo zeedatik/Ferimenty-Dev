@@ -105,4 +105,33 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert!(!installed(d.path()));
     }
+
+    /// Descarga real (~3,7 GB): `FERIMENTY_E2E_DIFFUSION_DIR=/ruta/vacía cargo test -p
+    /// ferimenty-adapter-tts-http --lib diffusion::tests::real_install -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore = "descarga ~3,7 GB"]
+    async fn real_install() {
+        struct Print;
+        impl Progress for Print {
+            fn add(&self, _: u64) {}
+            fn set_file(&self, n: &str) {
+                eprintln!("archivo: {n}");
+            }
+            fn set_phase(&self, p: &str) {
+                eprintln!("fase: {p}");
+            }
+        }
+        let base = std::path::PathBuf::from(
+            std::env::var("FERIMENTY_E2E_DIFFUSION_DIR").expect("FERIMENTY_E2E_DIFFUSION_DIR"),
+        );
+        assert!(!installed(&base));
+        install(&base, &Print, &AtomicBool::new(false))
+            .await
+            .unwrap();
+        assert!(installed(&base));
+        // Segunda pasada: no descarga nada y sigue válida.
+        install(&base, &Print, &AtomicBool::new(false))
+            .await
+            .unwrap();
+    }
 }
