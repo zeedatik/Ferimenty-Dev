@@ -39,6 +39,24 @@ tags:
   - name: "salud"
     description: "Vivo, listo y versión del contrato"
 paths:
+  "/v1/claves":
+    get:
+      operationId: "clavesDeServicio"
+      tags: ["licencias"]
+      summary: "Conjunto de claves de servicio firmado por la raíz"
+      description: "Disponible en el perfil de producción. El cliente verifica el FKS1 contra su clave raíz de confianza."
+      security: []
+      responses:
+        "200":
+          description: "Conjunto firmado actual"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: ["fks1"]
+                properties:
+                  fks1:
+                    type: string
   "/v1/instalaciones":
     post:
       operationId: "altaInstalacion"
@@ -3512,6 +3530,9 @@ components:
           type: "string"
         correo_verificado:
           type: "boolean"
+        acceso:
+          type: "string"
+          enum: ["gratis", "pago", "dominio", "promocion"]
         es_admin:
           type: "boolean"
         version:
@@ -3543,6 +3564,8 @@ components:
         cerrados:
           type: "integer"
         premium_pagado:
+          type: "integer"
+        premium_dominio:
           type: "integer"
         premium_promocional:
           type: "integer"
@@ -3682,6 +3705,9 @@ components:
           enum:
             - "gratis"
             - "premium"
+        premium_permanente:
+          type: "boolean"
+          description: "Cuenta activa de un dominio institucional con correo confirmado y sin fecha de vencimiento."
         esfuerzo_max:
           type: "string"
           enum:

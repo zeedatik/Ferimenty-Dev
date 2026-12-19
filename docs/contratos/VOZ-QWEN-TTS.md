@@ -120,3 +120,9 @@ Coseno entre embeddings del codificador de locutor **del propio Qwen3-TTS** (`be
 - 1,7B: no se midió. El 0,6B cumple las métricas objetivas (sin huecos, nivel estable, cálculo ~1 s por s de audio) y el 1,7B añadiría memoria sobre un pico que ya es de 5 GB.
 - España y Argentina; Windows y Linux (CUDA o CPU); Intel Mac; una Mac con menos de 8 GB.
 - Descarga completa desde cero cronometrada.
+
+## Voces de inglés
+
+El catálogo incluye Ryan y Aiden (`en-US`), los dos locutores nativos de inglés documentados por Qwen3-TTS CustomVoice. También incluye una voz femenina en inglés de Serena, locutora multilingüe cuyo idioma nativo es chino. Las tres referencias se prepararon con la conversión MLX de Qwen3-TTS-12Hz-0.6B-CustomVoice-4bit, revisión `08c72cad5e2fd0f41730c8bd1f28149585e46361`, semillas 16, 17 y 18 respectivamente y el texto indicado en el catálogo. Ferimenty embebe esos WAV y los usa con su modelo Base local. La nueva entrega conserva el mismo modelo de ejecución que ya tienen instalados quienes usan Lucía o Mateo. [Voces oficiales](https://github.com/QwenLM/Qwen3-TTS#custom-voice-generate) · [Conversión MLX](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-4bit).
+
+El idioma del proyecto viaja al sintetizador y al alineador. La expansión española de cifras y siglas se aplica solo a pistas en español. En inglés, la muestra de escucha usa una frase inglesa. Sin el modelo de voz instalado, el catálogo básico en macOS puede ofrecer Samantha o Daniel si están disponibles.

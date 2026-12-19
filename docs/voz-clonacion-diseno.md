@@ -41,3 +41,5 @@ Se reutiliza sin cambiar su sentido el de la [política de voz](legal/politica-d
 - Aviso de contenido generado por IA en el video (SIN-01/SIN-02): no se añadió en este cambio.
 - Réplica con ICL (referencia más transcripción) en equipos con 16 GB o más: implementada en el sidecar (`--icl auto`), sin medir.
 - Calidad perceptiva y parecido de la voz replicada: **sin escuchar**. Solo hay [similitud de embedding](contratos/VOZ-QWEN-TTS.md#similitud-de-locutor), que mide con el codificador del propio modelo.
+
+La réplica permite indicar el idioma del audio de referencia. Se guardan el WAV y el registro con su idioma antes de publicar la carpeta de la voz. Una segunda carga de la misma muestra devuelve la voz ya guardada, incluso si se alcanzó el límite de voces propias. El catálogo y la síntesis recuperan la referencia del disco después de reiniciar la aplicación. [Motor y catálogo](contratos/VOZ-QWEN-TTS.md#voces-de-inglés).

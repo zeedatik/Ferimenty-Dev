@@ -15,9 +15,43 @@ El perfil del backend puede aplicar una marca «Ferimenty» centrada sobre el MP
 
 ## Motor de render: imagen estática o animado
 
-En **Nuevo proyecto** elige **Motor de render del video**. **Imagen estática** es el predeterminado: cada escena es una imagen y FFmpeg aplica zoom y desplazamiento suaves. **Animado** captura cada escena fotograma a fotograma con una línea de tiempo determinista (entrada de los elementos, énfasis del personaje principal y la cámara), derivada de la misma escena, y FFmpeg codifica la secuencia. En la Mac de 8 GB tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y necesita el mismo Chromium y FFmpeg. Las escenas con segundo plano y las de más de 900 fotogramas por escena (30 s a 30 fps; `motion_max_frames` en `crates/ferimenty-app/src/core.rs`) usan la imagen estática, con un aviso `motion_too_long` en el segundo caso, y un fallo de captura de una escena también cae al clip estático. La entrada de los elementos depende de la plantilla y de la forma de `visual_action` (`cita`, `capitulo`, `numero`) y el énfasis del héroe, de su pose; los parámetros opcionales `SceneSpec.motion` del contrato v12 todavía **no** los lee el motor. Los proyectos anteriores siguen en estático. Detalle: [contrato v11](contratos/CAMBIO-11.md) y [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md).
+En **Nuevo proyecto** elige **Motor de render del video**. Con **Imagen estática**, cada escena es una imagen y FFmpeg aplica zoom y desplazamiento suaves. **Animado** captura cada escena fotograma a fotograma con una línea de tiempo determinista (entrada de los elementos, énfasis del personaje principal y la cámara), derivada de la misma escena, y FFmpeg codifica la secuencia. En la Mac de 8 GB tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y necesita el mismo Chromium y FFmpeg. Las escenas con segundo plano y las de más de 900 fotogramas por escena (30 s a 30 fps; `motion_max_frames` en `crates/ferimenty-app/src/core.rs`) usan la imagen estática, con un aviso `motion_too_long` en el segundo caso, y un fallo de captura de una escena también cae al clip estático. La entrada de los elementos depende de la plantilla y de la forma de `visual_action` (`cita`, `capitulo`, `numero`) y el énfasis del héroe, de su pose; los parámetros opcionales `SceneSpec.motion` del contrato v12 todavía **no** los lee el motor. Los proyectos anteriores siguen en estático. Detalle: [contrato v11](contratos/CAMBIO-11.md) y [evaluación](contratos/RENDER-ANIMADO-EVALUACION.md).
 
 - HTTP: `ajustes.render_engine` (`static_png` | `animated_html`). MCP: `create_project.render_engine`. CLI: `ferimenty run --render-engine animated-html`.
+
+### Movimiento de personajes
+
+En **Animado**, las figuras frontales de Simple y eficaz y Cómic cálido respiran, parpadean y mueven la cabeza. El saludo, la escritura y el abrazo dependen de la pose.
+
+**Voz y emoción.** Un personaje solo o una pareja en `conversation` puede mover la boca con el audio de la escena. La intensidad de la voz se mide cada 25 ms en WAV PCM de 16 bits mono o estéreo. Los tiempos de palabra permiten aproximar vocales y cierres de labios por la ortografía. También sirven de respaldo si el archivo no se puede analizar. En la conversación se busca una pausa cerca de la mitad para cambiar de interlocutor una vez. El tono del beat modifica las cejas y la intensidad del gesto. Es una aproximación sin identificación de hablantes ni alineación fonética.
+
+**Recorridos.** Para una figura sola elige un plano general con `marcha`, `corre` o `entrando`. Las dos primeras poses recorren el ancho disponible de izquierda a derecha. En el bosque vectorial sin objetos siguen la curva del sendero hacia la cámara. La tercera entra por la izquierda desde el fondo y termina en la posición del plano. La figura y su sombra cambian juntas de tamaño y altura. Los desvíos se estiman con la posición y el tamaño de los objetos de la escena. Los elementos pintados dentro del fondo quedan fuera de este cálculo.
+
+La [prueba de voz y recorridos](../pruebas/voz-recorrido/demo.mp4) incluye un diálogo con audio durante los cuatro primeros segundos, el sendero del bosque, un desvío detrás de una bicicleta y una entrada desde la izquierda. Las demostraciones de 15 segundos de [Simple y eficaz](../pruebas/movimiento-local/demo.mp4) y [Cómic cálido](../pruebas/movimiento-local/comic/demo.mp4) muestran saludo, marcha, diálogo, entrega y abrazo con la cámara quieta. El motor usa la misma [puesta en escena](contratos/ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes) con cualquier modelo que entregue una especificación compatible. Un SVG completo requiere sus propias pistas.
+
+### Expresiones y acciones con objetos
+
+En **Animado**, elige Simple y eficaz o Cómic cálido para usar [expresiones progresivas](contratos/ESTILOS-Y-ENTIDADES.md#expresiones-en-movimiento) y [acciones con el entorno](contratos/ESCENAS-FIDELIDAD.md#acciones-con-el-entorno). Las demostraciones de [Simple y eficaz](../pruebas/gestos-contactos/demo.mp4) y [Cómic cálido](../pruebas/gestos-contactos/comic/demo.mp4) muestran cuatro expresiones y cinco acciones con cámara fija. Duran 21 segundos cada una y no llevan audio.
+
+### Reacciones individuales
+
+Compara [Simple y eficaz](../pruebas/identidad-camara/simple-eficaz/demo.mp4) con [Cómic cálido](../pruebas/identidad-camara/comic-warm/demo.mp4). Cada video muestra tensión, calma, humor y revelación en ese orden. Los cuatro ejemplos combinan un movimiento de cámara dirigido al protagonista y un giro. La prueba cambia de personaje entre tomas para mostrar distintos peinados, prendas y accesorios. Dentro de cada toma se conserva la identidad.
+
+Los clips de prueba son verticales, sin voz y sin rótulos. En una imagen fija se aprecia el encuadre final de la figura. El desplazamiento de cámara requiere el motor Animado.
+
+### Giros y ambiente
+
+En Animado, cada muestra reúne seis tomas de 2,5 segundos con cámara fija. Compara [Simple y eficaz](../pruebas/perspectiva-ambiente/demo.mp4) y [Cómic cálido](../pruebas/perspectiva-ambiente/comic/demo.mp4). Hay un giro lateral, marcha bajo la lluvia, media vuelta, alejamiento por el sendero, reflejos en el mar y humo en la ciudad.
+
+La orientación y la lista ordenada de efectos deben coincidir para enlazar acciones entre cortes. En cortes compatibles con efectos se conserva la semilla inicial y se suma el tiempo transcurrido al reloj ambiental. El modo estático muestra un solo instante.
+
+### Luz y continuidad entre planos
+
+En **Animado**, Simple y eficaz y Cómic cálido proyectan la silueta sobre el suelo. La luz cambia con la posición y con la apertura de la puerta. En interiores con piso liso también aparece un reflejo tenue. La dirección y la intensidad en fondos generados localmente se estiman a partir de la imagen.
+
+Para continuar un recorrido, conserva la ubicación y el reparto en el mismo orden y repite la pose de marcha o carrera. El motor reparte la trayectoria según la duración de cada plano. Si el personaje recoge un objeto y en el plano siguiente queda en reposo, mantiene el objeto en la mano. El audio y la cámara siguen siendo propios de cada plano. La [guía de continuidad](contratos/ESCENAS-FIDELIDAD.md#continuidad-en-cortes-locales) detalla las condiciones y los reinicios.
+
+Las muestras de [Simple y eficaz](../pruebas/luz-continuidad/demo.mp4) y [Cómic cálido](../pruebas/luz-continuidad/comic/demo.mp4) duran diez segundos. El primer corte ocurre a los dos segundos en el sendero y el segundo de la misma acción, a los seis segundos con el regalo. La puerta se abre a partir del segundo ocho.
 
 ## Subtítulos y variantes
 

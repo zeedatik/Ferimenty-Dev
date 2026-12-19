@@ -2,7 +2,21 @@
 
 Ferimenty genera videos de historias con IA local. El núcleo implementado usa Rust hexagonal, SQLite y un front HTML/CSS/JS. El contrato del futuro servicio de cuentas y pagos describe MongoDB y un proxy con TLS.
 
+Para las ilustraciones locales, consulta [la identidad al girar](contratos/ESTILOS-Y-ENTIDADES.md#identidad-al-girar), [la cámara según la emoción](contratos/ESCENAS-FIDELIDAD.md#cámara-según-la-emoción) y [los ejemplos en video](video-exportaciones.md#reacciones-individuales).
+
+Consulta [perspectiva y ambiente](contratos/ESCENAS-FIDELIDAD.md#perspectiva-y-ambiente) para dirigir perfiles, giros y efectos desde el relato y [las muestras animadas](video-exportaciones.md#giros-y-ambiente).
+
 Para retomar el trabajo, consulta el bloque «Estado actual» del [registro de continuidad](continuidad.md#estado-actual-2026-11-25), los [destinos de distribución](distribucion.md) y la [guía MCP](../deploy/mcp/README.md). El [manual de video](video-exportaciones.md) describe los cuatro formatos, el lienzo nativo, el motor de render y las variantes con subtítulos. Este índice enlaza todos los documentos de `docs/` y `docs/contratos/` (lo comprueba `python3 -I scripts/check-doc-links.py`).
+
+Para continuar una serie, consulta la [memoria visual entre proyectos](contratos/ESTILOS-Y-ENTIDADES.md#memoria-visual-entre-proyectos). Para comprobar una captura con Qwen3-VL, consulta la [revisión visual local](contratos/ESCENAS-FIDELIDAD.md#revisión-visual-local-con-ollama).
+
+Para ilustrar una serie, consulta los [rasgos y prendas](contratos/ESTILOS-Y-ENTIDADES.md#rasgos-y-vestuario-de-los-personajes), la [biblioteca de fondos](contratos/ESCENAS-FIDELIDAD.md#biblioteca-local-de-fondos) y la [copia de piezas SVG](contratos/IA-EXTERNA-ILUSTRACION.md#copiar-piezas-de-una-historia-anterior).
+
+Para ver cómo una caminata continúa después de un corte, consulta [luz y continuidad entre planos](video-exportaciones.md#luz-y-continuidad-entre-planos).
+
+Para dirigir una sonrisa, una mirada o el contacto con una puerta, consulta [expresiones y acciones con objetos](video-exportaciones.md#expresiones-y-acciones-con-objetos).
+
+Para sincronizar gestos con la voz y dirigir recorridos, consulta [movimiento de personajes](video-exportaciones.md#movimiento-de-personajes). Para dirigir las poses, consulta [manos y articulaciones](contratos/ESTILOS-Y-ENTIDADES.md#manos-y-articulaciones) y las [interacciones de dos personajes](contratos/ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes).
 
 ## Estado de la documentación
 
@@ -24,7 +38,7 @@ Contrato vigente del núcleo **v15** (`CONTRACT_VERSION` en `crates/ferimenty-do
 | - | [Páginas legales de la app (`front/legal/`): marcadores pendientes y cómo subir la versión](legal/LEEME.md) | Borrador sin revisión de abogado, versión 2026-12-10 |
 | 10 | [Almacenamiento, costos y proveedores](10-almacenamiento-costos-y-proveedores.md) | Hecho; confirmar precios |
 | 11 | [Modo local y MCP](11-modo-local-y-mcp.md) · [Guía de uso MCP](../deploy/mcp/README.md) | Diseño (fase 3) con el modo local y el MCP **de 32 herramientas** implementados (contrato v14; la cifra sale de `tools/list`, ver la guía). El modo «LLM anfitrión» sigue solo diseñado |
-| 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Actualizado con Qwen3-TTS (v14): «Lucía» y «Mateo» incluidas; prueba auditiva pendiente |
+| 12 | [Voces incluidas gratis](12-voces-incluidas.md) | Catálogo bilingüe de Qwen3-TTS: Lucía y Mateo en español; Ryan y Aiden en inglés |
 | 13 | [Procedimientos: menores y denuncias de voz](13-procedimientos-menores-y-denuncias.md) | Hecho y aplicado a 04/05/06/09/10 |
 
 ### Núcleo local: construcción, verificación y operación
@@ -72,12 +86,16 @@ Contrato vigente del núcleo **v15** (`CONTRACT_VERSION` en `crates/ferimenty-do
 | - | [Fidelidad de imagen: la clase del sujeto](contratos/FIDELIDAD-CLASE-DEL-SUJETO.md) | Diseño (2026-12-07), sin implementar: campo cerrado `class` y `traits` en el director para que el modelo elija de una lista y Rust dibuje (B5); enrutado catálogo → plantilla → símbolo → marcador sin dibujo libre; prueba de reconocimiento sin título con 12 sujetos nuevos (F0.2); plan de bloques de medición con duración y memoria, cada uno con autorización |
 | - | [Plan: tres modos de IA, conexiones y hardware](contratos/PLAN-MODOS-IA-Y-CONEXIONES.md) | Propuesto (2026-12-08), sin implementar: modos Optimizado (la IA de pago solo ilustra), Detallado e Híbrido (la IA local hace todo y solo las escenas marcadas van a la de pago), conexiones locales y externas por MCP, CLI y API, vista pública sin motores, detección de hardware con recomendación de modelo, estado de la web y del servidor, Windows y reparto entre agentes |
 | - | [Formatos de video, formato de voz y decisiones del proyecto](contratos/FORMATOS-DE-VIDEO-Y-VOZ.md) | Narrador o voces por personaje, estilo propio de las imágenes, regla de preguntar antes de crear por MCP, tipos de video y verificación de render. |
-| - | [Ilustración con una IA externa](contratos/IA-EXTERNA-ILUSTRACION.md) | Marcas de escenas a mejorar, tareas según el modo, entrega de dibujos saneados por MCP y qué falta. |
+| - | [Ilustración con una IA externa](contratos/IA-EXTERNA-ILUSTRACION.md) | Marcas, tareas por modo, entrega de dibujos saneados por MCP y [fondos asistidos](contratos/IA-EXTERNA-ILUSTRACION.md#fondo-asistido-para-un-primer-plano-transparente). |
 | - | [Manual: conectar un LLM local o externo](manual-conectar-un-llm.md) | Guía de usuario para Configuración › Conexiones locales. |
 | - | [Cobro por transferencia directa](contratos/COBRO-TRANSFERENCIA-MANUAL.md) | Propuesto (2026-12-08), sin implementar: tercer proveedor del Cloud con activación manual (referencia con el correo de la cuenta y un código de intento, confirmación por el administrador en el panel de soporte, sin renovación automática) y qué comprobar antes de pedir Stripe en producción |
 | - | [Primer arranque](contratos/PRIMER-ARRANQUE.md) | Diseño (2026-12-10), en construcción: documentos legales, voz Qwen obligatoria, modelo local opcional, conexión de la IA de pago con un botón y sin terminal |
 | - | [Fidelidad de imagen: banderas por configuración](contratos/FIDELIDAD-CONFIG-BANDERAS.md) | Diseño (2026-12-06), sin implementar: las banderas de fidelidad leen hoy `std::env` y son globales; propone `[fidelity]` en el perfil con anulación por proyecto, privacidad de la traza en servidor, candado sin shell para Windows y la comprobación de equivalencia entre binarios (prueba en Rust) |
-| v15 | [Dibujo local fuera del catálogo](contratos/ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo) | Qwen local compone elipses, rectángulos y polígonos para un elemento nuevo por plano. Rust integra el dibujo en el PNG y el editor identifica su origen. |
+| v15 | [Revisión automática de gestos y encuadre](contratos/ESCENAS-FIDELIDAD.md#revisión-automática-de-gestos-y-encuadre) | Contraste de la pose con la narración, medición de figuras en Chromium y recaptura controlada si hay recortes. |
+| v15 | [Iluminación local y sombras](contratos/ESTILOS-Y-ENTIDADES.md#iluminación-local-y-sombras) | Luz por entorno, volumen del personaje y sombras de contacto según el estilo y el encuadre. |
+| v15 | [Continuidad de personajes del reparto](contratos/ESTILOS-Y-ENTIDADES.md#continuidad-de-personajes-del-reparto) | Identidad, peinado, colores y accesorio del personaje al cambiar la pose, el entorno o el orden de las figuras. |
+| v15 | [Fondos según la narración](contratos/ESCENAS-FIDELIDAD.md#fondos-según-la-narración) | Selección local de mar abierto, entorno submarino y bosque, con variantes Pixel retro y prioridad del editor. |
+| v15 | [Dibujo local fuera del catálogo](contratos/ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo) | Qwen dirige la escena. Rust usa siluetas específicas para sujetos reconocidos y encuadra las capas del dibujo libre. Se conserva un dibujo nuevo por plano. |
 | v15 / v16 (reservado) | [Estilos de video y entidades](contratos/ESTILOS-Y-ENTIDADES.md) | v15 incluye [seis familias de dibujo](contratos/ESTILOS-Y-ENTIDADES.md#familias-de-dibujo-disponibles-en-v15), entre ellas Pixel retro. v16 reserva el registro y la persistencia de entidades. En la prueba de viabilidad con Qwen3-4B real, el SVG libre fue reconocible en 2 de 42 casos y la plantilla paramétrica en 41 de 42. Complementa la [guía de retoma](contratos/FIDELIDAD-VISUAL-GUIA-DE-RETOMA.md). |
 | - | [Seguridad de entradas del flujo local (ENT-1 a ENT-3)](contratos/SEGURIDAD-ENTRADAS.md) | Implementado (`a19e71e`): validación central con límites por campo, CSP por hash, Chromium sin lectura de archivos, cargas hostiles por destino (`scripts/check-security.sh`). Diferido con disparador: prompt injection en el modo LLM anfitrión |
 | - | [Fidelidad: diseño y plan por rebanadas](contratos/ESCENAS-FIDELIDAD.md) | Diseño (2026-11-23) y estados v10, v12 y v13. Quedan abiertas rebanadas F4 a F7 (ver pendientes) |
@@ -85,6 +103,8 @@ Contrato vigente del núcleo **v15** (`CONTRACT_VERSION` en `crates/ferimenty-do
 | - | [Ventana nativa y selector de voz](../deploy/macos/README.md) | Implementado en macOS (`47fb53c`); botón rojo, Cmd+W y descarga por el panel sin verificar a mano; Windows y Linux solo con plan |
 
 ### Cloud, pagos, suscripción y legal
+
+[Contenedor de producción para servidor propio](../deploy/server/prod/README.md). nginx en el puerto local 8081, Mongo autenticado, claves FKS1, Resend y Turnstile.
 
 | # | Documento | Estado |
 |---|---|---|
@@ -284,7 +304,7 @@ stateDiagram-v2
 - Solo historias narradas con voz en la primera etapa; comerciales sin voz después.
 - Guion: Qwen3-4B instruct (rápido) y Qwen3-4B thinking con tope de razonamiento (el mismo modelo completa la respuesta con el razonamiento parcial).
 - Generación de escenas (imágenes por código) en la Mac de 8 GB: Qwen3-4B instruct.
-- Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. El render animado es opcional (contrato v11); no hay modelo de difusión.
+- Imágenes: el LLM genera código (HTML/CSS/SVG) que se captura como PNG con Chromium headless; ffmpeg ensambla el video. El render animado es opcional (contrato v11). Se puede activar la [difusión local para fondos](contratos/ESCENAS-FIDELIDAD.md#difusión-local-opcional).
 - Datos del usuario: solo correo y nombre de usuario **en premium**; el plan gratis no exige cuenta (derecho anónimo por instalación, `install_id`; ver [18](18-plan-suscripcion-referidos-y-proteccion.md), 2026-11-19).
 
 ## Decisiones tomadas (ronda 2)

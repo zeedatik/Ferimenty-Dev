@@ -21,7 +21,31 @@ Tres referencias del dueño (hojas de fotogramas en `pruebas/referencias/`) fija
 
 Cada preset de la app declara `character_art`. Simple y eficaz dibuja personas con mandíbula, peinado y ropa. HUD oscuro usa figuras mecánicas con visores. Ilustración plana nocturna usa cuerpos angulares, abrigos alargados y caras de pocos trazos. Cómic cálido amplía hombros y rasgos, con tinta y sombras de imprenta. Stickman usa cuerpos de línea. Pixel retro usa sprites de borde duro y fondos originales de pueblo, campo, interior y espacio.
 
-Estas familias usan el reparto, la pose y el encuadre de la spec. La identidad básica se obtiene del símbolo persistido. El compilador escoge el arte a partir del preset y en Pixel retro adapta el fondo al lugar del plano. El catálogo de objetos, el dibujo libre y el modelo de la dirección se comparten. El catálogo público de presets ya incluye Pixel retro. Los paquetes con entidades persistentes de las secciones siguientes siguen descritos como diseño.
+Estas familias usan el reparto, la pose y el encuadre de la spec. El símbolo conecta a la figura con su ficha de reparto. El compilador escoge el arte a partir del preset y en Pixel retro adapta el fondo al lugar del plano. El catálogo de objetos, el dibujo libre y el modelo de la dirección se comparten. El catálogo público de presets ya incluye Pixel retro. Los paquetes con entidades persistentes de las secciones siguientes siguen descritos como diseño.
+
+### Continuidad de personajes del reparto
+
+Para cada plano local, el motor enlaza las figuras con el reparto de la toma por símbolo. Al leer el nombre en el reparto declarado o en la dirección admite una tilde omitida si el resultado es único. La identidad visual se calcula con el proyecto, el nombre y los rasgos de la ficha y la memoria aprobada. Se puede regenerar un plano suelto sin depender del orden de captura. La posición, la pose y el gesto pueden cambiar.
+
+El [lector de apariencia](../../crates/ferimenty-app/src/stages/scene_look.rs) distingue el color del pelo y el de la prenda incluso en frases como «pelo rizado castaño y chaqueta larga de color amarillo». En automático se recupera un atuendo del catálogo, primero de la lista de accesorios y después de la descripción. Una indicación explícita del plano como «Inés se quita las gafas» puede omitirlo en esa toma. Las ediciones manuales tienen prioridad. La spec admite un atuendo por figura. Las expresiones en español se reconocen mediante reglas y las frases ambiguas pueden necesitar edición.
+
+El compilador `scene-compiler/13` conserva el color del cabello al mostrar a la persona de espaldas en los estilos ilustrados y Pixel retro. Los estilos esquemáticos simplifican los rasgos. Esta continuidad se aplica al reparto identificado. Los dibujos libres de objetos o animales siguen siendo independientes por plano.
+
+La [historia de prueba](../../bench/fidelidad/personajes-local.json) usa tres planos con Inés y Bruno. El [verificador](../../bench/fidelidad/verificar_personajes.py) comprueba el reparto, los colores, el peinado, las gafas y la presencia de PNG. La evaluación visual de las capturas es independiente.
+
+### Iluminación local y sombras
+
+A partir de `scene-compiler/14`, el [renderizador](../../crates/ferimenty-scene/src/lighting.rs) toma la luz de arriba a la izquierda. Usa geometría vectorial y un degradado CSS. El escenario elegido determina el tono. El bosque recibe haces entre las copas, los interiores seleccionados reciben luz cálida y el fondo submarino usa luz azul. El efecto ambiental se aplica a Simple y eficaz, Cómic cálido e Ilustración plana nocturna. En la biblioteca con personas de cuerpo entero se separan las estanterías del suelo si la composición no dibuja un piso propio.
+
+Las sombras se dibujan detrás de todos los personajes, con el tamaño y la inclinación de cada figura. Se omiten en bustos, saltos, escenas marinas, espacio, interior del cuerpo y composiciones especiales como el ciclista. Stickman conserva su sombra original. Pixel retro usa bordes escalonados. Los [brillos y sombras de cara, pelo y vestuario](../../crates/ferimenty-scene/src/cast_art.rs) se concentran en Simple y eficaz y Cómic cálido.
+
+La luz es una decisión de ilustración fija. No se simulan fuentes tridimensionales ni se vuelven a iluminar dibujos completos externos. La [prueba de captura](../../crates/ferimenty/tests/lighting_media.rs) reutiliza las direcciones compiladas de tres escenas de Qwen sin solicitar otra generación.
+
+### Integración con el paisaje
+
+Desde `scene-compiler/17` los PNG locales se muestrean en una cuadrícula de 24 × 12 puntos por franja. El tercio superior orienta la sombra hacia el lado opuesto al más luminoso. El inferior aporta el tono reflejado en la figura. El ancho del apoyo y su altura en el encuadre determinan la extensión de la sombra. El título recibe un degradado. Con un PNG de bosque, parque o montaña y un apoyo visible entre el 56 y el 98 % de la altura, se dibuja un claro con un sendero en perspectiva. Se trata de una aproximación gráfica sin reconstrucción de profundidad.
+
+El reparto automático usa la geometría de los pies. Un SVG externo puede declarar [apoyos explícitos](IA-EXTERNA-ILUSTRACION.md#fondo-asistido-para-un-primer-plano-transparente) y recibe la misma iluminación. Con fondo vectorial asistido se usa una paleta por lugar. El SVG completo sin ayuda conserva su iluminación original.
 
 ## 1. Resumen ejecutivo
 
@@ -302,6 +326,60 @@ Un panel «Entidades del proyecto» lista cada una con miniatura, nombre, clase,
 | Renombrar y alias | Cambia lo que la narración invoca | Resolución de escenas pendientes |
 
 Es el mismo principio que el rehacer escena de v9: la acción se ve, se confirma y se puede deshacer volviendo a la versión anterior del registro.
+
+### Identidad al girar
+
+En Simple y eficaz y Cómic cálido, el retrato frontal y las vistas alternativas comparten la paleta del personaje, incluso si falta `look`. La ficha reconoce también «pelo castaño recogido» y «melena atada». La ceja y la boca de perfil siguen la expresión incluso en el fotograma fijo. La vista lateral distingue barba y bigote, dibuja las gafas desde la sien y deja libre el ojo con pelo largo o bob. La nuca respeta el pelo rapado, corto o largo. Los hombros de espalda siguen las proporciones de cada estilo.
+
+El vestido, la sudadera, la camisa, el abrigo y el suéter tienen costuras o adornos según el ángulo. La corona, el casco, el gorro, la banda, la capa y la bata tienen siluetas alternativas. Los rasgos de la cara se ocultan de espaldas. Las composiciones `looking-out` y `steps-into-depth` usan la misma figura de espalda. La identidad entre escenas depende de que la memoria suministre el mismo `look` y `outfit`.
+
+### Orientación y ambiente
+
+Desde `scene-compiler/24` y `motion/10`, los tres campos opcionales viven en la raíz de SceneSpec. Al omitirlos se conserva la vista previa.
+
+- `viewpoint` admite `profile-left`, `profile-right`, `back`, `turn-left`, `turn-right` y `turn-away`. Usa una figura local en Simple y eficaz o Cómic cálido, sin otra relación física. La imagen fija muestra la postura final. La animación alterna dibujos de frente, lateral y espalda con extremidades articuladas.
+- `elevation` admite `high` y `low`. La perspectiva se aplica al arte 2D y conserva los rótulos planos.
+- `atmosphere` acepta hasta cinco entradas distintas entre `vegetation`, `wind`, `rain`, `water` y `smoke`. Los elementos se sitúan detrás del reparto. El agua añade reflejos sobre el fondo existente. Para un personaje de cuerpo entero, mar abierto con agua añade un muelle y ciudad con humo añade una azotea.
+
+### Iluminación dinámica
+
+En `scene-compiler/23` y `motion/9`, la sombra proyectada reutiliza la geometría articulada de la figura y cambia de longitud e inclinación. La cara y la ropa reciben luz lateral. Los pisos de habitación, biblioteca, cafetería, cocina, pasillo y oficina permiten un reflejo degradado. Se excluyen los escalones del reflejo y se omiten las proyecciones cuando falta un apoyo de suelo. El acabado del piso procede de la categoría del lugar. La iluminación es una aproximación vectorial.
+
+### Expresiones en movimiento
+
+En `scene-compiler/22` y `motion/8`, `cast[].expression` dirige la curva de la boca, la apertura de los ojos, las cejas, la mirada y la inclinación de la cabeza. `happy`, `joy` y `relieved` producen una sonrisa gradual. `surprised` abre ojos y boca, `sad` y `worried` bajan la mirada y `scared` añade una mirada inquieta. La voz dirige la apertura de los labios al hablar. La mirada conserva la orientación del diálogo o se dirige a la acción.
+
+Si una figura sola tiene expresión neutra o tranquila, el director puede interpretar una señal explícita de la narración, por ejemplo «sonríe» o «está asustada». Una emoción ambigua o negada no fuerza el cambio.
+
+### Manos y articulaciones
+
+Desde `scene-compiler/19`, las figuras frontales de Simple y eficaz y Cómic cálido dibujan dos segmentos por brazo y pierna. Las posiciones de hombro, codo, muñeca, rodilla y tobillo dependen de la pose. El saludo abre la palma, señalar extiende el índice, la guardia cierra la mano y una entrega usa una palma de apoyo. Al escribir o cubrirse los oídos, las manos pasan por delante del cuerpo. La ficha de aspecto sigue definiendo la piel y las mangas.
+
+Desde `scene-compiler/20`, el SVG local conserva las coordenadas de cada articulación y agrupa cara, torso y accesorios. En [Animado](../video-exportaciones.md#movimiento-de-personajes), `motion/6` calcula cada pose desde esas coordenadas y el tiempo solicitado. El brazo interior del abrazo se muestra durante la aproximación y se pliega tras el torso.
+
+Desde `scene-compiler/21` y `motion/7`, las cejas se mueven independientemente de la nariz. La boca, la cabeza y las cejas responden a una curva numérica de voz. La figura y su sombra comparten el desplazamiento y la escala del [recorrido](ESCENAS-FIDELIDAD.md#recorridos-de-un-personaje).
+
+Las [interacciones de dos personajes](ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes) comparten un plano de suelo y una escala. En un abrazo los brazos visibles se dibujan después de los dos torsos. En una entrega las dos palmas sostienen una sola pieza.
+
+### Rasgos y vestuario de los personajes
+
+Desde `scene-compiler/18`, el aspecto de un personaje admite tres campos opcionales junto al peinado y los colores. El generador local los obtiene de la descripción en español, por ejemplo «pelo corto, piel morena, bigote y camisa azul». Se conservan en la ficha del reparto y en la especificación de escena. Los proyectos antiguos pueden omitirlos.
+
+| Campo de `look` | Valores | Representación |
+|---|---|---|
+| `skin` | `light`, `medium`, `brown`, `dark` | Tono explícito para la piel donde el estilo la dibuja. Si falta se conserva la paleta de la variante. |
+| `facial_hair` | `beard`, `mustache` | Barba o bigote del color del pelo. |
+| `garment` | `shirt`, `hoodie`, `dress`, `coat`, `sweater` | Camisa, sudadera, vestido, abrigo o suéter. La prenda puede coexistir con gafas u otro accesorio. |
+
+Las figuras frontales de **Simple y eficaz** y **Cómic cálido** tienen cortes y detalles de ropa propios, vello facial y 13 combinaciones de cejas y boca. Los demás estilos conservan sus formas específicas. La ficha admite una prenda principal. En un plano automático centrado en el reparto, si el único objeto es un icono de esa misma prenda y la narración no la menciona, se omite el duplicado. Una prenda que interviene en el relato puede seguir apareciendo como objeto.
+
+### Memoria visual entre proyectos
+
+En **Nuevo proyecto → Personajes de otro proyecto**, elige la historia de origen. Con **Reparto nuevo** se empieza sin personajes heredados. En la API de creación se usa `ajustes.ia.cast_from_project` y en MCP se usa `create_project.cast_from_project`. Si el origen no existe o carece de personajes con nombre, la creación devuelve un error.
+
+Ferimenty obtiene del origen hasta 64 fichas a partir del reparto heredado, la continuidad y la memoria del guion aprobado y los personajes registrados. Cada ficha guarda nombre, descripción de hasta 320 caracteres, aspecto y, cuando corresponde, un accesorio. Se aprovecha el aspecto de una escena cuando se puede identificar al personaje sin confundirlo con otro del mismo símbolo. La copia se guarda en `ajustes.ia.visual_cast`. El servidor calcula este campo y lo conserva al editar ajustes. Cambiar el original después de crear la continuación no modifica la copia.
+
+Usa los mismos nombres en el nuevo guion. La coincidencia admite cambios de mayúsculas, acentos y espacios. El director recibe la descripción y la ilustración local reutiliza los rasgos. Se respetan el aspecto manual y las indicaciones de quitar accesorios, como «sin gafas». La copia no incluye los archivos SVG o PNG originales. Para el dibujo externo, consulta [la guía de continuidad](IA-EXTERNA-ILUSTRACION.md#continuidad-del-reparto).
 
 ## 5. Mundo persistente, estado entre escenas y animación
 

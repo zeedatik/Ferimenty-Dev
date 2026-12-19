@@ -1,6 +1,8 @@
 # Fidelidad de imagen: la clase del sujeto (campo cerrado del director)
 
-Estado: **director y cascada B5 implementados tras banderas independientes**. El director v2 emite `subject_class`, Rust lo guarda en `SceneDirection.subject.class` y B5 usa esa clase. Los rasgos siguen pendientes. Parte de lo medido en el piloto S1 y en los bloques cortos de A: de los sujetos no humanos, el 45 % se sustituye por una persona y el dibujo libre de un 3B o 4B no se reconoce nunca. La salida que sí está a su alcance es **elegir de una lista**: el modelo dice de qué clase es el sujeto y con qué rasgos, y Rust dibuja la forma (B5). Complementa el [plan](PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md) (F2, F4 y F6) y la [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md).
+Estado: **director y cascada B5 implementados tras banderas independientes**. El director v2 emite `subject_class`, Rust lo guarda en `SceneDirection.subject.class` y B5 usa esa clase. El modelo puede elegir rasgos para cuadrúpedos y vehículos. Las siluetas específicas se seleccionan antes de pedir esos rasgos, también en plural. Parte de lo medido en el piloto S1 y en los bloques cortos de A: de los sujetos no humanos, el 45 % se sustituye por una persona y el dibujo libre de un 3B o 4B no se reconoce nunca. La salida que sí está a su alcance es **elegir de una lista**: el modelo dice de qué clase es el sujeto y con qué rasgos, y Rust dibuja la forma (B5). Complementa el [plan](PLAN-FIDELIDAD-IMAGEN-LLM-LOCAL.md) (F2, F4 y F6) y la [auditoría de prompts](FIDELIDAD-AUDITORIA-PROMPTS.md).
+
+La [autoría local habitual](ESCENAS-FIDELIDAD.md#dibujo-local-de-elementos-fuera-del-catálogo) también puede usar las siluetas específicas del sujeto principal sin activar la cascada completa. Esta vía no cambia el reparto ni los símbolos elegidos por el editor.
 
 ## El campo
 
@@ -9,9 +11,9 @@ La salida del director usa `subject_class`, opcional, de una lista cerrada. Se p
 | Clase | Qué cubre (ejemplos) | Plantilla de B5 |
 |---|---|---|
 | `persona` | cualquier figura humana del catálogo | catálogo, no plantilla |
-| `mamifero` | pangolín, jirafa, perro, leopardo | cuadrúpedo (existe) |
+| `mamifero` | pangolín, jirafa, perro, elefante, delfín, ballena | perfiles específicos para pangolín, jirafa, elefante, delfín y ballena. Cuadrúpedo genérico para el resto |
 | `ave` | pájaro, gallina | ave con alas y pico |
-| `reptil_anfibio` | tortuga, ajolote, rana | anfibio, ajolote con branquias o tortuga con caparazón |
+| `reptil_anfibio` | tortuga, ajolote, rana, serpiente | anfibio, ajolote con branquias, tortuga con caparazón o serpiente sin patas |
 | `pez` | pez, tiburón | pez con aletas |
 | `cefalopodo` | pulpo, calamar | existe |
 | `insecto` | hormiga, mariposa | insecto de seis patas |

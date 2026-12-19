@@ -235,3 +235,7 @@ Plan de acción:
 - [CML-TTS (OpenSLR 146)](https://www.openslr.org/146/) [S]
 - [Piper voces en español (PiperHub)](https://piperhub.org/voices/) y [reseña de licencias](https://loudness.ai/research/piper-tts-voices-ranked/) [S]
 - Docs internos: 01 (§1.2, §3.1 TTS), 03 §2.4, 04 (puerto `SpeechSynthesizer`), 05 (`voces_referencia`, `proyectos.voz_id`), 06 §4.8 (VOZ-01..VOZ-07, SIN-01/SIN-02).
+
+## Catálogo bilingüe
+
+Qwen ofrece Lucía y Mateo para español de México, y Ryan y Aiden para inglés, más Serena usando la capacidad multilingüe del modelo. Configuración fija el idioma inicial de la aplicación y de los proyectos nuevos. En «Nuevo proyecto» se puede elegir otro idioma para el guion, la narración y los subtítulos de ese video. [Origen de las referencias y motor](contratos/VOZ-QWEN-TTS.md#voces-de-inglés).

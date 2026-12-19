@@ -10,6 +10,51 @@ El MCP expone 50 herramientas en total. La [guía de uso](../../deploy/mcp/READM
 4. Pide `review_motion=true` al guardar. Las tres miniaturas ayudan a valorar la pose. `review_saved` informa de la persistencia del informe y `visual_review_complete` permanece en falso. Revisa con `get_scene_preview` los instantes críticos. La detección de caras repetidas depende de las identidades y piezas declaradas. La detección de texto considera los títulos de la escena y requiere comprobar aparte las superposiciones finales.
 5. Repite cada id de continuidad en planos contiguos. Si cambió fuera de cuadro, explica el motivo en `reason`. Consulta `list_scenes(audit=true)` antes del montaje. El manifiesto de exportación aporta hashes, revisiones y avisos. La recuperación del proyecto completo requiere también los recursos editables.
 
+## Interacción en una ilustración
+
+Consulta `interaction_guide.perspective` para orientar una figura local sin `staging` en Simple y eficaz o Cómic cálido. En la raíz de la escena, combina por ejemplo `"viewpoint":"profile-left"`, `"elevation":"low"` y `"atmosphere":["wind","rain"]`. Para una media vuelta usa `turn-away`. Elige efectos acordes con el fondo y omite los campos que no necesites.
+
+Consulta `interaction_guide.environment` en `get_illustration_tasks`. Para una figura frontal de pie usa `composition.staging.kind` con `open-door`, `sit-down`, `climb-stairs` o `hammer` y deja `props` vacío. Con `pick-up` incluye una sola pieza portátil. Para el rostro usa `cast[0].expression` con `happy`, `surprised`, `sad` o `scared`. Revisa el contacto en la vista previa animada.
+
+Para una figura local sola usa plano general con `marcha`, `corre` o `entrando`. Coloca los obstáculos como elementos separados. En `conversation` revisa también el cambio de turno alrededor de la pausa central del audio.
+
+Consulta `get_illustration_tasks.interaction_guide.motion`. En `animated_html` las figuras locales de Simple y eficaz y Cómic cálido interpretan los gestos de la especificación. Revisa inicio, contacto y final con `times=[0,0.5,1]`. Al entregar una especificación puedes elegir las [interacciones del compilador](ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes). Para SVG propio conserva los ojos orientados al interlocutor y conecta hombro, codo y muñeca. En el abrazo coloca los brazos visibles delante de ambos torsos. En la entrega utiliza una sola instancia del objeto. Revisa los apoyos en `get_scene_preview` y, si hay animación, comprueba el instante de contacto y la separación posterior. El compilador no redibuja un SVG completo.
+
+## Continuidad del reparto
+
+Cuando la persona elija una historia anterior, pasa su identificador en `create_project.cast_from_project`. Consulta `get_illustration_tasks.visual_cast` antes de dibujar. Para cada nombre del plano conserva los rasgos y colores de su ficha, salvo cambios explícitos del guion. No añadas a todo el reparto a cada escena. La [memoria visual](ESTILOS-Y-ENTIDADES.md#memoria-visual-entre-proyectos) proporciona referencias descriptivas. El cliente sigue siendo responsable de dibujar el SVG. Si el servidor tiene activa la [revisión visual local](ESCENAS-FIDELIDAD.md#revisión-visual-local-con-ollama), comprueba los avisos del informe tras la captura.
+
+### Copiar piezas de una historia anterior
+
+Con un origen elegido en la creación, `get_illustration_tasks.cast_assets` enumera los identificadores disponibles en la biblioteca de ese proyecto. Para copiar, por ejemplo, una figura y el fondo de una plaza, llama a `define_art_assets` con
+
+```json
+{"project_id":"episodio-2","from_cast":["ana-neutral","plaza-fondo"]}
+```
+
+Elige entre 1 y 64 identificadores únicos. Usa `from_cast` o `svg` en cada petición, nunca ambos. Se incluyen las dependencias de `<use>`, se aplican los controles de investigación y los límites de dibujo del destino y se conserva la copia allí. Si falta una pieza o ya hay otra distinta con el mismo identificador, se rechaza la importación entera. Se puede repetir una copia idéntica. La opción `svg` conserva su función de definir o reemplazar piezas.
+
+Las fichas de personajes se copian al crear la continuación. Los SVG se consultan en el origen en el momento de importarlos. Si el proyecto original ya no existe, las fichas y las piezas ya copiadas siguen disponibles. Para reutilizar fondos genéricos sin SVG, consulta la [biblioteca local de fondos](ESCENAS-FIDELIDAD.md#biblioteca-local-de-fondos).
+
+## Fondo asistido para un primer plano transparente
+
+Tras planificar la escena, consulta `get_illustration_tasks.background_guide`. Si un paisaje de catálogo encaja con el plan, entrega el SVG de los personajes y objetos con transparencia. Añade a `submit_scene_art` el siguiente campo opcional.
+
+```json
+{
+  "assisted_background": {
+    "place": "bosque",
+    "contacts": [{"x": 50, "y": 80, "width": 26}]
+  }
+}
+```
+
+El centro de cada apoyo se mide desde la esquina superior izquierda. Las coordenadas son porcentajes enteros de 0 a 100 y el ancho entre pies de 1 a 60 por ciento del ancho del lienzo. Se admiten hasta ocho apoyos fijos. Omítelos si la figura salta, camina o se desplaza la cámara. El agua rechaza apoyos. Para un dibujo completo o una localización precisa omite `assisted_background`. Un rectángulo opaco que cubra el SVG tapará el paisaje.
+
+El motor comparte los [siete lugares y la configuración local](ESCENAS-FIDELIDAD.md#difusión-local-opcional) con las escenas automáticas. Reutiliza un PNG válido del proyecto cuando coinciden escenario, estilo y formato. Si falta, puede generar uno al guardar. Sin motor compatible o ante una salida inválida compone el fondo vectorial. La respuesta indica el origen efectivo en `validation.metrics.assisted_background.source` con `local_png` o `vector`. Un fallo del generador añade `diffusion_unavailable` a la respuesta. El paisaje queda detrás del SVG y se guarda en la especificación. Al usar `refresh_assets` se conserva la ayuda previa salvo que se indique otra.
+
+La opción mantiene las comprobaciones de planificación, investigación, complejidad, movimiento, saneamiento y captura. `dry_run` comprueba los argumentos y el presupuesto sin invocar difusión. La IA conserva el control de sus formas, gestos y pistas. Revisa la captura con `get_scene_preview` antes de continuar. El [zorro de prueba](../../bench/fidelidad/integracion/zorro.svg) es un ejemplo de primer plano a 1080 × 1920.
+
 ## Quién hace qué según el modo (`ajustes.ia.mode`)
 | Modo | La IA local | La IA externa |
 |---|---|---|
@@ -31,6 +76,23 @@ El SVG pasa por el mismo saneador que el dibujo local (`sanitize_svg`). Si se re
 - **MCP** (37 herramientas): `get_illustration_tasks`, `submit_scene_illustration`, `mark_scenes`, `get_style_reference`; prompt `illustrate_scenes`. `create_project` exige `decisions` y acepta `voice_mode`, `ai_mode` y `style_description`.
 - **HTTP**: `GET` y `PUT /api/proyectos/{id}/marcas`, `GET /api/proyectos/{id}/ilustraciones`, y la subida de referencias (`/estilo/referencias`).
 - **Interfaz**: «Escenas para mejorar con tu IA» en la pantalla del proyecto (las automáticas con su motivo y no editables; las demás se marcan a mano).
+
+## Alta manual y opciones de MCP
+
+En **Nuevo proyecto** se pueden elegir tema, idioma, duración, proporción, voz, estilo, densidad, subtítulos, modo de IA y motor de render. La proporción principal se conserva al generar para varios formatos. El modo de resolución fija permite elegir además el tamaño del lienzo.
+
+| Opción en el formulario | Equivalente en `create_project` | Ajuste guardado |
+|---|---|---|
+| Calidad estándar o cinematográfica | `visual_tier` | `calidad_visual` |
+| Detalle de una obra o hecho existente | `work_detail` | `detalle_obra` |
+| Estilo de la biblioteca o referencias propias | `my_style_id` o `style_description` | `ia.style`, con la descripción y una copia de las imágenes |
+| Otro tono | `tone` libre | Nota en `restricciones_guion` |
+| Proporción principal y resolución fija opcional | `aspect` y `resolution` | `estilo.aspecto` y `estilo.resolucion` |
+| Animado o imagen estática | `render_engine` | `render_engine` |
+
+El alta manual ofrece las opciones de ilustración externa en los modos **Ambas IA** y **Solo IA de pago**. El formulario deja el tipo de obra libre por defecto y propone el motor animado, como `get_video_options`. La idea admite hasta 8.000 caracteres en el formulario. El título conserva el máximo de 120 del dominio.
+
+Para continuar por MCP, pide a tu IA conectada que ubique el proyecto existente con `list_projects` y lea `ferimenty://projects/{id}`, que contiene sus ajustes. La IA planifica y dibuja después del alta. La planificación visual, las pistas de movimiento, las piezas reutilizables y la aprobación de una muestra se usan durante ese trabajo en MCP.
 
 ## Qué falta
 - **Vincular la IA** (MCP, CLI o clave de API) y su consentimiento: hoy el modo se guarda y la sección dice que aún no hay IA vinculada. Una IA por MCP ya puede trabajar sin vínculo porque es ella quien llama.

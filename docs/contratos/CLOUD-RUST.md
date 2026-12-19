@@ -42,3 +42,9 @@ En macOS arm64 con Rust 1.99.1 y Node.js 26.13.0, `web/tests/cloud-loopback.mjs`
 ## Pendientes para operación
 
 El perfil Dev usa MongoDB, correo de prueba y proveedor de pagos simulado en el recorrido integral. Para publicar faltan las credenciales y el transporte de correo productivos, CAPTCHA, la raíz y rotación de claves, el cliente de cuentas en el bundle y el despliegue del dominio. La emisión y activación de tickets del generador siguen pendientes. [Despliegue](../../deploy/cloud/README.md) · [OpenAPI](cloud-api.openapi.yaml) · [Plan](../18-plan-suscripcion-referidos-y-proteccion.md)
+
+## Perfil de producción en servidor propio
+
+`FERIMENTY_CLOUD_PROD=1` requiere un FKS1 firmado por una raíz fuera de línea, una clave de servicio activa, Mongo autenticado, Resend y Turnstile. `GET /v1/claves` entrega `{"fks1":"…"}`. nginx sobrescribe la IP reenviada al backend privado para los límites por red. Registro, primer paso de acceso, recuperación y lista de espera validan Turnstile. Los cobros del perfil siguen desactivados. [Configuración, empaquetado y chequeos](../../deploy/server/prod/README.md).
+
+Las cuentas activas con correo confirmado de `zeedatik.com` o `ferimenty.com` muestran `premium_permanente` en `GET /v1/suscripciones/mia`. El estado de pago sigue viniendo de las facturas. El rol administrativo se deriva, en producción, del correo exacto configurado y confirmado. El lease Premium para escritorio sigue sujeto a P-9. [Operación del panel](../../deploy/server/prod/README.md#premium-permanente-y-administración).

@@ -2,6 +2,88 @@
 
 Estado: diseño (2026-11-23); F0 a F3 implementadas el 2026-11-24 (ver «Estado de implementación»). Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
 
+## Cámara según la emoción
+
+Cuando el segmento tiene un único personaje aprobado y la acción del modelo lo nombra como sujeto, un rol episódico contradictorio no puede sustituirlo en la dirección individual. Por ejemplo, si el director asigna «bosque» como rol a otra figura mientras pide que Inés se gire, prevalece la ficha de Inés. Cuando el modelo omite el reparto, la acción debe confirmar explícitamente el símbolo de la ficha para restaurarlo. Se conservan las notas del usuario y los acompañantes que no representan fondos. La búsqueda de objetos en la narración omite el miedo como sinónimo de fantasma y las direcciones de giro como sinónimos de flecha. La lista automática de elementos visibles también separa de los objetos las etiquetas de miedo y dirección para el protagonista individual. Las peticiones literales de esos objetos siguen disponibles.
+
+Tras resolver la ficha y los accesorios, el motor local propone una cámara para una reacción individual de Simple y eficaz o Cómic cálido. Se usa la emoción del segmento. El tamaño de modelo no entra en el cálculo.
+
+| Emoción | Plano preferido | Movimiento |
+| --- | --- | --- |
+| Tensión | Primer plano | Acercamiento del 7 % |
+| Revelación | Primer plano | Acercamiento del 10 % |
+| Calma | General con fondo o medio sin fondo | Alejamiento desde el 104 % |
+| Humor | Medio | Alejamiento desde el 107 % |
+| Neutral | Se conserva | Se conserva |
+
+Se alterna la escala si coincide con el plano anterior. Los perfiles dejan espacio hacia la mirada dentro de la zona segura. Para los primeros planos individuales con `camera.anchor=focus` se reserva espacio para la cabeza y el pelo durante el zoom y se permite recortar el torso. El foco se calcula con las coordenadas de la figura ya colocada.
+
+La propuesta se valida antes de aceptarla. Se excluyen las direcciones editadas, las notas y acciones del usuario, los datos, el arte y los fragmentos de autor, las escenas con objetos, los desplazamientos y las relaciones físicas. Un foco previo, un anclaje fuera del centro, una intensidad superior a uno o una cámara con temblor también conservan la decisión anterior. El caso local [I01](../../bench/fidelidad/identidad-camara.json) parte de una narración sin especificación precalculada.
+
+## Perspectiva y ambiente
+
+La etapa local compartida por los dos tamaños de modelo interpreta la narración en español tras resolver las acciones. En un plano individual de Simple y eficaz o Cómic cálido con protagonista `cast.0`, «camina de perfil hacia la izquierda bajo la lluvia» combina marcha, `profile-left` y `rain`. «Da media vuelta» pasa por el perfil antes de mostrar la espalda. «De espaldas» empieza ya en esa vista. «Plano picado» y «contrapicado» eligen la inclinación.
+
+Una acción física con `staging` tiene prioridad sobre el giro. La detección respeta las opciones ya pobladas, las notas y acciones manuales, los datos y el dibujo de autor. Reconoce negaciones cercanas por palabras y puede fallar con negaciones largas o metáforas. La brisa en bosque o parque añade ramas y hojas. «Olas» anima reflejos y «humo» activa una chimenea. Se omite la detección de ambiente sobre un PNG local. Para dirigir un caso ambiguo usa los [campos de escena](ESTILOS-Y-ENTIDADES.md#orientación-y-ambiente).
+
+## Acciones con el entorno
+
+En Simple y eficaz y Cómic cálido, usa `solo-reaction`, un personaje con `body=parado`, `hero=cast.0` y plano general. Elige una sola acción en `composition.staging.kind`. La columna de objetos indica qué debe contener `props`. El compilador dibuja los demás elementos en la misma escala que la figura.
+
+| Valor | Narración de ejemplo | Objetos | Movimiento en Animado |
+|---|---|---|---|
+| `open-door` | Ana abre la puerta. | Ninguno | Alcanza el picaporte y da un paso mientras gira la hoja. |
+| `sit-down` | Ana se sienta en una silla. | Ninguno | Baja la cadera al asiento y flexiona las rodillas. |
+| `pick-up` | Ana recoge un regalo rojo. | Una pieza portátil | Se agacha y levanta la misma pieza hasta la palma. |
+| `climb-stairs` | Ana sube las escaleras. | Ninguno | Alterna los apoyos al subir tres peldaños. |
+| `hammer` | Ana golpea el clavo con un martillo. | Ninguno | La herramienta acompaña a la muñeca y el clavo se hunde en tres golpes. |
+
+La dirección local reconoce acciones explícitas en español y evita imponer una acción negada o varias a la vez. Para recoger reconoce regalo, llave, libro, cuaderno, sobre, carta, taza o flor. La especificación manual admite una pieza portátil del catálogo. La escena estática muestra una pose fija. Las acciones usan elementos vectoriales del compilador y no buscan objetos dentro de una fotografía.
+
+## Continuidad en cortes locales
+
+El motor de render calcula una secuencia de planos para la vista previa y el ensamblado. Usa las duraciones de audio ajustadas a fotogramas y comparte el tiempo del cuerpo, los gestos y la trayectoria. El tiempo de voz es local a cada plano. Si todavía faltan audios posteriores, la vista previa solo puede considerar el tramo disponible.
+
+- Se requiere un corte directo, el mismo estilo, formato, plantilla, ubicación identificada y reparto compatible en el mismo orden. Se comparan nombres presentes, símbolos, aspecto y accesorios. El primer plano establece la colocación del reparto y los objetos. Se conserva la escala de plano pedida en el corte siguiente.
+- Una expresión neutra conserva la anterior. Una expresión nueva explícita empieza en el plano que la pide. Repetir una acción compatible reparte el movimiento entre los planos. Un plano posterior en reposo puede mantener el final de una recogida, una entrega o una presentación sin duplicar la pieza.
+- Una acción distinta, una indicación de que se suelta o guarda la pieza, una pieza incompatible, un cambio de lugar o de reparto, un fundido, una escena dividida o una duración por encima del límite interrumpen la secuencia. La dirección explícita de usuario, las escenas manuales y de cliente MCP y el SVG completo conservan su propia puesta en escena.
+- La continuidad se aplica durante el render. La especificación guardada y el PNG de cada escena permanecen disponibles en su forma original.
+
+## Recorridos de un personaje
+
+Para [Animado](../video-exportaciones.md#movimiento-de-personajes), usa una figura frontal en plano general. Con una pose neutra y una sola acción afirmativa, el director reconoce «camina», «corre» o «entra al cuarto». Se conserva la dirección explícita del usuario. En el recorrido, los objetos separados próximos al suelo sirven para calcular el desvío en profundidad. El sistema no extrae caminos ni puertas de una imagen.
+
+## Interacciones de dos personajes
+
+En Simple y eficaz y Cómic cálido, `composition.staging.kind` permite dirigir estos planos. Para una pareja usa la plantilla `duo-dialogue`, dos personajes con `body=parado`, primero a la izquierda y segundo a la derecha. La composición resuelve la escala y la posición de las figuras. El compilador mantiene la ropa y los accesorios.
+
+| Valor | Resultado | Ejemplo de narración |
+|---|---|---|
+| `facing` | Miradas hacia el otro personaje | Inés y Bruno se miran. |
+| `conversation` | El primero gesticula y el segundo escucha | Bruno le dice algo a Inés. |
+| `embrace` | Brazos cruzados sobre los dos torsos | Inés y Bruno se abrazan. |
+| `handoff` | Un solo objeto apoyado en ambas manos | Bruno le entrega un sobre rojo a Inés. |
+| `presenting` | El primero sostiene un objeto, solo o acompañado | Inés muestra una llave. |
+
+Los tres primeros requieren `props` vacío. Para una entrega o presentación se usa un objeto portátil. La selección automática reconoce una acción explícita en español con personajes de símbolos distintos en el reparto del plano. Para entregar se requiere un nombre delante del verbo. También se reconocen «se dan un abrazo» e «intercambian un sobre». Los objetos reconocidos incluyen sobre, carta, llave, libro, cuaderno, flor, taza, boleto, billete y regalo. Si la acción está negada o hay varias acciones de pareja, se evita imponer el encuentro. La dirección manual y el arte completo mantienen su propia puesta en escena.
+
+La imagen fija representa el instante de contacto. En [Animado](../video-exportaciones.md#movimiento-de-personajes), `conversation` cambia de turno cerca de una pausa central de la voz y `embrace` acerca a la pareja antes de cruzar los brazos. En `handoff` la pieza sale de la izquierda, descansa sobre ambas palmas entre el 43 % y el 57 % del plano y termina a la derecha. En `presenting` permanece con quien la muestra. Para arte externo consulta la [guía de interacción](IA-EXTERNA-ILUSTRACION.md#interacción-en-una-ilustración).
+
+## Revisión visual local con Ollama
+
+La revisión es opcional y requiere captura real con Chromium. Desde la raíz, con Ollama en ejecución y el binario de desarrollo compilado, ejecuta
+
+```sh
+ollama pull qwen3-vl:2b
+tools/difusion-local/con-vision.sh "${CARGO_TARGET_DIR:-target}/debug/ferimenty" serve --profile dev-mac
+```
+
+El script activa `FERIMENTY_LOCAL_VISION=1` solo para el proceso hijo. Funciona con fondos vectoriales y con difusión. El revisor envía una miniatura PNG de hasta 560 píxeles por lado a `127.0.0.1:11434`, sin narración ni rutas. Usa [Qwen3-VL 2B](https://ollama.com/library/qwen3-vl:2b) mediante la [API de visión de Ollama](https://docs.ollama.com/capabilities/vision) y solicita liberar el modelo al terminar.
+
+Se revisa la captura elegida si hay reparto o arte completo. Abre **Revisión visual local** en el informe de escena o consulta `metrics.vision`. Las observaciones admiten sí, no e incierto. Si hay varias figuras, se responde afirmativamente cuando alguna muestra el rasgo. La respuesta admite hasta 1200 tokens. El revisor avisa de posibles cabezas recortadas (`vision_head_crop`) y figuras flotantes cuando se espera apoyo fijo (`vision_floating`). Solo compara gafas y mano levantada con lo previsto cuando hay un personaje local único (`vision_glasses`, `vision_hand`). Una observación incierta no desencadena esos avisos.
+
+Si el servicio falla, aparece `vision_unavailable` y se conserva la captura. Los avisos orientan una revisión humana. No descartan ni regeneran el dibujo. Una captura aislada no permite evaluar el movimiento ni comprobar por separado la identidad de varios personajes.
+
 ## Continuidad de planos y rótulos
 
 La dirección parte de una acción visible de la escena. En una metáfora, el modelo busca un gesto, un objeto real o un efecto que comunique la idea. Cuando vuelve un objeto, puede cambiar el encuadre o mostrar la reacción que provoca. La memoria aporta los rasgos propios de los personajes presentes y la voz aprobada del diálogo puede aclarar su identidad. El lugar se deduce del plano y su narración. [Criterio visual](../../crates/ferimenty-playbook/assets/prompts/criterio_visual.md).
@@ -417,9 +499,13 @@ No leí el contrato v9 (lo implementa otro agente); estas son las condiciones qu
 
 El director nombra los elementos concretos en `visual_action.must_show`, aunque no existan en el catálogo. Tras la resolución normal, si el sujeto o un elemento solicitado queda sin resolver y hay una posición disponible, el rol `SceneIllustrator` recibe la narración, la acción visual, la indicación del editor y los colores del preset. Elige un candidato, una receta y rasgos pequeños como el tipo de pico, cola o soporte. Rust dibuja el perfil de cuadrúpedos, la bocina sobre una base y el frente de electrodomésticos con proporciones y uniones definidas. El dibujo libre admite hasta 24 capas de elipses, rectángulos, polígonos, trazos abiertos y curvas cuadráticas abiertas o rellenas. Si el modelo entrega capas propias, esas capas tienen prioridad sobre una receta incluida en la misma respuesta. Rust interpreta coordenadas acotadas y construye el SVG. Rust construye el SVG en un lienzo de 100 × 100, aplica la validación de fragmentos y prueba los slots libres. Si el plano está lleno, un dibujo puede ocupar el lugar de un apoyo secundario. Cuando el sujeto necesita dibujo, también puede sustituir un símbolo que solo represente una parte del sujeto. Se respetan los personajes del reparto, los props explícitos y las elecciones de símbolo fijadas por el usuario. Cuando el dibujo es el sujeto y el plano carece de reparto y objetos pedidos expresamente, se centra en primer plano y desplaza los apoyos automáticos.
 
-El [prompt del dibujante](../../crates/ferimenty-playbook/assets/prompts/dibujante_escena.md) y la salida JSON describen formas y rasgos que cualquier backend del puerto `LlmBackend` puede producir. En un perfil Ollama, `[llm].illustration_model` permite asignar un modelo distinto. Si se omite, hereda `scene_model`. El adaptador descarga el modelo anterior antes de cambiar y libera el del dibujante antes de la captura.
+En un plano de objeto automático, una solicitud de dibujo del sujeto completo puede usar directamente su silueta cuando se reconoce el sustantivo y, opcionalmente, el color. Se admiten delfín, ballena, serpiente o culebra, elefante, ajolote, pangolín, jirafa, tortuga, mariposa, bicicleta y piano. Esto incluye `@dibujo` escrito por el director local. Una indicación del usuario, una metáfora, un cambio físico reconocido o una descripción más específica conservan la vía de autoría anterior. La biblioteca genérica por clase sigue siendo opcional. La [prueba de animales](../../bench/fidelidad/animales-local.json) contiene dos narraciones reproducibles.
 
-Se persiste un `fragment` y un prop con el id reservado `dibujo-local`. El prop usa los slots y la geometría de los demás objetos. El editor muestra un aviso con el elemento generado y permite precisar rasgos en el prompt y regenerar la imagen. En `Mostrar:`, el sufijo `@dibujo` solicita el modo libre para un elemento incluso si el catálogo lo reconoce. Si hay varias solicitudes en un plano se procesa la primera para respetar el espacio de dibujo disponible. Si el modelo se abstiene o falla, se conserva la escena anterior al dibujo y se registra el aviso. Hay un intento y hasta un dibujo por plano. El registro compartido entre escenas y los paquetes de estilo siguen en [Estilos y entidades](ESTILOS-Y-ENTIDADES.md).
+El dibujo libre se centra con un margen de cinco unidades cuando hay espacio y una ampliación máxima de 2×. El encuadre incluye los controles de las curvas, los bordes de las franjas y los trazos. La comprobación opcional de altura mide los extremos visibles de las curvas cuadráticas. El esquema y el decodificador solo admiten la receta de recorrido obstruido cuando el verbo del modelo indica una obstrucción y la narración nombra una vía física.
+
+El [prompt del dibujante](../../crates/ferimenty-playbook/assets/prompts/dibujante_escena_v2.md) y la salida JSON describen formas y rasgos que cualquier backend del puerto `LlmBackend` puede producir. La versión predeterminada evita ejemplos de coordenadas que se copiaban entre sujetos. Para comparar con el prompt anterior se puede usar `FERIMENTY_SCENE_DRAWER_V2=0`. En un perfil Ollama, `[llm].illustration_model` permite asignar un modelo distinto. Si se omite, hereda `scene_model`. El adaptador descarga el modelo anterior antes de cambiar y libera el del dibujante antes de la captura.
+
+Se persiste un `fragment` y un prop con el id reservado `dibujo-local`. El prop usa los slots y la geometría de los demás objetos. El editor muestra un aviso con el elemento generado y permite precisar rasgos en el prompt y regenerar la imagen. En `Mostrar:`, el sufijo `@dibujo` solicita el modo libre para un elemento incluso si el catálogo lo reconoce. Si hay varias solicitudes en un plano se procesa la primera para respetar el espacio de dibujo disponible. Si el modelo se abstiene o falla, se conserva la escena anterior al dibujo y se registra el aviso. Si se pide un dibujo y la respuesta es inutilizable, se permite un reintento. Se guarda hasta un dibujo por plano. El registro compartido entre escenas y los paquetes de estilo siguen en [Estilos y entidades](ESTILOS-Y-ENTIDADES.md).
 
 
 ## Elipsis visual y protagonistas stickman
@@ -468,13 +554,29 @@ El director puede pedir una única ilustración para conservar el contacto físi
 
 Si el autor agota los intentos, el respaldo puede conservar un objeto del plan o de la narración como foco cuando el plano carece de reparto. Conserva la dirección disponible para que el dibujante pueda resolver una solicitud pendiente. El resultado conserva su estado de respaldo.
 
-Un fondo automático requiere que la narración del plano nombre el lugar o uno de sus alias por palabras completas. Las elecciones de fondo del editor conservan prioridad. Si hay un sujeto principal fuera del catálogo, su dibujo puede desplazar una solicitud automática de un detalle secundario. El arte de biblioteca aplica el color explícito del objeto mediante su relleno o trazo, con las líneas interiores legibles. El compilador usa `scene-compiler/11` para este cambio.
+Si hay un sujeto principal fuera del catálogo, su dibujo puede desplazar una solicitud automática de un detalle secundario. El arte de biblioteca aplica el color explícito del objeto mediante su relleno o trazo, con las líneas interiores legibles.
 
 La recuperación automática de símbolos deja fuera menciones explícitas de ausencia, como «sin un motor». Si el objeto también aparece afirmativamente en el plano, puede ser candidato. En un explicativo sin reparto, cuando las palabras del foco aparecen en la narración y el catálogo carece de ese objeto, la dirección puede enviarlo al dibujante antes de sustituirlo por un sustantivo más frecuente.
 
 Un plano aislado de un cierre con bisagra puede usar una composición con marco y hoja compartidos entre estados. El borde diferencia el contacto de la abertura. La composición coloca un obstáculo visible en la junta y representa el sentido del flujo si la narración lo indica. Para una narración con estados opuestos y espacio para otra imagen, la segmentación propone un corte en una pausa. El segundo plano requiere tiempos de palabra válidos y al menos 1,5 segundos de lectura a cada lado. El modo de cantidad exacta conserva su presupuesto y las direcciones editadas conservan prioridad.
 
 Para un recorrido obstruido, el dibujante puede elegir materiales y una forma de obstáculo. Si la dirección pide un dibujo y la voz confirma un recorrido físico y un obstáculo reconocible, Rust puede componerlos directamente sobre un eje común con colores disponibles en los seis presets del núcleo. Cuando hay varias formas de obstáculo posibles, el instante elegido por el director debe identificar cuál se ve. La vía de capas libres sigue disponible para formas que requieren otra construcción.
+
+### Fondos según la narración
+
+El motor local contrasta el lugar propuesto por el modelo con la voz del plano. Busca palabras completas sin distinguir mayúsculas ni acentos. Si falta el lugar, puede recuperar una ubicación explícita del catálogo, como «en la biblioteca». Las decisiones del editor y sus notas conservan prioridad.
+
+Los tres entornos naturales usan [reglas en español](../../crates/ferimenty-app/src/stages/scene_backdrop.rs). Una ballena que sube a la superficie activa `mar-abierto`. Un buzo que se sumerge en el océano activa `bajo-agua`. Un pinar activa `bosque`. El agua por sí sola, un acuario y una fotografía del delfín no bastan para situar la escena en el mar. Las reglas cubren frases concretas y pueden fallar con negaciones o metáforas nuevas.
+
+El [arte vectorial](../../crates/ferimenty-playbook/assets/symbols/nature.svg) separa planos mediante escala y superposición. El bosque usa un sendero en perspectiva. Cada entorno incluye una versión Pixel retro. Los seis estilos definen el color base. La selección y el dibujo del fondo se ejecutan localmente sin una llamada adicional al modelo. La versión `scene-compiler/12` invalida la caché de las escenas anteriores.
+
+### Revisión automática de gestos y encuadre
+
+El [revisor local](../../crates/ferimenty-scene/src/review.rs) actúa antes y después de la captura. Al terminar la composición automática contrasta la pose con la narración de la toma. Si hay una sola figura y una indicación clara, puede corregir una mano levantada o una señal hacia arriba. La pose `senala-arriba` también satisface las peticiones genéricas de señalar y de levantar la mano. El lector prioriza la expresión más específica y distingue «saludar» de «salud». Se valida el cambio antes de aceptarlo. Se excluyen las ediciones manuales, las elipsis visuales, el arte completo externo y las composiciones con puesta en escena especial.
+
+Chromium mide la caja de cada figura SVG de cuerpo completo en las composiciones compatibles. Quedan fuera los dibujos de espaldas, Stickman y el estilo heredado. Un plano medio o un primer plano puede cortar las piernas intencionadamente. Si la única clase de error es `clipped_edges` bajo `/cast/`, el [flujo de imágenes](../../crates/ferimenty-app/src/stages/scenes.rs) puede probar una vez por captura un plano general centrado antes de volver al modelo. Se exige que la alternativa pase la validación, conserve el reparto medido, carezca de errores de captura y produzca un PNG decodificable del tamaño solicitado. Una alternativa fallida se descarta y sigue la política existente de reintentos. Las correcciones aceptadas quedan en `informe.auto_fixes`.
+
+El compilador usa `scene-compiler/15`. Esta revisión combina reglas de español y medidas del navegador. No reconoce de forma general objetos, anatomía ni significado a partir del PNG. La [prueba de Chromium](../../crates/ferimenty/tests/review_media.rs) usa una escena guardada y un desplazamiento artificial para reproducir un recorte.
 
 ## Objetos ilustrados por estilo
 
@@ -489,3 +591,28 @@ En la autoría interna, la paleta toma primero la iluminación que indica la voz
 La autoría local usa pose y expresión para mostrar una reacción. El motor retira viñeta, chips y marcas añadidas por el autor automático. El compilador omite la burbuja vacía y el destello implícitos de las plantillas de pensamiento y alerta. Los símbolos que forman parte de la acción visual siguen disponibles como props. El dibujante usa una silueta, unos rasgos distintivos y un brillo o sombra discreta cuando comunica el material. Puede añadir piezas si explican la función o el cambio físico narrado.
 
 Cuando hay reparto visible en un plano medio o general, un brazo, una mano o una mirada puede representarse mediante el gesto del personaje. La etapa de dibujo libre evita generar una pieza separada para ese gesto. Las capas del dibujo libre reservan el espacio exterior transparente. El compositor descarta capas identificadas como adorno de fondo y las superficies de escena que casi cubren el lienzo del objeto. En el perfil de objetos con mango, una mancha elegida por la dirección y descrita por la voz se puede pintar en la superficie con un color de material.
+
+## Difusión local opcional
+
+En macOS con Apple Silicon se puede generar el paisaje de las escenas automáticas con [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5). Consulta la licencia CreativeML OpenRAIL-M de la ficha antes de descargar o redistribuir los pesos. El personaje, el gesto, los objetos y el título siguen siendo capas del compilador. La opción viene desactivada por el coste de tiempo y memoria.
+
+Desde la raíz del repositorio, con Python 3.12 y el entorno habitual del perfil `dev-mac`, ejecuta estos comandos.
+
+```sh
+tools/difusion-local/preparar.sh
+cargo build --locked -j 3 -p ferimenty
+tools/difusion-local/ferimenty.sh "${CARGO_TARGET_DIR:-target}/debug/ferimenty" serve --profile dev-mac
+```
+
+El primer comando requiere red para instalar las dependencias y bajar los archivos que falten. Se comprueban las huellas de [la revisión fijada](../../tools/difusion-local/sd15.json). El entorno ocupa unos 3,3 GB en el M1 de pruebas. Se guarda en `~/Library/Application Support/Ferimenty/diffusion-runtime`. Se puede elegir otra ruta absoluta con `FERIMENTY_DIFFUSION_HOME` y otro intérprete de preparación con `PYTHON312`. El lanzador define `FERIMENTY_LOCAL_DIFFUSION=1`, `FERIMENTY_PHOTO_PYTHON` y `FERIMENTY_PHOTO_MODEL` solo para el comando que recibe. Iniciar sin el lanzador mantiene la configuración habitual.
+
+- Se requiere captura real con Chromium. Se admiten bosque, biblioteca, calle, parque, montaña, mar abierto y bajo el agua en `simple-eficaz`, `comic-warm` y `flat-night`. La selección automática excluye planos con dirección manual, arte propio, escenas sobre superficies, vehículos, escaleras, miradas de espaldas y plantillas no componibles. Los encuentros entre personajes sí admiten estos fondos. Para arte externo existe la [petición explícita de fondo asistido](IA-EXTERNA-ILUSTRACION.md#fondo-asistido-para-un-primer-plano-transparente).
+- Tras liberar el LLM, se consulta la biblioteca y se genera el fondo si aún no hay una coincidencia válida. El proceso recibe una descripción de catálogo, formato y semilla 42. La inferencia es local, con 16 pasos y pesos safetensors. La difusión usa Metal en el M1 y la decodificación y el verificador de contenido usan CPU en FP32. Las resoluciones de generación son 384 × 640, 640 × 384, 512 × 512 y 448 × 576 según el formato. El compilador adapta el encuadre a la salida.
+- El motor tiene un límite de cinco minutos por intento. Una respuesta inválida, un rechazo del verificador o un fallo del motor conserva el vector y deja `diffusion_unavailable` en el informe. El fallo se recuerda en esa ejecución. Cancelar interrumpe el proceso.
+- El PNG estático se guarda en `bg.local_png` con un máximo de 393 216 caracteres base64. Se valida y recodifica antes de incrustarse en el SVG. Forma parte de la huella de la escena y permite recapturas sin el modelo. Al editar una especificación se conserva el fondo previo si coinciden lugar, formato y estilo. La autoría del LLM y la edición manual no pueden introducir píxeles en ese campo.
+
+### Biblioteca local de fondos
+
+La autoría local y el fondo asistido de la IA externa comparten `biblioteca/fondos` dentro del directorio de datos. Solo se guardan fondos de catálogo generados con difusión. El guion, las referencias del usuario y los SVG no se almacenan aquí. La clave contempla la descripción con estilo y lugar, las dimensiones, la semilla, el código del generador y las rutas, tamaños y fechas de los archivos del modelo. La aplicación necesita la configuración de difusión activa para consultar esta biblioteca.
+
+Se guardan hasta 96 entradas de hasta 288 KiB de PNG cada una más su huella SHA-256. Se retiran primero las más antiguas. Se comprueban la huella, el tamaño, las dimensiones y la decodificación antes de reutilizar una imagen. Si se pierde o se daña una entrada, se vuelve a generar. Un fallo de escritura en la biblioteca no descarta un fondo válido. Borrar esta carpeta no afecta a los PNG ya incorporados a las escenas.

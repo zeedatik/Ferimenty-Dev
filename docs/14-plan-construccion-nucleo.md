@@ -80,12 +80,12 @@ ferimenty/
 | `ferimenty-config` | Config | Estructuras TOML + variables `FERIMENTY_*`, perfiles (`fake`, `dev-mac`, `local`), validación *fail fast* | ninguna | `serde`, `toml`, `thiserror` |
 | `ferimenty-licensing` | Dominio puro (licencias) | Formatos y criptografía de licencias: licencia `FRL1` y lease premium, ticket `FTK1` y recibo `FTA1`, lista de revocación `FRV1`, conjunto de claves por `kid` firmado por la raíz (`FKS1`), prueba de posesión `FPP1`, JSON canónico (subconjunto de RFC 8785), evaluación pura del estado de una licencia, ciclo de vida del ticket y motor de cuotas Q-01..Q-12 (docs/18 §7 y §9, docs/19 LIC-xx, docs/20 H-03..H-05; contrato en [`contratos/LICENCIAS-FORMATOS.md`](contratos/LICENCIAS-FORMATOS.md)). Sin red, disco ni reloj del sistema: el tiempo entra como parámetro. Lo usarán el cliente (`EntitlementGate`, C5) y el servidor Cloud (C6) | ninguna | `serde`, `serde_json`, `thiserror`, `sha2`, `hex`, `base64`, `ed25519-dalek` (solo `verify_strict`/firma Ed25519, LIC-01; sin `rand`: las claves de producción las genera la ceremonia de llaves y las de prueba salen de semillas fijas) |
 | `ferimenty-adapter-sqlite` | Salida | `ProjectRepository`, `JobRepository`, `EventStore` | `domain`, `ports` | `rusqlite` (feature `bundled`), `tokio` (`spawn_blocking`), `serde_json`, `async-trait` |
-| `ferimenty-adapter-fs` | Salida | `ArtifactStore` (rutas relativas, escritura atómica, protección contra `..`) | `domain`, `ports` | `tokio`, `sha2`, `async-trait` |
+| `ferimenty-adapter-fs` | Salida | `ArtifactStore` (rutas relativas, escritura atómica, rechazo de `..` y enlaces simbólicos bajo la raíz) | `domain`, `ports` | `tokio`, `sha2`, `async-trait` |
 | `ferimenty-adapter-llm-ollama` | Salida | `LlmBackend` por HTTP (`/api/chat`, NDJSON, `format`=JSON Schema, `think`, `keep_alive`) | `domain`, `ports` | `reqwest` (rustls), `tokio`, `serde_json`, `futures`, `async-trait` |
 | `ferimenty-adapter-capture-chromium` | Salida | `SceneCapturer` y `MotionCapturer` (contrato v11): lanza Chromium headless (proceso), lee métricas del DOM, captura PNG, métricas de píxeles y secuencias de fotogramas JPEG por seek determinista | `domain`, `ports` | `tokio` (process, net), `image`, `serde_json`, `tempfile`, `sha2`, `async-trait`, `url` (conversión de rutas locales a URL `file:` para X6) |
 | `ferimenty-adapter-ffmpeg` | Salida | `VideoAssembler`: ejecuta el plan de `render-plan` (clips desde PNG o desde secuencias de fotogramas); `ffprobe`; silencio | `domain`, `ports`, `render-plan` | `tokio` (process), `serde_json`, `async-trait` |
 | `ferimenty-adapter-tts-say` | Salida | `SpeechSynthesizer` con `say` + `ffmpeg` -> WAV 24 kHz mono | `domain`, `ports` | `tokio` (process), `tempfile`, `async-trait` |
-| `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` (eSpeak NG) y motor Qwen3-TTS (contrato v14): instalador con hash de pesos y entorno de Python aislado, servicio hijo, voces propias | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait`, `sha2` |
+| `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` (eSpeak NG) y motor Qwen3-TTS (contrato v14): instalador con hash de pesos y entorno de Python aislado, servicio hijo, voces propias | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait`, `sha2`, `tempfile` (preparación de voces) |
 | `ferimenty-adapter-align-proportional` | Salida | `SubtitleAligner` por reparto proporcional a caracteres | `domain`, `ports` | `async-trait` |
 | `ferimenty-adapter-http` | Entrada | API REST, SSE, `/media`, servir `front/` | `domain`, `ports` | `axum`, `tower-http`, `tokio`, `tokio-stream`, `serde`, `serde_json` |
 | `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `axum`, `tokio`, `serde`, `serde_json`, `jsonschema`, `image`, `base64`, `getrandom`, `hex`, `subtle`, `tempfile` |
@@ -96,7 +96,7 @@ ferimenty/
 | `ferimenty-cloud-adapter-http` | Cloud, entrada | Router Axum de Cloud | `cloud-core`, `cloud-testkit`, `licensing` | `axum`, `serde`, `serde_json`, `tokio`, `ed25519-dalek`, `sha2` |
 | `ferimenty-cloud-adapter-stripe` | Cloud, salida | Pagos con Stripe en modo test (REST con `reqwest`, sin SDK) | `cloud-core`, `cloud-testkit` | `reqwest`, `serde`, `serde_json`, `async-trait`, `tokio`, `thiserror` |
 | `ferimenty-cloud-adapter-mongo` | Cloud, salida | `DocStore` sobre MongoDB con transacciones | `cloud-core`, `cloud-testkit` | `mongodb`, `serde_json`, `async-trait`, `futures`, `tokio` |
-| `ferimenty-cloud` (bin) | Cloud, composición | Servidor de Cloud, solo de desarrollo (`FERIMENTY_CLOUD_DEV=1`, loopback) | `cloud-core`, `cloud-adapter-http`, `cloud-adapter-mongo`, `cloud-adapter-stripe`, `licensing`, `transport-tls` | `axum`, `tokio`, `tracing`, `tracing-subscriber`, `ed25519-dalek`, `hex`, `getrandom`, `async-trait`, `serde_json`, `url` |
+| `ferimenty-cloud` (bin) | Cloud, composición | Servidor de Cloud, desarrollo en loopback y producción con proveedores HTTP y cola de correo SQLite | `cloud-core`, `cloud-adapter-http`, `cloud-adapter-mongo`, `cloud-adapter-stripe`, `licensing`, `transport-tls` | `axum`, `tokio`, `tracing`, `tracing-subscriber`, `ed25519-dalek`, `hex`, `getrandom`, `async-trait`, `serde_json`, `url`, `reqwest`, `rusqlite`, `serde` |
 
 ### 1.2 Reglas de dependencia (comprobables)
 
@@ -106,7 +106,7 @@ Las de 04 §2.3, más:
 2. Un adaptador depende de `domain`+`ports` (y de un crate puro solo si se indica en la tabla); **nunca** de `app` ni de otro adaptador.
 3. `app` no depende de ningún adaptador. Solo `ferimenty` (bin) y los `tests/` de integración del bin los conocen.
 4. `ferimenty-adapter-mcp` y `ferimenty-adapter-http` solo ven los **traits entrantes** (`Arc<dyn PipelineService>`...), no `app`.
-5. Test de arquitectura `crates/ferimenty-testkit/tests/arch.rs` (propietario A) lee `cargo metadata` y falla ante cualquier arista fuera de la tabla 1.1 (`cargo test -j2 --locked -p ferimenty-testkit --test arch`; sus 5 pruebas comprueban el conjunto exacto de crates, las aristas internas, las dependencias externas, que ningún adaptador dependa de `app` ni de otro adaptador y que los crates puros no arrastren tokio, reqwest ni rusqlite). Aristas añadidas desde el diseño original: `ferimenty-app` depende de `render-plan`, `ferimenty-adapter-ffmpeg` depende de `render-plan` (plan de clips y movimiento animado), `ferimenty-adapter-capture-chromium` implementa también `MotionCapturer`, y los crates `cloud-*` y `licensing` forman un árbol aparte que el binario local no conoce. Excepción (v2): `ferimenty-testkit` puede ser **dev-dependency** de adaptadores, `scene`, `render-plan`, `playbook` y `app` (suites de conformidad); nunca dependencia normal.
+5. Test de arquitectura `crates/ferimenty-testkit/tests/arch.rs` (propietario A) comparte una consulta a `cargo metadata --locked` entre las cinco pruebas y falla ante cualquier arista fuera de la tabla 1.1 (`cargo test -j2 --locked -p ferimenty-testkit --test arch`; sus 5 pruebas comprueban el conjunto exacto de crates, las aristas internas, las dependencias externas, que ningún adaptador dependa de `app` ni de otro adaptador y que los crates puros no arrastren tokio, reqwest ni rusqlite). Aristas añadidas desde el diseño original: `ferimenty-app` depende de `render-plan`, `ferimenty-adapter-ffmpeg` depende de `render-plan` (plan de clips y movimiento animado), `ferimenty-adapter-capture-chromium` implementa también `MotionCapturer`, y los crates `cloud-*` y `licensing` forman un árbol aparte que el binario local no conoce. Excepción (v2): `ferimenty-testkit` puede ser **dev-dependency** de adaptadores, `scene`, `render-plan`, `playbook` y `app` (suites de conformidad); nunca dependencia normal.
 
 ---
 
@@ -120,7 +120,7 @@ Rutas relativas a `_referencia/storyforge/`. "Mejora" = cambio ya decidido en 01
 | `dominio/estados.py` (`EstadoPipeline`, `validar_transicion`) | `domain::logic::state` | Mismos 8 nombres; añade retroceso `reopen_from`, `ENSAMBLADO->ENSAMBLADO`, `GUION_GENERADO->GUION_GENERADO` |
 | `dominio/excepciones.py` | `domain::error::FerimentyError` | `RecursoGPUOcupadoError` -> `ResourceBusy`; `OperacionCancelada` -> `Cancelled` (no es fallo) |
 | `dominio/presets_tono_guion.py` (tonos y `CATALOGO_RESTRICCIONES_GUION`) | `domain::logic::catalog` (datos estáticos) | Textos tal cual (ES). Servidos por `GET /api/tonos-guion` y `/api/restricciones-guion` |
-| `dominio/presets_estilo.py` (stickman, realista, anime...) | `playbook/assets/styles/*.json` | **Se reemplaza**: ya no hay difusión. `stickman` -> preset `simple-eficaz` (doc 02 §2.1); además `hud-dark`, `flat-night`, `comic-warm`. Los presets fotorrealistas se descartan |
+| `dominio/presets_estilo.py` (stickman, realista, anime...) | `playbook/assets/styles/*.json` | Los estilos admiten [fondos por difusión opcionales](contratos/ESCENAS-FIDELIDAD.md#difusión-local-opcional). `stickman` -> preset `simple-eficaz` (doc 02 §2.1); además `hud-dark`, `flat-night`, `comic-warm`. Los presets fotorrealistas se descartan |
 | `puertos/*.py` (9 puertos) | `ports` (3.4) | `Protocol` -> traits `async`; ciclo de vida (`descargar_modelo`, `liberar_vram`) pasa a ser método explícito `unload()` |
 | `orquestador.py::generar_guion` | `app::pipeline::script` + `app::roles::{ScriptWriterRole,CriticRole}` | Mantiene: score determinista `score >= umbral` (se descarta el `aprobado` del LLM), mejor versión por score al agotar, evalúa lo ya escrito al cancelar, siempre termina en `GUION_GENERADO`. Mejora: reintento con el error como feedback (máx. 3) |
 | `orquestador.py::aprobar_guion` | `app::pipeline::approve_script` | Checkpoint humano: solo lo dispara la entrada (HTTP/MCP/CLI), nunca el ejecutor de etapas |
@@ -519,6 +519,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `GET /api/cuenta/vincular` | `{estado,codigo,expira_en}` | `404` si nunca se inició (y no está vinculada) |
 | `POST /api/cuenta/continuar-sin-cuenta`, `POST /api/cuenta/cerrar-sesion` | igual que `GET /api/cuenta` | cuerpo `{}`; sin conexión no es error |
 | `POST /api/cuenta/abrir-web` | `{url,navegador_abierto}` | cuerpo `{destino: cuenta\|planes}`; solo abre URLs del origen configurado; `422` si el destino no es válido |
+| `GET /api/configuracion/idioma` | `{idioma}` | preferencia de interfaz para la instalación, `es` si no se configuró |
+| `PUT /api/configuracion/idioma` | `{idioma}` | cuerpo `{idioma: es\|en}`, se guarda para la próxima apertura y es el valor inicial de los proyectos nuevos |
 | `GET /api/configuracion/modelo-local` | `{actual: {adapter,base_url,model}|null, servidores:[{nombre,url,modelos[]}]}` | los modelos que ya hay abiertos en esta máquina (Ollama, LM Studio, llama.cpp…) y el que eligió la persona; solo lectura |
 | `PUT /api/configuracion/modelo-local` | `{actual}` | cuerpo `{adapter: ollama|openai, base_url, model}`; se comprueba que el servidor responde y tiene ese modelo; `base_url` https o loopback; se guarda en `modelo-local.json` y se aplica al volver a abrir la app; `422` si no valida |
 | `DELETE /api/configuracion/modelo-local` | `{actual: null}` | vuelve al modelo del perfil |
@@ -770,10 +772,10 @@ Contrato del **FakeLlm** (importa para todos): determinista, sin aleatoriedad; r
 ```bash
 set -euo pipefail
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace                       # sin herramientas externas (perfil fake)
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace              # incluye las cinco pruebas de arquitectura
 cargo deny check                             # licencias (sin GPL/AGPL en el binario), advisories, bans, fuentes
-cargo test -p ferimenty-testkit --test arch  # aristas de dependencia prohibidas
+python3 -I scripts/tests/test_copy_project.py # perfiles temporales y reapertura de SQLite
 scripts/e2e.sh --profile fake                # desde N8
 # opcionales (variables): FERIMENTY_IT_MEDIA=1 cargo test --workspace -- --ignored ; FERIMENTY_IT_OLLAMA=1 ...
 ```

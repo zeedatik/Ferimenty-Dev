@@ -21,13 +21,13 @@ Constantes en `InputLimits::DEFAULT`; unidad: caracteres tras NFC. Se pueden **b
 | Campo | Tipo de texto | Límite |
 |---|---|---|
 | `nombre` del proyecto | una línea | 120 |
-| `prompt_inicial` (idea) | bloque | 4000 |
+| `prompt_inicial` (idea) | bloque | 12 000 |
 | `ajustes.restricciones_guion` (indicación libre) | bloque | 1500 |
-| párrafo del guion enviado por un cliente | bloque | 3000 (hasta 200 párrafos; 12 000 en total; 20 énfasis de 60) |
-| narración de un beat | bloque | 1200 |
+| párrafo del guion enviado por un cliente | bloque | 6000 (hasta 200 párrafos, 80 000 en total y 20 énfasis de 60) |
+| narración de un beat | bloque | 3000 |
 | concepto de un beat | una línea | 160 |
 | nombre de personaje, lugar u objeto | una línea | 60 (12 personajes por beat) |
-| beats por envío | cantidad | 60 |
+| beats por envío | cantidad | 200 |
 | `user_note` de la dirección de escena | bloque | 400 (antes se truncaba en silencio) |
 | resto de textos de la dirección de escena | bloque / línea | 600 / 200, `cast` 6, `props` 8, `must_show` 8 |
 | ids (proyecto, token de estilo, slugs) | ASCII `[A-Za-z0-9._-]` | 64; sin `..` ni punto inicial |
@@ -35,8 +35,8 @@ Constantes en `InputLimits::DEFAULT`; unidad: caracteres tras NFC. Se pueden **b
 | idioma | ASCII | 16 |
 | nombre de voz | una línea | 80; muestra de voz: ruta relativa sin `..`, `:`, `\`, `%` |
 | tonos y restricciones de catálogo | cantidad | 16 |
-| spec de escena (JSON) | bytes | 65 536 |
-| duración objetivo, nodos, umbral, iteraciones | rango | ya validados (30..=600, `nodos_objetivo` 3..=60 desde v15, `densidad.segundos` 1,5..=30, ...) |
+| spec de escena (JSON) | bytes | 2 097 152 |
+| duración objetivo, nodos, umbral, iteraciones | rango | ya validados (30..=600, `nodos_objetivo` 3..=200, `densidad.segundos` 1,5..=30, ...) |
 
 Reglas de texto: se rechazan `\0` y los demás caracteres de control (`Cc`), salvo `\n` y `\t` en bloques; `\r\n` pasa a `\n`; se eliminan marcas bidireccionales (`U+202A-202E`, `U+2066-2069`, `U+200E/F`, `U+061C`), espacios de ancho cero, `U+FEFF` y caracteres «tag» (`U+E0000..`); NFC; las líneas colapsan espacios. El texto con marcado (`<script>`, `'; DROP`, `$(...)`) **no** se altera: se guarda tal cual y cada destino lo emite inerte (escape, parámetros, argv, `textContent`).
 
@@ -49,12 +49,12 @@ Cargas: `<script>alert(1)</script>`, `"><img src=x onerror=...>`, `</svg><script
 | Texto de la imagen (HTML) | `ferimenty-scene/tests/security.rs` | Cada campo de texto libre de las 6 specs de ejemplo con 18 cargas: ≥ 100 compilaciones, un solo `<script>` (el constante), sin etiquetas nuevas, atributos solo con comillas dobles, ningún `on*`, `href` solo `#id` |
 | Texto de la imagen (Chromium real) | `ferimenty/tests/security_media.rs` (`FERIMENTY_IT_MEDIA=1`) | El DOM medido no cambia con las cargas; con un escape roto simulado (script y `onerror` crudos) la CSP los bloquea y el control sin CSP sí los ejecuta; un script que intenta leer `file:///etc/hosts` falla; con la bandera antigua el mismo script sí lee (control); el motor animado conserva su runtime |
 | SQLite | `ferimenty-adapter-sqlite/tests/conformance.rs::sql_injection_payloads_...` | 7 cargas como texto y como id vuelven idénticas; las tablas siguen |
-| Archivos | `ferimenty-adapter-fs/tests/conformance.rs::hostile_paths_...` | `..`, absolutas, `\`, NUL, `%2e%2e%2f` (no se decodifica: nombre corriente dentro del proyecto) |
+| Archivos | `ferimenty-adapter-fs/tests/conformance.rs::hostile_...` | `..`, absolutas, `\`, NUL, `%2e%2e%2f` (no se decodifica: nombre corriente dentro del proyecto). En Unix se prueba el rechazo de enlaces ya presentes bajo la raíz de confianza, incluso en carpetas intermedias. Una ruta devuelta por `resolve` puede cambiar si otro proceso la sustituye después de verificarla. |
 | Subtítulos ASS | `ferimenty-render-plan/src/captions.rs` (`hostile_words_...`) | Ninguna palabra abre un bloque `{...}` propio, ni añade secciones o eventos, ni deja controles o bidi |
 | argv de FFmpeg | `ferimenty-render-plan/src/argv.rs` (`hostile_paths_...`, `a_newline_in_a_path_...`) | Rutas con `$(...)`, `;`, comillas viajan como un solo argumento; el filtro `subtitles` queda escapado en dos niveles; un salto de línea no añade directivas a la lista `concat` |
 | `say` | `ferimenty-adapter-tts-say/tests/security.rs` (binarios falsos) | El texto solo va por stdin; la voz solo puede ser una instalada; se neutralizan los comandos `[[...]]` de `say` |
 | Servicios (HTTP, MCP, CLI) | `ferimenty-app/tests/security_inputs.rs` | Rechazos 422 con pista; markup guardado como texto inerte; bidi eliminado; proyectos antiguos siguen abriéndose; campos desconocidos ignorados y nunca asignados |
-| HTTP y MCP reales | `scripts/security-http.mjs` | 115 comprobaciones contra el binario: cargas inertes con `application/json` y `nosniff`, rechazos 422/413/400, ids y rutas `/media` con traversal, MCP stdio con los mismos rechazos |
+| HTTP y MCP reales | `scripts/security-http.mjs` | 117 comprobaciones contra el binario, incluidos los límites de idea y párrafo con caracteres Unicode: cargas inertes con `application/json` y `nosniff`, rechazos 422/413/400, ids y rutas `/media` con traversal, MCP stdio con los mismos rechazos |
 | Front | `front/tests/security.mjs` (+ `contract.mjs`) | Las cargas entran como nodo de texto; `on*` solo como función; `href`/`src` con `javascript:`, `data:`, `file:`, `//host` se descartan |
 
 Guardas estáticas de `scripts/check-security.sh`: sin `--allow-file-access` fuera de pruebas, sin `script-src 'unsafe-*'`, sin procesos lanzados por un shell, sin APIs de HTML en el front.

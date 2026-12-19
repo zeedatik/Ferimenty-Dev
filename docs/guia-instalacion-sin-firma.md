@@ -72,42 +72,42 @@ Debe responder `Signature and comment signature verified`, seguido del comentari
 
 ## 4. Instalar en macOS (Apple Silicon, macOS 14 o posterior)
 
-> **Qué esperar.** macOS comprueba las apps descargadas con Gatekeeper. Apple documenta el procedimiento para abrir una app de un desarrollador no identificado o sin notarizar: **intentar abrirla, luego ir a Ajustes del Sistema > Privacidad y seguridad y pulsar «Abrir de todos modos»** [VERIFICADO support.apple.com/102445, página de 2026-05-27; sus capturas son de macOS Sequoia, no menciona macOS 26 Tahoe]. Apple advierte que ejecutar software sin firmar ni notarizar puede exponer tu equipo y datos personales a malware. Los nombres exactos de botones pueden variar según versión e idioma (en Apple: «Open Anyway», en español de México «Abrir de todos modos»).
+> **Qué esperar.** macOS comprueba las apps descargadas con Gatekeeper. En una app sin notarizar, el primer aviso de macOS 15 y 26 muestra **solo «Mover a la papelera» y «Hecho»**: no hay botón para abrirla. El camino de Apple (Ajustes del Sistema > Privacidad y seguridad > «Abrir de todos modos», [support.apple.com/102445](https://support.apple.com/en-us/102445)) **no es fiable** para apps como esta: el botón puede no aparecer. Por eso el paso que sí funciona, comprobado en una Mac nueva con otra app sin notarizar distribuida igual (NextHelp, mismo dueño), es **quitar la marca de descarga con Terminal**, una sola vez.
 
 ### 4.1 Pasos
 
 1. **Verifica la descarga** (sección 3).
-2. Haz doble clic en el `.dmg`. Se monta y se abre una ventana con el icono de Ferimenty. *(Captura descrita: ventana de Finder con el icono de Ferimenty y una flecha o acceso directo a «Aplicaciones».)*
+2. Haz doble clic en el `.dmg`. Se monta y se abre una ventana con el icono de Ferimenty.
 3. Arrastra **Ferimenty** a la carpeta **Aplicaciones** y expulsa el disco desde la barra lateral de Finder.
-4. Abre **Aplicaciones** y haz doble clic en Ferimenty. Verás un diálogo que dice que macOS no puede verificar que la app esté libre de software malicioso (o que «no se puede abrir»). *(Captura descrita: diálogo con el icono de la app, un texto de advertencia y botones «Hecho»/«Mover a la papelera» o equivalente. No hay botón para abrirla aquí.)* Pulsa **Hecho** (no «Mover a la papelera»).
-5. Abre el menú  > **Ajustes del Sistema** > **Privacidad y seguridad**.
-6. Baja hasta el apartado **Seguridad**. Aparece un texto como «"Ferimenty" se bloqueó para proteger tu Mac» con el botón **Abrir de todos modos**. *(Captura descrita: sección «Seguridad» con ese texto y el botón a la derecha.)* El botón solo aparece **después** de intentar abrir la app; si no lo ves, repite el paso 4 y vuelve a este panel enseguida **[PENDIENTE DE PROBAR]** (fuentes secundarias indican que el botón se muestra durante un tiempo limitado; Apple no da la duración).
-7. Pulsa **Abrir de todos modos**; macOS puede pedir tu contraseña o Touch ID **[PENDIENTE DE PROBAR]**.
-8. En el nuevo diálogo pulsa **Abrir**. Apple indica que la app queda guardada como excepción y después se abre con doble clic [VERIFICADO support.apple.com/102445, 2026-05-27]. Se abre la ventana de Ferimenty.
+4. **Quita la marca de descarga (obligatorio, una sola vez).** Si intentas abrir la app antes, macOS muestra un aviso con solo **Mover a la papelera** y **Hecho**. **No la muevas a la papelera**: pulsa **Hecho**. Abre **Terminal** (Aplicaciones > Utilidades > Terminal), pega este comando y pulsa Enter:
 
-### 4.2 Clic derecho > Abrir
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Ferimenty.app
+   ```
 
-Antes de macOS Sequoia (15), clic derecho (o Control-clic) > **Abrir** mostraba un botón para abrir la app. **Desde Sequoia ese atajo se retiró** [secundarias: [MacRumors, 2024-08-06](https://www.macrumors.com/2024/08/06/macos-sequoia-gatekeeper-security-change/) y [AppleInsider, 2024-08-06](https://appleinsider.com/articles/24/08/06/apple-removes-control-click-option-for-skipping-gatekeeper-in-macos-sequoia); la página de Apple 102445 no lo menciona]. En macOS 14 (Sonoma) **puede** seguir sirviendo **[PENDIENTE DE PROBAR]**. En macOS 15 y 26 usa el procedimiento de 4.1. No hemos probado este paso en macOS 26.
+   Si funciona no imprime nada. Solo quita de Ferimenty la marca de «descargado de internet»; no desactiva ninguna protección de tu Mac. Hazlo **únicamente** con el DMG oficial del sitio de Ferimenty cuyo SHA-256 coincidió.
+5. Abre Ferimenty desde **Aplicaciones**. Desde ahora abre con normalidad.
 
-### 4.3 Alternativa de Terminal: quitar la marca de cuarentena (más técnico, con riesgo)
+**Al actualizar:** cierra Ferimenty, arrastra la versión nueva a **Aplicaciones** reemplazando la anterior, ejecuta otra vez el comando del paso 4 y ábrela. Tus proyectos, voces y videos se conservan.
 
-Cuando descargas un archivo, el sistema le añade el atributo `com.apple.quarantine`, que activa la comprobación de Gatekeeper. Puedes quitarlo **solo de la app de Ferimenty**, después de verificar el hash:
+### 4.2 Alternativa: «Abrir de todos modos»
 
-```sh
-xattr -d com.apple.quarantine /Applications/Ferimenty.app
-```
+Si prefieres no usar Terminal, intenta abrir la app, pulsa **Hecho**, entra en **Ajustes del Sistema > Privacidad y seguridad**, baja hasta **Seguridad** y busca **Abrir de todos modos**. En apps sin notarizar el botón **puede no aparecer**; si no lo ves, usa el paso 4 de 4.1. El clic derecho > Abrir se retiró desde macOS 15 (Sequoia) [MacRumors, 2024-08-06](https://www.macrumors.com/2024/08/06/macos-sequoia-gatekeeper-security-change/); en macOS 14 puede seguir sirviendo **[PENDIENTE DE PROBAR]**.
 
-- **Funcionamiento del comando [VERIFICADO prueba local, macOS 26.6.2, 2026-11-20]:** `xattr -d com.apple.quarantine` elimina el atributo de un archivo (probado con un archivo de prueba, no con la app). **Que Gatekeeper deje de preguntar tras quitarlo es [PENDIENTE DE PROBAR]** con la app real y en macOS 26; Apple no documenta esta ruta en su página oficial.
-- **Riesgo:** quitas la comprobación para esa app sin que macOS revise nada. Úsalo solo si descargaste del sitio oficial y el hash y la firma coincidieron. **No** lo apliques a archivos de otras fuentes ni con `sudo` sobre carpetas enteras (`xattr -dr`, `-c` en `~/Downloads`).
-- El procedimiento 4.1 es el recomendado; es el que describe Apple.
+### 4.3 Qué hace y qué riesgo tiene el comando
+
+Cuando descargas un archivo, el sistema le añade el atributo `com.apple.quarantine`, que activa la comprobación de Gatekeeper. El comando lo quita **solo de la app de Ferimenty** (`-r` lo aplica a los archivos dentro de la app).
+
+- **Riesgo:** esa app queda sin la comprobación de macOS. Úsalo solo si descargaste del sitio oficial y el SHA-256 (y la firma minisign) coincidieron. **No** lo apliques a archivos de otras fuentes ni con `sudo`, ni sobre carpetas enteras como `~/Downloads`.
+- **Estado de la prueba:** el procedimiento es el mismo de NextHelp, probado en una Mac nueva. **Con Ferimenty** aún **[PENDIENTE DE PROBAR]** en la versión publicada.
 
 ### 4.4 Problemas frecuentes en macOS
 
 | Síntoma | Qué hacer |
 |---|---|
-| «"Ferimenty" está dañado y no se puede abrir. Debes moverlo a la papelera» | Suele ser la cuarentena de una app sin notarizar. Verifica el hash; si coincide, repite 4.1 o usa 4.3. Si el hash **no** coincide, el archivo está alterado: bórralo y descárgalo de nuevo |
-| No aparece «Abrir de todos modos» | Intenta abrir la app y entra de inmediato en Privacidad y seguridad; baja hasta «Seguridad». Si el Mac lo administra una empresa, la opción puede estar bloqueada por el administrador |
-| «No se puede abrir porque Apple no puede comprobar si contiene software malicioso» y no hay botón | Es el mismo aviso (paso 4); usa Ajustes > Privacidad y seguridad |
+| «"Ferimenty" está dañado y no se puede abrir. Debes moverlo a la papelera» | Suele ser la cuarentena de una app sin notarizar. Verifica el hash; si coincide, ejecuta el comando del paso 4 de 4.1. Si el hash **no** coincide, el archivo está alterado: bórralo y descárgalo de nuevo |
+| No aparece «Abrir de todos modos» | Es lo normal en apps sin notarizar: usa el comando del paso 4 de 4.1. Si el Mac lo administra una empresa, el administrador puede bloquearlo |
+| «No se puede abrir porque Apple no puede comprobar si contiene software malicioso» y solo hay «Mover a la papelera» / «Hecho» | Es el aviso esperado: pulsa «Hecho» y ejecuta el comando del paso 4 de 4.1 |
 | macOS dice que detectó malware y la mandó a la papelera | **No la restaures ni la abras.** Descarga de nuevo y verifica; si se repite, avísanos |
 | La app abre pero no genera videos | Abre la pantalla de conexiones de la app y revisa que tu IA esté conectada y que la voz de alta calidad esté instalada. Si sigue igual, avísanos con la versión de macOS que usas |
 | Pide acceso al Llavero con frecuencia | Puede ocurrir en apps sin firma estable **[PENDIENTE DE PROBAR]**; usa «Permitir» solo para Ferimenty |
@@ -148,7 +148,7 @@ El publicador genera un manifiesto firmado con la clave de actualizaciones del p
 
 ## 7. Desinstalar
 
-**macOS:** cierra Ferimenty (menú Ferimenty > detener servidor), arrastra `Ferimenty.app` de **Aplicaciones** a la **Papelera** y vacíala. Tus proyectos, voces y videos se guardan aparte, en `~/Library/Application Support/Ferimenty/`; **bórralos solo si ya no los necesitas** (Finder > Ir > Ir a la carpeta). Para quitar la excepción de seguridad no hace falta nada más.
+**macOS:** cierra Ferimenty (menú Ferimenty > detener servidor), arrastra `Ferimenty.app` de **Aplicaciones** a la **Papelera** y vacíala. Tus proyectos, voces y videos se guardan aparte, en `~/Library/Application Support/Ferimenty/`; **bórralos solo si ya no los necesitas** (Finder > Ir > Ir a la carpeta). No hace falta nada más.
 
 **Windows:** **[PENDIENTE DE PROBAR]** Con instalador: Configuración > Aplicaciones > Aplicaciones instaladas > Ferimenty > Desinstalar. Con versión portable: cierra la app y borra la carpeta. La carpeta de datos de proyectos en Windows aún no está definida (tarea X6); la guía la indicará.
 

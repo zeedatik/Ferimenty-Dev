@@ -26,3 +26,7 @@ Estado: diseño acordado el 2026-12-10, en construcción. Objetivo: la persona a
 
 ## Texto legal
 Borrador redactado por la herramienta, **sin revisión de abogado**. Los datos que no se conocen (razón social, domicilio, correo, jurisdicción, fecha de entrada en vigor) llevan la marca visible `[PENDIENTE: …]`. Antes de distribuir hay que revisarlo y completarlo.
+
+## Preferencia de idioma de la aplicación
+
+Configuración › Idioma cambia entre español e inglés. `GET /api/configuracion/idioma` lee la selección y `PUT` la guarda con `{"idioma":"en"}` o `{"idioma":"es"}`. La preferencia persiste en `arranque.json`; una instalación previa sin el campo abre en español. «Nuevo proyecto» usa esa selección inicialmente y permite elegir otro idioma para el video. La preferencia de interfaz no modifica los proyectos existentes.
