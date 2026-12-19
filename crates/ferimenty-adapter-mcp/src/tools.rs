@@ -1589,7 +1589,7 @@ where
             },
             "how_to_ask": [
                 "Reply to the user in the language they use in the conversation. Preserve proposal.language when calling create_project, and write and narrate the script, dialogue, captions, and visible scene labels in that video language. If the user asked for a different video language, pass it explicitly as language. Confirm it without asking again when already stated.",
-                "Presenta juntas las decisiones aplicables. Respeta lo que ya indicó la persona y pregunta solo lo pendiente. Incluye en asked los campos ya confirmados.",
+                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` salvo `work_detail`, que solo va si cuenta una obra o hecho que ya existe (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video; y visual_tier solo con modo optimizado o detallado) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo en esa lista. No decidas por ella ni presentes tu propuesta como si ya estuviera aceptada: una propuesta con una sola pregunta pendiente no cumple esto. Incluye en asked solo lo que de verdad contestó o confirmó.",
                 "La duración propuesta (proposal.target_seconds) depende de la historia: dila en segundos y minutos y ofrece cambiarla; escribe el guion con proposal.script_words (palabras) y no lo acortes por tu cuenta. Un cuento con inicio, nudo y final no cabe bien en menos de dos minutos.",
                 "Si la idea menciona algo real (personas, películas, series, marcas, lugares, hechos), dilo en una línea («voy a verificar cómo se ve X antes de dibujarlo») y busca sus rasgos reales antes de ilustrar; arma una ficha visual y úsala en todas las escenas. Si no puedes verificarlos, pregunta.",
                 "Si eres una IA grande no leas plantillas, ejemplos ni E3: dibuja cada escena con submit_scene_art. Esas lecturas te hacen repetir el resultado del modelo pequeño.",
@@ -2216,5 +2216,24 @@ mod language_tests {
         );
         assert!(same_language("en_US", "en-GB"));
         assert!(!same_language("en", "es-MX"));
+    }
+}
+
+/// Quien pide un video debe recibir TODAS las preguntas de configuración. Se rompió una vez al reescribir
+/// la redacción a «pregunta solo lo pendiente», y la IA dejó de preguntar voz, estilo y escenas.
+#[cfg(test)]
+mod question_policy_tests {
+    #[test]
+    fn instructions_require_asking_every_question_in_one_message() {
+        let server = include_str!("lib.rs");
+        let tools = include_str!("tools.rs");
+        for (name, text) in [
+            ("instrucciones del servidor", server),
+            ("how_to_ask", tools),
+        ] {
+            assert!(text.contains("TODAS las preguntas"), "{name}");
+        }
+        assert!(server.contains("no las decidas por ella"));
+        assert!(tools.contains("una propuesta con una sola pregunta pendiente no cumple esto"));
     }
 }

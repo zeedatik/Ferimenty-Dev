@@ -74,7 +74,7 @@ where
             .with_instructions(
                 concat!(
                     "Si la persona te pide un video, aunque solo diga la idea, llama primero a get_video_options: devuelve una propuesta completa y lo que hay disponible en este equipo. ",
-                    "Presenta en una sola propuesta las decisiones aplicables de get_video_options.questions. Confirma lo ya indicado y pregunta solo lo pendiente. Ofrece dividir las acciones clave en varias tomas y revisar una muestra de movimiento. ",
+                    "OBLIGATORIO antes de crear nada: hazle a la persona TODAS las preguntas aplicables de get_video_options.questions (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video: solo tu IA de pago, ambas para ahorrar o solo la IA local), juntas en un solo mensaje numerado y con tu recomendación en cada una; no las decidas por ella ni las des por contestadas porque tú propongas un valor. Lo que la persona ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo en la misma lista. Ofrece dividir las acciones clave en varias tomas y revisar una muestra de movimiento. ",
                     "Con modo optimizado o detallado, di qué IA eres y pide su visto bueno para que tu proveedor procese el texto del proyecto. ",
                     "Reply in the user’s conversational language. Pass the intended video language to get_video_options and create_project, and use it for the script, captions, voice and on-screen text. ",
                     "Luego crea el proyecto con create_project (decisions=confirmed_by_user con asked si respondió, delegated_by_user si te dijo que decidas) ",
