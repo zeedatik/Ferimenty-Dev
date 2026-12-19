@@ -42,7 +42,9 @@ async fn reuse_success_and_failure_for_the_same_place() {
             illustrator: Some(engine.clone()),
             ..Opts::default()
         });
-        let id = h.app.create(create_req(3)).await.unwrap().id;
+        let mut request = create_req(3);
+        request.ajustes.difusion_local = true;
+        let id = h.app.create(request).await.unwrap().id;
         advance_to(&h.app, &id, PipelineState::AudioListo).await;
         let mut project = h.app.get(&id).await.unwrap();
         for beat in &mut project.beats {
@@ -100,4 +102,26 @@ async fn reuse_success_and_failure_for_the_same_place() {
             assert_eq!(engine.calls.load(Ordering::SeqCst), 1);
         }
     }
+}
+
+#[tokio::test]
+async fn the_project_decides_whether_diffusion_runs() {
+    let engine = Arc::new(Illustrator {
+        calls: AtomicUsize::new(0),
+        data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    });
+    let h = harness(Opts {
+        illustrator: Some(engine.clone()),
+        ..Opts::default()
+    });
+    let id = h.app.create(create_req(3)).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::AudioListo).await;
+    let mut project = h.app.get(&id).await.unwrap();
+    for beat in &mut project.beats {
+        beat.tipo = BeatType::Solo;
+        beat.texto_narracion = "Inés camina por el bosque.".into();
+    }
+    h.repo.save(&project, project.version).await.unwrap();
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    assert_eq!(engine.calls.load(Ordering::SeqCst), 0);
 }

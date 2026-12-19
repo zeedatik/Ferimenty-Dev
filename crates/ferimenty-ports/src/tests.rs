@@ -118,6 +118,8 @@ fn dto_roundtrip() {
         adapters: [("llm".to_string(), "fake".to_string())].into(),
         tools: [("ffmpeg".to_string(), true)].into(),
         esfuerzos_disponibles: vec![ferimenty_domain::ScriptEffort::Low],
+        vision_local_disponible: false,
+        difusion_local_disponible: false,
     });
     rt(&LlmRole::SceneFixer);
     rt(&Thinking::Budget { max_tokens: 2048 });

@@ -1469,6 +1469,7 @@ where
             .or_else(|| usable.first());
         let high_quality = usable.iter().any(|v| v.calidad.as_deref() == Some("alta"));
         let engine = self.app.voice_engine_status().await;
+        let local = self.app.health().await;
         let account_quota = self.app.video_quota_status().await;
         let mut warnings = Vec::new();
         if let Some(q) = &account_quota
@@ -1582,6 +1583,8 @@ where
                 "voice_engine": engine,
                 "quota": account_quota,
                 "high_quality_voice": high_quality,
+                "local_vision": local.vision_local_disponible,
+                "local_diffusion": local.difusion_local_disponible,
                 "warnings": warnings,
             },
             "how_to_ask": [
@@ -1630,6 +1633,8 @@ where
         };
         settings.detalle_obra = arg::<Option<ferimenty_domain::WorkDetail>>(args, "work_detail")?;
         settings.calidad_visual = arg::<Option<ferimenty_domain::VisualTier>>(args, "visual_tier")?;
+        settings.vision_local = arg::<Option<bool>>(args, "local_vision")?.unwrap_or(false);
+        settings.difusion_local = arg::<Option<bool>>(args, "local_diffusion")?.unwrap_or(false);
         if let Some(voice) = args["voice_id"].as_str() {
             if !self.app.voices().await?.iter().any(|v| v.id == voice) {
                 return Err(invalid(

@@ -341,14 +341,14 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         } else {
             Arc::new(FakeAligner)
         },
-        vision: if real_capture && std::env::var("FERIMENTY_LOCAL_VISION").as_deref() == Ok("1") {
+        // Las dos capacidades se ofrecen cuando el equipo las tiene; cada proyecto decide si las usa
+        // (`vision_local`, `difusion_local`) o la variable de entorno las fuerza para todos.
+        vision: if real_capture {
             Some(Arc::new(ferimenty_adapter_llm_ollama::LocalVision))
         } else {
             None
         },
-        illustrator: if real_capture
-            && std::env::var("FERIMENTY_LOCAL_DIFFUSION").as_deref() == Ok("1")
-        {
+        illustrator: if real_capture && ferimenty_adapter_mcp::local_diffusion_ready() {
             Some(Arc::new(ferimenty_adapter_mcp::LocalDiffusion(
                 data_dir.join("biblioteca/fondos"),
             )))

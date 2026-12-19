@@ -538,6 +538,59 @@ pub async fn validate_scene(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MotionPreviewBody {
+    /// Instantes de la animación entre 0 y 1. Por defecto cinco fotogramas repartidos.
+    tiempos: Option<Vec<f64>>,
+    /// Lado mayor de cada fotograma, entre 256 y 1024 px.
+    max_px: Option<u32>,
+}
+
+/// `POST .../escenas/{beat}/movimiento/vista-previa`: fotogramas de la animación de una escena.
+pub async fn preview_motion(
+    State(s): State<HttpState>,
+    Path((id, beat)): Path<(ProjectId, BeatId)>,
+    Payload(body): Payload<MotionPreviewBody>,
+) -> Result<Json<Value>, Problem> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let times = body
+        .tiempos
+        .unwrap_or_else(|| vec![0.0, 0.25, 0.5, 0.75, 1.0]);
+    if times.is_empty()
+        || times.len() > 8
+        || times
+            .iter()
+            .any(|t| !t.is_finite() || !(0.0..=1.0).contains(t))
+    {
+        return Err(Problem::bad_request(
+            "tiempos: de 1 a 8 valores entre 0 y 1",
+        ));
+    }
+    let preview = s
+        .illustration
+        .preview_motion(
+            &id,
+            &beat,
+            ferimenty_ports::PreviewOptions {
+                compare_detail: false,
+                times: times.clone(),
+                max_px: body.max_px.unwrap_or(640).clamp(256, 1024),
+                contacts: Vec::new(),
+                actors: Vec::new(),
+            },
+        )
+        .await?;
+    let frames: Vec<String> = preview
+        .frames
+        .iter()
+        .map(|f| format!("data:image/jpeg;base64,{}", STANDARD.encode(f)))
+        .collect();
+    Ok(Json(
+        json!({"tiempos": times, "fotogramas": frames, "informe": preview.report}),
+    ))
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum SceneMode {
     Llm,

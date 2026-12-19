@@ -3491,7 +3491,7 @@ async fn capture_phase(
         report.warnings.extend(errors.iter().cloned());
         report.warnings.extend(notes);
         report.warnings.extend(repeat_notes);
-        if inner.d.vision.is_some() && errors.is_empty() {
+        if inner.vision_for(&p.ajustes).is_some() && errors.is_empty() {
             steps.total += 1;
             steps
                 .next(
@@ -3501,7 +3501,8 @@ async fn capture_phase(
                 )
                 .await;
             if let Ok(path) = inner.path(&p.id, &rel).await {
-                crate::vision::review(inner, &spec, &path, &mut report, &ctx.cancel).await;
+                crate::vision::review(inner, &p.ajustes, &spec, &path, &mut report, &ctx.cancel)
+                    .await;
             }
             if ctx.cancelled() {
                 out = Ok(true);

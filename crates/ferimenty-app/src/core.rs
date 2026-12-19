@@ -59,6 +59,12 @@ pub struct AppConfig {
     pub subject_guard: bool,
     /// Cascada determinista de B5 para las escenas automáticas.
     pub class_templates: bool,
+    /// Fuerza la visión local en todos los proyectos (`FERIMENTY_LOCAL_VISION=1`); sin ella decide
+    /// `ProjectSettings::vision_local`.
+    pub local_vision_all: bool,
+    /// Fuerza la difusión local en todos los proyectos (`FERIMENTY_LOCAL_DIFFUSION=1`); sin ella decide
+    /// `ProjectSettings::difusion_local`.
+    pub local_diffusion_all: bool,
     /// Guardia de repetición (B4, `FERIMENTY_SCENE_REPEAT_GUARD=1`): la spec candidata se compara con
     /// los cuatro planos anteriores (un único reintento del autor) y la captura con sus PNG (una
     /// única recaptura reencuadrada). Si persiste el duplicado, queda como advertencia.
@@ -90,6 +96,8 @@ impl Default for AppConfig {
                 .is_ok_and(|v| v == "1"),
             class_templates: std::env::var("FERIMENTY_SCENE_CLASS_TEMPLATES")
                 .is_ok_and(|v| v == "1"),
+            local_vision_all: std::env::var("FERIMENTY_LOCAL_VISION").is_ok_and(|v| v == "1"),
+            local_diffusion_all: std::env::var("FERIMENTY_LOCAL_DIFFUSION").is_ok_and(|v| v == "1"),
             subject_guard: ferimenty_scene::subject_guard::enabled(),
             repeat_guard: ferimenty_scene::continuity::repeat_guard_enabled(),
             scene_capture_rounds: 2,
@@ -314,6 +322,28 @@ impl Drop for RunGuard {
 }
 
 impl Inner {
+    /// Revisor de visión local si el equipo lo tiene y el proyecto lo pidió (o el entorno lo fuerza).
+    pub(crate) fn vision_for(
+        &self,
+        settings: &ferimenty_domain::ProjectSettings,
+    ) -> Option<&Arc<dyn ferimenty_ports::VisionReviewer>> {
+        self.d
+            .vision
+            .as_ref()
+            .filter(|_| settings.vision_local || self.cfg.local_vision_all)
+    }
+
+    /// Motor de difusión local si el equipo lo tiene y el proyecto lo pidió (o el entorno lo fuerza).
+    pub(crate) fn illustrator_for(
+        &self,
+        settings: &ferimenty_domain::ProjectSettings,
+    ) -> Option<&Arc<dyn ferimenty_ports::LocalIllustrator>> {
+        self.d
+            .illustrator
+            .as_ref()
+            .filter(|_| settings.difusion_local || self.cfg.local_diffusion_all)
+    }
+
     pub fn remove_running(&self, id: &ProjectId) {
         self.running.lock().unwrap().remove(id);
     }

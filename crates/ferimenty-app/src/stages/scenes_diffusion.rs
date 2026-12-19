@@ -97,7 +97,7 @@ impl Backgrounds {
         works: &mut [Work],
         steps: &mut Steps,
     ) -> Result<bool, FerimentyError> {
-        let Some(engine) = &ctx.inner.d.illustrator else {
+        let Some(engine) = ctx.inner.illustrator_for(&p.ajustes) else {
             return Ok(false);
         };
         for work in works

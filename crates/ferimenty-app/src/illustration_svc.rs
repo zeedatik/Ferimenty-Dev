@@ -1633,6 +1633,7 @@ impl IllustrationService for App {
                 .filter_map(|s| s.bg.local_png.as_ref())
                 .find(|png| ferimenty_scene::local_backdrop_uri(png).is_some())
                 .cloned();
+            // La petición explícita de fondo asistido ya es un opt-in por llamada: no depende de `difusion_local`.
             if let Some(engine) = &self.inner.d.illustrator
                 && let Some(description) = diffusion::prompt(&spec)
             {

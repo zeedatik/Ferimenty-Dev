@@ -116,6 +116,14 @@ pub struct ProjectSettings {
     pub voz: VoiceRef,
     pub idioma: String,
     pub modo_imagen: ImageMode,
+    /// Revisa con un modelo de visión local (Ollama) cada captura de las escenas automáticas.
+    /// Solo emite advertencias. Falta en los proyectos anteriores: apagado.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vision_local: bool,
+    /// Genera con difusión local (Stable Diffusion, solo macOS con Apple Silicon) el paisaje de fondo
+    /// de las escenas automáticas. Falta en los proyectos anteriores: apagado.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub difusion_local: bool,
 }
 
 /// Cómo se decide cuántas imágenes tiene el video (contrato v15).
@@ -199,6 +207,8 @@ impl Default for ProjectSettings {
             voz: VoiceRef::Builtin("default".into()),
             idioma: "es".into(),
             modo_imagen: ImageMode::Spec,
+            vision_local: false,
+            difusion_local: false,
         }
     }
 }

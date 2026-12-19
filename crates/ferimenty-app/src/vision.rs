@@ -8,12 +8,15 @@ use std::path::Path;
 
 pub(crate) async fn review(
     inner: &Inner,
+    settings: &ferimenty_domain::ProjectSettings,
     spec: &SceneSpec,
     path: &Path,
     report: &mut ValidationReport,
     cancel: &CancelToken,
 ) {
-    let Some(model) = &inner.d.vision else { return };
+    let Some(model) = inner.vision_for(settings) else {
+        return;
+    };
     if spec.art.is_none() && spec.cast.is_empty() {
         return;
     }

@@ -869,6 +869,11 @@ async function api(req, res, url) {
       emitir(p, "scene_edited", { beat_id: b.id, action: "revertir" }); tocar(p);
       return ok(res, { lanzado: false, job_id: null, warnings: [], obsoletos: [], reensamblar: true, beat: b });
     }
+    if (s[5] === "movimiento" && s[6] === "vista-previa" && m === "POST") {
+      const c = await cuerpo(req); const tiempos = c.tiempos || [0, 0.25, 0.5, 0.75, 1];
+      const px = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+      return ok(res, { tiempos, fotogramas: tiempos.map(() => px), informe: {} });
+    }
     if (s[5] === "validar" && m === "POST") { const c = await cuerpo(req); return ok(res, validarSpec(b.escena?.spec, c.nivel === "completo")); }
   }
   throw new HttpError(404, "NOT_FOUND", "ruta desconocida");

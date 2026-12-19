@@ -213,6 +213,10 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
             "/proyectos/{id}/escenas/{beat}/validar",
             post(api::validate_scene),
         )
+        .route(
+            "/proyectos/{id}/escenas/{beat}/movimiento/vista-previa",
+            post(api::preview_motion),
+        )
         .route("/trabajos/{id}", get(api::get_job))
         .fallback(Problem::not_found);
     Router::new()

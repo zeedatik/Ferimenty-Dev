@@ -359,7 +359,15 @@ impl App {
         if let Ok(cap) = &r {
             add_capture_diagnostics(report, cap);
             if report.ok {
-                crate::vision::review(inner, &sc.spec, &out_png, report, &CancelToken::new()).await;
+                crate::vision::review(
+                    inner,
+                    &p.ajustes,
+                    &sc.spec,
+                    &out_png,
+                    report,
+                    &CancelToken::new(),
+                )
+                .await;
             }
         }
         drop(guard);

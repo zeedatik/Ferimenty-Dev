@@ -11,14 +11,38 @@ use tokio::io::AsyncWriteExt;
 
 static GENERATION: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
+/// Entorno que prepara `tools/difusion-local/preparar.sh`. Solo existe en macOS con Apple Silicon.
+fn default_runtime() -> Option<(PathBuf, PathBuf)> {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return None;
+    }
+    let base = std::env::var_os("FERIMENTY_DIFFUSION_HOME")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| {
+                PathBuf::from(h).join("Library/Application Support/Ferimenty/diffusion-runtime")
+            })
+        })?;
+    Some((base.join("venv/bin/python"), base.join("sd15")))
+}
+
 fn config() -> Option<(PathBuf, PathBuf)> {
-    let exe = PathBuf::from(std::env::var_os("FERIMENTY_PHOTO_PYTHON")?);
-    let model = PathBuf::from(std::env::var_os("FERIMENTY_PHOTO_MODEL")?);
+    let (exe, model) = match (
+        std::env::var_os("FERIMENTY_PHOTO_PYTHON"),
+        std::env::var_os("FERIMENTY_PHOTO_MODEL"),
+    ) {
+        (Some(exe), Some(model)) => (PathBuf::from(exe), PathBuf::from(model)),
+        _ => default_runtime()?,
+    };
     (exe.is_absolute()
         && exe.is_file()
         && model.is_absolute()
         && model.join("model_index.json").is_file())
     .then_some((exe, model))
+}
+/// ¿Hay un entorno de difusión local preparado en este equipo?
+pub fn local_diffusion_ready() -> bool {
+    config().is_some()
 }
 pub fn capabilities() -> Value {
     json!({"local_diffusion_configured":config().is_some(),"materials":["brushed_bronze","grain"],"import":["image/png"],"max_import_edge":2048,"requires":"cinematic","remote":false})

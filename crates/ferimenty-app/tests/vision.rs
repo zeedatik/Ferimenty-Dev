@@ -42,7 +42,9 @@ async fn a_model_warning_does_not_replace_the_picture_or_invalidate_it() {
         vision: Some(reviewer.clone()),
         ..Opts::default()
     });
-    let id = h.app.create(create_req(5)).await.unwrap().id;
+    let mut request = create_req(5);
+    request.ajustes.vision_local = true;
+    let id = h.app.create(request).await.unwrap().id;
     advance_to(&h.app, &id, PipelineState::AudioListo).await;
     run_stage_ok(&h.app, &id, Stage::Scenes).await;
     assert!(reviewer.0.load(Ordering::SeqCst) > 0);
@@ -112,7 +114,9 @@ async fn missing_vision_model_is_advisory() {
         vision: Some(Arc::new(Missing)),
         ..Opts::default()
     });
-    let id = h.app.create(create_req(5)).await.unwrap().id;
+    let mut request = create_req(5);
+    request.ajustes.vision_local = true;
+    let id = h.app.create(request).await.unwrap().id;
     advance_to(&h.app, &id, PipelineState::AudioListo).await;
     run_stage_ok(&h.app, &id, Stage::Scenes).await;
     let p = h.app.get(&id).await.unwrap();
@@ -122,4 +126,17 @@ async fn missing_vision_model_is_advisory() {
                 .as_ref()
                 .is_some_and(|r| r.warnings.iter().any(|w| w.code == "vision_unavailable"))
     }));
+}
+
+#[tokio::test]
+async fn the_project_decides_whether_vision_runs() {
+    let reviewer = Arc::new(Reviewer(AtomicUsize::new(0)));
+    let h = harness(Opts {
+        vision: Some(reviewer.clone()),
+        ..Opts::default()
+    });
+    let id = h.app.create(create_req(5)).await.unwrap().id;
+    advance_to(&h.app, &id, PipelineState::AudioListo).await;
+    run_stage_ok(&h.app, &id, Stage::Scenes).await;
+    assert_eq!(reviewer.0.load(Ordering::SeqCst), 0);
 }

@@ -166,6 +166,12 @@ pub struct HealthReport {
     /// de razonamiento). Contrato v8; falta en respuestas anteriores.
     #[serde(default)]
     pub esfuerzos_disponibles: Vec<ferimenty_domain::ScriptEffort>,
+    /// El equipo puede revisar capturas con un modelo de visión local (`vision_local`).
+    #[serde(default)]
+    pub vision_local_disponible: bool,
+    /// El equipo tiene preparada la difusión local de fondos (`difusion_local`).
+    #[serde(default)]
+    pub difusion_local_disponible: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

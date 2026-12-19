@@ -592,6 +592,17 @@ La autoría local usa pose y expresión para mostrar una reacción. El motor ret
 
 Cuando hay reparto visible en un plano medio o general, un brazo, una mano o una mirada puede representarse mediante el gesto del personaje. La etapa de dibujo libre evita generar una pieza separada para ese gesto. Las capas del dibujo libre reservan el espacio exterior transparente. El compositor descarta capas identificadas como adorno de fondo y las superficies de escena que casi cubren el lienzo del objeto. En el perfil de objetos con mango, una mancha elegida por la dirección y descrita por la voz se puede pintar en la superficie con un color de material.
 
+## Visión y difusión locales: ajustes del proyecto
+
+Desde esta versión no hacen falta variables de entorno. `ProjectSettings` tiene dos ajustes, ambos apagados por defecto y ausentes en los proyectos anteriores:
+
+- `vision_local`: revisa con el modelo de visión de Ollama cada captura de las escenas automáticas (solo advierte).
+- `difusion_local`: genera con Stable Diffusion el paisaje de fondo de las escenas automáticas.
+
+`GET /api/salud` informa `vision_local_disponible` (hay captura real y Ollama) y `difusion_local_disponible` (macOS con Apple Silicon y el entorno preparado con `tools/difusion-local/preparar.sh`, en `~/Library/Application Support/Ferimenty/diffusion-runtime` o `FERIMENTY_DIFFUSION_HOME`). El formulario de Nuevo proyecto ofrece las dos casillas y las deshabilita con el motivo cuando el equipo no cumple. `create_project` acepta `local_vision` y `local_diffusion`, y `get_video_options.readiness` informa `local_vision` y `local_diffusion`. `FERIMENTY_LOCAL_VISION=1` y `FERIMENTY_LOCAL_DIFFUSION=1` siguen forzándolos para todos los proyectos. La petición explícita de fondo asistido de una IA externa no depende de `difusion_local`.
+
+La vista previa del movimiento de una escena (antes solo `get_scene_preview` por MCP) tiene ahora `POST /api/proyectos/{id}/escenas/{nodo}/movimiento/vista-previa` y un botón «Ver el movimiento» en el editor.
+
 ## Difusión local opcional
 
 En macOS con Apple Silicon se puede generar el paisaje de las escenas automáticas con [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5). Consulta la licencia CreativeML OpenRAIL-M de la ficha antes de descargar o redistribuir los pesos. El personaje, el gesto, los objetos y el título siguen siendo capas del compilador. La opción viene desactivada por el coste de tiempo y memoria.

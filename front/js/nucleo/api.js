@@ -195,6 +195,8 @@ export const guardarSpec = (id, nodo, spec, completo = false) =>
     body: spec,
     query: completo ? "?nivel=completo" : "",
   });
+export const vistaPreviaMovimiento = (id, nodo, tiempos) =>
+  req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/movimiento/vista-previa`, { body: { tiempos } });
 export const validarEscena = (id, nodo, nivel) =>
   req("POST", `/api/proyectos/${enc(id)}/escenas/${enc(nodo)}/validar`, { body: { nivel } });
 

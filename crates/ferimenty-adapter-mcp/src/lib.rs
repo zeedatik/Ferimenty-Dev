@@ -7,7 +7,7 @@ mod schema;
 mod tools;
 mod transport;
 
-pub use photo::LocalDiffusion;
+pub use photo::{LocalDiffusion, local_diffusion_ready};
 pub use transport::{http_router, serve_stdio};
 
 use ferimenty_domain::{FerimentyError, ValidationIssue};

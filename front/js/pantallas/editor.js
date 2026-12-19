@@ -8,6 +8,7 @@ import { segundos, ETAPA_NOMBRE, ESTADOS_PARA_ETAPA, TIPO_BEAT } from "../nucleo
 import { renderSpec } from "./escena-json.js";
 import { seccionPrompt } from "./escena-prompt.js";
 import { seccionVersiones } from "./escena-versiones.js";
+import { seccionMovimiento } from "./escena-movimiento.js";
 
 import { FORMATOS } from "../nucleo/formatos.js";
 import { etiquetaVoz, ordenarVoces } from "../nucleo/voces.js";
@@ -255,6 +256,7 @@ function pintarNodo() {
     b.escena ? seccionPrompt({ id, beat: b, bloqueado: bloq, alRegenerar: () => { regenerando = { beat: b.id, que: "imagen" }; trabajando[b.id] = "en cola"; cargar(); },
       alVista: (vista) => { reemplazar(versiones, seccionVersiones({ id, beat: b, vista, bloqueado: bloq, clase, alRevertir: () => cargar() })); } }) : null,
     versiones,
+    b.escena && b.audio && proyecto.ajustes.render_engine === "animated_html" ? seccionMovimiento({ id, beat: b, bloqueado: bloq }) : null,
     h("details", { class: "redo" }, h("summary", null, t("Rehacer la escena completa")),
       h("div", { class: "redo__body" },
         h("p", { class: "field__help" }, "Rehace solo esta escena, en este orden: narración, dirección e imagen, voz. Las demás no se tocan y puedes volver a la imagen anterior desde «Versiones»."),

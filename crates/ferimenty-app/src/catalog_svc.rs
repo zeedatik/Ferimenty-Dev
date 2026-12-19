@@ -249,6 +249,9 @@ impl CatalogService for App {
             } else {
                 vec![ferimenty_domain::ScriptEffort::Low]
             },
+            vision_local_disponible: d.vision.is_some()
+                && c.tools.get("ollama").copied().unwrap_or(true),
+            difusion_local_disponible: d.illustrator.is_some(),
         }
     }
 }

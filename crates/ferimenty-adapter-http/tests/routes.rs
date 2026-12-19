@@ -538,6 +538,8 @@ impl CatalogService for Mock {
             adapters: BTreeMap::new(),
             tools: BTreeMap::new(),
             esfuerzos_disponibles: vec![],
+            vision_local_disponible: false,
+            difusion_local_disponible: false,
         }
     }
 }
@@ -998,6 +1000,18 @@ async fn every_route_answers_with_its_status() {
             "/api/proyectos/p1/escenas/b01/validar",
             Some(json!({"nivel":"?"})),
             422,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/movimiento/vista-previa",
+            Some(json!({"tiempos":[2.0]})),
+            400,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/escenas/b01/movimiento/vista-previa",
+            Some(json!({"tiempos":[]})),
+            400,
         ),
         (
             Method::GET,

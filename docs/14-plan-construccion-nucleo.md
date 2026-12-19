@@ -577,6 +577,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/proyectos/{id}/escenas/{nodo}/imagen/revertir` | `{revision}` -> 200 `{lanzado:false, warnings, obsoletos, reensamblar, beat}` | restaura una versión anterior; la vigente se archiva |
 | `PUT /api/proyectos/{id}/escenas/{nodo}/spec` | `SceneSpec` (JSON) -> `SceneSubmitReport` | valida + autocorrige + captura si `?nivel=completo` |
 | `POST /api/proyectos/{id}/escenas/{nodo}/validar` | `{nivel:"esquema"|"completo"}` -> `ValidationReport` | |
+| `POST /api/proyectos/{id}/escenas/{nodo}/movimiento/vista-previa` | `{tiempos?:number[1..8], max_px?:256..1024}` -> `{tiempos, fotogramas:["data:image/jpeg;base64,..."], informe}` | solo `animated_html` con voz; no guarda nada; requiere Chromium |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-imagen` | `{modo?:"llm"|"plantilla"}` -> `{lanzado:true, job_id}` | nombre heredado |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-audio` | -> `{lanzado:true, job_id}` | heredado |
 | `GET /api/trabajos/{job_id}` | `Job` | |

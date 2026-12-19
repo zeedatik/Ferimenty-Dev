@@ -467,6 +467,16 @@ fn build() -> Catalog {
                 "description":"Techo visual de lo que dibuja la IA de pago. standard: formas, degradados, máscaras (96 KB y 600 elementos por escena). cinematic: además filtros acotados (brillo, desenfoque de profundidad, grano, lluvia, ruido, luz), patrones, mezcla de capas y PNG locales con transparencia, hasta 400 KiB y 3000 elementos por escena y 120 pistas de movimiento; tarda más y gasta más del plan de la persona. Solo si la persona lo quiere (options.questions[visual_tier])."}),
             ),
             (
+                "local_vision",
+                json!({"type":"boolean",
+                "description":"Revisa con un modelo de visión local (Ollama) cada captura de las escenas automáticas y avisa de cabezas cortadas, manos o figuras flotando. Solo advierte. Úsalo solo si la persona lo pide; consulta get_video_options.readiness.local_vision."}),
+            ),
+            (
+                "local_diffusion",
+                json!({"type":"boolean",
+                "description":"Genera con difusión local (Stable Diffusion, solo macOS con Apple Silicon y con el entorno preparado) el paisaje de fondo de las escenas automáticas. Es lenta. Úsalo solo si la persona lo pide y get_video_options.readiness.local_diffusion es true."}),
+            ),
+            (
                 "script_mode",
                 json!({"type":"string","enum":["fast","thinking"],
                 "description":"Alias heredado de effort: fast = low, thinking = medium. Se ignora si se envía effort."}),

@@ -105,6 +105,24 @@ async function cargarEsfuerzos() {
   if (!disponibles.includes($("#f-esfuerzo").value)) { $("#f-esfuerzo").value = "low"; aplicarEsfuerzo(); }
 }
 
+/** Habilita las casillas locales solo si el equipo las tiene y explica el motivo si no. */
+async function cargarCapacidadesLocales() {
+  let salud = {};
+  try { salud = await api.salud(); } catch (e) { /* sin salud, se ofrecen apagadas */ }
+  const casillas = [
+    ["#f-vision-local", salud.vision_local_disponible, t("No disponible: requiere Ollama con un modelo de visión en este equipo.")],
+    ["#f-difusion-local", salud.difusion_local_disponible, t("No disponible: requiere un Mac con Apple Silicon y el entorno de difusión preparado (tools/difusion-local/preparar.sh).")],
+  ];
+  for (const [sel, libre, motivo] of casillas) {
+    const casilla = $(sel);
+    casilla.disabled = !libre;
+    if (!libre) casilla.checked = false;
+    const ayuda = $(`${sel}-ayuda`);
+    ayuda.dataset.base ??= ayuda.textContent;
+    ayuda.textContent = libre ? ayuda.dataset.base : `${ayuda.dataset.base} ${motivo}`;
+  }
+}
+
 const num = (sel) => Number($(sel).value);
 const marcados = (nombre) => Array.from(form.querySelectorAll(`input[name=${nombre}]:checked`)).map((i) => i.value);
 
@@ -287,6 +305,8 @@ function cuerpo(guardado) {
       ...ajustesIa(guardado),
       idioma: $("#f-idioma").value,
       modo_imagen: "spec",
+      vision_local: $("#f-vision-local").checked,
+      difusion_local: $("#f-difusion-local").checked,
     },
   };
 }
@@ -336,7 +356,7 @@ export function iniciarNuevo() {
       $("#f-reparto").append(...disponibles.map((p) => h("option", { value: p.id }, p.nombre)));
       $("#f-reparto-fila").hidden = !disponibles.length;
     }).catch(() => { $("#f-reparto-fila").hidden = true; });
-    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos(), cargarEstilosGuardados()]); }
+    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos(), cargarEstilosGuardados(), cargarCapacidadesLocales()]); }
     catch (e) { reemplazar($("#nuevo-errores"), aviso("error", mensajeError(e))); }
   });
   $("#btn-cancelar-nuevo").addEventListener("click", () => dlg.close());
