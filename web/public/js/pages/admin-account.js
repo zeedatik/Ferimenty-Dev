@@ -4,7 +4,11 @@ import { $, h, clear, aviso, ocupado, mensajeError, fecha } from '../ui.js';
 const metricLabels = {
   registrados: 'Registrados', activos: 'Activos', pendientes: 'Pendientes de verificar',
   suspendidos: 'Suspendidos', cerrados: 'Cerrados', premium_pagado: 'Premium de pago',
-  premium_promocional: 'Premium promocional',
+  premium_promocional: 'Premium promocional', premium_dominio: 'Premium de dominio',
+};
+
+const accessLabels = {
+  pago: 'Premium de pago', dominio: 'Premium permanente', promocion: 'Premium promocional', gratis: 'Gratis',
 };
 
 export async function adminAccount() {
@@ -29,7 +33,7 @@ export async function adminAccount() {
   async function metrics() {
     const data = await api.adminMetrics();
     clear(grid).append(...Object.entries(metricLabels).map(([key, title]) =>
-      h('div', { class: 'card' }, h('dt', { text: title }), h('dd', { text: String(data[key]) }))));
+      h('div', { class: 'card' }, h('dt', { text: title }), h('dd', { text: String(data[key] ?? 0) }))));
   }
 
   async function action(button, task) {
@@ -89,10 +93,10 @@ export async function adminAccount() {
       const state = user.estado.replaceAll('_', ' ');
       body.append(h('tr', {}, h('th', { scope: 'row', text: user.usuario }),
         h('td', { text: user.correo }), h('td', { text: state }),
-        h('td', { text: fecha(user.creado_en) }), h('td', {}, controls)));
+        h('td', { text: accessLabels[user.acceso] || '—' }), h('td', { text: fecha(user.creado_en) }), h('td', {}, controls)));
     }
     results.append(h('table', {}, h('thead', {}, h('tr', {},
-      ['Usuario', 'Correo', 'Estado', 'Alta', 'Acciones'].map((title) => h('th', { scope: 'col', text: title })))), body));
+      ['Usuario', 'Correo', 'Estado', 'Plan', 'Alta', 'Acciones'].map((title) => h('th', { scope: 'col', text: title })))), body));
   }
 
   form.addEventListener('submit', (event) => {

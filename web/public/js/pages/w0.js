@@ -1,3 +1,4 @@
+import { challenge } from '../turnstile.js';
 import { api, ApiError } from '../api.js';
 import { $, aviso, ocultar, ocupado, mensajeError, sha256hex, errorCampo } from '../ui.js';
 
@@ -6,6 +7,7 @@ const CONSENT_VERSION = 'w0-2026-11-borrador';
 
 async function apuntar() {
   const form = $('#form-w0'), out = $('#resultado'), btn = $('button[type=submit]', form);
+  const captcha = challenge(form);
   const textoConsent = $('#texto-consentimiento').textContent.trim();
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -18,13 +20,13 @@ async function apuntar() {
       await api.w0Apuntar({
         correo: c.value.trim(),
         consentimiento: { texto_version: CONSENT_VERSION, sha256: await sha256hex(textoConsent) },
-        captcha_token: '', // sin CAPTCHA de terceros (CSP sin recursos externos); ver README, divergencias
+        captcha_token: await captcha.token(''),
       });
       form.hidden = true;
       aviso(out, 'ok', 'Revisa tu correo', 'Si el correo es válido y aún hay cupo, te enviamos un mensaje para confirmar. Sin confirmar en 48 horas, la solicitud caduca. La respuesta es la misma aunque ya estuvieras en la lista.');
     } catch (e) {
       aviso(out, 'error', 'No pudimos apuntarte', mensajeError(e, { 422: 'Revisa el correo y el consentimiento.' }));
-    } finally { ocupado(btn, false); }
+    } finally { await captcha.reset(); ocupado(btn, false); }
   });
 }
 

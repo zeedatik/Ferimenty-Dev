@@ -126,3 +126,49 @@ fn tls_is_required_even_on_loopback() {
         SettingsError::Invalid("STRIPE_API_BASE")
     );
 }
+
+#[test]
+fn production_requires_real_adapters_and_authenticated_mongo() {
+    let mut vars = vec![
+        ("FERIMENTY_CLOUD_DEV", ""),
+        ("FERIMENTY_CLOUD_PROD", "1"),
+        ("FERIMENTY_CLOUD_BIND", "0.0.0.0:8443"),
+        ("FERIMENTY_RESEND_FROM", "avisos@example.test"),
+        ("FERIMENTY_TURNSTILE_SECRET", "captcha-fixture"),
+        ("FERIMENTY_CLOUD_ROOT_PUBLIC", "public-fixture"),
+        ("FERIMENTY_CLOUD_SIGNING_KEY", "private-fixture"),
+        ("FERIMENTY_CLOUD_SIGNING_KID", "svc-prod-1"),
+        ("FERIMENTY_CLOUD_KEYSET_FILE", "service.fks1"),
+        ("FERIMENTY_CLOUD_MAIL_DB", "outbox.sqlite"),
+        (
+            "FERIMENTY_WAITLIST_CONSENT_SHA256",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        ),
+        (
+            "FERIMENTY_MONGO_URI",
+            "mongodb://mongo:27017/ferimenty_cloud",
+        ),
+    ];
+    assert_eq!(
+        Settings::from_env(env(&vars)).unwrap_err(),
+        SettingsError::Missing("FERIMENTY_RESEND_API_KEY")
+    );
+    vars.push(("FERIMENTY_RESEND_API_KEY", "resend-fixture"));
+    assert_eq!(
+        Settings::from_env(env(&vars)).unwrap_err(),
+        SettingsError::Invalid("FERIMENTY_MONGO_URI")
+    );
+    vars.push((
+        "FERIMENTY_MONGO_URI",
+        "mongodb://app:fake@mongo/ferimenty_cloud",
+    ));
+    let settings = Settings::from_env(env(&vars)).unwrap();
+    assert!(settings.production.is_some());
+    assert!(settings.dev_mail_file.is_none());
+    assert!(!format!("{settings:?}").contains("fixture"));
+    vars.push(("FERIMENTY_CLOUD_DEV_MAIL_FILE", "correo.jsonl"));
+    assert!(matches!(
+        Settings::from_env(env(&vars)),
+        Err(SettingsError::Refused(_))
+    ));
+}

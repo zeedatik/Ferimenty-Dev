@@ -30,6 +30,7 @@ use std::sync::Arc;
 struct Http {
     cloud: Cloud,
     captcha: Arc<dyn CaptchaVerifier>,
+    production: bool,
     /// Verificador del webhook de Stripe; sin él la ruta no atiende.
     stripe: Option<Arc<dyn WebhookVerifier>>,
 }
@@ -46,12 +47,33 @@ pub fn router_with_billing(
     captcha: Arc<dyn CaptchaVerifier>,
     stripe: Option<Arc<dyn WebhookVerifier>>,
 ) -> Router {
+    assemble(cloud, captcha, stripe, false)
+}
+
+/// El backend de producción se conecta a un proxy privado que sobrescribe la IP del visitante.
+pub fn production_router(cloud: Cloud, captcha: Arc<dyn CaptchaVerifier>) -> Router {
+    assemble(cloud, captcha, None, true)
+}
+
+fn assemble(
+    cloud: Cloud,
+    captcha: Arc<dyn CaptchaVerifier>,
+    stripe: Option<Arc<dyn WebhookVerifier>>,
+    production: bool,
+) -> Router {
     let http = Http {
         cloud,
         captcha,
+        production,
         stripe,
     };
-    Router::new()
+    let router = Router::new();
+    let router = if production {
+        router.route("/v1/claves", get(service_keys))
+    } else {
+        router
+    };
+    router
         .route("/v1/legal/documentos/vigentes", get(legal_current))
         .route("/v1/web/registro", post(register))
         .route("/v1/web/login/paso1", post(login_1))
@@ -132,8 +154,21 @@ impl IntoResponse for Problem {
 }
 
 impl Http {
-    fn net(&self, addr: SocketAddr) -> NetId {
-        self.cloud.net_id(addr.ip(), self.cloud.now())
+    fn net(&self, peer: SocketAddr, headers: &HeaderMap) -> NetId {
+        let ip = self
+            .production
+            .then(|| header(headers, "x-ferimenty-client-ip"))
+            .flatten()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(peer.ip());
+        self.cloud.net_id(ip, self.cloud.now())
+    }
+
+    async fn challenge(&self, token: Option<&str>) -> Result<(), Problem> {
+        if self.production && !self.captcha.verify(token.unwrap_or_default()).await? {
+            return Err(ApiError::validation().into());
+        }
+        Ok(())
     }
 
     fn origin(&self, headers: &HeaderMap) -> Result<(), Problem> {
@@ -193,7 +228,9 @@ async fn register(
     body: Result<Json<WebRegistro>, JsonRejection>,
 ) -> HttpResult {
     h.origin(&headers)?;
-    h.cloud.web_registro(&h.net(peer), input(body)?).await?;
+    let body = input(body)?;
+    h.challenge(body.captcha_token.as_deref()).await?;
+    h.cloud.web_registro(&h.net(peer, &headers), body).await?;
     Ok(accepted(StatusCode::ACCEPTED))
 }
 
@@ -204,9 +241,11 @@ async fn login_1(
     body: Result<Json<LoginPaso1>, JsonRejection>,
 ) -> HttpResult {
     h.origin(&headers)?;
+    let body = input(body)?;
+    h.challenge(body.captcha_token.as_deref()).await?;
     let deadline = tokio::time::Instant::now()
         + std::time::Duration::from_millis(h.cloud.config().login_latency_floor_ms);
-    let result = h.cloud.web_login1(&h.net(peer), input(body)?).await;
+    let result = h.cloud.web_login1(&h.net(peer, &headers), body).await;
     tokio::time::sleep_until(deadline).await;
     Ok(no_store(Json(result?).into_response()))
 }
@@ -218,7 +257,10 @@ async fn login_2(
     body: Result<Json<LoginPaso2>, JsonRejection>,
 ) -> HttpResult {
     h.origin(&headers)?;
-    let (sid, session) = h.cloud.web_login2(&h.net(peer), input(body)?).await?;
+    let (sid, session) = h
+        .cloud
+        .web_login2(&h.net(peer, &headers), input(body)?)
+        .await?;
     let cookie = format!("__Host-fsid={sid}; Path=/; Secure; HttpOnly; SameSite=Lax");
     let cookie = HeaderValue::from_str(&cookie).map_err(|_| ApiError::unavailable())?;
     Ok(no_store(
@@ -264,7 +306,9 @@ async fn recover(
     body: Result<Json<Recuperar>, JsonRejection>,
 ) -> HttpResult {
     h.origin(&headers)?;
-    h.cloud.web_recuperar(&h.net(peer), input(body)?).await?;
+    let body = input(body)?;
+    h.challenge(body.captcha_token.as_deref()).await?;
+    h.cloud.web_recuperar(&h.net(peer, &headers), body).await?;
     Ok(accepted(StatusCode::ACCEPTED))
 }
 
@@ -276,7 +320,7 @@ async fn recover_confirm(
 ) -> HttpResult {
     h.origin(&headers)?;
     h.cloud
-        .web_recuperar_confirmar(&h.net(peer), input(body)?)
+        .web_recuperar_confirmar(&h.net(peer, &headers), input(body)?)
         .await?;
     Ok(no_store(StatusCode::NO_CONTENT.into_response()))
 }
@@ -291,7 +335,7 @@ async fn link_code_consent(
     Ok(no_store(
         Json(
             h.cloud
-                .web_vincular_codigo(&h.net(peer), &ctx, input(body)?)
+                .web_vincular_codigo(&h.net(peer, &headers), &ctx, input(body)?)
                 .await?,
         )
         .into_response(),
@@ -316,7 +360,7 @@ async fn wait_signup(
 ) -> HttpResult {
     h.origin(&headers)?;
     h.cloud
-        .waitlist_signup(&h.net(peer), input(body)?, h.captcha.as_ref())
+        .waitlist_signup(&h.net(peer, &headers), input(body)?, h.captcha.as_ref())
         .await?;
     Ok(accepted(StatusCode::ACCEPTED))
 }
@@ -335,7 +379,9 @@ async fn wait_confirm(
 ) -> HttpResult {
     h.origin(&headers)?;
     let Query(query) = query.map_err(|_| ApiError::validation())?;
-    h.cloud.waitlist_confirm(&h.net(peer), &query.token).await?;
+    h.cloud
+        .waitlist_confirm(&h.net(peer, &headers), &query.token)
+        .await?;
     Ok(accepted(StatusCode::OK))
 }
 
@@ -348,7 +394,7 @@ async fn wait_leave(
     h.origin(&headers)?;
     let Query(query) = query.map_err(|_| ApiError::validation())?;
     h.cloud
-        .waitlist_unsubscribe(&h.net(peer), &query.token)
+        .waitlist_unsubscribe(&h.net(peer, &headers), &query.token)
         .await?;
     Ok(accepted(StatusCode::OK))
 }
@@ -374,10 +420,15 @@ struct LegalQuery {
 async fn legal_current(
     State(h): State<Http>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     query: Result<Query<LegalQuery>, axum::extract::rejection::QueryRejection>,
 ) -> HttpResult {
     h.cloud
-        .hit_net("legal_web", &h.net(peer), h.cloud.config().rates.legal_red)
+        .hit_net(
+            "legal_web",
+            &h.net(peer, &headers),
+            h.cloud.config().rates.legal_red,
+        )
         .await?;
     let Query(query) = query.map_err(|_| ApiError::validation())?;
     if !ferimenty_cloud_core::legal::MOMENTOS.contains(&query.momento.as_str())
@@ -393,4 +444,8 @@ async fn legal_current(
         )
         .into_response(),
     ))
+}
+
+async fn service_keys(State(h): State<Http>) -> Response {
+    no_store(Json(json!({"fks1": h.cloud.keys().fks1})).into_response())
 }

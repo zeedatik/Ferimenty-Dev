@@ -2,8 +2,9 @@
 name = "ferimenty-cloud"
 version.workspace = true
 edition.workspace = true
+default-run = "ferimenty-cloud"
 publish.workspace = true
-description = "Servidor ejecutable de Ferimenty Cloud: compone cloud-core, el transporte Axum, Mongo y Stripe. Solo desarrollo y pruebas: la custodia de la raíz (P-8) no está resuelta."
+description = "Servidor ejecutable de Ferimenty Cloud: compone cloud-core, el transporte Axum, Mongo y Stripe."
 
 [lints]
 workspace = true
@@ -33,3 +34,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 url.workspace = true
 ferimenty-transport-tls.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+serde.workspace = true

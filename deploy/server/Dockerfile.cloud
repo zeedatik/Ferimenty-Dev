@@ -11,7 +11,8 @@ COPY docs docs
 COPY deploy deploy
 ARG CARGO_BUILD_JOBS=3
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    cargo build --locked --release --jobs "${CARGO_BUILD_JOBS}" -p ferimenty-cloud \
+    --mount=type=cache,target=/build/target \
+    cargo build --locked --release --jobs "${CARGO_BUILD_JOBS}" -p ferimenty-cloud --bin ferimenty-cloud \
     && install -m 0755 target/release/ferimenty-cloud /usr/local/bin/ferimenty-cloud
 
 FROM debian:bookworm-slim

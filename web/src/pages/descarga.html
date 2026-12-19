@@ -1,6 +1,6 @@
 ---
 title: Descargar e instalar
-description: Descarga Ferimenty para Mac con Apple Silicon solo desde este sitio, comprueba su huella SHA-256 y ábrela la primera vez aunque no tenga firma de Apple. Windows e Intel, próximamente.
+description: Descarga Ferimenty para Mac (Apple Silicon) y Windows solo desde este sitio, comprueba su huella SHA-256 y ábrela la primera vez con un comando, porque no tiene firma oficial.
 path: /descarga/
 nav: descarga
 page: descarga
@@ -14,15 +14,11 @@ sitemap: true
       <strong>Aún no hay una versión publicada.</strong>
       <p>Los archivos y sus huellas aparecerán aquí cuando exista la primera versión y el dominio oficial. Hasta entonces, no descargues «Ferimenty» de ningún otro sitio.</p>
     </div>
-    <div class="grid grid--3">
+    <div class="grid grid--2">
       <div class="card">
-        <h2>Mac con Apple Silicon</h2>
+        <h2>Mac (Apple Silicon)</h2>
         <p>Instalador DMG para Macs con chip M1 o posterior.</p>
         <p><span class="badge badge--solid">Disponible al publicar la primera versión</span></p>
-      </div>
-      <div class="card">
-        <h2>Mac con Intel</h2>
-        <p><span class="badge">Próximamente</span></p>
       </div>
       <div class="card">
         <h2>Windows</h2>
@@ -36,7 +32,7 @@ sitemap: true
   <div class="container prose">
     <h2 id="requisitos">Requisitos</h2>
     <ul class="checklist">
-      <li>Mac con Apple Silicon y macOS 14 o posterior.</li>
+      <li>Mac con chip Apple (M1 o posterior) y macOS 14 o posterior, o Windows.</li>
       <li>8 GB de memoria recomendados. Con 8 GB conviene cerrar otras apps mientras se genera la voz.</li>
       <li>Espacio en disco: la app es pequeña, pero la voz de alta calidad se descarga la primera vez y ocupa unos 3 GB. El modelo local es opcional y ocupa unos 3 GB más. Necesitas internet para esas descargas.</li>
       <li>Para dirigir los videos, una IA de pago como Codex, Claude Code o Claude Desktop, o el modelo local opcional.</li>
@@ -75,24 +71,28 @@ sitemap: true
       <li><h3>Descarga</h3><p>Escribe tú mismo la dirección del sitio oficial. No uses anuncios, redes ni mensajes con enlaces.</p></li>
       <li><h3>Verifica el SHA-256</h3><p>En Terminal: <code>shasum -a 256 archivo.dmg</code>. Compáralo con la tabla. Si no coincide, bórralo.</p></li>
       <li><h3>Arrastra a Aplicaciones</h3><p>Abre el DMG y arrastra Ferimenty a la carpeta Aplicaciones.</p></li>
-      <li><h3>Ábrela la primera vez</h3><p>Mira abajo cómo, según tu versión de macOS.</p></li>
+      <li><h3>Ábrela la primera vez</h3><p>macOS no la deja abrir hasta que quitas la marca de descarga con un comando. Mira abajo cómo.</p></li>
     </ol>
   </div>
 </section>
 
 <section class="section section--tight" aria-labelledby="primera-vez">
   <div class="container prose">
-    <h2 id="primera-vez">Abrir una app sin firma de Apple la primera vez</h2>
-    <h3>macOS 15 (Sequoia) o posterior, incluido macOS 26</h3>
+    <h2 id="primera-vez">Abrir Ferimenty la primera vez (una sola vez)</h2>
+    <h3>Mac</h3>
+    <p>Como Ferimenty no está notarizada por Apple, la primera vez que la abres macOS muestra un aviso con solo <strong>«Mover a la papelera»</strong> y <strong>«Hecho»</strong>, y la app no inicia. No la muevas a la papelera.</p>
     <ol>
-      <li>Haz doble clic en Ferimenty en Aplicaciones. macOS dirá que no puede verificarla; pulsa «Hecho», no «Mover a la papelera».</li>
-      <li>Abre Ajustes del Sistema, luego Privacidad y seguridad, y baja hasta «Seguridad».</li>
-      <li>Pulsa «Abrir de todos modos» y confirma. macOS puede pedir tu contraseña o Touch ID.</li>
-      <li>Desde entonces se abre con doble clic.</li>
+      <li>Pulsa <strong>«Hecho»</strong>.</li>
+      <li>Abre <strong>Terminal</strong> (Aplicaciones, Utilidades, Terminal).</li>
+      <li>Pega este comando y pulsa Enter:
+        <pre><code>xattr -dr com.apple.quarantine /Applications/Ferimenty.app</code></pre>
+        Si funciona no imprime nada. Solo quita de Ferimenty la marca de «descargado de internet»; no desactiva ninguna protección de tu Mac.</li>
+      <li>Abre Ferimenty desde Aplicaciones. Desde entonces abre con normalidad.</li>
     </ol>
-    <h3>macOS 14 (Sonoma)</h3>
-    <p>Haz clic derecho (o Control y clic) sobre Ferimenty en Aplicaciones y elige «Abrir»; confirma en el cuadro que aparece. Si macOS no ofrece el botón, usa el procedimiento de arriba. <span class="badge">Sin probar</span> Todavía no probamos este atajo con la app real.</p>
-    <p>Apple retiró el clic derecho en macOS 15 y posteriores. Nunca desactives Gatekeeper para instalar Ferimenty.</p>
+    <p>Hazlo únicamente con el DMG oficial de este sitio cuyo SHA-256 coincidió. <strong>Al actualizar</strong>, reemplaza la app en Aplicaciones, ejecuta el comando otra vez y ábrela; tus proyectos se conservan.</p>
+    <h3>Windows</h3>
+    <p>Windows muestra «Windows protegió su PC». Pulsa <strong>«Más información»</strong>, comprueba el nombre del archivo y pulsa <strong>«Ejecutar de todas formas»</strong>. No apagues SmartScreen ni tu antivirus. <span class="badge">Sin probar</span> Todavía no probamos este procedimiento en Windows.</p>
+    <p class="hint">La opción «Abrir de todos modos» de Ajustes del Sistema puede no aparecer en apps sin notarizar, y el clic derecho para abrir se retiró en macOS 15. Por eso el comando es el camino recomendado. <span class="badge">Sin probar</span> Con Ferimenty todavía no probamos este procedimiento; es el mismo que funciona con NextHelp en una Mac nueva.</p>
     <p><a class="button" href="/instalacion/">Guía completa de instalación</a></p>
     <p><a href="/modelo-local/">Sobre el modelo local opcional</a></p>
   </div>

@@ -17,22 +17,8 @@ pub struct AdminUser {
     pub creado_en: String,
     pub correo_verificado: bool,
     pub es_admin: bool,
+    pub acceso: &'static str,
     pub version: u64,
-}
-
-impl From<Account> for AdminUser {
-    fn from(a: Account) -> Self {
-        Self {
-            id: a.id,
-            usuario: a.usuario,
-            correo: a.correo,
-            estado: a.estado,
-            creado_en: rfc3339(a.creado_en),
-            correo_verificado: a.correo_verificado_en.is_some(),
-            es_admin: a.rol == "admin",
-            version: a.v,
-        }
-    }
 }
 
 #[derive(Serialize)]
@@ -50,6 +36,7 @@ pub struct AdminMetrics {
     pub cerrados: usize,
     pub premium_pagado: usize,
     pub premium_promocional: usize,
+    pub premium_dominio: usize,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +58,51 @@ const PAGE_SIZE: usize = 50;
 const SCAN_SIZE: usize = 500;
 
 impl Cloud {
+    fn admin_access(
+        &self,
+        account: &Account,
+        subscription: Option<&Subscription>,
+        social: Option<&SocialPeriod>,
+        now: i64,
+    ) -> &'static str {
+        let rights = entitlements(
+            now,
+            &EntitlementInput {
+                subscription,
+                social,
+                blocked: account.estado != "activa",
+                terminated_at: None,
+                dispute_open: false,
+            },
+        );
+        if rights.puede_invitar_premium {
+            "pago"
+        } else if self.has_domain_premium(account) {
+            "dominio"
+        } else if rights.premium {
+            "promocion"
+        } else {
+            "gratis"
+        }
+    }
+
+    async fn admin_user(&self, account: Account) -> Result<AdminUser, ApiError> {
+        let store = self.store.as_ref();
+        let subscription = store::load::<Subscription>(store, &account.id).await?;
+        let social = store::load::<SocialPeriod>(store, &account.id).await?;
+        Ok(AdminUser {
+            es_admin: self.account_role(&account) == "admin",
+            acceso: self.admin_access(&account, subscription.as_ref(), social.as_ref(), self.now()),
+            id: account.id,
+            usuario: account.usuario,
+            correo: account.correo,
+            estado: account.estado,
+            creado_en: rfc3339(account.creado_en),
+            correo_verificado: account.correo_verificado_en.is_some(),
+            version: account.v,
+        })
+    }
+
     async fn admin_authorize(&self, s: &SessionCtx, write: bool) -> Result<(), ApiError> {
         if s.rol != "admin" {
             return Err(ApiError::new(Code::Prohibido));
@@ -132,8 +164,12 @@ impl Cloud {
         } else {
             None
         };
+        let mut usuarios = Vec::with_capacity(rows.len());
+        for account in rows {
+            usuarios.push(self.admin_user(account).await?);
+        }
         Ok(AdminUsers {
-            usuarios: rows.into_iter().map(AdminUser::from).collect(),
+            usuarios,
             siguiente,
         })
     }
@@ -188,21 +224,14 @@ impl Cloud {
                 if account.estado != "activa" {
                     continue;
                 }
-                let sub = subscriptions.get(&account.id);
-                let rights = entitlements(
-                    now,
-                    &EntitlementInput {
-                        subscription: sub,
-                        social: None,
-                        blocked: false,
-                        terminated_at: None,
-                        dispute_open: false,
-                    },
-                );
-                if rights.puede_invitar_premium {
-                    metrics.premium_pagado += 1;
-                } else if rights.premium || social.contains(&account.id) {
-                    metrics.premium_promocional += 1;
+                let paid = self.admin_access(&account, subscriptions.get(&account.id), None, now);
+                match paid {
+                    "pago" => metrics.premium_pagado += 1,
+                    "dominio" => metrics.premium_dominio += 1,
+                    _ if paid == "promocion" || social.contains(&account.id) => {
+                        metrics.premium_promocional += 1
+                    }
+                    _ => {}
                 }
             }
         }
@@ -213,7 +242,7 @@ impl Cloud {
         let a = store::load::<Account>(self.store.as_ref(), id)
             .await?
             .ok_or_else(|| ApiError::new(Code::NoEncontrado))?;
-        if a.rol != "usuario" {
+        if self.account_role(&a) != "usuario" {
             return Err(ApiError::new(Code::Prohibido));
         }
         Ok(a)
@@ -260,7 +289,7 @@ impl Cloud {
             _ => return Err(ApiError::validation()),
         };
         if a.estado == target {
-            return Ok(a.into());
+            return self.admin_user(a).await;
         }
         a.estado = target.into();
         let (mut ops, revocations) = self
@@ -283,7 +312,7 @@ impl Cloud {
         )
         .await;
         a.v += 1;
-        Ok(a.into())
+        self.admin_user(a).await
     }
     async fn admin_rename(
         &self,
@@ -292,7 +321,7 @@ impl Cloud {
         name: String,
     ) -> Result<AdminUser, ApiError> {
         if account.usuario == name {
-            return Ok(account.into());
+            return self.admin_user(account).await;
         }
         let old = std::mem::replace(&mut account.usuario, name);
         self.store
@@ -316,6 +345,6 @@ impl Cloud {
         )
         .await;
         account.v += 1;
-        Ok(account.into())
+        self.admin_user(account).await
     }
 }

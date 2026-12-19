@@ -1,0 +1,148 @@
+name: ferimenty-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  mongo:
+    image: mongo:8.0.38-noble
+    entrypoint: ["/bin/bash", "/config/mongo-start.sh"]
+    env_file: [./state/mongo.env]
+    volumes:
+      - mongo-datos:/data/db
+      - ./state/mongo-key:/config/mongo-key:ro
+      - ./mongo-start.sh:/config/mongo-start.sh:ro
+    tmpfs: [/data/configdb, /run/ferimenty]
+    networks: [datos]
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--norc", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo-init:
+    image: mongo:8.0.38-noble
+    env_file: [./state/mongo.env]
+    entrypoint: ["mongosh", "mongodb://mongo:27017/admin?directConnection=true", "--quiet", "--norc", "--file", "/config/mongo-init.js"]
+    volumes:
+      - ./mongo-init.js:/config/mongo-init.js:ro
+    networks: [datos]
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: "no"
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  backend:
+    image: ${FERIMENTY_PROD_IMAGE:-ferimenty-cloud:prod}
+    build:
+      context: ${FERIMENTY_BUILD_CONTEXT:-../../..}
+      dockerfile: deploy/server/Dockerfile.cloud
+      args:
+        APP_UID: "${APP_UID:-1000}"
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-3}"
+    env_file:
+      - path: ./state/backend.env
+      - path: ./state/admin.env
+        required: false
+    environment:
+      FERIMENTY_CLOUD_PROD: "1"
+      FERIMENTY_CLOUD_BIND: "0.0.0.0:8443"
+      FERIMENTY_CLOUD_TLS_CERT: /certs/server.crt
+      FERIMENTY_CLOUD_TLS_KEY: /certs/server.key
+      FERIMENTY_CLOUD_KEYSET_FILE: /keys/service.fks1
+      FERIMENTY_CLOUD_MAIL_DB: /var/lib/ferimenty/outbox.sqlite
+      FERIMENTY_SITE_ORIGIN: https://${DOMAIN:?Ejecuta bootstrap.sh}
+      FERIMENTY_API_HOST: ${DOMAIN:?Ejecuta bootstrap.sh}
+      RUST_LOG: ferimenty_cloud=info
+      HTTPS_PROXY: http://proxy:3128
+      NO_PROXY: 127.0.0.1,localhost
+    networks:
+      datos: {}
+      api: {}
+      proveedores: {}
+    volumes:
+      - ./certs/server.crt:/certs/server.crt:ro
+      - ./certs/server.key:/certs/server.key:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./state/service.fks1:/keys/service.fks1:ro
+      - correo:/var/lib/ferimenty
+    depends_on:
+      mongo-init: { condition: service_completed_successfully }
+      proxy: { condition: service_started }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 200
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.crt", "https://127.0.0.1:8443/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+  proxy:
+    image: ferimenty-proveedores:prod
+    build:
+      context: ./proxy
+    networks:
+      proveedores: {}
+      salida: { gw_priority: 1 }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    pids_limit: 40
+    logging: *logging
+
+  frontend:
+    image: nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    ports: ["127.0.0.1:${FERIMENTY_HTTP_PORT:-8081}:8080"]
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./state/turnstile-sitekey.txt:/etc/nginx/turnstile-sitekey.txt:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./seguridad.conf:/etc/nginx/seguridad.conf:ro
+      - ./certs/ca.crt:/etc/nginx/certs/ca.crt:ro
+    networks:
+      api: {}
+      entrada: { gw_priority: 1 }
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    cpus: 0.5
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  datos: { internal: true }
+  api: { internal: true }
+  proveedores: { internal: true }
+  salida: {}
+  entrada: {}
+
+volumes:
+  mongo-datos:
+  correo:

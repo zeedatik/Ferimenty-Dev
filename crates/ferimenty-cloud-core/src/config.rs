@@ -109,6 +109,8 @@ pub struct CloudConfig {
     // -- cuentas y sesiones web (AUT-03, AUT-09)
     pub argon2: Argon2Params,
     pub password_min_len: usize,
+    pub production_accounts: bool,
+    pub admin_email: Option<String>,
     pub session_abs_secs: i64,
     pub session_idle_secs: i64,
     pub login_code_ttl_secs: i64,
@@ -168,6 +170,8 @@ impl Default for CloudConfig {
             allowed_builds: None,
             pow_bits: 12,
             argon2: Argon2Params::OWASP_MIN,
+            production_accounts: false,
+            admin_email: None,
             password_min_len: 12,
             session_abs_secs: 14 * 86_400,
             session_idle_secs: 24 * 3_600,

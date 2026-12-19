@@ -139,6 +139,9 @@ impl Cloud {
         if account.estado != "activa" {
             return Err(ApiError::new(Code::Prohibido));
         }
+        if self.has_domain_premium(&account) {
+            return Err(ApiError::new(Code::SuscripcionActiva));
+        }
         // Mientras exista una suscripción no terminal (también con `cancel_at_period_end`) no se
         // cobra otra: `converge_subscription` no reemplaza una suscripción vigente y el pago nuevo
         // quedaría sin derechos. Las sucesoras están fuera de alcance (docs/contratos, H-20).
@@ -316,11 +319,20 @@ impl Cloud {
                 dispute_open: false,
             },
         );
+        let premium_permanente = acc
+            .as_ref()
+            .is_some_and(|account| self.has_domain_premium(account));
+        let premium = active.premium || premium_permanente;
         let derechos = Derechos {
             version: rec.map_or(0, |r| r.version) + social.as_ref().map_or(0, |p| p.v + 1),
-            plan_efectivo: if active.premium { "premium" } else { "gratis" }.into(),
-            esfuerzo_max: if active.premium { "high" } else { "medium" }.into(),
-            premium_hasta_nominal: active.premium_hasta_nominal.map(rfc3339),
+            plan_efectivo: if premium { "premium" } else { "gratis" }.into(),
+            premium_permanente,
+            esfuerzo_max: if premium { "high" } else { "medium" }.into(),
+            premium_hasta_nominal: if premium_permanente {
+                None
+            } else {
+                active.premium_hasta_nominal.map(rfc3339)
+            },
             lease_hasta_max: active.lease_hasta_max.map(rfc3339),
             bloqueos: active.bloqueos,
             videos_extra: 0,

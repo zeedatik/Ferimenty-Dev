@@ -108,6 +108,9 @@ impl Cloud {
         if account.estado != "activa" {
             return Err(ApiError::new(Code::Prohibido));
         }
+        if self.has_domain_premium(&account) {
+            return Err(ApiError::new(Code::SuscripcionActiva));
+        }
         let now = self.clock.now();
         if let Some(sub) = store::load::<Subscription>(store, &cuenta_id).await?
             && !terminal_subscription(&sub.estado_proveedor)

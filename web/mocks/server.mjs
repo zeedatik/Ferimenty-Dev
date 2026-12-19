@@ -150,12 +150,12 @@ export function createMock({ autologin = false, confirmMs = 6000, w0Cap = 50, pa
         res.writeHead(204); return res.end();
       }
       if (p.endsWith('/metricas')) return json(res, 200, {
-        registrados: 3, activos: 2, pendientes: 0, suspendidos: 1, cerrados: 0, premium_pagado: 1, premium_promocional: 0,
+        registrados: 3, activos: 2, pendientes: 0, suspendidos: 1, cerrados: 0, premium_pagado: 1, premium_promocional: 0, premium_dominio: 0,
       });
       if (p.endsWith('/usuarios')) return json(res, 200, {
         usuarios: [
-          { id: 'a'.repeat(24), usuario: 'marina', correo: 'marina@example.test', estado: 'activa', creado_en: '2026-11-21T12:00:00Z', correo_verificado: true, es_admin: false, version: 1 },
-          { id: 'b'.repeat(24), usuario: 'daniel', correo: 'daniel@example.test', estado: 'suspendida', creado_en: '2026-11-23T12:00:00Z', correo_verificado: true, es_admin: false, version: 2 },
+          { id: 'a'.repeat(24), usuario: 'marina', correo: 'marina@example.test', estado: 'activa', creado_en: '2026-11-21T12:00:00Z', correo_verificado: true, es_admin: false, acceso: 'pago', version: 1 },
+          { id: 'b'.repeat(24), usuario: 'daniel', correo: 'daniel@example.test', estado: 'suspendida', creado_en: '2026-11-23T12:00:00Z', correo_verificado: true, es_admin: false, acceso: 'gratis', version: 2 },
         ], siguiente: null,
       });
     }

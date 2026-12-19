@@ -150,7 +150,7 @@ function vars(s) {
   const rel = release.archivos || [];
   const filas = rel.length
     ? rel.map((a) => `<tr><th scope="row">${esc(a.nombre)}</th><td>${esc(a.sistema)}</td><td class="hash">${esc(a.sha256)}</td><td><a class="button button--outline" href="${esc(a.url)}">Descargar</a></td></tr>`).join('')
-    : '<tr><th scope="row"><span class="pending">[POR PUBLICAR]</span></th><td>macOS (Apple Silicon)</td><td class="hash"><span class="pending">[POR PUBLICAR]</span></td><td>Aún no hay versión publicada</td></tr><tr><th scope="row">Mac con Intel</th><td>macOS (Intel)</td><td>—</td><td>Próximamente</td></tr><tr><th scope="row">Windows</th><td>Windows</td><td>—</td><td>Próximamente</td></tr>';
+    : '<tr><th scope="row"><span class="pending">[POR PUBLICAR]</span></th><td>macOS (Apple Silicon)</td><td class="hash"><span class="pending">[POR PUBLICAR]</span></td><td>Aún no hay versión publicada</td></tr><tr><th scope="row">Windows</th><td>Windows</td><td>—</td><td>Próximamente</td></tr>';
   const clave = release.clave_minisign ? `<code class="hash">${esc(release.clave_minisign)}</code>` : '<span class="pending">[POR PUBLICAR]</span>';
   return s
     .replaceAll('{{DOMINIO}}', esc(cfg.dominio_objetivo))

@@ -39,3 +39,6 @@ __pycache__/
 /deploy/server/certs/
 /deploy/server/site/
 /deploy/server/src/
+/deploy/server/prod/state/
+/deploy/server/prod/certs/
+/deploy/server/prod/site/

@@ -27,6 +27,18 @@ Cuando el usuario pida vincular su modelo, confirma qué servidor y qué modelos
 
 Ejecuta `ferimenty check-llm --profile RUTA_ABSOLUTA`. Si pasa, guarda esa ruta en los argumentos persistentes de `mcp-stdio` y reinicia el cliente para usar la nueva configuración. Para que Finder use el mismo perfil al abrir el bundle, guárdalo en `~/Library/Application Support/Ferimenty/perfil.toml` a partir de la plantilla incluida en `Contents/Resources/perfil-macos.toml`. Con `--profile` se puede elegir otro perfil para esa sesión. La configuración se edita en el perfil por el cliente que tenga acceso a archivos. Las herramientas MCP operan sobre los proyectos y modelos ya configurados. Consulta la [guía para usuarios](../../web/src/pages/modelo-local.html).
 
+## Continuar un proyecto creado en la app
+
+Si la persona ya usó **Nuevo proyecto**, encuentra su proyecto por nombre con `list_projects` y lee el recurso `ferimenty://projects/{id}`. Respeta el idioma, el lienzo, la voz, el estilo, el motor, `detalle_obra` y `calidad_visual` que figuran en sus ajustes. Usa el identificador existente durante el trabajo. El formulario y MCP guardan estas elecciones en el mismo modelo de proyecto. [Opciones de alta manual](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md#alta-manual-y-opciones-de-mcp).
+
+## Reutilizar personajes
+
+Para continuar una historia elegida por el usuario, usa su identificador en `create_project.cast_from_project` y consulta `visual_cast` en `get_illustration_tasks`. Omite el argumento para empezar con reparto nuevo. La [guía de ilustración](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md#continuidad-del-reparto) explica cómo aplicar las fichas. Para habilitar la [revisión de capturas](../../docs/contratos/ESCENAS-FIDELIDAD.md#revisión-visual-local-con-ollama) inicia el servidor con `FERIMENTY_LOCAL_VISION=1` y captura real.
+
+En una continuación, elige piezas de `get_illustration_tasks.cast_assets` y cópialas con `define_art_assets.from_cast`. La [guía de importación](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md#copiar-piezas-de-una-historia-anterior) describe las dependencias y los conflictos de nombres.
+
+El campo `interaction_guide` de `get_illustration_tasks` explica [cómo dirigir las miradas, el diálogo, los abrazos y la entrega de objetos](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md#interacción-en-una-ilustración).
+
 ## Herramientas (50)
 
 Contrato vigente: v15 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 50 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_50_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)), 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)) 36 con la ilustración por una IA externa 37 con `get_video_options` 38 con `submit_scene_art` y 40 con `list_my_styles` y `get_my_style_image` (la biblioteca de estilos de dibujo de la persona), 42 con `define_art_assets` y `list_art_assets` (piezas reutilizables que cada escena compone con `<use>`), 43 con `get_contact_sheet` (una sola imagen para revisar todas las escenas) 45 con `plan_scene_visuals` y `get_scene_plans` (el plan visual por escena que la IA escribe antes de dibujar y que el servidor revisa) y 47 con `review_script` (la IA revisa su propio guion con la rúbrica del crítico) y `submit_story_memory` (la memoria de la historia la entrega la IA con el aspecto verificado) y 49 con `plan_scene_motion` (el plan de movimiento por escena: qué se mueve, cómo y por qué según la historia, que `submit_scene_art` mide contra las pistas del dibujo con el motor animado) y 48 con `approve_visual_sample` (el máximo de imágenes por video sube a 200, el guion ya no se limita a 8000 caracteres, y `create_project.work_detail` low, medium o high fija cuánto se detalla una obra existente; `create_project.visual_tier` standard o cinematic abre el nivel cinematográfico de la skill `ferimenty-cine`: filtros acotados, patrones, mezcla de capas y escenas de hasta 400 KB) (la persona aprueba la muestra de personajes antes del lote y del ensamblado en temas reales) (la IA grande entrega la escena completa, a lienzo entero y con grupos que el motor anima, sin plantillas ni biblioteca), el punto de partida («hazme un video de X»): una propuesta completa y una sola pregunta, sin interrogar decisión por decisión ([IA-EXTERNA-ILUSTRACION](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md)). `create_project` exige `decisions` (`confirmed_by_user` o `delegated_by_user`): la IA debe preguntar antes a la persona. Todas llevan anotaciones MCP; las 14 de solo lectura son `get_illustration_tasks`, `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_style_reference`, `get_video_options`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.
@@ -103,9 +115,15 @@ El smoke opcional `scripts/e2e.sh --profile real --mcp` usa Ollama como cliente 
 - Codex: edita `~/.codex/config.toml`. Claude Desktop: su JSON. Claude Code: ejecuta `claude mcp add --scope user`, porque su `~/.claude.json` está vivo y no se edita a mano.
 - Reinicia la aplicación después. El servidor usa stdio, sin red.
 
+### Idioma del video
+
+Pasa `language: "en"` o `language: "es"` a `get_video_options` y `create_project`. `proposal.language` y las voces del resultado tienen en cuenta el idioma pedido. El cliente debe escribir narración, diálogo y rótulos visibles en el idioma del video y responder a la persona en el idioma de su conversación. Los subtítulos usan las palabras de la narración. Si el cliente omite `language`, una petición en inglés que se pueda reconocer propone inglés y los casos ambiguos conservan español como valor por defecto. [Voces y motor](../../docs/contratos/VOZ-QWEN-TTS.md#voces-de-inglés).
+
 ## Revisión de arte y movimiento por escena
 
 Antes de ofrecer un video sin texto, comprueba `options.brand_watermark` en `get_video_options`. Un valor nulo indica que el servicio no informó el estado. `create_project.settings` distingue la marca configurada, los subtítulos y los títulos editoriales que dependen de la escena. También informa el lienzo, motor y nivel visual efectivos.
+
+Para un SVG con fondo transparente consulta `get_illustration_tasks.background_guide`. El parámetro opcional [`assisted_background`](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md#fondo-asistido-para-un-primer-plano-transparente) de `submit_scene_art` permite pedir un paisaje y sombras de contacto fijas. Si dibujas el fondo por tu cuenta omite el parámetro.
 
 `get_illustration_tasks` devuelve `art_budget` para el nivel del proyecto. Prueba `submit_scene_art` con `dry_run: true` para medir el SVG, la biblioteca utilizada, las capas PNG y las pistas antes de renderizar. Revisa `usage.meets_minimum`. Esta llamada omite el plan editorial, la captura y la escritura.
 
@@ -159,7 +177,9 @@ Para comprobar el contrato sin consumir un servicio de pago ejecuta `node script
 
 ### Reapertura en otro perfil
 
-`python3 -I scripts/copy-project.py PERFIL_ORIGEN ID PERFIL_NUEVO` copia un único proyecto local de una base v1 a una carpeta inexistente. Ejecuta la copia sin trabajos activos. Conserva el id dentro de la nueva base y verifica la revisión, los recursos de voz, los PNG y las huellas de los archivos. Excluye la cuenta, los trabajos, el control de IA y los temporales. Los modelos externos y las voces instaladas fuera del proyecto siguen dependiendo del equipo. La copia contiene el guion y sus recursos privados. Mantén la carpeta local.
+`python3 -I scripts/copy-project.py PERFIL_ORIGEN ID PERFIL_NUEVO` copia un único proyecto local de una base v1 a una carpeta inexistente. Ejecuta la copia sin trabajos activos. Conserva el id dentro de la nueva base y verifica la revisión, los recursos de voz, los PNG y las huellas de los archivos. Excluye la cuenta, los trabajos, el control de IA y los temporales. La copia omite `work/` y los archivos `*.tmp`, rechaza enlaces en los recursos y en la base, y usa rutas con `/` en el manifiesto. El esquema v1 proviene del [mismo SQL que utiliza Rust](../../crates/ferimenty-adapter-sqlite/src/v1.sql). Desde la raíz del repositorio, `python3 -I scripts/tests/test_copy_project.py` comprueba la reapertura y los fallos con perfiles temporales.
+
+Los modelos externos y las voces instaladas fuera del proyecto siguen dependiendo del equipo. La copia contiene el guion y sus recursos privados. Mantén la carpeta local.
 
 Para una prueba con el simulador y un proyecto con PNG y MP4, `node scripts/mcp-smoke.mjs --bin BINARIO --data-dir PERFIL_NUEVO --reopen-copy ID` vuelve a abrir y exporta la copia. El [contrato de ilustración](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md) describe el control de apoyos, la comparación de un corte y la actualización selectiva de recursos.
 

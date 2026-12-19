@@ -7,12 +7,12 @@
 
 /** @type {Record<string, Route>} */
 export const ROUTES = {
-  webRegistro: { method: 'POST', path: '/v1/web/registro', auth: 'ninguna', body: ['correo', 'usuario', 'contrasena', 'aceptaciones'] },
-  webLoginPaso1: { method: 'POST', path: '/v1/web/login/paso1', auth: 'ninguna', body: ['correo', 'contrasena'] },
+  webRegistro: { method: 'POST', path: '/v1/web/registro', auth: 'ninguna', body: ['correo', 'usuario', 'contrasena', 'aceptaciones', 'captcha_token'] },
+  webLoginPaso1: { method: 'POST', path: '/v1/web/login/paso1', auth: 'ninguna', body: ['correo', 'contrasena', 'captcha_token'] },
   webLoginPaso2: { method: 'POST', path: '/v1/web/login/paso2', auth: 'ninguna', body: ['desafio_id', 'codigo'] },
   webLogout: { method: 'POST', path: '/v1/web/logout', auth: 'sesionWeb' },
   webSesion: { method: 'GET', path: '/v1/web/sesion', auth: 'sesionWeb' },
-  webRecuperar: { method: 'POST', path: '/v1/web/recuperar', auth: 'ninguna', body: ['correo'] },
+  webRecuperar: { method: 'POST', path: '/v1/web/recuperar', auth: 'ninguna', body: ['correo', 'captcha_token'] },
   webRecuperarConfirmar: { method: 'POST', path: '/v1/web/recuperar/confirmar', auth: 'ninguna', body: ['token', 'contrasena_nueva'] },
   webVincularCodigo: { method: 'POST', path: '/v1/web/vincular/codigo', auth: 'sesionWeb', body: ['user_code'] },
   webVincularDecision: { method: 'POST', path: '/v1/web/vincular/codigo/decision', auth: 'sesionWeb', body: ['decision', 'user_code'] },
@@ -170,3 +170,12 @@ export const api = {
   w0Confirmar: (token) => request('registroConfirmar', { query: { token } }),
   w0Baja: (token) => request('registroBaja', { query: { token } }),
 };
+
+export async function turnstileSiteKey() {
+  const response = await globalThis.fetch('/turnstile-sitekey.txt', { cache: 'no-store' });
+  if (response.status === 404) return '';
+  if (!response.ok) throw new Error('No se pudo cargar la verificación.');
+  const key = (await response.text()).trim();
+  if (!/^[\w-]+$/.test(key)) throw new Error('La verificación no está configurada.');
+  return key;
+}

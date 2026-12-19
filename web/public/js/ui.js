@@ -34,6 +34,7 @@ export const LEGAL_LABELS = {
 /** Mensaje en espanol para un error de la API. Nunca eco de datos del servidor salvo `detail` fijo. */
 export function mensajeError(err, contexto = {}) {
   if (!(err instanceof ApiError)) return 'Ocurrió un error inesperado. Inténtalo de nuevo.';
+  if (err.code === 'captcha_pendiente') return 'Completa la verificación antes de continuar.';
   if (err.status === 0) return 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.';
   if (err.status === 429) return `Demasiados intentos desde esta red. Espera ${err.retryAfter ? err.retryAfter + ' segundos' : 'un momento'} e inténtalo de nuevo.`;
   if (err.status >= 500) return 'El servicio no está disponible en este momento. Inténtalo más tarde.';

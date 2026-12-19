@@ -20,7 +20,8 @@ async function suscripcion() {
   catch (e) { if (!(e instanceof ApiError && e.status === 404)) { seccionError(cont, e); return; } }
   clear(cont);
   const premium = s?.derechos?.plan_efectivo === 'premium';
-  cont.append(h('p', {}, h('span', { class: 'badge' + (premium ? ' badge--solid' : ''), text: premium ? 'Premium' : 'Gratis' })));
+  const permanent = s?.derechos?.premium_permanente === true;
+  cont.append(h('p', {}, h('span', { class: 'badge' + (premium ? ' badge--solid' : ''), text: permanent ? 'Premium permanente' : premium ? 'Premium' : 'Gratis' })));
   if (s) {
     cont.append(h('dl', { class: 'kv' },
       h('dt', { text: 'Estado del cobro' }), h('dd', { text: s.estado_proveedor }),
@@ -33,7 +34,7 @@ async function suscripcion() {
     cont.append(h('p', { text: `Premium hasta el ${fechaHora(s.derechos.premium_hasta_nominal)}.` }));
   }
   const acciones = h('div', { class: 'actions' });
-  if (!premium || !s?.derechos?.puede_invitar_premium) acciones.append(h('a', { class: 'button', href: '/cuenta/suscripcion/', text: 'Suscribirme a Premium' }));
+  if (!permanent && (!premium || !s?.derechos?.puede_invitar_premium)) acciones.append(h('a', { class: 'button', href: '/cuenta/suscripcion/', text: 'Suscribirme a Premium' }));
   const intento = mem.get('intento');
   if (/^[0-9a-f]{32}$/.test(intento ?? '')) acciones.append(h('a', {
     class: 'button button--outline', href: '/cuenta/suscripcion/estado/?intento=' + intento, text: 'Comprobar un pago en curso',

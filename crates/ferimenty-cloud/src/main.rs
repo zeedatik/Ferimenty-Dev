@@ -1,20 +1,23 @@
-//! Servidor Cloud (solo desarrollo). Variables de entorno: ver `Settings::from_env`.
+//! Servidor Cloud. Variables de entorno: ver `Settings::from_env`.
 
 use axum::serve::ListenerExt;
 use ferimenty_cloud::Settings;
 use ferimenty_cloud::dev::{
     DevCaptcha, DisabledPayments, FileMailer, OsRandom, SystemClock, dev_keys,
 };
-use ferimenty_cloud_adapter_http::router_with_billing;
+use ferimenty_cloud::production::{self, ResendMailer, Turnstile};
+use ferimenty_cloud_adapter_http::{production_router, router_with_billing};
 use ferimenty_cloud_adapter_mongo::MongoStore;
 use ferimenty_cloud_adapter_stripe::{StripePayments, StripeWebhookVerifier};
 use ferimenty_cloud_core::Cloud;
 use ferimenty_cloud_core::config::CloudConfig;
+use ferimenty_cloud_core::dto::Consentimiento;
 use ferimenty_cloud_core::legal::LegalCatalog;
-use ferimenty_cloud_core::ports::{Clock, PaymentProvider};
+use ferimenty_cloud_core::ports::{Clock, Mailer, PaymentProvider};
 use ferimenty_cloud_core::service::Deps;
 use ferimenty_cloud_core::social::{MAX_NETWORKS, SocialNetwork};
 use ferimenty_cloud_core::subscriptions::WebhookVerifier;
+use ferimenty_cloud_core::waitlist::CaptchaVerifier;
 use ferimenty_transport_tls as tls;
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
@@ -31,12 +34,49 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
     let settings = Settings::from_env(|name| std::env::var(name).ok())?;
-    tracing::info!(?settings, "iniciando ferimenty-cloud (solo desarrollo)");
+    tracing::info!(?settings, "iniciando ferimenty-cloud");
 
     let acceptor = tls::load(&settings.tls.cert, &settings.tls.key)?;
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    let store = MongoStore::connect(&settings.mongo_uri, &settings.mongo_db).await?;
-    let keys = dev_keys(&settings.master_secret, clock.now())?;
+    let mut cfg = CloudConfig {
+        social_networks: social_networks()?,
+        site_origin: settings.site_origin.clone(),
+        api_host: settings.api_host.clone(),
+        transfer_enabled: std::env::var("FERIMENTY_CLOUD_TRANSFER").is_ok_and(|v| v == "1"),
+        ..CloudConfig::default()
+    };
+    let is_prod = settings.production.is_some();
+    let (keys, mailer, captcha): (_, Arc<dyn Mailer>, Arc<dyn CaptchaVerifier>) =
+        if let Some(prod) = &settings.production {
+            let keys = production::service_keys(prod, settings.master_secret, clock.now())?;
+            let client = production::provider_client()?;
+            let site = Url::parse(&settings.site_origin)?;
+            let captcha = Arc::new(Turnstile {
+                client: client.clone(),
+                secret: prod.turnstile_secret.clone(),
+                hostname: site.host_str().ok_or("falta hostname del sitio")?.into(),
+            });
+            // Solo la cuenta del proceso accede al contenido pendiente de envío.
+            let mail = Arc::new(ResendMailer::new(prod, client, site, clock.clone())?);
+            let worker = mail.clone();
+            tokio::spawn(async move { worker.run().await });
+            cfg.production_accounts = true;
+            cfg.admin_email = prod.admin_email.clone();
+            cfg.waitlist_consent = Some(Consentimiento {
+                texto_version: "w0-2026-11-borrador".into(),
+                sha256: prod.waitlist_consent_sha256.clone(),
+            });
+            (keys, mail, captcha)
+        } else {
+            (
+                dev_keys(&settings.master_secret, clock.now())?,
+                Arc::new(FileMailer::new(settings.dev_mail_file)),
+                Arc::new(DevCaptcha),
+            )
+        };
+    let store = MongoStore::connect(&settings.mongo_uri, &settings.mongo_db)
+        .await
+        .map_err(|_| "falló la conexión o inicialización de MongoDB")?;
 
     let (payments, verifier): (Arc<dyn PaymentProvider>, Option<Arc<dyn WebhookVerifier>>) =
         match settings.stripe {
@@ -53,18 +93,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
 
-    let cfg = CloudConfig {
-        social_networks: social_networks()?,
-        site_origin: settings.site_origin.clone(),
-        api_host: settings.api_host.clone(),
-        transfer_enabled: std::env::var("FERIMENTY_CLOUD_TRANSFER").is_ok_and(|v| v == "1"),
-        ..CloudConfig::default()
-    };
     let cloud = Cloud::new(Deps {
         store: Arc::new(store),
         clock,
         rng: Arc::new(OsRandom),
-        mailer: Arc::new(FileMailer::new(settings.dev_mail_file.clone())),
+        mailer,
         payments,
         keys,
         cfg,
@@ -87,7 +120,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
-    let app = router_with_billing(cloud, Arc::new(DevCaptcha), verifier);
+    let app = if is_prod {
+        production_router(cloud, captcha)
+    } else {
+        router_with_billing(cloud, captcha, verifier)
+    };
     let listener = tokio::net::TcpListener::bind(settings.bind).await?;
     tracing::info!(bind = %settings.bind, "escuchando por HTTPS");
     axum::serve(
@@ -102,6 +139,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn shutdown() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut terminate) = signal(SignalKind::terminate()) {
+            tokio::select! { _ = terminate.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
+            return;
+        }
+    }
     let _ = tokio::signal::ctrl_c().await;
 }
 

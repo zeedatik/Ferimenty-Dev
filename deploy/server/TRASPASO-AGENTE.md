@@ -1,5 +1,7 @@
 # Traspaso: desplegar Ferimenty (sitio + Cloud) en el servidor propio
 
+**Actualización del 13 de diciembre.** Este traspaso documenta el paquete previo de desarrollo. Para el ThinkCentre usa [el paquete de producción](prod/README.md), con puerto local alternativo 8081, Resend y Turnstile. Los pasos de SSH siguen aplicando.
+
 Para el agente que continúe. Lee esto entero y luego `deploy/server/README.md`. Todo lo de aquí es genérico: **no hay IP, usuario ni llaves** en el repositorio (es público). Los datos de acceso están en `/Users/luis/Documents/dist/SERVER.md`, que **no debes copiar al repo ni pegar en servicios externos**.
 
 ## 1. La tarea

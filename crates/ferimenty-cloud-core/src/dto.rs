@@ -305,6 +305,8 @@ pub struct PortalRespuesta {
 pub struct Derechos {
     pub version: u64,
     pub plan_efectivo: String,
+    #[serde(default)]
+    pub premium_permanente: bool,
     pub esfuerzo_max: String,
     pub premium_hasta_nominal: Option<String>,
     pub lease_hasta_max: Option<String>,

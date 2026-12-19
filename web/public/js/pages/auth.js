@@ -1,3 +1,4 @@
+import { challenge } from '../turnstile.js';
 import { api, ApiError } from '../api.js';
 import { $, aviso, ocultar, ocupado, errorCampo, mensajeError, pintarAceptaciones, nextSeguro, almacen, h, clear } from '../ui.js';
 
@@ -25,6 +26,7 @@ function resumen(form, mensajes) {
 async function registro() {
   conservarNext('[data-a-entrar]', '/entrar/');
   const form = $('#form-registro');
+  const captcha = challenge(form);
   const cont = $('#aceptaciones');
   const btn = $('button[type=submit]', form);
   let acept = null;
@@ -48,23 +50,24 @@ async function registro() {
     if (errs.length) return;
     ocupado(btn, true, 'Creando cuenta…');
     try {
-      await api.registro({ correo: correo.value.trim(), usuario: usuario.value.trim(), contrasena: pass.value, aceptaciones: acept.envio() });
+      await api.registro({ correo: correo.value.trim(), usuario: usuario.value.trim(), contrasena: pass.value, aceptaciones: acept.envio(), captcha_token: await captcha.token() });
       form.hidden = true;
-      aviso($('#resultado'), 'ok', 'Revisa tu correo',
-        'Si los datos son válidos, te enviamos un mensaje para confirmar tu correo. Después podrás iniciar sesión. Por seguridad, esta respuesta es la misma aunque el correo ya tuviera cuenta.');
+      aviso($('#resultado'), 'ok', 'Continúa al inicio de sesión',
+        'Inicia sesión con tu correo y contraseña. Te enviaremos un código para confirmar tu correo y entrar.');
       const sig = nextDeLaUrl();
       $('#resultado').append(h('p', {}, h('a', { class: 'button', href: '/entrar/' + (sig ? '?next=' + encodeURIComponent(sig) : ''), text: 'Ir a iniciar sesión' })));
       if (sig) $('#resultado').append(h('p', { class: 'hint', text: 'Después de iniciar sesión te llevaremos de vuelta a vincular tu app. Si el código de la app venció (dura 10 minutos), genera uno nuevo en Ferimenty.' }));
       $('#resultado').setAttribute('tabindex', '-1'); $('#resultado').focus();
     } catch (e) {
       resumen(form, [mensajeError(e, { 422: 'Falta alguna aceptación obligatoria o el formato no es válido.' })]);
-    } finally { ocupado(btn, false); pass.value = ''; }
+    } finally { await captcha.reset(); ocupado(btn, false); pass.value = ''; }
   });
 }
 
 function entrar() {
   conservarNext('[data-a-registro]', '/registro/');
   const form = $('#form-entrar');
+  const captcha = challenge(form);
   const btn = $('button[type=submit]', form);
   const next = nextSeguro(new URLSearchParams(location.search).get('next'));
   form.addEventListener('submit', async (ev) => {
@@ -74,13 +77,13 @@ function entrar() {
     resumen(form, []);
     ocupado(btn, true, 'Enviando…');
     try {
-      const r = await api.loginPaso1({ correo: correo.value.trim(), contrasena: pass.value });
+      const r = await api.loginPaso1({ correo: correo.value.trim(), contrasena: pass.value, captcha_token: await captcha.token() });
       mem.set('desafio', r.desafio_id);
       if (next) mem.set('next', next); else mem.del('next');
       location.assign('/verificar/');
     } catch (e) {
       resumen(form, [mensajeError(e)]);
-    } finally { ocupado(btn, false); pass.value = ''; }
+    } finally { await captcha.reset(); ocupado(btn, false); pass.value = ''; }
   });
 }
 
@@ -148,17 +151,18 @@ function recuperar() {
     return;
   }
   const btn = $('button[type=submit]', pedir);
+  const captcha = challenge(pedir);
   pedir.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const c = $('#correo');
     if (!c.value || !c.validity.valid) { resumen(pedir, ['Escribe un correo válido.']); return; }
     resumen(pedir, []); ocupado(btn, true);
     try {
-      await api.recuperar({ correo: c.value.trim() });
+      await api.recuperar({ correo: c.value.trim(), captcha_token: await captcha.token() });
       pedir.hidden = true;
       aviso(out, 'ok', 'Revisa tu correo', 'Si existe una cuenta con ese correo, te enviamos un enlace para elegir una contraseña nueva.');
     } catch (e) { resumen(pedir, [mensajeError(e)]); }
-    finally { ocupado(btn, false); }
+    finally { await captcha.reset(); ocupado(btn, false); }
   });
 }
 

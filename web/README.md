@@ -48,3 +48,9 @@ En `/vincular/` se muestra la solicitud del equipo después de iniciar sesión y
 ## Traspaso desde la app
 
 La app abre `https://ferimenty.com/activar/?codigo=ABCD-EFGH`. `activar` lee `?codigo=`, valida el formato, rellena el campo, quita el parámetro de la barra de direcciones y no lo envía a nadie (referrer `no-referrer`). Si no hay sesión, `/entrar/` conserva la ruta en `next` y vuelve. Al aprobar, `/activar/listo/?ok=1` muestra «Tu app quedó vinculada», cuenta 5 segundos y abre `ferimenty://cuenta-vinculada`, con botón «Abrir Ferimenty» y opción de cancelar la apertura automática. `node web/tests/handoff.mjs` prueba el formato, el HTML y que los textos públicos no nombren motores internos.
+
+## Sitio servido por Cloud de producción
+
+Los formularios consultan `/turnstile-sitekey.txt` para cargar el widget en registro, acceso, recuperación y lista de espera. nginx incluye la CSP de producción para el widget. El servidor valida cada token. El servidor de desarrollo conserva sus propios adaptadores y la prueba de CSP del sitio estático. El primer acceso confirma el correo con el código de ocho dígitos. [Configurar publicación](../deploy/server/prod/README.md).
+
+En producción, **Mi cuenta** identifica el Premium permanente de los dos dominios verificados. El panel de administración carga dentro de esa misma página para el correo configurado y muestra el plan efectivo por cuenta. [Configuración y alcance](../deploy/server/prod/README.md#premium-permanente-y-administración).

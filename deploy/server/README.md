@@ -1,4 +1,6 @@
-# Ferimenty en un servidor propio (sitio + Cloud) detrás de Cloudflare Tunnel
+# Ferimenty Cloud de desarrollo en un servidor propio
+
+El paquete de producción usa otro perfil, puerto y almacenamiento. [Despliegue de producción](prod/README.md).
 
 Este paquete publica el **sitio** (`web/`) y el **backend Cloud** (`crates/ferimenty-cloud` + MongoDB) en un servidor Linux con Docker,
 con una sola cosa expuesta a internet: el frontend.
@@ -20,7 +22,7 @@ Internet -> Cloudflare -> Tunnel (cloudflared del host) -> 127.0.0.1:8080
 
 ## Lo que este despliegue NO es (léelo)
 
-El backend Cloud del repositorio **es de desarrollo** (`FERIMENTY_CLOUD_DEV=1`, la custodia de la raíz P-8 sigue pendiente):
+Este Compose **usa el perfil de desarrollo** (`FERIMENTY_CLOUD_DEV=1`, la custodia de la raíz P-8 sigue pendiente):
 
 1. **No envía correos.** Los correos (códigos de verificación y recuperación) se escriben en un archivo dentro del contenedor:
    `docker compose exec backend cat /var/lib/ferimenty/correo.jsonl`. Un registro real necesita un proveedor de correo (pendiente).

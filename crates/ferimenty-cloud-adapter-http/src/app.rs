@@ -110,7 +110,10 @@ async fn install(
 ) -> HttpResult {
     let req = request(&method, &uri, &headers, &body);
     let data: AltaInstalacion = decode(&headers, &body)?;
-    let (status, result) = h.cloud.alta_instalacion(&h.net(peer), &req, data).await?;
+    let (status, result) = h
+        .cloud
+        .alta_instalacion(&h.net(peer, &headers), &req, data)
+        .await?;
     Ok((
         StatusCode::from_u16(status).map_err(|_| ApiError::unavailable())?,
         Json(result),
@@ -145,7 +148,9 @@ async fn close_session(
         return Err(ApiError::validation().into());
     }
     let token = bearer(&headers)?.ok_or_else(|| ApiError::new(Code::NoAutenticado))?;
-    h.cloud.app_cerrar_sesion(&h.net(peer), &ctx, token).await?;
+    h.cloud
+        .app_cerrar_sesion(&h.net(peer, &headers), &ctx, token)
+        .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -163,7 +168,7 @@ async fn renew_license(
     let bearer = bearer(&headers)?;
     Ok(Json(
         h.cloud
-            .licencia_renovar(&h.net(peer), &ctx, bearer, data)
+            .licencia_renovar(&h.net(peer, &headers), &ctx, bearer, data)
             .await?,
     )
     .into_response())
@@ -180,7 +185,12 @@ async fn refresh(
     let req = request(&method, &uri, &headers, &body);
     let ctx = h.cloud.authenticate_device(&req).await?;
     let data: RenovarToken = decode(&headers, &body)?;
-    Ok(Json(h.cloud.app_token_renovar(&h.net(peer), &ctx, data).await?).into_response())
+    Ok(Json(
+        h.cloud
+            .app_token_renovar(&h.net(peer, &headers), &ctx, data)
+            .await?,
+    )
+    .into_response())
 }
 
 async fn device_authorize(
@@ -198,7 +208,11 @@ async fn device_authorize(
     }
     Ok((
         StatusCode::CREATED,
-        Json(h.cloud.dispositivo_autorizar(&h.net(peer), &ctx).await?),
+        Json(
+            h.cloud
+                .dispositivo_autorizar(&h.net(peer, &headers), &ctx)
+                .await?,
+        ),
     )
         .into_response())
 }
@@ -214,5 +228,10 @@ async fn device_token(
     let req = request(&method, &uri, &headers, &body);
     let ctx = h.cloud.authenticate_device(&req).await?;
     let data: DispositivoTokenSolicitud = decode(&headers, &body)?;
-    Ok(Json(h.cloud.dispositivo_token(&h.net(peer), &ctx, data).await?).into_response())
+    Ok(Json(
+        h.cloud
+            .dispositivo_token(&h.net(peer, &headers), &ctx, data)
+            .await?,
+    )
+    .into_response())
 }

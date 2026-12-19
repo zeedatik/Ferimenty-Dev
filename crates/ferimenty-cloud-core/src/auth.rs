@@ -59,6 +59,30 @@ pub struct SessionCtx {
 }
 
 impl Cloud {
+    pub(crate) fn account_role<'a>(&self, account: &'a Account) -> &'a str {
+        if !self.cfg.production_accounts {
+            return &account.rol;
+        }
+        if account.estado == "activa"
+            && account.correo_verificado_en.is_some()
+            && self.cfg.admin_email.as_deref() == Some(account.correo.as_str())
+        {
+            "admin"
+        } else {
+            "usuario"
+        }
+    }
+
+    pub(crate) fn has_domain_premium(&self, account: &Account) -> bool {
+        self.cfg.production_accounts
+            && account.estado == "activa"
+            && account.correo_verificado_en.is_some()
+            && account
+                .correo
+                .rsplit_once('@')
+                .is_some_and(|(_, domain)| matches!(domain, "zeedatik.com" | "ferimenty.com"))
+    }
+
     fn password_ok(&self, pw: &str, correo: &str, usuario: &str) -> bool {
         let n = pw.chars().count();
         n >= self.cfg.password_min_len
@@ -261,11 +285,12 @@ impl Cloud {
         }
         // Identificador nuevo en cada login (anti-fijacion).
         let sid = random_token(self.rng.as_ref());
-        let (abs, _) = self.session_limits(&acc.rol);
+        let role = self.account_role(&acc).to_owned();
+        let (abs, _) = self.session_limits(&role);
         let s = WebSession {
             sid_hash: sha256_hex(sid.as_bytes()),
             cuenta_id: acc.id.clone(),
-            rol: acc.rol.clone(),
+            rol: role.clone(),
             creada_en: now,
             ultimo_uso: now,
             expira_abs_en: now + abs,
@@ -280,7 +305,7 @@ impl Cloud {
         let ses = Sesion {
             autenticado: true,
             usuario: Some(acc.usuario),
-            rol: Some(acc.rol),
+            rol: Some(role),
             expira_en: Some(rfc3339(s.expira_abs_en)),
             csrf_token: Some(self.csrf_for(&s.sid_hash)),
         };
@@ -325,7 +350,8 @@ impl Cloud {
         let acc = store::load::<Account>(self.store.as_ref(), &s.cuenta_id)
             .await?
             .ok_or_else(un)?;
-        if acc.estado != "activa" {
+        let role = self.account_role(&acc).to_owned();
+        if acc.estado != "activa" || (self.cfg.production_accounts && s.rol != role) {
             return Err(un());
         }
         if now - s.ultimo_uso > 60 {
@@ -335,7 +361,7 @@ impl Cloud {
         Ok(SessionCtx {
             cuenta_id: acc.id,
             usuario: acc.usuario,
-            rol: acc.rol,
+            rol: role,
             sid_hash: h,
             expira_en: s.expira_abs_en,
         })
