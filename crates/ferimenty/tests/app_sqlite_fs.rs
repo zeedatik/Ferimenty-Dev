@@ -34,6 +34,7 @@ async fn run_subcommand_logic_ends_with_placeholder_mp4() {
         ferimenty::run::RunOptions {
             prompt: "El sistema inmune".into(),
             seconds: 30.0,
+            speed: 1.0,
             force_approve: true,
             script_mode: None,
             effort: None,
@@ -71,6 +72,7 @@ async fn run_subcommand_density_modes_give_exact_beat_counts() {
             ferimenty::run::RunOptions {
                 prompt: "El sistema inmune".into(),
                 seconds: 30.0,
+                speed: 1.0,
                 force_approve: true,
                 script_mode: None,
                 effort: None,

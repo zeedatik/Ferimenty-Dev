@@ -79,10 +79,28 @@ pub struct CameraMove {
     pub why: String,
 }
 
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Staging3D {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus: Option<String>,
+    #[serde(default)]
+    pub travel: Vec<String>,
+    #[serde(default)]
+    pub contacts: Vec<Contact3D>,
+}
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Contact3D {
+    pub actor: String,
+    pub target: String,
+}
 /// El movimiento planeado de UNA escena.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct MotionBrief {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staging: Option<Staging3D>,
     pub scene_id: String,
     /// Qué pasa en la historia en este punto y por qué la escena se mueve como se mueve (una a tres frases).
     pub story_context: String,
@@ -552,6 +570,7 @@ mod tests {
 
     fn brief() -> MotionBrief {
         MotionBrief {
+            staging: None,
             scene_id: "s32".into(),
             story_context:
                 "Frank acaba de confesar que ayudó a Szabo y Matt pierde el control de su cuerpo"

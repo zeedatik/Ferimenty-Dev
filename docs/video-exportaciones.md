@@ -1,5 +1,7 @@
 # Lienzo, subtítulos y exportaciones de video
 
+El [motor externo 3D en Rust](motor-3d.md) incluye [generación automática desde el guion](motor-3d.md#generación-automática-desde-el-guion) con [personajes y lugares diseñados por el modelo](motor-3d.md#diseño-del-reparto-y-de-los-lugares-con-el-modelo-configurado), [esqueletos adaptativos](motor-3d.md#esqueletos-adaptativos), [recorridos y transiciones](motor-3d.md#recorridos-y-transiciones), [perfiles y fichas reutilizables](motor-3d.md#perfiles-de-dirección-y-fichas-reutilizables), modelado por piezas y exportación MP4 o JPEG.
+
 En **Nuevo proyecto**, selecciona **Una imagen para varios formatos** para generar un conjunto de escenas en (9:16) y reutilizarlo. Elige **Generar para un formato y resolución** cuando el lienzo de captura deba coincidir con el destino. La proporción y el ancho y alto originan el prompt de escena, la composición, la validación, la captura y el MP4 maestro. Los cuatro presets tienen estas medidas.
 
 | Proporción | Tamaño por defecto |
@@ -66,7 +68,7 @@ Las variantes requieren imágenes y audio vigentes. Si editas la narración o el
 La [API y los casos de uso](contratos/CAMBIO-5.md) se comparten entre la interfaz y MCP.
 
 - Mediante HTTP, `POST /api/proyectos/{id}/exportaciones` recibe `formatos` e `incluir_subtitulos` opcional. Consulta el trabajo por ID. `GET /api/proyectos/{id}/renders` lista los MP4 y devuelve `url` de cada uno. Descarga mediante esa URL en `/media/proyectos/{id}/renders/{archivo}`. Las variantes con trabajo registrado incluyen el campo opcional `incluir_subtitulos` en la lista.
-- Mediante MCP, `create_project` acepta `aspect`, `resolution: {width,height}` y `subtitles`. Llama a `assemble_video` con `formats` para producir variantes, y consulta `get_job`. La propiedad `subtitles` acepta `karaoke` o `none`.
+- Mediante MCP, `create_project` acepta `aspect`, `resolution: {width,height}` y `subtitles`. Para el maestro usa `assemble_video` sin `formats`. También produce `video_vN.mp4` un formato único si coincide en aspecto, dimensiones efectivas y subtítulos con un proyecto de una parte. Cualquier variante distinta o lote queda en `export_*.mp4`. Comprueba `output_kind`, espera el resultado de `get_job` y consulta `get_project_status`. La propiedad `subtitles` acepta `karaoke` o `none`.
 - Para pedir dos formatos, llama a `assemble_video({project_id, formats:[{aspect:"1:1",resolution:{width:1080,height:1080}},{aspect:"4:5"}], subtitles:"none"})`.
 
 ## Verificación

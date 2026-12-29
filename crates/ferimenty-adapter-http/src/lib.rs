@@ -105,6 +105,7 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
                 .delete(arranque::clear_local_model),
         )
         .route("/presets-estilo", get(api::styles))
+        .route("/animacion-3d", get(api::animation_3d))
         .route("/tonos-guion", get(api::tones))
         .route("/restricciones-guion", get(api::restrictions))
         .route("/voces", get(api::voices))
@@ -134,6 +135,10 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
                 .delete(api::delete_project),
         )
         .route("/proyectos/{id}/estado", get(api::project_status))
+        .route(
+            "/proyectos/{id}/animacion-3d",
+            get(api::project_animation_3d),
+        )
         .route("/proyectos/{id}/eventos", get(events::subscribe))
         .route("/proyectos/{id}/progreso", get(events::progress))
         .route("/proyectos/{id}/exportaciones", post(api::export_videos))
@@ -238,6 +243,16 @@ pub fn router(state: HttpState, front_dir: &Path) -> Router {
             "/proyectos/{id}/escenas/{beat}/movimiento/vista-previa",
             post(api::preview_motion),
         )
+        .route(
+            "/proyectos/{id}/variantes",
+            get(api::get_variants).post(api::create_variant),
+        )
+        .route("/proyectos/{id}/salidas", get(api::get_outputs))
+        .route(
+            "/proyectos/{id}/publicacion",
+            get(api::get_publication).put(api::put_publication),
+        )
+        .route("/entrega/abrir", post(api::open_delivery))
         .route("/trabajos/{id}", get(api::get_job))
         .fallback(Problem::not_found);
     Router::new()

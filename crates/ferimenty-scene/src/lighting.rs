@@ -23,7 +23,13 @@ pub(crate) fn ambient(
         "biblioteca" | "habitacion" | "cafeteria" => {
             ("#ffda94", "M0 16L72 59L77 71L0 30Z M0 34L77 75L80 84L0 44Z")
         }
-        "calle" | "ciudad" | "parque" | "montana" | "mar-abierto" => ("#fff1ca", ""),
+        "calle" | "ciudad" | "parque" | "montana" | "mar-abierto" | "playa" | "desierto"
+        | "nieve" | "selva" | "isla" | "rio" | "volcan" | "granja" | "mercado" | "carretera"
+        | "estadio" | "castillo" | "cubierta-barco" | "puerto" | "feria" | "mar-orilla"
+        | "neutro-exterior" | "planeta-rojo" | "luna" | "amanecer" | "cancha" | "patio"
+        | "terreno-baldio" => ("#fff1ca", ""),
+        "cueva" | "salon-clases" | "laboratorio" | "salon-trono" | "bano" | "sala" | "oficina"
+        | "tienda" | "neutro-interior" => ("#ffda94", ""),
         "bajo-agua" => ("#85f5ff", "M12 0H24L64 76L43 68Z M29 0H33L85 81L72 75Z"),
         _ => return None,
     };
@@ -65,9 +71,10 @@ pub(crate) fn library_floor(out: &mut String, items: &[Item], w: f32, h: f32) {
 
 fn floor_finish(scene: Option<&str>) -> &'static str {
     match scene {
-        Some("habitacion" | "biblioteca" | "cafeteria" | "cocina" | "pasillo" | "oficina") => {
-            "smooth"
-        }
+        Some(
+            "habitacion" | "biblioteca" | "cafeteria" | "cocina" | "pasillo" | "oficina"
+            | "salon-clases" | "laboratorio" | "salon-trono" | "bano" | "sala" | "tienda",
+        ) => "smooth",
         _ => "matte",
     }
 }

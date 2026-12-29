@@ -120,10 +120,16 @@ pub async fn manifest(
     p: &Project,
     brand: Option<bool>,
     store: &dyn ferimenty_ports::ArtifactStore,
+    states: &std::collections::BTreeMap<String, Value>,
 ) -> Value {
-    let library = local_json(store, p, "arte/piezas.json")
-        .await
-        .unwrap_or_default();
+    let three_d = p.ajustes.animacion == Some(ferimenty_domain::Animation::ThreeD);
+    let library = if three_d {
+        Value::Null
+    } else {
+        local_json(store, p, "arte/piezas.json")
+            .await
+            .unwrap_or_default()
+    };
     let current: std::collections::BTreeMap<_, _> = library
         .as_object()
         .into_iter()
@@ -140,9 +146,15 @@ pub async fn manifest(
     let mut warnings = Vec::new();
     let mut pending = Vec::new();
     let mut flagged = Vec::new();
+    let mut planted = Vec::new();
+    let mut staging_hints = Vec::new();
     for (i, b) in p.beats.iter().enumerate() {
-        let scene = b.escena.as_ref();
-        let mut original = source(store, p, b).await.unwrap_or_default();
+        let scene = b.escena.as_ref().filter(|_| !three_d);
+        let mut original = if three_d {
+            Value::Null
+        } else {
+            source(store, p, b).await.unwrap_or_default()
+        };
         let versions = original
             .get_mut("versions")
             .map(Value::take)
@@ -154,7 +166,7 @@ pub async fn manifest(
                     "status":if latest.is_some(){"UPDATE_AVAILABLE"}else{"LIBRARY_MISSING_EMBEDDED_COPY_AVAILABLE"}}));
             }
         }
-        let r = rig(b);
+        let r = if three_d { None } else { rig(b) };
         let changes = if i > 0
             && let (Some(before), Some(after)) = (rig(&p.beats[i - 1]), r)
         {
@@ -169,8 +181,23 @@ pub async fn manifest(
                 );
             }
         }
-        let review = read(store, p, i).await;
-        if p.ajustes.render_engine == ferimenty_domain::RenderEngine::AnimatedHtml {
+
+        let review = if three_d {
+            states.get(&b.id.scene_id()).cloned()
+        } else {
+            read(store, p, i).await
+        };
+        if three_d {
+            if !review.as_ref().is_some_and(|v| v["review_current"] == true) {
+                pending.push(b.id.scene_id());
+            }
+            if review
+                .as_ref()
+                .is_some_and(|v| v["stale"] == true || v["motion_warning"].is_string())
+            {
+                flagged.push(b.id.scene_id());
+            }
+        } else if p.ajustes.render_engine == ferimenty_domain::RenderEngine::AnimatedHtml {
             if let Some(check) = &review {
                 // Una miniatura sin puntos de control no acredita que se haya medido el gesto.
                 if !["actors", "contacts"].iter().any(|field| {
@@ -182,9 +209,12 @@ pub async fn manifest(
                 }
                 let actors = check["actors"].as_array().into_iter().flatten();
                 let contacts = check["contacts"].as_array().into_iter().flatten();
-                if actors
-                    .into_iter()
-                    .any(|a| a["warnings"].as_array().is_some_and(|w| !w.is_empty()))
+                if check["art_warnings"]
+                    .as_array()
+                    .is_some_and(|w| !w.is_empty())
+                    || actors
+                        .into_iter()
+                        .any(|a| a["warnings"].as_array().is_some_and(|w| !w.is_empty()))
                     || contacts
                         .into_iter()
                         .any(|c| c["code"] != "WITHIN_TOLERANCE")
@@ -195,9 +225,34 @@ pub async fn manifest(
                 pending.push(b.id.scene_id());
             }
         }
+        if let Some(r) = &review
+            && three_d
+        {
+            for hint in r["direction_hints"].as_array().into_iter().flatten() {
+                staging_hints.push(json!({"scene_id":b.id.scene_id(),"hint":hint}));
+            }
+            let stage = &r["staging"];
+            if let Some(hint) = stage["framing_hint"].as_str() {
+                staging_hints.push(json!({"scene_id":b.id.scene_id(),"hint":hint}));
+            }
+            if stage["cast"].as_object().is_some_and(|c| {
+                !c.is_empty()
+                    && c.values()
+                        .all(|a| a["root_excursion"].as_f64().is_some_and(|x| x < 0.15))
+            }) {
+                planted.push(b.id.scene_id());
+                if planted.len() == 3 {
+                    staging_hints.push(json!({"scenes":planted,"code":"STATIONARY_CAST","hint":"En tres tomas el reparto se desplaza menos de 0.15 unidades desde su posición inicial. Esta medida no evalúa gestos. Revisa solo si esperabas un recorrido."}));
+                }
+            } else {
+                planted.clear();
+            }
+        } else {
+            planted.clear();
+        }
         scenes.push(json!({"scene_id":b.id.scene_id(),"spec_hash":scene.map(|s|&s.spec_hash),
             "asset_versions":versions,"png_sha256":scene.and_then(|s|s.png.as_ref()).map(|a|&a.sha256),
-            "voice_sha256":b.audio.as_ref().map(|a|&a.sha256),"seconds":b.audio.as_ref().map(|a|a.duracion_real_seg),
+            "voice_sha256":b.audio.as_ref().map(|a|&a.sha256),"seconds":b.audio.as_ref().map(|a|a.duracion_real_seg / p.ajustes.video_pace()),
             "motion_review":review,
             "previous_revisions":scene.map(|s|s.historial.len()),"rig_declared":r.is_some(),
             "titles_hidden":r.is_some_and(|v|v["hide_titles"]==true),
@@ -208,8 +263,8 @@ pub async fn manifest(
         "version":env!("CARGO_PKG_VERSION"),"render_engine":p.ajustes.render_engine,
         "canvas":p.ajustes.estilo.size(),"subtitles":p.ajustes.incluir_subtitulos,
         "brand_watermark":brand,"scenes":scenes,"continuity_warnings":warnings,
-        "asset_changes":refresh,"unverified_motion":pending,"motion_warnings":flagged,
-        "scope":"declared_states_at_adjacent_cuts","visual_review_complete":false})
+        "staging_hints":staging_hints,"asset_changes":refresh,"unverified_motion":pending,"motion_warnings":flagged,
+        "scope":if three_d{"3d_review_and_staging"}else{"declared_states_at_adjacent_cuts"},"visual_review_complete":false})
 }
 
 #[cfg(test)]

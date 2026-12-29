@@ -1,7 +1,8 @@
 //! Densidad de escenas (contrato v15): resuelve cuántos beats exige el segmentador según el modo
 //! elegido al crear el proyecto, y ajusta de forma determinista una segmentación que no lo cumple.
 
-use super::timeline::{WORDS_PER_SECOND, count_words, estimate_duration_seg};
+use super::script_checks::split_sentences;
+use super::timeline::{BRIEF_BELOW_SEG, WORDS_PER_SECOND, count_words, estimate_duration_seg};
 use crate::model::{
     Beat, BeatId, BeatType, Emotion, MIN_SHOT_SECONDS, Phase, ProjectSettings, SceneDensity,
     ValidationIssue,
@@ -56,12 +57,63 @@ impl SegmentTarget {
     }
 }
 
+/// Imágenes exactas de un video breve que no pidió ninguna: una cada ~3 s y al menos `MIN_NODES`
+/// (la misma regla que usa `run` en la CLI). El predeterminado general no cabe en pocos segundos.
+pub fn brief_default_nodes(duracion_seg: f32) -> u32 {
+    rhythm_nodes(duracion_seg, 3.0)
+}
+
 /// N para un ritmo: `round(duración / segundos)` entre `MIN_NODES` y `MAX_NODES`.
 pub fn rhythm_nodes(duracion_seg: f32, segundos: f32) -> u32 {
     if segundos <= 0.0 || segundos.is_nan() {
         return MIN_NODES;
     }
     ((duracion_seg / segundos).round() as u32).clamp(MIN_NODES, MAX_NODES)
+}
+
+/// Una toma más corta no se entiende.
+pub const MIN_BRIEF_SHOT_SEG: f32 = 2.0;
+
+/// Tomas como máximo de un video breve en modo automático: de 1 a 3 entre 5 y 10 s.
+pub fn brief_shot_limit(duracion_seg: f32) -> u32 {
+    ((duracion_seg / MIN_BRIEF_SHOT_SEG) as u32)
+        .min(brief_default_nodes(duracion_seg))
+        .max(1)
+}
+
+/// Reparte un guion breve en tomas sin cortar nunca una frase: cada frase es una toma, y las que
+/// duran menos de `MIN_BRIEF_SHOT_SEG` o sobran del límite se unen a la vecina más corta.
+pub fn brief_shots(script: &str, limit: u32, pace: f32) -> Vec<String> {
+    let narration = super::llm_text::strip_sound_annotations(script);
+    let (mut shots, rest) = split_sentences(&narration);
+    if !rest.is_empty() {
+        shots.push(rest);
+    }
+    let shortest = (MIN_BRIEF_SHOT_SEG * WORDS_PER_SECOND * pace).floor() as usize;
+    let limit = limit.max(1) as usize;
+    while shots.len() > 1 {
+        let size = |i: usize| count_words(&shots[i]);
+        let at = if shots.len() > limit {
+            (0..shots.len() - 1)
+                .min_by_key(|&i| size(i) + size(i + 1))
+                .unwrap_or(0)
+        } else {
+            let Some(i) = (0..shots.len())
+                .min_by_key(|&i| size(i))
+                .filter(|&i| size(i) < shortest)
+            else {
+                break;
+            };
+            if i == 0 || (i + 1 < shots.len() && size(i + 1) < size(i - 1)) {
+                i
+            } else {
+                i - 1
+            }
+        };
+        let next = shots.remove(at + 1);
+        shots[at] = format!("{} {next}", shots[at]);
+    }
+    shots
 }
 
 /// Rango del modo automático: entre una imagen cada 8 s y una cada 2,5 s.
@@ -88,6 +140,15 @@ pub fn segment_target(s: &ProjectSettings, duracion_seg: f32) -> SegmentTarget {
                 range: false,
             }
         }
+        Some(SceneDensity::Automatico) if duracion_seg < BRIEF_BELOW_SEG => {
+            let max = brief_shot_limit(duracion_seg);
+            SegmentTarget {
+                min: 1,
+                max,
+                ideal: max,
+                range: true,
+            }
+        }
         Some(SceneDensity::Automatico) => {
             let (min, max) = auto_range(duracion_seg);
             SegmentTarget {
@@ -105,6 +166,9 @@ pub fn sync_nodes(s: &mut ProjectSettings, duracion_seg: f32) {
     match s.densidad {
         Some(SceneDensity::Ritmo { segundos }) => {
             s.nodos_objetivo = rhythm_nodes(duracion_seg, segundos);
+        }
+        Some(SceneDensity::Automatico) if duracion_seg < BRIEF_BELOW_SEG => {
+            s.nodos_objetivo = brief_default_nodes(duracion_seg);
         }
         Some(SceneDensity::Automatico) => s.nodos_objetivo = auto_range(duracion_seg).1,
         _ => {}
@@ -125,7 +189,7 @@ pub struct DensityPreview {
 pub fn preview(s: &ProjectSettings, duracion_seg: f32) -> DensityPreview {
     let t = segment_target(s, duracion_seg);
     let cada = duracion_seg / t.ideal.max(1) as f32;
-    let words = cada * WORDS_PER_SECOND;
+    let words = cada * WORDS_PER_SECOND * s.video_pace();
     let mut avisos = Vec::new();
     if cada < MIN_SHOT_SECONDS {
         avisos.push(format!(
@@ -407,6 +471,21 @@ mod tests {
         assert_eq!(rhythm_nodes(30.0, 4.0), 8); // 7,5 -> 8
         assert_eq!(rhythm_nodes(30.0, 30.0), 3);
         assert_eq!(rhythm_nodes(600.0, 1.5), 200);
+    }
+
+    #[test]
+    fn brief_shots_never_cut_a_sentence() {
+        assert_eq!([5.0, 8.0, 10.0].map(brief_shot_limit), [2, 3, 3]);
+        let two =
+            "El panadero saca una hogaza dorada del horno. La deja sobre la mesa de la cocina.";
+        assert_eq!(brief_shots(two, 2, 1.1).len(), 2);
+        // Una frase demasiado corta se une; una sola frase larga no se parte.
+        assert_eq!(
+            brief_shots("Llueve. El paraguas rojo se abre de golpe.", 3, 1.1).len(),
+            1
+        );
+        let one = "La cometa sube, gira sobre el muelle y se pierde detrás de las nubes grises.";
+        assert_eq!(brief_shots(one, 3, 1.1), [one]);
     }
 
     #[test]

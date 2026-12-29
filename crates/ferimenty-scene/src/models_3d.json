@@ -1,0 +1,221 @@
+{
+  "classic": {
+    "kind": "block",
+    "color": "#2089D5",
+    "legs": "#92B441",
+    "skin": "#FFD044"
+  },
+  "student": {
+    "kind": "block",
+    "color": "#ED634A",
+    "legs": "#303C78",
+    "skin": "#BF764D",
+    "hair": "#33212F",
+    "parts": [
+      {
+        "shape": "brick",
+        "at": [
+          0,
+          1,
+          -0.23
+        ],
+        "size": [
+          0.27,
+          0.28,
+          0.12
+        ],
+        "color": "#F9AD36"
+      }
+    ]
+  },
+  "pilot": {
+    "kind": "block",
+    "color": "#EF8B26",
+    "legs": "#20384C",
+    "skin": "#F3BA86",
+    "parts": [
+      {
+        "shape": "barrel",
+        "at": [
+          0,
+          0.2,
+          0
+        ],
+        "size": [
+          0.246,
+          0.096,
+          0.245
+        ],
+        "color": "#244066",
+        "anchor": "head"
+      },
+      {
+        "shape": "brick",
+        "at": [
+          0,
+          0.15,
+          0.19
+        ],
+        "size": [
+          0.23,
+          0.02,
+          0.15
+        ],
+        "color": "#244066",
+        "anchor": "head"
+      }
+    ]
+  },
+  "chef": {
+    "kind": "block",
+    "color": "#FCFCF1",
+    "legs": "#224453",
+    "skin": "#9C5836",
+    "parts": [
+      {
+        "shape": "barrel",
+        "at": [
+          0,
+          0.24,
+          0
+        ],
+        "size": [
+          0.217,
+          0.123,
+          0.22
+        ],
+        "color": "#FFFFFA",
+        "anchor": "head"
+      },
+      {
+        "shape": "ball",
+        "at": [
+          -0.14,
+          0.36,
+          0
+        ],
+        "size": [
+          0.13,
+          0.125,
+          0.18
+        ],
+        "color": "#FFFFFA",
+        "anchor": "head"
+      },
+      {
+        "shape": "ball",
+        "at": [
+          0,
+          0.36,
+          0
+        ],
+        "size": [
+          0.13,
+          0.125,
+          0.18
+        ],
+        "color": "#FFFFFA",
+        "anchor": "head"
+      },
+      {
+        "shape": "ball",
+        "at": [
+          0.14,
+          0.36,
+          0
+        ],
+        "size": [
+          0.13,
+          0.125,
+          0.18
+        ],
+        "color": "#FFFFFA",
+        "anchor": "head"
+      }
+    ]
+  },
+  "scientist": {
+    "kind": "block",
+    "color": "#ECF6FF",
+    "legs": "#374169",
+    "skin": "#E8AD73",
+    "hair": "#ECE2CB",
+    "parts": [
+      {
+        "shape": "torus",
+        "at": [
+          -0.064,
+          0.044,
+          0.219
+        ],
+        "size": [
+          0.056,
+          0.056,
+          0.015
+        ],
+        "color": "#252839",
+        "anchor": "head"
+      },
+      {
+        "shape": "torus",
+        "at": [
+          0.064,
+          0.044,
+          0.219
+        ],
+        "size": [
+          0.056,
+          0.056,
+          0.015
+        ],
+        "color": "#252839",
+        "anchor": "head"
+      }
+    ]
+  },
+  "athlete": {
+    "kind": "block",
+    "color": "#15B597",
+    "legs": "#392D62",
+    "skin": "#854B36",
+    "hair": "#231F33",
+    "parts": [
+      {
+        "shape": "barrel",
+        "at": [
+          0,
+          0.124,
+          0
+        ],
+        "size": [
+          0.235,
+          0.029,
+          0.235
+        ],
+        "color": "#FFCB44",
+        "anchor": "head"
+      }
+    ]
+  },
+  "hen": {
+    "kind": "bird",
+    "color": "#FFFFF2"
+  },
+  "egg": {
+    "kind": "egg",
+    "color": "#FFEBD6"
+  },
+  "actor": {
+    "kind": "block",
+    "color": "#119D97",
+    "skin": "#E39552",
+    "hair": "#322338",
+    "legs": "#293054",
+    "face": [
+      {
+        "at": 0,
+        "mood": "calm"
+      }
+    ]
+  }
+}

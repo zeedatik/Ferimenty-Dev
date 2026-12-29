@@ -134,7 +134,7 @@ pub(crate) fn check(research: &Research, memory: &StoryContinuity) -> Vec<Valida
         ));
     }
     let short = |text: &str| text.trim().chars().count() < MIN_APPEARANCE;
-    if short(&memory.protagonist.appearance) {
+    if !memory.protagonist.name.trim().is_empty() && short(&memory.protagonist.appearance) {
         out.push(problem(
             "/protagonist/appearance",
             "el aspecto del protagonista no está descrito (pelo, ojos, edad, ropa, rasgos)".into(),

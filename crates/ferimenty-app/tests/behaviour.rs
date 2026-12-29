@@ -599,7 +599,8 @@ async fn optimistic_concurrency_on_update() {
     assert_eq!(q.nombre, "Nuevo");
     assert_eq!(q.version, p.version + 1);
     let bad = ProjectPatch {
-        duracion_objetivo_seg: Some(5.0),
+        // 5 s pasó a ser válido (videos breves): el primer valor rechazado es menor.
+        duracion_objetivo_seg: Some(4.9),
         ..Default::default()
     };
     assert!(matches!(

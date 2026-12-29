@@ -13,6 +13,11 @@ launcher="$app/Contents/MacOS/Ferimenty"
 binary="$app/Contents/Resources/ferimenty"
 /usr/bin/lipo "$launcher" -verify_arch arm64
 /usr/bin/lipo "$binary" -verify_arch arm64
+engine="$app/Contents/Resources/ferimenty-3d"
+test -x "$engine"
+/usr/bin/lipo "$engine" -verify_arch arm64
+"$engine" check < "$root/tools/ferimenty-3d/examples/gift.json" | grep -q '"ok":true'
+test -s "$app/Contents/Resources/licencias-3d/NOTICE.txt"
 "$launcher" --check --profile fake
 test "$(/usr/bin/plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = ferimenty
 "$binary" version
@@ -90,7 +95,8 @@ test "$first_cert" != "$(/usr/bin/openssl x509 -in "$cert" -noout -fingerprint -
 test "$(app_curl "$base/api/configuracion/idioma" | json_field idioma)" = "en"
 test "$(app_curl "$base/api/proyectos/$id" | json_field nombre)" = "Persistencia desde Ferimenty.app"
 stop
-"$launcher" --profile fake --check-theme --data-dir "$data"
+"$launcher" --profile fake --check-theme --data-dir "$data" | tee "$work/webview.log"
+grep -q 'WKWebView abrió el proyecto' "$work/webview.log"
 test "$(cat "$data/tema.txt")" = "dark"
 "$launcher" --profile fake --check-theme --data-dir "$data"
 test "$(cat "$data/tema.txt")" = "light"

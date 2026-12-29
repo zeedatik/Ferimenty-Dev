@@ -1,0 +1,424 @@
+{
+  "v": 3,
+  "cast": [
+    "Nara",
+    "Orbe"
+  ],
+  "beats": [
+    "Nara y Orbe caminaron entre los pinos con el aro dorado.",
+    "Nara saludó a Orbe al pie del arco.",
+    "En el pueblo, cruzaron la plaza del molino.",
+    "Nara entregó el aro a Orbe.",
+    "Orbe asintió con una sonrisa.",
+    "De vuelta en el bosque, los dos caminaron hacia casa."
+  ],
+  "design": {
+    "left": {
+      "anatomy": {
+        "kind": "human",
+        "legs": 100,
+        "torso": 100,
+        "wings": 0,
+        "tail": 0
+      },
+      "identity": "Guardiana del bosque de tinta, corona de hojas",
+      "skin": "#c98259",
+      "suit": "#146758",
+      "head": "ball",
+      "body": "ball",
+      "parts": [
+        {
+          "art": "hair",
+          "anchor": "head",
+          "at": [
+            0,
+            28,
+            -8
+          ],
+          "size": [
+            37,
+            25,
+            39
+          ],
+          "color": "#302641",
+          "shape": "ball",
+          "mirror": false,
+          "roll": 0
+        },
+        {
+          "art": "hoja",
+          "anchor": "head",
+          "at": [
+            25,
+            47,
+            0
+          ],
+          "size": [
+            10,
+            24,
+            5
+          ],
+          "color": "#45af86",
+          "shape": "ball",
+          "mirror": true,
+          "roll": -34
+        },
+        {
+          "art": "gema",
+          "anchor": "head",
+          "at": [
+            0,
+            33,
+            36
+          ],
+          "size": [
+            9,
+            12,
+            5
+          ],
+          "color": "#ffb336",
+          "shape": "rounded",
+          "mirror": false,
+          "roll": 45
+        },
+        {
+          "art": "medalla",
+          "anchor": "body",
+          "at": [
+            0,
+            6,
+            30
+          ],
+          "size": [
+            8,
+            8,
+            4
+          ],
+          "color": "#ffc863",
+          "shape": "ball",
+          "mirror": false,
+          "roll": 0
+        },
+        {
+          "art": "trenza",
+          "anchor": "head",
+          "at": [
+            43,
+            0,
+            -8
+          ],
+          "size": [
+            10,
+            35,
+            14
+          ],
+          "color": "#392044",
+          "shape": "ball",
+          "mirror": true,
+          "roll": 0
+        }
+      ]
+    },
+    "right": {
+      "anatomy": {
+        "kind": "biped",
+        "legs": 100,
+        "torso": 100,
+        "wings": 0,
+        "tail": 0
+      },
+      "identity": "Mensajero del taller orbital, aletas y núcleo solar",
+      "skin": "#80cede",
+      "suit": "#474484",
+      "head": "rounded",
+      "body": "cylinder",
+      "parts": [
+        {
+          "art": "placa",
+          "anchor": "head",
+          "at": [
+            47,
+            5,
+            0
+          ],
+          "size": [
+            9,
+            26,
+            21
+          ],
+          "color": "#2f3166",
+          "shape": "cylinder",
+          "mirror": true,
+          "roll": 0
+        },
+        {
+          "art": "aleta",
+          "anchor": "head",
+          "at": [
+            49,
+            24,
+            0
+          ],
+          "size": [
+            7,
+            29,
+            9
+          ],
+          "color": "#ff9741",
+          "shape": "rounded",
+          "mirror": true,
+          "roll": -20
+        },
+        {
+          "art": "sensor",
+          "anchor": "head",
+          "at": [
+            0,
+            38,
+            40
+          ],
+          "size": [
+            13,
+            6,
+            6
+          ],
+          "color": "#fff29f",
+          "shape": "ball",
+          "mirror": false,
+          "roll": 0
+        },
+        {
+          "art": "nucleo",
+          "anchor": "body",
+          "at": [
+            0,
+            0,
+            28
+          ],
+          "size": [
+            14,
+            14,
+            5
+          ],
+          "color": "#ffae32",
+          "shape": "ball",
+          "mirror": false,
+          "roll": 0
+        },
+        {
+          "art": "luz",
+          "anchor": "body",
+          "at": [
+            0,
+            0,
+            32
+          ],
+          "size": [
+            7,
+            7,
+            3
+          ],
+          "color": "#fff6c9",
+          "shape": "ball",
+          "mirror": false,
+          "roll": 0
+        }
+      ]
+    },
+    "sets": [
+      {
+        "landmark": "pines",
+        "atmosphere": "sun",
+        "accent": "#287567",
+        "sky": "#7abfd4",
+        "ground": "#779b60",
+        "parts": [
+          {
+            "art": "cloud",
+            "at": [
+              -115,
+              36,
+              -360
+            ],
+            "size": [
+              62,
+              15,
+              25
+            ],
+            "shape": "ball",
+            "roll": 0,
+            "mirror": false,
+            "color": "#fff4db"
+          }
+        ],
+        "from": 0
+      },
+      {
+        "landmark": "custom",
+        "atmosphere": "sun",
+        "accent": "#b6583c",
+        "sky": "#f2ae85",
+        "ground": "#a48167",
+        "parts": [
+          {
+            "art": "cloud",
+            "at": [
+              -115,
+              36,
+              -360
+            ],
+            "size": [
+              62,
+              15,
+              25
+            ],
+            "shape": "ball",
+            "roll": 0,
+            "mirror": false,
+            "color": "#fff4db"
+          }
+        ],
+        "from": 2
+      }
+    ],
+    "cinema": {
+      "looks": [
+        "plain",
+        "plain"
+      ],
+      "shots": [
+        {
+          "advance": 150,
+          "camera": "wide",
+          "place": 0,
+          "transition": "cut",
+          "blocking": {
+            "focus": "both",
+            "zoom": 87,
+            "yaw": 5,
+            "gestures": [
+              "auto",
+              "auto"
+            ]
+          }
+        },
+        {
+          "advance": 150,
+          "camera": "track",
+          "place": 0,
+          "transition": "cut",
+          "blocking": {
+            "focus": "left",
+            "zoom": 143,
+            "yaw": -10,
+            "gestures": [
+              "wave",
+              "nod"
+            ]
+          }
+        },
+        {
+          "advance": 150,
+          "camera": "wide",
+          "place": 1,
+          "transition": "wipe",
+          "blocking": {
+            "focus": "both",
+            "zoom": 85,
+            "yaw": 9,
+            "gestures": [
+              "auto",
+              "auto"
+            ]
+          }
+        },
+        {
+          "advance": 0,
+          "camera": "push",
+          "place": 1,
+          "transition": "cut",
+          "blocking": {
+            "focus": "both",
+            "zoom": 104,
+            "yaw": 0,
+            "gestures": [
+              "auto",
+              "auto"
+            ]
+          }
+        },
+        {
+          "advance": 0,
+          "camera": "push",
+          "place": 1,
+          "transition": "cut",
+          "blocking": {
+            "focus": "right",
+            "zoom": 146,
+            "yaw": 12,
+            "gestures": [
+              "wave",
+              "nod"
+            ]
+          }
+        },
+        {
+          "advance": -150,
+          "camera": "wide",
+          "place": 0,
+          "transition": "dissolve",
+          "blocking": {
+            "focus": "both",
+            "zoom": 88,
+            "yaw": -5,
+            "gestures": [
+              "auto",
+              "auto"
+            ]
+          }
+        }
+      ],
+      "sites": [
+        {
+          "buildings": [
+            {
+              "color": "#287567",
+              "kind": "oak",
+              "x": -180
+            },
+            {
+              "color": "#886451",
+              "kind": "arch",
+              "x": 382
+            }
+          ],
+          "road": "trail"
+        },
+        {
+          "buildings": [
+            {
+              "color": "#b6583c",
+              "kind": "lantern",
+              "x": -180
+            },
+            {
+              "color": "#a34f37",
+              "kind": "mill",
+              "x": 0
+            },
+            {
+              "color": "#af653f",
+              "kind": "cottage",
+              "x": 190
+            }
+          ],
+          "road": "stone"
+        }
+      ],
+      "styles": [
+        "ink",
+        "metal"
+      ]
+    }
+  }
+}

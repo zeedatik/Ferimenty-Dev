@@ -42,7 +42,10 @@ pub async fn run(
     }
 
     let built = build(&config, data_dir)?;
-    built.app.mark_interrupted_on_boot().await?;
+    // Si una IA conectada por MCP está trabajando, sus trabajos siguen vivos aunque se abra la app.
+    if built.presence.alone {
+        built.app.mark_interrupted_on_boot().await?;
+    }
     let app = Arc::new(built.app);
     built.account.spawn_background();
     let state = HttpState {

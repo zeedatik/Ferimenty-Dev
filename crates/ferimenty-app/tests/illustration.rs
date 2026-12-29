@@ -1220,6 +1220,7 @@ fn motion_plans_for(
         .iter()
         .enumerate()
         .map(|(i, v)| MotionBrief {
+            staging:None,
             scene_id: v.scene_id.clone(),
             story_context: format!(
                 "en el momento{i} la heroína{i} descubre algo{i} que cambia{i} lo que quiere{i} y huye{i} del patio{i}"

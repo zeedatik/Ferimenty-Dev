@@ -34,6 +34,38 @@ pub trait PipelineService: Send + Sync {
     /// 409 `StageRunning`.
     async fn run_stage(&self, id: &ProjectId, stage: Stage) -> Result<JobId, FerimentyError>;
     async fn run_all(&self, id: &ProjectId, force_approve: bool) -> Result<JobId, FerimentyError>;
+    /// Ensambla ignorando las escenas 3D guardadas (no las borra ni toca el cupo 3D).
+    async fn assemble_2d(&self, _id: &ProjectId) -> Result<JobId, FerimentyError> {
+        Err(FerimentyError::Unavailable(
+            "ensamblado 2D explícito no disponible".into(),
+        ))
+    }
+    /// Igual que `export_videos`, sin las escenas 3D.
+    async fn export_videos_2d(
+        &self,
+        _id: &ProjectId,
+        _request: crate::ExportVideos,
+    ) -> Result<JobId, FerimentyError> {
+        Err(FerimentyError::Unavailable(
+            "exportación 2D explícita no disponible".into(),
+        ))
+    }
+    /// Últimos trabajos del proyecto, para medir cuánto tardó cada etapa.
+    async fn jobs(&self, _id: &ProjectId) -> Result<Vec<ferimenty_domain::Job>, FerimentyError> {
+        Ok(Vec::new())
+    }
+    /// `use_3d` pedido expresamente: manda sobre la animación guardada en el proyecto.
+    async fn assemble_3d(&self, id: &ProjectId) -> Result<JobId, FerimentyError> {
+        self.run_stage(id, Stage::Assemble).await
+    }
+    /// Igual que `export_videos`, con las escenas 3D pedidas expresamente.
+    async fn export_videos_3d(
+        &self,
+        id: &ProjectId,
+        request: crate::ExportVideos,
+    ) -> Result<JobId, FerimentyError> {
+        self.export_videos(id, request).await
+    }
     /// Deriva formatos de los PNG, WAV y alineación ya creados.
     async fn export_videos(
         &self,
@@ -41,6 +73,71 @@ pub trait PipelineService: Send + Sync {
         options: ExportVideos,
     ) -> Result<JobId, FerimentyError>;
     async fn cancel(&self, id: &ProjectId) -> Result<(), FerimentyError>;
+    /// Lo que hace falta para proponer la publicación (límites de las redes, cuántos hashtags, tamaño de la
+    /// portada) y lo ya guardado.
+    async fn publication(&self, _id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal("publicación no disponible".into()))
+    }
+    /// Valida y guarda título, hashtags y portada; deja copia en la carpeta de entrega.
+    async fn submit_publication(
+        &self,
+        _id: &ProjectId,
+        _input: crate::PublicationInput,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal("publicación no disponible".into()))
+    }
+    /// Crea el mismo video en otro idioma: un proyecto vinculado que reutiliza las imágenes y rehace guion
+    /// (traducción adaptada), voz y subtítulos. Si ya existe en ese idioma devuelve el existente.
+    async fn create_language_variant(
+        &self,
+        _id: &ProjectId,
+        _input: crate::LanguageVariantInput,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal(
+            "versiones por idioma no disponibles".into(),
+        ))
+    }
+    /// Versiones del proyecto en otros idiomas (y el origen, si este proyecto es una versión).
+    async fn language_variants(
+        &self,
+        _id: &ProjectId,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal(
+            "versiones por idioma no disponibles".into(),
+        ))
+    }
+    /// Lo que el proyecto ya tiene para enseñar (video, idiomas, portada, trabajo en curso) y una `huella` que
+    /// cambia cuando cambia algo, aunque lo haya hecho otro proceso.
+    async fn outputs(&self, _id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal("salidas no disponibles".into()))
+    }
+    /// Registra un MP4 terminado como versión nueva del video.
+    async fn import_render(
+        &self,
+        _id: &ProjectId,
+        _input: crate::ImportRender,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal("importación no disponible".into()))
+    }
+    /// Guarda (o quita, con `None`) el montaje propio que usará el ensamblado.
+    async fn submit_montage(
+        &self,
+        _id: &ProjectId,
+        _montage: Option<serde_json::Value>,
+        _expected_version: Option<u64>,
+        _dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Internal("montajes no disponibles".into()))
+    }
+    /// El montaje guardado con su línea de tiempo; `preview` pide fotogramas de esos tramos.
+    async fn montage(
+        &self,
+        _id: &ProjectId,
+        _preview: Vec<String>,
+        _max_px: u32,
+    ) -> Result<crate::MotionPreview, FerimentyError> {
+        Err(FerimentyError::Internal("montajes no disponibles".into()))
+    }
     /// Cancela solo el trabajo indicado, incluso si el proyecto ya inició otro.
     async fn cancel_job(&self, job: &JobId) -> Result<(), FerimentyError>;
     /// Síncrono. Checkpoint humano.
@@ -102,6 +199,16 @@ pub trait PipelineService: Send + Sync {
 /// a por las tareas (por MCP o por HTTP) y las entrega.
 #[async_trait]
 pub trait IllustrationService: Send + Sync {
+    /// Avisos sobre un dibujo que aún no se guarda (`dry_run`). Nunca bloquean.
+    async fn art_warnings(
+        &self,
+        _id: &ProjectId,
+        _beat: &BeatId,
+        _svg: String,
+        _motion: Option<ferimenty_domain::ArtMotion>,
+    ) -> Result<Vec<ferimenty_domain::ValidationIssue>, FerimentyError> {
+        Ok(Vec::new())
+    }
     /// Valida el dibujo y calcula su coste sin escribir artefactos ni capturar.
     async fn inspect_art(
         &self,
@@ -126,6 +233,79 @@ pub trait IllustrationService: Send + Sync {
     }
 
     /// Recalcula las marcas automáticas (motivo visible) y devuelve todas, automáticas y manuales.
+    /// Disponibilidad del 3D en este equipo y cupo del día.
+    async fn scene3d_availability(&self) -> serde_json::Value {
+        serde_json::json!({"available": false, "reason": "sin_motor"})
+    }
+    /// La disponibilidad para un proyecto, con `scenes` entregadas y `ready` (se puede ensamblar en 3D).
+    async fn scene3d_status(&self, _id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        Ok(self.scene3d_availability().await)
+    }
+    /// Guarda (o quita, con `design = None`) la historia 3D de dos personajes del proyecto.
+    async fn submit_story_3d(
+        &self,
+        _id: &ProjectId,
+        _design: Option<serde_json::Value>,
+        _expected_version: Option<u64>,
+        _dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Unavailable("3D no disponible".into()))
+    }
+    /// Guarda (o quita, con `document = None`) el documento 3D v1/v2 de una escena.
+    async fn submit_scene_3d(
+        &self,
+        _id: &ProjectId,
+        _beat: &BeatId,
+        _document: Option<serde_json::Value>,
+        _expected_version: Option<u64>,
+        _dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Unavailable("3D no disponible".into()))
+    }
+    /// Fotogramas reales (inicio, medio y final) de la escena 3D, a tamaño reducido.
+    /// Varias escenas en una llamada, con resultado y errores por escena; las correctas se guardan.
+    async fn submit_scenes_3d(
+        &self,
+        _id: &ProjectId,
+        _scenes: Vec<(BeatId, serde_json::Value)>,
+        _expected_version: Option<u64>,
+        _dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Unavailable("3D no disponible".into()))
+    }
+    /// Aprueba vistas previas vigentes por `(escena, review_token)`, sin reenviar documentos.
+    /// Modelos y escenarios propios; `frames` son las hojas de revisión.
+    async fn design_3d(
+        &self,
+        _id: &ProjectId,
+        _items: Vec<serde_json::Value>,
+        _remove: Vec<serde_json::Value>,
+        _dry_run: bool,
+    ) -> Result<crate::MotionPreview, FerimentyError> {
+        Err(FerimentyError::Unavailable("diseño 3D no disponible".into()))
+    }
+    async fn approve_scenes_3d(
+        &self,
+        _id: &ProjectId,
+        _approvals: Vec<(BeatId, String)>,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        Err(FerimentyError::Unavailable("3D no disponible".into()))
+    }
+    async fn preview_scene_3d(
+        &self,
+        _id: &ProjectId,
+        _beat: &BeatId,
+        _max_px: u32,
+    ) -> Result<crate::MotionPreview, FerimentyError> {
+        Err(FerimentyError::Unavailable("3D no disponible".into()))
+    }
+    /// Escenas que tienen 3D: `scene_id` -> `{source, stale}`.
+    async fn scenes_3d(
+        &self,
+        _id: &ProjectId,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>, FerimentyError> {
+        Ok(Default::default())
+    }
     async fn refresh_marks(
         &self,
         id: &ProjectId,

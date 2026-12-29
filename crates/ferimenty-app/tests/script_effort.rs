@@ -84,7 +84,8 @@ async fn low_effort_writes_critiques_and_extracts_in_one_heavy_turn() {
     let calls = h.llm_unloads.0.inner.calls();
     assert!(calls.iter().all(|c| c.thinking == Thinking::Off));
     assert_eq!(calls[2].max_tokens, 800);
-    assert!(calls[0].user.contains("palabras: 69-93 (objetivo 81)"));
+    // Ritmo base 1,15: 30 s de video son 34,5 s de voz.
+    assert!(calls[0].user.contains("palabras: 79-107 (objetivo 93)"));
     assert!(!calls[0].system.contains("{{"));
     assert!(!calls[0].system.contains("palabras por segundo"));
     // Una sola carga pesada: un unload y una sola tenencia de la puerta.
@@ -110,7 +111,11 @@ async fn high_story_depth_expands_a_short_script_even_with_fast_effort() {
         .take(68)
         .collect::<Vec<_>>()
         .join(" ");
-    let llm = FakeLlm::scripted(vec![Reply::Text(format!("{short}.")), Reply::Valid]);
+    // La ampliación simulada añade párrafos enteros y se pasa del tope: se da una dentro de banda.
+    let llm = FakeLlm::scripted(vec![
+        Reply::Text(format!("{short}.")),
+        Reply::Text(good_story()),
+    ]);
     let h = harness(Opts {
         llm,
         ..Opts::default()
@@ -122,7 +127,7 @@ async fn high_story_depth_expands_a_short_script_even_with_fast_effort() {
     run_stage_ok(&h.app, &p.id, Stage::Script).await;
     let calls = h.llm_unloads.0.inner.calls();
     assert_eq!(calls[0].thinking, Thinking::Off);
-    assert!(calls[0].user.contains("palabras: 79-94 (objetivo 88)"));
+    assert!(calls[0].user.contains("palabras: 91-108 (objetivo 101)"));
     assert!(calls[0].user.contains("una decisión con un costo"));
     assert_eq!(calls[1].role, LlmRole::ScriptWriter);
     assert!(calls[1].user.contains("Añade unas"));
@@ -518,4 +523,138 @@ async fn run_all_approves_only_what_the_critic_and_validators_accept() {
     assert_eq!(job.status, JobStatus::Succeeded);
     assert_eq!(job.result.as_ref().unwrap()["stopped_at"], "GUION_GENERADO");
     assert_eq!(h.alive.captures.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_writer_that_insists_on_too_many_words_gets_a_trimmed_version() {
+    let long = "Una idea pequeña cambia los hábitos de la casa. ".to_string()
+        + &"Luego la tarde sigue tranquila y sin ninguna novedad. ".repeat(20);
+    let llm = FakeLlm::scripted(vec![
+        Reply::Text(long.clone()),
+        Reply::Text(long.clone()),
+        critic(2, 2, "Bien."),
+    ]);
+    let h = harness(Opts {
+        llm,
+        ..Opts::default()
+    });
+    let mut request = create_req(8);
+    // 15 s: por encima del tramo que además se compara con la idea.
+    request.duracion_objetivo_seg = 15.0;
+    let id = h.app.create(request).await.unwrap().id;
+    run_stage_ok(&h.app, &id, Stage::Script).await;
+    let p = h.app.get(&id).await.unwrap();
+    let versions = &p.guion.versiones;
+    assert_eq!(versions.len(), 3);
+    assert_eq!(versions[1].texto, long.trim());
+    assert!(versions[2].texto.starts_with("Una idea pequeña"));
+    assert!(versions[2].texto.split_whitespace().count() <= 61);
+    let l = labels(&events(&h.app, &id).await);
+    assert!(
+        l.contains(&"warning:Script:script_trimmed".to_string()),
+        "{l:?}"
+    );
+}
+
+/// Proyecto de 5 s con una idea propia y las respuestas del modelo local en orden.
+async fn brief_run(idea: &str, seconds: f32, replies: Vec<Reply>) -> (Harness, ProjectId) {
+    let h = harness(Opts {
+        llm: FakeLlm::scripted(replies),
+        ..Opts::default()
+    });
+    let mut request = create_req(8);
+    request.prompt_inicial = idea.into();
+    request.duracion_objetivo_seg = seconds;
+    let id = h.app.create(request).await.unwrap().id;
+    run_stage_ok(&h.app, &id, Stage::Script).await;
+    (h, id)
+}
+
+fn said(text: &str) -> Reply {
+    Reply::Text(text.into())
+}
+
+fn writer_calls(h: &Harness) -> usize {
+    roles(h)
+        .into_iter()
+        .filter(|r| *r == LlmRole::ScriptWriter)
+        .count()
+}
+
+#[tokio::test]
+async fn brief_local_scripts_keep_consequences_and_drop_inventions() {
+    // Una consecuencia natural se conserva sin más llamadas.
+    let melt = "El helado al sol se derrite despacio y gotea en un charco.";
+    let (h, id) = brief_run(
+        "un helado al sol",
+        5.0,
+        vec![said(melt), critic(2, 2, "Bien.")],
+    )
+    .await;
+    let p = h.app.get(&id).await.unwrap();
+    assert_eq!(p.guion.versiones.len(), 1);
+    assert_eq!(p.guion.versiones[0].texto, melt);
+    assert_eq!(writer_calls(&h), 1);
+
+    // Un suceso ajeno en medio se quita sin llamar otra vez.
+    let (h, id) = brief_run(
+        "un abuelo lanza un avión de papel",
+        5.0,
+        vec![
+            said("El abuelo lanza el avión de papel con fuerza. Suena una campana. El avión de papel planea muy lejos."),
+            critic(2, 2, "Bien."),
+        ],
+    )
+    .await;
+    let p = h.app.get(&id).await.unwrap();
+    assert_eq!(
+        p.guion.versiones.last().unwrap().texto,
+        "El abuelo lanza el avión de papel con fuerza. El avión de papel planea muy lejos."
+    );
+    assert_eq!(writer_calls(&h), 1);
+
+    // Si el invento es el final, se pide otro intento en vez de entregar un guion sin cierre.
+    let fixed = "Dos carritos de juguete chocan de frente y sueltan humo.";
+    let (h, id) = brief_run(
+        "dos carritos de juguete chocan",
+        5.0,
+        vec![
+            said("Dos carritos de juguete chocan de frente con mucha fuerza. Llega un perro."),
+            critic(2, 2, "Bien."),
+            said(fixed),
+        ],
+    )
+    .await;
+    let p = h.app.get(&id).await.unwrap();
+    assert_eq!(p.guion.versiones.last().unwrap().texto, fixed);
+    assert_eq!(writer_calls(&h), 2);
+}
+
+#[tokio::test]
+async fn long_local_scripts_and_scripts_written_by_others_are_left_alone() {
+    // 30 s: el desarrollo que la idea no dice es legítimo.
+    let long = "¿Qué esconde el desván? Nora encuentra una brújula vieja. Nora la limpia con la manga y la aguja gira sola. Baja corriendo, cruza el huerto de manzanos rojos y sigue la flecha hasta el pozo. Allí aparecen tres cartas atadas con una cinta azul. Su abuela las lee en voz baja, sonríe y le cuenta quién las escribió hace muchos años. Desde esa tarde Nora guarda la brújula junto a su cama, por si vuelve a moverse.";
+    let (h, id) = brief_run(
+        "una niña encuentra una brújula",
+        30.0,
+        vec![said(long), critic(2, 2, "Bien.")],
+    )
+    .await;
+    let p = h.app.get(&id).await.unwrap();
+    assert!(p.guion.versiones.iter().all(|v| v.texto == long));
+
+    // El texto que entrega una persona o una IA externa no se toca, aunque añada cosas.
+    let theirs = "Sergio pincha tres globos morados. El perro queda manchado.";
+    let report = h
+        .app
+        .submit_script(&id, paragraphs(theirs), None)
+        .await
+        .unwrap();
+    assert!(report.ok, "{:?}", report.errors);
+    h.app
+        .approve_script(&id, report.script_version)
+        .await
+        .unwrap();
+    let p = h.app.get(&id).await.unwrap();
+    assert_eq!(p.guion.approved_version().unwrap().texto, theirs);
 }

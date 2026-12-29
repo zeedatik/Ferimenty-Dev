@@ -46,6 +46,8 @@ pub struct Built {
     pub config: Config,
     /// Cuenta de la persona; el `App` ya usa su cuota. `serve` arranca su mantenimiento en segundo plano.
     pub account: Arc<ferimenty_account::AccountService>,
+    /// Mientras viva, los demás procesos saben que este usa la carpeta de datos.
+    pub presence: crate::presence::Presence,
 }
 
 fn cfg_err(e: ferimenty_config::ConfigError) -> FerimentyError {
@@ -212,6 +214,72 @@ pub async fn check_llm(cfg: &Config) -> Result<(), FerimentyError> {
 }
 
 /// Construye los adaptadores del perfil. `data_dir` sustituye a `[data] dir` si se indica.
+/// Carpeta Documentos del usuario que ejecuta la app.
+fn documents_dir() -> Option<PathBuf> {
+    let home = if cfg!(windows) {
+        std::env::var_os("USERPROFILE")
+    } else {
+        std::env::var_os("HOME")
+    }?;
+    let home = PathBuf::from(home);
+    home.is_absolute().then(|| home.join("Documents"))
+}
+
+/// Resuelve `[delivery].dir` (o `FERIMENTY_DELIVERY_DIR`) a una ruta absoluta del usuario actual. `{documents}`
+/// es su carpeta Documentos. `off` o vacío apagan la entrega; una ruta relativa o sin resolver también.
+pub fn resolve_delivery(raw: Option<&str>, documents: Option<&Path>) -> Option<PathBuf> {
+    let raw = raw?.trim();
+    if raw.is_empty() || raw.eq_ignore_ascii_case("off") {
+        return None;
+    }
+    let path = match raw.strip_prefix("{documents}") {
+        Some(rest) => documents?.join(rest.trim_start_matches(['/', '\\'])),
+        None => PathBuf::from(raw),
+    };
+    path.is_absolute().then_some(path)
+}
+
+fn delivery_dir(cfg: &ferimenty_config::DeliveryConfig) -> Option<PathBuf> {
+    let env = std::env::var("FERIMENTY_DELIVERY_DIR").ok();
+    resolve_delivery(
+        env.as_deref().or(cfg.dir.as_deref()),
+        documents_dir().as_deref(),
+    )
+}
+
+/// Localiza el motor 3D. `raw` es `[capture] engine_3d` ("auto" si falta, "off" o ruta absoluta);
+/// `dev` (`FERIMENTY_3D_BIN`) lo sustituye en desarrollo. Solo dice dónde está: el permiso lo da la cuenta.
+pub fn resolve_engine_3d(
+    raw: Option<&str>,
+    dev: Option<PathBuf>,
+    exe_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    let raw = raw
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("auto");
+    let path = match dev.filter(|p| p.is_absolute()) {
+        Some(p) => p,
+        None if raw.eq_ignore_ascii_case("off") => return None,
+        None if raw.eq_ignore_ascii_case("auto") => {
+            exe_dir?.join(format!("ferimenty-3d{}", std::env::consts::EXE_SUFFIX))
+        }
+        None => PathBuf::from(raw),
+    };
+    (path.is_absolute() && ferimenty_adapter_capture_chromium::executable(&path)).then_some(path)
+}
+
+fn engine_3d(raw: Option<&str>) -> Option<PathBuf> {
+    let exe = std::env::current_exe()
+        .ok()
+        .map(|p| p.canonicalize().unwrap_or(p));
+    resolve_engine_3d(
+        raw,
+        std::env::var_os("FERIMENTY_3D_BIN").map(PathBuf::from),
+        exe.as_deref().and_then(Path::parent),
+    )
+}
+
 pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyError> {
     let data_dir = data_dir.map_or_else(|| cfg.data.dir.clone(), Path::to_path_buf);
     // Rutas absolutas: ffmpeg resuelve las del archivo `concat` relativas a ese archivo.
@@ -240,6 +308,7 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
 
     let mut app_cfg = AppConfig {
         brand_watermark: cfg.assembler.brand_watermark,
+        delivery_dir: delivery_dir(&cfg.delivery),
         ..AppConfig::default()
     };
     let llm: Arc<dyn LlmBackend> = match cfg.llm.adapter.as_str() {
@@ -291,6 +360,12 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
             if let Some(s) = cfg.tts.idle_seconds {
                 q.idle_seconds = s;
             }
+            if cfg.tts.trim_silence == Some(false) {
+                q.silence = None;
+            } else if let (Some(limits), Some(ms)) = (q.silence.as_mut(), cfg.tts.max_pause_ms) {
+                limits.max_pause_s = ms as f32 / 1000.0;
+                limits.ellipsis_pause_s = limits.ellipsis_pause_s.max(limits.max_pause_s);
+            }
             Arc::new(QwenTts::new(q))
         }
         _ => Arc::new(FakeTts::new()),
@@ -300,6 +375,9 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
         let chromium = Arc::new(ChromiumCapturer::new(ChromiumConfig {
             binary: opt_path(&cfg.capture.binary, &["auto"]),
             extra_args: cfg.capture.extra_args.clone(),
+            engine_3d: engine_3d(cfg.capture.engine_3d.as_deref()),
+            rgb24: cfg.capture.frames_3d.as_deref() != Some("jpeg"),
+            auto_3d: std::env::var("FERIMENTY_3D_AUTO").is_ok_and(|v| v == "1"),
             ..Default::default()
         }));
         (chromium.clone(), chromium)
@@ -370,10 +448,81 @@ pub fn build(cfg: &Config, data_dir: Option<&Path>) -> Result<Built, FerimentyEr
     let account = crate::cuenta::build_account(&cfg.cloud, &data_dir)?;
     app.set_video_quota(Arc::new(ferimenty_account::AccountHandle(account.clone())));
     Ok(Built {
+        presence: crate::presence::Presence::announce(&data_dir),
         app,
         artifacts,
         data_dir,
         config: cfg.clone(),
         account,
     })
+}
+
+#[cfg(test)]
+mod delivery_tests {
+    use super::resolve_delivery;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn documents_is_resolved_per_user() {
+        let luis = Path::new("/Users/luis/Documents");
+        let ana = Path::new("/Users/ana/Documents");
+        let raw = Some("{documents}/Ferimenty");
+        assert_eq!(
+            resolve_delivery(raw, Some(luis)),
+            Some(PathBuf::from("/Users/luis/Documents/Ferimenty"))
+        );
+        assert_eq!(
+            resolve_delivery(raw, Some(ana)),
+            Some(PathBuf::from("/Users/ana/Documents/Ferimenty"))
+        );
+    }
+
+    #[test]
+    fn it_can_be_turned_off_or_rejected() {
+        let docs = Some(Path::new("/Users/luis/Documents"));
+        assert_eq!(resolve_delivery(None, docs), None);
+        assert_eq!(resolve_delivery(Some(""), docs), None);
+        assert_eq!(resolve_delivery(Some("OFF"), docs), None);
+        // Sin carpeta Documentos no se adivina una ruta; y las relativas no valen.
+        assert_eq!(resolve_delivery(Some("{documents}/Ferimenty"), None), None);
+        assert_eq!(resolve_delivery(Some("videos"), docs), None);
+        assert_eq!(
+            resolve_delivery(Some("/srv/entrega"), docs),
+            Some(PathBuf::from("/srv/entrega"))
+        );
+    }
+}
+
+#[cfg(test)]
+mod engine_3d_tests {
+    use super::resolve_engine_3d;
+
+    #[test]
+    #[cfg(unix)]
+    fn auto_looks_next_to_the_executable_and_requires_an_executable_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("ferimenty-3d");
+        let here = Some(dir.path());
+        assert_eq!(resolve_engine_3d(None, None, here), None);
+        std::fs::write(&bin, "x").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(resolve_engine_3d(Some("auto"), None, here), None);
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(resolve_engine_3d(None, None, here), Some(bin.clone()));
+        assert_eq!(resolve_engine_3d(Some("off"), None, here), None);
+        assert_eq!(resolve_engine_3d(Some("ferimenty-3d"), None, here), None);
+        assert_eq!(
+            resolve_engine_3d(bin.to_str(), None, None),
+            Some(bin.clone())
+        );
+        assert_eq!(
+            resolve_engine_3d(Some("off"), Some(bin.clone()), None),
+            Some(bin.clone())
+        );
+        assert_eq!(
+            resolve_engine_3d(None, Some("relativa".into()), here),
+            Some(bin)
+        );
+    }
 }

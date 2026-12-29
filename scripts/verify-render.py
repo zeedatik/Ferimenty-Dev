@@ -58,6 +58,30 @@ def wav_duration(path):
         return Fraction(wav.getnframes(), wav.getframerate())
 
 
+def video_pace(project, wav_total=None):
+    """Aceleración del video respecto al audio grabado: la base del dominio por `ritmo_video`.
+    Un proyecto anterior, sin `ritmo_video`, va a la velocidad grabada. En 3D, la duración objetivo
+    solo puede acelerarlo un poco más (mismo criterio que `fit_pace` en `assemble.rs`)."""
+    source = Path(__file__).resolve().parent.parent / "crates/ferimenty-domain/src/logic/timeline.rs"
+    text = source.read_text()
+
+    def constant(name):
+        found = re.search(name + r": f\d+ = ([\d.]+)", text)
+        if found is None:
+            raise ValueError(f"no se encontró {name} en el dominio")
+        return float(found.group(1))
+
+    base, top = constant("BASE_VIDEO_PACE"), constant("MAX_USER_SPEED")
+    shown = project["ajustes"].get("ritmo_video")
+    pace = base * min(shown, top) if shown else 1.0
+    target = project.get("duracion_objetivo_seg")
+    if project["ajustes"].get("animacion") == "3d" and wav_total and target:
+        exact = wav_total / target
+        if pace < exact <= min(pace * 1.08, base * top):
+            return exact
+    return pace
+
+
 def cached_clips(root, beats):
     """Un clip en caché por beat. Dos beats con el mismo PNG y audio pueden tener movimientos
     distintos (motor animado): se reparten en orden entre los clips con ese prefijo."""
@@ -99,13 +123,13 @@ def small_gray_frame(ffmpeg, movie, seconds):
     ])
 
 
-def motion_samples(ffmpeg, movie, beats, root, fps):
+def motion_samples(ffmpeg, movie, beats, root, pace):
     """Diferencia media de gris entre un fotograma temprano y otro de cada escena en el MP4 final
     (0 a 255). Los inicios salen de las duraciones de audio acumuladas, ajustadas al fotograma."""
     samples = []
     start = 0.0
     for beat in beats:
-        length = float(wav_duration(root / beat["audio"]["ruta"]))
+        length = float(wav_duration(root / beat["audio"]["ruta"])) / pace
         first, last = start + 0.05, start + max(0.2, min(1.2, length - 0.1))
         a = small_gray_frame(ffmpeg, movie, first)
         b = small_gray_frame(ffmpeg, movie, last)
@@ -206,6 +230,8 @@ def verify(args):
     fps = Fraction(video["r_frame_rate"])
     duration = float(probe["format"]["duration"])
     wav_total = float(sum(wav_duration(root / beat["audio"]["ruta"]) for beat in beats))
+    pace = video_pace(project, wav_total)
+    expected = wav_total / pace
     frame_duration = float(1 / fps)
 
     black = subprocess.run([
@@ -217,7 +243,7 @@ def verify(args):
     checks = {
         "codec_resolution": (video["codec_name"], audio["codec_name"], width, height, fps)
         == ("h264", "aac", 1080, 1920, 30),
-        "duration_within_one_frame": all(abs(value - wav_total) <= frame_duration + 0.000001
+        "duration_within_one_frame": all(abs(value - expected) <= frame_duration + 0.000001
                                          for value in [duration, float(video["duration"]),
                                                        float(audio["duration"])]),
         "scene_count": len(beats) >= args.min_scenes and
@@ -230,7 +256,7 @@ def verify(args):
             for sample in samples),
     }
     engine = project["ajustes"].get("render_engine", "static_png")
-    motion = motion_samples(ffmpeg, movie, beats, root, fps)
+    motion = motion_samples(ffmpeg, movie, beats, root, pace)
     if engine == "animated_html":
         # Movimiento real dentro del propio clip: entrada de elementos, énfasis y cámara.
         checks["animated_motion"] = (
@@ -240,7 +266,7 @@ def verify(args):
         "render_engine": engine, "motion_samples": motion,
         "movie": str(movie), "scenes": len(beats), "duration_s": duration,
         "video_duration_s": float(video["duration"]), "audio_duration_s": float(audio["duration"]),
-        "source_wav_total_s": wav_total, "frame_s": frame_duration,
+        "source_wav_total_s": wav_total, "video_pace": pace, "frame_s": frame_duration,
         "black_intervals": black_intervals, "subtitle_samples": samples, "checks": checks,
     }
     if args.real:

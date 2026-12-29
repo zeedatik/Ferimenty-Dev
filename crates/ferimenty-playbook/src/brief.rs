@@ -6,9 +6,12 @@
 //! pasa de `DIRECTOR_INPUT_TOKENS` y el del autor de `AUTHOR_INPUT_TOKENS` (estimación de 3
 //! caracteres por token), medidos sobre el catálogo completo y cuatro personajes.
 
+use crate::protagonist::{Cues, Lead, Protagonist, classify, is_thing_character, lead_with};
+use crate::species::{is_object, name_key, same_name, spoken_forms};
 use crate::{AssetCatalog, StyleTokens, asset_str};
 use ferimenty_domain::logic::catalog::tone_directive;
 use ferimenty_domain::logic::hash::hash_json;
+use ferimenty_domain::logic::title::{close_title, is_dangling};
 use ferimenty_domain::{
     BRIEF_VERSION, Beat, BeatType, BriefBeat, BriefCanvas, BriefCast, BriefCatalog, BriefLimits,
     BriefPlace, BriefStyle, BriefTemplate, BriefTone, DirectedFigure, FigureSize, MemorySource,
@@ -146,9 +149,20 @@ pub fn compose_with(input: &BriefInput<'_>, options: BriefOptions) -> SceneBrief
         .and_then(|version| version.story_memory.as_ref());
 
     let narration = words_of(&beat.texto_narracion);
-    let mentioned = |label: &str| {
-        let name = words_of(label);
+    let spoken = |name: &[String]| {
         !name.is_empty() && narration.windows(name.len()).any(|part| part == name)
+    };
+    // Sin el artículo o el título solo si no hay otro personaje que encaje igual.
+    let folded: Vec<String> = narration.iter().map(|word| fold(word)).collect();
+    let mentioned = |label: &str| {
+        spoken(&words_of(label))
+            || spoken_forms(label).iter().any(|form| {
+                folded.windows(form.len()).any(|part| part == form)
+                    && memory.is_some_and(|m| {
+                        let form = form.join(" ");
+                        m.cast.iter().filter(|a| same_name(&form, &a.name)).count() == 1
+                    })
+            })
     };
     let cast_named = |name: &str| {
         beat.personajes_presentes.iter().any(|present| {
@@ -201,16 +215,16 @@ pub fn compose_with(input: &BriefInput<'_>, options: BriefOptions) -> SceneBrief
     let mut derived = false;
     for name in &beat.personajes_presentes {
         let key = name.trim().to_lowercase();
-        let covered = cast
-            .iter()
-            .any(|c| c.name.trim().to_lowercase() == key || c.symbol_id == key);
+        let covered = cast.iter().any(|c| c.symbol_id == key)
+            || unique_name(name, cast.iter().map(|c| c.name.as_str())).is_some();
         if covered {
             continue;
         }
+        let named = unique_name(name, project.personajes.iter().map(|c| c.nombre.as_str()));
         if let Some(character) = project
             .personajes
             .iter()
-            .find(|c| c.nombre.trim().to_lowercase() == key || c.symbol_id == key)
+            .find(|c| Some(c.nombre.as_str()) == named || c.symbol_id == key)
         {
             if memory.is_some()
                 && character.nombre == character.symbol_id
@@ -318,7 +332,13 @@ pub fn compose_with(input: &BriefInput<'_>, options: BriefOptions) -> SceneBrief
             symbols: catalog.cast.keys().cloned().collect(),
             poses: catalog.poses.clone(),
             outfits: catalog.outfits.keys().cloned().collect(),
-            scenes: catalog.backdrops.keys().cloned().collect(),
+            // Los neutros son el recurso sin pista; el modelo no los elige.
+            scenes: catalog
+                .backdrops
+                .keys()
+                .filter(|id| !id.starts_with("neutro-"))
+                .cloned()
+                .collect(),
             expressions: catalog.expressions.clone(),
             props: catalog.props.keys().cloned().collect(),
             marks: catalog.marks.keys().cloned().collect(),
@@ -582,13 +602,14 @@ pub fn render_author_input(brief: &SceneBrief, direction: &SceneDirection) -> St
     s.push_str(&format!(
         "personajes: {}\nposes: {}\natuendos: {}\nexpresiones: {}\nprops: {}\nmarcas: {}\nfondos de color: {}\nfondos ambientales (bg.scene): {}\nLÍMITES: hasta {} personajes, {} props y {} marcas; scale entre {} y {}; chip de hasta {} caracteres.\n",
         c.symbols.join(", "),
-        c.poses.join(", "),
+        c.poses.join(","),
         c.outfits.join(", "),
-        c.expressions.join(", "),
+        c.expressions.join(","),
         c.props.join(", "),
         c.marks.join(", "),
         c.backgrounds.join(", "),
-        c.scenes.join(", "),
+        // Sin espacios: es la lista que más crece y el texto tiene un tope.
+        c.scenes.join(","),
         l.max_cast,
         l.max_props,
         l.max_marks,
@@ -674,8 +695,14 @@ pub fn fold(word: &str) -> String {
 
 /// Singular aproximado: quita la -s o -es final.
 pub(crate) fn stem(word: &str) -> String {
+    // «-es» solo se quita tras vocal y consonante que lo pide («flores», no «coches» ni «calles»).
     word.strip_suffix("es")
-        .filter(|w| w.chars().count() >= 4)
+        .filter(|w| {
+            let mut tail = w.chars().rev();
+            w.chars().count() >= 3
+                && matches!(tail.next(), Some('l' | 'r' | 'n' | 'd' | 'j' | 'y'))
+                && tail.next().is_some_and(|c| "aeiou".contains(c))
+        })
         .or_else(|| word.strip_suffix('s'))
         .unwrap_or(word)
         .to_string()
@@ -805,10 +832,17 @@ const SMALL_WORDS: &[&str] = &[
     "minima",
 ];
 
-// Aceptar una tilde omitida solo si la identidad sigue siendo inequívoca.
+fn without_determiners(words: &[String]) -> &[String] {
+    let start = words
+        .iter()
+        .position(|word| !crate::species::is_determiner(&fold(word)))
+        .unwrap_or(0);
+    &words[start..]
+}
+
+// Aceptar una tilde o un artículo omitidos solo si la identidad sigue siendo inequívoca.
 fn unique_name<'a>(label: &str, names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let key = label.trim().to_lowercase();
-    let folded = fold(&key);
     let mut candidate = None;
     let mut ambiguous = false;
     for name in names {
@@ -816,7 +850,7 @@ fn unique_name<'a>(label: &str, names: impl Iterator<Item = &'a str>) -> Option<
         if actual == key {
             return Some(name);
         }
-        if fold(&actual) == folded {
+        if same_name(label, name) {
             ambiguous |= candidate.is_some();
             candidate = Some(name);
         }
@@ -852,10 +886,15 @@ pub(crate) fn resolve_who<'a>(brief: &'a SceneBrief, who: &str) -> Option<&'a st
 /// Una figura episódica puede ocupar un símbolo libre cuando su rol está en la voz.
 pub fn directed_symbol<'a>(brief: &'a SceneBrief, figure: &DirectedFigure) -> Option<&'a str> {
     if let Some(role) = &figure.role {
+        // Un personaje conocido conserva su símbolo, aunque venga como rol.
+        if let Some(name) = unique_name(role, brief.cast.iter().map(|c| c.name.as_str())) {
+            return resolve_who(brief, name);
+        }
         if literal_prop(brief, role) || offscreen(brief, role) {
             return None;
         }
         let role = words_of(role);
+        let role = without_determiners(&role);
         let narration = words_of(&brief.beat.narration);
         let key = figure.who.trim().to_lowercase();
         if !(1..=4).contains(&role.len())
@@ -878,6 +917,22 @@ pub fn directed_symbol<'a>(brief: &'a SceneBrief, figure: &DirectedFigure) -> Op
 }
 
 fn literal_prop(brief: &SceneBrief, label: &str) -> bool {
+    // Un ser nombrado en la voz es un actor, aunque exista un icono con su nombre. «Un robot
+    // de cocina» sigue siendo un objeto.
+    if name_key(label)
+        .split(' ')
+        .next()
+        .and_then(crate::species::species_word)
+        .is_some()
+    {
+        let voice: Vec<_> = words_of(&brief.beat.narration)
+            .iter()
+            .map(|word| fold(word))
+            .collect();
+        if !is_object(&voice) {
+            return false;
+        }
+    }
     let resolved = crate::fidelity::resolve_element(label, brief);
     resolved.kind.as_deref() == Some("prop")
         && (resolved.via.as_deref() == Some("catalog") || resolved.score == Some(100))
@@ -888,15 +943,32 @@ fn literal_prop(brief: &SceneBrief, label: &str) -> bool {
 }
 
 fn offscreen(brief: &SceneBrief, label: &str) -> bool {
-    let label = words_of(label);
     brief
         .offscreen_cast
         .iter()
-        .any(|name| words_of(name) == label)
+        .any(|name| same_name(name, label))
 }
 
 fn bind_local_roles(brief: &SceneBrief, direction: &mut SceneDirection) {
-    if direction.visual_action.is_none() {
+    let Some(action) = &direction.visual_action else {
+        return;
+    };
+    // Una cosa sola no lleva reparto, aunque el director ofrezca un símbolo humano.
+    let narration = brief.beat.narration.as_str();
+    let cues = Cues::new(
+        brief
+            .cast
+            .iter()
+            .filter(|c| c.name != c.symbol_id)
+            .map(|c| (c.name.as_str(), c.anchor.as_str())),
+        &[],
+        &[narration],
+        &action.verb,
+    );
+    if lead_with(narration, &cues) != Lead::Person
+        && classify(narration, &action.subject, action.subject_kind) == Protagonist::Thing
+    {
+        direction.cast.clear();
         return;
     }
     let mut occupied: BTreeSet<&str> = brief.cast.iter().map(|c| c.symbol_id.as_str()).collect();
@@ -912,10 +984,14 @@ fn bind_local_roles(brief: &SceneBrief, direction: &mut SceneDirection) {
             return true;
         }
         let label = figure.role.as_deref().unwrap_or(&figure.who).trim();
-        if literal_prop(brief, label) || offscreen(brief, label) {
+        if literal_prop(brief, label)
+            || offscreen(brief, label)
+            || is_thing_character(&brief.beat.narration, label, "")
+        {
             return false;
         }
         let words = words_of(label);
+        let words = without_determiners(&words);
         if !(1..=4).contains(&words.len())
             || !words
                 .iter()
@@ -1453,22 +1529,13 @@ fn shorten_local_title(brief: &SceneBrief, direction: &mut SceneDirection) {
     let limits = &brief.catalog.limits;
     if words_of(title).len() <= limits.title_max_words
         && title.chars().count() <= limits.title_max_chars
+        && !title.split_whitespace().last().is_some_and(is_dangling)
     {
         return;
     }
-    let mut words: Vec<_> = title
-        .split_whitespace()
-        .take(limits.title_max_words)
-        .collect();
-    while words.len() > 1
-        && (words.join(" ").chars().count() > limits.title_max_chars
-            || words.last().is_some_and(|word| {
-                matches!(*word, "A" | "AL" | "DE" | "DEL" | "EN" | "QUE" | "SU" | "Y")
-            }))
-    {
-        words.pop();
-    }
-    let mut shorter = words.join(" ");
+    let mut shorter = close_title(title, limits.title_max_words, |t| {
+        t.chars().count() <= limits.title_max_chars
+    });
     if shorter.starts_with('¿')
         && !shorter.ends_with('?')
         && shorter.chars().count() < limits.title_max_chars

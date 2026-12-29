@@ -25,7 +25,27 @@ pub fn parse_ffprobe(json: &str) -> Result<MediaInfo, String> {
         has_video: video.is_some(),
         width: video.and_then(|s| s["width"].as_u64()).map(|w| w as u32),
         height: video.and_then(|s| s["height"].as_u64()).map(|w| w as u32),
+        video: video.map(|s| ferimenty_domain::VideoStream {
+            codec: s["codec_name"].as_str().unwrap_or_default().to_owned(),
+            pixel_format: s["pix_fmt"].as_str().unwrap_or_default().to_owned(),
+            fps: ["avg_frame_rate", "r_frame_rate"]
+                .iter()
+                .filter_map(|k| ratio(s[*k].as_str()?))
+                .find(|v| *v > 0.)
+                .unwrap_or(0.),
+            frames: s["nb_frames"]
+                .as_str()
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0),
+        }),
     })
+}
+
+/// `30000/1001` -> 29.97.
+fn ratio(text: &str) -> Option<f64> {
+    let (a, b) = text.split_once('/').unwrap_or((text, "1"));
+    let (a, b) = (a.parse::<f64>().ok()?, b.parse::<f64>().ok()?);
+    (b > 0.).then(|| a / b)
 }
 
 /// Intervalos negros reportados por `blackdetect` (líneas `black_start`).
@@ -42,11 +62,13 @@ mod tests {
 
     #[test]
     fn parses_video_and_audio() {
-        let j = r#"{"streams":[{"codec_type":"video","width":1080,"height":1920},{"codec_type":"audio"}],"format":{"duration":"6.033000"}}"#;
+        let j = r#"{"streams":[{"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p","avg_frame_rate":"30/1","nb_frames":"181","width":1080,"height":1920},{"codec_type":"audio"}],"format":{"duration":"6.033000"}}"#;
         let m = parse_ffprobe(j).unwrap();
         assert!(m.has_audio && m.has_video);
         assert_eq!((m.width, m.height), (Some(1080), Some(1920)));
         assert!((m.duration_s - 6.033).abs() < 1e-3);
+        let v = m.video.unwrap();
+        assert_eq!((v.codec.as_str(), v.fps, v.frames), ("h264", 30., 181));
     }
 
     #[test]

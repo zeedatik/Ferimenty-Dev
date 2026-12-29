@@ -39,9 +39,9 @@ En una continuación, elige piezas de `get_illustration_tasks.cast_assets` y có
 
 El campo `interaction_guide` de `get_illustration_tasks` explica [cómo dirigir las miradas, el diálogo, los abrazos y la entrega de objetos](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md#interacción-en-una-ilustración).
 
-## Herramientas (50)
+## Herramientas (62)
 
-Contrato vigente: v15 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 50 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_50_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)), 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)) 36 con la ilustración por una IA externa 37 con `get_video_options` 38 con `submit_scene_art` y 40 con `list_my_styles` y `get_my_style_image` (la biblioteca de estilos de dibujo de la persona), 42 con `define_art_assets` y `list_art_assets` (piezas reutilizables que cada escena compone con `<use>`), 43 con `get_contact_sheet` (una sola imagen para revisar todas las escenas) 45 con `plan_scene_visuals` y `get_scene_plans` (el plan visual por escena que la IA escribe antes de dibujar y que el servidor revisa) y 47 con `review_script` (la IA revisa su propio guion con la rúbrica del crítico) y `submit_story_memory` (la memoria de la historia la entrega la IA con el aspecto verificado) y 49 con `plan_scene_motion` (el plan de movimiento por escena: qué se mueve, cómo y por qué según la historia, que `submit_scene_art` mide contra las pistas del dibujo con el motor animado) y 48 con `approve_visual_sample` (el máximo de imágenes por video sube a 200, el guion ya no se limita a 8000 caracteres, y `create_project.work_detail` low, medium o high fija cuánto se detalla una obra existente; `create_project.visual_tier` standard o cinematic abre el nivel cinematográfico de la skill `ferimenty-cine`: filtros acotados, patrones, mezcla de capas y escenas de hasta 400 KB) (la persona aprueba la muestra de personajes antes del lote y del ensamblado en temas reales) (la IA grande entrega la escena completa, a lienzo entero y con grupos que el motor anima, sin plantillas ni biblioteca), el punto de partida («hazme un video de X»): una propuesta completa y una sola pregunta, sin interrogar decisión por decisión ([IA-EXTERNA-ILUSTRACION](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md)). `create_project` exige `decisions` (`confirmed_by_user` o `delegated_by_user`): la IA debe preguntar antes a la persona. Todas llevan anotaciones MCP; las 14 de solo lectura son `get_illustration_tasks`, `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_style_reference`, `get_video_options`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.
+Contrato vigente: v15 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs`). La lista cerrada de 62 nombres está en `crates/ferimenty-adapter-mcp/src/schema.rs` y la fija la prueba `closed_list_of_62_tools`. Historial: 24 herramientas hasta el contrato v8, 30 con el editor por escena (v9, [CAMBIO-9](../../docs/contratos/CAMBIO-9.md)), 32 con el motor de voz (v14, [CAMBIO-14](../../docs/contratos/CAMBIO-14.md)) 36 con la ilustración por una IA externa 37 con `get_video_options` 38 con `submit_scene_art` y 40 con `list_my_styles` y `get_my_style_image` (la biblioteca de estilos de dibujo de la persona), 42 con `define_art_assets` y `list_art_assets` (piezas reutilizables que cada escena compone con `<use>`), 43 con `get_contact_sheet` (una sola imagen para revisar todas las escenas) 45 con `plan_scene_visuals` y `get_scene_plans` (el plan visual por escena que la IA escribe antes de dibujar y que el servidor revisa) y 47 con `review_script` (la IA revisa su propio guion con la rúbrica del crítico) y `submit_story_memory` (la memoria de la historia la entrega la IA con el aspecto verificado) y 49 con `plan_scene_motion` (el plan de movimiento por escena: qué se mueve, cómo y por qué según la historia, que `submit_scene_art` mide contra las pistas del dibujo con el motor animado) y 48 con `approve_visual_sample` (el máximo de imágenes por video sube a 200, el guion ya no se limita a 8000 caracteres, y `create_project.work_detail` low, medium o high fija cuánto se detalla una obra existente; `create_project.visual_tier` standard o cinematic abre el nivel cinematográfico de la skill `ferimenty-cine`: filtros acotados, patrones, mezcla de capas y escenas de hasta 400 KB) (la persona aprueba la muestra de personajes antes del lote y del ensamblado en temas reales) (la IA grande entrega la escena completa, a lienzo entero y con grupos que el motor anima, sin plantillas ni biblioteca), el punto de partida («hazme un video de X»): una propuesta completa y una sola pregunta, sin interrogar decisión por decisión ([IA-EXTERNA-ILUSTRACION](../../docs/contratos/IA-EXTERNA-ILUSTRACION.md)). `create_project` exige `decisions` (`confirmed_by_user` o `delegated_by_user`): la IA debe preguntar antes a la persona. Todas llevan anotaciones MCP; las 14 de solo lectura son `get_illustration_tasks`, `get_job`, `get_project_status`, `get_scene_preview`, `get_scene_prompt`, `get_style_reference`, `get_video_options`, `get_voice_engine`, `list_projects`, `list_scene_templates`, `list_scenes`, `list_voices`, `read_script` y `validate_scene`.
 
 | Grupo | Herramientas |
 | --- | --- |
@@ -52,7 +52,11 @@ Contrato vigente: v15 (`CONTRACT_VERSION` en `crates/ferimenty-domain/src/lib.rs
 | Editor por escena (v9) | `get_scene_prompt`, `edit_scene_prompt`, `edit_scene_narration`, `set_scene_voice`, `redo_scene`, `revert_scene_image` |
 | Ilustración con IA externa | `generate_art_asset`, `define_art_assets`, `list_art_assets`, `submit_scene_art`, `get_illustration_tasks`, `submit_scene_illustration`, `mark_scenes`, `get_style_reference` |
 | Voz | `list_voices`, `generate_voice`, `get_voice_engine` (v14), `forget_voice` (v14, exige `confirm: true`) |
-| Video | `assemble_video`, `export_project` |
+| Video | `assemble_video`, `export_project`, `submit_montage`, `get_montage`, `import_render` |
+| Animación 3D | `design_3d`, `submit_scene_3d`, `preview_scene_3d`, `approve_scenes_3d`, `submit_story_3d` |
+| Idiomas y publicación | `create_language_variant`, `get_language_variants`, `get_publication_tasks`, `submit_publication` |
+
+Las tres más recientes son `submit_montage`, `get_montage` e `import_render`: [montajes, portadas, idiomas y videos importados](../../docs/integracion-variantes-portadas-y-montajes.md).
 
 Además hay 7 prompts (`make_story_video`, `small_model_mode`, `write_script_for`, `plan_beats_for`, `design_scene`, `fix_scene`, `review_video`), 14 plantillas de recurso `ferimenty://projects/{project_id}/...` (proyecto, `script`, `beats`, `video`, `words` y, por escena, `spec`, `png`, `brief`, `report` y sus variantes `after-*` y `png/2`) y 38 recursos estáticos del playbook con un directorio de datos vacío. Para comprobar la cifra con el binario construido:
 
@@ -60,7 +64,7 @@ Además hay 7 prompts (`make_story_video`, `small_model_mode`, `write_script_for
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
   | target/debug/ferimenty mcp --profile fake --data-dir "$(mktemp -d)" | tail -1 \
   | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["tools"]))'
-cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_32_tools
+cargo test -j2 --locked -p ferimenty-adapter-mcp closed_list_of_62_tools
 ```
 
 ### La réplica de voz no se ofrece por MCP
@@ -74,7 +78,7 @@ Subir una muestra y crear una voz propia (`POST /api/voces/propias`) solo ocurre
 3. Genera voz y prepara una escena por vez. `submit_scene_spec` con `level: "full"` aplica autofix, valida el render y guarda el PNG listo para ensamblar. Con `level: "schema"` prepara la captura con `capture_scene_png`. Si recibes `isError: true`, corrige el campo que señala `path` usando `hint` y `fix` cuando estén presentes.
 4. Ensambla el video. Cuando una herramienta devuelve `job_id`, consulta `get_job` hasta que el trabajo termine. Lee el recurso `ferimenty://projects/{project_id}/video` o copia los archivos a una carpeta nueva de `data/exports/` con `export_project`.
 
-Al crear un proyecto, `target_beats` pide una cantidad EXACTA de escenas (de 3 a 60; por defecto 20), `rhythm_seconds` (de 1,5 a 30) pide una imagen cada tantos segundos (N = duración / segundos) y `auto_scenes: true` deja que el segmentador elija entre un mínimo y un máximo; los tres son excluyentes ([contrato v15](../../docs/contratos/CAMBIO-15.md)). `effort` (`low`, `medium` o `high`; por defecto `low`) fija el esfuerzo del guion cuando Ferimenty lo genera con `run_stage` o `run_all`: `medium` y `high` requieren un perfil con modelo de razonamiento. `script_mode` (`fast`/`thinking`) queda como alias heredado (`fast` = `low`, `thinking` = `medium`) y se ignora si se envía `effort`. `read_script` devuelve además `memory` (memoria enriquecida con `memory_schema: 2`) y `memory_stale`; `run_stage` con `stage: "script"` y `memory_only: true` vuelve a extraerla sin cambiar el texto. El campo no interviene en `write_script`, que guarda el contenido enviado por el cliente. [Detalles del modo de guion](../../docs/contratos/CAMBIO-4.md).
+En videos de menos de 30 s `get_video_options` recomienda escenas en automático: salen de las frases del guion; `target_beats` se manda solo si la persona pide un número, y una IA que ilustra puede dividir la acción en más tomas con `define_beats`. Al crear un proyecto, `target_beats` pide una cantidad EXACTA de escenas (de 3 a 60; por defecto 20), `rhythm_seconds` (de 1,5 a 30) pide una imagen cada tantos segundos (N = duración / segundos) y `auto_scenes: true` deja que el segmentador elija entre un mínimo y un máximo; los tres son excluyentes ([contrato v15](../../docs/contratos/CAMBIO-15.md)). `effort` (`low`, `medium` o `high`; por defecto `low`) fija el esfuerzo del guion cuando Ferimenty lo genera con `run_stage` o `run_all`: `medium` y `high` requieren un perfil con modelo de razonamiento. `script_mode` (`fast`/`thinking`) queda como alias heredado (`fast` = `low`, `thinking` = `medium`) y se ignora si se envía `effort`. `read_script` devuelve además `memory` (memoria enriquecida con `memory_schema: 2`) y `memory_stale`; `run_stage` con `stage: "script"` y `memory_only: true` vuelve a extraerla sin cambiar el texto. El campo no interviene en `write_script`, que guarda el contenido enviado por el cliente. [Detalles del modo de guion](../../docs/contratos/CAMBIO-4.md).
 
 `expected_version` usa la versión del proyecto de `get_project_status`. `create_project` reconoce un `client_request_id` repetido con los mismos argumentos durante la vida de ese proceso. `read_script` devuelve el texto persistido organizado por párrafos.
 
@@ -106,13 +110,17 @@ El smoke opcional `scripts/e2e.sh --profile real --mcp` usa Ollama como cliente 
 
 ## Conectar tu IA sin editar archivos
 
-`ferimenty connect` detecta Codex, Claude Code y Claude Desktop y registra a Ferimenty como servidor MCP por stdio.
+`ferimenty connect` detecta Codex, Claude Code, Claude Desktop, OpenCode y OpenClaw y registra a Ferimenty como servidor MCP por stdio.
 
 - `ferimenty connect --dry-run` muestra qué haría sin escribir nada.
-- `ferimenty connect` configura las que detecte; `--client codex|claude-code|claude-desktop` elige una.
+- `ferimenty connect` configura las que detecte; `--client codex|claude-code|claude-desktop|opencode|openclaw` elige una.
 - `--profile` (por defecto `dev-mac`) y `--data-dir` fijan el perfil y la carpeta de datos del servidor.
 - Es idempotente. Hace copia de seguridad (`*.bak-ferimenty`) antes de tocar un archivo y conserva el resto de la configuración. Si ya hay un `ferimenty` distinto no lo pisa sin `--force`.
 - Codex: edita `~/.codex/config.toml`. Claude Desktop: su JSON. Claude Code: ejecuta `claude mcp add --scope user`, porque su `~/.claude.json` está vivo y no se edita a mano.
+- OpenCode: `~/.config/opencode/opencode.json` o `.jsonc`. Escribe `mcp.ferimenty` (forma de OpenCode 1, que OpenCode 2 sigue leyendo según su [guía de migración](https://opencode.ai/docs/migrate-v1/)); si el archivo ya usa `mcp.servers`, escribe ahí.
+- OpenClaw: `~/.openclaw/openclaw.json`, en `mcp.servers.ferimenty`.
+- En OpenCode y OpenClaw cambia solo esa entrada: orden y comentarios quedan igual. Fija 600 s de espera por herramienta (`generate_art_asset` tiene tope propio de 300 s y puede esperar turno). Si el archivo no se entiende (por ejemplo JSON5 con claves sin comillas), no lo toca y muestra el bloque para agregarlo a mano.
+- No se leen `OPENCODE_CONFIG`, `OPENCLAW_CONFIG_PATH` ni `XDG_CONFIG_HOME`: con la configuración en otra ruta, agrégalo a mano.
 - Reinicia la aplicación después. El servidor usa stdio, sin red.
 
 ### Idioma del video
@@ -152,6 +160,10 @@ Para una escena vigente con voz y motor `animated_html`, llama a `get_scene_prev
 
 
 ## Clientes de pago y revisión de movimiento
+
+El [ensamble maestro](../../docs/video-exportaciones.md) actualiza el estado de la app. Omite `formats` para pedirlo. Una petición de una sola salida idéntica al maestro de una parte también devuelve `output_kind=master`.
+
+En cada estilo, termina el brazo con una sola bolita. En `rig.arms`, el grupo `hand` contiene únicamente un `circle`. Coloca el decorado detrás de los personajes y distingue los identificadores de las instancias y las piezas de biblioteca.
 
 El perfil `detallado` permite que el cliente escriba y dibuje. En `optimizado` se encarga de las ilustraciones. Consulta `get_video_options` con la idea y las preferencias conocidas. Conserva la duración, el idioma y el formato acordados. Pregunta por separado por los subtítulos, los rótulos de escena y la marca cuando sean configurables.
 

@@ -20,6 +20,7 @@ use ferimenty_domain::{
     ContinuityProp, ContinuityProtagonist, EventKind, FerimentyError, JobId, MemoryDepth, Project,
     Stage, StoryContinuity, StoryMemory, StorySetting, StoryStyle,
 };
+use ferimenty_playbook::protagonist::{has_person, is_thing_character};
 use ferimenty_playbook::{AssetCatalog, StyleTokens};
 use ferimenty_ports::LlmRole;
 use serde_json::{Value, json};
@@ -230,17 +231,39 @@ fn parse_extraction(
     meta: &ContinuityMeta,
     max_chars: usize,
 ) -> Result<Parsed, String> {
+    parse_extraction_with(content, style, text, meta, max_chars, false)
+}
+
+/// `name_optional`: video breve sin ningún nombre propio; pedir otra vez el protagonista solo
+/// repite la llamada.
+fn parse_extraction_with(
+    content: &str,
+    style: &StyleTokens,
+    text: &str,
+    meta: &ContinuityMeta,
+    max_chars: usize,
+    name_optional: bool,
+) -> Result<Parsed, String> {
     let v = extract_json(content, "extractor de memoria").map_err(|e| e.to_string())?;
     let object = v
         .as_object()
         .ok_or("responde un objeto JSON con el esquema pedido")?;
-    let protagonist: ContinuityProtagonist = serde_json::from_value(sanitize(
+    let mut protagonist: ContinuityProtagonist = serde_json::from_value(sanitize(
         object.get("protagonist").unwrap_or(&Value::Null),
         &PROTAGONIST_KEYS,
     ))
     .map_err(|e| format!("protagonist tiene un formato inválido ({e})"))?;
-    if protagonist.name.trim().is_empty() {
+    let people = has_person(text);
+    if people && !name_optional && protagonist.name.trim().is_empty() {
         return Err("falta protagonist.name con el nombre del protagonista".into());
+    }
+    // Sin personas en la historia, una cosa o un lugar no encabeza el reparto; en un breve sin
+    // nombres tampoco un nombre que el guion no dice.
+    if (!people && is_thing_character(text, &protagonist.name, &protagonist.appearance))
+        || (name_optional && !name_in_text(text, &protagonist.name))
+    {
+        protagonist = serde_json::from_value(json!({"name": ""}))
+            .map_err(|e| format!("protagonist tiene un formato inválido ({e})"))?;
     }
     let characters: Vec<ContinuityCharacter> = items(object.get("characters"), &CHARACTER_KEYS)
         .into_iter()
@@ -306,7 +329,20 @@ fn parse_extraction(
     clamp_continuity(&mut continuity);
 
     let catalog = AssetCatalog::embedded();
-    let cast = build_cast(cast_raw, &continuity.protagonist, catalog);
+    let mut cast = build_cast(cast_raw, &continuity.protagonist, catalog);
+    cast.retain(|c| !is_thing_character(text, &c.name, &c.anchor));
+    // Lo que la propia memoria da como lugar no es del reparto.
+    let folded = |s: &str| ferimenty_playbook::brief::fold(&s.trim().to_lowercase());
+    cast.retain(|c| {
+        let name = folded(&c.name);
+        folded(&setting_raw.0) != name
+            && !continuity.locations.iter().any(|l| folded(&l.name) == name)
+    });
+    if !people {
+        continuity
+            .characters
+            .retain(|c| !is_thing_character(text, &c.name, &c.appearance));
+    }
     let main = continuity.locations.first();
     let place = clamp_str(&setting_raw.0, 160);
     let era = clamp_str(&setting_raw.1, 160);
@@ -349,7 +385,8 @@ fn parse_extraction(
     };
     let depth = meta.depth;
     let cast_names: Vec<String> = memory.cast.iter().map(|c| c.name.clone()).collect();
-    let findings = continuity_findings(text, &continuity, &cast_names, depth);
+    let mut findings = continuity_findings(text, &continuity, &cast_names, depth);
+    excuse_absent_protagonist(text, &continuity, &mut findings, name_optional);
     let extra = serde_json::to_string(&memory).map_or(0, |s| s.chars().count());
     shrink_to_budget(&mut continuity, extra, max_chars);
     Ok(Parsed {
@@ -358,8 +395,36 @@ fn parse_extraction(
     })
 }
 
+/// Una historia sin personas puede no tener protagonista, y una cosa que lo sea no entra en el
+/// reparto: ninguno de los dos casos se pide de nuevo.
+fn excuse_absent_protagonist(
+    text: &str,
+    c: &StoryContinuity,
+    findings: &mut MemoryFindings,
+    name_optional: bool,
+) {
+    let p = &c.protagonist;
+    if is_thing_character(text, &p.name, &p.appearance) {
+        findings
+            .hard
+            .retain(|f| !f.contains("debe estar también en cast"));
+    }
+    if (has_person(text) && !name_optional) || !p.name.trim().is_empty() {
+        return;
+    }
+    findings.hard.retain(|f| f != "protagonist.name está vacío");
+    findings
+        .soft
+        .retain(|f| !f.starts_with("falta protagonist."));
+}
+
 /// Último recurso tras el reintento: retira lo no verificable en el texto (nunca el protagonista).
-fn repair(text: &str, mut parsed: Parsed, depth: MemoryDepth) -> (Parsed, Vec<String>) {
+fn repair(
+    text: &str,
+    mut parsed: Parsed,
+    depth: MemoryDepth,
+    name_optional: bool,
+) -> (Parsed, Vec<String>) {
     let mut dropped = drop_unverifiable(text, &mut parsed.extracted.continuity);
     let protagonist = parsed.extracted.continuity.protagonist.name.clone();
     parsed.extracted.memory.cast.retain(|c| {
@@ -377,6 +442,13 @@ fn repair(text: &str, mut parsed: Parsed, depth: MemoryDepth) -> (Parsed, Vec<St
         .map(|c| c.name.clone())
         .collect();
     parsed.findings = continuity_findings(text, &parsed.extracted.continuity, &names, depth);
+    // El protagonista ausente ya se trató al leer la respuesta; aquí no se añade un motivo nuevo.
+    excuse_absent_protagonist(
+        text,
+        &parsed.extracted.continuity,
+        &mut parsed.findings,
+        name_optional,
+    );
     (parsed, dropped)
 }
 
@@ -421,6 +493,9 @@ impl Inner {
         };
         let candidates = ferimenty_domain::logic::script_checks::name_candidates(text);
         let system = extractor_system(depth);
+        let name_optional = p.duracion_objetivo_seg
+            < ferimenty_domain::logic::timeline::BRIEF_BELOW_SEG
+            && candidates.is_empty();
         let generation =
             Generation::fast(LlmRole::MemoryExtractor, policy.extractor_max_tokens, 0.2);
         let mut retry: Vec<String> = Vec::new();
@@ -436,7 +511,14 @@ impl Inner {
                 retry = vec![last_error.clone()];
                 continue;
             }
-            match parse_extraction(&resp.content, &style, text, &meta, policy.memory_max_chars) {
+            match parse_extraction_with(
+                &resp.content,
+                &style,
+                text,
+                &meta,
+                policy.memory_max_chars,
+                name_optional,
+            ) {
                 Ok(parsed) => {
                     // Faltantes de profundidad: solo se reintenta si son muchos (más de 3).
                     let clean = parsed.findings.hard.is_empty() && parsed.findings.soft.len() <= 3;
@@ -477,7 +559,7 @@ impl Inner {
         let (parsed, dropped) = if parsed.findings.hard.is_empty() {
             (parsed, Vec::new())
         } else {
-            repair(text, parsed, depth)
+            repair(text, parsed, depth, name_optional)
         };
         if !dropped.is_empty() {
             self.warn_now(
@@ -662,6 +744,23 @@ mod tests {
     use ferimenty_ports::{ChatRequest, Thinking};
     use ferimenty_testkit::FakeLlm;
 
+    #[test]
+    fn a_story_without_people_needs_no_protagonist() {
+        let style = StyleTokens::load("simple-eficaz", None).unwrap();
+        let empty = r#"{"protagonist":{"name":""},"cast":[]}"#;
+        let parse = |text: &str, reply: &str| {
+            parse_extraction(reply, &style, text, &meta(MemoryDepth::Basica), 4000)
+        };
+        let parsed = parse("Una cometa sube sobre el puerto.", empty).unwrap();
+        assert!(parsed.extracted.memory.cast.is_empty());
+        assert!(parsed.findings.hard.is_empty());
+        // Un lugar puesto como protagonista de un vehículo no se vuelve una persona.
+        let place = r#"{"protagonist":{"name":"castillo"},"cast":[{"name":"castillo","symbol_id":"cuerpo"}]}"#;
+        let parsed = parse("Un tranvía llega al castillo.", place).unwrap();
+        assert!(parsed.extracted.memory.cast.is_empty());
+        assert!(parse("Teresa abre el paraguas.", empty).is_err());
+    }
+
     fn meta(depth: MemoryDepth) -> ContinuityMeta {
         ContinuityMeta {
             text_sha256: "h".into(),
@@ -747,7 +846,7 @@ mod tests {
         )
         .unwrap();
         assert!(!parsed.findings.hard.is_empty());
-        let (fixed, dropped) = repair(&text, parsed, MemoryDepth::Estandar);
+        let (fixed, dropped) = repair(&text, parsed, MemoryDepth::Estandar, false);
         assert!(fixed.findings.hard.is_empty(), "{:?}", fixed.findings);
         assert!(
             dropped.contains(&"Valeria".to_string()) && dropped.contains(&"Mercado".to_string())
@@ -777,7 +876,7 @@ mod tests {
             6000,
         )
         .unwrap();
-        let (fixed, _) = repair(&text, parsed, MemoryDepth::Basica);
+        let (fixed, _) = repair(&text, parsed, MemoryDepth::Basica, false);
         assert!(!fixed.findings.hard.is_empty());
     }
 

@@ -69,6 +69,18 @@ pub struct MediaInfo {
     pub has_video: bool,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// Detalle de la pista de video; `None` si no hay o el adaptador no lo informa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<VideoStream>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct VideoStream {
+    pub codec: String,
+    pub pixel_format: String,
+    pub fps: f64,
+    /// Fotogramas declarados por el contenedor; 0 si no los declara.
+    pub frames: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -91,8 +103,14 @@ pub struct RenderPlan {
     /// Archivo `.ass` ya escrito (si `incluir_subtitulos`).
     pub ass_path: Option<PathBuf>,
     pub fonts_dir: Option<PathBuf>,
+    /// Local subtitle tracks baked into RGB clips. Empty for conventional assembly.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clip_ass: Vec<String>,
     /// Índices de `clips` por parte de video.
     pub parts: Vec<Vec<usize>>,
+    /// Mezcla completa que sustituye al sonido de los clips (montajes propios). Solo con una parte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soundtrack: Option<PathBuf>,
 }
 
 impl RenderPlan {
@@ -104,6 +122,9 @@ impl RenderPlan {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct PlanClip {
+    /// `atempo` de la voz; `None` = velocidad original.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo: Option<f32>,
     pub beat_id: String,
     pub png: PathBuf,
     pub wav: PathBuf,
@@ -126,6 +147,27 @@ pub struct PlanClip {
     /// clip se codifica desde la secuencia y la cámara ya viene dentro de los fotogramas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frames_dir: Option<PathBuf>,
+    /// Tramo de un montaje propio: video de la persona y fundidos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<PlanCut>,
+}
+
+/// Lo que un tramo de montaje añade a un clip normal.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+pub struct PlanCut {
+    /// Video ya grabado que sustituye a la imagen: llena el cuadro y, si se acaba antes, congela el último.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<PathBuf>,
+    /// Demuxer de `video` (se fuerza: FFmpeg no adivina el formato).
+    #[serde(default)]
+    pub format: String,
+    /// Segundo de `video` donde empieza el tramo.
+    #[serde(default)]
+    pub from_s: f64,
+    #[serde(default)]
+    pub fade_in_s: f64,
+    #[serde(default)]
+    pub fade_out_s: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

@@ -292,6 +292,8 @@ pub trait SceneCapturer: Send + Sync {
 /// Captura de una escena como secuencia de fotogramas (motor `animated_html`, contrato v11).
 #[derive(Clone, PartialEq, Debug)]
 pub struct MotionRequest {
+    /// JSON declarativo para el motor externo. Sustituye al HTML durante el ensamble.
+    pub scene_3d: Option<String>,
     /// HTML con el runtime de movimiento (`window.__setTime(t)` y `window.__anim.ready`).
     pub html: String,
     pub assets_dir: PathBuf,
@@ -313,6 +315,31 @@ pub struct MotionResult {
     pub distinct_frames: u32,
     /// SHA-256 del primer fotograma.
     pub first_sha256: String,
+}
+
+/// Salida RGB24 (8 bits, sin cabecera) de un productor en marcha.
+#[async_trait]
+pub trait RawFrames: Send {
+    /// Siguiente trozo; 0 = fin de la salida.
+    async fn read(&mut self, buf: &mut [u8]) -> Result<usize, FerimentyError>;
+    /// Tras el fin de la salida: espera al productor y falla si terminó mal.
+    async fn finish(&mut self) -> Result<(), FerimentyError>;
+    /// Lo detiene y espera a que muera.
+    async fn abort(&mut self);
+}
+
+pub struct RawClip {
+    pub width: u32,
+    pub height: u32,
+    pub frames: u32,
+    pub stream: Box<dyn RawFrames>,
+}
+
+/// Fotogramas por tubería, pedidos por índice de clip y solo si la caché no lo tiene.
+#[async_trait]
+pub trait FrameSource: Send + Sync {
+    /// `None`: ese clip no usa esta vía.
+    async fn open(&self, index: usize) -> Result<Option<RawClip>, FerimentyError>;
 }
 
 /// Puntos locales del SVG, medidos en píxeles del lienzo después de aplicar la jerarquía.
@@ -363,6 +390,40 @@ pub struct MotionPreview {
 
 #[async_trait]
 pub trait MotionCapturer: Send + Sync {
+    fn auto_3d(&self) -> bool {
+        false
+    }
+    fn supports_3d(&self) -> bool {
+        false
+    }
+    /// El motor 3D entrega RGB24 por tubería y la configuración lo permite.
+    async fn reads_rgb24(&self) -> bool {
+        false
+    }
+    /// Arranca el motor para `req.scene_3d`; no usa `out_dir`.
+    async fn open_rgb24(&self, _req: MotionRequest) -> Result<Box<dyn RawFrames>, FerimentyError> {
+        Err(FerimentyError::ToolMissing(
+            "motor 3D con salida RGB".into(),
+        ))
+    }
+    /// Solo el segundo fotograma RGB24 de la secuencia de tres del editor.
+    /// None conserva la lectura completa en adaptadores o motores anteriores.
+    async fn open_poster_rgb24(
+        &self,
+        _req: &MotionRequest,
+    ) -> Result<Option<Box<dyn RawFrames>>, FerimentyError> {
+        Ok(None)
+    }
+    /// Hoja de revisión (JPEG) y avisos de un modelo o escenario propio.
+    async fn sheet_3d(&self, _request: &str) -> Result<(Vec<u8>, Vec<String>), FerimentyError> {
+        Err(FerimentyError::ToolMissing("motor 3D con hojas de revisión".into()))
+    }
+    /// Valida un documento 3D con el propio motor, sin renderizar.
+    async fn check_scene_3d(&self, _data: &str) -> Result<(), FerimentyError> {
+        Err(FerimentyError::ToolMissing(
+            "este equipo no tiene el motor 3D".into(),
+        ))
+    }
     /// Una sola sesión de navegador por llamada. Cancelable entre fotogramas; el progreso
     /// notifica `(fotograma, total)`.
     async fn capture_frames(
@@ -378,6 +439,10 @@ pub trait MotionCapturer: Send + Sync {
         Err(FerimentyError::Internal(
             "capturador sin vista previa temporal".into(),
         ))
+    }
+    /// Identity of the 3D renderer used by both preview and clip caches.
+    fn engine_3d_version(&self) -> String {
+        self.motion_version()
     }
     fn motion_version(&self) -> String;
 }
@@ -406,6 +471,33 @@ pub trait VideoAssembler: Send + Sync {
         cancel: &CancelToken,
     ) -> Result<AssembleResult, FerimentyError>;
     async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError>;
+    /// `true` si admite `assemble_raw`.
+    fn accepts_raw_frames(&self) -> bool {
+        false
+    }
+    /// Encode only one approved raw clip into the regular assembly cache.
+    /// Never publish a movie or run the final pass.
+    async fn cache_raw_clip(
+        &self,
+        _req: &AssembleRequest,
+        _source: &dyn FrameSource,
+        _progress: &dyn ProgressSink,
+        _cancel: &CancelToken,
+    ) -> Result<bool, FerimentyError> {
+        Ok(false)
+    }
+    /// Como `assemble`, pidiendo a `source` los fotogramas de los clips que no estén en caché.
+    async fn assemble_raw(
+        &self,
+        _req: AssembleRequest,
+        _source: &dyn FrameSource,
+        _progress: &dyn ProgressSink,
+        _cancel: &CancelToken,
+    ) -> Result<AssembleResult, FerimentyError> {
+        Err(FerimentyError::Internal(
+            "el ensamblador no admite fotogramas por tubería".into(),
+        ))
+    }
     /// `true` si el clip `index` del plan ya está en la caché de clips y no hace falta aportar sus
     /// fotogramas (contrato v11). Los ensambladores sin caché devuelven `false`.
     async fn clip_is_cached(&self, _req: &AssembleRequest, _index: usize) -> bool {
@@ -413,6 +505,28 @@ pub trait VideoAssembler: Send + Sync {
     }
     /// ffprobe.
     async fn probe(&self, media: &Path) -> Result<MediaInfo, FerimentyError>;
+    /// Decodifica el archivo completo sin guardarlo y devuelve sus fotogramas de video: falla si está dañado o
+    /// cortado. Los ensambladores sin decodificador no comprueban nada (0).
+    async fn verify_media(
+        &self,
+        _media: &Path,
+        _cancel: &CancelToken,
+    ) -> Result<u64, FerimentyError> {
+        Ok(0)
+    }
+    /// Escribe en `out` un tramo de audio como PCM float32 estéreo de 48 kHz sin cabecera. `tempo` acelera sin
+    /// cambiar el tono.
+    async fn decode_audio(
+        &self,
+        _media: &Path,
+        _from_s: f64,
+        _seconds: f64,
+        _tempo: f64,
+        _out: &Path,
+        _cancel: &CancelToken,
+    ) -> Result<(), FerimentyError> {
+        Err(FerimentyError::ToolMissing("ffmpeg".into()))
+    }
     /// Decodifica una muestra de voz subida por el usuario y la normaliza a WAV mono de 24 kHz
     /// (contrato v14). `kind_format` es el demuxer detectado por contenido: se fuerza para que
     /// FFmpeg no auto-detecte otro. Rechaza (`Validation`) lo malformado, sin audio, con vídeo,
@@ -473,6 +587,11 @@ pub trait LocalEnvironment: Send + Sync {
     async fn hardware(&self) -> Result<serde_json::Value, FerimentyError>;
     /// Servidores con la API de OpenAI que responden en esta máquina y sus modelos.
     async fn probe_servers(&self) -> serde_json::Value;
+    /// Abre una carpeta en el explorador del sistema (Finder, Explorador de archivos). La crea si falta.
+    /// `false` si este equipo no puede abrirla (servidor sin pantalla).
+    async fn reveal_folder(&self, _path: &std::path::Path) -> bool {
+        false
+    }
 }
 
 /// Primer arranque: documentos aceptados, modelo local opcional y conexión de la IA de pago. Lo implementa la
@@ -504,7 +623,7 @@ pub trait FirstRun: Send + Sync {
     async fn skip_vision_model(&self) -> Result<(), FerimentyError> {
         Ok(())
     }
-    /// `client`: `auto`, `codex`, `claude-code` o `claude-desktop`.
+    /// `client`: `auto`, `estado`, `codex`, `claude-code`, `claude-desktop`, `opencode` u `openclaw`.
     async fn connect_ai(
         &self,
         client: &str,
@@ -559,6 +678,34 @@ pub trait VideoQuota: Send + Sync {
     /// firmada vigente no aplica límites y devuelve `Ok`.
     async fn reserve_video(&self, project: &ProjectId) -> Result<(), FerimentyError>;
     async fn quota_status(&self) -> serde_json::Value;
+
+    /// Cupo de videos con escenas 3D, adicional al de videos. A diferencia de este, se aplica aunque no haya
+    /// licencia: gratis 1 por día UTC, premium sin tope. Sin implementación el 3D queda negado.
+    async fn quota_3d(&self, _project: Option<&ProjectId>) -> Quota3d {
+        Quota3d::default()
+    }
+    /// Reserva el video 3D del proyecto antes de renderizar (atómica entre procesos; el mismo proyecto no
+    /// cuenta dos veces). `QuotaExceeded` si no queda cupo.
+    async fn reserve_3d(&self, _project: &ProjectId) -> Result<(), FerimentyError> {
+        Err(FerimentyError::Unavailable(
+            "Las escenas 3D no están disponibles en esta instalación.".into(),
+        ))
+    }
+    /// Cierra la reserva: `produced` la consume; si no, se devuelve (salvo que el proyecto ya tuviera un
+    /// video 3D terminado).
+    async fn finish_3d(&self, _project: &ProjectId, _produced: bool) {}
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct Quota3d {
+    /// Este proyecto (o uno nuevo) puede producir ahora un video con 3D.
+    pub allowed: bool,
+    /// Videos 3D gratis contados hoy (UTC).
+    pub used: u32,
+    /// `None` = sin tope (premium con licencia firmada).
+    pub limit: Option<u32>,
+    /// RFC 3339 de la próxima medianoche UTC; vacío si el 3D no está disponible.
+    pub resets_at: String,
 }
 
 #[async_trait]

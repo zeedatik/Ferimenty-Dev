@@ -340,6 +340,315 @@ pub struct VisualAction {
     /// Solo entrada: Rust lo convierte en los campos de arriba y lo borra.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
+    /// Trayectoria del sujeto cuando es una cosa; vocabulario cerrado.
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub movement: Option<Movement>,
+    /// Qué es el sujeto según el director. Es una señal, no decide sola.
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub subject_kind: Option<SubjectKind>,
+    /// Acciones con papeles (máx. 2). El motor las prefiere a `movement` cuando su cita es válida.
+    #[serde(
+        default,
+        deserialize_with = "actions",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub acciones: Vec<Accion>,
+    /// Hora en que ocurre, si la voz o la historia la dicen.
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub hora: Option<Hora>,
+    /// Tiempo atmosférico, si la voz o la historia lo dicen.
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub clima: Option<Clima>,
+    /// Lo que la voz dice que no está («sin sombrero»).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sin: Vec<String>,
+    /// Nombre en inglés de cada elemento, con la numeración de `Accion`: 0 es el sujeto y `n` es
+    /// `must_show[n - 1]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub en: Vec<String>,
+}
+
+/// Lo que se ve hacer. Cada tipo se compone con pocas primitivas del motor.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum TipoAccion {
+    Trasladar,
+    Entregar,
+    Cruzar,
+    Meter,
+    Sacar,
+    Juntar,
+    Separar,
+    Cambiar,
+    Aparecer,
+    Crecer,
+}
+
+/// Una acción y sus papeles. Cada papel es un índice: 0 es `subject` y `n` es `must_show[n - 1]`.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct Accion {
+    pub tipo: TipoAccion,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quien: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub que: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desde: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hacia: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub con: Option<u8>,
+    /// Trozo literal de la narración que la justifica.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cita: String,
+}
+
+/// Cuántas acciones admite un plano.
+pub const MAX_ACCIONES: usize = 2;
+
+/// Una acción mal formada o de un tipo desconocido se ignora; no tumba la dirección.
+fn actions<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Accion>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| serde_json::from_value(a.clone()).ok())
+        .take(MAX_ACCIONES)
+        .collect())
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Hora {
+    Amanecer,
+    Dia,
+    Atardecer,
+    Noche,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Clima {
+    Despejado,
+    Nublado,
+    Lluvia,
+    Nieve,
+    Niebla,
+    Viento,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum SubjectKind {
+    Persona,
+    Animal,
+    Cosa,
+    Lugar,
+}
+
+/// Familias de movimiento que el motor sabe dibujar.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Movement {
+    Caer,
+    Avanzar,
+    Chocar,
+    Rebotar,
+    Alejarse,
+    Encoger,
+    Crecer,
+    Girar,
+    Balancear,
+    Derretir,
+    Sonar,
+    Desinflarse,
+    Recoger,
+    Brillar,
+    Empujar,
+    Encontrar,
+}
+
+/// Un valor que el modelo inventa se ignora en vez de tumbar la dirección.
+fn known<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
+impl Movement {
+    /// La familia del primer verbo reconocido, ya sea en infinitivo o conjugado. Negado, ninguna.
+    pub fn from_text(text: &str) -> Option<Self> {
+        Self::sequence(text).first().copied()
+    }
+
+    /// ¿La frase cuenta cómo quedó algo («quedó rota», «está girado»)?
+    pub fn states(text: &str) -> bool {
+        let words = spoken(text);
+        (0..words.len()).any(|i| is_state(&words, i))
+    }
+
+    /// Hasta dos acciones distintas, en el orden en que se dicen.
+    pub fn sequence(text: &str) -> Vec<Self> {
+        const ENDINGS: &[&str] = &[
+            "a", "an", "ar", "ando", "o", "ó", "aron", "e", "en", "er", "ir", "io", "ió", "ieron",
+            "iendo", "ece", "ecen", "ecer",
+        ];
+        const STEMS: &[(Movement, &[&str])] = &[
+            (Movement::Caer, &["desplom", "precipit"]),
+            (Movement::Chocar, &["choc", "estrell", "colision", "impact"]),
+            (Movement::Rebotar, &["rebot", "brinc", "salt"]),
+            (Movement::Encoger, &["encog", "achic", "consum"]),
+            (Movement::Desinflarse, &["desinfl", "deshinch"]),
+            (Movement::Derretir, &["derrit", "gote", "chorre"]),
+            (
+                Movement::Sonar,
+                &[
+                    "cant", "habl", "grit", "suen", "sonar", "ladr", "maull", "rug", "chill",
+                    "silb",
+                ],
+            ),
+            (
+                Movement::Recoger,
+                &["recog", "recoj", "junt", "amonton", "recolect"],
+            ),
+            (
+                Movement::Brillar,
+                &[
+                    "brill",
+                    "encend",
+                    "enciend",
+                    "ilumin",
+                    "resplandec",
+                    "relampag",
+                ],
+            ),
+            (Movement::Empujar, &["empuj"]),
+            (
+                Movement::Encontrar,
+                &["encuentr", "encontr", "descubr", "mir", "observ", "hall"],
+            ),
+            (
+                Movement::Crecer,
+                &["crec", "infl", "agrand", "hinch", "expand"],
+            ),
+            (Movement::Balancear, &["balance", "tambale", "oscil", "mec"]),
+            (
+                Movement::Alejarse,
+                &[
+                    "vuel", "vol", "elev", "despeg", "alej", "ascend", "sub", "flot",
+                ],
+            ),
+            (Movement::Girar, &["gir", "rot"]),
+            (
+                Movement::Avanzar,
+                &["avanz", "rued", "rod", "cruz", "desliz", "naveg", "corr"],
+            ),
+        ];
+        let words = spoken(text);
+        let family = |(i, word): (usize, &String)| {
+            // «No cabe» sí es una acción: empuja y no entra.
+            if matches!(
+                word.as_str(),
+                "cabe" | "caben" | "cabía" | "cabían" | "entra" | "entran"
+            ) && i > 0
+                && words[i - 1] == "no"
+            {
+                return Some(Self::Empujar);
+            }
+            if words[i.saturating_sub(2)..i]
+                .iter()
+                .any(|w| matches!(w.as_str(), "no" | "nunca" | "sin"))
+            {
+                return None;
+            }
+            if is_state(&words, i) {
+                return None;
+            }
+            if matches!(
+                word.as_str(),
+                "cae" | "caen" | "caer" | "cayó" | "cayeron" | "cayendo"
+            ) {
+                return Some(Self::Caer);
+            }
+            // «Junto a» sitúa; no recoge nada.
+            if word == "junto" {
+                return None;
+            }
+            let word = word
+                .strip_suffix("se")
+                .filter(|w| w.ends_with('r'))
+                .unwrap_or(word);
+            STEMS.iter().find_map(|(movement, stems)| {
+                stems
+                    .iter()
+                    .any(|stem| {
+                        word.strip_prefix(stem)
+                            .is_some_and(|end| ENDINGS.contains(&end))
+                    })
+                    .then_some(*movement)
+            })
+        };
+        let mut found: Vec<Self> = Vec::new();
+        for movement in words.iter().enumerate().filter_map(family) {
+            if found.len() < 2 && !found.contains(&movement) {
+                found.push(movement);
+            }
+        }
+        found
+    }
+}
+
+fn spoken(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// «Quedó / está + participio»: un estado; nada se mueve.
+fn is_state(words: &[String], i: usize) -> bool {
+    let word = words[i].trim_end_matches('s');
+    [
+        "ado", "ada", "ido", "ida", "oto", "ota", "rto", "rta", "sto", "sta",
+    ]
+    .iter()
+    .any(|end| word.ends_with(end))
+        && words[i.saturating_sub(2)..i].iter().any(|w| {
+            matches!(
+                w.as_str(),
+                "quedó"
+                    | "quedo"
+                    | "queda"
+                    | "quedan"
+                    | "quedaron"
+                    | "quedaba"
+                    | "está"
+                    | "están"
+                    | "estaba"
+                    | "estaban"
+            )
+        })
 }
 
 impl SceneDirection {

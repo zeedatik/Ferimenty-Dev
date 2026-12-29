@@ -1,6 +1,7 @@
 import { t, frase } from "../nucleo/idioma.js";
 // arranque.html: configuración inicial en siete pasos (docs/contratos/PRIMER-ARRANQUE.md).
 // 1 Bienvenida y documentos · 2 Tu cuenta (opcional) · 3 Tu equipo · 4 Voz (obligatoria) · 5 Modelo local (opcional) · 6 Tu IA de pago · 7 Listo.
+import { bloqueManual } from "../nucleo/conexion-ia.js";
 import * as api from "../nucleo/api.js";
 import { $, h, icono, reemplazar, aviso, boton, anunciar, parametro } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
@@ -17,13 +18,14 @@ const DOCUMENTOS = [
   [t("Términos y condiciones"), "/legal/terminos-y-condiciones.html"],
   [t("Aviso de privacidad"), "/legal/aviso-de-privacidad.html"],
 ];
-const CLIENTES = { codex: "Codex", "claude-code": "Claude Code", "claude-desktop": "Claude Desktop" };
+const CLIENTES = { codex: "Codex", "claude-code": "Claude Code", "claude-desktop": "Claude Desktop", opencode: "OpenCode", openclaw: "OpenClaw" };
 const RESULTADOS = {
   registrado: t("Quedó conectado."),
   actualizado: t("Actualizamos la conexión."),
   ya_estaba: t("Ya estaba conectado."),
   distinto: t("Ya tenías otra configuración con ese nombre y la dejamos como estaba para no pisarla."),
   error: t("No pudimos conectarlo."),
+  manual: t("No lo cambiamos: agrégalo tú con el bloque de abajo."),
 };
 
 const zonaPaso = $("#paso");
@@ -430,7 +432,8 @@ function pasoIa() {
       const reiniciar = (r.reiniciar || []).map((c) => CLIENTES[c] || c);
       const hayDistinto = (r.resultados || []).some((x) => x.resultado === "distinto");
       reemplazar(salida,
-        filas.length ? h("ul", { class: "arranque__lista" }, ...filas) : aviso("warn", t("No encontramos Codex, Claude Code ni Claude Desktop en este equipo. Puedes conectar tu IA más tarde.")),
+        filas.length ? h("ul", { class: "arranque__lista" }, ...filas) : aviso("warn", t("No encontramos Codex, Claude Code, Claude Desktop, OpenCode ni OpenClaw en este equipo. Puedes conectar tu IA más tarde.")),
+        ...(r.resultados || []).filter((x) => x.bloque).map(bloqueManual),
         reiniciar.length ? aviso("info", frase`Reinicia ${reiniciar.join(" y ")} para que reconozca la conexión.`) : null,
         hayDistinto ? h("div", { class: "stack" },
           h("p", null, t("Ya tenías una conexión anterior con ese nombre. Si quieres que Ferimenty la deje apuntando a esta app, reemplázala.")),
@@ -445,7 +448,7 @@ function pasoIa() {
   const sig = boton(t("Ahora no"), { clase: "button--quiet", id: "btn-ia-sig", onclick: () => ir(7) });
   return {
     nodos: [
-      h("p", null, t("Si usas Codex, Claude Code o Claude Desktop, Ferimenty puede conectarse con ellos con un solo botón para que escriban tus guiones, y deja instaladas sus skills para que sepan hacer videos con movimiento. Es opcional.")),
+      h("p", null, t("Si usas Codex, Claude Code, Claude Desktop, OpenCode u OpenClaw, Ferimenty puede conectarse con ellos con un solo botón para que escriban tus guiones. En Codex y Claude Code deja además instaladas sus skills para que sepan hacer videos con movimiento. Es opcional.")),
       h("div", { class: "arranque__acciones" }, atras(5), conectar, sig),
       salida,
     ],

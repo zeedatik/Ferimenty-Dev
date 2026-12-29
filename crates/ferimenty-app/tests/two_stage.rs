@@ -358,7 +358,7 @@ async fn a_missing_drawable_object_gets_one_targeted_retry_and_then_a_determinis
         .iter()
         .find(|c| c.user.contains("coverage_missing") && c.user.contains("beat_id: b01"))
         .expect("un reintento con el mensaje de cobertura");
-    assert!(retry.user.contains("falta: ") && retry.user.contains("ic-building-lighthouse"));
+    assert!(retry.user.contains("falta: ") && retry.user.contains("fm-faro"));
     assert_eq!(
         calls[before..]
             .iter()
@@ -371,10 +371,7 @@ async fn a_missing_drawable_object_gets_one_targeted_retry_and_then_a_determinis
     let p = h.app.get(&id).await.unwrap();
     let b01 = p.beats[0].escena.as_ref().unwrap();
     assert!(
-        b01.spec
-            .props
-            .iter()
-            .any(|p| p.id == "ic-building-lighthouse"),
+        b01.spec.props.iter().any(|p| p.id == "fm-faro"),
         "{:?}",
         b01.spec.props
     );

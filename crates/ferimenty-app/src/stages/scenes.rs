@@ -8,7 +8,7 @@
 
 #[path = "scenes_diffusion.rs"]
 pub(crate) mod diffusion;
-use super::scene_backdrop::justify_backdrop;
+use super::scene_backdrop::{self as backdrop, Story};
 use super::subject_llm;
 use crate::core::{Ctx, Inner, Outcome};
 use crate::llm::{Generation, system_prompt};
@@ -60,6 +60,38 @@ pub(crate) fn style_error(msg: String) -> FerimentyError {
 
 pub(crate) fn tokens_for(style: &StyleConfig) -> Result<StyleTokens, FerimentyError> {
     StyleTokens::load(&style.preset, style.acento.as_deref()).map_err(style_error)
+}
+
+/// Un título con palabras que no están en la voz ni en la idea (mal concordadas, un nombre
+/// alterado) se cambia por el comienzo de la voz, sin dejar la frase a medias.
+fn spoken_title(title: &str, narration: &str, idea: &str) -> Option<String> {
+    let words = |text: &str| -> Vec<String> {
+        text.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut said = words(narration);
+    said.extend(words(idea));
+    if words(title)
+        .iter()
+        .all(|w| said.contains(w) || w.chars().all(|c| c.is_ascii_digit()))
+    {
+        return None;
+    }
+    let clause = narration
+        .split(['.', ',', ';', ':', '!', '?', '¡', '¿', '…'])
+        .map(str::trim)
+        .find(|c| !c.is_empty())?;
+    let max = if clause.split_whitespace().count() > 7 || clause.chars().count() > 48 {
+        5
+    } else {
+        7
+    };
+    let title =
+        ferimenty_domain::logic::title::close_title(clause, max, |t| t.chars().count() <= 48);
+    Some(title.to_uppercase())
 }
 
 pub(super) fn editorial_title(
@@ -136,6 +168,21 @@ impl Work {
                         .as_ref()
                         .is_none_or(|a| a.source == ActionSource::Model)
                     && !ferimenty_playbook::fidelity::uses_visual_ellipsis(Some(d))
+            })
+    }
+
+    /// Los planos que decidió una persona o una IA externa no se reescriben.
+    fn follows_story(&self, spec: &SceneSpec) -> bool {
+        !self.fixed_direction
+            && self.user_action.is_none()
+            && self.origin != SceneOrigin::Manual
+            && spec.art.is_none()
+            && spec.bg.assistance.is_none()
+            && self.direction.as_ref().is_none_or(|d| {
+                d.user_note.is_none()
+                    && d.visual_action
+                        .as_ref()
+                        .is_none_or(|a| a.source == ActionSource::Model)
             })
     }
 
@@ -843,6 +890,9 @@ fn illustrate_fallback(
             id: id.clone(),
             slot: slot.into(),
             tint: None,
+            count: None,
+            size: None,
+            faces: None,
         })
         .collect();
     spec.hero = if uniq.is_empty() { "props.0" } else { "cast.0" }.into();
@@ -857,7 +907,7 @@ fn illustrate_fallback(
         style,
         tokens,
         (&brief, direction.as_ref().unwrap_or(&basic)),
-        previous.as_ref(),
+        (previous.as_ref(), &story_for(p, w, &brief)),
     );
     w.direction = direction;
     if report.ok {
@@ -896,6 +946,21 @@ fn single_scene_schema() -> Value {
         bg.remove("assistance");
         bg.remove("local_png");
     }
+    if let Some(properties) = scene
+        .pointer_mut("/properties")
+        .and_then(Value::as_object_mut)
+    {
+        properties.remove("hide_labels");
+    }
+    // Cantidad, tamaño y orientación los lee Rust de la frase.
+    if let Some(prop) = scene
+        .pointer_mut("/$defs/prop/properties")
+        .and_then(Value::as_object_mut)
+    {
+        for key in ["count", "size", "faces"] {
+            prop.remove(key);
+        }
+    }
     let definitions = scene.as_object_mut().and_then(|s| s.remove("$defs"));
     let mut schema = json!({
         "type":"object", "additionalProperties":false, "required":["direction","spec"],
@@ -907,7 +972,21 @@ fn single_scene_schema() -> Value {
                         "type":"object", "additionalProperties":true, "required":["subject","verb","must_show"],
                         "properties":{
                             "subject":{"type":"string"}, "verb":{"type":"string"},
-                            "must_show":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"string"}}
+                            "must_show":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"string"}},
+                            "subject_kind":{"type":["string","null"],"enum":["persona","animal","cosa","lugar",null]},
+                            "acciones":{"type":"array","maxItems":ferimenty_domain::MAX_ACCIONES,"items":{
+                                "type":"object","additionalProperties":false,"required":["tipo","cita"],
+                                "properties":{
+                                    "tipo":{"enum":["trasladar","entregar","cruzar","meter","sacar","juntar","separar","cambiar","aparecer","crecer"]},
+                                    "quien":{"type":["integer","null"]},"que":{"type":["integer","null"]},
+                                    "desde":{"type":["integer","null"]},"hacia":{"type":["integer","null"]},
+                                    "con":{"type":["integer","null"]},"cita":{"type":"string"}
+                                }}},
+                            "hora":{"type":["string","null"],"enum":["amanecer","dia","atardecer","noche",null]},
+                            "clima":{"type":["string","null"],"enum":["despejado","nublado","lluvia","nieve","niebla","viento",null]},
+                            "sin":{"type":"array","items":{"type":"string"}},
+                            "en":{"type":"array","items":{"type":"string"}},
+                            "movement":{"type":["string","null"],"enum":["caer","avanzar","chocar","rebotar","alejarse","encoger","crecer","girar","balancear","derretir","sonar","desinflarse","recoger","brillar","empujar","encontrar",null]}
                         }
                     },
                     "title":{"type":"string"},"cast":{"type":"array","maxItems":3,"items":{"type":"object","additionalProperties":true}}
@@ -1032,7 +1111,7 @@ async fn author_single(
                     continue;
                 }
             }
-            complete_local_direction(proposed, &brief);
+            complete_local_direction(proposed, &brief, &story_for(p, w, &brief));
             frame_informative_subject(p, proposed, &brief);
             refine_resolution(ctx, &brief, proposed).await;
         }
@@ -1065,8 +1144,14 @@ async fn author_single(
                     let (spec, report) =
                         impose_coverage(spec, report, &brief, d, style, &mut notes);
                     let previous = previous_spec(p, w);
-                    let (spec, report, composition) =
-                        compose_final(spec, report, style, tokens, (&brief, d), previous.as_ref());
+                    let (spec, report, composition) = compose_final(
+                        spec,
+                        report,
+                        style,
+                        tokens,
+                        (&brief, d),
+                        (previous.as_ref(), &story_for(p, w, &brief)),
+                    );
                     notes.extend(composition);
                     (spec, report)
                 } else {
@@ -1117,13 +1202,489 @@ fn brief_for(
     } else {
         beat
     };
-    compose(&BriefInput {
+    let mut brief = compose(&BriefInput {
         project: p,
         beat,
         shot,
         tokens,
         findings,
+    });
+    keep_beings(p, &mut brief.cast);
+    brief
+}
+
+/// Las señales de persona y de movimiento solo tienen léxico en español.
+fn spanish(p: &Project) -> bool {
+    let story: Vec<&str> = p.beats.iter().map(|b| b.texto_narracion.as_str()).collect();
+    ferimenty_domain::logic::lang::effective(&p.ajustes.idioma, &story.join(" ")).starts_with("es")
+}
+
+/// Saca del reparto las cosas descritas como personaje y, sin nadie en la historia, el relleno.
+fn keep_beings(p: &Project, cast: &mut Vec<ferimenty_domain::BriefCast>) {
+    use ferimenty_playbook::protagonist::{has_person, is_thing_character};
+    let story: Vec<&str> = p.beats.iter().map(|b| b.texto_narracion.as_str()).collect();
+    let story = story.join(" ");
+    let people = has_person(&story);
+    // Una criatura con dibujo propio no es del reparto: se dibuja ella.
+    cast.retain(|c| ferimenty_playbook::objects::creature(&c.name).is_none());
+    if !spanish(p) {
+        return;
+    }
+    cast.retain(|c| {
+        !is_thing_character(&story, &c.name, &c.anchor) && (people || c.name != c.symbol_id)
+    });
+}
+
+/// Un video breve enseña junto, en todas sus tomas, lo que participa.
+fn brief_video(p: &Project) -> bool {
+    p.duracion_objetivo_seg < ferimenty_domain::logic::timeline::BRIEF_BELOW_SEG
+}
+
+/// Las personas nombradas en toda la historia y si alguien queda al menos aludido.
+fn people_in_story(p: &Project, current: Option<&SceneDirection>) -> (Vec<String>, bool) {
+    use ferimenty_playbook::protagonist::{
+        Lead, alludes, animal_leads, has_person, lead, people_named,
+    };
+    let texts: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+        .chain(p.beats.iter().map(|b| b.texto_narracion.as_str()))
+        .collect();
+    let memory = p
+        .guion
+        .approved_version()
+        .and_then(|v| v.story_memory.as_ref());
+    // Los de relleno se llaman como su símbolo y las cosas descritas como personaje no cuentan.
+    let story = texts.join(" ");
+    // Los nombres propios que el director dice que son personas cuentan como reparto conocido.
+    let directed: Vec<&str> = p
+        .beats
+        .iter()
+        .filter_map(|b| b.escena.as_ref()?.direction.as_ref())
+        .chain(current)
+        .filter_map(|d| d.visual_action.as_ref())
+        .flat_map(|a| {
+            std::iter::once(a.subject.as_str())
+                .chain(a.must_show.iter().map(String::as_str))
+                .zip(&a.en)
+        })
+        .filter(|(name, en)| {
+            ferimenty_playbook::protagonist::english_person(en)
+                && texts
+                    .iter()
+                    .any(|t| ferimenty_playbook::protagonist::written_as_name(t, name))
+        })
+        .map(|(name, _)| name)
+        .collect();
+    let known: Vec<&str> = p
+        .personajes
+        .iter()
+        .filter(|c| c.nombre != c.symbol_id)
+        .map(|c| (c.nombre.as_str(), c.descripcion.as_str()))
+        .chain(directed.into_iter().map(|name| (name, "")))
+        .chain(memory.into_iter().flat_map(|m| {
+            m.cast
+                .iter()
+                .filter(|c| c.name != c.symbol_id)
+                .map(|c| (c.name.as_str(), c.anchor.as_str()))
+        }))
+        .filter(|(name, description)| {
+            !ferimenty_playbook::protagonist::is_thing_character(&story, name, description)
+        })
+        .map(|(name, _)| name)
+        .collect();
+    let subjects: Vec<&str> = p
+        .beats
+        .iter()
+        .filter_map(|b| b.escena.as_ref()?.direction.as_ref())
+        .chain(current)
+        .filter_map(|d| d.visual_action.as_ref())
+        .filter(|a| a.subject_kind == Some(ferimenty_domain::SubjectKind::Persona))
+        .map(|a| a.subject.as_str())
+        .collect();
+    let named = people_named(&texts, &known, &subjects);
+    // Un sujeto callado solo es alguien si la idea tampoco hablaba de una cosa.
+    let animals = animal_leads(&texts);
+    // Si el director solo ve cosas, una mayúscula al empezar no es alguien.
+    let kinds: Vec<_> = p
+        .beats
+        .iter()
+        .filter_map(|b| b.escena.as_ref()?.direction.as_ref())
+        .chain(current)
+        .filter_map(|d| d.visual_action.as_ref()?.subject_kind)
+        .collect();
+    let things = !kinds.is_empty() && !kinds.contains(&ferimenty_domain::SubjectKind::Persona);
+    let silent = !animals
+        && !things
+        && matches!(lead(&p.prompt_inicial), Lead::Silent | Lead::Person)
+        && texts.get(1).is_some_and(|t| has_person(t));
+    let anyone = !named.is_empty() || silent || texts.iter().any(|t| alludes(t, !animals));
+    (named, anyone)
+}
+
+fn about_a_thing(direction: Option<&SceneDirection>, narration: &str) -> bool {
+    use ferimenty_domain::SubjectKind;
+    use ferimenty_playbook::protagonist::{Lead, lead, someone_in};
+    let kind = direction
+        .and_then(|d| d.visual_action.as_ref())
+        .and_then(|a| a.subject_kind);
+    matches!(kind, Some(SubjectKind::Cosa | SubjectKind::Lugar))
+        && lead(narration) == Lead::Thing
+        && !someone_in(narration)
+}
+
+fn story_cues(p: &Project, earlier: &[&str], verb: &str) -> ferimenty_playbook::protagonist::Cues {
+    let memory = p
+        .guion
+        .approved_version()
+        .and_then(|v| v.story_memory.as_ref());
+    // Los de relleno se llaman como su símbolo y no nombran a nadie.
+    let cast = p
+        .personajes
+        .iter()
+        .filter(|c| c.nombre != c.symbol_id)
+        .map(|c| (c.nombre.as_str(), c.descripcion.as_str()))
+        .chain(memory.into_iter().flat_map(|m| {
+            m.cast
+                .iter()
+                .filter(|c| c.name != c.symbol_id)
+                .map(|c| (c.name.as_str(), c.anchor.as_str()))
+        }));
+    let story: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+        .chain(p.beats.iter().map(|b| b.texto_narracion.as_str()))
+        .collect();
+    ferimenty_playbook::protagonist::Cues::new(cast, earlier, &story, verb)
+}
+
+/// Entre tomas el protagonista no cambia si la voz no nombra a otro: una toma que calla su sujeto
+/// conserva la cosa anterior tal como se dibujó, o la misma persona.
+fn carry_over<'a>(
+    spec: &mut SceneSpec,
+    previous: &[&SceneSpec],
+    earlier: impl Iterator<Item = &'a str>,
+    narration: &str,
+    direction: Option<&mut SceneDirection>,
+    cues: &ferimenty_playbook::protagonist::Cues,
+    patient: Option<&ferimenty_playbook::protagonist::Patient>,
+) {
+    use ferimenty_playbook::protagonist::{Lead, inherited_with, lead_with, names_someone};
+    let human = |m: &ferimenty_domain::CastMember| m.look.is_none_or(|l| l.species.is_none());
+    if let Some(patient) = patient {
+        if patient.person {
+            // De dos personas en la toma anterior, quien sufre es la que se nombró después.
+            if let Some(before) = previous.last()
+                && before.cast.iter().filter(|m| human(m)).count() > 1
+                && let Some(member) = before.cast.iter().rev().find(|m| human(m))
+            {
+                spec.cast.retain(|m| !human(m));
+                spec.cast.push(member.clone());
+            }
+        } else if let Some((source, hero)) = previous.iter().rev().find_map(|s| {
+            s.props
+                .iter()
+                .find(|p| prop_named(&p.id, &patient.noun))
+                .map(|p| (s, p))
+        }) {
+            keep_thing(spec, source, hero, narration, direction);
+        }
+        return;
+    }
+    let antecedent = inherited_with(earlier, narration, cues);
+    let thing_shot = |s: &&&SceneSpec| !s.cast.iter().any(human) && s.hero.starts_with("props.");
+    let thing = match antecedent {
+        Some(Lead::Thing) => previous.iter().rev().find(thing_shot),
+        // Sin catálogo para el nombre, decide cómo quedó la toma anterior.
+        Some(Lead::Other) => previous.last().filter(thing_shot),
+        _ => None,
+    };
+    if let Some(source) = thing
+        && let Some(hero) = source
+            .hero
+            .strip_prefix("props.")
+            .and_then(|i| i.parse::<usize>().ok())
+            .and_then(|i| source.props.get(i))
+    {
+        keep_thing(spec, source, hero, narration, direction);
+        return;
+    }
+    // Un sujeto dicho que no está en las listas (un oficio raro) puede ser otra persona.
+    if names_someone(narration, cues) || lead_with(narration, cues) == Lead::Other {
+        return;
+    }
+    let Some(before) = previous
+        .iter()
+        .rev()
+        .find(|s| s.cast.iter().any(human))
+        .filter(|s| s.cast.iter().filter(|m| human(m)).count() == 1)
+        .and_then(|s| s.cast.iter().find(|m| human(m)))
+    else {
+        return;
+    };
+    let mut humans = spec.cast.iter_mut().filter(|m| human(m));
+    if let Some(member) = humans.next()
+        && humans.next().is_none()
+    {
+        member.id.clone_from(&before.id);
+        member.outfit.clone_from(&before.outfit);
+        member.look = before.look;
+    }
+}
+
+/// Lo que recibió la acción anterior, si esta frase calla su sujeto y cuenta algo sufrido. Manda el
+/// papel «qué» de la acción del director; sin acciones, el complemento de la voz.
+fn affected(
+    p: &Project,
+    w: &Work,
+    narration: &str,
+) -> Option<ferimenty_playbook::protagonist::Patient> {
+    use ferimenty_playbook::protagonist::{object_of, patient, undergoes};
+    if !undergoes(narration) {
+        return None;
+    }
+    let told = super::story_state::history(p, w.idx, w.after);
+    let last = told.last()?;
+    if !undergoes(last)
+        && let Some(action) = previous_shots(p, w, 1)
+            .first()
+            .and_then(|(scene, _)| scene.direction.as_ref()?.visual_action.as_ref())
+        && let Some(noun) = action.acciones.iter().find_map(|a| {
+            let what = usize::from(a.que?);
+            (what > 0 && a.quien != a.que)
+                .then(|| action.must_show.get(what - 1))
+                .flatten()
+        })
+    {
+        return Some(patient(noun));
+    }
+    // «Lanza la gorra. Sale volando. Cae.»: se busca la frase que la puso en marcha.
+    told.iter()
+        .rev()
+        .find(|t| !undergoes(t))
+        .and_then(|t| object_of(t))
+}
+
+/// Mismo dibujo, color, cantidad y tamaño; el movimiento es el de esta toma.
+fn keep_thing(
+    spec: &mut SceneSpec,
+    source: &SceneSpec,
+    hero: &ferimenty_domain::PropRef,
+    narration: &str,
+    direction: Option<&mut SceneDirection>,
+) {
+    use ferimenty_domain::Movement;
+    let action = direction.and_then(|d| d.visual_action.as_mut());
+    // Si la voz cuenta un estado, el movimiento propuesto no tiene respaldo.
+    let movement = Movement::from_text(narration).or_else(|| {
+        action
+            .as_ref()
+            .filter(|_| !Movement::states(narration))
+            .and_then(|a| a.movement.or_else(|| Movement::from_text(&a.verb)))
+    });
+    if let Some(action) = action {
+        action.movement = movement;
+    }
+    let mut kept = hero.clone();
+    kept.slot = "center".into();
+    // La marca de comparación o apoyo es la que diga esta frase, no la de la toma anterior.
+    kept.faces = spec
+        .props
+        .iter()
+        .find(|p| p.id == kept.id && p.tint == kept.tint)
+        .and_then(|p| p.faces.clone())
+        .or_else(|| {
+            kept.faces
+                .take()
+                // Las cuerdas y los apoyos siguen; una comparación, no.
+                .filter(|f| !matches!(f.as_str(), "bigger" | "smaller"))
+        });
+    if matches!(
+        movement,
+        Some(Movement::Avanzar | Movement::Alejarse | Movement::Chocar)
+    ) {
+        kept.faces = Some("right".into());
+    }
+    // Solo acompañan las otras cosas que esta frase nombra.
+    let others: Vec<_> = spec
+        .props
+        .iter()
+        .filter(|p| {
+            (p.id != kept.id || p.tint != kept.tint) && p.id != ferimenty_scene::DRAWN_PROP_ID
+        })
+        .filter(|p| prop_named(&p.id, narration))
+        .take(1)
+        .cloned()
+        .collect();
+    if kept.id == ferimenty_scene::DRAWN_PROP_ID {
+        spec.fragment.clone_from(&source.fragment);
+    } else {
+        spec.fragment = None;
+    }
+    spec.cast
+        .retain(|m| m.look.is_some_and(|l| l.species.is_some()));
+    spec.props = std::iter::once(kept).chain(others).collect();
+    if let Some(other) = spec.props.get_mut(1) {
+        other.slot = "below-right".into();
+    }
+    if spec.cast.is_empty() {
+        spec.template = ferimenty_domain::Template::PropFocus;
+        spec.hero = "props.0".into();
+        if let Some(composition) = spec.composition.as_mut() {
+            composition.staging = None;
+        }
+        spec.motion = None;
+    }
+}
+
+fn prop_named(id: &str, narration: &str) -> bool {
+    use ferimenty_playbook::icons::{Library, mentions_term};
+    Library::embedded().has_primary_term(id, narration)
+        || ferimenty_playbook::objects::sheet(id)
+            .is_some_and(|s| s.es.iter().any(|g| mentions_term(g, narration)))
+        || AssetCatalog::embedded()
+            .props
+            .get(id)
+            .is_some_and(|def| mentions_term(&def.label, narration))
+}
+
+/// Criatura con dibujo propio de la que habla la toma: su sujeto o, si lo calla, el heredado.
+fn shot_creature(subject: &str, earlier: &[&str], narration: &str) -> Option<&'static str> {
+    use ferimenty_playbook::objects::creature;
+    use ferimenty_playbook::protagonist::{Lead, lead};
+    creature(subject).or_else(|| {
+        if lead(narration) != Lead::Silent {
+            return None;
+        }
+        creature(earlier.iter().rev().find(|t| lead(t) != Lead::Silent)?)
     })
+}
+
+/// La criatura se dibuja ella, como héroe y sin figura humana que la represente.
+fn draw_creature(spec: &mut SceneSpec, id: &str, narration: &str) {
+    use ferimenty_playbook::protagonist::{Cues, names_someone};
+    // La figura de un oficio es la persona nombrada: la humana sobra.
+    let alone = !names_someone(narration, &Cues::default())
+        || ferimenty_playbook::objects::sheet(id).is_some_and(|s| s.persona);
+    if ferimenty_playbook::objects::sheet(id).is_some_and(|s| s.persona) {
+        spec.cast.clear();
+    }
+    spec.cast
+        .retain(|m| !alone && m.look.is_none_or(|l| l.species.is_none()));
+    spec.props.retain(|p| p.id != id);
+    spec.props.truncate(2);
+    spec.props.insert(
+        0,
+        ferimenty_domain::PropRef {
+            id: id.into(),
+            slot: "center".into(),
+            tint: None,
+            count: None,
+            size: None,
+            faces: None,
+        },
+    );
+    spec.hero = "props.0".into();
+    spec.template = if spec.cast.is_empty() {
+        ferimenty_domain::Template::PropFocus
+    } else {
+        ferimenty_domain::Template::SoloReaction
+    };
+    let slots: &[&str] = if spec.cast.is_empty() {
+        &["center", "below-left", "below-right"]
+    } else {
+        &["below-right", "below-left", "above-right"]
+    };
+    for (prop, slot) in spec.props.iter_mut().zip(slots) {
+        prop.slot = (*slot).into();
+    }
+    for member in spec.cast.iter_mut().take(1) {
+        member.slot = "left".into();
+    }
+    spec.cast.truncate(1);
+    if let Some(composition) = &mut spec.composition {
+        composition.staging = None;
+    }
+    spec.motion = None;
+}
+
+/// El choque es contra el otro objeto que nombre la frase; un sujeto plural choca entre sí.
+fn pair_for_crash(spec: &mut SceneSpec, narration: &str, plural: bool) {
+    if let Some(other) = (1..spec.props.len()).find(|&i| prop_named(&spec.props[i].id, narration)) {
+        spec.props.swap(1, other);
+    } else if plural && let Some(hero) = spec.props.first_mut() {
+        hero.count = hero.count.or(Some(2));
+    }
+}
+
+/// Un plano de una cosa queda sin reparto humano y con la cosa como héroe, centrada.
+fn frame_thing(
+    spec: &mut SceneSpec,
+    narration: &str,
+    direction: Option<&mut SceneDirection>,
+    people: bool,
+) {
+    use ferimenty_playbook::protagonist::{Protagonist, classify};
+    let action = direction.and_then(|d| d.visual_action.as_mut());
+    let subject = action.as_ref().map_or("", |a| a.subject.as_str());
+    let kind = action.as_ref().and_then(|a| a.subject_kind);
+    let thing = classify(narration, subject, kind) == Protagonist::Thing
+        || (!people && classify(narration, subject, None) == Protagonist::Thing);
+    let plural = subject
+        .split_whitespace()
+        .find(|w| {
+            !matches!(
+                *w,
+                "el" | "la" | "los" | "las" | "un" | "una" | "unos" | "unas"
+            )
+        })
+        .is_some_and(|w| w.ends_with('s'));
+    let crashes = action.as_ref().is_some_and(|a| {
+        a.movement
+            .or_else(|| ferimenty_domain::Movement::from_text(&a.verb))
+            .or_else(|| ferimenty_domain::Movement::from_text(narration))
+            == Some(ferimenty_domain::Movement::Chocar)
+    });
+    // Sin nadie, una plantilla que exige reparto tampoco sirve.
+    let empty_but_required = spec.cast.is_empty()
+        && AssetCatalog::embedded().template(spec.template).cast_min > 0
+        && !ferimenty_playbook::protagonist::has_person(narration);
+    if !thing && !empty_but_required {
+        return;
+    }
+    if thing {
+        spec.cast
+            .retain(|m| m.look.is_some_and(|l| l.species.is_some()));
+        if let Some(action) = action
+            && action.source == ActionSource::Model
+            && action.movement.is_none()
+        {
+            action.movement = ferimenty_domain::Movement::from_text(narration);
+        }
+    }
+    if thing && crashes {
+        pair_for_crash(spec, narration, plural);
+    }
+    if !spec.cast.is_empty() {
+        return;
+    }
+    spec.template = ferimenty_domain::Template::PropFocus;
+    if let Some(composition) = spec.composition.as_mut() {
+        composition.staging = None;
+    }
+    spec.motion = None;
+    spec.hero = if spec.props.is_empty() {
+        "title".into()
+    } else {
+        "props.0".into()
+    };
+    if let Some(hero) = spec.props.first_mut() {
+        hero.slot = "center".into();
+    }
+    for (prop, slot) in spec
+        .props
+        .iter_mut()
+        .skip(1)
+        .zip(["below-right", "below-left"])
+    {
+        prop.slot = slot.into();
+    }
 }
 
 /// Un único intento de lectura del director: `Err` lleva los hallazgos para el reintento.
@@ -1373,7 +1934,7 @@ fn request_visible_state(action: &mut VisualAction, brief: &SceneBrief) -> bool 
 }
 
 /// Ajusta el detalle local antes de entregar el plan al compositor.
-fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) {
+fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief, story: &Story) {
     use ferimenty_playbook::brief::fold;
     let Some(action) = &mut direction.visual_action else {
         return;
@@ -1382,15 +1943,29 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
         return;
     }
     // Conservar en el prompt editable el mismo lugar que se llevará al PNG.
-    if direction.user_note.is_none()
-        && let Some(place) = super::scene_backdrop::infer(&brief.beat.narration)
-        && action.place.as_ref() != Some(&place)
-        && (action.place.is_none()
-            || matches!(place.as_str(), "mar-abierto" | "bajo-agua" | "bosque"))
-    {
-        action.place = Some(place);
-        finish_action(action, brief);
-        direction.action = action_prompt(action).chars().take(160).collect();
+    if direction.user_note.is_none() {
+        let proposed = action.place.as_deref().and_then(|place| {
+            let found = ferimenty_playbook::fidelity::resolve_element(place, brief);
+            (found.kind.as_deref() == Some("bg"))
+                .then_some(found.id)
+                .flatten()
+        });
+        let found = backdrop::resolve(story, &brief.beat.narration, None, proposed.as_deref());
+        // Un lugar escrito que el catálogo no dibuja solo cede ante la voz.
+        let replace = match &found.id {
+            Some(id) => {
+                action.place.as_ref() != Some(id)
+                    && (action.place.is_none()
+                        || proposed.is_some()
+                        || backdrop::infer(&brief.beat.narration).as_ref() == Some(id))
+            }
+            None => proposed.is_some(),
+        };
+        if replace {
+            action.place = found.id;
+            finish_action(action, brief);
+            direction.action = action_prompt(action).chars().take(160).collect();
+        }
     }
     // El director puede asignar al lugar un símbolo de actor. Solo descartamos
     // ese rol cuando coincide con el fondo y hay un protagonista confirmado.
@@ -1497,6 +2072,11 @@ fn complete_local_direction(direction: &mut SceneDirection, brief: &SceneBrief) 
             && (cast_substitution
                 || symbol.kind.is_none()
                 || (symbol.kind.as_deref() == Some("prop")
+                    // Un objeto ilustrado ya está dibujado: no se pide al modelo que lo rehaga.
+                    && !symbol
+                        .id
+                        .as_deref()
+                        .is_some_and(ferimenty_playbook::objects::is_drawn)
                     && fold(&label.to_lowercase()) != subject))
         {
             action.must_show = vec![format!("{label} @dibujo")];
@@ -1753,7 +2333,12 @@ fn reconcile_directed_cast(spec: &mut Value, brief: &SceneBrief, direction: &Sce
     let Some(current) = spec["cast"].as_array() else {
         return;
     };
-    if current.len() == wanted.len()
+    let staffed = spec["template"]
+        .as_str()
+        .and_then(|id| serde_json::from_value(json!(id)).ok())
+        .is_none_or(|t| AssetCatalog::embedded().template(t).cast_min <= wanted.len());
+    if staffed
+        && current.len() == wanted.len()
         && wanted
             .iter()
             .all(|(id, _)| current.iter().any(|member| member["id"] == *id))
@@ -1916,7 +2501,7 @@ fn frame_informative_subject(
         .iter()
         .map(|(label, id)| {
             let label = split_pin(label).0;
-            if id.starts_with("ic-") {
+            if ferimenty_playbook::icons::is_library_id(id) {
                 format!("{label} @{id}")
             } else {
                 label.to_string()
@@ -1992,7 +2577,7 @@ async fn direct(
                 subject_llm::classify_subject(ctx, &mut direction, &brief.beat.narration).await?;
                 subject_llm::carry_story_subject(ctx, p, &mut direction).await;
                 subject_llm::describe_features(ctx, &direction, &brief.beat.narration).await;
-                complete_local_direction(&mut direction, &brief);
+                complete_local_direction(&mut direction, &brief, &story_for(p, w, &brief));
                 frame_informative_subject(p, &mut direction, &brief);
                 refine_resolution(ctx, &brief, &mut direction).await;
                 return Ok(Some(direction));
@@ -2186,6 +2771,64 @@ fn apply_narrative_palette(
     spec.marks.clear();
 }
 
+/// La voz da cantidades (en cifra o en letra) o enumera («pan, leche y huevos»).
+fn counts_or_lists(narration: &str) -> bool {
+    let text = ferimenty_playbook::brief::fold(&narration.to_lowercase());
+    let quantity = text.split(|c: char| !c.is_alphanumeric()).any(|w| {
+        matches!(
+            w,
+            "dos"
+                | "tres"
+                | "cuatro"
+                | "cinco"
+                | "seis"
+                | "siete"
+                | "ocho"
+                | "nueve"
+                | "diez"
+                | "veinte"
+                | "cien"
+                | "mil"
+                | "millones"
+                | "mitad"
+                | "doble"
+                | "triple"
+                | "primero"
+                | "segundo"
+                | "tercero"
+        ) || w.chars().any(|c| c.is_ascii_digit())
+    });
+    let parts: Vec<Vec<&str>> = text
+        .split(',')
+        .map(|part| part.split_whitespace().collect())
+        .collect();
+    quantity
+        || text.contains(':')
+        || parts
+            .windows(2)
+            .any(|pair| pair[0].len() <= 3 && pair[1].len() <= 4 && pair[1].contains(&"y"))
+}
+
+/// `title-infographic` rotula con nombres del catálogo lo que dibuja. En un relato, sin lista ni
+/// cifra, esos rótulos son internos.
+fn hides_labels(
+    spec: &SceneSpec,
+    brief: &SceneBrief,
+    direction: Option<&SceneDirection>,
+    narrative: bool,
+) -> bool {
+    use ferimenty_domain::{BeatType, Template};
+    narrative
+        && spec.template == Template::TitleInfographic
+        && spec.art.is_none()
+        && spec.figures.is_none()
+        && spec.panels.is_empty()
+        && !backdrop::deliberate(direction)
+        && direction.is_none_or(|d| d.data_point.is_none())
+        && !matches!(brief.beat.kind, BeatType::Stat | BeatType::List)
+        && !counts_or_lists(&brief.beat.narration)
+}
+
 /// Composición determinista (contrato v12): plano, cuerpo entero, suelo, plantilla de información y
 /// expresión por la emoción. Si la spec compuesta no valida, se conserva la del autor.
 fn compose_final(
@@ -2194,7 +2837,7 @@ fn compose_final(
     style: &StyleConfig,
     tokens: &StyleTokens,
     (brief, direction): (&SceneBrief, &SceneDirection),
-    previous: Option<&SceneSpec>,
+    (previous, story): (Option<&SceneSpec>, &Story),
 ) -> (SceneSpec, ValidationReport, Vec<ValidationIssue>) {
     use ferimenty_scene::composition::{self as comp, ComposeContext};
     let (cw, ch) = style.size();
@@ -2257,13 +2900,17 @@ fn compose_final(
     }
     let narrative_palette =
         !tokens.scene_bg.is_empty() && va.is_none_or(|action| action.source == ActionSource::Model);
-    let deliberate_backdrop = direction.user_note.is_some()
-        || va.is_some_and(|action| action.source == ActionSource::User);
-    if !deliberate_backdrop
+    if !backdrop::deliberate(Some(direction))
         && (composed.bg.scene.is_some()
             || (narrative_palette && comp::is_composable(composed.template)))
     {
-        justify_backdrop(&mut composed, &brief.beat.narration);
+        composed.bg.scene = backdrop::resolve(
+            story,
+            &brief.beat.narration,
+            Some(direction),
+            composed.bg.scene.as_deref(),
+        )
+        .id;
     }
     if narrative_palette {
         apply_narrative_palette(&mut composed, tokens, brief, previous);
@@ -2370,6 +3017,112 @@ fn accept_spec(
     w.need_capture = true;
 }
 
+/// Lugar del que viene el plano `w`: todos los anteriores del video y la memoria de la historia.
+fn story_for(p: &Project, w: &Work, brief: &SceneBrief) -> Story {
+    let previous = p
+        .beats
+        .iter()
+        .enumerate()
+        .take(w.idx + 1)
+        .flat_map(|(i, beat)| {
+            let second = beat.active_split().filter(|_| i < w.idx || w.after);
+            let first = (i < w.idx || w.after).then_some((false, beat.escena.as_ref()));
+            let second = second
+                .filter(|_| i < w.idx)
+                .map(|(split, _)| (true, split.scene_after.as_ref()));
+            first.into_iter().chain(second).map(move |(after, scene)| {
+                (
+                    shot_beat(beat, after).texto_narracion,
+                    // El fondo neutro no es un lugar de la historia.
+                    scene
+                        .and_then(|s| s.spec.bg.scene.as_deref())
+                        .filter(|id| !id.starts_with("neutro-")),
+                )
+            })
+        });
+    // El lugar que propone el modelo no basta: solo valen la voz y la idea.
+    let mut story = Story::new(None, previous, !informative(p));
+    story.memory = backdrop::idea_places(&p.prompt_inicial);
+    // Sin lugar dicho, el que deja claro el conjunto de lo que se cuenta.
+    if story.memory.is_empty() {
+        let told: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+            .chain(p.beats.iter().map(|b| b.texto_narracion.as_str()))
+            .collect();
+        story.memory = ferimenty_playbook::objects::natural_place(&told)
+            .map(str::to_owned)
+            .into_iter()
+            .collect();
+    }
+    story
+}
+
+/// Categorías de cosas que viven bajo techo.
+const INDOOR: [&str; 5] = [
+    "casa",
+    "cocina_y_aseo",
+    "escuela",
+    "herramientas",
+    "juguetes",
+];
+
+/// El fondo cuando la historia no confirmó ninguno: el lugar natural de lo que se ve; si no, el que
+/// propuso el director (nunca uno que exige evidencia); si no, un cuarto liso para cosas de casa y un
+/// horizonte para el resto.
+fn unknown_place(
+    spec: &SceneSpec,
+    brief: &SceneBrief,
+    proposed: Option<&str>,
+    informative: bool,
+) -> String {
+    use ferimenty_playbook::objects;
+    let sheets = || spec.props.iter().filter_map(|p| objects::sheet(&p.id));
+    let known = |id: &str| AssetCatalog::embedded().backdrops.contains_key(id);
+    if let Some(natural) = sheets()
+        .filter_map(|s| s.lugar_natural.as_deref())
+        .find(|id| known(id) && !backdrop::needs_evidence(id))
+    {
+        return natural.to_owned();
+    }
+    let proposed = proposed
+        .filter(|_| !informative)
+        .map(|place| ferimenty_playbook::fidelity::resolve_element(place, brief))
+        .filter(|r| r.kind.as_deref() == Some("bg"))
+        .and_then(|r| r.id)
+        .filter(|id| known(id) && !backdrop::needs_evidence(id));
+    if let Some(id) = proposed {
+        return id;
+    }
+    let indoors =
+        sheets().next().is_some() && sheets().all(|s| INDOOR.contains(&s.categoria.as_str()));
+    if indoors {
+        "neutro-interior".into()
+    } else {
+        "neutro-exterior".into()
+    }
+}
+
+/// Avisa de los actores sin dibujo propio, que se muestran con la figura neutra.
+fn report_generic_beings(report: &mut ValidationReport, spec: &SceneSpec, brief: &SceneBrief) {
+    for member in &spec.cast {
+        if member.look.and_then(|l| l.species) != Some(ferimenty_domain::Species::Creature) {
+            continue;
+        }
+        let name = brief
+            .cast
+            .iter()
+            .find(|c| c.symbol_id == member.id)
+            .map_or(member.id.as_str(), |c| c.name.as_str());
+        report.warnings.push(issue(
+            "species_generic",
+            "/cast",
+            format!(
+                "Todavía no hay un dibujo propio para «{name}»: se muestra como una criatura neutra"
+            ),
+            None,
+        ));
+    }
+}
+
 /// Spec de la escena anterior del video (la última que se vio antes de este plano).
 fn previous_spec(p: &Project, w: &Work) -> Option<SceneSpec> {
     let prev_beat = |i: usize| -> Option<SceneSpec> {
@@ -2447,7 +3200,7 @@ async fn author_two_stage(
                     style,
                     tokens,
                     (&base, &direction),
-                    previous.as_ref(),
+                    (previous.as_ref(), &story_for(p, w, &base)),
                 );
                 accept_spec(w, spec, report, notes.into_iter().chain(extra).collect());
                 return Ok(TwoStage::Done);
@@ -2606,7 +3359,7 @@ async fn author_two_stage(
                         style,
                         tokens,
                         (&brief, &direction),
-                        previous.as_ref(),
+                        (previous.as_ref(), &story_for(p, w, &brief)),
                     );
                     accept_spec(w, spec, report, notes.into_iter().chain(extra).collect());
                     return Ok(TwoStage::Done);
@@ -2780,7 +3533,29 @@ pub(crate) async fn run(
                     w.direction = Some((**direction).clone());
                     w.prior = prior_findings(w.scene_slot(&mut p.beats[i]).as_ref());
                 }
-                RegenMode::Template => do_fallback(inner, &mut w, &p.beats[i], &style),
+                RegenMode::Template => {
+                    do_fallback(inner, &mut w, &p.beats[i], &style);
+                    if let Some(spec) = &mut w.spec {
+                        let (named, anyone) = people_in_story(p, None);
+                        let mut staffed = spec.clone();
+                        // La plantilla no conoce la historia: quien la protagoniza entra aquí,
+                        // y sin nadie en ella no queda ninguna figura.
+                        super::scene_ensemble::cast_people(
+                            &mut staffed,
+                            &named,
+                            anyone,
+                            None,
+                            &|name| super::scene_look::for_name(p, name),
+                        );
+                        if validate_spec(&json!(staffed), &style).ok {
+                            *spec = staffed;
+                        }
+                    }
+                    let brief = brief_for(p, &p.beats[i], ShotKind::Single, &tokens, &[]);
+                    if let Some(spec) = &mut w.spec {
+                        spec.hide_labels = hides_labels(spec, &brief, None, !informative(p));
+                    }
+                }
                 RegenMode::ApplySpec(v) => {
                     let mut v = v.clone();
                     normalize_identity(&mut v, &p.beats[i], &style);
@@ -2886,7 +3661,9 @@ pub(crate) async fn run(
     }
     if !single || (p.estado == PipelineState::AudioListo && crate::edit_svc::scenes_ready(p)) {
         ctx.change_state(p, PipelineState::ImagenesListas).await?;
-        inner.save(p).await?;
+        inner
+            .save_work(p, |ours, fresh| fresh.estado = ours.estado)
+            .await?;
     }
     Ok(Outcome::done(json!({
         "scenes": works.len() as u32 + skipped,
@@ -2894,6 +3671,18 @@ pub(crate) async fn run(
         "fallbacks": fallbacks,
         "scene_first_try_rate": if llm_beats == 0 { Value::Null } else { json!(first_try as f32 / llm_beats as f32) },
     })))
+}
+
+/// Reaplica sobre el proyecto recargado las escenas que este trabajo acaba de producir. Si mientras tanto
+/// cambió la narración, manda la edición.
+fn keep_scenes(ours: &Project, fresh: &mut Project, indexes: &[usize]) {
+    for &i in indexes {
+        let (from, to) = (&ours.beats[i], &mut fresh.beats[i]);
+        if from.texto_narracion == to.texto_narracion {
+            to.escena.clone_from(&from.escena);
+            to.visual_split.clone_from(&from.visual_split);
+        }
+    }
 }
 
 /// Fase LLM: toma la puerta `llm`, autora/corrige las specs pendientes y descarga el modelo.
@@ -2949,6 +3738,123 @@ fn refresh_camera_report(
     report.metrics = checked.metrics;
 }
 
+/// Última escritura del fondo de un plano: resuelve lo que propusieron el autor, la puesta en
+/// escena y el dibujante, y deja el informe y la dirección automática de acuerdo con el resultado.
+fn settle_backdrop(
+    spec: &mut SceneSpec,
+    report: &mut ValidationReport,
+    mut direction: Option<&mut SceneDirection>,
+    (story, brief): (&Story, &SceneBrief),
+    (style, tokens, previous): (&StyleConfig, &StyleTokens, &[&SceneSpec]),
+    (locked, may_add): (bool, bool),
+) {
+    let found = if locked {
+        backdrop::Place {
+            id: spec.bg.scene.clone(),
+            reason: "lo decidió el usuario",
+        }
+    } else {
+        backdrop::resolve(
+            story,
+            &brief.beat.narration,
+            direction.as_deref(),
+            spec.bg.scene.as_deref(),
+        )
+    };
+    let mut reason = found.reason.to_string();
+    // Un lugar que la voz nombra y el catálogo dibuja no se queda en color liso.
+    let named =
+        found.reason == backdrop::NAMED && spec.resolution.is_none() && !tokens.scene_bg.is_empty();
+    let changed = found.id != spec.bg.scene && (spec.bg.scene.is_some() || may_add || named);
+    if changed {
+        let mut candidate = spec.clone();
+        candidate.bg.scene.clone_from(&found.id);
+        candidate.bg.local_png = None;
+        // El suelo dibujado sustituye al fondo cuando no lo hay.
+        if let Some(composition) = &mut candidate.composition
+            && composition.staging.is_none()
+            && composition.shot != ferimenty_domain::ShotScale::PrimerPlano
+        {
+            composition.floor = candidate.bg.scene.is_none();
+        }
+        if !tokens.scene_bg.is_empty() {
+            let same = previous
+                .iter()
+                .rev()
+                .find(|s| s.bg.scene == candidate.bg.scene)
+                .copied();
+            apply_backdrop_color(&mut candidate, tokens, brief, same);
+        }
+        let checked = validate_spec(&json!(candidate), style);
+        if checked.ok {
+            report.metrics = checked.metrics;
+            *spec = candidate;
+        } else {
+            reason = "el cambio de fondo no validó y se conserva el anterior".into();
+        }
+    }
+    // Entre tomas del mismo lugar el color del fondo no cambia; sin fondo, es uno en todo el video.
+    let same = if spec.bg.scene.is_some() {
+        previous.iter().rev().find(|s| s.bg.scene == spec.bg.scene)
+    } else {
+        previous.iter().find(|s| s.bg.scene.is_none())
+    };
+    if !locked
+        && let Some(same) = same
+        && same.bg.token != spec.bg.token
+    {
+        let mut candidate = spec.clone();
+        candidate.bg.token.clone_from(&same.bg.token);
+        let checked = validate_spec(&json!(candidate), style);
+        if checked.ok {
+            report.metrics = checked.metrics;
+            *spec = candidate;
+        }
+    }
+    let noted = report.warnings.len();
+    report
+        .warnings
+        .retain(|w| !(w.code == "visual_imposed" && w.path == "/bg/scene"));
+    let noted = noted != report.warnings.len();
+    let departed = found.reason == backdrop::UNKNOWN_DESTINATION;
+    if changed || noted || departed || spec.bg.scene.is_some() {
+        let what = spec.bg.scene.as_ref().map_or_else(
+            || "Plano sin fondo".to_string(),
+            |id| format!("Fondo «{id}»"),
+        );
+        report.warnings.push(issue(
+            "visual_imposed",
+            "/bg/scene",
+            format!("{what}: {reason}"),
+            None,
+        ));
+    }
+    if !locked
+        && let Some(direction) = direction.as_mut()
+        && !backdrop::deliberate(Some(direction))
+        && let Some(action) = &mut direction.visual_action
+        && action.place != spec.bg.scene
+    {
+        let drawable = |text: &str| {
+            ferimenty_playbook::fidelity::resolve_element(text, brief)
+                .kind
+                .as_deref()
+                == Some("bg")
+        };
+        // Un lugar libre que el catálogo no dibuja se conserva si no hay fondo que lo contradiga.
+        if spec.bg.scene.is_some() || action.place.as_deref().is_some_and(drawable) {
+            action.place.clone_from(&spec.bg.scene);
+            action.resolved.retain(|r| r.kind.as_deref() != Some("bg"));
+            if let Some(id) = &spec.bg.scene {
+                action
+                    .resolved
+                    .push(ferimenty_playbook::fidelity::resolve_element(id, brief));
+            }
+            direction.action = action_prompt(action).chars().take(160).collect();
+        }
+    }
+}
+
 async fn llm_loop(
     ctx: &Ctx,
     p: &mut Project,
@@ -2957,279 +3863,785 @@ async fn llm_loop(
     steps: &mut Steps,
 ) -> Result<bool, FerimentyError> {
     for w in works.iter_mut().filter(|w| w.need_llm) {
-        if ctx.cancelled() {
-            return Ok(true);
-        }
-        let bid = p.beats[w.idx].id.clone();
-        let verb = if w.last_json.is_some() {
-            "corrigiendo"
-        } else {
-            "escribiendo"
-        };
-        let what = if w.fixed_direction {
-            "la spec con la dirección editada"
-        } else if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
-            "la dirección y la spec en dos etapas"
-        } else {
-            "la spec"
-        };
-        steps
-            .next(ctx, format!("escena {bid}: {verb} {what} con el LLM"), &bid)
-            .await;
-        crate::llm_trace::with_trace_scope(bid.to_string(), author(ctx, p, tokens, w)).await?;
-        // Se guarda la spec ya aceptada: si se cancela, no se pierde.
-        let mut spec = w.spec.take().expect("author deja una spec");
-        let beat = w.shot_beat(&p.beats[w.idx]);
-        let brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
-        // También cubre autoría de una llamada sin dirección y respaldos sin elementos.
-        if spec.bg.scene.is_none()
-            && !w.fixed_direction
-            && w.user_action.is_none()
-            && w.direction.as_ref().is_none_or(|d| {
-                d.user_note.is_none()
-                    && d.visual_action
-                        .as_ref()
-                        .is_none_or(|a| a.source == ActionSource::Model)
-            })
-            && ferimenty_scene::composition::is_composable(spec.template)
-            && !tokens.scene_bg.is_empty()
-            && let Some(scene) = super::scene_backdrop::infer(&brief.beat.narration)
-        {
-            spec.bg.scene = Some(scene);
-            // No borrar marcas o cifras de una spec que ya pasó por el autor.
-            apply_backdrop_color(&mut spec, tokens, &brief, previous_spec(p, w).as_ref());
-        }
-        let mechanism = brief.cast.is_empty()
-            && !w.fixed_direction
-            && w.user_action.is_none()
-            && w.direction.as_ref().is_none_or(|d| {
-                d.user_note.is_none() && d.data_point.is_none() && d.cast.is_empty()
-            });
-        let mut mechanism_applied = false;
-        if mechanism
-            && let Some(fragment) = super::scene_mechanism::closure_illustration(
-                &beat.texto_narracion,
-                &p.beats[w.idx].texto_narracion,
-            )
-        {
-            let mut composed = spec.clone();
-            composed.template = ferimenty_domain::Template::PropFocus;
-            composed.cast.clear();
-            composed.marks.clear();
-            composed.panels.clear();
-            composed.figures = None;
-            composed.chip = None;
-            composed.bg.scene = None;
-            if let Some(neutral) = tokens.scene_bg.get("neutral") {
-                composed.bg.token.clone_from(neutral);
+        // Los reintentos terminan antes de pasar al plano siguiente: este hereda su lugar.
+        loop {
+            if ctx.cancelled() {
+                return Ok(true);
             }
-            composed.framing = None;
-            composed.camera.movement = ferimenty_domain::CameraMove::None;
-            composed.camera.anchor = ferimenty_domain::CameraAnchor::Center;
-            composed.motion = None;
-            composed.composition = Some(ferimenty_domain::Composition {
-                shot: ferimenty_domain::ShotScale::PrimerPlano,
-                anchor: ferimenty_domain::Anchor::Center,
-                floor: false,
-                staging: None,
-                rider_look: None,
-                note_number: None,
-            });
-            composed.fragment = Some(fragment);
-            composed.props = vec![ferimenty_domain::PropRef {
-                id: ferimenty_scene::DRAWN_PROP_ID.into(),
-                slot: "center".into(),
-                tint: None,
-            }];
-            composed.hero = "props.0".into();
-            let report = validate_spec(&json!(composed), &p.ajustes.estilo);
-            if report.ok {
-                spec = composed;
-                w.report = report;
-                mechanism_applied = true;
-            }
-        }
-        let authored = w.direction.as_ref().and_then(|d| d.visual_action.as_ref());
-        if authored.is_none_or(|a| a.source == ActionSource::Model)
-            && w.direction.as_ref().is_none_or(|d| d.data_point.is_none())
-        {
-            spec.title.accent_word = None;
-        }
-        let mut staged = spec.clone();
-        if !mechanism_applied
-            && super::scene_staging::apply(&mut staged, &brief, w.direction.as_ref())
-        {
-            let checked = validate_spec(&json!(staged), &p.ajustes.estilo);
-            if checked.ok {
-                if spec.title.text != staged.title.text
-                    && let Some(direction) = &mut w.direction
-                {
-                    direction.title = Some(staged.title.text.clone());
-                }
-                if staged
-                    .composition
-                    .as_ref()
-                    .is_some_and(|c| c.staging.is_some())
-                {
-                    w.report.warnings.retain(|warning| {
-                        !matches!(
-                            warning.code.as_str(),
-                            "hero_too_small"
-                                | "empty_quadrant"
-                                | "composition_imposed"
-                                | "coverage_imposed"
-                        )
-                    });
-                }
-                w.report.metrics = checked.metrics;
-                spec = staged;
-            } else if let Some(problem) = checked.errors.first() {
-                w.report.warnings.push(issue(
-                    "staging_unavailable",
-                    &problem.path,
-                    format!(
-                        "La relación física todavía no se pudo componer: {}",
-                        problem.message
-                    ),
-                    None,
-                ));
-            }
-        }
-        let authored_spec = spec.clone();
-        let warnings_before = w.report.warnings.len();
-        super::scene_drawing::fill_gap(
-            ctx,
-            &brief,
-            &p.ajustes.estilo,
-            tokens,
-            w.direction.as_ref(),
-            &mut spec,
-            &mut w.report,
-        )
-        .await?;
-        // Un hallazgo bloqueante de la guardia (sujeto ausente, diminuto o cuadro vacío) provoca UN
-        // reintento del autor con la razón exacta. Si no mejora o ya no quedan intentos, se conserva
-        // el marcador honesto con su `resolution` (nunca una persona ni un icono ajeno).
-        let blocking = blocking_findings(&w.report.warnings[warnings_before..]);
-        if !blocking.is_empty()
-            && !w.guard_retried
-            && w.origin == SceneOrigin::Llm
-            && !w.fallback
-            && w.attempts < ctx.inner.cfg.scene_max_attempts
-        {
-            w.guard_retried = true;
-            w.issues = blocking;
-            w.last_json = Some(json!(authored_spec));
-            w.need_llm = true;
-            w.need_capture = false;
-            w.report.warnings.truncate(warnings_before);
-            continue;
-        }
-        super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
-        // Una decisión de cámara no debe invalidar la puesta en escena ya resuelta.
-        if !w.fixed_direction
-            && w.user_action.is_none()
-            && w.origin != SceneOrigin::Manual
-            && w.direction.as_ref().is_none_or(|d| {
-                d.user_note.is_none()
-                    && d.data_point.is_none()
-                    && d.visual_action
-                        .as_ref()
-                        .is_none_or(|a| a.source == ActionSource::Model)
-            })
-            && let Some(candidate) = ferimenty_scene::composition::cinematic_shot(
-                &spec,
-                brief.beat.emotion,
-                previous_spec(p, w).as_ref(),
-                tokens,
-                p.ajustes.estilo.size(),
-            )
-            && let checked = validate_spec(&json!(candidate), &p.ajustes.estilo)
-            && checked.ok
-        {
-            refresh_camera_report(&mut w.report, checked, &candidate);
-            spec = candidate;
-        }
-        if w.allows_visual_review()
-            && let Some(corrected) = ferimenty_scene::review::corrected_gesture(
-                &spec,
-                &brief.beat.narration,
-                &p.ajustes.estilo,
-            )
-        {
-            w.report.auto_fixes.push(format!(
-                "Gesto revisado en /cast/0/pose de {} a {}",
-                spec.cast[0].pose, corrected.cast[0].pose
-            ));
-            spec = corrected;
-            w.report
-                .warnings
-                .retain(|warning| warning.code != "action_not_shown");
-        }
-        // FI.2.3: nada se pierde en silencio. Si el director escribió un lugar que el catálogo no puede
-        // dibujar, queda anotado (el fondo propio por lugar llega con F4.4/F5.5).
-        if ferimenty_playbook::brief::free_place_enabled()
-            && spec.bg.scene.is_none()
-            && let Some(finding) = place_unmapped(w.direction.as_ref())
-        {
-            w.report.warnings.push(finding);
-        }
-        // B4: la spec candidata no puede copiar los cuatro planos anteriores. Un único reintento del
-        // autor con la razón exacta; si persiste, queda como advertencia y la escena sigue.
-        if repeat_guard_applies(ctx, w) {
-            let previous = previous_shots(p, w, 4);
-            let frames: Vec<_> = previous
-                .iter()
-                .map(
-                    |(scene, title)| ferimenty_scene::continuity::SequenceFrame {
-                        spec: &scene.spec,
-                        show_title: *title,
-                    },
-                )
-                .collect();
-            let candidate = ferimenty_scene::continuity::SequenceFrame {
-                spec: &spec,
-                show_title: editorial_title(
-                    w.idx == 0 && !w.after,
-                    &p.beats[w.idx],
-                    &spec,
-                    w.direction.as_ref(),
-                    false,
-                ),
+            let bid = p.beats[w.idx].id.clone();
+            let verb = if w.last_json.is_some() {
+                "corrigiendo"
+            } else {
+                "escribiendo"
             };
-            let found = ferimenty_scene::continuity::repeat_findings(&frames, candidate);
-            if !found.is_empty() {
-                if !w.repeat_retried
-                    && w.origin == SceneOrigin::Llm
-                    && !w.fallback
-                    && w.attempts < ctx.inner.cfg.scene_max_attempts
-                {
-                    w.repeat_retried = true;
-                    w.issues = found;
-                    w.last_json = Some(json!(spec));
-                    w.need_llm = true;
-                    w.need_capture = false;
-                    continue;
-                }
-                w.report.warnings.extend(found);
+            let what = if w.fixed_direction {
+                "la spec con la dirección editada"
+            } else if p.ajustes.scene_authoring == SceneAuthoring::TwoStage {
+                "la dirección y la spec en dos etapas"
+            } else {
+                "la spec"
+            };
+            steps
+                .next(ctx, format!("escena {bid}: {verb} {what} con el LLM"), &bid)
+                .await;
+            crate::llm_trace::with_trace_scope(bid.to_string(), author(ctx, p, tokens, w)).await?;
+            // Se guarda la spec ya aceptada: si se cancela, no se pierde.
+            let mut spec = w.spec.take().expect("author deja una spec");
+            let beat = w.shot_beat(&p.beats[w.idx]);
+            let mut brief = brief_for(p, &beat, w.shot_kind(&p.beats[w.idx]), tokens, &[]);
+            // El motor no ve la narración: una acción sin cita literal no se guarda.
+            if let Some(action) = w
+                .direction
+                .as_mut()
+                .and_then(|d| d.visual_action.as_mut())
+                .filter(|a| a.source == ActionSource::Model)
+            {
+                action
+                    .acciones
+                    .retain(|a| super::scene_check::cited(&a.cita, &brief.beat.narration));
             }
+            // Si la voz calla el sujeto y cuenta algo sufrido, se mueve lo que recibió la acción.
+            let patient = (!w.fixed_direction && w.user_action.is_none() && spanish(p))
+                .then(|| affected(p, w, &brief.beat.narration))
+                .flatten();
+            if let Some(patient) = &patient
+                && let Some(direction) = w.direction.as_mut()
+                && let Some(action) = direction
+                    .visual_action
+                    .as_mut()
+                    .filter(|a| a.source == ActionSource::Model)
+            {
+                use ferimenty_domain::SubjectKind;
+                action.subject.clone_from(&patient.noun);
+                action.subject_kind = Some(if patient.person {
+                    SubjectKind::Persona
+                } else {
+                    SubjectKind::Cosa
+                });
+                if !patient.person {
+                    direction.cast.clear();
+                }
+            }
+            // A quien la frase nombra se le ve: el mecanismo dibujado no lo sustituye.
+            let mechanism = brief.cast.is_empty()
+                && ferimenty_playbook::protagonist::people_named(
+                    &[beat.texto_narracion.as_str()],
+                    &[],
+                    &[],
+                )
+                .is_empty()
+                && !w.fixed_direction
+                && w.user_action.is_none()
+                && w.direction.as_ref().is_none_or(|d| {
+                    d.user_note.is_none() && d.data_point.is_none() && d.cast.is_empty()
+                });
+            let mut mechanism_applied = false;
+            if mechanism
+                && let Some(fragment) = super::scene_mechanism::closure_illustration(
+                    &beat.texto_narracion,
+                    &p.beats[w.idx].texto_narracion,
+                )
+            {
+                let mut composed = spec.clone();
+                composed.template = ferimenty_domain::Template::PropFocus;
+                composed.cast.clear();
+                composed.marks.clear();
+                composed.panels.clear();
+                composed.figures = None;
+                composed.chip = None;
+                composed.bg.scene = None;
+                if let Some(neutral) = tokens.scene_bg.get("neutral") {
+                    composed.bg.token.clone_from(neutral);
+                }
+                composed.framing = None;
+                composed.camera.movement = ferimenty_domain::CameraMove::None;
+                composed.camera.anchor = ferimenty_domain::CameraAnchor::Center;
+                composed.motion = None;
+                composed.composition = Some(ferimenty_domain::Composition {
+                    shot: ferimenty_domain::ShotScale::PrimerPlano,
+                    anchor: ferimenty_domain::Anchor::Center,
+                    floor: false,
+                    staging: None,
+                    rider_look: None,
+                    note_number: None,
+                });
+                composed.fragment = Some(fragment);
+                composed.props = vec![ferimenty_domain::PropRef {
+                    id: ferimenty_scene::DRAWN_PROP_ID.into(),
+                    slot: "center".into(),
+                    tint: None,
+                    count: None,
+                    size: None,
+                    faces: None,
+                }];
+                composed.hero = "props.0".into();
+                let report = validate_spec(&json!(composed), &p.ajustes.estilo);
+                if report.ok {
+                    spec = composed;
+                    w.report = report;
+                    mechanism_applied = true;
+                }
+            }
+            let authored = w.direction.as_ref().and_then(|d| d.visual_action.as_ref());
+            if authored.is_none_or(|a| a.source == ActionSource::Model)
+                && w.direction.as_ref().is_none_or(|d| d.data_point.is_none())
+            {
+                spec.title.accent_word = None;
+            }
+            // Quién está en la toma se decide antes de ponerla en escena.
+            if !mechanism_applied && w.follows_story(&spec) {
+                let mut present = spec.clone();
+                let mut cards = brief.clone();
+                let shot = (w.idx, w.shot_kind(&p.beats[w.idx]));
+                if super::story_state::apply_at(
+                    &mut present,
+                    &mut cards,
+                    w.direction.as_ref(),
+                    p,
+                    shot,
+                    !informative(p),
+                ) && (spanish(p) || present.cast.len() >= spec.cast.len())
+                {
+                    let checked = validate_spec(&json!(present), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        w.report
+                            .auto_fixes
+                            .push("Reparto ajustado a quién está presente".into());
+                        spec = present;
+                        brief = cards;
+                    }
+                } else {
+                    brief = cards;
+                }
+            }
+            if !w.fixed_direction
+                && w.user_action.is_none()
+                && let Some(direction) = &mut w.direction
+            {
+                let history = super::story_state::history(p, w.idx, w.after);
+                let said: Vec<&str> = [brief.beat.narration.as_str(), p.prompt_inicial.as_str()]
+                    .into_iter()
+                    .chain(history.iter().map(String::as_str))
+                    .collect();
+                super::scene_staging::repair_terms(direction, &brief, &said);
+            }
+            let mut staged = spec.clone();
+            if !mechanism_applied
+                && super::scene_staging::apply(&mut staged, &brief, w.direction.as_ref())
+            {
+                let checked = validate_spec(&json!(staged), &p.ajustes.estilo);
+                if checked.ok {
+                    if spec.title.text != staged.title.text
+                        && let Some(direction) = &mut w.direction
+                    {
+                        direction.title = Some(staged.title.text.clone());
+                    }
+                    if staged
+                        .composition
+                        .as_ref()
+                        .is_some_and(|c| c.staging.is_some())
+                    {
+                        w.report.warnings.retain(|warning| {
+                            !matches!(
+                                warning.code.as_str(),
+                                "hero_too_small"
+                                    | "empty_quadrant"
+                                    | "composition_imposed"
+                                    | "coverage_imposed"
+                            )
+                        });
+                    }
+                    w.report.metrics = checked.metrics;
+                    spec = staged;
+                } else if let Some(problem) = checked.errors.first() {
+                    w.report.warnings.push(issue(
+                        "staging_unavailable",
+                        &problem.path,
+                        format!(
+                            "La relación física todavía no se pudo componer: {}",
+                            problem.message
+                        ),
+                        None,
+                    ));
+                }
+            }
+            if !mechanism_applied && w.follows_story(&spec) {
+                let mut framed = spec.clone();
+                let narration = brief.beat.narration.clone();
+                use ferimenty_playbook::protagonist::{Lead, lead_with};
+                let cues = story_cues(p, &[], "");
+                // Un nombre del reparto manda aunque también sea un objeto.
+                if spanish(p) && lead_with(&narration, &cues) != Lead::Person {
+                    frame_thing(&mut framed, &narration, w.direction.as_mut(), cues.people);
+                }
+                if framed != spec {
+                    let checked = validate_spec(&json!(framed), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        spec = framed;
+                    }
+                }
+            }
+            if !mechanism_applied && w.follows_story(&spec) {
+                let history = super::story_state::history(p, w.idx, w.after);
+                let earlier: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+                    .chain(history.iter().map(String::as_str))
+                    .collect();
+                let subject = w
+                    .direction
+                    .as_ref()
+                    .and_then(|d| d.visual_action.as_ref())
+                    .map_or("", |a| a.subject.as_str());
+                if let Some(id) = shot_creature(subject, &earlier, &brief.beat.narration) {
+                    let mut drawn = spec.clone();
+                    draw_creature(&mut drawn, id, &brief.beat.narration);
+                    let checked = validate_spec(&json!(drawn), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        spec = drawn;
+                    }
+                }
+            }
+            let authored_spec = spec.clone();
+            let warnings_before = w.report.warnings.len();
+            super::scene_drawing::fill_gap(
+                ctx,
+                &brief,
+                &p.ajustes.estilo,
+                tokens,
+                w.direction.as_ref(),
+                &mut spec,
+                &mut w.report,
+            )
+            .await?;
+            // Un hallazgo bloqueante de la guardia (sujeto ausente, diminuto o cuadro vacío) provoca UN
+            // reintento del autor con la razón exacta. Si no mejora o ya no quedan intentos, se conserva
+            // el marcador honesto con su `resolution` (nunca una persona ni un icono ajeno).
+            let blocking = blocking_findings(&w.report.warnings[warnings_before..]);
+            if !blocking.is_empty()
+                && !w.guard_retried
+                && w.origin == SceneOrigin::Llm
+                && !w.fallback
+                && w.attempts < ctx.inner.cfg.scene_max_attempts
+            {
+                w.guard_retried = true;
+                w.issues = blocking;
+                w.last_json = Some(json!(authored_spec));
+                w.need_llm = true;
+                w.need_capture = false;
+                w.report.warnings.truncate(warnings_before);
+                continue;
+            }
+            let locked = w.fixed_direction
+                || w.user_action.is_some()
+                || w.origin == SceneOrigin::Manual
+                || backdrop::deliberate(w.direction.as_ref())
+                || spec.art.is_some()
+                || spec.bg.assistance.is_some();
+            if !locked
+                && !informative(p)
+                && super::scene_motifs::apply(
+                    &mut spec,
+                    &brief.beat.narration,
+                    &p.prompt_inicial,
+                    w.direction
+                        .as_ref()
+                        .and_then(|d| d.visual_action.as_ref())
+                        .map(|a| a.subject.as_str()),
+                    &p.ajustes.estilo,
+                    previous_spec(p, w).as_ref(),
+                )
+            {
+                w.report.metrics = validate_spec(&json!(spec), &p.ajustes.estilo).metrics;
+                w.report
+                    .auto_fixes
+                    .push("Se recuperó el motivo de la narración".into());
+            }
+            spec.hide_labels =
+                !locked && hides_labels(&spec, &brief, w.direction.as_ref(), !informative(p));
+            // Un plano visto desde arriba, un mecanismo aislado o el marcador no llevan escenario.
+            // Una infografía de relato sí lo conserva: sin él se pierde dónde está la historia.
+            let may_add = !mechanism_applied
+                && spec.resolution.is_none()
+                && !tokens.scene_bg.is_empty()
+                && (spec.hide_labels || ferimenty_scene::composition::is_composable(spec.template))
+                && !spec.composition.as_ref().is_some_and(|c| {
+                    matches!(c.staging, Some(ferimenty_domain::Staging::OnSurface { .. }))
+                });
+            let story = story_for(p, w, &brief);
+            let previous: Vec<_> = previous_shots(p, w, usize::MAX)
+                .iter()
+                .map(|(scene, _)| &scene.spec)
+                .collect();
+            // El fondo reescribe `place`: lo que propuso el director se guarda antes. Tras marcharse sin
+            // destino reconocible la propuesta no devuelve el plano a un lugar.
+            let departed = matches!(story.sequence, backdrop::Sequence::Left(_))
+                || backdrop::resolve(&story, &brief.beat.narration, None, None).reason
+                    == backdrop::UNKNOWN_DESTINATION;
+            let proposed_place = w
+                .direction
+                .as_ref()
+                .and_then(|d| d.visual_action.as_ref())
+                .filter(|a| a.source == ActionSource::Model && !departed)
+                .and_then(|a| a.place.clone());
+            settle_backdrop(
+                &mut spec,
+                &mut w.report,
+                w.direction.as_mut(),
+                (&story, &brief),
+                (&p.ajustes.estilo, tokens, &previous),
+                (locked, may_add),
+            );
+            super::scene_look::apply(&mut spec, p, &brief, w.direction.as_ref());
+            if !locked && !mechanism_applied && spanish(p) && w.follows_story(&spec) {
+                let history = super::story_state::history(p, w.idx, w.after);
+                let earlier: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+                    .chain(history.iter().map(String::as_str))
+                    .collect();
+                let cues = story_cues(
+                    p,
+                    &earlier,
+                    w.direction
+                        .as_ref()
+                        .and_then(|d| d.visual_action.as_ref())
+                        .map_or("", |a| a.verb.as_str()),
+                );
+                let mut continued = spec.clone();
+                carry_over(
+                    &mut continued,
+                    &previous,
+                    earlier.iter().copied(),
+                    &brief.beat.narration,
+                    w.direction.as_mut(),
+                    &cues,
+                    patient.as_ref(),
+                );
+                if continued != spec {
+                    let checked = validate_spec(&json!(continued), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        w.report
+                            .auto_fixes
+                            .push("Se mantuvo el protagonista de la toma anterior".into());
+                        spec = continued;
+                    }
+                }
+            }
+            if !locked && !mechanism_applied && w.follows_story(&spec) {
+                let said: Vec<&str> = p.beats.iter().map(|b| b.texto_narracion.as_str()).collect();
+                super::scene_ensemble::main_action(
+                    w.direction.as_mut(),
+                    &p.prompt_inicial,
+                    &brief.beat.narration,
+                    &said,
+                    spanish(p),
+                );
+            }
+            // Los objetos se leen con el protagonista ya heredado.
+            if !locked {
+                let others: Vec<&str> =
+                    p.beats.iter().map(|b| b.texto_narracion.as_str()).collect();
+                let history = super::story_state::history(p, w.idx, w.after);
+                let earlier: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+                    .chain(history.iter().map(String::as_str))
+                    .collect();
+                let verb = w
+                    .direction
+                    .as_ref()
+                    .and_then(|d| d.visual_action.as_ref())
+                    .map_or("", |a| a.verb.as_str());
+                let antecedent = ferimenty_playbook::protagonist::inherited_with(
+                    earlier.iter().copied(),
+                    &brief.beat.narration,
+                    &story_cues(p, &earlier, verb),
+                );
+                let dropped = super::scene_staging::object_attributes(
+                    &mut spec,
+                    &brief,
+                    w.direction.as_ref(),
+                    &previous,
+                    (&p.prompt_inicial, &others, antecedent),
+                );
+                if !dropped.is_empty() {
+                    w.report.warnings.push(issue(
+                        "object_not_said",
+                        "/props",
+                        format!(
+                            "No se dibuja (la voz no lo dice o no hay dibujo): {}",
+                            dropped.join(", ")
+                        ),
+                        None,
+                    ));
+                }
+            }
+            // El conjunto se junta al final, con los objetos ya leídos.
+            if !locked && !mechanism_applied && w.follows_story(&spec) {
+                let history = super::story_state::history(p, w.idx, w.after);
+                let history: Vec<&str> = history.iter().map(String::as_str).collect();
+                let mut together = spec.clone();
+                let moved = previous_shots(p, w, 1).first().and_then(|(scene, _)| {
+                    let action = scene.direction.as_ref()?.visual_action.as_ref()?;
+                    action.movement
+                });
+                let now = w
+                    .direction
+                    .as_ref()
+                    .and_then(|d| d.visual_action.as_ref())
+                    .and_then(|a| a.movement);
+                super::scene_ensemble::apply(
+                    &mut together,
+                    &previous,
+                    &history,
+                    &brief.beat.narration,
+                    (moved, now),
+                    brief_video(p),
+                );
+                let barefoot = std::iter::once(p.prompt_inicial.as_str())
+                    .chain(history.iter().copied())
+                    .chain(std::iter::once(brief.beat.narration.as_str()))
+                    .any(super::scene_look::says_barefoot);
+                if barefoot
+                    && together.cast.len() == 1
+                    && let Some(look) = together.cast[0].look.as_mut()
+                {
+                    look.barefoot = true;
+                }
+                if together != spec {
+                    let checked = validate_spec(&json!(together), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        w.report
+                            .auto_fixes
+                            .push("Se mostró junto lo que participa en la escena".into());
+                        spec = together;
+                    }
+                }
+            }
+            // Lo que sigue en el mismo lugar ya está puesto al empezar la toma.
+            if !locked {
+                let before = previous_shots(p, w, 1);
+                spec.present = before
+                    .first()
+                    .filter(|(scene, _)| scene.spec.bg.scene == spec.bg.scene)
+                    .map(|(scene, _)| {
+                        spec.props
+                            .iter()
+                            .filter(|p| scene.spec.props.iter().any(|b| b.id == p.id))
+                            .map(|p| p.id.clone())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let surface = |names: &[&str]| {
+                    [brief.beat.narration.as_str(), p.prompt_inicial.as_str()]
+                        .iter()
+                        .find_map(|t| ferimenty_playbook::objects::surface_color(t, names))
+                        .map(str::to_owned)
+                };
+                // «Hasta la cama»: el recorrido termina junto a ella, sin atravesarla.
+                let target = (0..spec.props.len()).find(|i| {
+                    spec.hero != format!("props.{i}")
+                        && ferimenty_playbook::objects::ends_at(
+                            &brief.beat.narration,
+                            &spec.props[*i].id,
+                        )
+                });
+                if let Some(i) = target {
+                    spec.props[i].faces = Some("stop".into());
+                }
+                spec.floor_color = surface(&["suelo", "piso"]);
+                spec.sky_color = surface(&["cielo"]);
+                if spanish(p)
+                    && w.direction.as_ref().is_none_or(|d| d.data_point.is_none())
+                    // Solo la primera toma presenta la idea; después el título sigue a la voz.
+                    && let Some(text) = spoken_title(
+                        &spec.title.text,
+                        &brief.beat.narration,
+                        if previous.is_empty() {
+                            &p.prompt_inicial
+                        } else {
+                            ""
+                        },
+                    )
+                {
+                    spec.title.accent_word = None;
+                    spec.title.text.clone_from(&text);
+                    if let Some(direction) = &mut w.direction {
+                        direction.title = Some(text);
+                    }
+                }
+            }
+            // Quien la idea o la voz nombran se ve siempre; sin nadie, ninguna persona.
+            if !locked && !mechanism_applied && spanish(p) && w.follows_story(&spec) {
+                let mut cast = spec.clone();
+                let (mut named, mut anyone) = people_in_story(p, w.direction.as_ref());
+                // La figura de un oficio ya es esa persona: no se pone otra encima.
+                use ferimenty_playbook::objects;
+                // Tampoco en las tomas que ya no lo nombran: otra figura sería otra persona.
+                let figures: Vec<&objects::Sheet> = previous
+                    .iter()
+                    .copied()
+                    .chain(std::iter::once(&cast))
+                    .flat_map(|s| &s.props)
+                    .filter_map(|p| objects::sheet(&p.id))
+                    .filter(|s| s.persona)
+                    .collect();
+                if !figures.is_empty() {
+                    named.retain(|n| {
+                        objects::creature(n).is_none()
+                            && !figures.iter().any(|s| objects::mentions(n, &s.es))
+                    });
+                    anyone = anyone && !named.is_empty();
+                }
+                // En un video largo manda la puesta en escena; solo se cubre la toma que nombra a
+                // alguien y se quedó sin nadie.
+                if !brief_video(p) {
+                    let staffed = cast
+                        .cast
+                        .iter()
+                        .any(|m| m.look.is_none_or(|l| l.species.is_none()));
+                    named = if staffed {
+                        Vec::new()
+                    } else {
+                        let shot = brief.beat.narration.as_str();
+                        let mut here =
+                            ferimenty_playbook::protagonist::people_named(&[shot], &[], &[]);
+                        // «Amigo» ya se juzgó con la historia entera.
+                        here.retain(|n| {
+                            !ferimenty_playbook::protagonist::is_relational(n) || named.contains(n)
+                        });
+                        // Un nombre propio solo vale con respaldo, y ese lo da la historia entera.
+                        let said: Vec<String> = shot
+                            .split(|c: char| !c.is_alphanumeric())
+                            .map(|w| ferimenty_playbook::brief::fold(&w.to_lowercase()))
+                            .collect();
+                        for name in named {
+                            if said.contains(&name) && !here.contains(&name) && here.len() < 2 {
+                                here.push(name);
+                            }
+                        }
+                        here
+                    };
+                }
+                // Una toma que cuenta lo que le pasa a una cosa la enseña a ella.
+                if !brief_video(p) && about_a_thing(w.direction.as_ref(), &brief.beat.narration) {
+                    named.clear();
+                    anyone = false;
+                }
+                let mut before = previous.last().copied();
+                if let Some(patient) = &patient {
+                    named = Vec::new();
+                    anyone = patient.person;
+                    if patient.person {
+                        named.push(patient.noun.clone());
+                        // Si en la toma anterior solo salía quien actuaba, no es esta persona.
+                        before = before.filter(|s| {
+                            s.cast
+                                .iter()
+                                .filter(|m| m.look.is_none_or(|l| l.species.is_none()))
+                                .count()
+                                > 1
+                        });
+                    }
+                }
+                super::scene_ensemble::cast_people(&mut cast, &named, anyone, before, &|name| {
+                    super::scene_look::for_name(p, name)
+                });
+                super::scene_ensemble::hold(&mut cast, &brief.beat.narration);
+                super::scene_ensemble::peers(&mut cast);
+                let told = super::story_state::history(p, w.idx, w.after);
+                let barefoot = std::iter::once(p.prompt_inicial.as_str())
+                    .chain(told.iter().map(String::as_str))
+                    .chain(std::iter::once(brief.beat.narration.as_str()))
+                    .any(super::scene_look::says_barefoot);
+                super::scene_staging::as_told(&mut cast, &brief.beat.narration, barefoot);
+                if cast != spec {
+                    let checked = validate_spec(&json!(cast), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        w.report
+                            .auto_fixes
+                            .push("Reparto según quién se nombra".into());
+                        spec = cast;
+                    }
+                }
+            }
+            // Con roca, barco o gente de mar se está en la superficie, salvo que se diga lo hondo.
+            if !locked && spec.bg.scene.as_deref() == Some("bajo-agua") && spanish(p) {
+                let told: Vec<&str> = std::iter::once(p.prompt_inicial.as_str())
+                    .chain(p.beats.iter().map(|b| b.texto_narracion.as_str()))
+                    .collect();
+                if super::scene_backdrop::at_the_surface(&told) {
+                    let mut placed = spec.clone();
+                    placed.bg.scene = Some("mar-orilla".into());
+                    if validate_spec(&json!(placed), &p.ajustes.estilo).ok {
+                        spec = placed;
+                    }
+                }
+            }
+            // Un vehículo de calle sin otro sitio va en la calle.
+            let on_road = spec.props.iter().any(|p| {
+                ferimenty_playbook::objects::sheet(&p.id)
+                    .is_some_and(|s| s.lugar_natural.as_deref() == Some("calle"))
+            });
+            // Sin pista de lugar, un horizonte suave con suelo en vez del color liso.
+            if !locked
+                && !mechanism_applied
+                && spanish(p)
+                && w.follows_story(&spec)
+                && spec.bg.scene.is_none()
+                && spec.bg.local_png.is_none()
+                && ferimenty_scene::composition::is_composable(spec.template)
+            {
+                let mut placed = spec.clone();
+                let scene = if on_road {
+                    "calle".to_owned()
+                } else {
+                    unknown_place(&spec, &brief, proposed_place.as_deref(), informative(p))
+                };
+                placed.bg.scene = Some(scene);
+                if validate_spec(&json!(placed), &p.ajustes.estilo).ok {
+                    spec = placed;
+                }
+            }
+            report_generic_beings(&mut w.report, &spec, &brief);
+            // Una decisión de cámara no debe invalidar la puesta en escena ya resuelta.
+            if !w.fixed_direction
+                && w.user_action.is_none()
+                && w.origin != SceneOrigin::Manual
+                && w.direction.as_ref().is_none_or(|d| {
+                    d.user_note.is_none()
+                        && d.data_point.is_none()
+                        && d.visual_action
+                            .as_ref()
+                            .is_none_or(|a| a.source == ActionSource::Model)
+                })
+                && let Some(candidate) = ferimenty_scene::composition::cinematic_shot(
+                    &spec,
+                    brief.beat.emotion,
+                    previous_spec(p, w).as_ref(),
+                    tokens,
+                    p.ajustes.estilo.size(),
+                )
+                && let checked = validate_spec(&json!(candidate), &p.ajustes.estilo)
+                && checked.ok
+            {
+                refresh_camera_report(&mut w.report, checked, &candidate);
+                spec = candidate;
+            }
+            // La primera toma del conjunto lo enseña entero; acercarse viene después.
+            if !locked && !mechanism_applied && w.follows_story(&spec) {
+                let moving = w
+                    .direction
+                    .as_ref()
+                    .and_then(|d| d.visual_action.as_ref())
+                    .is_some_and(|a| a.movement.is_some());
+                let mut framed = spec.clone();
+                super::scene_ensemble::frame(&mut framed, previous.last().copied(), moving);
+                if framed != spec {
+                    let checked = validate_spec(&json!(framed), &p.ajustes.estilo);
+                    if checked.ok {
+                        w.report.metrics = checked.metrics;
+                        spec = framed;
+                    }
+                }
+            }
+            if w.allows_visual_review()
+                && let Some(corrected) = ferimenty_scene::review::corrected_gesture(
+                    &spec,
+                    &brief.beat.narration,
+                    &p.ajustes.estilo,
+                )
+            {
+                w.report.auto_fixes.push(format!(
+                    "Gesto revisado en /cast/0/pose de {} a {}",
+                    spec.cast[0].pose, corrected.cast[0].pose
+                ));
+                spec = corrected;
+                w.report
+                    .warnings
+                    .retain(|warning| warning.code != "action_not_shown");
+            }
+            // Lo último antes de capturar: que lo pedido y respaldado esté en la escena.
+            if !locked && !mechanism_applied && w.follows_story(&spec) {
+                super::scene_check::run(
+                    &mut spec,
+                    &mut w.report,
+                    w.direction.as_ref(),
+                    (&brief, &p.prompt_inicial),
+                    previous.last().copied(),
+                    (&p.ajustes.estilo, tokens),
+                );
+            }
+            // FI.2.3: nada se pierde en silencio. Si el director escribió un lugar que el catálogo no puede
+            // dibujar, queda anotado (el fondo propio por lugar llega con F4.4/F5.5).
+            if ferimenty_playbook::brief::free_place_enabled()
+                && spec.bg.scene.is_none()
+                && let Some(finding) = place_unmapped(w.direction.as_ref())
+            {
+                w.report.warnings.push(finding);
+            }
+            // B4: la spec candidata no puede copiar los cuatro planos anteriores. Un único reintento del
+            // autor con la razón exacta; si persiste, queda como advertencia y la escena sigue.
+            if repeat_guard_applies(ctx, w) {
+                let previous = previous_shots(p, w, 4);
+                let frames: Vec<_> = previous
+                    .iter()
+                    .map(
+                        |(scene, title)| ferimenty_scene::continuity::SequenceFrame {
+                            spec: &scene.spec,
+                            show_title: *title,
+                        },
+                    )
+                    .collect();
+                let candidate = ferimenty_scene::continuity::SequenceFrame {
+                    spec: &spec,
+                    show_title: editorial_title(
+                        w.idx == 0 && !w.after,
+                        &p.beats[w.idx],
+                        &spec,
+                        w.direction.as_ref(),
+                        false,
+                    ),
+                };
+                let found = ferimenty_scene::continuity::repeat_findings(&frames, candidate);
+                if !found.is_empty() {
+                    if !w.repeat_retried
+                        && w.origin == SceneOrigin::Llm
+                        && !w.fallback
+                        && w.attempts < ctx.inner.cfg.scene_max_attempts
+                    {
+                        w.repeat_retried = true;
+                        w.issues = found;
+                        w.last_json = Some(json!(spec));
+                        w.need_llm = true;
+                        w.need_capture = false;
+                        continue;
+                    }
+                    w.report.warnings.extend(found);
+                }
+            }
+            w.spec = Some(spec.clone());
+            let slot = w.scene_slot(&mut p.beats[w.idx]);
+            let prev_png = slot.as_ref().and_then(|s| s.png.clone());
+            let estado = if w.fallback {
+                SceneStatus::Respaldo
+            } else {
+                SceneStatus::Valida
+            };
+            *slot = Some(scene_state(
+                w,
+                &spec,
+                prev_png,
+                estado,
+                Some(w.report.clone()),
+            ));
+            let done = [w.idx];
+            ctx.inner
+                .save_work(p, |ours, fresh| keep_scenes(ours, fresh, &done))
+                .await?;
+            break;
         }
-        w.spec = Some(spec.clone());
-        let slot = w.scene_slot(&mut p.beats[w.idx]);
-        let prev_png = slot.as_ref().and_then(|s| s.png.clone());
-        let estado = if w.fallback {
-            SceneStatus::Respaldo
-        } else {
-            SceneStatus::Valida
-        };
-        *slot = Some(scene_state(
-            w,
-            &spec,
-            prev_png,
-            estado,
-            Some(w.report.clone()),
-        ));
-        ctx.inner.save(p).await?;
     }
     Ok(false)
 }
@@ -3527,7 +4939,11 @@ async fn capture_phase(
         *w.scene_slot(&mut p.beats[w.idx]) =
             Some(scene_state(w, &spec, Some(png), estado, Some(report)));
         w.need_capture = false;
-        if let Err(e) = inner.save(p).await {
+        let done = [w.idx];
+        if let Err(e) = inner
+            .save_work(p, |ours, fresh| keep_scenes(ours, fresh, &done))
+            .await
+        {
             out = Err(e);
             break;
         }
@@ -3686,7 +5102,7 @@ mod tests {
         finish_action(d.visual_action.as_mut().unwrap(), &brief);
         let mut empty = d.clone();
         empty.cast.clear();
-        complete_local_direction(&mut empty, &brief);
+        complete_local_direction(&mut empty, &brief, &Story::default());
         assert_eq!(empty.cast.len(), 1);
         let action = empty.visual_action.as_ref().unwrap();
         assert_eq!(action.must_show, ["Inés", "bosque"]);
@@ -3699,9 +5115,9 @@ mod tests {
         assert_eq!(empty.cast[0].who, "Inés");
         let mut manual = d.clone();
         manual.user_note = Some("usar una figura distinta".into());
-        complete_local_direction(&mut manual, &brief);
+        complete_local_direction(&mut manual, &brief, &Story::default());
         assert_eq!(manual.cast[0].who, "defensa");
-        complete_local_direction(&mut d, &brief);
+        complete_local_direction(&mut d, &brief, &Story::default());
         assert_eq!(d.cast[0].who, "Inés");
         assert!(d.cast[0].role.is_none());
         assert_eq!(
@@ -3711,12 +5127,12 @@ mod tests {
         d.visual_action.as_mut().unwrap().subject = "cuerpo".into();
         let mut forest = manual.cast[0].clone();
         d.cast.push(forest.clone());
-        complete_local_direction(&mut d, &brief);
+        complete_local_direction(&mut d, &brief, &Story::default());
         assert_eq!(d.cast.len(), 1);
         assert_eq!(d.cast[0].who, "Inés");
         forest.role = Some("guía".into());
         d.cast.push(forest);
-        complete_local_direction(&mut d, &brief);
+        complete_local_direction(&mut d, &brief, &Story::default());
         assert_eq!(d.cast.len(), 2);
     }
 
@@ -3744,10 +5160,10 @@ mod tests {
             source: ActionSource::Model,
             ..VisualAction::default()
         });
-        complete_local_direction(&mut direction, &brief);
+        complete_local_direction(&mut direction, &brief, &Story::default());
         let action = direction.visual_action.unwrap();
-        assert_eq!(action.must_show, ["satélite triangular @dibujo"]);
-        assert_eq!(action.shot, Some(ShotSize::Detalle));
+        // El satélite ya tiene dibujo: no se pide dibujarlo de nuevo.
+        assert_eq!(action.must_show, ["satélite triangular"]);
         assert!(direction.cast.is_empty());
     }
 
@@ -3885,7 +5301,7 @@ mod tests {
                 source,
                 ..VisualAction::default()
             });
-            complete_local_direction(&mut direction, &brief);
+            complete_local_direction(&mut direction, &brief, &Story::default());
             let action = direction.visual_action.unwrap();
             assert_eq!(action.place.as_deref(), Some(expected));
             if source == ActionSource::Model {
@@ -3900,6 +5316,46 @@ mod tests {
     }
 
     #[test]
+    fn the_local_direction_takes_the_place_of_the_sequence() {
+        let p = ferimenty_testkit::builders::sample_project(
+            "p1",
+            "Taller",
+            "2026-11-27T00:00:00Z".parse().unwrap(),
+        );
+        let beat = crate::segmenter::RuleSegmenter::segment("Siguió con su tarea.", 1)
+            .beats
+            .remove(0);
+        let tokens = StyleTokens::load("simple-eficaz", None).unwrap();
+        let brief = brief_for(&p, &beat, ShotKind::Single, &tokens, &[]);
+        let story = Story {
+            sequence: backdrop::Sequence::At("taller".into()),
+            memory: Vec::new(),
+            narrative: true,
+        };
+        let mut direction = SceneDirection::basic("seguir", "mesa", "centro");
+        direction.visual_action = Some(VisualAction {
+            subject: "mesa".into(),
+            place: Some("biblioteca".into()),
+            ..VisualAction::default()
+        });
+        complete_local_direction(&mut direction, &brief, &story);
+        assert_eq!(
+            direction.visual_action.unwrap().place.as_deref(),
+            Some("taller")
+        );
+    }
+
+    #[test]
+    fn counted_or_listed_voices_keep_their_labels() {
+        for voice in ["Quedan tres días.", "Compró pan, leche y huevos.", "Son 4."] {
+            assert!(counts_or_lists(voice), "{voice}");
+        }
+        for voice in ["Esa noche, Dani no duerme.", "Una luz y nada más."] {
+            assert!(!counts_or_lists(voice), "{voice}");
+        }
+    }
+
+    #[test]
     fn generic_figure_ids_do_not_confirm_a_backdrop() {
         let p = ferimenty_testkit::builders::sample_project(
             "p1",
@@ -3910,12 +5366,21 @@ mod tests {
             .beats
             .remove(0);
         let mut spec = fallback_spec(&beat, &p.ajustes.estilo);
-        spec.bg.scene = Some("interior-cuerpo".into());
-        justify_backdrop(&mut spec, "Entró al interior de la bodega.");
-        assert!(spec.bg.scene.is_none());
-        spec.bg.scene = Some("interior-cuerpo".into());
-        justify_backdrop(&mut spec, "Estas células viajan por el torrente sanguíneo.");
-        assert_eq!(spec.bg.scene.as_deref(), Some("interior-cuerpo"));
+        let story = Story {
+            narrative: true,
+            ..Story::default()
+        };
+        let body = Some("interior-cuerpo");
+        let bodega = backdrop::resolve(&story, "Entró al interior de la bodega.", None, body);
+        assert!(bodega.id.is_none());
+        spec.bg.scene = backdrop::resolve(
+            &story,
+            "Estas células viajan por el torrente sanguíneo.",
+            None,
+            body,
+        )
+        .id;
+        assert_eq!(spec.bg.scene.as_deref(), body);
     }
 
     #[test]
@@ -3996,6 +5461,9 @@ mod tests {
             id: "ic-building".into(),
             slot: "center".into(),
             tint: None,
+            count: None,
+            size: None,
+            faces: None,
         }];
         spec.hero = "props.0".into();
         let mut direction = SceneDirection::basic("mostrar el refugio", "refugio", "centro");
@@ -4131,5 +5599,181 @@ mod tests {
             .find(|w| w.code == "catalog_gap")
             .expect("hueco visible");
         assert!(gap.message.contains("pizarra"), "{}", gap.message);
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "proyecto local exportado en FERIMENTY_REPLAY_DIR"]
+fn replay_saved_scenes() {
+    let dir = std::path::PathBuf::from(std::env::var_os("FERIMENTY_REPLAY_DIR").unwrap());
+    let p: Project =
+        serde_json::from_slice(&std::fs::read(dir.join("local.json")).unwrap()).unwrap();
+    let tokens = StyleTokens::load(&p.ajustes.estilo.preset, None).unwrap();
+    let mut prev: Option<SceneSpec> = None;
+    for b in &p.beats {
+        let state = b.escena.as_ref().unwrap();
+        let mut spec = state.spec.clone();
+        let brief = brief_for(&p, b, ShotKind::Single, &tokens, &[]);
+        super::scene_motifs::apply(
+            &mut spec,
+            &b.texto_narracion,
+            &p.prompt_inicial,
+            None,
+            &p.ajustes.estilo,
+            prev.as_ref(),
+        );
+        let story = Story::new(
+            brief.setting.as_ref().map(|s| s.place.as_str()),
+            prev.iter().map(|s| (String::new(), s.bg.scene.as_deref())),
+            true,
+        );
+        let mut checked = ValidationReport::default();
+        settle_backdrop(
+            &mut spec,
+            &mut checked,
+            None,
+            (&story, &brief),
+            (&p.ajustes.estilo, &tokens, &[]),
+            (false, true),
+        );
+        super::scene_look::apply(&mut spec, &p, &brief, state.direction.as_ref());
+        let report = validate_spec(&json!(spec), &p.ajustes.estilo);
+        assert!(report.ok, "{} {:?}", b.id, report.errors);
+        println!(
+            "{} {:?} {:?} {:?}",
+            b.id,
+            spec.bg.scene,
+            spec.cast
+                .iter()
+                .map(|a| a.look.map(|l| l.variant))
+                .collect::<Vec<_>>(),
+            spec.fragment.as_ref().map(|f| f.svg.len())
+        );
+        let html = ferimenty_scene::compile_to_html(
+            &spec,
+            &tokens,
+            ferimenty_scene::AssetCatalog::embedded(),
+        )
+        .html;
+        std::fs::write(dir.join(format!("{}.html", b.id)), html).unwrap();
+        prev = Some(spec);
+    }
+}
+
+#[cfg(test)]
+mod thing_tests {
+    use super::*;
+
+    #[test]
+    fn a_thing_takes_the_centre_and_a_person_stays() {
+        let beat = crate::segmenter::RuleSegmenter::segment("Teresa mira.", 1)
+            .beats
+            .remove(0);
+        let mut proposed = fallback_spec(&beat, &StyleConfig::default());
+        proposed.template = ferimenty_domain::Template::SoloReaction;
+        proposed.cast = serde_json::from_value(json!([
+            {"id":"cuerpo","slot":"center","pose":"front","expression":"neutral","scale":1.0}
+        ]))
+        .unwrap();
+        proposed.props =
+            serde_json::from_value(json!([{"id":"campana","slot":"above-right"}])).unwrap();
+        let mut thing = proposed.clone();
+        // Sin sujeto del director no se decide: se conserva lo propuesto.
+        frame_thing(&mut thing, "Una cometa sube sobre el puerto.", None, false);
+        assert_eq!(thing, proposed);
+        let mut direction = SceneDirection::basic("", "", "");
+        direction.visual_action = Some(ferimenty_domain::VisualAction {
+            subject: "cometa".into(),
+            subject_kind: Some(ferimenty_domain::SubjectKind::Cosa),
+            ..Default::default()
+        });
+        frame_thing(
+            &mut thing,
+            "Una cometa sube sobre el puerto.",
+            Some(&mut direction),
+            false,
+        );
+        assert!(thing.cast.is_empty());
+        assert_eq!(thing.hero, "props.0");
+        assert_eq!(thing.props[0].slot, "center");
+        assert_eq!(
+            direction.visual_action.as_ref().unwrap().movement,
+            Some(ferimenty_domain::Movement::Alejarse)
+        );
+        let mut person = proposed.clone();
+        frame_thing(
+            &mut person,
+            "Teresa suelta la cometa.",
+            Some(&mut direction),
+            true,
+        );
+        assert_eq!(person, proposed);
+    }
+
+    #[test]
+    fn a_shot_without_subject_keeps_the_thing_and_the_person() {
+        let beat = crate::segmenter::RuleSegmenter::segment("Teresa mira.", 1)
+            .beats
+            .remove(0);
+        let mut first = fallback_spec(&beat, &StyleConfig::default());
+        first.template = ferimenty_domain::Template::PropFocus;
+        first.cast.clear();
+        first.hero = "props.0".into();
+        first.props = serde_json::from_value(json!([
+            {"id":"fe-balloon","slot":"center","count":2,"size":"big"}
+        ]))
+        .unwrap();
+        let mut next = first.clone();
+        next.template = ferimenty_domain::Template::SoloReaction;
+        next.hero = "cast.0".into();
+        next.props.clear();
+        next.cast = serde_json::from_value(json!([
+            {"id":"cuerpo","slot":"center","pose":"corre","expression":"neutral","scale":1.0}
+        ]))
+        .unwrap();
+        let mut shot = next.clone();
+        carry_over(
+            &mut shot,
+            &[&first],
+            ["Un globo se suelta."].into_iter(),
+            "Baja girando.",
+            None,
+            &Default::default(),
+            None,
+        );
+        assert!(shot.cast.is_empty());
+        assert_eq!(shot.props, first.props);
+        // La misma persona cuando la voz no nombra a otra.
+        let mut before = next.clone();
+        before.cast[0].id = "sabio".into();
+        let mut shot = next.clone();
+        carry_over(
+            &mut shot,
+            &[&before],
+            ["Teresa llega."].into_iter(),
+            "Entra despacio.",
+            None,
+            &Default::default(),
+            None,
+        );
+        assert_eq!(shot.cast[0].id, "sabio");
+        assert_eq!(shot.cast[0].pose, "corre");
+    }
+
+    #[test]
+    fn a_drawn_creature_replaces_the_human_figure() {
+        let beat = crate::segmenter::RuleSegmenter::segment("Teresa mira.", 1)
+            .beats
+            .remove(0);
+        let mut spec = fallback_spec(&beat, &StyleConfig::default());
+        spec.cast = serde_json::from_value(json!([
+            {"id":"cuerpo","slot":"center","pose":"neutral","expression":"neutral","scale":1.0}
+        ]))
+        .unwrap();
+        draw_creature(&mut spec, "fm-sirena", "La sirena canta.");
+        assert!(spec.cast.is_empty());
+        assert_eq!(spec.props[0].id, "fm-sirena");
+        assert_eq!(spec.hero, "props.0");
     }
 }

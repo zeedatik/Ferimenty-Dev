@@ -20,6 +20,115 @@ fn id_re() -> &'static Regex {
     R.get_or_init(|| Regex::new(r#"\bid="([A-Za-z][A-Za-z0-9_-]*)""#).expect("regex"))
 }
 
+// El navegador descarta <use> que vuelven a su grupo contenedor.
+// Una definición local hermana sigue teniendo precedencia sobre la biblioteca.
+fn check_instances(svg: &str) -> Result<(), Vec<ValidationIssue>> {
+    let mut ancestors = Vec::new();
+    let mut reader = Reader::from_str(svg);
+    loop {
+        let event = reader.read_event();
+        let open = matches!(event, Ok(Event::Start(_)));
+        match event {
+            Ok(Event::Start(e) | Event::Empty(e)) => {
+                let attr = |key: &str| {
+                    e.attributes()
+                        .flatten()
+                        .find(|a| a.key.as_ref() == key)
+                        .map(|a| a.value.to_string())
+                };
+                let id = attr("id");
+                if open {
+                    ancestors.push(id.clone());
+                }
+                if e.name().as_ref() == "use"
+                    && let Some(link) = attr("href").or_else(|| attr("xlink:href"))
+                    && let Some(target) = link.strip_prefix('#')
+                    && (id.as_deref() == Some(target)
+                        || ancestors.iter().flatten().any(|a| a == target))
+                {
+                    return Err(vec![issue(
+                        "art_recursive_use",
+                        format!("La instancia «{target}» se referencia a sí misma y desaparece."),
+                        format!(
+                            "Usa id=\"{target}_instancia\" en el grupo y conserva href=\"#{target}\" en use. Actualiza las pistas del grupo."
+                        ),
+                    )]);
+                }
+            }
+            Ok(Event::End(_)) => {
+                ancestors.pop();
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Piezas normalizadas a 100 × 100 con el transform usado por las ilustraciones MCP.
+/// Sin una caja conocida no se adivina la geometría de la pieza.
+pub fn covered_actor(svg: &str, actors: &[String], canvas: (u32, u32)) -> Option<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(r"^translate\(([-.0-9]+)[ ,]+([-.0-9]+)\)\s*scale\(([.0-9]+)[ ,]+([.0-9]+)\)$")
+            .unwrap()
+    });
+    let mut reader = Reader::from_str(svg);
+    let mut faces = Vec::new();
+    let mut defs = 0;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) if e.name().as_ref() == "defs" => defs += 1,
+            Ok(Event::End(e)) if e.name().as_ref() == "defs" => defs -= 1,
+            Ok(Event::Start(e) | Event::Empty(e)) if defs == 0 && e.name().as_ref() == "use" => {
+                let attr = |key: &str| {
+                    e.attributes()
+                        .flatten()
+                        .find(|a| a.key.as_ref() == key)
+                        .map(|a| a.value.to_string())
+                };
+                let Some(link) = attr("href") else { continue };
+                let name = link.trim_start_matches('#').to_lowercase();
+                let transform = attr("transform").unwrap_or_default();
+                let Some(c) = re.captures(&transform) else {
+                    continue;
+                };
+                let [x, y, w, h] =
+                    [1, 2, 3, 4].map(|i: usize| c[i].parse::<f32>().unwrap_or_default());
+                let (w, h) = (w * 100., h * 100.);
+                if actors.iter().any(|a| a.eq_ignore_ascii_case(&name)) {
+                    faces.push((name, x + w * 0.5, y + h * 0.24));
+                } else if w > 0.6 * canvas.0 as f32
+                    && h > 0.2 * canvas.1 as f32
+                    && [
+                        "fondo",
+                        "background",
+                        "bosque",
+                        "copas",
+                        "canopy",
+                        "tela",
+                        "cortina",
+                        "paisaje",
+                        "decorado",
+                    ]
+                    .iter()
+                    .any(|k| name.starts_with(k))
+                    && let Some((actor, _, _)) = faces
+                        .iter()
+                        .find(|(_, a, b)| *a > x && *a < x + w && *b > y && *b < y + h)
+                {
+                    return Some(format!(
+                        "La capa «{name}» cruza la cara de «{actor}» y se pinta después."
+                    ));
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    None
+}
+
 fn issue(code: &str, message: String, hint: String) -> ValidationIssue {
     ValidationIssue {
         code: code.into(),
@@ -121,6 +230,7 @@ pub fn expand_assets(
             .filter_map(|c| c.get(1).map(|m| m.as_str().to_owned()))
             .collect()
     };
+    check_instances(scene_inner)?;
     let mut needed: Vec<String> = Vec::new();
     let mut missing: Vec<String> = Vec::new();
     let mut queue = refs(scene_inner);
@@ -181,6 +291,25 @@ pub fn expand_assets(
 mod tests {
     use super::*;
 
+    #[test]
+    fn recursive_instance_cannot_hide_a_library_piece() {
+        let e = expand_assets(
+            r##"<g id="ana"><g><use href="#ana"/></g></g>"##,
+            &split_assets(LIB),
+            10000,
+        )
+        .unwrap_err();
+        assert_eq!(e[0].code, "art_recursive_use");
+    }
+
+    #[test]
+    fn a_wide_foreground_over_the_face_must_be_moved() {
+        let actor = r##"<use href="#dani" transform="translate(850 405) scale(3.2 4.7)"/>"##;
+        let trees = r##"<use href="#copas" transform="translate(0 300) scale(19.2 3.1)"/>"##;
+        let names = ["Dani".to_owned()];
+        assert!(covered_actor(&format!("{actor}{trees}"), &names, (1920, 1080)).is_some());
+        assert!(covered_actor(&format!("{trees}{actor}"), &names, (1920, 1080)).is_none());
+    }
     const LIB: &str = r##"<defs><g id="ana"><circle cx="0" cy="0" r="40"/><use href="#ojos"/></g><g id="ojos"><circle cx="-10" cy="0" r="4"/><circle cx="10" cy="0" r="4"/></g></defs><rect id="fondo" width="10" height="10"/>"##;
 
     #[test]

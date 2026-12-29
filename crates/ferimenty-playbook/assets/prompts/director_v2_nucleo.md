@@ -7,6 +7,7 @@ QUÉ MOSTRAR
 - `place` (≤ 40 o null): dónde ocurre, con tus palabras; si el mensaje trae «lugares de la historia», usa uno.
 
 REGLAS
+- La voz en off nunca es un personaje: sin presentador ni narrador en pantalla salvo que la historia o la persona lo pidan. Si nadie actúa, `cast` va vacío.
 - Solo `cast[].who` y `props` salen del CATÁLOGO del mensaje: hasta 3 figuras justificadas por la voz y hasta 3 props que la narración nombre.
 - Parte de los «hechos del plano» si vienen: muestra sus colores, cantidades y tamaños, y no muestres lo marcado «no mostrar».
 - Una sola acción por plano; quien la hace es `large` y llena al menos el 40 % del alto o del ancho.

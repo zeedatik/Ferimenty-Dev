@@ -20,6 +20,9 @@ fn scene(subject: &str, place: &str, props: &[&str]) -> SceneState {
             id: (*id).into(),
             slot: ["above-left", "above-right", "below-left"][i % 3].into(),
             tint: None,
+            count: None,
+            size: None,
+            faces: None,
         })
         .collect();
     let direction: SceneDirection = serde_json::from_value(json!({

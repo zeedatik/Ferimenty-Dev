@@ -5,13 +5,36 @@ export const MIN_NODOS = 3;
 export const MAX_NODOS = 200;
 export const MIN_RITMO = 1.5;
 export const MIN_PLANO_SEG = 1.5;
+// Espejo de `MIN_DURATION_SEG`, `MAX_DURATION_SEG` y `BRIEF_BELOW_SEG` del dominio.
+export const MIN_DURACION = 5;
+export const MAX_DURACION = 600;
+export const BREVE_BAJO = 30;
+// Espejo de `BASE_VIDEO_PACE` (una prueba del dominio comprueba que coincidan).
+export const RITMO_BASE = 1.15;
+// Multiplicadores sobre el ritmo base; 1,3 es `MAX_USER_SPEED` (~1,5 real).
+export const VELOCIDADES = [1, 1.1, 1.2, 1.3];
+/** Aceleración real del video: sin `ritmo_video` (proyecto anterior) no se acelera. */
+export const ritmoReal = (ajustes) => (ajustes?.ritmo_video ? RITMO_BASE * Math.min(ajustes.ritmo_video, VELOCIDADES.at(-1)) : 1);
+/** Las opciones muestran la aceleración real, no el multiplicador guardado. */
+export const etiquetaVelocidad = (v) => {
+  const real = `${Math.round(RITMO_BASE * Math.min(v, VELOCIDADES.at(-1)) * 100 + 1e-6) / 100}x`;
+  return v === 1 ? `Normal (${real})` : real;
+};
 const PALABRAS_POR_SEG = 2.7;
 const limita = (n, a, b) => Math.min(b, Math.max(a, n));
 const coma = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 
 export const nodosPorRitmo = (duracion, segundos) => (segundos > 0 ? limita(Math.round(duracion / segundos), MIN_NODOS, MAX_NODOS) : MIN_NODOS);
 
+/** Imágenes exactas propuestas: las de siempre, o una cada ~3 s en un video breve. */
+export const nodosPredeterminados = (duracion, general = 12) =>
+  (duracion >= MIN_DURACION && duracion < BREVE_BAJO ? nodosPorRitmo(duracion, 3) : general);
+
+const esBreve = (duracion) => duracion >= MIN_DURACION && duracion < BREVE_BAJO;
+
 export function rangoAutomatico(duracion) {
+  // Video breve: una toma por frase, y ninguna de menos de 2 s.
+  if (esBreve(duracion)) return [1, Math.max(1, Math.min(Math.floor(duracion / 2), nodosPorRitmo(duracion, 3)))];
   const max = limita(Math.round(duracion / 2.5), MIN_NODOS, MAX_NODOS);
   return [limita(Math.round(duracion / 8), MIN_NODOS, max), max];
 }
@@ -19,12 +42,14 @@ export function rangoAutomatico(duracion) {
 /** Fragmento `ajustes` para la API: `nodos_objetivo` y `densidad`. */
 export function densidadApi({ modo, nodos, segundos }, duracion) {
   if (modo === "ritmo") return { nodos_objetivo: nodosPorRitmo(duracion, segundos), densidad: { modo: "ritmo", segundos } };
-  if (modo === "automatico") return { nodos_objetivo: rangoAutomatico(duracion)[1], densidad: { modo: "automatico" } };
+  // En un breve `nodos_objetivo` es solo el tope guardado (el servidor exige 3 como mínimo).
+  if (modo === "automatico") return { nodos_objetivo: esBreve(duracion) ? nodosPorRitmo(duracion, 3) : rangoAutomatico(duracion)[1], densidad: { modo: "automatico" } };
   return { nodos_objetivo: nodos, densidad: { modo: "cantidad" } };
 }
 
 /** Texto del resultado esperado y avisos de compatibilidad con la voz. */
-export function resumenDensidad({ modo, nodos, segundos }, duracion) {
+export function resumenDensidad({ modo, nodos, segundos, velocidad = 1 }, duracion) {
+  const palabrasPorSeg = PALABRAS_POR_SEG * RITMO_BASE * velocidad;
   const avisos = [];
   let texto;
   let ideal;
@@ -39,7 +64,7 @@ export function resumenDensidad({ modo, nodos, segundos }, duracion) {
   }
   const cada = duracion / ideal;
   if (cada < MIN_PLANO_SEG) avisos.push(frase`una imagen cada ${coma(cada)} s es más rápido que el mínimo legible de ${MIN_PLANO_SEG} s.`);
-  else if (cada * PALABRAS_POR_SEG < 4) avisos.push(frase`la voz diría unas ${Math.round(cada * PALABRAS_POR_SEG)} palabras por imagen: muy poco para narrar.`);
+  else if (cada * palabrasPorSeg < 4) avisos.push(frase`la voz diría unas ${Math.round(cada * palabrasPorSeg)} palabras por imagen: muy poco para narrar.`);
   if (cada > 15) avisos.push(frase`una imagen cada ${Math.round(cada)} s se queda mucho tiempo en pantalla; sube la cantidad.`);
   return { texto, avisos, ideal };
 }

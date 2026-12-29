@@ -1,0 +1,10 @@
+{
+  "v":2,"background":"#4c4280","ground":"#8375b7",
+  "nodes":[
+    {"id":"base","shape":"rounded","size":[1.36,0.17,0.66],"at":[0,-0.84,0],"color":"#79dbd6"},
+    {"id":"axis","at":[0,0.08,0]},
+    {"id":"ring","parent":"axis","shape":"torus","rot":[90,0,0],"size":[0.9,0.76,0.9],"color":"#ffc855"},
+    {"id":"core","parent":"axis","shape":"capsule","size":[0.42,0.45,0.42],"color":"#ff7190"}
+  ],
+  "shots":[{"changes":[{"id":"axis","rot":[0,360,0],"jump":0.17},{"id":"core","swing":[0,0,55],"cycles":2}]}]
+}

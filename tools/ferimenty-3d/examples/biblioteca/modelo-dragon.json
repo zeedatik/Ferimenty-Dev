@@ -1,0 +1,17 @@
+{
+ "colors":{"color":"#3FA66B","panza":"#F2E3A0","ala":"#E8894A","bolsa":"#8A5A36"},
+ "parts":[
+  {"shape":"ball","at":[0,0.78,0],"size":[0.42,0.46,0.38]},
+  {"shape":"ball","at":[0,0.72,0.12],"size":[0.3,0.34,0.3],"color":"$panza"},
+  {"shape":"ball","at":[0,1.42,0.05],"size":[0.34,0.3,0.32]},
+  {"shape":"tube","points":[[0,0.65,-0.25],[0,0.35,-0.65],[0.1,0.45,-1.0]],"radius":[0.18,0.04]},
+  {"shape":"cone","at":[0.17,1.74,0],"size":[0.07,0.14,0.07],"color":"$panza","mirror":"x"},
+  {"shape":"cone","at":[0,1.22,-0.3],"size":[0.07,0.1,0.07],"color":"$ala","rot":[-55,0,0],"repeat":{"count":3,"move":[0,-0.24,-0.08]}},
+  {"shape":"wedge","at":[0.7,1.05,-0.2],"size":[0.34,0.3,0.03],"color":"$ala","rot":[0,0,62],"mirror":"x","swing":{"pivot":[0.34,0.95,-0.2],"turn":[0,22,0],"speed":3}},
+  {"shape":"rounded","at":[0.33,0.6,0.22],"size":[0.15,0.13,0.11],"color":"$bolsa"},
+  {"shape":"box","at":[0.33,0.66,0.34],"size":[0.09,0.06,0.01],"color":"#FFF8E8"}
+ ],
+ "face":{"at":[0,1.44,0.37],"size":0.85},
+ "arms":{"at":[0.37,1.0],"length":0.42,"color":"$color"},
+ "legs":{"hip":0.42,"spread":0.22,"color":"$color","shoes":"#2E7A50"}
+}

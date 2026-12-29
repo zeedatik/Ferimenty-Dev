@@ -74,7 +74,14 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
             "unknown_asset" => {
                 if let Some(i) = index_of(&e.path, "/cast/") {
                     let Some(c) = s.cast.get_mut(i) else { continue };
-                    if e.path.ends_with("/id") {
+                    // Si el plano ya tiene un objeto protagonista, no se inventa una persona.
+                    if e.path.ends_with("/id")
+                        && s.hero.starts_with("props.")
+                        && AssetCatalog::embedded().template(s.template).cast_min == 0
+                    {
+                        log.push(format!("personaje `{}` quitado", c.id));
+                        removed_cast.push(i);
+                    } else if e.path.ends_with("/id") {
                         log.push(format!("personaje `{}` -> cuerpo", c.id));
                         c.id = "cuerpo".into();
                     } else if e.path.ends_with("/outfit") {
@@ -117,6 +124,11 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
                 log.push("duracion ajustada a [1.5, 8]".into());
             }
             _ => {}
+        }
+    }
+    for &i in removed_cast.iter().rev() {
+        if i < s.cast.len() {
+            s.cast.remove(i);
         }
     }
     for i in rm_props.into_iter().rev() {
@@ -274,4 +286,29 @@ pub fn autofix(spec: SceneSpec, report: &ValidationReport) -> (SceneSpec, Vec<St
         log.push(format!("hero -> {}", s.hero));
     }
     (s, log)
+}
+
+#[cfg(test)]
+mod person_tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_figure_beside_a_hero_object_is_not_replaced_by_a_person() {
+        let style = ferimenty_domain::StyleConfig::default();
+        let beat: ferimenty_domain::Beat = serde_json::from_value(serde_json::json!({
+            "id": "b01", "texto_narracion": "Un globo sube.", "concepto": "globo", "tipo": "prop",
+            "emocion": "neutral", "fase": "gancho", "duracion_estimada_seg": 4.0,
+            "personajes_presentes": []
+        }))
+        .unwrap();
+        let mut spec = crate::fallback_spec(&beat, &style);
+        spec.hero = "props.0".into();
+        spec.cast = serde_json::from_value(serde_json::json!([
+            {"id":"globo","slot":"below-left","pose":"front","expression":"neutral","scale":1.0}
+        ]))
+        .unwrap();
+        let report = crate::validate_spec(&serde_json::json!(spec), &style);
+        let (fixed, _) = autofix(spec, &report);
+        assert!(fixed.cast.is_empty());
+    }
 }

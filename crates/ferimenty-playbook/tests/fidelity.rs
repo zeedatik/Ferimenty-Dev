@@ -55,10 +55,10 @@ fn explanatory_nouns_keep_devices_and_ignore_the_opening_question() {
             .into_iter()
             .map(|(_, id)| id)
             .collect();
-    for id in ["ic-wifi", "ic-device-mobile", "ic-wave-sine", "ic-router"] {
+    for id in ["ic-wifi", "fe-mobile-phone", "ic-wave-sine", "ic-router"] {
         assert!(ids.contains(id), "faltó {id} entre {ids:?}");
     }
-    assert!(!ids.contains("ic-help") && !ids.contains("ic-phone"));
+    assert!(!ids.contains("ic-help") && !ids.contains("fe-telephone"));
 }
 
 #[test]
@@ -66,11 +66,11 @@ fn automatic_object_suggestions_omit_explicit_absence() {
     let mut brief = n01_brief();
     brief.beat.narration = "La bicicleta funciona sin un motor. No hay ninguna batería.".into();
     let suggested = informative_nouns(&brief);
-    assert!(suggested.iter().any(|(_, id)| id == "ic-bike"));
+    assert!(suggested.iter().any(|(_, id)| id == "fe-bicycle"));
     assert!(
         !suggested
             .iter()
-            .any(|(_, id)| matches!(id.as_str(), "ic-engine" | "ic-battery"))
+            .any(|(_, id)| matches!(id.as_str(), "ic-engine" | "ic-battery" | "fe-battery"))
     );
     brief
         .beat
@@ -79,7 +79,7 @@ fn automatic_object_suggestions_omit_explicit_absence() {
     assert!(
         informative_nouns(&brief)
             .iter()
-            .any(|(_, id)| id == "ic-battery")
+            .any(|(_, id)| id == "fe-battery")
     );
 }
 
@@ -89,7 +89,7 @@ fn a_modifier_alone_does_not_resolve_an_object() {
     let element = ferimenty_playbook::fidelity::resolve_element("escaparate vacío", &brief);
     assert_ne!(element.id.as_deref(), Some("ic-mood-empty"));
     let envelope = ferimenty_playbook::fidelity::resolve_element("sobre", &brief);
-    assert_eq!(envelope.id.as_deref(), Some("ic-mail"));
+    assert_eq!(envelope.id.as_deref(), Some("fe-envelope"));
     let location = ferimenty_playbook::fidelity::resolve_element("invernadero", &brief);
     assert_ne!(location.id.as_deref(), Some("moneda"));
 }
@@ -237,10 +237,8 @@ fn what_the_catalog_cannot_draw_is_a_gap_not_a_silent_loss() {
         let r = resolve_element(text, &brief);
         assert!(r.kind.is_none(), "{text} no se puede dibujar todavía");
     }
-    assert_eq!(
-        narration_gaps("El sabio trabaja en la oficina"),
-        vec!["fondo de oficina"]
-    );
+    // La oficina ya tiene fondo propio: dejó de ser un hueco.
+    assert!(narration_gaps("El sabio trabaja en la oficina").is_empty());
     assert_eq!(catalog_gap("oficina").code, "catalog_gap");
 }
 
@@ -509,7 +507,7 @@ fn the_library_resolves_what_the_own_catalog_lacks_and_the_catalog_wins_first() 
     let r = resolve_element("balón", &brief);
     assert_eq!(
         (r.kind.as_deref(), r.id.as_deref(), r.via.as_deref()),
-        (Some("prop"), Some("ic-ball-football"), Some("library"))
+        (Some("prop"), Some("fe-soccer-ball"), Some("library"))
     );
     assert_eq!(r.how.as_deref(), Some("lexico"));
     assert!(r.score.unwrap() >= 70);
@@ -529,7 +527,7 @@ fn the_library_resolves_what_the_own_catalog_lacks_and_the_catalog_wins_first() 
     assert_eq!(forced.text, "reloj @dibujo");
     // un símbolo fijado que no existe no se obedece
     let r = resolve_element("balón @ic-no-existe", &brief);
-    assert_eq!(r.id.as_deref(), Some("ic-ball-football"));
+    assert_eq!(r.id.as_deref(), Some("fe-soccer-ball"));
     // sin coincidencia es un hueco registrado, no un icono cualquiera
     let r = resolve_element("capitalismo salvaje", &brief);
     assert!(r.kind.is_none() && r.id.is_none());
@@ -550,7 +548,7 @@ fn a_pinned_symbol_survives_the_image_prompt_round_trip() {
     finish_action(&mut va, &brief);
     assert_eq!(va.resolved[0].id.as_deref(), Some("ic-ball-basketball"));
     assert_eq!(va.resolved[0].via.as_deref(), Some("user"));
-    assert_eq!(va.resolved[1].id.as_deref(), Some("ic-building-stadium"));
+    assert_eq!(va.resolved[1].id.as_deref(), Some("estadio"));
     assert!(action_prompt(&va).contains("balón @ic-ball-basketball"));
     // el símbolo fijado no cuenta en el límite de 24 caracteres de la etiqueta
     let mut long = parse_action_prompt(
@@ -573,7 +571,7 @@ fn nouns_of_the_narration_are_expected_and_missing_ones_are_composed_by_rust() {
     let brief = brief_of(&p);
     let nouns = narration_nouns(&brief);
     let elements: Vec<&str> = nouns.iter().map(|(_, e)| e.as_str()).collect();
-    assert!(elements.contains(&"prop:ic-map") && elements.contains(&"prop:ic-ball-football"));
+    assert!(elements.contains(&"prop:fe-world-map") && elements.contains(&"prop:fe-soccer-ball"));
     assert!(nouns.len() <= MAX_NOUN_EXPECTATIONS);
 
     let reply = json!({
@@ -583,19 +581,19 @@ fn nouns_of_the_narration_are_expected_and_missing_ones_are_composed_by_rust() {
     let d = parse_direction(&reply, &brief).unwrap();
     assert_eq!(
         d.visual_action.as_ref().unwrap().resolved[0].id.as_deref(),
-        Some("ic-map")
+        Some("fe-world-map")
     );
     let mut spec = spec_json("front", None);
     let missing = missing_drawables(&brief, Some(&d), &spec_of(&spec));
     assert!(
         missing
             .iter()
-            .any(|m| m.element == "prop:ic-map" && m.origin == "accion")
+            .any(|m| m.element == "prop:fe-world-map" && m.origin == "accion")
     );
-    assert!(missing.iter().any(|m| m.element == "prop:ic-ball-football"));
+    assert!(missing.iter().any(|m| m.element == "prop:fe-soccer-ball"));
     let hint = coverage_hint(&missing);
     assert!(
-        hint.starts_with("falta: ") && hint.contains("(prop ic-map)"),
+        hint.starts_with("falta: ") && hint.contains("(prop fe-world-map)"),
         "{hint}"
     );
 
@@ -611,7 +609,7 @@ fn nouns_of_the_narration_are_expected_and_missing_ones_are_composed_by_rust() {
         .map(|p| p["id"].as_str().unwrap())
         .collect();
     assert!(
-        ids.contains(&"ic-map") && ids.contains(&"ic-ball-football"),
+        ids.contains(&"fe-world-map") && ids.contains(&"fe-soccer-ball"),
         "{ids:?}"
     );
     let slots: std::collections::BTreeSet<&str> = spec["props"]
@@ -723,4 +721,20 @@ fn actor_direction_and_fear_do_not_invent_an_arrow_or_a_ghost() {
         nouns.iter().any(|(word, _)| word == "fantasma"),
         "{nouns:?}"
     );
+}
+
+#[test]
+fn a_requested_thing_is_found_by_its_head_and_never_becomes_a_person() {
+    let mut brief = n01_brief();
+    brief.cast.clear();
+    brief.beat.narration = "Miraron el jardín.".into();
+    let resolved = |phrase: &str| ferimenty_playbook::fidelity::resolve_element(phrase, &brief);
+    for phrase in ["girasoles amarillos", "tres tortuguitas"] {
+        let found = resolved(phrase);
+        assert_eq!(found.kind.as_deref(), Some("prop"), "{phrase}");
+        assert!(found.id.is_some_and(|id| id.starts_with("fe-")), "{phrase}");
+    }
+    for phrase in ["estrategia de crecimiento", "horizonte despejándose"] {
+        assert_eq!(resolved(phrase).id, None, "{phrase}");
+    }
 }

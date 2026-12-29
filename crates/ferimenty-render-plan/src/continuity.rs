@@ -251,6 +251,9 @@ mod tests {
             id: "ic-gift".into(),
             slot: "below-right".into(),
             tint: Some("rojo".into()),
+            count: None,
+            size: None,
+            faces: None,
         });
         let mut b = scene();
         b.cast[0].pose = "front".into();
@@ -260,6 +263,9 @@ mod tests {
             id: "ic-key".into(),
             slot: "below-right".into(),
             tint: None,
+            count: None,
+            size: None,
+            faces: None,
         });
         let links = link_shots(&[shot(&a), shot(&b), shot(&c)]);
         assert!(links[1].hold);

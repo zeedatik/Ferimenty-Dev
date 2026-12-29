@@ -1,6 +1,54 @@
 # Ferimenty — Documentación base
 
+[Idiomas, portadas, videos importados y montajes propios](integracion-variantes-portadas-y-montajes.md) · [Guía de montaje para las IA](montaje-agentes.md)
+
+[3D · Codificación por clip, geometría compartida y edición parcial por MCP](estado-3d-y-tiempos.md#codificación-por-clip-geometría-compartida-y-edición-parcial) · [Cómo corregir una escena](direccion-agentes-3d.md#corregir-un-detalle-sin-reenviar-la-escena)
+
+[Vistas previas en caché y renderizado progresivo](estado-3d-y-tiempos.md#vistas-previas-y-renderizado-progresivo) · [Guía de integración](integracion-3d-agentes.md#caché-y-clips-en-segundo-plano)
+
+[Rendimiento del editor y de escenas compartidas](estado-3d-y-tiempos.md#imagen-del-editor-y-comprobación-de-escenas-compartidas)
+
+[Dirección libre para agentes 3D · Intención, diseño, ritmo y revisión](direccion-agentes-3d.md)
+
+[Dirección de objetos y encuadre antes de la vista previa](estado-3d-y-tiempos.md) · [Guía de agarres](biblioteca-3d.md#objetos-en-la-mano-y-dirección-de-la-acción)
+
+[Próxima compilación · Componentes 3D, paquete Mac y verificación MCP](integracion-3d-agentes.md#próxima-compilación-de-ferimenty)
+
+[Prueba breve de patas articuladas y detalle de calle](descubrimiento-3d.md#criaturas-bípedas-y-detalle-de-calle)
+
+[Acción inicial, encuadre por sujeto y descubrimientos · El helado fugitivo](descubrimiento-3d.md)
+
+[Dirección por palabra y apoyo de pies · Entrega exprés](direccion-vertical.md)
+
+[Movimiento natural, anticipación y entorno · Ensayo de Rayo](movimiento-natural-3d.md)
+
+[Encuadre, desplazamiento y contacto en 3D](puesta-escena-3d.md) · [Ensayo autónomo de Rayo](../pruebas/agente-escena/README.md)
+
+[La dieta del pastel · Prueba autónoma con el MCP 3D](../pruebas/agente-3d/README.md)
+
+[Dirección 3D por palabra, continuidad, revisión MCP y piloto de la palanca](direccion-palanca.md)
+
+[Actuación facial v2 y diálogo](direccion-3d.md#actuación-de-rostro-y-diálogo-en-v2) · [Pruebas de Nico y Lía](../pruebas/3d-actuacion/README.md)
+
+[Próxima compilación 3D en Mac y conexión de RGB24 con el ensamblador](relevo-3d-1080p.md)
+
+[Dirección por escena, anatomía de bloques y revisión de movimiento](direccion-3d.md) · [Video de la gallina](../releases/Mac/Ferimenty-Gallina-v2.mp4)
+
+[Guía de integración del motor 3D para el siguiente agente](integracion-3d-agentes.md)
+
+[Avenida, articulaciones y fonemas](motor-3d.md#avenida-articulaciones-y-fonemas) · [Video de prueba](../releases/Mac/Ferimenty-3D-avenida.mp4)
+
+[Mallas trianguladas, exteriores y voz](motor-3d.md#mallas-y-exteriores) · [Prueba de contacto y diálogo](../pruebas/3d-mallas/README.md)
+
+El [motor externo 3D en Rust](motor-3d.md) incluye [generación automática desde el guion](motor-3d.md#generación-automática-desde-el-guion) con [personajes y lugares diseñados por el modelo](motor-3d.md#diseño-del-reparto-y-de-los-lugares-con-el-modelo-configurado), [esqueletos adaptativos](motor-3d.md#esqueletos-adaptativos), [recorridos y transiciones](motor-3d.md#recorridos-y-transiciones), [perfiles y fichas reutilizables](motor-3d.md#perfiles-de-dirección-y-fichas-reutilizables), [narración y diálogo](motor-3d.md#narración-y-diálogo), [colisiones y articulación](motor-3d.md#colisiones-y-articulación), [actuación, iluminación y materiales](motor-3d.md#actuación-iluminación-y-materiales), [cámara y gestos en v2](motor-3d.md#cámara-y-gestos-en-v2), modelado por piezas y exportación MP4 o JPEG.
+
+[Estado del 3D, pendientes y cómo bajar los tiempos](estado-3d-y-tiempos.md) · [Biblioteca 3D: modelos y escenarios propios](biblioteca-3d.md)
+
 Ferimenty genera videos de historias con IA local. El núcleo implementado usa Rust hexagonal, SQLite y un front HTML/CSS/JS. El contrato del futuro servicio de cuentas y pagos describe MongoDB y un proxy con TLS.
+
+El [replanteamiento de la ilustración local](replanteamiento-ilustracion-local.md) reúne el diagnóstico de Dani, las prioridades de implementación y las pruebas propuestas.
+
+Consulta la [revisión de los proyectos de Dani](continuidad.md#revisión-de-los-dos-proyectos-de-dani--2026-12-19) para comprobar el alcance de los cambios de manos, capas, carga del proyecto y ensamble.
 
 Para las ilustraciones locales, consulta [la identidad al girar](contratos/ESTILOS-Y-ENTIDADES.md#identidad-al-girar), [la cámara según la emoción](contratos/ESCENAS-FIDELIDAD.md#cámara-según-la-emoción) y [los ejemplos en video](video-exportaciones.md#reacciones-individuales).
 
@@ -17,6 +65,8 @@ Para ver cómo una caminata continúa después de un corte, consulta [luz y cont
 Para dirigir una sonrisa, una mirada o el contacto con una puerta, consulta [expresiones y acciones con objetos](video-exportaciones.md#expresiones-y-acciones-con-objetos).
 
 Para sincronizar gestos con la voz y dirigir recorridos, consulta [movimiento de personajes](video-exportaciones.md#movimiento-de-personajes). Para dirigir las poses, consulta [manos y articulaciones](contratos/ESTILOS-Y-ENTIDADES.md#manos-y-articulaciones) y las [interacciones de dos personajes](contratos/ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes).
+
+Consulta también [el mismo video en dos idiomas](contratos/IDIOMAS.md) y [la publicación del video terminado](contratos/PUBLICACION.md).
 
 ## Estado de la documentación
 

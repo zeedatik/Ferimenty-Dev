@@ -88,7 +88,7 @@ ferimenty/
 | `ferimenty-adapter-tts-http` | Salida | `SpeechSynthesizer` contra sidecar `127.0.0.1` (eSpeak NG) y motor Qwen3-TTS (contrato v14): instalador con hash de pesos y entorno de Python aislado, servicio hijo, voces propias | `domain`, `ports` | `reqwest`, `tokio`, `serde_json`, `async-trait`, `sha2`, `tempfile` (preparación de voces) |
 | `ferimenty-adapter-align-proportional` | Salida | `SubtitleAligner` por reparto proporcional a caracteres | `domain`, `ports` | `async-trait` |
 | `ferimenty-adapter-http` | Entrada | API REST, SSE, `/media`, servir `front/` | `domain`, `ports` | `axum`, `tower-http`, `tokio`, `tokio-stream`, `serde`, `serde_json` |
-| `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos) | `rmcp`, `axum`, `tokio`, `serde`, `serde_json`, `jsonschema`, `image`, `base64`, `getrandom`, `hex`, `subtle`, `tempfile` |
+| `ferimenty-adapter-mcp` | Entrada | Servidor MCP (herramientas, recursos, prompts) | `domain`, `ports`, `playbook` (solo lectura de recursos), `scene` (solo el catálogo `models_3d`) | `rmcp`, `axum`, `tokio`, `serde`, `serde_json`, `jsonschema`, `image`, `base64`, `getrandom`, `hex`, `subtle`, `tempfile` |
 | `ferimenty-transport-tls` | Transporte | Listener TLS de Axum común a macOS y Cloud | — | `axum`, `tokio`, `tokio-rustls` |
 | `ferimenty` (bin) | Composición | Lee config, construye adaptadores (reales o fakes del testkit), inyecta `SystemClock`/`RandomIdGen`, arranca HTTPS/HTTP y MCP, CLI | todos los de núcleo local (incl. `transport-tls` y `testkit` como dependencia normal, para el perfil `fake`); ninguno de Cloud | `clap`, `tokio`, `tracing-subscriber`, `chrono` |
 | `ferimenty-cloud-core` | Cloud, dominio | Casos de uso y puertos de Cloud: cuentas, sesiones, lista de espera W0, tickets, suscripciones y `billing` | `licensing` | `serde`, `serde_json`, `thiserror`, `async-trait`, `sha2`, `hex`, `base64`, `ed25519-dalek`, `hmac`, `argon2`, `subtle`, `tokio`, `tracing` |
@@ -176,7 +176,7 @@ pub struct Project {
     pub id: ProjectId,
     pub nombre: String,
     pub prompt_inicial: String,
-    pub duracion_objetivo_seg: f32,          // 30..=600
+    pub duracion_objetivo_seg: f32,          // 5..=600 (ver «Videos breves» en CAMBIO-15)
     pub estado: PipelineState,
     pub version: u64,                         // concurrencia optimista; +1 por escritura
     pub ajustes: ProjectSettings,
@@ -515,7 +515,7 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/arranque/vision-local/instalar`, `POST /api/arranque/vision-local/cancelar`, `POST /api/arranque/vision-local/omitir` | `202` / `200` con el estado | opcional: descarga `qwen3-vl:2b` con Ollama para la revisión visual local; no entra en `completo`; el estado trae `vision_local {estado, modelo, bytes_hechos, bytes_total, mensaje}` |
 | `POST /api/arranque/difusion-local/instalar`, `POST /api/arranque/difusion-local/cancelar`, `POST /api/arranque/difusion-local/omitir` | `202` / `200` con el estado | opcional, solo Mac con Apple Silicon: instala Stable Diffusion 1.5 y un entorno de Python aislado (pesos y dependencias con hash); el estado trae `difusion_local {disponible, estado, bytes_hechos, bytes_total, mensaje}`; no entra en `completo` |
 | `POST /api/arranque/modelo-local/cancelar`, `POST /api/arranque/modelo-local/omitir` | `200` con el estado | omitir da el modelo local por resuelto; `409` si hay una descarga en curso |
-| `POST /api/arranque/conectar-ia` | `{resultados:[{cliente,resultado,mensaje}],reiniciar[]}` | cuerpo `{client: auto|estado|codex|claude-code|claude-desktop}` (`estado` no cambia nada y devuelve `{clientes:[{id,cliente,instalado,estado}]}` con `estado` = `conectado`, `sin_conectar`, `distinto`, `no_instalado` o `error`); misma lógica que `ferimenty connect`; `400` si el cliente no es válido |
+| `POST /api/arranque/conectar-ia` | `{resultados:[{cliente,resultado,mensaje}],reiniciar[]}` | cuerpo `{client: auto|estado|codex|claude-code|claude-desktop|opencode|openclaw}` (`estado` no cambia nada y devuelve `{clientes:[{id,cliente,instalado,estado}]}` con `estado` = `conectado`, `sin_conectar`, `distinto`, `no_instalado` o `error`); misma lógica que `ferimenty connect`; `400` si el cliente no es válido |
 | `GET /api/cuenta` | `{estado:sin_decidir\|invitado\|vinculada,decidido,plan:gratis\|premium,correo:null,usuario,cuota:{limite\|null,usados,restan\|null,reinicia_en,aplicada},origen,conexion:ok\|sin_conexion,vinculo:null\|{estado:pendiente\|vinculada\|expirada\|error,codigo,expira_en}}` | cuenta (docs/notas-agente-cuenta.md); `limite:null` = sin tope; `aplicada:false` = sin licencia firmada vigente, la cuota solo se muestra; `correo` siempre `null` (Cloud no lo entrega a la app) |
 | `POST /api/cuenta/vincular` | `202 {codigo,url,expira_en,navegador_abierto}` | cuerpo `{}`; código de dispositivo + sondeo en segundo plano; `503` sin conexión o sin llaves de confianza; `422` sin documentos aceptados |
 | `GET /api/cuenta/vincular` | `{estado,codigo,expira_en}` | `404` si nunca se inició (y no está vinculada) |
@@ -541,6 +541,8 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/cuenta/continuar-sin-cuenta`, `POST /api/cuenta/cerrar-sesion` | mismo cuerpo que `GET /api/cuenta` | cuerpo `{}`; continuar deja `decidido=true` con `estado=invitado` (1 video al día); cerrar sesión vuelve a `invitado` |
 | `POST /api/cuenta/abrir-web` | `{url,navegador_abierto}` | cuerpo `{destino:cuenta\|planes}`; abre la web oficial en el navegador del sistema; el cobro y el cambio de plan ocurren solo allí (DD-13) |
 | `GET /api/presets-estilo` | `{presets:[{id,nombre,aspectos,plantillas[]}]}` | del `playbook` |
+| `GET /api/animacion-3d` | `{available,reason,engine,limit,unlimited,used_today,resets_at}` | `reason`: `sin_motor`, `sin_cuota_configurada` o `cupo_agotado` |
+| `GET /api/proyectos/{id}/animacion-3d` | lo anterior para ese proyecto, más `{scenes,ready}` | escenas 3D entregadas; `ready` = se puede ensamblar en 3D |
 | `GET /api/tonos-guion`, `GET /api/restricciones-guion` | `{tonos:{slug:descripcion}}`, `{restricciones:{...}}` | igual que el original |
 | `GET /api/voces` | `{voces:[{id,nombre,idioma,tipo:"builtin"\|"sample",calidad?,genero?,requiere_modelo?}], clonacion:{disponible,estado}, motor:{estado,...}}` | v14: `clonacion.estado` es `disponible`, `modelo_no_descargado` (hay motor, faltan los pesos) o `proximamente` (sin motor). `calidad`: `alta` (Qwen3-TTS) o `baja` (respaldo `say`/eSpeak) |
 | `GET /api/voces/atestacion` | `{version,sha256,titulo,declaraciones[],texto,minimo_seg,maximo_seg,recomendado_seg,tamano_maximo_bytes,maximo_voces_propias}` | v14: texto vigente de la atestación, tal cual el de la política de voz §3, y su huella |
@@ -579,11 +581,17 @@ Base `http://127.0.0.1:8787` (solo loopback por defecto). Errores: `application/
 | `POST /api/proyectos/{id}/escenas/{nodo}/imagen/revertir` | `{revision}` -> 200 `{lanzado:false, warnings, obsoletos, reensamblar, beat}` | restaura una versión anterior; la vigente se archiva |
 | `PUT /api/proyectos/{id}/escenas/{nodo}/spec` | `SceneSpec` (JSON) -> `SceneSubmitReport` | valida + autocorrige + captura si `?nivel=completo` |
 | `POST /api/proyectos/{id}/escenas/{nodo}/validar` | `{nivel:"esquema"|"completo"}` -> `ValidationReport` | |
+| `GET /api/proyectos/{id}/variantes` | `{idioma, versiones:[{idioma, estado: traduciendo\|listo\|error, proyecto?, nombre?, fase?, mensaje?}], idiomas:[…como en `salidas`], origen:{origen, idioma}\|null, disponibles:[idioma]}` | el mismo video en otros idiomas (proyectos vinculados que reutilizan las imágenes) |
+| `GET /api/proyectos/{id}/salidas` | `{proyecto, estado, version, terminado, video, videos, trabajo, montaje, publicacion:{titulo, descripcion, hashtags, portada, completa, falta}, idiomas:[{idioma, proyecto?, nombre?, original, estado, fase?, video, trabajo, fallo, mensaje?}], huella}` | todo lo que el proyecto puede enseñar, original primero; `huella` cambia cuando cambia algo aunque lo haga otro proceso (MCP) |
+| `POST /api/proyectos/{id}/variantes` | `{idioma, estado, proyecto?, ya_existia, trabajo?}` | cuerpo `{language: es\|en, translations?, start?}`; 2D o 3D (ids `s01` o `b01`); sin `translations` traduce el modelo local y responde `traduciendo` enseguida; `422` si en 2D faltan imágenes, el idioma es el mismo o la traducción sigue en el idioma original |
+| `GET /api/proyectos/{id}/publicacion` | `{proyecto, limites:{hashtags_total, hashtags_del_tema, gancho, tope_comun_de_las_redes, titulo_max, redes[]}, portada:{ancho, alto, viewbox, existe, archivo}, guardada:{title, hashtags, hook, caption, portada}|null, entrega}` | propuesta de publicación del video: 3 hashtags del tema + 1 de gancho (tope = la red más estricta) y portada con la proporción del video; la portada se sirve en `/media/proyectos/{id}/publicacion/portada.png` |
+| `PUT /api/proyectos/{id}/publicacion` | `{guardada, hashtags_en_orden, avisos, entrega}` | cuerpo `{title, hashtags[], hook, cover_svg?}`; `422` si no cumple los límites o la ilustración; deja copia en la carpeta de entrega |
+| `POST /api/entrega/abrir` | `{ruta, abierta}` | abre en el Finder (o el explorador) la carpeta de entrega de videos (`[delivery]`, p. ej. `~/Documents/Ferimenty`); `404` si la entrega está apagada; `GET /api/salud` trae `carpeta_entrega` |
 | `POST /api/proyectos/{id}/escenas/{nodo}/movimiento/vista-previa` | `{tiempos?:number[1..8], max_px?:256..1024}` -> `{tiempos, fotogramas:["data:image/jpeg;base64,..."], informe}` | solo `animated_html` con voz; no guarda nada; requiere Chromium |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-imagen` | `{modo?:"llm"|"plantilla"}` -> `{lanzado:true, job_id}` | nombre heredado |
 | `POST /api/proyectos/{id}/nodos/{nodo}/regenerar-audio` | -> `{lanzado:true, job_id}` | heredado |
 | `GET /api/trabajos/{job_id}` | `Job` | |
-| `GET /media/proyectos/{id}/{png|audio|renders}/{archivo}` | binario con `Range` | **solo loopback**; resolución por `ArtifactStore::resolve` |
+| `GET /media/proyectos/{id}/{png|audio|renders|publicacion}/{archivo}` | binario con `Range` | **solo loopback**; resolución por `ArtifactStore::resolve` |
 | `GET /`, `/proyecto.html`, `/editor.html`, `/css/*`, `/js/*`, `/assets/*` | estáticos de `front/` con `Cache-Control: no-store` en desarrollo | |
 
 `PipelineStatus` (usado por la vista de estado y por `get_project_status` de MCP):

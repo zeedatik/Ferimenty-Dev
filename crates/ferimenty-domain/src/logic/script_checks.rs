@@ -4,7 +4,7 @@
 //! de `bench/twil/ronda5/`.
 
 use crate::logic::llm_text::strip_sound_annotations;
-use crate::logic::timeline::{WORDS_PER_SECOND, count_words};
+use crate::logic::timeline::{BRIEF_BELOW_SEG, WORDS_PER_SECOND, count_words};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
@@ -32,12 +32,26 @@ pub struct WordsBand {
     /// Fuera de este rango la longitud es un error.
     pub hard_min: u32,
     pub hard_max: u32,
+    /// Video breve: no se exige protagonista con nombre ni arco (`BRIEF_BELOW_SEG`).
+    #[serde(default)]
+    pub brief: bool,
 }
 
 pub fn words_band(duration_s: f32) -> WordsBand {
+    band_for(duration_s, duration_s < BRIEF_BELOW_SEG)
+}
+
+fn band_for(duration_s: f32, brief: bool) -> WordsBand {
     let target = (duration_s * WORDS_PER_SECOND).round().max(1.0);
     let (min, max, hard_min, hard_max) = if duration_s <= 15.0 {
-        (target - 6.0, target + 6.0, target - 12.0, target + 12.0)
+        // Márgenes proporcionales: unas palabras de más doblan un video de 5 s. El mínimo deja
+        // al menos tres palabras para cada una de las tres imágenes.
+        (
+            (target * 0.80).floor().max(9.0),
+            (target * 1.20).ceil(),
+            (target * 0.65).floor().max(6.0),
+            (target * 1.35).ceil(),
+        )
     } else {
         (
             (target * 0.85).round(),
@@ -53,12 +67,33 @@ pub fn words_band(duration_s: f32) -> WordsBand {
         max: u(max),
         hard_min: u(hard_min),
         hard_max: u(hard_max),
+        brief,
     }
 }
 
 pub fn story_words_band(duration_s: f32, depth: Option<crate::StoryDepth>) -> WordsBand {
-    let nominal = words_band(duration_s);
-    let Some(depth) = depth else { return nominal };
+    graded(words_band(duration_s), depth)
+}
+
+/// Banda de un video que DURA `final_s` segundos con la voz acelerada `pace` veces: hay que escribir
+/// las palabras de `final_s * pace` segundos de voz. Lo breve se decide por la duración final.
+pub fn paced_words_band(final_s: f32, pace: f32, depth: Option<crate::StoryDepth>) -> WordsBand {
+    graded(band_for(final_s * pace, final_s < BRIEF_BELOW_SEG), depth)
+}
+
+pub fn project_words_band(p: &crate::Project) -> WordsBand {
+    paced_words_band(
+        p.duracion_objetivo_seg,
+        p.ajustes.video_pace(),
+        p.ajustes.profundidad_historia,
+    )
+}
+
+fn graded(nominal: WordsBand, depth: Option<crate::StoryDepth>) -> WordsBand {
+    // En un video breve no hay sitio para graduar la profundidad del relato.
+    let Some(depth) = depth.filter(|_| !nominal.brief) else {
+        return nominal;
+    };
     let (min, target, max) = match depth {
         crate::StoryDepth::Low => (82, 90, 98),
         crate::StoryDepth::Medium => (90, 100, 108),
@@ -72,6 +107,7 @@ pub fn story_words_band(duration_s: f32, depth: Option<crate::StoryDepth>) -> Wo
         max: words(max),
         hard_min: min,
         hard_max: nominal.hard_max,
+        brief: false,
     }
 }
 
@@ -654,8 +690,10 @@ pub fn check_script_with_language(
         out.errors.push(Finding::new(
             "script_length_long",
             format!(
-                "el guion tiene {words} palabras y debe tener entre {} y {}: recorta lo accesorio y conserva el final",
-                band.min, band.max
+                "el guion tiene {words} palabras y debe tener entre {} y {}: sobran al menos {}. Quita frases completas, las que repiten o solo adornan; conserva quién hace qué y el final; no reescribas ni añadas frases",
+                band.min,
+                band.max,
+                words.saturating_sub(band.max)
             ),
         ));
     } else if words < band.min || words > band.max {
@@ -711,6 +749,7 @@ pub fn check_script_with_language(
         })
         .cloned();
     match &protagonist {
+        _ if band.brief => {}
         Some(p) => {
             if p.first_word > 40 {
                 out.errors.push(Finding::new(
@@ -768,13 +807,13 @@ pub fn check_script_with_language(
         ));
     }
     // Una primera frase larga solo avisa (medido: reescribir por esto empeoraba el protagonista).
-    if first_words > 22 || (first_words < 4 && words > 0) {
+    if !band.brief && (first_words > 22 || (first_words < 4 && words > 0)) {
         out.warnings.push(Finding::new(
             "script_hook_weak",
             format!("la primera frase tiene {first_words} palabras: debe tener entre 8 y 22"),
         ));
     }
-    if !has_hook_signal(&format!("{first} {second}")) {
+    if !band.brief && !has_hook_signal(&format!("{first} {second}")) {
         out.warnings.push(Finding::new(
             "script_hook_weak",
             "la primera frase no plantea una pregunta, un peligro ni una sorpresa",
@@ -853,6 +892,200 @@ pub fn check_script_with_language(
     out
 }
 
+// ---------- recorte de red de seguridad ----------
+
+/// Palabras de la idea que no identifican de qué trata.
+const IDEA_FILLER: &[&str] = &[
+    "about",
+    "algo",
+    "cada",
+    "como",
+    "cuando",
+    "cuenta",
+    "desde",
+    "documental",
+    "donde",
+    "entre",
+    "esta",
+    "este",
+    "from",
+    "hace",
+    "hacia",
+    "hasta",
+    "historia",
+    "para",
+    "pero",
+    "porque",
+    "sobre",
+    "that",
+    "this",
+    "tiene",
+    "video",
+    "with",
+];
+
+/// Abreviaturas cuyo punto no cierra una frase.
+const ABBREVIATIONS: &[&str] = &[
+    "dr", "dra", "etc", "mr", "mrs", "sr", "sra", "srta", "st", "ud", "uds",
+];
+
+/// Frases completas de un párrafo, sin el resto que no termina en puntuación.
+fn sentences(paragraph: &str) -> Vec<String> {
+    split_sentences(paragraph).0
+}
+
+/// Frases completas y, aparte, el resto sin puntuación final. No se corta dentro de una cita.
+pub(crate) fn split_sentences(paragraph: &str) -> (Vec<String>, String) {
+    let chars: Vec<char> = paragraph.chars().collect();
+    let mut out = Vec::new();
+    let (mut start, mut i) = (0, 0);
+    let (mut angled, mut open) = (0i32, false);
+    let quote = |c: char, angled: &mut i32, open: &mut bool| match c {
+        '«' | '“' => *angled += 1,
+        '»' | '”' => *angled -= 1,
+        '"' => *open = !*open,
+        _ => {}
+    };
+    while i < chars.len() {
+        let c = chars[i];
+        quote(c, &mut angled, &mut open);
+        i += 1;
+        if !matches!(c, '.' | '?' | '!' | '…') {
+            continue;
+        }
+        while i < chars.len() && matches!(chars[i], '.' | '?' | '!' | '…' | '»' | '”' | '"' | ')')
+        {
+            quote(chars[i], &mut angled, &mut open);
+            i += 1;
+        }
+        if angled > 0 || open || chars.get(i).is_some_and(|n| !n.is_whitespace()) {
+            continue;
+        }
+        if chars[i..]
+            .iter()
+            .find(|n| !n.is_whitespace())
+            .is_some_and(|n| n.is_lowercase())
+        {
+            continue;
+        }
+        let sentence: String = chars[start..i].iter().collect();
+        let last = sentence.split_whitespace().next_back().unwrap_or_default();
+        if c == '.' && ABBREVIATIONS.contains(&fold(last.trim_end_matches('.')).as_str()) {
+            continue;
+        }
+        out.push(sentence.split_whitespace().collect::<Vec<_>>().join(" "));
+        start = i;
+    }
+    let rest: String = chars[start..].iter().collect();
+    (out, rest.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn words_of(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(fold)
+        .collect()
+}
+
+/// Acorta un guion que pasa el límite duro conservando frases completas, sin reescribir nada.
+/// Primero las que nombran lo que pide la idea y después las del principio; en un video no breve se
+/// reserva además la frase de cierre. `None` si no hace falta o si no se puede recortar sin perder
+/// el sujeto o buena parte de lo que pide la idea (entonces solo cabe avisar).
+pub fn trim_to_band(text: &str, idea: &str, band: WordsBand) -> Option<String> {
+    let narration = strip_sound_annotations(text);
+    let limit = band.hard_max as usize;
+    if count_words(&narration) <= limit {
+        return None;
+    }
+    let mut all: Vec<(usize, String)> = Vec::new();
+    for (paragraph, block) in narration.split("\n\n").enumerate() {
+        all.extend(sentences(block).into_iter().map(|s| (paragraph, s)));
+    }
+    let mut stems: Vec<String> = Vec::new();
+    for word in words_of(idea) {
+        let length = word.chars().count();
+        if length < 4 || IDEA_FILLER.contains(&word.as_str()) {
+            continue;
+        }
+        let stem: String = word.chars().take((length - 1).min(5)).collect();
+        if !stems.contains(&stem) {
+            stems.push(stem);
+        }
+    }
+    let covers: Vec<Vec<usize>> = all
+        .iter()
+        .map(|(_, sentence)| {
+            let words = words_of(sentence);
+            (0..stems.len())
+                .filter(|&k| words.iter().any(|w| w.starts_with(&stems[k])))
+                .collect()
+        })
+        .collect();
+    let mut coverable: Vec<usize> = covers.iter().flatten().copied().collect();
+    coverable.sort_unstable();
+    coverable.dedup();
+    // El primer dato de la idea que el guion nombra hace de sujeto.
+    let subject = coverable.first().copied();
+
+    let lengths: Vec<usize> = all.iter().map(|(_, s)| count_words(s)).collect();
+    let mut taken = vec![false; all.len()];
+    let mut used = 0;
+    let mut covered: Vec<usize> = Vec::new();
+    let take = |i: usize, used: &mut usize, covered: &mut Vec<usize>| {
+        *used += lengths[i];
+        for &k in &covers[i] {
+            if !covered.contains(&k) {
+                covered.push(k);
+            }
+        }
+    };
+    if !band.brief {
+        let last = all.len().checked_sub(1)?;
+        if lengths[last] > limit {
+            return None;
+        }
+        take(last, &mut used, &mut covered);
+        taken[last] = true;
+    }
+    loop {
+        let gain = |i: usize| covers[i].iter().filter(|k| !covered.contains(k)).count();
+        let next = (0..all.len())
+            .filter(|&i| !taken[i] && used + lengths[i] <= limit && gain(i) > 0)
+            .max_by_key(|&i| (gain(i), std::cmp::Reverse(i)));
+        let Some(i) = next else { break };
+        take(i, &mut used, &mut covered);
+        taken[i] = true;
+    }
+    for i in 0..all.len() {
+        if taken[i] {
+            continue;
+        }
+        if used + lengths[i] > limit {
+            break;
+        }
+        take(i, &mut used, &mut covered);
+        taken[i] = true;
+    }
+
+    if used == 0
+        || used < (band.hard_min as usize * 2 / 3).max(3)
+        || subject.is_some_and(|k| !covered.contains(&k))
+        || covered.len() * 2 < coverable.len()
+    {
+        return None;
+    }
+    let mut out = String::new();
+    let mut previous = None;
+    for ((paragraph, sentence), _) in all.iter().zip(taken).filter(|(_, taken)| *taken) {
+        if let Some(previous) = previous {
+            out.push_str(if previous == paragraph { " " } else { "\n\n" });
+        }
+        out.push_str(sentence);
+        previous = Some(paragraph);
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -869,14 +1102,110 @@ mod tests {
         assert_eq!((b.target, b.min, b.max), (162, 138, 186));
         assert_eq!((b.hard_min, b.hard_max), (113, 211));
         let short = words_band(10.0);
-        assert_eq!((short.hard_min, short.hard_max), (15, 39));
+        assert_eq!((short.hard_min, short.hard_max), (17, 37));
+    }
+
+    #[test]
+    fn brief_bands_fit_the_duration_and_long_ones_do_not_change() {
+        for (seconds, expected) in [
+            (5.0, (14, 11, 17, 9, 19)),
+            (8.0, (22, 17, 27, 14, 30)),
+            (10.0, (27, 21, 33, 17, 37)),
+            (20.0, (54, 46, 62, 38, 70)),
+            (30.0, (81, 69, 93, 57, 105)),
+            (60.0, (162, 138, 186, 113, 211)),
+        ] {
+            let b = words_band(seconds);
+            assert_eq!(
+                (b.target, b.min, b.max, b.hard_min, b.hard_max),
+                expected,
+                "{seconds}"
+            );
+            assert_eq!(b.brief, seconds < 30.0);
+        }
+    }
+
+    #[test]
+    fn the_band_compensates_the_pace_and_brief_follows_the_final_duration() {
+        use crate::logic::timeline::{BASE_VIDEO_PACE, MAX_USER_SPEED, video_pace};
+        assert_eq!(video_pace(None), 1.0);
+        assert_eq!(video_pace(Some(1.0)), BASE_VIDEO_PACE);
+        assert!((video_pace(Some(1.2)) - 1.38).abs() < 1e-6);
+        assert!(video_pace(Some(MAX_USER_SPEED)) <= 1.5);
+        // Un 1,35 guardado antes se limita al máximo actual.
+        assert_eq!(video_pace(Some(1.35)), video_pace(Some(MAX_USER_SPEED)));
+        assert_eq!(paced_words_band(60.0, 1.0, None), words_band(60.0));
+        for (seconds, expected) in [(5.0, 16), (8.0, 25), (10.0, 31), (60.0, 186)] {
+            let b = paced_words_band(seconds, video_pace(Some(1.0)), None);
+            assert_eq!(b.target, expected, "{seconds}");
+            assert_eq!(b.brief, seconds < 30.0);
+            let spoken = b.target as f32 / WORDS_PER_SECOND / BASE_VIDEO_PACE;
+            assert!((spoken - seconds).abs() < 0.3, "{seconds}: {spoken}");
+        }
+        assert!(paced_words_band(25.0, BASE_VIDEO_PACE, None).brief);
+        let front = include_str!("../../../../front/js/nucleo/densidad.js");
+        assert!(front.contains(&format!("RITMO_BASE = {BASE_VIDEO_PACE};")));
+    }
+
+    #[test]
+    fn a_brief_script_needs_no_named_protagonist_nor_arc() {
+        let text =
+            "Una gota cae en el agua. Los círculos llegan hasta la orilla y mueven una hoja.";
+        let f = check_script(text, 5.0, None);
+        assert!(f.errors.is_empty() && f.warnings.is_empty(), "{f:?}");
+        let long = check_script(&text.repeat(5), 30.0, None);
+        assert!(long.has_code("sin_protagonista_nombrado"));
+    }
+
+    #[test]
+    fn a_long_brief_script_keeps_whole_sentences_about_the_idea() {
+        let band = words_band(5.0);
+        let text = "Amanece en el puerto. El globo rojo sube sobre los barcos amarrados.  \nLa gente mira hacia arriba. Nadie dice nada. El viento sopla fuerte. Las gaviotas se apartan. Todo queda quieto otra vez.";
+        let out = trim_to_band(text, "un globo rojo sobre el puerto", band).unwrap();
+        assert!(
+            out.starts_with("Amanece en el puerto. El globo rojo sube"),
+            "{out}"
+        );
+        assert!(count_words(&out) <= band.hard_max as usize && out.ends_with('.'));
+        // La frase del sujeto se conserva aunque llegue tarde.
+        let late = "La tarde cae despacio sobre los tejados del barrio viejo. Las ventanas se encienden una detrás de otra sin prisa. Un globo rojo sube.";
+        let out = trim_to_band(late, "un globo rojo", band).unwrap();
+        assert!(out.ends_with("Un globo rojo sube."), "{out}");
+    }
+
+    #[test]
+    fn trimming_refuses_to_cut_a_sentence_or_lose_the_subject() {
+        let band = words_band(5.0);
+        let one = "El globo rojo sube ".repeat(8) + "y se pierde.";
+        assert!(trim_to_band(&one, "un globo rojo", band).is_none());
+        let subject_in_giant = format!("Amanece en el puerto sin ruido. {one}");
+        assert!(trim_to_band(&subject_in_giant, "un globo rojo", band).is_none());
+        assert!(trim_to_band("Un globo sube.", "un globo", band).is_none());
+    }
+
+    #[test]
+    fn a_long_story_over_the_hard_limit_keeps_its_ending() {
+        let band = words_band(30.0);
+        let middle = "Después camina un poco más por la orilla mojada. ".repeat(20);
+        let text = format!("Nora encuentra una llave.\n\n{middle}\n\nAl final abre la puerta.");
+        let out = trim_to_band(&text, "Nora y una llave", band).unwrap();
+        assert!(out.starts_with("Nora encuentra") && out.ends_with("Al final abre la puerta."));
+        assert!(count_words(&out) <= band.hard_max as usize && out.contains("\n\n"));
+    }
+
+    #[test]
+    fn sentences_respect_quotes_and_abbreviations() {
+        assert_eq!(
+            sentences("El Sr. Paz dijo «Ven. Ya.» y salió. Mide 3.5 metros. Sin final"),
+            ["El Sr. Paz dijo «Ven. Ya.» y salió.", "Mide 3.5 metros."]
+        );
     }
 
     #[test]
     fn narrative_depth_uses_ordered_targets_inside_the_duration_budget() {
         use crate::StoryDepth::{High, Low, Medium};
 
-        for seconds in [10.0, 30.0, 60.0, 180.0] {
+        for seconds in [30.0, 60.0, 180.0] {
             let nominal = words_band(seconds);
             let [brief, balanced, deep] =
                 [Low, Medium, High].map(|depth| story_words_band(seconds, Some(depth)));

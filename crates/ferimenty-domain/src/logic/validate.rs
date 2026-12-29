@@ -6,8 +6,10 @@ use super::density::{
     MAX_NODES, MIN_NODES, SOFT_MAX_BEAT_WORDS, SOFT_MIN_BEAT_WORDS, SegmentTarget,
 };
 use super::llm_text::strip_sound_annotations;
-use super::timeline::count_words;
-use crate::model::{Beat, ProjectSettings, ValidationIssue, ValidationReport};
+use super::timeline::{MAX_DURATION_SEG, MAX_STORED_SPEED, MIN_DURATION_SEG, count_words};
+use crate::model::{
+    AiMode, Animation, Beat, ProjectSettings, RenderEngine, ValidationIssue, ValidationReport,
+};
 use serde_json::json;
 use std::collections::HashSet;
 
@@ -57,12 +59,24 @@ pub fn script_approved(score: f32, threshold: f32) -> bool {
 /// Rangos de docs/14 §3.1 para los ajustes y la duración objetivo.
 pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> ValidationReport {
     let (mut e, mut w) = (Vec::new(), Vec::new());
-    if !(30.0..=600.0).contains(&duracion_objetivo_seg) {
+    if !(MIN_DURATION_SEG..=MAX_DURATION_SEG).contains(&duracion_objetivo_seg) {
         e.push(issue(
             "out_of_range",
             "/duracion_objetivo_seg",
-            format!("{duracion_objetivo_seg} fuera de 30..=600"),
-            Some("duracion_objetivo_seg entre 30 y 600"),
+            format!("{duracion_objetivo_seg} fuera de {MIN_DURATION_SEG}..={MAX_DURATION_SEG}"),
+            Some(&format!(
+                "duracion_objetivo_seg entre {MIN_DURATION_SEG} y {MAX_DURATION_SEG}"
+            )),
+        ));
+    }
+    if let Some(speed) = s.ritmo_video
+        && !(1.0..=MAX_STORED_SPEED).contains(&speed)
+    {
+        e.push(issue(
+            "out_of_range",
+            "/ajustes/ritmo_video",
+            format!("{speed} fuera de 1..={MAX_STORED_SPEED}"),
+            Some("1 es Normal; el máximo es 1,3"),
         ));
     }
     if !(MIN_NODES..=MAX_NODES).contains(&s.nodos_objetivo) {
@@ -74,6 +88,24 @@ pub fn validate_settings(s: &ProjectSettings, duracion_objetivo_seg: f32) -> Val
         ));
     }
     e.extend(super::density::validate_density(s));
+    if s.animacion == Some(Animation::ThreeD) {
+        if s.ia.mode == AiMode::Hibrido {
+            e.push(issue(
+                "3d_needs_paid_ai",
+                "/ajustes/animacion",
+                "El 3D lo anima tu IA de pago conectada: no está disponible con solo IA local.",
+                Some("Elige un modo con IA de pago o usa animación 2D."),
+            ));
+        }
+        if s.render_engine != RenderEngine::AnimatedHtml {
+            e.push(issue(
+                "3d_needs_animated",
+                "/ajustes/animacion",
+                "El 3D necesita escenas con movimiento (render_engine animated_html).",
+                Some("Usa render_engine=animated_html o animación 2D."),
+            ));
+        }
+    }
     e.extend(s.ia.validate_shape());
     if !(0.0..=10.0).contains(&s.umbral_aprobacion_guion) {
         e.push(issue(

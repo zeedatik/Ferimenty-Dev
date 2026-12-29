@@ -13,6 +13,7 @@ use std::time::Duration;
 pub struct RunOptions {
     pub prompt: String,
     pub seconds: f32,
+    pub speed: f32,
     pub force_approve: bool,
     /// Alias heredado: `fast` = low, `thinking` = medium. Se ignora si hay `effort`.
     pub script_mode: Option<ScriptMode>,
@@ -62,6 +63,7 @@ pub async fn run(b: &Built, opts: RunOptions) -> Result<RunReport, FerimentyErro
         req.ajustes.esfuerzo = Some(ScriptEffort::from_mode(mode));
     }
     req.ajustes.sync_legacy_mode();
+    req.ajustes.ritmo_video = Some(opts.speed);
     req.ajustes.profundidad_historia = opts.story_depth;
     if let Some(mode) = opts.scene_authoring {
         req.ajustes.scene_authoring = mode;

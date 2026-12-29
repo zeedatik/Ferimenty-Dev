@@ -11,6 +11,7 @@ import { seccionVersiones } from "./escena-versiones.js";
 import { seccionMovimiento } from "./escena-movimiento.js";
 
 import { FORMATOS } from "../nucleo/formatos.js";
+import { ritmoReal } from "../nucleo/densidad.js";
 import { etiquetaVoz, ordenarVoces } from "../nucleo/voces.js";
 
 const id = parametro("id");
@@ -195,7 +196,8 @@ function pintarNodo() {
   const reg = regenerando && regenerando.beat === b.id ? regenerando : null;
   const bloq = ocupado || !!regenerando; // un trabajo en curso (o recien lanzado) bloquea las acciones que lanzan otro
   const url = thumbUrl(b);
-  const dur = b.audio ? segundos(b.audio.duracion_real_seg) : "~" + segundos(b.duracion_estimada_seg);
+  const ritmo = ritmoReal(proyecto.ajustes);
+  const dur = b.audio ? segundos(b.audio.duracion_real_seg / ritmo) : "~" + segundos(b.duracion_estimada_seg / ritmo);
   const audioStale = info.audio === "obsoleta" || (info.obsoleto && b.audio);
   const escStale = info.obsoleto && b.escena;
   const vozActual = b.voz?.builtin ?? "";

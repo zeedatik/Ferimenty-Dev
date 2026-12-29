@@ -154,6 +154,8 @@ pub struct Opts {
     pub capturer: Option<Arc<dyn SceneCapturer>>,
     pub vision: Option<Arc<dyn ferimenty_ports::VisionReviewer>>,
     pub illustrator: Option<Arc<dyn ferimenty_ports::LocalIllustrator>>,
+    /// Carpeta de entrega de los videos terminados (`[delivery]`).
+    pub delivery_dir: Option<std::path::PathBuf>,
 }
 
 impl Default for Opts {
@@ -171,6 +173,7 @@ impl Default for Opts {
             repeat_guard: false,
             vision: None,
             illustrator: None,
+            delivery_dir: None,
             capturer: None,
         }
     }
@@ -225,6 +228,7 @@ pub fn harness(o: Opts) -> Harness {
                 subject_guard: o.subject_guard,
                 class_templates: o.class_templates,
                 repeat_guard: o.repeat_guard,
+                delivery_dir: o.delivery_dir.clone(),
                 ..AppConfig::default()
             },
         ),

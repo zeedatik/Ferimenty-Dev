@@ -96,6 +96,36 @@ async function enTodosLosAnchos(b, nombre, url, listo, antes) {
 }
 
 const idPorNombre = async (nombre, base = BASE) => (await (await fetch(base + "/api/proyectos")).json()).find((p) => p.nombre.includes(nombre))?.id;
+async function verificarApertura(b) {
+  const id = await idPorNombre("La casa del lago");
+  const url = BASE + "/proyecto.html?id=" + id;
+  const { identifier } = await b.s("Page.addScriptToEvaluateOnNewDocument", { source: `{
+    const get = window.fetch;
+    window.reintentos = 0;
+    window.fetch = (ruta, init) => {
+      if (ruta === "/api/configuracion/idioma") return new Promise((_,reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+      if (ruta.endsWith("/renders") && window.reintentos++ === 0) return Promise.resolve(new Response("", {status: 503}));
+      return get(ruta,init);
+    };
+  }` });
+  try {
+    await b.ancho(1100);
+    await b.ir(url);
+    await b.esperar("document.querySelector('video') && window.reintentos >= 2", 12000);
+    ok(await b.evaluar("document.querySelector('#actualizar-proyecto').href === location.href"), "Actualizar conserva el proyecto al fallar la red");
+    await b.evaluar("[...document.querySelectorAll('button')].find(x => x.textContent.includes('Ver video final')).click()");
+    ok(await b.evaluar("document.activeElement.id === 'h-resultado' && getComputedStyle(document.activeElement).outlineStyle === 'none'"), "El salto lleva el foco a Resultado sin recuadro");
+    await dormir(600);
+    await b.foto("resultado-sin-recuadro");
+    await b.s("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    await b.clic("#actualizar-proyecto");
+    await b.esperar("!window.reintentos && document.querySelector('video')");
+    ok(await b.evaluar("location.href === " + JSON.stringify(url)), "Actualizar recarga el video sin ensamblar");
+  } finally {
+    await b.s("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
+  }
+}
+
 
 // ---------------------------------------------------------------- escenarios
 async function verificarReal(b) {
@@ -796,6 +826,7 @@ const b = await lanzar();
 try {
   if (process.env.FERIMENTY_UI_PARIDAD === "1") { await verificarAlineacion(b); await verificarParidad(b); }
   else if (process.env.FERIMENTY_UI_IDIOMA === "1") await verificarIdioma(b);
+  else if (process.env.FERIMENTY_UI_APERTURA) await verificarApertura(b);
   else if (PROYECTO_REAL) await verificarReal(b);
   else await verificarMocks(b);
 } catch (e) {

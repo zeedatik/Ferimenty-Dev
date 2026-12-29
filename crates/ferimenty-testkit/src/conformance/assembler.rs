@@ -22,6 +22,7 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
             let wav = dir.path().join(format!("b0{i}.wav"));
             write_silence_wav(&wav, 1.0).unwrap();
             PlanClip {
+                tempo: None,
                 beat_id: format!("b0{i}"),
                 png,
                 wav,
@@ -33,6 +34,7 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
                 cache_key: format!("k{i}"),
                 second: None,
                 frames_dir: None,
+                cut: None,
             }
         })
         .collect();
@@ -43,7 +45,9 @@ fn plan(dir: &tempfile::TempDir) -> RenderPlan {
         clips,
         ass_path: None,
         fonts_dir: None,
+        clip_ass: Vec::new(),
         parts: vec![vec![0, 1]],
+        soundtrack: None,
     }
 }
 

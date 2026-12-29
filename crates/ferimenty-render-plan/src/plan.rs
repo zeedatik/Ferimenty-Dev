@@ -1,14 +1,16 @@
 //! Construcción del `RenderPlan` a partir de los beats con audio y escena.
 
-use crate::captions::{CaptionStyle, build_groups, generate_ass};
+use crate::captions::{CaptionStyle, TextCue, append_texts, build_groups, generate_ass};
 use crate::fx::ClipFx;
 use crate::parts::split_parts;
 use crate::timing::{snap_frames, timing_warnings};
-use ferimenty_domain::{AlignedWord, Aspect, FrameSize, PlanClip, PlanShot, RenderPlan};
+use ferimenty_domain::{AlignedWord, Aspect, FrameSize, PlanClip, PlanCut, PlanShot, RenderPlan};
 use std::path::PathBuf;
 
 #[derive(Clone)]
 pub struct BeatInput {
+    /// Aceleración de la voz; `audio_duration_s` y `words` ya vienen divididos por ella.
+    pub tempo: f32,
     pub beat_id: String,
     pub png: PathBuf,
     pub wav: PathBuf,
@@ -21,6 +23,16 @@ pub struct BeatInput {
     pub second: Option<SecondImage>,
     /// Motor `animated_html`: fotogramas ya capturados (o por capturar) de este beat.
     pub motion: Option<MotionInput>,
+    /// Tramo de un montaje propio.
+    pub montage: Option<CutInput>,
+}
+
+/// Lo que un tramo de montaje añade a un beat: video propio, fundidos y textos.
+#[derive(Clone, Default)]
+pub struct CutInput {
+    pub cut: PlanCut,
+    /// Textos en pantalla, con tiempos locales al tramo.
+    pub texts: Vec<TextCue>,
 }
 
 /// Secuencia de fotogramas de un beat animado (contrato v11).
@@ -53,6 +65,8 @@ pub struct PlanInput {
     /// Dónde escribirá el llamador el `.ass` (se refleja en `RenderPlan.ass_path`).
     pub ass_path: PathBuf,
     pub fonts_dir: Option<PathBuf>,
+    /// Mezcla de un montaje: sustituye al sonido de los clips.
+    pub soundtrack: Option<PathBuf>,
 }
 
 pub struct BuiltPlan {
@@ -71,6 +85,17 @@ fn key_part(s: &str) -> String {
 }
 
 pub fn build_plan(input: PlanInput) -> BuiltPlan {
+    build(input, false)
+}
+
+/// A timeline containing RGB clips can burn text while encoding its independent clips.
+/// Each word and the watermark use the same snapped frame duration as the audio.
+pub fn build_rgb_plan(input: PlanInput) -> BuiltPlan {
+    let bake = input.fonts_dir.is_none();
+    build(input, bake)
+}
+
+fn build(input: PlanInput, bake: bool) -> BuiltPlan {
     let fps = input.fps.max(1);
     let (w, h) = input
         .resolution
@@ -80,7 +105,7 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
     let ids: Vec<String> = input.beats.iter().map(|b| b.beat_id.clone()).collect();
     let warnings = timing_warnings(&ids, &secs);
 
-    let clips: Vec<PlanClip> = input
+    let mut clips: Vec<PlanClip> = input
         .beats
         .iter()
         .zip(&frames)
@@ -117,7 +142,20 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
             if let Some(m) = motion {
                 suffix.push_str(&format!("-m{}", m.tag));
             }
+            let cut = b.montage.as_ref().map(|m| m.cut.clone());
+            if let Some(c) = &cut
+                && *c != PlanCut::default()
+            {
+                let tag = format!("{:?}", c);
+                let hash = ferimenty_domain::logic::hash::sha256_hex(tag.as_bytes());
+                suffix.push_str(&format!("-c{}", &hash[..16]));
+            }
+            let tempo = ((b.tempo - 1.0).abs() > 1e-3).then_some(b.tempo);
+            if let Some(t) = tempo {
+                suffix.push_str(&format!("-t{}", (t * 1000.0).round() as u32));
+            }
             PlanClip {
+                tempo,
                 beat_id: b.beat_id.clone(),
                 png: b.png.clone(),
                 wav: b.wav.clone(),
@@ -135,12 +173,15 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
                 ),
                 second,
                 frames_dir: motion.map(|m| m.frames_dir.clone()),
+                cut,
             }
         })
         .collect();
 
     let captions = input.incluir_subtitulos && input.beats.iter().any(|b| !b.words.is_empty());
-    let ass = if captions || input.brand_watermark {
+    let texts = |b: &BeatInput| b.montage.as_ref().map_or(0, |m| m.texts.len());
+    let titled = input.beats.iter().any(|b| texts(b) > 0);
+    let ass = if captions || titled || input.brand_watermark {
         let mut offset = 0.0f64;
         let mut spans = Vec::new();
         for (b, &f) in input.beats.iter().zip(&frames) {
@@ -162,7 +203,35 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
         None
     };
 
+    let mut clip_ass = Vec::new();
+    if bake && ass.is_some() {
+        for ((beat, &frames), clip) in input.beats.iter().zip(&frames).zip(&mut clips) {
+            let dur = f64::from(frames) / f64::from(fps);
+            let mut local = String::new();
+            if (captions && !beat.words.is_empty()) || texts(beat) > 0 || input.brand_watermark {
+                let groups = if captions {
+                    build_groups(
+                        &[(0., dur, beat.words.as_slice())],
+                        input.caption_style.max_words,
+                    )
+                } else {
+                    Vec::new()
+                };
+                local = generate_ass(&groups, (w, h), input.aspect, &input.caption_style);
+                if let Some(m) = &beat.montage {
+                    append_texts(&mut local, (w, h), &m.texts);
+                }
+                if input.brand_watermark {
+                    crate::captions::append_brand_watermark(&mut local, (w, h), dur);
+                }
+                let hash = ferimenty_domain::logic::hash::sha256_hex(local.as_bytes());
+                clip.cache_key.push_str(&format!("-ass1-{}", &hash[..24]));
+            }
+            clip_ass.push(local);
+        }
+    }
     let plan = RenderPlan {
+        clip_ass,
         aspect: input.aspect,
         resolution: input.resolution,
         fps,
@@ -170,6 +239,7 @@ pub fn build_plan(input: PlanInput) -> BuiltPlan {
         ass_path: ass.as_ref().map(|_| input.ass_path.clone()),
         fonts_dir: input.fonts_dir,
         parts: split_parts(&frames, input.partes_video),
+        soundtrack: input.soundtrack,
     };
     BuiltPlan {
         total_frames: frames.iter().map(|&f| u64::from(f)).sum(),
@@ -184,10 +254,38 @@ mod tests {
     use super::*;
     use crate::captions::count_events;
 
+    #[test]
+    fn the_pace_marks_the_clip_and_its_cache_key() {
+        let plan = |tempo: f32| {
+            let mut b = beat("b01", 2.0, "uno dos tres");
+            b.tempo = tempo;
+            build_plan(PlanInput {
+                aspect: Aspect::Vertical,
+                resolution: None,
+                fps: 30,
+                beats: vec![b],
+                incluir_subtitulos: true,
+                brand_watermark: false,
+                partes_video: 1,
+                caption_style: CaptionStyle::default(),
+                ass_path: "a.ass".into(),
+                fonts_dir: None, soundtrack: None,
+            })
+            .plan
+            .clips
+            .remove(0)
+        };
+        let (old, new) = (plan(1.0), plan(1.25));
+        assert_eq!(old.tempo, None);
+        assert_eq!(new.tempo, Some(1.25));
+        assert_eq!(new.cache_key, format!("{}-t1250", old.cache_key));
+    }
+
     fn beat(id: &str, dur: f32, text: &str) -> BeatInput {
         let ws: Vec<&str> = text.split_whitespace().collect();
         let step = dur / ws.len().max(1) as f32;
         BeatInput {
+            tempo: 1.0,
             beat_id: id.into(),
             png: format!("/p/{id}.png").into(),
             wav: format!("/p/{id}.wav").into(),
@@ -205,7 +303,7 @@ mod tests {
                 .collect(),
             fx: ClipFx::default(),
             second: None,
-            motion: None,
+            motion: None, montage: None,
         }
     }
 
@@ -220,7 +318,7 @@ mod tests {
             partes_video: parts,
             caption_style: CaptionStyle::default(),
             ass_path: "/p/captions.ass".into(),
-            fonts_dir: None,
+            fonts_dir: None, soundtrack: None,
         }
     }
 

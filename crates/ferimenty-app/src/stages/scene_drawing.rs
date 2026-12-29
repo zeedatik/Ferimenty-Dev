@@ -291,6 +291,46 @@ fn automatic_subject<'a>(direction: &SceneDirection, label: &'a str) -> Option<&
     words.all(|w| name_color(w).is_some()).then_some(name)
 }
 
+/// Un plano sin nada que mostrar intenta la cascada del sujeto (catálogo, silueta de su clase,
+/// símbolo). El marcador solo se pone si tampoco hay un escenario que enseñar (`blank`).
+pub(super) fn rescue(
+    spec: &mut SceneSpec,
+    report: &mut ValidationReport,
+    brief: &SceneBrief,
+    direction: Option<&SceneDirection>,
+    (style, tokens): (&StyleConfig, &StyleTokens),
+    blank: bool,
+) {
+    let background = spec.bg.token.clone();
+    let template =
+        |name: &str, class: Option<&str>| subject_template(name, class, tokens, &background);
+    let mut candidate = spec.clone();
+    let found = ferimenty_scene::subject_guard::apply_with(
+        &mut candidate,
+        brief,
+        direction,
+        ferimenty_scene::subject_guard::SubjectDrawing::Cascade(&template),
+        style,
+        tokens,
+    );
+    let marker = candidate
+        .resolution
+        .as_ref()
+        .is_some_and(|r| r.placeholder.is_some());
+    let drawn = !marker
+        && (candidate.fragment.is_some()
+            || !candidate.props.is_empty()
+            || !candidate.cast.is_empty());
+    // Una persona no se repone con un marcador: la voz en off no es una figura.
+    let person = direction
+        .and_then(|d| d.visual_action.as_ref())
+        .is_some_and(|a| a.subject_kind == Some(ferimenty_domain::SubjectKind::Persona));
+    if (drawn || blank && marker && !person) && validate_spec(&json!(candidate), style).ok {
+        *spec = candidate;
+        report.warnings.extend(found);
+    }
+}
+
 fn subject_template(
     name: &str,
     class: Option<&str>,
@@ -624,7 +664,17 @@ async fn draw_gap(
     spec: &mut SceneSpec,
     report: &mut ValidationReport,
 ) -> Result<Option<String>, FerimentyError> {
-    if spec.fragment.is_some()
+    // El ser que ya actúa como figura no se vuelve a dibujar como objeto suelto.
+    let drawn_as_actor = direction
+        .and_then(|d| d.visual_action.as_ref())
+        .and_then(|a| ferimenty_playbook::species::species_of(&a.subject, ""))
+        .is_some_and(|species| {
+            spec.cast
+                .iter()
+                .any(|m| m.look.and_then(|l| l.species) == Some(species))
+        });
+    if drawn_as_actor
+        || spec.fragment.is_some()
         || spec
             .composition
             .as_ref()
@@ -647,6 +697,13 @@ async fn draw_gap(
                     .is_some_and(|tail| tail.chars().next().is_none_or(|c| !c.is_alphanumeric()))
         })
     };
+    // El dibujo libre solo se hace cuando lo pide la persona. En lo automático mandan el objeto
+    // ilustrado y las recetas cerradas; si no hay, nada.
+    if !action.is_some_and(|a| a.source == ActionSource::User)
+        && direction.is_none_or(|d| d.user_note.is_none())
+    {
+        return Ok(None);
+    }
     let requested_subject = action
         .and_then(|a| a.must_show.first())
         .filter(|label| split_pin(label).1 == Some("dibujo") && describes_subject(label));
@@ -1051,6 +1108,9 @@ async fn draw_gap(
                 id: DRAWN_PROP_ID.into(),
                 slot: slot.clone(),
                 tint: None,
+                count: None,
+                size: None,
+                faces: None,
             };
             if index == composed.props.len() {
                 composed.props.push(prop);
@@ -1058,11 +1118,6 @@ async fn draw_gap(
                 composed.props[index] = prop;
             }
             if isolated {
-                if action.is_none_or(|a| a.source == ActionSource::Model)
-                    && direction.is_none_or(|d| d.user_note.is_none())
-                {
-                    super::scene_backdrop::justify_backdrop(&mut composed, &brief.beat.narration);
-                }
                 composed.cast.clear();
                 composed.marks.clear();
                 composed.motion = None;

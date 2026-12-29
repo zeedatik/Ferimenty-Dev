@@ -15,8 +15,7 @@ cp "$KIT/css/tokens.css" "$FRONT/css/tokens.css"
 cp "$KIT/css/base.css"   "$FRONT/css/base.css"
 cp "$KIT"/fuente/*       "$FRONT/assets/fonts/"
 cp "$KIT"/logos/*.svg    "$FRONT/assets/logos/"
-cp "$KIT"/favicons-og/favicon.svg "$KIT"/favicons-og/favicon-32.png \
-   "$KIT"/favicons-og/apple-touch-icon.png "$FRONT/assets/favicons/"
+# Los favicons ya son los de Ferimenty (assets/logos/Ferimenty-*): el kit de Zeedatik no los pisa.
 
 # Los tokens ya apuntan a /assets/fonts/...; se comprueba en vez de reescribir.
 grep -q 'url("/assets/fonts/inter-variable-latin.woff2")' "$FRONT/css/tokens.css" \

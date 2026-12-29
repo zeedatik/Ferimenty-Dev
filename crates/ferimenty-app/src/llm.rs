@@ -6,7 +6,7 @@ use crate::core::{Ctx, Inner};
 use crate::segmenter::SegmentProposal;
 use ferimenty_domain::logic::density::{SegmentTarget, script_words_of, trim_splits};
 use ferimenty_domain::logic::llm_text::{clean_script_text, extract_json, strip_sound_annotations};
-use ferimenty_domain::logic::timeline::{count_words, estimate_duration_seg};
+use ferimenty_domain::logic::timeline::{BRIEF_BELOW_SEG, count_words, estimate_duration_seg};
 use ferimenty_domain::logic::validate::validate_segmentation_target;
 use ferimenty_domain::{
     Beat, BeatId, BeatType, CancelToken, CastAnchor, Character, Emotion, FerimentyError,
@@ -55,9 +55,14 @@ pub(crate) fn segmenter_user(p: &Project, script: &str, target: &SegmentTarget) 
             (words as f32 / target.ideal.max(1) as f32).round() as u32
         )
     };
+    let brief = if p.duracion_objetivo_seg < BRIEF_BELOW_SEG {
+        "VIDEO BREVE: cuando una misma acción ocupa varios nodos, cada uno es una fase distinta (preparación, gesto, resultado) con un concepto que muestra la postura o el estado de ese momento, sin repetir la imagen. No hacen falta todas las fases narrativas.\n"
+    } else {
+        ""
+    };
     let editorial = crate::script_prompts::editorial(&p.prompt_inicial).guide();
     format!(
-        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\n{density}{approved_cast}PROPÓSITO EDITORIAL: {editorial}\nGUION:\n{script}",
+        "SIMBOLOS DE PERSONAJE DISPONIBLES: {}\nduracion_objetivo: {}\n{density}{approved_cast}{brief}PROPÓSITO EDITORIAL: {editorial}\nGUION:\n{script}",
         chars
             .iter()
             .map(|s| s.as_str())
@@ -67,7 +72,12 @@ pub(crate) fn segmenter_user(p: &Project, script: &str, target: &SegmentTarget) 
     )
 }
 
-pub(crate) fn parse_script(content: &str) -> Result<String, String> {
+/// Mínimo de palabras para dar por recibido un guion (un video breve tiene una o dos oraciones).
+pub(crate) const fn script_floor_words(brief: bool) -> usize {
+    if brief { 3 } else { 20 }
+}
+
+pub(crate) fn parse_script(content: &str, floor: usize) -> Result<String, String> {
     let mut t = clean_script_text(content);
     // Compatibilidad: un modelo que aún responde {"text": "..."} entrega el guion en `text`.
     if t.starts_with('{')
@@ -76,8 +86,10 @@ pub(crate) fn parse_script(content: &str) -> Result<String, String> {
     {
         t = clean_script_text(text);
     }
-    if count_words(&t) < 20 {
-        return Err("el guion es demasiado corto o está vacío (mínimo 20 palabras)".into());
+    if count_words(&t) < floor {
+        return Err(format!(
+            "el guion es demasiado corto o está vacío (mínimo {floor} palabras)"
+        ));
     }
     Ok(t)
 }
@@ -164,6 +176,10 @@ pub(crate) fn parse_segmentation(
             symbol_id,
         });
     }
+    // Una cosa descrita como personaje no lleva símbolo humano; queda como objeto de la voz.
+    personajes.retain(|c| {
+        !ferimenty_playbook::protagonist::is_thing_character(script, &c.nombre, &c.descripcion)
+    });
     let names: Vec<String> = personajes.iter().map(|c| c.nombre.clone()).collect();
     let mut beats = Vec::with_capacity(nodos.len());
     for (i, n) in nodos.iter().enumerate() {
@@ -321,5 +337,30 @@ impl Ctx {
             }
         }
         Err(FerimentyError::LlmOutput(last))
+    }
+}
+
+#[cfg(test)]
+mod thing_tests {
+    use super::*;
+
+    #[test]
+    fn a_thing_described_as_a_character_leaves_the_cast() {
+        let script = "Teresa suelta un globo.";
+        let reply = serde_json::json!({
+            "personajes": [
+                {"nombre":"teresa", "descripcion":"a woman in a green coat", "symbol_id":"cuerpo"},
+                {"nombre":"globo", "descripcion":"a red balloon", "symbol_id":"cuerpo"}
+            ],
+            "nodos": [{
+                "texto_narracion": script, "concepto": "globo", "tipo": "solo",
+                "emocion": "neutral", "fase": "gancho",
+                "personajes_presentes": ["teresa", "globo"]
+            }]
+        });
+        let proposal =
+            parse_segmentation(&reply.to_string(), &SegmentTarget::exact(1), script, &[]).unwrap();
+        assert_eq!(proposal.personajes.len(), 1);
+        assert_eq!(proposal.beats[0].personajes_presentes, ["teresa"]);
     }
 }

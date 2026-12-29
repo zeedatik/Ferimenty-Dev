@@ -177,6 +177,9 @@ async fn interaction_samples() {
                 id: "ic-mail".into(),
                 slot: "below-right".into(),
                 tint: None,
+                count: None,
+                size: None,
+                faces: None,
             });
         }
         let report =

@@ -1,0 +1,12 @@
+{"models":{"regalo":{"parts":[{"shape":"brick","at":[0,0.17,0],"size":[0.21,0.17,0.18],"color":"#DE3152"},
+{"shape":"brick","at":[0,0.31,0],"size":[0.226,0.045,0.196],"color":"#FF5970"},
+{"shape":"brick","at":[0,0.18,0],"size":[0.04,0.18,0.2],"color":"#FFDD75"},
+{"shape":"ball","at":[0.07,0.39,0],"size":[0.085,0.045,0.055],"mirror":"x","color":"#FFDD75"}]}},"nodes":[{"id":"estrella","shape":"ball","color":"#FFEF74","at":[0,0.43,0.02],"size":[0.11,0.11,0.11],"scale":0.01}],"ground":"#C9A789","background":"#9BE3FF","performance":[{"id":"ana","model":"classic","color":"#2159C1","at":[-1.02,0],"face":[{"at":0,"mood":"happy","look":0.85,"nod":0.8},
+{"at":0.5,"mood":"happy","look":0.9},
+{"at":0.75,"mood":"surprised","look":1,"nod":-0.8}],"wear":["cap"]},
+{"id":"sol","model":"classic","color":"#25846A","at":[1.02,0],"face":[{"at":0,"mood":"skeptical","look":-0.85,"nod":0.8},
+{"at":0.5,"mood":"happy","look":-0.9},
+{"at":0.75,"mood":"surprised","look":-1,"nod":-0.8}],"wear":["crown"]},
+{"id":"caja","model":"regalo"}],"direct":{"street":{"at":[0,-1.05,-3],"count":3,"detail":true},"actions":[{"op":"give","id":"ana","target":"caja","recipient":"sol","offset":[0,-0.07,-0.05]}],"cuts":[{"at":0,"focus":"caja","purpose":"action","to":{"fit":["ana","sol","caja"]}},
+{"at":0.35,"focus":"caja","purpose":"reveal","to":{"target":[0,0.4,0],"zoom":3.6},"changes":[{"id":"estrella","at":[0.04,0.98,0.1],"scale":1.5,"jump":0.17}]},
+{"at":0.69,"focus":"sol","purpose":"reaction","to":{"zoom":3.4},"changes":[{"id":"estrella","at":[0.52,0.68,0.3],"jump":0.15}]}]},"v":2}

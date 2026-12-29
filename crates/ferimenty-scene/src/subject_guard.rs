@@ -248,11 +248,15 @@ fn height_of(spec: &SceneSpec, subject: SubjectArt, item: &layout::Item) -> f32 
         SubjectArt::Prop(index) if spec.props[index].id == DRAWN_PROP_ID => {
             fragment_height(spec, item.size).unwrap_or(0.0)
         }
-        SubjectArt::Prop(index) if spec.props[index].id.starts_with("ic-") => Library::embedded()
-            .get(&spec.props[index].id)
-            .map_or(0.0, |icon| {
-                (item.up + item.down).min(item.size) * icon.scene_height_ratio
-            }),
+        SubjectArt::Prop(index)
+            if ferimenty_playbook::icons::is_library_id(&spec.props[index].id) =>
+        {
+            Library::embedded()
+                .get(&spec.props[index].id)
+                .map_or(0.0, |icon| {
+                    (item.up + item.down).min(item.size) * icon.scene_height_ratio
+                })
+        }
         // Envolvente conservadora usada por las métricas geométricas de composición.
         SubjectArt::Prop(_) => (item.up + item.down).min(item.size) * 0.84,
     }
@@ -577,6 +581,9 @@ pub fn apply_with(
                     id,
                     slot: "center".into(),
                     tint: None,
+                    count: None,
+                    size: None,
+                    faces: None,
                 });
                 let art = SubjectArt::Prop(candidate.props.len() - 1);
                 fit(candidate, art, by)
@@ -657,7 +664,7 @@ pub fn apply_with(
             ));
             return false;
         }
-        if !main && !key && id.starts_with("ic-") {
+        if !main && !key && ferimenty_playbook::icons::is_library_id(id) {
             decorative += 1;
             return decorative <= 2;
         }
@@ -700,7 +707,9 @@ pub fn apply_with(
         let unsafe_decoration = placed
             .iter()
             .filter(|it| {
-                !it.is_cast && !art.matches(it) && spec.props[it.idx].id.starts_with("ic-")
+                !it.is_cast
+                    && !art.matches(it)
+                    && ferimenty_playbook::icons::is_library_id(&spec.props[it.idx].id)
             })
             .any(overlaps_face);
         let checked = validate_spec(&json!(spec), style);
@@ -712,7 +721,9 @@ pub fn apply_with(
                 SubjectArt::Prop(index) if spec.props[index].id == DRAWN_PROP_ID => {
                     ResolvedBy::Free
                 }
-                SubjectArt::Prop(index) if spec.props[index].id.starts_with("ic-") => {
+                SubjectArt::Prop(index)
+                    if ferimenty_playbook::icons::is_library_id(&spec.props[index].id) =>
+                {
                     ResolvedBy::Symbol
                 }
                 SubjectArt::Prop(_) => ResolvedBy::Catalog,

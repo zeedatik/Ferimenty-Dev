@@ -3,8 +3,10 @@
 //! personajes del catálogo. Sin LLM, sin red: siempre produce algo válido.
 
 use ferimenty_domain::logic::llm_text::strip_sound_annotations;
+use ferimenty_domain::logic::script_checks::name_in_text;
 use ferimenty_domain::logic::timeline::estimate_duration_seg;
-use ferimenty_domain::{Beat, BeatId, BeatType, Character, Emotion, Phase};
+use ferimenty_domain::logic::validate::CONCEPT_MAX_WORDS;
+use ferimenty_domain::{Beat, BeatId, BeatType, CastAnchor, Character, Emotion, Phase};
 use ferimenty_playbook::AssetCatalog;
 
 /// Propuesta del segmentador (ids provisionales `b01`...; la etapa asigna los definitivos).
@@ -92,7 +94,11 @@ fn split_to_at_least(mut pieces: Vec<String>, n: usize) -> Vec<String> {
     out
 }
 
-pub(crate) fn default_characters() -> Vec<Character> {
+/// Reparto de relleno, solo para historias con alguna persona.
+pub(crate) fn default_characters(story: &str) -> Vec<Character> {
+    if !ferimenty_playbook::protagonist::has_person(story) {
+        return Vec::new();
+    }
     let cat = AssetCatalog::embedded();
     cat.cast
         .iter()
@@ -103,6 +109,74 @@ pub(crate) fn default_characters() -> Vec<Character> {
             symbol_id: id.clone(),
         })
         .collect()
+}
+
+/// Tomas ya decididas por las frases (video breve en automático): sin modelo. El reparto sale de la
+/// memoria aprobada; si no la hay, del de relleno cuando la historia tiene personas.
+pub(crate) fn from_shots(shots: Vec<String>, approved: &[CastAnchor]) -> SegmentProposal {
+    let story = shots.join(" ");
+    let personajes: Vec<Character> = if approved.is_empty() {
+        default_characters(&story)
+    } else {
+        approved
+            .iter()
+            .take(4)
+            .map(|anchor| Character {
+                nombre: anchor.name.trim().to_lowercase(),
+                descripcion: anchor.anchor.clone(),
+                symbol_id: anchor.symbol_id.clone(),
+            })
+            .collect()
+    };
+    let n = shots.len();
+    let beats = shots
+        .into_iter()
+        .enumerate()
+        .map(|(i, texto)| {
+            let mut presentes: Vec<String> = personajes
+                .iter()
+                .filter(|c| name_in_text(&texto, &c.nombre))
+                .take(3)
+                .map(|c| c.nombre.clone())
+                .collect();
+            // El relleno solo entra si la historia señala a alguien de verdad.
+            if presentes.is_empty()
+                && ferimenty_playbook::protagonist::has_person(&texto)
+                && ferimenty_playbook::protagonist::someone_in(&story)
+            {
+                presentes.extend(personajes.first().map(|c| c.nombre.clone()));
+            }
+            Beat {
+                id: BeatId::from_counter(i as u32 + 1),
+                duracion_estimada_seg: estimate_duration_seg(&texto),
+                concepto: texto
+                    .split_whitespace()
+                    .take(CONCEPT_MAX_WORDS)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                tipo: if presentes.len() > 1 {
+                    BeatType::Duo
+                } else {
+                    BeatType::Solo
+                },
+                emocion: Emotion::Neutral,
+                fase: if i == 0 {
+                    Phase::Gancho
+                } else if i == n - 1 {
+                    Phase::Cierre
+                } else {
+                    Phase::Concepto
+                },
+                texto_narracion: texto,
+                personajes_presentes: presentes,
+                audio: None,
+                escena: None,
+                visual_split: None,
+                voz: None,
+            }
+        })
+        .collect();
+    SegmentProposal { personajes, beats }
 }
 
 impl RuleSegmenter {
@@ -116,7 +190,7 @@ impl RuleSegmenter {
             pieces
         };
         let n = n_target.min(pieces.len()).max(1);
-        let personajes = default_characters();
+        let personajes = default_characters(&clean);
         let names: Vec<String> = personajes.iter().map(|c| c.nombre.clone()).collect();
         let beats = (0..n)
             .map(|i| {

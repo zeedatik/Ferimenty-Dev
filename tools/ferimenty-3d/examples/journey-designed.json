@@ -1,0 +1,281 @@
+{
+  "v": 3,
+  "cast": [
+    "Vera",
+    "Cobre"
+  ],
+  "beats": [
+    "Vera y Cobre caminaron entre los pinos con la pelota roja.",
+    "Los dos cruzaron el arco de piedra del bosque.",
+    "En el pueblo, Vera y Cobre recorrieron la calle del molino.",
+    "Vera entregó la pelota a Cobre junto al molino.",
+    "Cobre saltó de alegría con la pelota.",
+    "De vuelta en el bosque, los dos caminaron de regreso al claro."
+  ],
+  "design": {
+    "left": {
+      "anatomy": {
+        "kind": "human",
+        "legs": 100,
+        "tail": 0,
+        "torso": 100,
+        "wings": 0
+      },
+      "body": "ball",
+      "head": "ball",
+      "identity": "pelo castaño, chaqueta azul",
+      "parts": [
+        {
+          "anchor": "head",
+          "art": "hair_castaño",
+          "at": [
+            0,
+            30,
+            0
+          ],
+          "color": "#8B4513",
+          "mirror": false,
+          "roll": 0,
+          "shape": "capsule",
+          "size": [
+            15,
+            15,
+            15
+          ]
+        },
+        {
+          "anchor": "body",
+          "art": "jacket_azul",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#00008B",
+          "mirror": false,
+          "roll": 0,
+          "shape": "box",
+          "size": [
+            30,
+            15,
+            30
+          ]
+        }
+      ],
+      "skin": "#F5F5DC",
+      "suit": "#00008B"
+    },
+    "right": {
+      "anatomy": {
+        "kind": "quadruped",
+        "legs": 110,
+        "tail": 80,
+        "torso": 100,
+        "wings": 0
+      },
+      "body": "ball",
+      "head": "ball",
+      "identity": "cola larga, pelaje naranja",
+      "parts": [
+        {
+          "anchor": "head",
+          "art": "fur_naranja",
+          "at": [
+            27,
+            41,
+            0
+          ],
+          "color": "#FFA500",
+          "mirror": true,
+          "roll": 0,
+          "shape": "capsule",
+          "size": [
+            10,
+            16,
+            8
+          ]
+        },
+        {
+          "anchor": "body",
+          "art": "tail_long",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#FFA500",
+          "mirror": false,
+          "roll": 0,
+          "shape": "torus",
+          "size": [
+            10,
+            10,
+            30
+          ]
+        },
+        {
+          "anchor": "body",
+          "art": "paw_fur",
+          "at": [
+            15,
+            10,
+            0
+          ],
+          "color": "#FFA500",
+          "mirror": false,
+          "roll": 0,
+          "shape": "box",
+          "size": [
+            8,
+            8,
+            8
+          ]
+        }
+      ],
+      "skin": "#FFA500",
+      "suit": "#FFA500"
+    },
+    "sets": [
+      {
+        "landmark": "pines",
+        "atmosphere": "sun",
+        "accent": "#287567",
+        "sky": "#7abfd4",
+        "ground": "#779b60",
+        "parts": [
+          {
+            "art": "cloud",
+            "at": [
+              -115,
+              36,
+              -360
+            ],
+            "size": [
+              62,
+              15,
+              25
+            ],
+            "shape": "ball",
+            "roll": 0,
+            "mirror": false,
+            "color": "#fff4db"
+          }
+        ],
+        "from": 0
+      },
+      {
+        "landmark": "custom",
+        "atmosphere": "sun",
+        "accent": "#b6583c",
+        "sky": "#f2ae85",
+        "ground": "#a48167",
+        "parts": [
+          {
+            "art": "cloud",
+            "at": [
+              -115,
+              36,
+              -360
+            ],
+            "size": [
+              62,
+              15,
+              25
+            ],
+            "shape": "ball",
+            "roll": 0,
+            "mirror": false,
+            "color": "#fff4db"
+          }
+        ],
+        "from": 2
+      }
+    ],
+    "cinema": {
+      "looks": [
+        "explorer",
+        "fur"
+      ],
+      "shots": [
+        {
+          "advance": 150,
+          "camera": "wide",
+          "place": 0,
+          "transition": "cut"
+        },
+        {
+          "advance": 160,
+          "camera": "track",
+          "place": 0,
+          "transition": "cut"
+        },
+        {
+          "advance": 150,
+          "camera": "wide",
+          "place": 1,
+          "transition": "wipe"
+        },
+        {
+          "advance": 0,
+          "camera": "push",
+          "place": 1,
+          "transition": "cut"
+        },
+        {
+          "advance": 0,
+          "camera": "push",
+          "place": 1,
+          "transition": "cut"
+        },
+        {
+          "advance": -190,
+          "camera": "wide",
+          "place": 0,
+          "transition": "dissolve"
+        }
+      ],
+      "sites": [
+        {
+          "buildings": [
+            {
+              "color": "#937364",
+              "kind": "arch",
+              "x": 285
+            },
+            {
+              "kind": "oak",
+              "x": 410,
+              "color": "#308561"
+            },
+            {
+              "kind": "lantern",
+              "x": -65,
+              "color": "#49426a"
+            }
+          ],
+          "road": "trail"
+        },
+        {
+          "buildings": [
+            {
+              "color": "#8B4513",
+              "kind": "mill",
+              "x": 0
+            },
+            {
+              "color": "#A0522D",
+              "kind": "cottage",
+              "x": 180
+            },
+            {
+              "color": "#D2B48C",
+              "kind": "cottage",
+              "x": 360
+            }
+          ],
+          "road": "stone"
+        }
+      ]
+    }
+  }
+}

@@ -4,7 +4,7 @@ Estado a 2026-11-25 (contrato v14), revisado contra el código de `main`. Este d
 
 | Categoría | Qué es | Quién lo distribuye |
 | --- | --- | --- |
-| A. Distribuido con el binario o el bundle | Dependencias de Rust enlazadas, Tabler Icons, la fuente Inter, el audio de las dos voces incluidas, los embeddings de la biblioteca | Ferimenty |
+| A. Distribuido con el binario o el bundle | Dependencias de Rust enlazadas, Tabler Icons, Fluent Emoji, la fuente Inter, el audio de las dos voces incluidas, los embeddings de la biblioteca | Ferimenty |
 | B. Descargado por la app en la instalación de la voz | Pesos de Qwen3-TTS, `uv`, CPython y 42 paquetes de Python | La persona lo descarga desde Hugging Face, GitHub y PyPI; Ferimenty fija versión y hash |
 | C. Requisitos externos que la persona instala | Ollama y los modelos Qwen3-4B, `nomic-embed-text`, Chromium o Brave, FFmpeg, `say` de macOS | Terceros; Ferimenty los ejecuta como procesos o por HTTP y no los redistribuye |
 | D. Solo desarrollo o medición | Herramientas de prueba y bancos | No se distribuyen |
@@ -16,6 +16,36 @@ Estado a 2026-11-25 (contrato v14), revisado contra el código de `main`. Este d
 El binario `ferimenty` enlaza **312 crates externos** (árbol de dependencias normales de `cargo metadata --locked`, todas las plataformas). Sus licencias son permisivas: 162 `MIT OR Apache-2.0`, 65 `MIT`, 19 `Apache-2.0 OR MIT`, 18 `Unicode-3.0`, 5 `MIT/Apache-2.0`, 4 `Apache-2.0`, 3 `Unlicense OR MIT`, 2 `Zlib`, 2 `ISC` y combinaciones de `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `0BSD`, `MIT-0`, `BSL-1.0` y `CDLA-Permissive-2.0`. Dos crates ofrecen además `LGPL-2.1-or-later` como tercera opción; Ferimenty usa la opción `MIT` o `Apache-2.0`. `deny.toml` solo admite esas licencias y prohíbe `openssl` y `native-tls`; `cargo deny check licenses bans sources` pasó el 2026-11-25 (cargo-deny 0.22.0, macOS arm64).
 
 Pendiente antes de publicar un instalador: generar el archivo con el texto y los avisos de copyright de cada crate (MIT, BSD y Apache-2.0 exigen conservarlos al redistribuir el binario). No hay `cargo-about` ni `cargo-license` instalados en el entorno de desarrollo, así que ese archivo **no existe todavía**.
+
+### Fluent Emoji (objetos ilustrados)
+
+- Qué se distribuye: **669 dibujos** del estilo `Flat` de `microsoft/fluentui-emoji` (vía `@iconify-json/fluent-emoji-flat` 1.2.6) en `crates/ferimenty-playbook/assets/library/fe-sprite.svg`, con fichas propias en `fe-fichas.json`. Se pueden repintar colores declarados en la ficha.
+- Autor y fuente: Microsoft Corporation, <https://github.com/microsoft/fluentui-emoji>.
+- Licencia: MIT; exige conservar el aviso. Texto íntegro en `crates/ferimenty-playbook/assets/library/FLUENT-LICENSE` y abajo. La atribución aparece en la pantalla de avisos de terceros.
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE
+```
 
 ### Tabler Icons (biblioteca de símbolos, contrato v13)
 

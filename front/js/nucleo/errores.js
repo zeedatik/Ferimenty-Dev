@@ -40,10 +40,20 @@ const MENSAJES_VOZ = {
   voice_engine_not_ready: t("Descarga primero el modelo de voz."),
 };
 
+// Animación 3D: también llegan en details.errors[].code.
+const MENSAJES_3D = {
+  "3d_scenes_missing": t("Este proyecto está en Animado 3D y todavía no tiene escenas 3D. Pídelas a tu IA de pago conectada por MCP o cambia a 2D en «Editar detalles»."),
+  "3d_engine_missing": t("Este equipo no tiene el motor 3D. Cambia el proyecto a 2D en «Editar detalles»."),
+  "3d_unavailable": t("El 3D no está disponible en esta instalación. Cambia el proyecto a 2D en «Editar detalles»."),
+  "3d_needs_paid_ai": t("El 3D lo anima tu IA de pago: elige un modo con IA de pago o usa 2D."),
+  "3d_needs_animated": t("El 3D necesita el motor animado."),
+};
+
 export function mensajeError(e) {
   if (!e) return t("Ocurrió un error inesperado.");
   const detalle = e.details?.errors?.[0]?.code;
   if (detalle && MENSAJES_VOZ[detalle]) return MENSAJES_VOZ[detalle];
+  if (detalle && MENSAJES_3D[detalle]) return MENSAJES_3D[detalle];
   const codigo = e.code || "";
   if (MENSAJES[codigo]) return MENSAJES[codigo];
   if (e.status === 404) return MENSAJES.NOT_FOUND;

@@ -20,8 +20,8 @@ const MARKDOWN: &str = "text/markdown";
 const PNG: &str = "image/png";
 
 const INDEX: &str = "# Playbook Ferimenty\n
-## Si eres una IA grande (el camino normal con tu plan de pago)\n
-Responde en el idioma de la conversación. Pasa el idioma del video a get_video_options y create_project y úsalo para guion, diálogo, voz, subtítulos y texto visible. No uses plantillas, SceneSpec ni la biblioteca de símbolos: son andamiaje para modelos pequeños y te dejan con su mismo resultado. Tu camino: guion (E1, con las palabras de get_video_options; revísalo tú misma con review_script antes de mostrarlo y entrega submit_story_memory al aprobar) → define_beats con una escena por momento visual (una cada 4 a 6 s) → generate_voice → PLANEA todas las escenas con plan_scene_visuals y su movimiento con plan_scene_motion (qué se mueve, cómo y por qué según la historia) (qué se ve, lugar, plano, quién actúa con cuerpo, qué se mueve; con variedad) antes de dibujar → define UNA vez con define_art_assets los personajes (con sus expresiones), fondos y objetos que se repiten → para CADA escena compón con submit_scene_art usando <use href=\"#id\"> de esas piezas (lo que se repite va en piezas y lo propio de cada escena se dibuja completo; la calidad va primero) con encuadre distinto en cada una → revisa el encuadre con get_contact_sheet y, en animated_html, los gestos clave con get_scene_preview (times, actors y contacts) y corrige solo lo necesario → assemble_video. Si el tema incluye algo real (personas, personajes de una obra, marcas, lugares, hechos), busca en la web ANTES del guion cómo es de verdad y entrega la ficha con fuentes en submit_story_memory (research); sin eso el servidor rechaza plan_scene_visuals, define_art_assets y submit_scene_art. Si el primer plano es transparente puedes pedir assisted_background en submit_scene_art. Consulta background_guide en get_illustration_tasks. Nunca uses sombras ni siluetas en lugar de personajes. Meta: video terminado en 3 a 5 mensajes de la persona. No necesitas leer templates, examples ni anti-patterns.\n
+## Solo 2D. Si eres una IA grande (el camino normal con tu plan de pago)\n
+Solo en 2D, en todos los estilos termina cada brazo en una sola bolita (circle en la muñeca), sin dedos ni manos detalladas. Separa los fondos y la vegetación detrás del reparto, deja libres caras y cuerpos y usa ids distintos para piezas e instancias. Comprueba los fotogramas inicial, medio y final antes de ensamblar. Responde en el idioma de la conversación. Pasa el idioma del video a get_video_options y create_project y úsalo para guion, diálogo, voz, subtítulos y texto visible. No uses plantillas, SceneSpec ni la biblioteca de símbolos: son andamiaje para modelos pequeños y te dejan con su mismo resultado. Tu camino: guion (E1, con las palabras de get_video_options; revísalo tú misma con review_script antes de mostrarlo y entrega submit_story_memory al aprobar) → define_beats con una escena por momento visual (una cada 4 a 6 s) → generate_voice → PLANEA todas las escenas con plan_scene_visuals y su movimiento con plan_scene_motion (qué se mueve, cómo y por qué según la historia) (qué se ve, lugar, plano, quién actúa con cuerpo, qué se mueve; con variedad) antes de dibujar → define UNA vez con define_art_assets los personajes (con sus expresiones), fondos y objetos que se repiten → para CADA escena compón con submit_scene_art usando <use href=\"#id\"> de esas piezas (lo que se repite va en piezas y lo propio de cada escena se dibuja completo; la calidad va primero) con encuadre distinto en cada una → revisa el encuadre con get_contact_sheet y, en animated_html, los gestos clave con get_scene_preview (times, actors y contacts) y corrige solo lo necesario → assemble_video. Si el tema incluye algo real (personas, personajes de una obra, marcas, lugares, hechos), busca en la web ANTES del guion cómo es de verdad y entrega la ficha con fuentes en submit_story_memory (research); sin eso el servidor rechaza plan_scene_visuals, define_art_assets y submit_scene_art. Si el primer plano es transparente puedes pedir assisted_background en submit_scene_art. Consulta background_guide en get_illustration_tasks. Nunca uses sombras ni siluetas en lugar de personajes. Meta: video terminado en 3 a 5 mensajes de la persona. No necesitas leer templates, examples ni anti-patterns.\n
 ## Si eres un modelo pequeño\n
 E0 Dirección de arte → E1 Guion y aprobación → E2 Beats → E3 SceneSpec → E4 Compilación → E5 Validación → E6 PNG → E7 Ensamblado. Lee una etapa con ferimenty://playbook/e0 a ferimenty://playbook/e7 y consulta schemas/scene, schemas/script y schemas/beats. Usa templates/{id}, styles/{preset}, examples/scene/{type} y playbook/anti-patterns antes de diseñar. El prompt small_model_mode guía una escena por turno.\n
 Para todos: después de definir los beats, genera voz y alineación y consulta el job antes de ensamblar. Las etapas largas devuelven job_id. Para corregir sigue code, path, hint y fix en structuredContent.";
@@ -43,6 +43,9 @@ pub(crate) fn resources() -> Vec<Resource> {
         ("schemas/script".into(), JSON),
         ("schemas/beats".into(), JSON),
         ("fonts/available".into(), JSON),
+        ("playbook/3d".into(), MARKDOWN),
+        ("playbook/3d-v3".into(), MARKDOWN),
+        ("playbook/montaje".into(), MARKDOWN),
     ];
     paths.extend((0..=7).map(|stage| (format!("playbook/e{stage}"), MARKDOWN)));
     paths.extend(
@@ -98,11 +101,67 @@ fn component(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
+pub(crate) const BLOCK_GUIDE: &str = "Estilo Roblox. Conserva style_description y usa submit_scene_3d v2 con performance. Para cada humano elige model classic o una variante. Conserva id, modelo, colores y accesorios entre tomas. Dirige el cuerpo con keys y el rostro con face. Usa at de 0 a 1, mood calm/happy/surprised/worried/angry/skeptical, look y nod de -1 a 1 y blink de 0 a 1. Elige la emoción según el guion. Acerca la cámara en la reacción. Solo en diálogo marca dialogue=true en un actor cuyo id o bind coincida con el hablante del guion. Omite speech, lo calcula Ferimenty. En narración nadie articula. Elige nodes, luz y cámara según el lugar y lo narrado, mantén el decorado al volver. Muestra causa, contacto y resultado. Revisa preview_scene_3d antes de confirmar.";
+pub(crate) fn block_starter() -> serde_json::Value {
+    serde_json::json!({"instructions":BLOCK_GUIDE,"track":{"id":"prota","model":"classic","face":[{"at":0,"mood":"calm","look":-0.25},{"at":0.33,"mood":"skeptical","look":0.45},{"at":0.45,"mood":"skeptical","blink":1},{"at":0.53,"mood":"surprised","nod":-0.35},{"at":1,"mood":"happy","look":0.18}],"keys":[[0,-0.4,-1.05,0,1],[0.5,0,-1.05,0,1,0,0,25,-25,-25,25],[1,0.4,-1.05,0,1,0,0,0,88]]},"variants":["classic","actor","student","chef","pilot","athlete","scientist"],"override":["color","legs","skin","hair","parts"]})
+}
+
+/// Guía corta que acompaña a get_video_options cuando hay 3D.
+pub(crate) const GUIDE_3D: &str = concat!(
+    "3D con tu IA de pago (local solo 2D). Cuando se ofrezca pregunta «¿Animación en 2D o en 3D?». ",
+    "create_project animation=3d usa render_engine=animated_html. Gratis 1 video 3D por día UTC, premium sin tope. ",
+    "El cupo se consume al ensamblar. Cada toma dura como máximo 30 s. ",
+    "Dirección libre con submit_scene_3d v2, sin respaldo 2D. Puedes diseñar personajes, objetos y escenarios propios. ",
+    "Si se pide estilo Roblox usa style_description=estilo Roblox y model=classic en las pistas humanas. ",
+    "Entrega y revisa las escenas por lotes antes de ensamblar. Consulta ferimenty://playbook/3d. ",
+    "Música propia, efectos, tramos sin voz y animación al ritmo de un sonido: submit_montage (ferimenty://playbook/montaje). ",
+    "Solo para historias sencillas con dos personajes existe también submit_story_3d v3 (ferimenty://playbook/3d-v3)."
+);
+
+/// Línea de tiempo propia: tramos, pistas, marcas y registro de un MP4 externo.
+const MONTAGE: &str = include_str!("../../../docs/montaje-agentes.md");
+
+const DIRECTION_3D: &str = include_str!("../../../docs/direccion-agentes-3d.md");
+
+/// Comida, accesorios, acciones, escenarios y encuadre; el compilador prueba cada ejemplo.
+const LIBRARY_3D: &str = include_str!("../../../docs/biblioteca-3d.md");
+
+fn guide_3d() -> Option<String> {
+    Some(format!(
+        "# Escenas 3D\n\n## Camino corto (sin respaldo 2D)\n1. get_video_options y create_project con animation=3d y ai_mode optimizado o detallado.\n2. Guion (write_script, review_script, submit_story_memory, approve_script) y define_beats.\n3. generate_voice (corre en segundo plano: no esperes).\n4. MIENTRAS tanto, design_3d: crea en una llamada tu reparto, objetos y escenarios (puedes inventar cualquier cosa), mira las hojas, corrige y repite. Luego get_job(job_id, wait_seconds=50). Los planes plan_scene_* no hacen falta: la puesta en escena ya va en cada documento.\n5. submit_scene_3d(project_id, scenes=[{{scene_id, document}}, ...]): varias escenas por llamada; devuelve cada error de cada una y guarda las correctas.\n6. preview_scene_3d(project_id, scene_ids=[...]) (hasta 12): una hoja 3x3 y un review_token por escena.\n7. approve_scenes_3d(project_id, approvals=[{{scene_id, review_token}}, ...]). No reenvíes documentos.\n8. assemble_video (sin use_3d) y get_job con wait_seconds=50. Si falta algo lo devuelve todo junto con la llamada que lo resuelve.\nNunca ejecutes run_stage scenes ni entregues SVG o SceneSpec en un proyecto 3D: la imagen del editor sale del propio 3D.\n\n{DIRECTION_3D}\n## Ejemplo mínimo completo (un documento de escena)\n```json\n{}\n```\n\n## Reglas del documento v2\n- Cada key de performance es [tiempo 0..1, x, y, z, escala, yaw, roll, brazoIzq, brazoDer, piernaIzq, piernaDer, cabeza, avanceBrazoIzq, avanceBrazoDer, inclinaciónTorso, flexión]. Las cinco primeras son obligatorias; yaw, roll y ángulos en grados. Escala 0 oculta.\n- size son SEMIEJES (mitad del ancho, alto y fondo): size [0.5,0.5,0.5] mide 1 de diámetro y apoyada en y=0 lleva at y=0.5. at es el centro.\n- scale en nodes es un número 0.01..5 que multiplica la pieza y sus hijas. En performance la escala es el quinto valor de la key.\n- swing en shots[].changes o direct.cuts[].changes de piezas de nodes: {{\"id\":\"farol\",\"swing\":[0,0,15],\"cycles\":2}} suma grados que van y vienen durante la toma. Para actores y objetos de performance anima con keys o direct.actions.\n- reuse:\"s01\" parte de una escena ANTERIOR (también una del mismo lote): hereda fondo, suelo, luz, nodes, meshes y las pistas con su última pose (sin voz). Repite en performance solo lo que cambia, por id (cada campo que envíes sustituye al heredado), y quita pistas con omit:[\"id\"]. direct es siempre nuevo.\n- La cámara va en direct.cuts (varios planos, at 0 el primero y después un número o una palabra única del audio) o en direct.camera{{from,to}}. direct.actions: walk, run, drop y move (llevan to), pull, hold, give y pour. Para objetos usa id del actor y target del objeto. Lee los avisos de encuadre de cada entrega antes de previsualizar. Consulta la biblioteca para agarres y traspasos. Para movimiento corporal, en una pista se encadenan si no se solapan. No hace falta direct.aspect ni direct.seconds: la app los toma del proyecto y de la voz.\n\n{}\n\n{}\n\n## Dirección v2 con performance\nEn direct.cuts son opcionales purpose (effect, action, look, reveal, reaction) y focus (id de performance, requerido con effect o reveal). Sin target la cámara sigue la línea entre posiciones inicial y final del sujeto enfocado. offset XYZ desplaza el centro local por escala, por defecto cara en block y origen en custom. Revisa shot_review y las imágenes. Para criaturas custom bípedas usa stride [altura local de cadera, semiancho, largo al suelo] y direct.actions walk o run. Ejemplo [-0.38,0.195,0.50] con raíz Y=-0.17 a escala 1. Omite las patas estáticas, el motor crea rodillas y tenis. Para el fondo direct.street con at XYZ en la base central y count 1 a 6 genera casas de ancho 3.2 y fondo 1.6, 24 nodos por casa o 36 con detail=true para faroles, macetas y acera. Combina detalles del lugar y primer término, sin tapar la acción. Como alternativa a shots puedes usar direct.cuts, lista de objetos con at (0 para el primero, después palabra única o tiempo normalizado), to (cámara con target XYZ, zoom, yaw) y from opcional para desplazamiento dentro del plano. Los cortes conservan la acción continua. En vertical a zoom 1 caben 4.85 unidades de ancho. Centra una cara con zoom 4 a 5 y el cuerpo con zoom 2 a 3. Orienta al espectador antes de cambiar de eje. Si decides usar plan_scene_motion puedes especificar staging, por ejemplo {{\"focus\":\"llave\",\"travel\":[\"Nia\"],\"contacts\":[{{\"actor\":\"Nia\",\"target\":\"llave\"}}]}}. Los ids corresponden a pistas performance, incluso para objetos quietos. En detail encuadra el objeto con zoom y target hasta que cubra al menos el 28% del ancho o alto y su centro esté entre 20% y 80% de ambos ejes en 4 de 17 muestras. En otros planos focus debe ocupar al menos el 7%. Travel requiere desplazar la raíz 0.35 unidades visibles o más. Para tocar objetos, en un block frontal de escala 1 la mano derecha queda en raíz + [0.49+0.53 sin(a),1.19-0.53 cos(a),0] con a el brazo derecho en grados (keys índice 8). La izquierda refleja X con el índice 7. Haz coincidir mano y objeto en XYZ. Usa direct.actions walk para caminar o keys para coreografías y contactos manuales. Revisa staging en preview_scene_3d. Para la duración usa timing.suggested_speed de get_illustration_tasks tras sintetizar la voz.\nLee get_illustration_tasks para alinear cada gesto con las palabras. Un solo id por pieza móvil en performance, nunca lo dupliques en nodes. size son semiejes. Da forma reconocible a los objetos. \nEn submit_scene_3d usa reuse con un scene_id anterior como s01. Hereda decorado y última pose sin voz. Actualiza performance por id, omit elimina pistas. direct.camera contiene from y to con target XYZ y zoom según el plan. direct.actions lleva id, from y until en 0..1. En la app, from y grip también aceptan una palabra única del audio para empezar al oírla, y until para terminar al final de esa palabra. walk, run, drop y move llevan to XYZ. run y walk calculan ritmo, preparación y balanceo según distancia. Usa yaw en grados, through=true para seguir corriendo al corte, lead=false si ya corre, after para claves posteriores a until. Para anticipar un salto comprime primero la postura y para pulsar eleva la mano antes de bajarla. drop baja con impulso previo y rebote amortiguado. En pistas a mano smooth=true evita frenar entre claves. direct.garden con at XYZ, width y count genera grupos de hojas y flores sobre una franja horizontal, cinco nodos por grupo dentro del máximo de 192. Usa reuse para conservarlos. Ejemplo de tirón con mano derecha de block a escala 1 y palanca custom con primera ball en [0,radio,0], pivote al frente, suelo y=-1.05.\n`{{\"op\":\"pull\",\"id\":\"mateo\",\"target\":\"palanca\",\"grip\":0.4,\"from\":0.6,\"until\":0.9,\"angle\":75,\"links\":[{{\"id\":\"cadena\",\"delta\":[0,0.3,0],\"lag\":0.05}}]}}`\nRevisa la hoja de nueve fotogramas, manos, caras, legibilidad y resultado antes de aprobar. Consulta visibility_hints con el cuadro y el objeto sospechoso. links.turn añade giro en grados alrededor de Z.\n## Modelos reutilizables\n\n{BLOCK_GUIDE}\n\nPista para performance y catálogo. parts sustituye los accesorios. Las claves son tiempo 0..1, XYZ, escala, giro, inclinación, brazos, piernas y cabeza en grados.\n\n{}\n\n{}\n\nPara la alternativa submit_story_3d (v3) consulta ferimenty://playbook/3d-v3.\n\n## submit_scene_3d (v2)\n\nPara actores y objetos con pista propia usa performance, una lista de pistas con id, color hexadecimal, kind (block, bird, egg, custom), bind (nombre piece del plan si difiere del id), keys y parts opcionales. Cada key es [tiempo 0..1,x,y,z,escala,yaw,roll,brazoIzq,brazoDer,piernaIzq,piernaDer,inclinaciónCabeza] en unidades de mundo y grados. Los ángulos son opcionales. Escala cero oculta. En block la raíz está en los pies y mide 1.67 unidades. Usa skin, hair y legs para los colores. Cada part lleva shape, at, size, color y anchor opcional head, left o right. Define al menos un nodo de fondo y una cámara. Si hay plan, respeta sus movers. Reutiliza las mismas fichas por id. Evita repetir pistas. Tras entregar usa preview_scene_3d, compara los nueve cuadros con narration y, si existe, motion_plan y, solo si coinciden, aprueba con approve_scenes_3d. Si falla, corrige el plan o las pistas, vuelve a entregar y pide otra vista.\n\n{{\"v\":2,\"nodes\":[...],\"shots\":[...]}}: hasta 192 piezas jerárquicas y 64 tomas; la cámara y los cambios se declaran por toma. Ejemplo mínimo:\n\n```json\n{}\n```\n",
+        EXAMPLE_SCENE,
+        LIBRARY_3D,
+        GUIDE_3D,
+        block_starter(),
+        ferimenty_scene::models_3d::catalog(),
+        EXAMPLE_V2,
+    ))
+}
+
+fn guide_story_3d() -> Option<String> {
+    Some(format!(
+        "## submit_story_3d (v3)\n\nEn esta modalidad nombra a ambos en la narración y en submit_story_memory. Expresa las acciones con su verbo. Entrega el objeto completo: left, right, sets y, para dirigir la cámara y el recorrido, cinema.\n\n{}\n\n{}\n\n{}\n\n### Esquema de design\n\n```json\n{}\n```\n\n",
+        asset_str("prompts/diseno_3d.md")?,
+        asset_str("prompts/cine_3d.md")?,
+        asset_str("prompts/director_3d.md")?,
+        asset_str("schemas/diseno_3d.schema.json")?,
+    ))
+}
+
+/// Escena completa de la guía: actor de catálogo, objeto propio, acción y cortes. La validan las pruebas.
+pub(crate) const EXAMPLE_SCENE: &str = include_str!("../../../tools/ferimenty-3d/examples/biblioteca/regalo-vivo.json");
+
+/// Documento v2 mínimo que el motor acepta.
+pub(crate) const EXAMPLE_V2: &str = r##"{"v":2,"nodes":[{"id":"pelota","shape":"ball","color":"#ff8833","size":[0.5,0.5,0.5],"at":[-1,0,0]}],"shots":[{"changes":[{"id":"pelota","at":[1,0,0],"jump":1}]}]}"##;
+
 fn embedded(uri: &str) -> Option<(String, &'static str)> {
     let path = uri.strip_prefix(ROOT)?;
     let raw = |asset: &str| Some((asset_str(asset)?.to_owned(), JSON));
     match path.split('/').collect::<Vec<_>>().as_slice() {
         ["playbook", "index"] => Some((INDEX.into(), MARKDOWN)),
+        ["playbook", "3d"] => Some((guide_3d()?, MARKDOWN)),
+        ["playbook", "montaje"] => Some((MONTAGE.into(), MARKDOWN)),
+        ["playbook", "3d-v3"] => Some((guide_story_3d()?, MARKDOWN)),
         ["playbook", "anti-patterns"] => Some((ferimenty_playbook::anti_patterns().into(), JSON)),
         ["playbook", stage] => Some((
             stage_guide(stage.strip_prefix('e')?.parse().ok()?)?.into(),
@@ -352,11 +411,13 @@ where
             ["words"] => {
                 let mut offset = 0.0;
                 let mut words = Vec::new();
+                // Tiempos del video final.
+                let pace = project.ajustes.video_pace();
                 for beat in &project.beats {
                     let Some(audio) = &beat.audio else { break };
                     words.extend(audio.palabras.iter().map(|word| json!({"beat_id":beat.id,
-                        "text":word.texto,"start":offset + word.inicio_seg,"end":offset + word.fin_seg})));
-                    offset += audio.duracion_real_seg;
+                        "text":word.texto,"start":offset + word.inicio_seg / pace,"end":offset + word.fin_seg / pace})));
+                    offset += audio.duracion_real_seg / pace;
                 }
                 json!({"words":words})
             }

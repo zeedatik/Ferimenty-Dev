@@ -7,6 +7,8 @@ pub mod compose;
 pub mod connect;
 pub mod cuenta;
 pub mod environment;
+mod jsonc;
+pub mod presence;
 pub mod run;
 
 pub use compose::{Built, SystemClock, build, load_profile};

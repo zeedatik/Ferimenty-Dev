@@ -6,9 +6,10 @@
 use crate::llm::system_prompt;
 use ferimenty_domain::logic::catalog;
 use ferimenty_domain::logic::effort::{EffortPolicy, ThinkingPlan};
+use ferimenty_domain::logic::idea_fidelity::has_proper_name;
 use ferimenty_domain::logic::rubric::CriticCriteria;
 use ferimenty_domain::logic::script_checks::{
-    NameCandidate, ScriptFindings, fold, story_words_band,
+    NameCandidate, ScriptFindings, fold, project_words_band,
 };
 use ferimenty_domain::{CriticFeedback, MemoryDepth, Project, StoryDepth};
 use ferimenty_playbook::{AssetCatalog, StyleTokens};
@@ -145,10 +146,63 @@ fn narrator_mode(p: &Project) -> bool {
     p.ajustes.modo_voz == Some(ferimenty_domain::VoiceMode::Narrator)
 }
 
+/// Hasta esta duración el guion debe contar exactamente la idea.
+const FAITHFUL_UP_TO_SEG: f32 = 10.0;
+
+/// Video muy breve, en español y de relato: se compara con la idea tras escribirlo.
+pub(crate) fn must_match_idea(p: &Project) -> bool {
+    p.duracion_objetivo_seg <= FAITHFUL_UP_TO_SEG
+        && p.ajustes.idioma.starts_with("es")
+        && matches!(
+            editorial(&p.prompt_inicial),
+            Editorial::Story | Editorial::Auto
+        )
+}
+
+/// Frases que caben en un video breve (unas nueve palabras cada una; tres como mucho hasta 10 s).
+fn brief_sentences(p: &Project, target: u32) -> u32 {
+    let sentences = target.div_ceil(9).max(2);
+    if p.duracion_objetivo_seg <= FAITHFUL_UP_TO_SEG {
+        sentences.min(3)
+    } else {
+        sentences
+    }
+}
+
 pub(crate) fn writer_system(policy: &EffortPolicy, p: &Project) -> String {
-    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
+    let band = project_words_band(p);
     let paragraphs = (band.target as f32 / 45.0).round().max(3.0) as u32;
     let purpose = editorial(&p.prompt_inicial);
+    if band.brief {
+        let sentences = brief_sentences(p, band.target);
+        let mut faithful = String::new();
+        if must_match_idea(p) {
+            faithful.push_str("CUENTA EXACTAMENTE LA IDEA: el mismo sujeto, la misma acción y todos sus elementos, cantidades, colores y lugar. No añadas objetos, personajes, lugares, colores, cifras ni daños. Cada frase cuenta la acción o su resultado directo. Usa frases completas y repite quién actúa cuando pueda haber duda. ");
+            if !has_proper_name(&p.prompt_inicial) {
+                faithful.push_str("La idea no nombra a nadie: no pongas nombres propios; si no dice quién actúa, usa «alguien» o la misma forma de la idea. ");
+            }
+        }
+        let each = (band.target as f32 / sentences as f32).round() as u32;
+        return format!(
+            "Eres guionista de videos muy breves en {}. {} Narra UNA sola idea o una sola acción. MEDIDA: como máximo {sentences} frases y {} palabras en total; por ejemplo, {sentences} frases de unas {each} palabras, donde la primera dice quién hace qué y la última en qué queda. Di cada cosa una sola vez y termina cuando ya se entendió. {faithful}No hace falta planteamiento, nudo y desenlace ni un protagonista con nombre: empieza directamente en lo que se ve y termina en su resultado. Usa verbos visibles que se puedan mostrar en fases (antes, durante y después). Conserva los hechos y nombres de la idea sin inventar datos. Escribe entre {} y {} palabras (objetivo {}). Entrega solo el texto narrado. {}",
+            language_name(&p.ajustes.idioma),
+            // Sin propósito claro, pedir «decisiones y consecuencias» alarga el texto.
+            if matches!(purpose, Editorial::Story | Editorial::Auto) {
+                ""
+            } else {
+                purpose.guide()
+            },
+            band.max,
+            band.min,
+            band.max,
+            band.target,
+            if narrator_mode(p) {
+                NARRATOR_VOICE
+            } else {
+                "Si hay diálogo directo, marca cada turno [voz femenina: NOMBRE] o [voz masculina: NOMBRE]."
+            }
+        );
+    }
     if purpose != Editorial::Story {
         return format!(
             "Eres guionista de videos cortos en {}. {} Engancha en los primeros 3–6 segundos. Cada párrafo agrega información, una decisión o un paso relevante. Conserva los hechos y nombres de la idea. Evita inventar personas, citas o cifras para ilustrar información real. Escribe entre {} y {} palabras (objetivo {}) en párrafos separados por una línea en blanco. Entrega solo voz en off. {}",
@@ -310,7 +364,7 @@ fn casting_hint_with(p: &Project, keep_subject: bool) -> String {
 }
 
 pub(crate) fn writer_user(p: &Project) -> String {
-    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
+    let band = project_words_band(p);
     let mut s = format!(
         "IDEA: {}\nduracion_objetivo: {} s\npalabras: {}-{} (objetivo {})\n",
         p.prompt_inicial.trim(),
@@ -319,7 +373,13 @@ pub(crate) fn writer_user(p: &Project) -> String {
         band.max,
         band.target
     );
-    if p.ajustes.profundidad_historia.is_some() {
+    if band.brief {
+        s.push_str(&format!(
+            "frases: como máximo {}\n",
+            brief_sentences(p, band.target)
+        ));
+    }
+    if p.ajustes.profundidad_historia.is_some() && !band.brief {
         s.push_str(&format!(
             "profundidad_historia: {}\nDistribuye las palabras entre apertura, desarrollo y cierre.\n",
             story_depth_guide(p)
@@ -333,10 +393,12 @@ pub(crate) fn writer_user(p: &Project) -> String {
     if !cons.is_empty() {
         s.push_str(&format!("restricciones: {cons}\n"));
     }
-    if matches!(
-        editorial(&p.prompt_inicial),
-        Editorial::Story | Editorial::Auto
-    ) {
+    if !band.brief
+        && matches!(
+            editorial(&p.prompt_inicial),
+            Editorial::Story | Editorial::Auto
+        )
+    {
         if editorial(&p.prompt_inicial) == Editorial::Story {
             s.push_str(&casting_hint(p));
         } else {
@@ -371,7 +433,13 @@ pub(crate) fn rewrite_user(
             fb.score, fb.comentarios
         ));
     }
-    prompt.push_str("\nEntrega el guion nuevo completo, solo el texto narrado.");
+    let only_too_long =
+        feedback.is_none() && findings.errors.len() == 1 && findings.has_code("script_length_long");
+    prompt.push_str(if only_too_long {
+        "\nCopia el guion anterior sin las frases que sobran; no reescribas ni añadas nada. Entrega solo el texto narrado."
+    } else {
+        "\nEntrega el guion nuevo completo, solo el texto narrado."
+    });
     prompt
 }
 
@@ -391,17 +459,20 @@ pub(crate) fn critic_system(policy: &EffortPolicy, purpose: Editorial) -> String
     s
 }
 
+/// Crítica de un video breve: los mismos siete criterios, medidos sobre una sola idea.
+pub(crate) fn brief_critic_system() -> String {
+    "Evalúas el texto de un video muy breve (una sola idea o acción, pocas oraciones). No pidas planteamiento, nudo y desenlace, ni más palabras, ni un nombre propio. Una sola frase puede cumplir los siete criterios: el cambio, las fases y el resultado se miden dentro de la acción, sin exigir frases aparte. Si las palabras medidas superan la banda, ritmo_claridad es 0 y los comentarios dicen qué frases quitar. Puntúa cada criterio con 0 si falla, 1 si cumple parcialmente y 2 si cumple. gancho: se entiende e interesa desde la primera frase. protagonista: está claro quién o qué hace la acción. conflicto_apuestas: se nota qué cambia. arco: las fases de la acción siguen un orden visible. cierre: termina en un resultado concreto. desarrollo: respeta la idea sin inventar datos. ritmo_claridad: se entiende al oído y cabe en la duración. Devuelve solo JSON {\"criterios\":{\"gancho\":0,\"protagonista\":0,\"conflicto_apuestas\":0,\"arco\":0,\"cierre\":0,\"desarrollo\":0,\"ritmo_claridad\":0},\"comentarios\":\"...\"}.".to_string()
+}
+
 pub(crate) fn critic_user(p: &Project, text: &str, findings: &ScriptFindings) -> String {
     let m = &findings.measured;
-    let band = m.band.unwrap_or_else(|| {
-        story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia)
-    });
+    let band = m.band.unwrap_or_else(|| project_words_band(p));
     let protagonist = m.protagonist.as_ref().map_or_else(
         || "ninguno".to_string(),
         |c| format!("{} (apariciones={})", c.name, c.count),
     );
     let purpose = editorial(&p.prompt_inicial);
-    let guide = if purpose == Editorial::Story {
+    let guide = if purpose == Editorial::Story || (band.brief && purpose == Editorial::Auto) {
         String::new()
     } else {
         format!(
@@ -415,6 +486,7 @@ pub(crate) fn critic_user(p: &Project, text: &str, findings: &ScriptFindings) ->
         p.duracion_objetivo_seg.round() as u32,
         p.ajustes
             .profundidad_historia
+            .filter(|_| !band.brief)
             .map_or_else(String::new, |_| format!(
                 "PROFUNDIDAD SOLICITADA: {} Aplica la rúbrica al nivel solicitado.\n",
                 story_depth_guide(p)
@@ -671,8 +743,8 @@ mod tests {
         for effort in ScriptEffort::ALL {
             let policy = EffortPolicy::for_effort(effort);
             let system = writer_system(&policy, &project(60.0));
-            let band = story_words_band(60.0, None);
-            assert_eq!(band.target, (60.0 * WORDS_PER_SECOND).round() as u32);
+            let band = project_words_band(&project(60.0));
+            assert_eq!(band.target, (69.0 * WORDS_PER_SECOND).round() as u32);
             assert!(
                 system.contains(&format!("entre {} y {} palabras", band.min, band.max)),
                 "{effort:?}"
@@ -692,6 +764,27 @@ mod tests {
             };
             assert!((lo..=hi).contains(&words), "{effort:?}: {words} palabras");
         }
+    }
+
+    #[test]
+    fn a_brief_video_asks_for_one_idea_without_story_structure() {
+        let mut p = project(5.0);
+        p.ajustes.profundidad_historia = Some(StoryDepth::High);
+        for effort in ScriptEffort::ALL {
+            let system = writer_system(&EffortPolicy::for_effort(effort), &p);
+            assert!(system.contains("UNA sola idea") && system.contains("objetivo 16"));
+            assert!(!system.contains("{{") && !system.contains("ARCO"));
+        }
+        let system = writer_system(&EffortPolicy::for_effort(ScriptEffort::Low), &p);
+        assert!(
+            system.contains("como máximo 2 frases y 20 palabras"),
+            "{system}"
+        );
+        assert!(!system.contains("consecuencias"), "{system}");
+        let user = writer_user(&p);
+        assert!(user.contains("frases: como máximo 2"), "{user}");
+        assert!(user.contains("palabras: 12-20 (objetivo 16)"), "{user}");
+        assert!(!user.contains("profundidad_historia") && !user.contains("REPARTO"));
     }
 
     #[test]
@@ -744,7 +837,7 @@ mod tests {
     #[test]
     fn user_message_has_range_and_suggested_name() {
         let user = writer_user(&project(60.0));
-        assert!(user.contains("palabras: 138-186 (objetivo 162)"), "{user}");
+        assert!(user.contains("palabras: 158-214 (objetivo 186)"), "{user}");
         assert!(user.contains("protagonista_sugerido: Lía"));
         assert!(
             !writer_user(&{

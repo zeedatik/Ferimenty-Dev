@@ -4,14 +4,18 @@
 pub(crate) mod assemble;
 pub(crate) mod narration;
 mod scene_backdrop;
+mod scene_check;
 mod scene_drawing;
 mod scene_drawing_shapes;
+mod scene_ensemble;
 pub(crate) mod scene_look;
 mod scene_mechanism;
+mod scene_motifs;
 mod scene_staging;
 pub(crate) mod scenes;
 pub(crate) mod script;
 pub(crate) mod segment;
+mod story_state;
 mod subject_llm;
 pub(crate) mod voice;
 
@@ -67,6 +71,9 @@ pub(crate) async fn run_plan(ctx: &Ctx, plan: Plan) -> Result<Outcome, Ferimenty
             let stage = Stage::Assemble;
             ctx.set_stage(stage);
             ctx.emit(EventKind::StageStarted { stage }).await;
+            if ctx.require_3d && !crate::montage_svc::has_montage(&ctx.inner, &p.id).await {
+                crate::scene3d::materialize(&ctx.inner, &mut p).await?;
+            }
             let out = assemble::export(ctx, &p, options).await?;
             if !out.canceled {
                 ctx.emit(EventKind::StageCompleted { stage }).await;
@@ -185,7 +192,25 @@ async fn redo(
 }
 
 async fn exec_stage(ctx: &Ctx, p: &mut Project, stage: Stage) -> Result<Outcome, FerimentyError> {
-    state::ensure_can_run(p, stage)?;
+    let montage =
+        stage == Stage::Assemble && crate::montage_svc::has_montage(&ctx.inner, &p.id).await;
+    if !montage && ctx.require_3d && matches!(stage, Stage::Scenes | Stage::Assemble) {
+        // Las imágenes del editor salen del 3D: un proyecto 3D nunca pide dibujos 2D al modelo.
+        if stage == Stage::Scenes && crate::scene3d::applies(&ctx.inner, p) {
+            state::ensure_can_run(p, stage)?;
+            ctx.set_stage(stage);
+            ctx.emit(EventKind::StageStarted { stage }).await;
+            let made = crate::scene3d::materialize(&ctx.inner, p).await?;
+            ctx.emit(EventKind::StageCompleted { stage }).await;
+            return Ok(Outcome::done(json!({"scenes_3d": p.beats.len(), "editor_images": made})));
+        }
+        if stage == Stage::Assemble {
+            crate::scene3d::materialize(&ctx.inner, p).await?;
+        }
+    }
+    if !montage {
+        state::ensure_can_run(p, stage)?;
+    }
     ctx.set_stage(stage);
     ctx.emit(EventKind::StageStarted { stage }).await;
     let out = match stage {
@@ -230,6 +255,25 @@ async fn run_all(
             },
             PipelineState::GuionAprobado => Stage::Segment,
             PipelineState::Segmentado => Stage::Voice,
+            PipelineState::AudioListo
+                if crate::montage_svc::has_montage(&ctx.inner, &p.id).await =>
+            {
+                Stage::Assemble
+            }
+            PipelineState::AudioListo
+                if ctx.require_3d && crate::scene3d::applies(&ctx.inner, p) =>
+            {
+                let missing = crate::scene3d::readiness(&ctx.inner, p).await?;
+                if !missing.is_empty() {
+                    return Ok(Outcome::done(json!({
+                        "stages": ran,
+                        "stopped_at": "AUDIO_LISTO",
+                        "reason": "Faltan las escenas 3D o su aprobación; no se dibuja respaldo 2D.",
+                        "missing": missing,
+                    })));
+                }
+                Stage::Assemble
+            }
             PipelineState::AudioListo => Stage::Scenes,
             PipelineState::ImagenesListas | PipelineState::Ensamblado | PipelineState::Editado => {
                 Stage::Assemble

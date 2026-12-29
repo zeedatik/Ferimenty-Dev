@@ -6,8 +6,11 @@ mod catalog;
 pub mod facts;
 pub mod fidelity;
 pub mod icons;
+pub mod objects;
 pub mod prompts;
+pub mod protagonist;
 pub mod sequence;
+pub mod species;
 mod style;
 pub mod subject_class;
 

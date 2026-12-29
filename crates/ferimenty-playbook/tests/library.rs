@@ -217,9 +217,9 @@ fn every_shipped_icon_passes_the_sanitizer() {
     assert_eq!(lib.license, "MIT");
     let cat = AssetCatalog::embedded();
     for icon in &lib.icons {
-        assert!(cat.symbol(&format!("p-ic-{}", icon.id)).is_some());
+        assert!(cat.symbol(&format!("p-{}", icon.prop_id())).is_some());
         assert!(!icon.es.is_empty(), "{} sin palabras clave", icon.id);
-        assert!(cat.has_prop(&format!("ic-{}", icon.id)));
+        assert!(cat.has_prop(&icon.prop_id()));
     }
     assert!(!cat.has_prop("ic-no-existe"));
     assert!(!cat.has_prop("ic-"));
@@ -241,14 +241,14 @@ fn license_and_attribution_ship_with_the_library() {
 fn lexical_search_is_deterministic_and_ignores_accents_and_plurals() {
     let lib = Library::embedded();
     for (q, want) in [
-        ("balón", "ic-ball-football"),
-        ("BALON", "ic-ball-football"),
-        ("microscopio", "ic-microscope"),
-        ("alcancía", "ic-pig-money"),
-        ("mochila", "ic-backpack"),
-        ("mochilas", "ic-backpack"),
+        ("balón", "fe-soccer-ball"),
+        ("BALON", "fe-soccer-ball"),
+        ("microscopio", "fe-microscope"),
+        ("alcancía", "fm-alcancia"),
+        ("mochila", "fe-backpack"),
+        ("mochilas", "fe-backpack"),
         ("semillas", "ic-seedling"),
-        ("cerebro", "ic-brain"),
+        ("cerebro", "fm-cerebro"),
     ] {
         let hit = lib
             .resolve(q, None)

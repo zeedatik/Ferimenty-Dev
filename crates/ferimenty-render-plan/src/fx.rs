@@ -147,6 +147,7 @@ mod tests {
             focus: (0.4, 0.6),
         };
         let clip = PlanClip {
+            tempo: None,
             beat_id: "b".into(),
             png: "a.png".into(),
             wav: "a.wav".into(),
@@ -158,6 +159,7 @@ mod tests {
             cache_key: "k".into(),
             second: None,
             frames_dir: None,
+            cut: None,
         };
         assert_eq!(clip.camera_move, "push-in");
         assert_eq!(clip.transition, "fade");
@@ -165,6 +167,7 @@ mod tests {
         assert_eq!(ClipFx::from_clip(&clip), fx);
         assert_eq!(ClipFx::default().focus_field(), None);
         let junk = PlanClip {
+            tempo: None,
             camera_move: "garbage".into(),
             camera_amount: 9,
             transition: String::new(),

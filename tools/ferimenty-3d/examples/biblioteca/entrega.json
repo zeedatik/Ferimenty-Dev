@@ -1,0 +1,18 @@
+{
+  "models":{"regalo":{"parts":[
+    {"shape":"brick","at":[0,0.17,0],"size":[0.21,0.17,0.18],"color":"#DE3152"},
+    {"shape":"brick","at":[0,0.31,0],"size":[0.226,0.045,0.196],"color":"#FF5970"},
+    {"shape":"brick","at":[0,0.18,0],"size":[0.04,0.18,0.20],"color":"#FFDD75"},
+    {"shape":"ball","at":[0.07,0.39,0],"size":[0.085,0.045,0.055],"mirror":"x","color":"#FFDD75"}
+  ]}},
+  "nodes":[],
+  "ground":"#C9A789","background":"#9BE3FF",
+  "performance":[
+    {"id":"ana","model":"classic","color":"#2159C1","at":[-1.02,0]},
+    {"id":"sol","model":"classic","color":"#25846A","at":[1.02,0]},
+    {"id":"caja","model":"regalo"}
+  ],
+  "direct":{"aspect":"16:9","street":{"at":[0,-1.05,-3],"count":3,"detail":true},
+    "actions":[{"op":"give","id":"ana","target":"caja","recipient":"sol","offset":[0,-0.07,-0.05]}],
+    "cuts":[{"at":0,"purpose":"action","focus":"caja","to":{"fit":["ana","sol","caja"]}}]}
+}

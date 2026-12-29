@@ -225,7 +225,11 @@ fn fallback_is_valid_and_compiles_for_every_type_phase_and_aspect() {
         for t in types {
             for p in phases {
                 for em in [Emotion::Neutral, Emotion::Tension, Emotion::Revelation] {
-                    let spec = fallback_spec(&beat(t, p, em), &cfg);
+                    // Con alguien que actúa: sin persona no hay figura de relleno ni plantillas de reparto.
+                    let mut shot = beat(t, p, em);
+                    shot.texto_narracion =
+                        "La doctora mira el polen que entra en contacto con la piel.".into();
+                    let spec = fallback_spec(&shot, &cfg);
                     let r = validate_spec(&serde_json::to_value(&spec).unwrap(), &cfg);
                     assert!(r.ok, "{t:?}/{p:?}/{aspect:?}: {:?}", r.errors);
                     let c = compile_to_html(&spec, &tokens(&cfg), AssetCatalog::embedded());
@@ -498,6 +502,9 @@ fn drawn_prop_requires_a_fragment_and_places_it_once() {
         id: ferimenty_scene::DRAWN_PROP_ID.into(),
         slot: "above-left".into(),
         tint: None,
+        count: None,
+        size: None,
+        faces: None,
     });
     assert!(validate_spec(&json!(spec), &cfg).ok);
     let html = compile_to_html(&spec, &tokens(&cfg), AssetCatalog::embedded()).html;

@@ -41,6 +41,7 @@
     [].slice.call(art.children).forEach(function (n) {
       if (n.querySelector('[data-performer]')) return;
       if (n.tagName === 'g' && /^k-/.test(n.getAttribute('class') || '')) actors.push(wrap(n, true));
+      else if (n.tagName === 'g' && n.hasAttribute('data-box')) actors.push(wrap(n, false));
       else if (n.tagName === 'use' && /-p-[^-].*$/.test(n.getAttribute('href') || '') && !isShadow(n)) actors.push(wrap(n, false));
     });
   }
@@ -49,7 +50,7 @@
   if (sel && art) {
     var el = null;
     try { el = art.querySelector(sel); } catch (e) { el = null; }
-    if (el) actors.forEach(function (w) { if (!hero && w.__g === el) hero = w; });
+    if (el) actors.forEach(function (w) { if (!hero && w.__g.contains(el)) hero = w; });
   }
   // Pistas de movimiento de la IA: cada pieza con `id` se envuelve en un <g> que recibe su transformación.
   var DRAWABLE = 'path,line,polyline,polygon,circle,ellipse,rect';
@@ -461,7 +462,8 @@
     var entering=a.action==='entrando', from=entering ? -unit*52 : Math.min(cx,edge);
     var to=entering ? cx : Math.max(cx,width-edge);
     var u=seg(q,0,entering ? .85 : 1,E.io2), x=lerp(from,to,u);
-    var depth=entering ? 1-u : .32*Math.sin(Math.PI*u);
+    // Sin nada que rodear, los pies no dejan la línea de suelo.
+    var depth=entering ? 1-u : 0;
     obstacles.forEach(function(o){
       var delta=ground-(o[1]+o[3]);
       if(delta>unit*44 || delta < -unit*55) return;
@@ -610,7 +612,7 @@
           x=lerp(27,9,fold); y=lerp(67,35,fold);
           ex=lerp(31,16,fold); ey=lerp(48,39,fold); angle=-90*fold;
         } else if (i===1 && (action==='offer'||action==='receive')) {
-          var extend=action==='offer'?1-take:give;
+          var extend=action==='offer'?1-(passing?take:0):give;
           var offset=action==='offer'?17*(give-1):-17*take;
           x=lerp(27,48+offset,extend);
           y=lerp(67,43+(passing?lift:2*breath),extend);
@@ -647,9 +649,14 @@
     actors.forEach(function (w, i) {
       var d = 0.05 + i * 0.12, k = seg(t, d, 0.55, E.back), o = seg(t, d, 0.25, E.lin);
       var dy = 0, s = k;
-      if (ent === 'none') { s = 1; o = 1; }
+      // Lo que venía de la toma anterior no vuelve a entrar; lo nuevo nunca arranca invisible.
+      if (ent === 'none' || w.__g.hasAttribute('data-present')) { s = 1; o = 1; }
       else if (ent === 'fade') { s = 1; o = seg(t, d, 0.5, E.out3); }
       else if (ent === 'rise') { dy = (1 - seg(t, d, 0.6, E.out5)) * H * 0.04; s = 0.92 + 0.08 * k; }
+      if (ent !== 'none' && !w.__g.hasAttribute('data-present')) {
+        o = 0.35 + 0.65 * o;
+        if (ent !== 'fade' && ent !== 'rise') s = 0.8 + 0.2 * s;
+      }
       var e = 1;
       if (w === hero) {
         if (emph === 'pop') e = 1 + 0.06 * Math.sin(Math.PI * cl((t - (d + 0.5)) / 0.5));

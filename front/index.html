@@ -91,6 +91,7 @@
       <div class="field">
         <label for="f-idioma">Idioma del video</label>
         <select id="f-idioma"><option value="es">Español</option><option value="en">English</option></select>
+        <label class="choice"><input type="checkbox" id="f-tambien" name="idiomas_extra"><span><span class="choice__label" id="f-tambien-texto">También en inglés</span><span class="choice__help">El mismo video con las mismas imágenes, pero con su guion adaptado, su voz y sus subtítulos en el otro idioma. Se crea solo al terminar el primero; con tu IA de pago, la crea ella.</span></span></label>
       </div>
 
       <fieldset class="field field--inline">
@@ -99,8 +100,14 @@
           <div><label for="f-min">Minutos</label><input id="f-min" type="number" min="0" max="10" value="1" inputmode="numeric"></div>
           <div><label for="f-seg">Segundos</label><input id="f-seg" type="number" min="0" max="59" value="0" inputmode="numeric"></div>
         </div>
-        <p class="field__help">Entre 30 s y 10 min.</p>
+        <p class="field__help">Entre 5 s y 10 min.</p>
       </fieldset>
+
+      <div class="field">
+        <label for="f-velocidad">Velocidad del video</label>
+        <select id="f-velocidad" aria-describedby="f-velocidad-ayuda"></select>
+        <p id="f-velocidad-ayuda" class="field__help">La duración pedida es la del video final. La velocidad se puede cambiar después reensamblando.</p>
+      </div>
 
       <fieldset class="field" aria-describedby="f-dens-resultado">
         <legend>Cuántas imágenes</legend>
@@ -115,7 +122,7 @@
           <select id="f-ritmo"><option value="2">2 segundos</option><option value="3" selected>3 segundos</option><option value="4">4 segundos</option><option value="6">6 segundos</option><option value="8">8 segundos</option><option value="otro">Personalizado</option></select>
           <input id="f-ritmo-otro" type="number" min="1.5" max="30" step="0.5" value="5" inputmode="decimal" aria-label="Segundos por imagen" hidden>
         </div>
-        <p id="f-dens-auto" class="field__help" hidden>El modelo elige entre un mínimo y un máximo según la riqueza visual: pocas imágenes para una idea sencilla, más si hay muchas acciones, lugares u objetos. Va de una imagen cada 8 s a una cada 2,5 s.</p>
+        <p id="f-dens-auto" class="field__help" hidden>El modelo elige entre un mínimo y un máximo según la riqueza visual: pocas imágenes para una idea sencilla, más si hay muchas acciones, lugares u objetos. Va de una imagen cada 8 s a una cada 2,5 s. En videos de menos de 30 s, las imágenes salen de las frases del guion, sin cortar ninguna.</p>
         <p id="f-dens-resultado" class="field__help" aria-live="polite"></p>
       </fieldset>
 
@@ -283,11 +290,13 @@
 
       <div class="field">
         <label for="f-motor">Motor de render del video</label>
-        <select id="f-motor" name="render_engine" aria-describedby="f-motor-ayuda">
+        <select id="f-motor" name="render_engine" aria-describedby="f-motor-ayuda f-motor-3d">
           <option value="static_png">Imagen estática</option>
           <option value="animated_html" selected>Animado</option>
+          <option value="animated_3d">Animado 3D</option>
         </select>
         <p id="f-motor-ayuda" class="field__help"></p>
+        <p id="f-motor-3d" class="field__help"></p>
       </div>
 
       <fieldset class="field" id="f-locales">

@@ -95,6 +95,8 @@ pub async fn file(
         "png" => "png",
         "audio" => "wav",
         "renders" => "mp4",
+        // Portada de la publicación (`publicacion/portada.png`).
+        "publicacion" => "png",
         // Referencias del estilo propio: `<32 hex>.<png|jpg|webp>`; nunca SVG ni HTML.
         "estilo" => match name.rsplit_once('.').map(|(_, e)| e) {
             Some(e @ ("png" | "jpg" | "webp")) => e,

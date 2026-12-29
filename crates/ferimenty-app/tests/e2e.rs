@@ -64,7 +64,9 @@ async fn create_run_all_force_approve_reaches_ensamblado_with_exact_events() {
     // ensamblado dependen de la longitud y no son parte de la secuencia que se fija aquí.
     let got: Vec<String> = labels(&evs)
         .into_iter()
-        .filter(|l| l != "warning:Assemble:timing")
+        // Sin personas en la narración del fake no hay figura de relleno y las tomas se parecen:
+        // el aviso de variedad es correcto y tampoco es parte de la secuencia.
+        .filter(|l| l != "warning:Assemble:timing" && l != "warning:Scenes:sequence_variety")
         .collect();
     // Aviso de duración (la narración del fake es más corta que el objetivo de 30 s): opcional.
     let after_voice = 14 + 8;

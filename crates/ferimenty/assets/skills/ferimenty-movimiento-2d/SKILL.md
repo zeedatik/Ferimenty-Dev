@@ -69,7 +69,7 @@ Las piezas que usa la escena se copian solas dentro de ella al entregarla. La es
 </svg>
 ```
 - viewBox con la proporción del proyecto: 16:9 → `0 0 1600 900`, 9:16 → `0 0 900 1600`, 1:1 → `0 0 1000 1000`, 4:5 → `0 0 1000 1250`.
-- Separa en grupos con `id` lo que se mueve distinto: cuerpo, brazo, mano, objeto, humo, nube, línea de carretera, carta.
+- Separa en grupos con `id` lo que se mueve distinto: cuerpo, brazo terminado en una sola bolita sin dedos, objeto, humo, nube, línea de carretera, carta.
 - Mínimo 30 elementos por escena, fondo en 3 capas, sujeto grande (≥40 % del alto), franja superior libre (título) y 20 % inferior libre (subtítulos).
 
 ## 2. Pistas (`motion.tracks`)

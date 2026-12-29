@@ -120,6 +120,7 @@ fn dto_roundtrip() {
         esfuerzos_disponibles: vec![ferimenty_domain::ScriptEffort::Low],
         vision_local_disponible: false,
         difusion_local_disponible: false,
+        carpeta_entrega: None,
     });
     rt(&LlmRole::SceneFixer);
     rt(&Thinking::Budget { max_tokens: 2048 });

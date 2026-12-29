@@ -116,3 +116,42 @@ fn horizontal_and_scale2_sizes() {
     let r = block_on(cap.capture(mk(960, 540, 2, "h-01-2x.png"), &CancelToken::new())).unwrap();
     assert_eq!((r.width, r.height), (1920, 1080));
 }
+
+#[test]
+#[ignore = "lanza el navegador; FERIMENTY_IT_MEDIA=1"]
+fn only_an_opaque_later_piece_over_the_face_is_reported() {
+    if !enabled() {
+        return;
+    }
+    // La figura es una sola pieza 100×100 estirada; la cubierta va en un <use> sin nombre revelador.
+    let page = |after: &str, before: &str| {
+        format!(
+            r##"<!doctype html><html><body style="margin:0"><svg class="art" width="400" height="600" viewBox="0 0 400 600"><defs><g id="ana"><ellipse cx="50" cy="30" rx="25" ry="27" fill="#d99c72"/><rect x="30" y="58" width="40" height="40" fill="#347874"/></g><g id="lona"><rect width="100" height="100" fill="#123456"/></g></defs>{before}<use href="#ana" transform="translate(50 100) scale(3 3.6)"/>{after}</svg><script type="application/json" id="fy-faces">{{"faces":[{{"who":"ana","keys":["ana"],"root":null,"face":null}}],"contacts":[]}}</script></body></html>"##
+        )
+    };
+    let cover = r##"<use href="#lona" transform="translate(50 100) scale(3 2)"/>"##;
+    let beam =
+        r##"<g opacity=".3"><use href="#lona" transform="translate(50 100) scale(3 2)"/></g>"##;
+    let dir = out_dir();
+    let covered = |html: String| {
+        let req = CaptureRequest {
+            html,
+            assets_dir: dir.clone(),
+            width: 400,
+            height: 600,
+            scale: 1,
+            out_png: dir.join("cara.png"),
+            level: CaptureLevel::DomAndPixels,
+        };
+        let cap = ChromiumCapturer::default();
+        let r = block_on(cap.capture(req, &CancelToken::new())).unwrap();
+        r.dom_metrics["art_warnings"].to_string()
+    };
+    let found = covered(page(cover, ""));
+    assert!(
+        found.contains("art_face_covered") && found.contains("lona"),
+        "{found}"
+    );
+    assert_eq!(covered(page("", cover)), "null");
+    assert_eq!(covered(page(beam, "")), "null");
+}

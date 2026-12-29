@@ -251,6 +251,7 @@ impl CatalogService for App {
             },
             vision_local_disponible: d.vision.is_some()
                 && c.tools.get("ollama").copied().unwrap_or(true),
+            carpeta_entrega: c.delivery_dir.as_ref().map(|d| d.display().to_string()),
             difusion_local_disponible: d.illustrator.as_ref().is_some_and(|e| e.ready()),
         }
     }

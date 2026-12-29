@@ -533,6 +533,9 @@ fn spec_coherence_checks_cast_props_and_relative_size() {
         id: "campana".into(),
         slot: "left".into(),
         tint: None,
+        count: None,
+        size: None,
+        faces: None,
     }];
     spec.cast[1].scale = 0.6;
     let c: Vec<_> = check_spec_against_direction(&brief, &d, &spec)
@@ -648,4 +651,35 @@ fn an_unaccented_name_resolves_only_when_unambiguous() {
     );
     p.guion.versiones[0].story_memory.as_mut().unwrap().cast[1].name = "Ínes".into();
     assert!(brief_for(&p, &[]).cast.is_empty());
+}
+
+#[test]
+fn a_shot_about_a_thing_binds_no_human_role() {
+    let voice = "Un globo sube sobre el puerto.";
+    let p = project(false, &[], beat(BeatType::Prop, voice, &[]));
+    let raw = json!({
+        "visual_action": {"subject":"globo", "verb":"subir", "must_show":["globo"],
+                          "subject_kind":"cosa"},
+        "title":"EL GLOBO SUBE",
+        "cast":[{"who":"cuerpo", "role":"globo", "intent":"sube", "size":"large"}]
+    });
+    let (direction, _) =
+        ferimenty_playbook::brief::parse_direction_pruning_props(&raw, &brief_for(&p, &[]))
+            .unwrap();
+    assert!(direction.cast.is_empty());
+}
+
+#[test]
+fn only_the_local_director_title_is_closed() {
+    let brief = brief_for(&full_project(), &[]);
+    let mut v = good_direction();
+    v["title"] = json!("EL ENEMIGO ENORME SE ACERCA AL");
+    // La lectura que no poda (texto ajeno) respeta el rótulo tal como llega.
+    let written = parse_direction(&v, &brief).unwrap();
+    assert_eq!(
+        written.title.as_deref(),
+        Some("EL ENEMIGO ENORME SE ACERCA AL")
+    );
+    let (local, _) = parse_direction_pruning_props(&v, &brief).unwrap();
+    assert_eq!(local.title.as_deref(), Some("EL ENEMIGO ENORME SE ACERCA"));
 }

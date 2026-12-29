@@ -229,6 +229,11 @@ async function manual() {
   const paragraphs = sentences.map((text, i) => ({ text, emotion: 'neutral', phase: phase(i) }));
   const written = await call('write_script', { project_id, paragraphs, expected_version: state_version });
   assert(written.ok && written.report.words > 100);
+  await call('review_script', {
+    project_id,
+    criteria: { gancho: 2, protagonista: 2, conflicto_apuestas: 1, arco: 2, cierre: 2, desarrollo: 1, ritmo_claridad: 2 },
+    weaknesses: ['La brújula aparece sin explicar su origen.', 'El regreso de la exploradora podría mostrar más detalle.'],
+  });
   const approved = await call('approve_script', { project_id, script_version: written.script_version });
   assert.equal(approved.state, 'GUION_APROBADO');
   const beats = sentences.map((narration, i) => ({
@@ -257,7 +262,10 @@ async function manual() {
   assert.equal(Math.max(preview.structuredContent.width, preview.structuredContent.height), 512);
   await wait((await call('generate_voice', { project_id })).job_id);
   assert.equal((await call('get_project_status', { project_id })).estado, 'IMAGENES_LISTAS');
-  await wait((await call('assemble_video', { project_id })).job_id);
+  const masterJob = await call('assemble_video', { project_id, formats: [{ aspect: common.aspect }] });
+  assert.equal(masterJob.output_kind, 'master');
+  await wait(masterJob.job_id);
+  assert.equal((await call('get_project_status', { project_id })).estado, 'ENSAMBLADO');
   const exported = await call('export_project', { project_id, include: 'all' });
   assert((await stat(join(exported.path, 'video_v1.mp4'))).size > 0);
   const derived = await wait((await call('assemble_video', {
@@ -564,7 +572,7 @@ async function ollamaPipeline(tools) {
   const model = 'qwen3:4b-instruct-2507-q4_K_M';
   const seconds = Number(options.seconds);
   const nodes = Number(options.nodes);
-  assert(Number.isInteger(seconds) && seconds >= 30 && seconds <= 600, 'Duración fuera de 30–600 s');
+  assert(Number.isInteger(seconds) && seconds >= 5 && seconds <= 600, 'Duración fuera de 5–600 s');
   assert(Number.isInteger(nodes) && nodes >= 3 && nodes <= 60, 'Nodos fuera de 3–60');
 
   async function ollamaJson(path, payload) {

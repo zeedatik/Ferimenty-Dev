@@ -44,12 +44,21 @@ function fila(p) {
     h("div", { class: "project__actions" }, h("a", { class: "button", href: `/proyecto.html?id=${encodeURIComponent(p.id)}` }, t("Abrir")), borrar));
 }
 
+let pintada = "";
+/** Una IA puede crear o terminar proyectos desde otro proceso: la lista se mantiene al día sola. */
+async function refrescar() {
+  if (document.hidden || document.querySelector("dialog[open]") || lista.contains(document.activeElement)) return;
+  try { if (JSON.stringify(await api.listarProyectos()) !== pintada) await cargar(); }
+  catch { /* sin conexión un momento */ }
+}
+
 async function cargar() {
   lista.setAttribute("aria-busy", "true");
   if (!lista.firstChild) reemplazar(lista, esqueleto());
   try {
     const proyectos = await api.listarProyectos();
     reemplazar(avisoLista);
+    pintada = JSON.stringify(proyectos);
     if (!proyectos.length) {
       reemplazar(lista, h("div", { class: "empty" },
         h("p", { class: "empty__text" }, t("Aún no tienes proyectos.")),
@@ -129,5 +138,6 @@ $("#btn-refrescar")?.addEventListener("click", async (e) => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 cargar();
+setInterval(refrescar, 8000);
 cargarSalud();
 cargarCuota();

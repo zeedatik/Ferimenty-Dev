@@ -185,6 +185,90 @@ impl Fingerprint {
     }
 }
 
+fn open(bytes: &[u8]) -> Result<image::ImageReader<std::io::Cursor<&[u8]>>, String> {
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?;
+    if !matches!(
+        reader.format(),
+        Some(image::ImageFormat::Png | image::ImageFormat::Jpeg)
+    ) {
+        return Err("La imagen no es un PNG ni un JPG.".into());
+    }
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(12_000);
+    limits.max_image_height = Some(12_000);
+    limits.max_alloc = Some(512 * 1024 * 1024);
+    reader.limits(limits);
+    Ok(reader)
+}
+
+/// Tamaño de un PNG o JPG, sin decodificarlo.
+pub fn dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
+    open(bytes)?
+        .into_dimensions()
+        .map_err(|e| format!("La imagen no se puede leer: {e}"))
+}
+
+/// PNG o JPG terminado al tamaño exacto del lienzo. Una diferencia de proporción de hasta el 3 % se recorta por
+/// igual en los bordes; más que eso se rechaza para no cortar lo que la imagen muestra.
+pub fn fit_cover(bytes: &[u8], canvas: (u32, u32)) -> Result<Vec<u8>, String> {
+    let picture = open(bytes)?
+        .decode()
+        .map_err(|e| format!("La imagen no se puede leer: {e}"))?;
+    let (w, h) = (picture.width(), picture.height());
+    let (have, want) = (
+        f64::from(w) / f64::from(h.max(1)),
+        f64::from(canvas.0) / f64::from(canvas.1.max(1)),
+    );
+    if (have / want - 1.).abs() > 0.03 {
+        return Err(format!(
+            "La portada mide {w}x{h} y el video {}x{}: la proporción no coincide.",
+            canvas.0, canvas.1
+        ));
+    }
+    // Ya está como debe: se guarda el mismo archivo, sin recodificar.
+    let png = image::guess_format(bytes).is_ok_and(|f| f == image::ImageFormat::Png);
+    if (w, h) == canvas && png && !picture.color().has_alpha() {
+        return Ok(bytes.to_vec());
+    }
+    let fitted = if (w, h) == canvas {
+        picture
+    } else {
+        picture.resize_to_fill(canvas.0, canvas.1, image::imageops::FilterType::Lanczos3)
+    };
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(fitted.to_rgb8())
+        .write_to(&mut out, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    Ok(out.into_inner())
+}
+
+/// Codifica un fotograma RGB de 8 bits sin cabecera como PNG.
+pub fn rgb_to_png(rgb: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    use image::ImageEncoder;
+    if rgb.len() as u64 != u64::from(width) * u64::from(height) * 3 {
+        return Err("Tamaño RGB inesperado".into());
+    }
+    let mut png = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png)
+        .write_image(rgb, width, height, image::ExtendedColorType::Rgb8)
+        .map_err(|e| e.to_string())?;
+    Ok(png)
+}
+
+/// Convierte a PNG un fotograma JPEG de un motor sin salida RGB.
+pub fn jpeg_to_png(jpeg: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
+    let mut reader = ImageReader::with_format(Cursor::new(jpeg), ImageFormat::Jpeg);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_SIDE);
+    limits.max_image_height = Some(MAX_SIDE);
+    reader.limits(limits);
+    let frame = reader.decode().map_err(|e| e.to_string())?.to_rgb8();
+    let (width, height) = frame.dimensions();
+    Ok((rgb_to_png(&frame, width, height)?, width, height))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

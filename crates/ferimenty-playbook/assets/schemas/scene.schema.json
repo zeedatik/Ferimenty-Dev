@@ -122,6 +122,11 @@
         }
       }
     },
+    "sky_color": { "type": ["string", "null"] },
+    "floor_color": { "type": ["string", "null"] },
+    "present": { "type": "array", "items": { "type": "string" } },
+    "settled": {"enum": ["caer", "avanzar", "chocar", "rebotar", "alejarse", "encoger", "crecer", "girar", "balancear", "derretir", "sonar", "desinflarse", "recoger", "brillar", "empujar", "encontrar", null]},
+    "then_movement": {"enum": ["caer", "avanzar", "chocar", "rebotar", "alejarse", "encoger", "crecer", "girar", "balancear", "derretir", "sonar", "desinflarse", "recoger", "brillar", "empujar", "encontrar", null]},
     "motion": {
       "type": ["object", "null"],
       "additionalProperties": false,
@@ -176,6 +181,8 @@
         "icon": {"type": "string", "minLength": 1}
       }
     },
+    "hide_labels": { "type": "boolean" },
+    "peers": { "type": "boolean" },
     "resolution": {
       "type": ["object", "null"],
       "description": "Lo fija el compilador de escenas, no el LLM: nivel de resolucion del sujeto principal.",
@@ -989,7 +996,10 @@
         "facial_hair": {"enum": ["beard", "mustache"]},
         "garment": {"enum": ["shirt", "hoodie", "dress", "coat", "sweater"]},
         "garment_color": {"$ref": "#/$defs/look_color"},
-        "hair_color": {"$ref": "#/$defs/look_color"}
+        "hair_color": {"$ref": "#/$defs/look_color"},
+        "species": {"enum": ["alien", "robot", "creature"]},
+        "age": {"enum": ["baby", "child", "elder"]},
+        "barefoot": {"type": "boolean"}
       }
     },
     "look_color": {"enum": ["black", "brown", "blond", "gray", "white", "red", "green", "blue", "yellow", "purple"]},
@@ -1000,7 +1010,10 @@
       "properties": {
         "id": {"type": "string", "minLength": 1},
         "slot": {"type": "string", "minLength": 1},
-        "tint": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        "tint": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+        "count": {"type": "integer", "minimum": 2, "maximum": 5},
+        "size": {"enum": ["big", "small"]},
+        "faces": {"enum": ["left", "right", "in", "on", "inside", "bigger", "smaller", "tied", "hung", "stop"]}
       }
     }
   }

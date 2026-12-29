@@ -45,6 +45,7 @@ impl ProgressSink for NoProgress {
 
 fn motion_request(dir: &tempfile::TempDir, frames: u32) -> MotionRequest {
     MotionRequest {
+        scene_3d: None,
         html: "<html><body></body></html>".into(),
         assets_dir: dir.path().to_path_buf(),
         width: 270,

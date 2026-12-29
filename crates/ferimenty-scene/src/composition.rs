@@ -8,8 +8,8 @@
 
 use crate::layout::{self, Item};
 use ferimenty_domain::{
-    Anchor, Composition, Emotion, Emphasis, EmphasisKind, EntryKind, MotionHints, Phase, SceneSpec,
-    ShotScale, Staging, Surface, Template, ValidationIssue, Zoom,
+    AgeStage, Anchor, Composition, Emotion, Emphasis, EmphasisKind, EntryKind, MotionHints, Phase,
+    SceneSpec, ShotScale, Staging, Surface, Template, ValidationIssue, Zoom,
 };
 use ferimenty_playbook::{AssetCatalog, GroundedPropDef, LayoutDef, StyleTokens, TemplateDef};
 
@@ -144,6 +144,33 @@ pub(crate) fn grounded_prop<'a>(
     })
 }
 
+/// El objeto protagonista va en la mano; los demás, abajo a los lados.
+pub(crate) fn held_prop(spec: &SceneSpec) -> usize {
+    spec.hero
+        .strip_prefix("props.")
+        .and_then(|i| i.parse::<usize>().ok())
+        .filter(|i| *i < spec.props.len())
+        .unwrap_or(0)
+}
+
+fn held_and_aside(spec: &SceneSpec, f: Field, x: f32, y: f32, size: f32, group: &mut Vec<Item>) {
+    if spec.props.is_empty() {
+        return;
+    }
+    let held = held_prop(spec);
+    group.push(Item::new(false, held, x, y, 0.32 * size));
+    let small = 0.24 * size;
+    let sides = [f.right - small * 0.6, f.left + small * 0.6];
+    for (i, side) in (0..spec.props.len()).filter(|i| *i != held).zip(sides) {
+        group.push(Item::new(
+            false,
+            i,
+            side,
+            f.safe_bottom - small * 0.6,
+            small,
+        ));
+    }
+}
 /// Colocación compuesta de personajes y props. `None` si la spec no pide composición.
 pub fn place(
     spec: &SceneSpec,
@@ -187,19 +214,13 @@ pub fn place(
         actor.down = HEAD_DOWN * size;
         actor.hw = HEAD_HW * size;
         let mut group = vec![actor];
-        if stage == Staging::PickUp && spec.props.len() == 1 {
-            group.push(Item::new(
-                false,
-                0,
-                x + 0.55 * size,
-                y + 0.30 * size,
-                0.32 * size,
-            ));
+        if stage == Staging::PickUp {
+            held_and_aside(spec, f, x + 0.55 * size, y + 0.30 * size, size, &mut group);
         }
         return Some(group);
     }
     // Una unidad de dibujo equivale a una centésima del tamaño del actor.
-    // La palma empieza en x=48 y termina en x=61. Los dedos se encuentran en el centro.
+    // La mano circular se centra en la muñeca.
     if matches!(
         st.character_art,
         ferimenty_playbook::CharacterArt::Human | ferimenty_playbook::CharacterArt::Comic
@@ -235,13 +256,22 @@ pub fn place(
             actor.hw = HEAD_HW * size;
             group.push(actor);
         }
-        if matches!(stage, Staging::Handoff | Staging::Presenting) && spec.props.len() == 1 {
-            let center = if stage == Staging::Handoff {
-                mid
+        if matches!(stage, Staging::Handoff | Staging::Presenting) {
+            let (center, level) = if stage == Staging::Handoff {
+                (mid, 0.30)
             } else {
-                x + 0.55 * size
+                // La figura menor crece desde los pies: su mano queda más abajo y más cerca.
+                let short = match spec.cast[0].look.and_then(|l| l.age) {
+                    Some(AgeStage::Baby) if !pair => 0.5,
+                    Some(AgeStage::Child) if !pair => 0.3,
+                    _ => 0.0,
+                };
+                (
+                    x + (0.55 - 0.48 * short) * size,
+                    0.30 + (feet - 0.43) * short,
+                )
             };
-            group.push(Item::new(false, 0, center, y + 0.30 * size, 0.32 * size));
+            held_and_aside(spec, f, center, y + level * size, size, &mut group);
         }
         return Some(group);
     }
@@ -354,6 +384,35 @@ pub fn place(
         _ => {}
     }
     let n = spec.cast.len();
+    // Compañero pequeño de cuerpo entero. Ambos comparten suelo y conservan separación incluso en vertical.
+    if n == 1
+        && spec.props.len() == 1
+        && comp.staging.is_none()
+        && spec
+            .fragment
+            .as_ref()
+            .is_some_and(|f| f.svg.starts_with(r#"<g id="small-actor""#))
+    {
+        let feet = feet_dy(spec, 0, cat);
+        let size = (fh / (feet + 0.51)).min(width / 2.36);
+        let ground = f.safe_bottom - 0.03 * size;
+        let mut actor = Item::new(true, 0, f.left + width * 0.28, ground - feet * size, size);
+        actor.up = HEAD_UP * size;
+        actor.down = HEAD_DOWN * size;
+        actor.hw = HEAD_HW * size;
+        actor.feet = feet * size;
+        let companion = (size * 1.04).min(width * 0.44);
+        return Some(vec![
+            actor,
+            Item::new(
+                false,
+                0,
+                f.left + width * 0.72,
+                ground - companion * 0.51,
+                companion,
+            ),
+        ]);
+    }
     let (hero_cast, hero_prop) = hero_index(spec);
     if n == 0
         && spec.template == Template::PropFocus
@@ -466,7 +525,7 @@ pub fn place(
             } else if i == hero {
                 s0
             } else {
-                s0 * (c.scale / hs).clamp(0.55, 1.0) * 0.8
+                s0 * (c.scale / hs).clamp(0.55, 1.0) * if spec.peers { 1.0 } else { 0.8 }
             };
         }
     }
@@ -786,8 +845,12 @@ pub fn place_all(
     match spec.template {
         Template::CompareSplit => crate::info::items(spec, st, w, h, vert),
         Template::FlowSteps | Template::DataFigures => Vec::new(),
-        _ => place(spec, lay, st, cat, w, h, vert)
-            .unwrap_or_else(|| layout::place(spec, lay, w, h, vert)),
+        _ => {
+            let mut items = place(spec, lay, st, cat, w, h, vert)
+                .unwrap_or_else(|| layout::place(spec, lay, w, h, vert));
+            crate::object_art::arrange(spec, &mut items, field(spec, lay, st, w, h, vert), w, h);
+            items
+        }
     }
 }
 

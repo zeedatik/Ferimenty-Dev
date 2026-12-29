@@ -15,11 +15,18 @@ pub struct FakeAssembler {
     durations: Mutex<HashMap<PathBuf, f32>>,
     /// Claves de clip ya «renderizadas»: imita la caché `.clips` del ensamblador real.
     clips: Mutex<std::collections::HashSet<String>>,
+    /// Lo que `probe` responde de cualquier video.
+    video: Mutex<Option<MediaInfo>>,
 }
 
 impl FakeAssembler {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Todos los videos miden esto a partir de ahora.
+    pub fn every_video_is(&self, info: MediaInfo) {
+        *self.video.lock().unwrap() = Some(info);
     }
 }
 
@@ -91,6 +98,25 @@ impl VideoAssembler for FakeAssembler {
         })
     }
 
+    /// Silencio de la duración pedida: cubre el flujo, no el sonido.
+    async fn decode_audio(
+        &self,
+        media: &Path,
+        _from_s: f64,
+        seconds: f64,
+        _tempo: f64,
+        out: &Path,
+        _cancel: &CancelToken,
+    ) -> Result<(), FerimentyError> {
+        if !media.exists() {
+            return Err(FerimentyError::NotFound(media.display().to_string()));
+        }
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).map_err(io_err)?;
+        }
+        std::fs::write(out, vec![0u8; (seconds.min(120.) * 48_000.) as usize * 8]).map_err(io_err)
+    }
+
     async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError> {
         write_silence_wav(out_wav, seconds)
     }
@@ -135,9 +161,13 @@ impl VideoAssembler for FakeAssembler {
                     has_video: false,
                     width: None,
                     height: None,
+                    video: None,
                 })
             }
             _ => {
+                if let Some(info) = self.video.lock().unwrap().clone() {
+                    return Ok(info);
+                }
                 let d = self
                     .durations
                     .lock()
@@ -151,6 +181,7 @@ impl VideoAssembler for FakeAssembler {
                     has_video: true,
                     width: Some(64),
                     height: Some(64),
+                    video: None,
                 })
             }
         }

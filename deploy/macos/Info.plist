@@ -31,6 +31,8 @@
             </array>
         </dict>
     </array>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Ferimenty guarda una copia de cada video terminado en Documentos/Ferimenty para que lo tengas a la mano.</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
 </dict>

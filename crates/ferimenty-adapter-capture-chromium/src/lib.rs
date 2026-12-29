@@ -17,6 +17,7 @@
 
 mod cdp;
 mod motion;
+pub use motion::executable;
 mod pixels;
 mod sha;
 
@@ -51,6 +52,12 @@ pub struct ChromiumConfig {
     pub timeout: Duration,
     /// Banderas extra (p.ej. `--no-sandbox` en contenedores).
     pub extra_args: Vec<String>,
+    /// Ejecutable `ferimenty-3d` ya resuelto por la composición. `None` = sin 3D.
+    pub engine_3d: Option<PathBuf>,
+    /// Permite pedir RGB por tubería al motor 3D; `false` fuerza JPEG.
+    pub rgb24: bool,
+    /// Diseño 3D automático con el modelo local (apagado por omisión).
+    pub auto_3d: bool,
 }
 
 impl Default for ChromiumConfig {
@@ -59,6 +66,9 @@ impl Default for ChromiumConfig {
             binary: None,
             timeout: Duration::from_secs(30),
             extra_args: Vec::new(),
+            engine_3d: None,
+            rgb24: true,
+            auto_3d: false,
         }
     }
 }
@@ -174,6 +184,9 @@ fn find_shell(dir: &Path, depth: u32) -> Option<PathBuf> {
 pub struct ChromiumCapturer {
     cfg: ChromiumConfig,
     version: OnceLock<String>,
+    /// Resultado de probar `rgb24` en el motor (una vez por proceso).
+    rgb24: tokio::sync::OnceCell<bool>,
+    poster_rgb24: tokio::sync::OnceCell<bool>,
 }
 
 impl Default for ChromiumCapturer {
@@ -205,6 +218,8 @@ impl ChromiumCapturer {
         Self {
             cfg,
             version: OnceLock::new(),
+            rgb24: Default::default(),
+            poster_rgb24: Default::default(),
         }
     }
 
@@ -411,7 +426,7 @@ async fn session(
     port: u16,
     url: &str,
     req: &CaptureRequest,
-) -> Result<(Vec<u8>, Option<Value>), FerimentyError> {
+) -> Result<(Vec<u8>, Option<Value>, Vec<Value>), FerimentyError> {
     let cdp = |e: String| external(format!("CDP: {e}"), true);
     let mut ws = open_page(port, url, (req.width, req.height, req.scale)).await?;
     let probe = "(async()=>{await document.fonts.ready;const s=window.__scene;\
@@ -429,6 +444,7 @@ async fn session(
     let metrics = r["result"]["value"]
         .as_str()
         .and_then(|s| serde_json::from_str::<Value>(s).ok());
+    let art_warnings = face_warnings(&mut ws, None).await;
     let shot = ws
         .call(
             "Page.captureScreenshot",
@@ -441,7 +457,21 @@ async fn session(
         .ok_or_else(|| external("captureScreenshot sin datos", true))?;
     let png = cdp::base64_decode(b64).map_err(|e| external(e, true))?;
     let _ = ws.call("Browser.close", json!({})).await;
-    Ok((png, metrics))
+    Ok((png, metrics, art_warnings))
+}
+
+/// Avisos de caras tapadas (`occlusion.js`). Es una ayuda: si la medición falla, no hay aviso ni error.
+pub(crate) async fn face_warnings(ws: &mut cdp::Ws, t: Option<f64>) -> Vec<Value> {
+    let t = t.map_or_else(|| "null".into(), |t| format!("{t:.6}"));
+    let expression = format!("{}({t})", include_str!("occlusion.js").trim_end());
+    ws.call(
+        "Runtime.evaluate",
+        json!({"expression": expression, "returnByValue": true}),
+    )
+    .await
+    .ok()
+    .and_then(|r| r["result"]["value"].as_array().cloned())
+    .unwrap_or_default()
 }
 
 fn file_url(path: &Path, directory: bool) -> Result<Url, FerimentyError> {
@@ -524,7 +554,7 @@ impl SceneCapturer for ChromiumCapturer {
             )));
         }
         let (w, h, s) = (req.width, req.height, req.scale);
-        let (bytes, metrics) = self
+        let (bytes, metrics, art_warnings) = self
             .with_browser(
                 &req.html,
                 &req.assets_dir,
@@ -547,6 +577,10 @@ impl SceneCapturer for ChromiumCapturer {
         if let Some(m) = metrics {
             issues.extend(dom_issues(&m, w, h));
             dom_metrics = json!({"ready": true, "elements": m});
+        }
+        if !art_warnings.is_empty() {
+            // Van aparte de `issues`: son avisos y nunca invalidan la captura.
+            dom_metrics["art_warnings"] = json!(art_warnings);
         }
 
         let mut pixel_metrics = json!({});

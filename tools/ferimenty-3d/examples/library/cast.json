@@ -1,0 +1,214 @@
+{
+  "Nara": {
+    "anatomy": {
+      "kind": "human",
+      "legs": 100,
+      "torso": 100,
+      "wings": 0,
+      "tail": 0
+    },
+    "identity": "Guardiana del bosque de tinta, corona de hojas",
+    "skin": "#c98259",
+    "suit": "#146758",
+    "head": "ball",
+    "body": "ball",
+    "parts": [
+      {
+        "art": "hair",
+        "anchor": "head",
+        "at": [
+          0,
+          28,
+          -8
+        ],
+        "size": [
+          37,
+          25,
+          39
+        ],
+        "color": "#302641",
+        "shape": "ball",
+        "mirror": false,
+        "roll": 0
+      },
+      {
+        "art": "hoja",
+        "anchor": "head",
+        "at": [
+          25,
+          47,
+          0
+        ],
+        "size": [
+          10,
+          24,
+          5
+        ],
+        "color": "#45af86",
+        "shape": "ball",
+        "mirror": true,
+        "roll": -34
+      },
+      {
+        "art": "gema",
+        "anchor": "head",
+        "at": [
+          0,
+          33,
+          36
+        ],
+        "size": [
+          9,
+          12,
+          5
+        ],
+        "color": "#ffb336",
+        "shape": "rounded",
+        "mirror": false,
+        "roll": 45
+      },
+      {
+        "art": "medalla",
+        "anchor": "body",
+        "at": [
+          0,
+          6,
+          30
+        ],
+        "size": [
+          8,
+          8,
+          4
+        ],
+        "color": "#ffc863",
+        "shape": "ball",
+        "mirror": false,
+        "roll": 0
+      },
+      {
+        "art": "trenza",
+        "anchor": "head",
+        "at": [
+          43,
+          0,
+          -8
+        ],
+        "size": [
+          10,
+          35,
+          14
+        ],
+        "color": "#392044",
+        "shape": "ball",
+        "mirror": true,
+        "roll": 0
+      }
+    ]
+  },
+  "Orbe": {
+    "anatomy": {
+      "kind": "biped",
+      "legs": 100,
+      "torso": 100,
+      "wings": 0,
+      "tail": 0
+    },
+    "identity": "Mensajero del taller orbital, aletas y núcleo solar",
+    "skin": "#80cede",
+    "suit": "#474484",
+    "head": "rounded",
+    "body": "cylinder",
+    "parts": [
+      {
+        "art": "placa",
+        "anchor": "head",
+        "at": [
+          47,
+          5,
+          0
+        ],
+        "size": [
+          9,
+          26,
+          21
+        ],
+        "color": "#2f3166",
+        "shape": "cylinder",
+        "mirror": true,
+        "roll": 0
+      },
+      {
+        "art": "aleta",
+        "anchor": "head",
+        "at": [
+          49,
+          24,
+          0
+        ],
+        "size": [
+          7,
+          29,
+          9
+        ],
+        "color": "#ff9741",
+        "shape": "rounded",
+        "mirror": true,
+        "roll": -20
+      },
+      {
+        "art": "sensor",
+        "anchor": "head",
+        "at": [
+          0,
+          38,
+          40
+        ],
+        "size": [
+          13,
+          6,
+          6
+        ],
+        "color": "#fff29f",
+        "shape": "ball",
+        "mirror": false,
+        "roll": 0
+      },
+      {
+        "art": "nucleo",
+        "anchor": "body",
+        "at": [
+          0,
+          0,
+          28
+        ],
+        "size": [
+          14,
+          14,
+          5
+        ],
+        "color": "#ffae32",
+        "shape": "ball",
+        "mirror": false,
+        "roll": 0
+      },
+      {
+        "art": "luz",
+        "anchor": "body",
+        "at": [
+          0,
+          0,
+          32
+        ],
+        "size": [
+          7,
+          7,
+          3
+        ],
+        "color": "#fff6c9",
+        "shape": "ball",
+        "mirror": false,
+        "roll": 0
+      }
+    ]
+  }
+}

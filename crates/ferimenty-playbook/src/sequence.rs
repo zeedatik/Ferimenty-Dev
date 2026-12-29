@@ -97,8 +97,10 @@ fn shown_of(scene: &SceneState) -> Vec<String> {
         .iter()
         .map(|c| c.id.clone())
         .chain(spec.props.iter().map(|p| {
-            p.id.strip_prefix("ic-")
-                .map_or_else(|| p.id.replace('-', " "), |name| name.replace('-', " "))
+            match crate::objects::sheet(&p.id).and_then(|sheet| sheet.es.first()) {
+                Some(label) => label.clone(),
+                None => p.id.strip_prefix("ic-").unwrap_or(&p.id).replace('-', " "),
+            }
         }))
         .map(|item| short(&item, ITEM_CHARS))
         .take(5)

@@ -76,7 +76,11 @@ const INTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-adapter-tts-http", &["domain", "ports"]),
     ("ferimenty-adapter-align-proportional", &["domain", "ports"]),
     ("ferimenty-adapter-http", &["domain", "ports"]),
-    ("ferimenty-adapter-mcp", &["domain", "ports", "playbook"]),
+    // `scene`: solo el catálogo de modelos 3D (`models_3d`), datos puros que el MCP ofrece a la IA.
+    (
+        "ferimenty-adapter-mcp",
+        &["domain", "ports", "playbook", "scene"],
+    ),
     (
         "ferimenty",
         &[
@@ -286,7 +290,16 @@ const EXTERNAL: &[(&str, &[&str])] = &[
     ("ferimenty-adapter-fs", &["tokio", "sha2", "async-trait"]),
     (
         "ferimenty-adapter-llm-ollama",
-        &["reqwest", "tokio", "serde_json", "futures", "async-trait"],
+        // `image` y `base64`: la revisión visual local reduce la captura a una miniatura y la envía a Ollama.
+        &[
+            "reqwest",
+            "tokio",
+            "serde_json",
+            "futures",
+            "async-trait",
+            "image",
+            "base64",
+        ],
     ),
     (
         "ferimenty-adapter-llm-openai",
@@ -334,6 +347,8 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "tokio-stream",
             "serde",
             "serde_json",
+            // Los fotogramas de la vista previa de movimiento viajan como JPEG en base64.
+            "base64",
         ],
     ),
     (
@@ -347,6 +362,8 @@ const EXTERNAL: &[(&str, &[&str])] = &[
             "jsonschema",
             "image",
             "hex",
+            // `async-trait`: `LocalDiffusion` implementa el puerto `LocalIllustrator`.
+            "async-trait",
             "base64",
             "getrandom",
             "subtle",
@@ -392,6 +409,11 @@ const DEV_EXTRA: &[&str] = &[
     "async-trait",
     "serde",
 ];
+
+/// Excepción SOLO de desarrollo y SOLO para `ferimenty`: sus pruebas comprueban que la API HTTP y el servidor
+/// MCP guardan lo mismo sobre la app compuesta (tests/scene3d.rs), y para llamarlos en proceso hacen falta los
+/// tipos de `axum` y de `rmcp`. No vale como dependencia normal ni para otro crate.
+const DEV_EXTRA_FERIMENTY: &[&str] = &["axum", "rmcp"];
 
 /// Reglas 1.2.1: el dominio y los crates puros no pueden arrastrar estas dependencias, ni siquiera
 /// transitivas.
@@ -520,7 +542,9 @@ fn external_dependencies_follow_table_1_1() {
                 continue;
             }
             let dev = kind.as_deref() == Some("dev");
-            if !ok.contains(&dep.as_str()) && !(dev && DEV_EXTRA.contains(&dep.as_str())) {
+            let dev_extra = DEV_EXTRA.contains(&dep.as_str())
+                || (p.name == "ferimenty" && DEV_EXTRA_FERIMENTY.contains(&dep.as_str()));
+            if !ok.contains(&dep.as_str()) && !(dev && dev_extra) {
                 violations.push(format!(
                     "{} -> {dep} (externa no permitida; ver docs/14 §1.1 y §4.4)",
                     p.name

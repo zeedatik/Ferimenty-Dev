@@ -327,7 +327,7 @@ pub fn split_pin(text: &str) -> (&str, Option<&str>) {
     match text.rsplit_once('@') {
         Some((label, "dibujo")) if !label.trim().is_empty() => (label.trim_end(), Some("dibujo")),
         Some((label, id))
-            if id.starts_with("ic-")
+            if crate::icons::is_library_id(id)
                 && id.len() <= 51
                 && id[3..]
                     .chars()
@@ -399,15 +399,99 @@ pub fn resolve_element_with(
             ..ResolvedElement::default()
         };
     }
-    let found = resolve_in_catalog(label, text, brief);
-    if found.kind.is_some() {
+    let prop = |id: String, how: &str| ResolvedElement {
+        text: text.to_string(),
+        kind: Some("prop".into()),
+        id: Some(id),
+        via: Some("library".into()),
+        how: Some(how.into()),
+        score: Some(100),
+        ..ResolvedElement::default()
+    };
+    // «a Rosa» es alguien: ningún objeto de nombre parecido la representa.
+    if crate::protagonist::is_proper_name(&brief.beat.narration, label) {
+        return ResolvedElement {
+            text: text.to_string(),
+            ..ResolvedElement::default()
+        };
+    }
+    let found = resolve_in_catalog(label, text, brief, Lexicon::WithoutProps);
+    let object = crate::objects::find(label, &brief.beat.narration);
+    // Un objeto reconocido por su núcleo gana a una pose que solo asoma en la frase.
+    if found.kind.is_some()
+        // Un color que el símbolo propio no puede mostrar lo decide el ilustrado.
+        && !(found.kind.as_deref() == Some("prop")
+            && matches!(object, crate::objects::Match::Found(_))
+            && crate::objects::plain_words(label)
+                .iter()
+                .skip(1)
+                .any(|w| crate::objects::color_word(w).is_some())
+            && AssetCatalog::embedded()
+                .symbol(&format!("draw-{}", found.id.as_deref().unwrap_or_default()))
+                .is_none())
+        && !(found.kind.as_deref() == Some("pose")
+            && (matches!(object, crate::objects::Match::Found(_)) || pose_of_a_thing(label)))
+    {
         return ResolvedElement {
             via: Some("catalog".into()),
             ..found
         };
     }
+    let found = if found.kind.as_deref() == Some("pose") {
+        ResolvedElement {
+            text: text.to_string(),
+            ..ResolvedElement::default()
+        }
+    } else {
+        found
+    };
+    // El icono de trazo solo vale si la glosa es la frase entera, quitados color, cantidad y tamaño.
+    let core = core_phrase(label);
     let qvec = vecs.get(&query_key(text)).map(Vec::as_slice);
-    let hits = lib.search(label, 4, qvec);
+    let hits = lib.search(&core, 4, qvec);
+    let line = hits
+        .iter()
+        .find(|hit| {
+            hit.via == "lexico"
+                && hit.id.starts_with("ic-")
+                && hit.score >= crate::icons::LEXICAL_MIN
+                && tokens(&hit.matched) == tokens(&core)
+        })
+        .map(|hit| hit.id.clone());
+    // «candado abierto»: el estado físico elige la variante del trazo, si existe.
+    let state = physical_state(label).and_then(|(word, states)| {
+        let base: Vec<_> = core
+            .split_whitespace()
+            .filter(|w| *w != fold(&word.to_lowercase()))
+            .collect();
+        let base = tokens(&base.join(" "));
+        let base = lib
+            .icons
+            .iter()
+            .filter(|icon| !crate::objects::is_drawn(&icon.id))
+            .find(|icon| icon.es.iter().any(|gloss| tokens(gloss) == base))?
+            .prop_id();
+        states
+            .iter()
+            .map(|state| format!("{base}-{state}"))
+            .find(|id| lib.contains(id))
+    });
+    if let Some(id) = state {
+        return prop(id, "lexico");
+    }
+    // Un dibujo propio en color representa exactamente ese objeto y gana al resto.
+    if let Some(id) = &line
+        && AssetCatalog::embedded()
+            .symbol(&format!("draw-{id}"))
+            .is_some()
+    {
+        return prop(id.clone(), "lexico");
+    }
+    match object {
+        crate::objects::Match::Found(id) => return prop(id.to_string(), "lexico"),
+        crate::objects::Match::Ambiguous => return found,
+        crate::objects::Match::None => {}
+    }
     let alternatives = |skip: &str| -> Vec<String> {
         hits.iter()
             .filter(|h| h.id != skip && h.score >= 0.35)
@@ -415,55 +499,15 @@ pub fn resolve_element_with(
             .map(|h| h.id.clone())
             .collect()
     };
-    let subject_word = |text: &str| {
-        tokens(text).into_iter().find(|word| {
-            !matches!(
-                word.as_str(),
-                "el" | "la"
-                    | "lo"
-                    | "un"
-                    | "una"
-                    | "de"
-                    | "del"
-                    | "con"
-                    | "su"
-                    | "tu"
-                    | "mi"
-                    | "est"
-                    | "ese"
-                    | "esa"
-            )
-        })
-    };
-    let literal_head = |hit: &crate::icons::Hit| {
-        hit.score == 1.0 || subject_word(label) == subject_word(&hit.matched)
-    };
-    let resolved = hits
-        .iter()
-        .find(|hit| {
-            hit.via == "lexico" && hit.score >= crate::icons::LEXICAL_MIN && literal_head(hit)
-        })
-        .cloned()
-        .or_else(|| {
-            lib.resolve(label, qvec)
-                .filter(|hit| hit.via == "embedding")
-        });
-    if let Some(best) = resolved {
-        let variant = physical_state(label).and_then(|(_, states)| {
-            states
-                .iter()
-                .map(|state| format!("{}-{state}", best.id))
-                .find(|id| lib.contains(id))
-        });
-        let id = variant.unwrap_or(best.id);
+    let resolved = line.map(|id| (id, "lexico")).or_else(|| {
+        lib.resolve(label, qvec)
+            .filter(|hit| hit.via == "embedding")
+            .map(|hit| (hit.id, "embedding"))
+    });
+    if let Some((id, how)) = resolved {
         return ResolvedElement {
-            text: text.to_string(),
-            kind: Some("prop".into()),
             alternatives: alternatives(&id),
-            id: Some(id),
-            via: Some("library".into()),
-            how: Some(best.via.into()),
-            score: Some((best.score.clamp(0.0, 1.0) * 100.0).round() as u8),
+            ..prop(id, how)
         };
     }
     ResolvedElement {
@@ -472,10 +516,58 @@ pub fn resolve_element_with(
     }
 }
 
-fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> ResolvedElement {
+/// «luz blanca entrando» describe una cosa que entra, no la pose de un personaje.
+fn pose_of_a_thing(label: &str) -> bool {
+    let words = crate::objects::plain_words(label);
+    let Some(head) = words.get(crate::objects::head_index(&words)) else {
+        return false;
+    };
+    words.len() > 1
+        && crate::species::species_of(head, "").is_none()
+        && crate::icons::Library::embedded()
+            .search(head, 1, None)
+            .first()
+            .is_some_and(|hit| {
+                hit.score >= crate::icons::LEXICAL_MIN && tokens(&hit.matched) == tokens(head)
+            })
+}
+
+/// La frase sin determinantes, cantidades, colores ni adjetivos de tamaño.
+fn core_phrase(label: &str) -> String {
+    let words = crate::objects::plain_words(label);
+    let head = crate::objects::head_index(&words);
+    words[head.min(words.len())..]
+        .iter()
+        .enumerate()
+        .filter(|(i, word)| {
+            *i == 0
+                || (crate::objects::color_word(word).is_none()
+                    && crate::objects::size_word(word).is_none())
+        })
+        .map(|(_, word)| word.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// El léxico de la narración asocia palabras a conceptos; no sirve para decidir qué objeto se pidió.
+#[derive(Clone, Copy, PartialEq)]
+enum Lexicon {
+    All,
+    WithoutProps,
+}
+
+fn resolve_in_catalog(
+    label: &str,
+    original: &str,
+    brief: &SceneBrief,
+    scope: Lexicon,
+) -> ResolvedElement {
     let cat = AssetCatalog::embedded();
     let toks = tokens(label);
     let words = folded_words(label);
+    // Un prop o un personaje deben ser el núcleo de lo pedido, no una palabra cualquiera.
+    let headed =
+        &toks[crate::objects::head_index(&crate::objects::plain_words(label)).min(toks.len())..];
     let done = |kind: &str, id: &str| ResolvedElement {
         text: original.to_string(),
         kind: Some(kind.into()),
@@ -512,7 +604,17 @@ fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> Resolv
     if let Some((_, id)) = best_pose {
         return done("pose", id);
     }
-    for (id, def) in &cat.backdrops {
+    // La hora y el tiempo no desplazan a un lugar («la playa de noche» es la playa): sus fondos
+    // solo valen si la frase no nombra otro, y el más concreto va primero.
+    const MOMENTS: [&str; 4] = ["noche-estrellada", "noche", "amanecer", "lluvia"];
+    let places = cat
+        .backdrops
+        .iter()
+        .filter(|(id, _)| !MOMENTS.contains(&id.as_str()));
+    let moments = MOMENTS
+        .iter()
+        .filter_map(|m| cat.backdrops.get_key_value(*m));
+    for (id, def) in places.chain(moments) {
         if names_of(id, &def.label, &def.aliases)
             .iter()
             .any(|n| contains_phrase(&toks, n))
@@ -523,7 +625,7 @@ fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> Resolv
     for (id, def) in &cat.props {
         if names_of(id, &def.label, &def.aliases)
             .iter()
-            .any(|n| contains_phrase(&toks, n))
+            .any(|n| headed.starts_with(n))
         {
             return done("prop", id);
         }
@@ -537,7 +639,7 @@ fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> Resolv
             .collect::<Vec<_>>();
         if (names_of(id, &def.label, &[])
             .iter()
-            .any(|n| contains_phrase(&toks, n)))
+            .any(|n| headed.starts_with(n)))
             || (!named.is_empty() && contains_phrase(&toks, &named))
         {
             return done("cast", id);
@@ -548,6 +650,7 @@ fn resolve_in_catalog(label: &str, original: &str, brief: &SceneBrief) -> Resolv
         if has_lemma(&words, &lemas)
             && let Some(el) = pick_element(brief, &concept.cualquiera)
             && let Some((kind, id)) = el.split_once(':')
+            && (scope == Lexicon::All || kind != "prop")
         {
             return done(kind, id);
         }
@@ -705,9 +808,28 @@ pub fn expectations(brief: &SceneBrief, direction: Option<&SceneDirection>) -> V
     out
 }
 
+/// Los otros dibujos de la biblioteca con la misma glosa principal: el ilustrado y el de trazo.
+fn twins(id: &str) -> Vec<String> {
+    let lib = crate::icons::Library::embedded();
+    let Some(label) = lib.label(id).filter(|_| crate::icons::is_library_id(id)) else {
+        return Vec::new();
+    };
+    lib.icons
+        .iter()
+        .filter(|icon| icon.es.first().is_some_and(|first| first == label))
+        .map(crate::icons::LibIcon::prop_id)
+        .filter(|other| other != id)
+        .collect()
+}
+
 /// Evidencia que una spec puede mostrar: `cast:`, `pose:`, `outfit:`, `prop:` y `template:`.
 pub fn spec_evidence(spec: &SceneSpec) -> BTreeSet<String> {
     let mut ev = BTreeSet::new();
+    for p in &spec.props {
+        for twin in twins(&p.id) {
+            ev.insert(format!("prop:{twin}"));
+        }
+    }
     for c in &spec.cast {
         ev.insert(format!("cast:{}", c.id));
         ev.insert(format!("pose:{}", c.pose));
@@ -1031,6 +1153,19 @@ pub struct MissingDrawable {
 pub const MAX_NOUN_EXPECTATIONS: usize = 3;
 const MIN_NOUN_LEN: usize = 4;
 
+/// Ideas y medidas: dichas suelen ser una locución («al mismo tiempo», «de camino», «por amor»). No
+/// exigen un objeto por sí solas; si hace falta uno, lo propone la dirección.
+const ABSTRACT: &[&str] = &[
+    "tiempo", "momento", "hora", "horas", "minuto", "minutos", "segundo", "segundos", "idea",
+    "ideas", "amor", "muerte", "vida", "paz", "suerte", "peligro", "salud", "miedo", "sueño",
+    "futuro", "pasado", "mundo", "camino", "prisa", "medio", "punto", "cuidado", "ganas", "aire",
+];
+
+/// ¿Es una idea o una medida, que nadie dibuja porque se la nombre?
+pub fn is_abstract(word: &str) -> bool {
+    ABSTRACT.contains(&word)
+}
+
 fn explicitly_absent(words: &[String], index: usize) -> bool {
     let mut preceding = words[..index].iter().rev().map(String::as_str);
     let before = preceding.next();
@@ -1054,7 +1189,22 @@ pub fn narration_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
     let lib = Library::embedded();
     let mut out: Vec<(String, String)> = Vec::new();
     let words = words_of(&brief.beat.narration.to_lowercase().replace("wi-fi", "wifi"));
+    let mut taken = 0;
     for (index, word) in words.iter().enumerate() {
+        if index < taken || crate::objects::used_as_verb(&words, index) {
+            continue;
+        }
+        if let Some((length, id)) = crate::objects::compound_at(&words, index)
+            && out.len() < MAX_NOUN_EXPECTATIONS
+            && !explicitly_absent(&words, index)
+        {
+            taken = index + length;
+            let element = format!("prop:{id}");
+            if !out.iter().any(|(_, o)| *o == element) {
+                out.push((words[index..taken].join(" "), element));
+            }
+            continue;
+        }
         // El léxico asocia miedo con fantasma e izquierda con flecha. En una
         // reacción son indicaciones de expresión y orientación, no objetos.
         if !brief.cast.is_empty()
@@ -1078,13 +1228,36 @@ pub fn narration_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
         {
             continue;
         }
+        // «sobre la mesa» sitúa; no pide un sobre.
+        if word == "sobre"
+            && words.get(index + 1).is_some_and(|w| {
+                matches!(
+                    w.as_str(),
+                    "el" | "la" | "los" | "las" | "un" | "una" | "su"
+                )
+            })
+        {
+            continue;
+        }
         if word.chars().count() < MIN_NOUN_LEN
+            || ABSTRACT.contains(&word.as_str())
+            // «a Rosa» es alguien, no una rosa.
+            || crate::protagonist::is_proper_name(&brief.beat.narration, word)
             || out.len() >= MAX_NOUN_EXPECTATIONS
             || explicitly_absent(&words, index)
         {
             continue;
         }
-        let r = resolve_in_catalog(word, word, brief);
+        // «Lleno de monedas»: se pide el dibujo de contenido, no otro parecido.
+        if index >= 2
+            && words[index - 1] == "de"
+            && words[index - 2].starts_with("llen")
+            && let Some(id) = crate::objects::content_of(word)
+        {
+            out.push((word.clone(), format!("prop:{id}")));
+            continue;
+        }
+        let r = resolve_in_catalog(word, word, brief, Lexicon::All);
         let element = match (r.kind.as_deref(), r.id.as_deref()) {
             (Some("prop"), Some(id)) => Some(format!("prop:{id}")),
             (Some(_), _) => None,
@@ -1114,11 +1287,11 @@ pub fn informative_nouns(brief: &SceneBrief) -> Vec<(String, String)> {
     while index < words.len() {
         let found = (1..=(words.len() - index).min(3)).rev().find_map(|width| {
             let label = words[index..index + width].join(" ");
-            if label.chars().count() < MIN_NOUN_LEN {
+            if label.chars().count() < MIN_NOUN_LEN || ABSTRACT.contains(&label.as_str()) {
                 return None;
             }
             let id = (width == 1)
-                .then(|| resolve_in_catalog(&label, &label, brief))
+                .then(|| resolve_in_catalog(&label, &label, brief, Lexicon::All))
                 .and_then(|resolved| {
                     (resolved.kind.as_deref() == Some("prop"))
                         .then_some(resolved.id)

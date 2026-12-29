@@ -71,3 +71,21 @@ Lectura honesta: a 10 beats en 30 s (unas 8 palabras por beat) el 4B no mantiene
 - El modo automático no guarda la justificación del modelo; la explicación que ve el usuario es el criterio fijo de la interfaz.
 - El ritmo usa la duración objetivo, no la duración real del guion; si el guion queda muy distinto el ritmo real también (la etapa de voz ya avisa del desvío de duración).
 - `scripts/e2e.sh` no tiene `--rhythm` ni `--auto-scenes` (sí `--nodes`); para el perfil real se usa `ferimenty run` directamente.
+
+## Videos breves (5 a 29 s)
+
+`duracion_objetivo_seg` admite de 5 a 600 s (`MIN_DURATION_SEG`, `MAX_DURATION_SEG` en `logic::timeline`). Por debajo de 30 s (`BRIEF_BELOW_SEG`):
+
+- Guion: una sola idea; no se exige protagonista con nombre, gancho largo ni arco, y la profundidad de historia no se aplica. Hasta 15 s la banda de palabras es proporcional (5 s: 11 a 17; 8 s: 17 a 27; 10 s: 21 a 33).
+- Imágenes: un proyecto que no elige cantidad usa `max(3, round(duración / 3))` en lugar de 20. Una cantidad explícita se respeta. Ritmo y automático conservan sus fórmulas (mínimo 3).
+- Animado: cada imagen es una escena con la entrada, el énfasis y la cámara de siempre. No hay un sistema de fases: el segmentador recibe la instrucción de separar la acción en fases, y que se cumpla depende del modelo.
+- La duración final la fija el audio real; si se aleja más de 15 % del objetivo sale el aviso de siempre.
+
+De 30 s en adelante no cambia nada.
+
+## Ritmo del video final
+
+- Los proyectos nuevos salen a `BASE_VIDEO_PACE` = 1,15 (`logic::timeline`; el front lo repite en `densidad.js` y una prueba lo compara). `ajustes.ritmo_video` es la velocidad elegida encima: 1 = «Normal», máximo 1,3 (~1,5 real; un 1,35 guardado antes se limita a 1,3). El ajuste 3D a la duración objetivo nunca baja ese ritmo: solo puede subirlo hasta un 8 %. CLI `run --speed`, MCP `create_project.video_speed` y `assemble_video.speed`.
+- Proyectos sin el campo: ritmo original, sin marcarse obsoletos.
+- Se aplica al ensamblar: `atempo` en cada voz (conserva el tono), subtítulos y cortes divididos por el factor, y la animación muestreada en `t * factor` con los fotogramas justos a 30 fps. No se regenera guion, voz ni imágenes. Se descartó acelerar el MP4 terminado porque obliga a tirar o duplicar fotogramas y recodificar.
+- La duración pedida es la del video final: la banda de palabras usa `duración × factor`; la densidad de imágenes usa la duración final.

@@ -7,10 +7,11 @@ use async_trait::async_trait;
 use ferimenty_domain::logic::density;
 use ferimenty_domain::logic::effort::apply_policy_on_create;
 use ferimenty_domain::logic::input::{self, TextKind};
+use ferimenty_domain::logic::timeline::BRIEF_BELOW_SEG;
 use ferimenty_domain::logic::validate::validate_settings;
 use ferimenty_domain::{
-    FerimentyError, PipelineState, PipelineStatus, Project, ProjectId, ProjectSummary,
-    SceneDensity, Script,
+    FerimentyError, PipelineState, PipelineStatus, Project, ProjectId, ProjectSettings,
+    ProjectSummary, SceneDensity, Script,
 };
 use ferimenty_ports::{CreateProject, ProjectPatch, ProjectService};
 
@@ -101,6 +102,17 @@ impl ProjectService for App {
             }
         }
         apply_policy_on_create(&mut req.ajustes);
+        // Un proyecto nuevo siempre lleva el ritmo actual.
+        req.ajustes.ritmo_video.get_or_insert(1.0);
+        // Video breve sin cantidad elegida: las 20 imágenes predeterminadas no caben.
+        if req.duracion_objetivo_seg < BRIEF_BELOW_SEG
+            && req.ajustes.densidad.is_none()
+            && req.ajustes.nodos_objetivo == ProjectSettings::default().nodos_objetivo
+        {
+            req.ajustes.nodos_objetivo = density::brief_default_nodes(req.duracion_objetivo_seg);
+            // Nadie eligió una cantidad: las tomas salen de las frases del guion.
+            req.ajustes.densidad = Some(SceneDensity::Automatico);
+        }
         // Contrato v15: un proyecto nuevo sin modo pide la cantidad EXACTA que indica `nodos_objetivo`.
         req.ajustes.densidad.get_or_insert(SceneDensity::Cantidad);
         density::sync_nodes(&mut req.ajustes, req.duracion_objetivo_seg);
@@ -239,6 +251,9 @@ impl ProjectService for App {
             p.duracion_objetivo_seg = d;
         }
         if let Some(mut a) = patch.ajustes {
+            // Un cliente que no conoce el campo no cambia el ritmo guardado.
+            a.ritmo_video = a.ritmo_video.or(p.ajustes.ritmo_video);
+            a.animacion = a.animacion.or(p.ajustes.animacion);
             density::sync_nodes(&mut a, p.duracion_objetivo_seg);
             if a.nodos_objetivo < p.ajustes.nodos_objetivo
                 && (a.nodos_objetivo as usize) < p.planned_image_count()

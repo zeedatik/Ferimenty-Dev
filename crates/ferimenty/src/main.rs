@@ -15,6 +15,10 @@ enum ConnectClient {
     Codex,
     ClaudeCode,
     ClaudeDesktop,
+    #[value(name = "opencode")]
+    OpenCode,
+    #[value(name = "openclaw")]
+    OpenClaw,
 }
 
 fn run_connect(
@@ -56,9 +60,13 @@ fn run_connect(
         ConnectClient::Codex => vec![Client::Codex],
         ConnectClient::ClaudeCode => vec![Client::ClaudeCode],
         ConnectClient::ClaudeDesktop => vec![Client::ClaudeDesktop],
+        ConnectClient::OpenCode => vec![Client::OpenCode],
+        ConnectClient::OpenClaw => vec![Client::OpenClaw],
     };
     if chosen.is_empty() {
-        println!("No detecté Codex, Claude Code ni Claude Desktop. Instala alguno o usa --client.");
+        println!(
+            "No detecté Codex, Claude Code, Claude Desktop, OpenCode ni OpenClaw. Instala alguno o usa --client."
+        );
         return true;
     }
     let mut ok = true;
@@ -80,6 +88,15 @@ fn run_connect(
                 "{}: ya hay un `ferimenty` distinto; usa --force para reemplazarlo",
                 k.label()
             ),
+            Ok(Outcome::Manual) => {
+                let (file, block) = c::manual_block(k, &entry, &home);
+                println!(
+                    "{}: no lo cambié porque no puedo editarlo sin riesgo. Agrega esto a mano en {}:\n{block}",
+                    k.label(),
+                    file.display()
+                );
+                ok = false;
+            }
             Err(e) => {
                 eprintln!("{}: {e}", k.label());
                 ok = false;
@@ -203,7 +220,7 @@ enum Command {
         #[arg(long, requires = "tls_cert")]
         tls_key: Option<PathBuf>,
     },
-    /// Detecta tus IA instaladas (Codex, Claude Code, Claude Desktop) y registra a Ferimenty como MCP.
+    /// Detecta tus IA instaladas (Codex, Claude Code, Claude Desktop, OpenCode, OpenClaw) y registra a Ferimenty como MCP.
     Connect {
         /// Cuál configurar: `auto` (las que detecte), o una en concreto.
         #[arg(long, value_enum, default_value = "auto")]
@@ -242,7 +259,10 @@ enum Command {
         /// Idea inicial del video.
         #[arg(long)]
         prompt: Option<String>,
-        /// Duración objetivo en segundos.
+        /// Velocidad sobre el ritmo normal (1 a 1.3).
+        #[arg(long, default_value_t = 1.0)]
+        speed: f32,
+        /// Duración objetivo en segundos (de 5 a 600).
         #[arg(long, default_value_t = 60)]
         seconds: u32,
         /// Cantidad EXACTA de imágenes (3 a 200); por defecto ~1 por cada 3 s.
@@ -376,6 +396,7 @@ async fn main() -> std::process::ExitCode {
             data_dir,
             prompt,
             seconds,
+            speed,
             nodes,
             rhythm,
             auto_scenes,
@@ -400,6 +421,7 @@ async fn main() -> std::process::ExitCode {
             let opts = RunOptions {
                 prompt,
                 seconds: seconds as f32,
+                speed,
                 force_approve,
                 nodes,
                 rhythm,

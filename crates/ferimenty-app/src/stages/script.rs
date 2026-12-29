@@ -5,14 +5,18 @@
 //! Siempre termina en `GUION_GENERADO` si hay al menos una versión.
 
 use crate::core::{Ctx, Outcome};
-use crate::llm::{Generation, parse_script};
+use crate::llm::{Generation, parse_script, script_floor_words};
 use crate::script_prompts::{
-    Editorial, critic_system, critic_user, editorial, parse_critic, rewrite_user,
-    suggested_protagonist, unprovided_documentary_numbers, writer_system, writer_user,
+    Editorial, brief_critic_system, critic_system, critic_user, editorial, must_match_idea,
+    parse_critic, rewrite_user, suggested_protagonist, unprovided_documentary_numbers,
+    writer_system, writer_user,
 };
 use ferimenty_domain::logic::effort::{EffortPolicy, ThinkingPlan};
+use ferimenty_domain::logic::idea_fidelity::{check_idea, faithful_fallback, prune_inventions};
+use ferimenty_domain::logic::llm_text::strip_sound_annotations;
 use ferimenty_domain::logic::rubric::script_approved_strict;
-use ferimenty_domain::logic::script_checks::{ScriptFindings, story_words_band};
+use ferimenty_domain::logic::script_checks::{ScriptFindings, project_words_band, trim_to_band};
+use ferimenty_domain::logic::timeline::count_words;
 use ferimenty_domain::{
     CancelToken, CriticFeedback, EventKind, FerimentyError, PipelineState, Project, ScriptVersion,
     Stage,
@@ -60,6 +64,18 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         }
         Err(FerimentyError::Cancelled) => canceled = true,
         Err(e) => failure = Some(e),
+    }
+    // Red de seguridad antes de extraer la memoria, para que se lea el texto que se va a narrar.
+    if failure.is_none() {
+        best = fit_length(ctx, p, before, best).await;
+        if !canceled && must_match_idea(p) {
+            let writer = Generation {
+                thinking: writer_thinking,
+                ..Generation::fast(LlmRole::ScriptWriter, 4096, 0.3)
+            };
+            let system = writer_system(&policy, p);
+            best = keep_to_idea(ctx, p, writer, &system, before, best).await;
+        }
     }
     // Extractor de memoria sobre el texto fijo de la mejor versión (mismo turno del LLM). Un fallo
     // no tumba la historia: se avisa y el flujo sigue.
@@ -122,6 +138,160 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
     })))
 }
 
+/// Si el modelo local insistió en pasar el límite duro, añade una versión recortada a frases
+/// completas (la larga se conserva) y la devuelve como mejor. Solo toca versiones escritas en esta
+/// ejecución: el texto de la persona o de una IA externa nunca se recorta.
+async fn fit_length(ctx: &Ctx, p: &mut Project, before: usize, best: Option<u32>) -> Option<u32> {
+    let band = project_words_band(p);
+    let chosen = p.guion.versiones[before..]
+        .iter()
+        .find(|v| Some(v.version) == best)?;
+    let words = count_words(&strip_sound_annotations(&chosen.texto));
+    if words <= band.hard_max as usize {
+        return best;
+    }
+    // Con varias voces, quitar frases podría cambiar quién dice qué.
+    let trimmed = (!crate::dialogue::has_voice_marks(&chosen.texto))
+        .then(|| trim_to_band(&chosen.texto, &p.prompt_inicial, band))
+        .flatten();
+    let approved = chosen.feedback.as_ref().is_some_and(|f| f.aprobado);
+    let Some(text) = trimmed else {
+        ctx.warn(
+            Stage::Script,
+            "script_over_length",
+            format!(
+                "El guion tiene {words} palabras (se pedían {}–{}) y no se pudo recortar sin dañarlo: el video durará más de lo pedido. Acórtalo antes de aprobarlo.",
+                band.min, band.max
+            ),
+        )
+        .await;
+        return best;
+    };
+    let kept = count_words(&text);
+    let original = best?;
+    let version = p.guion.versiones.last().map_or(1, |v| v.version + 1);
+    push_version(p, ctx, version, text);
+    let note = format!(
+        "El modelo escribió {words} palabras (se pedían {}–{}). El programa conservó frases completas ({kept} palabras) en la versión {version}; la versión {original} queda sin cambios.",
+        band.min, band.max
+    );
+    rank_derived(p, &note, approved);
+    ctx.warn(Stage::Script, "script_trimmed", note).await;
+    ctx.emit(EventKind::ScriptVersion {
+        version,
+        score: None,
+    })
+    .await;
+    Some(version)
+}
+
+/// Si un guion muy breve omite o inventa algo, un único reintento que dice qué; si vuelve a fallar,
+/// la propia idea como frase. Nunca bloquea: un error del modelo lleva al mismo respaldo.
+async fn keep_to_idea(
+    ctx: &Ctx,
+    p: &mut Project,
+    writer: Generation,
+    system: &str,
+    before: usize,
+    best: Option<u32>,
+) -> Option<u32> {
+    let chosen = p.guion.versiones[before..]
+        .iter()
+        .find(|v| Some(v.version) == best)?;
+    let text = chosen.texto.clone();
+    let approved = chosen.feedback.as_ref().is_some_and(|f| f.aprobado);
+    let band = project_words_band(p);
+    // Tras quitar frases el guion tiene que seguir cubriendo la duración pedida.
+    let shortest = band.hard_min as usize;
+    let pruned = prune_inventions(&p.prompt_inicial, &text, shortest);
+    let gap = check_idea(&p.prompt_inicial, pruned.as_deref().unwrap_or(&text));
+    if gap.is_empty() {
+        // Caso normal: nada que quitar, o bastó quitar frases; sin otra llamada al modelo.
+        let Some(next) = pruned else { return best };
+        let note = "Se quitaron frases con cosas que la idea no dice.";
+        return Some(derive(ctx, p, next, note, approved).await);
+    }
+    let mut problems = String::new();
+    if !gap.missing.is_empty() {
+        problems.push_str(&format!("- falta: {}\n", gap.missing.join(", ")));
+    }
+    if !gap.added.is_empty() {
+        problems.push_str(&format!(
+            "- sobra, no está en la idea: {}\n",
+            gap.added.join(", ")
+        ));
+    }
+    ctx.warn(
+        Stage::Script,
+        "script_fidelity_retry",
+        format!("El guion no cuenta exactamente la idea; se pide una vez más.\n{problems}"),
+    )
+    .await;
+    let user = format!(
+        "{}\nGUION ANTERIOR:\n{text}\n\nCOMPARADO CON LA IDEA:\n{problems}Escribe de nuevo contando exactamente la idea, en 1 a 3 frases completas. Entrega solo el texto narrado.",
+        writer_user(p)
+    );
+    let floor = script_floor_words(true);
+    let retried = ctx
+        .ask(&ctx.cancel, writer, system, &user, |c: &str| {
+            parse_script(c, floor)
+        })
+        .await;
+    if matches!(retried, Err(FerimentyError::Cancelled)) {
+        return best;
+    }
+    let retried = retried
+        .ok()
+        .map(|t| trim_to_band(&t, &p.prompt_inicial, band).unwrap_or(t))
+        .map(|t| prune_inventions(&p.prompt_inicial, &t, shortest).unwrap_or(t))
+        .filter(|t| {
+            check_idea(&p.prompt_inicial, t).is_empty()
+                && count_words(&strip_sound_annotations(t)) <= band.hard_max as usize
+        });
+    let (next, note) = match retried {
+        Some(next) => (next, "Segundo intento, fiel a la idea."),
+        None => (
+            faithful_fallback(&p.prompt_inicial, &text, band.max as usize),
+            "El modelo no respetó la idea: se usa tu propia idea como guion, con lo que era válido.",
+        ),
+    };
+    Some(derive(ctx, p, next, note, approved).await)
+}
+
+/// Añade la versión corregida por el programa y la anuncia.
+async fn derive(ctx: &Ctx, p: &mut Project, text: String, note: &str, approved: bool) -> u32 {
+    let version = p.guion.versiones.last().map_or(1, |v| v.version + 1);
+    push_version(p, ctx, version, text);
+    rank_derived(p, note, approved);
+    ctx.warn(Stage::Script, "script_fidelity", note.to_string())
+        .await;
+    ctx.emit(EventKind::ScriptVersion {
+        version,
+        score: None,
+    })
+    .await;
+    version
+}
+
+/// La versión que el programa deriva de otra debe ser la elegida al aprobar: toma el puntaje más
+/// alto (los empates los gana la más reciente) y no queda menos aprobada que su origen. Sin ninguna
+/// versión puntuada no hace falta: se aprueba la última.
+fn rank_derived(p: &mut Project, note: &str, approved: bool) {
+    let top = p
+        .guion
+        .versiones
+        .iter()
+        .filter_map(|v| v.feedback.as_ref().map(|f| f.score))
+        .reduce(f32::max);
+    if let (Some(score), Some(v)) = (top, p.guion.versiones.last_mut()) {
+        v.feedback = Some(CriticFeedback {
+            score,
+            comentarios: note.to_string(),
+            aprobado: approved,
+        });
+    }
+}
+
 fn push_version(p: &mut Project, ctx: &Ctx, version: u32, text: String) {
     p.guion.versiones.push(ScriptVersion {
         version,
@@ -182,9 +352,15 @@ async fn iterate(
     let max_iter = p.ajustes.max_iteraciones_guion.max(1);
     let umbral = p.ajustes.umbral_aprobacion_guion;
     let purpose = editorial(&p.prompt_inicial);
-    let (sys_w, sys_c) = (writer_system(policy, p), critic_system(policy, purpose));
+    let band = project_words_band(p);
+    let sys_w = writer_system(policy, p);
+    let sys_c = if band.brief {
+        brief_critic_system()
+    } else {
+        critic_system(policy, purpose)
+    };
+    let floor = script_floor_words(band.brief);
     let suggested = suggested_protagonist(&p.prompt_inicial);
-    let band = story_words_band(p.duracion_objetivo_seg, p.ajustes.profundidad_historia);
     let budget = ctx
         .inner
         .cfg
@@ -225,7 +401,9 @@ async fn iterate(
             )
         };
         let next = match ctx
-            .ask(&ctx.cancel, writer, &sys_w, &user, parse_script)
+            .ask(&ctx.cancel, writer, &sys_w, &user, |c: &str| {
+                parse_script(c, floor)
+            })
             .await
         {
             Ok(t) => t,

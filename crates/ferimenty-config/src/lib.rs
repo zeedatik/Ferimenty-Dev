@@ -36,6 +36,20 @@ pub struct Config {
     /// Cuenta y licencia de Ferimenty Cloud (opcional: la app funciona sin ellas).
     #[serde(default)]
     pub cloud: CloudConfig,
+    /// Carpeta del usuario donde la app deja copia de cada video terminado.
+    #[serde(default)]
+    pub delivery: DeliveryConfig,
+}
+
+/// `[delivery]`: dónde deja la app una copia de los videos terminados, para que la persona no tenga que
+/// buscarlos en la carpeta interna de datos (`Library`, oculta en el Finder). Sin `dir` no copia nada.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct DeliveryConfig {
+    /// Ruta de la carpeta. `{documents}` se sustituye por la carpeta Documentos de cada usuario
+    /// (`/Users/ana/Documents`, `C:\Users\ana\Documents`), p. ej. `{documents}/Ferimenty`.
+    /// También `FERIMENTY_DELIVERY_DIR` (`off` la desactiva).
+    pub dir: Option<String>,
 }
 
 /// `[cloud]`: dónde está Ferimenty Cloud y con qué llaves se verifican sus respuestas firmadas.
@@ -148,6 +162,12 @@ pub struct TtsConfig {
     /// Solo `qwen`: segundos de inactividad tras los que el servicio libera la memoria.
     #[serde(default)]
     pub idle_seconds: Option<u32>,
+    /// Solo `qwen`: recortar los silencios de la voz sintetizada (sí por defecto).
+    #[serde(default)]
+    pub trim_silence: Option<bool>,
+    /// Solo `qwen`: pausa interna máxima en milisegundos (300 por defecto).
+    #[serde(default)]
+    pub max_pause_ms: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -166,6 +186,12 @@ pub struct CaptureConfig {
     pub binary: Option<String>,
     #[serde(default)]
     pub extra_args: Vec<String>,
+    /// Motor 3D externo: "auto" (junto al ejecutable; valor por omisión), "off" o ruta absoluta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_3d: Option<String>,
+    /// Fotogramas del motor 3D: "auto" (RGB por tubería si el motor lo admite) o "jpeg".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frames_3d: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -272,6 +298,13 @@ impl Config {
         one_of("align", &self.align.adapter, &["proportional"])?;
         one_of("capture", &self.capture.adapter, &["fake", "chromium"])?;
         one_of("assembler", &self.assembler.adapter, &["fake", "ffmpeg"])?;
+        if let Some(v) = self.capture.frames_3d.as_deref()
+            && !["auto", "jpeg"].contains(&v)
+        {
+            return Err(ConfigError::Invalid(format!(
+                "[capture] frames_3d \"{v}\" no es \"auto\" ni \"jpeg\""
+            )));
+        }
         if self.resources.heavy_slots == 0 {
             return Err(ConfigError::Invalid(
                 "[resources] heavy_slots debe ser >= 1".into(),
@@ -332,6 +365,15 @@ mod tests {
 
     const FAKE: &str = include_str!("../../../deploy/profiles/fake.toml");
     const DEV_MAC: &str = include_str!("../../../deploy/profiles/dev-mac.toml");
+
+    #[test]
+    fn frames_3d_only_accepts_auto_or_jpeg() {
+        let mut c = Config::from_toml_str(FAKE).unwrap();
+        for (value, ok) in [("auto", true), ("jpeg", true), ("rgb", false)] {
+            c.capture.frames_3d = Some(value.into());
+            assert_eq!(c.validate().is_ok(), ok, "{value}");
+        }
+    }
 
     #[test]
     fn fake_profile_parses() {

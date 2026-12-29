@@ -5,6 +5,7 @@
 //! llaves de confianza, vencida) no se aplica nada y la app sigue usable. Esta cuota local es una barrera de
 //! cortesía y de información: la autoridad real será el ticket emitido por el servidor (tarea pendiente).
 
+use crate::state::Video3d;
 use ferimenty_licensing::eval::{EvalEnv, LicenseState, evaluate_verified};
 use ferimenty_licensing::license::{LeaseSource, License};
 use ferimenty_licensing::quota::{
@@ -13,7 +14,7 @@ use ferimenty_licensing::quota::{
 };
 use ferimenty_licensing::time::{Instant, day_index, next_day_start};
 use ferimenty_licensing::types::{Effort, Mode, Plan, SubjectKind, TicketKind};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Qué derechos y límites rigen ahora.
 #[derive(Debug, Clone)]
@@ -144,6 +145,95 @@ pub fn resets_at(now: Instant) -> Instant {
 
 pub struct Denied {
     pub retry_at: Instant,
+}
+
+/// Videos con 3D por día UTC sin premium (con o sin cuenta, y también sin licencia).
+pub const FREE_3D_PER_DAY: u32 = 1;
+
+/// Premium para el 3D: licencia firmada vigente y del plan premium. Un reloj manipulado (`ClockTampered`)
+/// sigue marcando límites de videos, pero aquí NO concede premium: moverlo no puede alargar un derecho.
+pub fn premium_now(license: Option<&License>, now: Instant, last_seen: Option<Instant>) -> bool {
+    license.is_some_and(|l| {
+        let state = evaluate_verified(
+            l,
+            &EvalEnv {
+                now,
+                server_time_hint: None,
+                last_seen_time: last_seen,
+                app_version: Some(env!("CARGO_PKG_VERSION")),
+                build_id: None,
+                revocations: None,
+            },
+        );
+        l.plan == Plan::Premium && state_enforces(&state) && state != LicenseState::ClockTampered
+    })
+}
+
+/// Videos 3D gratis contados en el día UTC de `now`.
+pub fn used_3d(videos: &BTreeMap<String, Video3d>, now: Instant) -> u32 {
+    videos
+        .values()
+        .filter(|v| !v.premium && v.dia == day_index(now))
+        .count() as u32
+}
+
+/// ¿Puede `project` producir un video con 3D sin gastar un cupo nuevo?
+pub fn holds_3d(
+    videos: &BTreeMap<String, Video3d>,
+    premium: bool,
+    project: &str,
+    now: Instant,
+) -> bool {
+    videos
+        .get(project)
+        .is_some_and(|v| v.hecho || (v.dia == day_index(now) && (premium || !v.premium)))
+}
+
+pub fn reserve_3d(
+    videos: &mut BTreeMap<String, Video3d>,
+    premium: bool,
+    project: &str,
+    now: Instant,
+) -> Result<(), Denied> {
+    if holds_3d(videos, premium, project, now) {
+        return Ok(());
+    }
+    // Las reservas sin video de días anteriores ya no valen.
+    videos.retain(|_, v| v.hecho || v.dia >= day_index(now));
+    if !premium && used_3d(videos, now) >= FREE_3D_PER_DAY {
+        return Err(Denied {
+            retry_at: next_day_start(now),
+        });
+    }
+    videos.insert(
+        project.to_owned(),
+        Video3d {
+            dia: day_index(now),
+            hecho: false,
+            premium,
+        },
+    );
+    Ok(())
+}
+
+pub fn finish_3d(
+    videos: &mut BTreeMap<String, Video3d>,
+    project: &str,
+    now: Instant,
+    produced: bool,
+) {
+    if produced {
+        videos
+            .entry(project.to_owned())
+            .or_insert(Video3d {
+                dia: day_index(now),
+                hecho: false,
+                premium: false,
+            })
+            .hecho = true;
+    } else if videos.get(project).is_some_and(|v| !v.hecho) {
+        videos.remove(project);
+    }
 }
 
 /// Reserva un video para `project` (idempotente: el mismo proyecto no vuelve a contar). Con `enforce` falso

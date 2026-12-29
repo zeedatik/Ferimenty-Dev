@@ -1,7 +1,8 @@
 //! Geometría original del reparto. Las familias comparten el anclaje de cabeza y suelo del plano.
 
 use ferimenty_domain::{
-    CharacterLook, FacialHair, Garment, HairShape, LookColor, Presentation, SkinTone,
+    AgeStage, CharacterLook, FacialHair, Garment, HairShape, LookColor, Presentation, SkinTone,
+    Species,
 };
 use ferimenty_playbook::CharacterArt;
 use std::fmt::Write;
@@ -28,7 +29,28 @@ fn swatch(color: LookColor) -> (&'static str, &'static str) {
     }
 }
 
+/// Piel, detalle, traje y brillo de cada familia no humana. Fija entre planos.
+fn species_wardrobe(species: Species, look: &CharacterLook) -> Wardrobe {
+    let (skin, hair, coat, light) = match species {
+        Species::Alien => ("#55bfb2", "#bfeee6", "#285074", "#f3cd70"),
+        Species::Robot => ("#aebfcb", "#e8f1f5", "#4b6076", "#68f0e1"),
+        Species::Creature => ("#b9a6cc", "#e6dbf0", "#705a88", "#f3cd70"),
+    };
+    let (coat, light) = look.garment_color.map_or((coat, light), swatch);
+    Wardrobe {
+        skin,
+        hair,
+        coat,
+        light,
+    }
+}
+
 fn wardrobe(id: &str, look: Option<&CharacterLook>) -> Wardrobe {
+    if let Some(look) = look
+        && let Some(species) = look.species
+    {
+        return species_wardrobe(species, look);
+    }
     if let Some(look) = look {
         let skins = ["#d79c77", "#98634b", "#c18a68", "#e1b294", "#ab7158"];
         let hairs = ["#382a26", "#242530", "#623d2c", "#54434a", "#79604a"];
@@ -102,17 +124,7 @@ pub(crate) fn rider_colors(look: &CharacterLook) -> (&'static str, &'static str)
     (outfit.skin, outfit.coat)
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Hand {
-    Rest,
-    Wave,
-    Point,
-    Support,
-    Grip,
-}
-
 struct Acting {
-    hand: Hand,
     gaze: bool,
     speaking: bool,
     tool: bool,
@@ -144,13 +156,6 @@ fn acting(pose: &str) -> Acting {
         _ => ((-26, 68), (26, 67), 0, 0),
     };
     Acting {
-        hand: match pose {
-            "levanta-mano" => Hand::Wave,
-            "senala" | "senala-arriba" => Hand::Point,
-            "pickup" | "offer" | "receive" | "speak" => Hand::Support,
-            "door" | "hammer" | "guardia" | "corre" | "marcha" | "escribe" => Hand::Grip,
-            _ => Hand::Rest,
-        },
         gaze: matches!(
             pose,
             "offer" | "receive" | "speak" | "listen" | "gaze" | "embrace"
@@ -218,48 +223,46 @@ fn expression(out: &mut String, intent: &str, comic: bool, a: &Acting) {
     );
 }
 
-fn legs(out: &mut String, feet: i32, step: i32, tone: &str, edge: i32) {
+/// Cabeza mayor en los pequeños; en la vejez, adelantada y baja.
+fn head_shape(look: Option<&CharacterLook>) -> Option<&'static str> {
+    Some(match look?.age? {
+        AgeStage::Baby => "translate(0 16) scale(1.75) translate(0 -16)",
+        AgeStage::Child => "translate(0 16) scale(1.55) translate(0 -16)",
+        AgeStage::Elder => "translate(5 5)",
+    })
+}
+
+const SHOE: &str = "#26232a";
+
+/// Cuánto baja la cadera (y con ella el tronco) en quien tiene las piernas cortas.
+fn hip_drop(look: Option<&CharacterLook>) -> i32 {
+    match look.and_then(|l| l.age) {
+        Some(AgeStage::Baby | AgeStage::Child) => 16,
+        _ => 0,
+    }
+}
+
+fn legs(out: &mut String, feet: i32, step: i32, tone: &str, edge: i32, shoe: &str, drop: i32) {
+    let hip = 64 + drop;
     for side in [-1, 1] {
         let ankle = side * (12 + step);
         let heel = feet - 5;
         let knee = side * (11 + step / 2) + if step > 10 { 9 } else { 2 };
-        let mid = (64 + heel) / 2;
-        let limb = format!("M{} 64L{knee} {mid}L{ankle} {heel}", side * 11);
+        let mid = (hip + heel) / 2;
+        let limb = format!("M{} {hip}L{knee} {mid}L{ankle} {heel}", side * 11);
         let _ = write!(
             out,
-            r##"<g data-joint="knee" data-bones="{} 64 {knee} {mid} {ankle} {heel}" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="{limb}" stroke="#232530" stroke-width="{edge}"/><path d="{limb}" stroke="{tone}" stroke-width="13"/><path d="{limb}" transform="translate(-3 0)" stroke="#ddeaff" stroke-width="2" opacity=".2"/><path d="M{ankle} {heel}h{}" stroke="#26232a" stroke-width="9"/></g>"##,
+            r##"<g data-joint="knee" data-bones="{} {hip} {knee} {mid} {ankle} {heel}" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="{limb}" stroke="#232530" stroke-width="{edge}"/><path d="{limb}" stroke="{tone}" stroke-width="13"/><path d="{limb}" transform="translate(-3 0)" stroke="#ddeaff" stroke-width="2" opacity=".2"/><path d="M{ankle} {heel}h{}" stroke="{shoe}" stroke-width="9"/></g>"##,
             side * 11,
             side * 7
         );
     }
 }
 
-fn hand(out: &mut String, kind: Hand, skin: &str, x: i32, y: i32, angle: i32) {
-    let (shape, lines) = match kind {
-        Hand::Wave => (
-            "M-4 5Q-7 1-9-4Q-10-8-7-7L-5-4L-6-12Q-5-15-3-13L-2-7L-2-15Q0-18 1-15L1-7L2-14Q4-16 5-13L4-6L6-10Q9-12 9-9L7 0Q6 5 3 6Z",
-            "M-5-3Q0-4 2 1M-2 2L3 1",
-        ),
-        Hand::Point => (
-            "M-5 5L-7-1Q-7-5-4-5L-3-14Q-1-17 0-14L1-6L6-5Q9-3 6 3L3 6Z",
-            "M-6-3Q-2-5 2-2L-1 0M2-5V-2M5-4V-2",
-        ),
-        Hand::Support => (
-            "M-5-3L-1-7Q1-9 3-7L1-4L12-5Q16-4 13-1L6 3Q0 6-5 4Z",
-            "M1-1L10-3M2 2L9 0",
-        ),
-        Hand::Grip => (
-            "M-5 5Q-8 0-5-5Q2-8 6-4L6 2Q4 7-5 5Z",
-            "M-4-1L2-2L3 0L-1 2M0-5V-2M3-5V-2",
-        ),
-        Hand::Rest => (
-            "M-4-4L4-4L6 2Q6 5 4 5L3 9Q0 12-4 8L-6 1Z",
-            "M3 5L2 1M-1 9L-2 5",
-        ),
-    };
+fn hand(out: &mut String, skin: &str, x: i32, y: i32, angle: i32) {
     let _ = write!(
         out,
-        r##"<g data-joint="wrist" data-angle="{angle}" transform="translate({x} {y}) rotate({angle})"><path d="{shape}" fill="{skin}" stroke="#352731" stroke-width="1.1" stroke-linejoin="round"/><path d="{lines}" fill="none" stroke="#482533" stroke-opacity=".65" stroke-width=".85" stroke-linecap="round"/></g>"##
+        r##"<g data-joint="wrist" data-angle="{angle}" transform="translate({x} {y})"><circle data-hand="round" r="6" fill="{skin}" stroke="#352731" stroke-width="1.1"/></g>"##
     );
 }
 
@@ -276,11 +279,6 @@ fn sleeve(out: &mut String, points: [(i32, i32); 3], coat: &str, comic: bool) {
 
 fn arms(out: &mut String, a: &Acting, coat: &str, skin: &str, comic: bool) {
     for (side, (x, y)) in [(-1, a.left), (1, a.right)] {
-        let kind = if side == 1 || a.hand == Hand::Grip {
-            a.hand
-        } else {
-            Hand::Rest
-        };
         let shoulder = side * if comic { 28 } else { 19 };
         let elbow = match (x, y) {
             (_, y) if y < 0 && x.abs() < 20 => (side * 36, 17),
@@ -295,14 +293,7 @@ fn arms(out: &mut String, a: &Acting, coat: &str, skin: &str, comic: bool) {
         if side == 1 && a.tool {
             out.push_str(r##"<g data-part="tool" transform="translate(44 48) rotate(55)" stroke="#302a36" stroke-width="2" stroke-linejoin="round"><rect x="-3" y="-29" width="6" height="40" rx="2" fill="#d78b49"/><path d="M-16-25Q-11-35 0-34H12V-23H5L3-26H-6Z" fill="#70879b"/><path d="M-8-30L9-31" stroke="#d3eff2"/></g>"##);
         }
-        hand(
-            out,
-            kind,
-            skin,
-            x,
-            y,
-            if kind == Hand::Point && y > 0 { 90 } else { 0 },
-        );
+        hand(out, skin, x, y, 0);
     }
 }
 
@@ -316,7 +307,7 @@ pub(crate) fn embrace(
     let w = wardrobe(&actor.id, actor.look.as_ref());
     let y = if upper { 31 } else { 49 };
     sleeve(out, [(-19, 30), (2, y + 6), (30, y)], w.coat, comic);
-    hand(out, Hand::Rest, w.skin, 33, y, -90);
+    hand(out, w.skin, 33, y, -90);
 }
 
 fn clothing(out: &mut String, garment: Garment, coat: &str, light: &str) {
@@ -412,7 +403,17 @@ fn drawn_person(
     } else {
         jaw
     };
-    legs(out, feet, acting.step, trousers(comic), 18);
+    // Descalzo es el mismo trazo del pie con color de piel: así acompaña a cualquier pose.
+    let shoe = if look.is_some_and(|l| l.barefoot) {
+        skin
+    } else {
+        SHOE
+    };
+    let drop = hip_drop(look);
+    legs(out, feet, acting.step, trousers(comic), 18, shoe, drop);
+    if drop > 0 {
+        let _ = write!(out, r#"<g transform="translate(0 {drop})">"#);
+    }
     if !acting.foreground && !acting.embrace {
         arms(out, acting, coat, skin, comic);
     } else if acting.embrace {
@@ -424,7 +425,7 @@ fn drawn_person(
             coat,
             comic,
         );
-        hand(out, Hand::Rest, skin, 27, 67, 0);
+        hand(out, skin, 27, 67, 0);
         out.push_str("</g>");
     }
     out.push_str(r#"<g data-part="torso">"#);
@@ -448,6 +449,10 @@ fn drawn_person(
         clothing(out, garment, coat, light);
     }
     out.push_str(r#"</g><g data-part="head">"#);
+    let shape = head_shape(look);
+    if let Some(shape) = shape {
+        let _ = write!(out, r#"<g transform="{shape}">"#);
+    }
     let _ = write!(
         out,
         r##"<path d="M-{jaw} -4C-{jaw} -18 -10 -26 1 -24C17 -25 {jaw} -15 {jaw} -4Q{jaw} 10 9 16Q0 21-9 16Q-{jaw} 10 -{jaw} -4Z" fill="{skin}" stroke="#3a2a2a" stroke-width="{edge}"/><path d="M6-17Q{jaw}-15 {jaw}-4Q{jaw} 10 9 16Q4 19 0 18Q11 12 9-3Z" fill="#672e38" opacity=".24"/><path d="M-6 17Q0 21 6 17V21L-3 24L-6 22Z" fill="#632937" opacity=".35"/><path d="M-10 5L-7 4" stroke="#fff2d7" stroke-width="1.5" stroke-linecap="round" opacity=".46"/>"##
@@ -483,9 +488,15 @@ fn drawn_person(
     if acting.gaze {
         out.push_str("</g>");
     }
+    if shape.is_some() {
+        out.push_str("</g>");
+    }
     out.push_str("</g>");
     if acting.foreground {
         arms(out, acting, coat, skin, comic);
+    }
+    if drop > 0 {
+        out.push_str("</g>");
     }
 }
 
@@ -506,22 +517,30 @@ fn graphic_person(
     let hair_path = look.map_or("M-16 10L-23-12L-10-25L13-25L21-10L4-12L-9-5Z", hair_shape);
     let (lx, ly) = a.left;
     let (rx, ry) = a.right;
-    let hem = feet - 28;
-    let left = -10 - a.step;
-    let right = 10 + a.step;
+    let heel = feet - 4;
+    let (left, right) = (-11 - a.step, 11 + a.step);
+    let mouth = match intent {
+        "happy" | "joy" | "relieved" => "M-5 8Q1 15 8 7",
+        "worried" | "sad" | "scared" => "M-5 11Q1 5 8 11",
+        _ => "M-3 9H6",
+    };
     let _ = write!(
         out,
-        r##"<path d="M-15 {hem}L{} {feet}H{}L-2 {hem} M3 {hem}L{} {feet}H{}L17 {hem}" fill="#7791a7"/><path d="M-12 24L-27 37L-37 {hem}L34 {hem}L25 35L10 22Z" fill="{coat}"/><path d="M0 25L25 35L34 {hem}H0Z" fill="#202c41" opacity=".61"/><path d="M-13 25L0 36L11 24L4 52L-6 48Z" fill="{light}"/><path d="M-23 38L{lx} {ly} M21 36L{rx} {ry}" stroke="{light}" stroke-width="8" fill="none" stroke-linecap="square"/><path d="M-14-14L8-22L19-7L17 10L4 20L-12 12Z" fill="{skin}"/><path d="{hair_path}" fill="{hair}"/><path d="M4-3H11 M1 {}h9" stroke="#292731" stroke-width="2.2"/>"##,
-        left - 5,
-        left + 6,
-        right - 5,
-        right + 7,
-        if matches!(intent, "worried" | "sad") {
-            13
-        } else {
-            11
-        }
+        r##"<path d="M-10 65L{left} {heel}M10 65L{right} {heel}" stroke="#405778" stroke-width="14" fill="none"/>
+<path d="M{left} {heel}h-8 M{right} {heel}h8" stroke="#202c41" stroke-width="9" stroke-linecap="round"/>
+<path d="M-6 11H6V30H-6Z" fill="{skin}"/>
+<path d="M-19 27L-7 22L0 28L7 22L19 27L21 70H-21Z" fill="{coat}" stroke="#232a40" stroke-width="2"/>
+<path d="M0 28L8 23L17 28L20 69H0Z" fill="#202c41" opacity=".36"/>
+<path d="M-9 22L0 28L10 22L6 35L0 30L-6 35Z M-15 40H-5V47H-15Z" fill="{light}"/>
+<path d="M-18 33L{lx} {ly} M18 33L{rx} {ry}" stroke="{light}" stroke-width="11" fill="none" stroke-linecap="round"/>
+<path d="M-19-12L-8-21H11L20-10L17 10L7 19H-7L-18 9Z" fill="{skin}" stroke="#242537" stroke-width="2"/>
+<path d="{hair_path}" fill="{hair}"/>
+<g fill="#fff6de"><ellipse cx="-7" cy="0" rx="5" ry="6"/><ellipse cx="9" cy="0" rx="5" ry="6"/></g>
+<g fill="#23253b"><circle cx="-5" cy="0" r="3"/><circle cx="11" cy="0" r="3"/></g>
+<path d="{mouth}" stroke="#392336" stroke-width="2" fill="none" stroke-linecap="round"/>"##
     );
+    hand(out, skin, lx, ly, 0);
+    hand(out, skin, rx, ry, 0);
 }
 
 fn hud_person(out: &mut String, a: &Acting, intent: &str, feet: i32, light: &str) {
@@ -540,6 +559,8 @@ fn hud_person(out: &mut String, a: &Acting, intent: &str, feet: i32, light: &str
         left - 8,
         right - 8
     );
+    hand(out, light, lx, ly, 0);
+    hand(out, light, rx, ry, 0);
 }
 
 fn pixel_person(
@@ -572,7 +593,7 @@ fn pixel_person(
     let shadow = "#25213c";
     let _ = write!(
         out,
-        r##"<g shape-rendering="crispEdges"><path d="M-20 60H-4V80H{left}V{heel}H{}V80H-20Z M4 60H20V80H{}V{heel}H{right}V80H4Z" fill="#4b5282"/><path d="M{} {heel}h16v8h-16Z M{} {heel}h16v8h-16Z" fill="{shadow}"/><path d="M-24 28H-16V48H{lx}V{ly}H{}V48H-24Z M16 28H24V{ry}H{rx}V{}H16Z" fill="{light}"/><path d="M{lx} {ly}h8v8h-8Z M{rx} {ry}h8v8h-8Z" fill="{skin}"/><path d="M-20 24H20V64H-20Z" fill="{coat}"/><path d="M-16 28H-8V60H-16Z M-4 24H4V56H-4Z" fill="{light}"/><path d="M12 24H20V64H12Z M-20 56H12V64H-20Z" fill="{shadow}" opacity=".3"/><path d="M-20-20H16V-16H20V8H16V16H-16V12H-20Z" fill="{shadow}"/><path d="M-16-16H16V8H12V12H-12V8H-16Z M-4 12H4V24H-4Z" fill="{skin}"/><path d="{hair_path}" fill="{hair}"/><path d="M-12-4h4v4h-4Z M8-4h4v4H8Z M-4 {}h8v4h-8Z" fill="{shadow}"/></g>"##,
+        r##"<g shape-rendering="crispEdges"><path d="M-20 60H-4V80H{left}V{heel}H{}V80H-20Z M4 60H20V80H{}V{heel}H{right}V80H4Z" fill="#4b5282"/><path d="M{} {heel}h16v8h-16Z M{} {heel}h16v8h-16Z" fill="{shadow}"/><path d="M-24 28H-16V48H{lx}V{ly}H{}V48H-24Z M16 28H24V{ry}H{rx}V{}H16Z" fill="{light}"/><path d="M-20 24H20V64H-20Z" fill="{coat}"/><path d="M-16 28H-8V60H-16Z M-4 24H4V56H-4Z" fill="{light}"/><path d="M12 24H20V64H12Z M-20 56H12V64H-20Z" fill="{shadow}" opacity=".3"/><path d="M-20-20H16V-16H20V8H16V16H-16V12H-20Z" fill="{shadow}"/><path d="M-16-16H16V8H12V12H-12V8H-16Z M-4 12H4V24H-4Z" fill="{skin}"/><path d="{hair_path}" fill="{hair}"/><path d="M-12-4h4v4h-4Z M8-4h4v4H8Z M-4 {}h8v4h-8Z" fill="{shadow}"/></g>"##,
         left + 8,
         right + 8,
         left - 4,
@@ -585,6 +606,124 @@ fn pixel_person(
             8
         }
     );
+    hand(out, skin, lx, ly, 0);
+    hand(out, skin, rx, ry, 0);
+}
+
+/// Actor no humano: mismas articulaciones que las personas, sin pelo, ropa ni dedos.
+/// Solo cambia la cabeza entre familias.
+fn other_being(
+    out: &mut String,
+    species: Species,
+    acting: &Acting,
+    intent: &str,
+    feet: i32,
+    look: &CharacterLook,
+    back: bool,
+) {
+    let Wardrobe {
+        skin,
+        hair: shine,
+        coat,
+        light: badge,
+    } = species_wardrobe(species, look);
+    legs(out, feet, acting.step, coat, 18, SHOE, 0);
+    if !acting.foreground && !acting.embrace {
+        arms(out, acting, skin, skin, false);
+    } else if acting.embrace {
+        out.push_str(r#"<g data-part="rear" display="none">"#);
+        sleeve(out, [(19, 30), (31, 48), (27, 67)], skin, false);
+        hand(out, skin, 27, 67, 0);
+        out.push_str("</g>");
+    }
+    let _ = write!(
+        out,
+        r##"<g data-part="torso"><rect x="-6" y="11" width="12" height="15" rx="4" fill="{skin}"/><path d="M-17 25Q0 16 17 25L21 68Q0 76-21 68Z" fill="{coat}" stroke="#25283a" stroke-width="2"/><circle cy="45" r="5" fill="{badge}"/></g><g data-part="head">"##
+    );
+    match species {
+        // El contorno del visitante original, centrado donde va la cabeza del reparto.
+        Species::Alien => {
+            let _ = write!(
+                out,
+                r##"<g transform="translate(0 -3) scale(.9) translate(-50 -30)"><path d="M50 55C38 55 15 38 21 20C28 0 72 0 79 20C85 38 62 55 50 55Z" fill="{skin}" stroke="#25283a" stroke-width="2.2"/><path d="M27 20Q46 3 71 17" fill="none" stroke="{shine}" stroke-width="4" stroke-linecap="round"/></g>"##
+            );
+        }
+        Species::Robot => {
+            let _ = write!(
+                out,
+                r##"<path d="M0-22V-31" stroke="#25283a" stroke-width="3"/><circle cy="-33" r="4" fill="{badge}" stroke="#25283a"/><rect x="-28" y="-13" width="6" height="14" rx="2" fill="{coat}"/><rect x="22" y="-13" width="6" height="14" rx="2" fill="{coat}"/><rect x="-23" y="-23" width="46" height="40" rx="9" fill="{skin}" stroke="#25283a" stroke-width="2"/><path d="M-16-17H8" stroke="{shine}" stroke-width="3" stroke-linecap="round"/>"##
+            );
+        }
+        // Sin orejas ni hocico: no debe leerse como un animal concreto.
+        Species::Creature => {
+            let _ = write!(
+                out,
+                r##"<path d="M-4-22Q-6-34 6-35Q1-29 6-22Z" fill="{skin}" stroke="#25283a" stroke-width="2" stroke-linejoin="round"/><path d="M0-24C17-24 27-11 27 2C27 15 14 19 0 19C-14 19-27 15-27 2C-27-11-17-24 0-24Z" fill="{skin}" stroke="#25283a" stroke-width="2"/><path d="M-17-10Q-12-19-3-19" fill="none" stroke="{shine}" stroke-width="3" stroke-linecap="round"/>"##
+            );
+        }
+    }
+    if !back {
+        other_face(out, species, acting, intent);
+    }
+    out.push_str("</g>");
+    if acting.foreground {
+        arms(out, acting, skin, skin, false);
+    }
+}
+
+fn other_face(out: &mut String, species: Species, a: &Acting, intent: &str) {
+    let brow = match intent {
+        "worried" | "sad" | "scared" => "M-16-12l9-4 M7-16l9 4",
+        "angry" | "determined" | "suspicious" => "M-16-16l9 4 M7-12l9-4",
+        "surprised" | "doubt" => "M-15-17q4-4 8 0 M7-17q4-4 8 0",
+        _ => "",
+    };
+    let mouth = match intent {
+        _ if a.speaking => "M-5 9Q0 11 5 9Q1 18-5 9Z",
+        "happy" | "joy" | "relieved" => "M-6 9Q0 16 6 9",
+        "worried" | "sad" => "M-5 13Q0 8 5 13",
+        "surprised" | "scared" => "M-3 11a3 4 0 1 0 6 0a3 4 0 1 0-6 0",
+        _ => "M-4 11H4",
+    };
+    let gaze = if a.gaze { 2 } else { 0 };
+    if a.gaze {
+        out.push_str(r#"<g data-gaze="partner">"#);
+    }
+    out.push_str(r#"<g data-part="eyes">"#);
+    let _ = match species {
+        Species::Alien => write!(
+            out,
+            r##"<g fill="#1f2c48"><ellipse cx="-11" cy="-3" rx="7" ry="9"/><ellipse cx="11" cy="-3" rx="7" ry="9"/></g><g fill="#fff"><circle cx="{}" cy="-6" r="2.6"/><circle cx="{}" cy="-6" r="2.6"/></g>"##,
+            -13 + gaze,
+            9 + gaze
+        ),
+        Species::Robot => write!(
+            out,
+            r##"<rect x="-18" y="-11" width="36" height="14" rx="5" fill="#1f2c48"/><g fill="#68f0e1"><circle cx="{}" cy="-4" r="3.4"/><circle cx="{}" cy="-4" r="3.4"/></g>"##,
+            -8 + gaze,
+            8 + gaze
+        ),
+        Species::Creature => write!(
+            out,
+            r##"<g fill="#2b2440"><circle cx="{}" cy="-6" r="3.6"/><circle cx="{}" cy="-6" r="3.6"/></g>"##,
+            -9 + gaze,
+            9 + gaze
+        ),
+    };
+    let _ = write!(
+        out,
+        r##"</g><g fill="none" stroke="#25283a" stroke-width="2" stroke-linecap="round"><path data-part="brows" d="{brow}"/><path data-part="mouth" d="{mouth}"/></g>"##
+    );
+    if a.gaze {
+        out.push_str("</g>");
+    }
+}
+
+/// Figura de un actor no humano vista por detrás, sin rasgos de la cara.
+pub(crate) fn from_behind(out: &mut String, look: &CharacterLook, feet: i32) {
+    if let Some(species) = look.species {
+        other_being(out, species, &acting("front"), "neutral", feet, look, true);
+    }
 }
 
 /// Devuelve la cabeza, el cuerpo y el gesto en coordenadas normalizadas.
@@ -598,6 +737,28 @@ pub(crate) fn figure(
     look: Option<&CharacterLook>,
 ) {
     let a = acting(pose);
+    if let Some(look) = look
+        && let Some(species) = look.species
+    {
+        let name = match species {
+            Species::Alien => "alien",
+            Species::Robot => "robot",
+            Species::Creature => "creature",
+        };
+        let pixel = if style == CharacterArt::Pixel {
+            r#" shape-rendering="crispEdges""#
+        } else {
+            ""
+        };
+        let _ = write!(
+            out,
+            r#"<g data-character-art="{name}" transform="rotate({})"{pixel}>"#,
+            a.tilt
+        );
+        other_being(out, species, &a, intent, feet, look, false);
+        out.push_str("</g>");
+        return;
+    }
     let name = match style {
         CharacterArt::Human => "human",
         CharacterArt::Comic => "comic",
@@ -611,6 +772,18 @@ pub(crate) fn figure(
         r#"<g data-character-art="{name}" transform="rotate({})">"#,
         a.tilt
     );
+    // Más bajo que un adulto y con los pies en el mismo suelo.
+    let height = look.and_then(|l| l.age).map(|age| match age {
+        AgeStage::Baby => 0.48,
+        AgeStage::Child => 0.66,
+        AgeStage::Elder => 0.92,
+    });
+    if let Some(height) = height {
+        let _ = write!(
+            out,
+            r#"<g data-age="" transform="translate(0 {feet}) scale({height}) translate(0 -{feet})">"#
+        );
+    }
     match style {
         CharacterArt::Human | CharacterArt::Comic => drawn_person(
             out,
@@ -626,25 +799,8 @@ pub(crate) fn figure(
         CharacterArt::Pixel => pixel_person(out, id, &a, intent, feet, look),
         _ => {}
     }
-    if pose == "senala-arriba" && !matches!(style, CharacterArt::Human | CharacterArt::Comic) {
-        let finger = wardrobe(id, look).skin;
-        match style {
-            CharacterArt::Pixel => {
-                let _ = write!(
-                    out,
-                    r#"<path d="M32-24h4v12h-4Z" fill="{finger}" shape-rendering="crispEdges"/>"#
-                );
-            }
-            CharacterArt::Hud => {
-                out.push_str(r#"<path d="M34-15V-28" stroke="var(--fg)" stroke-width="4"/>"#)
-            }
-            _ => {
-                let _ = write!(
-                    out,
-                    r##"<path d="M29-12L28-17Q28-19 30-19L30-27Q32-30 34-27V-20L39-19Q41-18 40-14L38-10Q34-7 29-12Z" fill="{finger}" stroke="#382632" stroke-width="1.2" stroke-linejoin="round"/><path d="M29-18Q35-19 35-16L32-15M36-19V-17M38-18V-16" fill="none" stroke="#6e4139" stroke-width=".8" stroke-linecap="round"/>"##
-                );
-            }
-        }
+    if height.is_some() {
+        out.push_str("</g>");
     }
     out.push_str("</g>");
 }
@@ -745,7 +901,7 @@ pub(crate) fn alternate_views(
             let wrist = if rear { (shoulders + 7) * d } else { 6 * d };
             let _ = write!(out, r#"<g data-limb="arm">"#);
             sleeve(out, [(x, 30), (x, 48), (wrist, 68)], coat, comic);
-            hand(out, Hand::Rest, skin, wrist, 68, 0);
+            hand(out, skin, wrist, 68, 0);
             out.push_str("</g>");
             if d == 1 {
                 break;

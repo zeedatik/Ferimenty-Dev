@@ -82,7 +82,7 @@ deploy/macos/smoke-app.sh target/macos/Ferimenty.app
 deploy/macos/smoke-app.sh target/macos/Ferimenty.app --render
 ```
 
-El smoke crea datos temporales. Prueba arranque, front, cierre y que un proyecto se recupera tras reiniciar. No abre la ventana (usa `--no-browser`): la ventana se verifica a mano con el procedimiento de abajo. Con `--render` usa Brave/Chromium y ffmpeg reales con guion y voz simulados. Valida el MP4 mediante [el verificador de medios](../../scripts/verify-render.py).
+El smoke crea datos temporales. En la comprobación de WebKit, si existe un proyecto, abre su ficha y verifica las cinco etapas y la URL de Actualizar. Prueba arranque, front, cierre y que un proyecto se recupera tras reiniciar. No abre la ventana (usa `--no-browser`): la ventana se verifica a mano con el procedimiento de abajo. Con `--render` usa Brave/Chromium y ffmpeg reales con guion y voz simulados. Valida el MP4 mediante [el verificador de medios](../../scripts/verify-render.py).
 
 El ejecutable empaquetado conserva `mcp-stdio` y los demás subcomandos. Para conectarlo desde otro cliente, usa la ruta absoluta a `Ferimenty.app/Contents/Resources/ferimenty` siguiendo [la guía MCP](../mcp/README.md). Ejecuta el cliente MCP y el panel en carpetas de datos distintas si van a funcionar simultáneamente como procesos separados. En `dev-mac` ambos respetan el mismo turno para Ollama y Chromium, incluso con carpetas de proyectos distintas. [Turno local](../../docs/17-ollama-latencia.md#turno-local-entre-procesos)
 

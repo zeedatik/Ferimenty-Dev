@@ -128,3 +128,24 @@ fn staleness_detection() {
     s2.estilo.aspecto = Aspect::Horizontal;
     assert!(png_is_stale(&b_scene, &s2, "c"));
 }
+
+// La v27 solo cambia el dibujo local de actores no humanos: el arte externo de v25 y v26
+// se captura igual y sigue vigente.
+#[test]
+fn v27_preserves_only_unchanged_full_svg_from_v25_and_v26() {
+    let settings = ferimenty_domain::ProjectSettings::default();
+    for version in ["scene-compiler/25", "scene-compiler/26"] {
+        let old = scene_input_hash("spechash", &settings, version);
+        let mut b = with_scene(beat("b01", "x"), &old);
+        assert!(png_is_stale(&b, &settings, "scene-compiler/27"));
+        b.escena.as_mut().unwrap().spec.art = Some(ferimenty_domain::SceneArt {
+            viewbox: "0 0 1080 1920".into(),
+            svg: "<circle r=\"3\"/>".into(),
+            motion: None,
+        });
+        assert!(!png_is_stale(&b, &settings, "scene-compiler/27"));
+        assert!(png_is_stale(&b, &settings, "scene-compiler/28"));
+        b.escena.as_mut().unwrap().spec_hash = "changed".into();
+        assert!(png_is_stale(&b, &settings, "scene-compiler/27"));
+    }
+}

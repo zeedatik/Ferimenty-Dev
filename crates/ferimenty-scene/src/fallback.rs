@@ -55,20 +55,15 @@ pub(crate) fn fit_title(
         .chars()
         .filter(|c| !matches!(c, '*' | '#' | '"' | '[' | ']'))
         .collect();
-    let mut words: Vec<String> = clean
+    let words: Vec<String> = clean
         .split_whitespace()
         .map(|x| x.chars().take(20).collect())
         .collect();
-    words.truncate(7);
-    while words.len() > 1 {
-        let joined = words.join(" ");
-        let tl = layout::layout_title(&joined, w as f32, h as f32, vert, st, tb);
-        if !tl.overflow && !tl.unreadable && joined.chars().count() <= 64 {
-            break;
-        }
-        words.pop();
-    }
-    let mut t = words.join(" ").to_uppercase();
+    let mut t = ferimenty_domain::logic::title::close_title(&words.join(" "), 7, |joined| {
+        let tl = layout::layout_title(joined, w as f32, h as f32, vert, st, tb);
+        !tl.overflow && !tl.unreadable && joined.chars().count() <= 64
+    })
+    .to_uppercase();
     if t.chars().count() > 64 {
         t = t.chars().take(64).collect();
     }
@@ -81,7 +76,29 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
     let st = StyleTokens::load(&style.preset, style.acento.as_deref())
         .or_else(|_| StyleTokens::load("simple-eficaz", None))
         .expect("simple-eficaz embebido");
-    let template = template_for(beat.tipo);
+    let people = ferimenty_playbook::protagonist::has_person(&beat.texto_narracion);
+    let wanted: Vec<&String> = beat
+        .personajes_presentes
+        .iter()
+        .filter(|p| people && cat.cast.contains_key(*p))
+        .collect();
+    // Sin nadie que actúe en la frase no se pone una figura genérica: se muestra lo que pasa.
+    let narration = beat.texto_narracion.to_lowercase();
+    let acted = !wanted.is_empty()
+        || ferimenty_playbook::protagonist::someone_in(&beat.texto_narracion)
+        || beat.personajes_presentes.iter().any(|n| {
+            // Con el sujeto callado, quien el proyecto puso en la toma es quien actúa.
+            !cat.cast.contains_key(n)
+                && (narration.contains(&n.to_lowercase())
+                    || ferimenty_playbook::protagonist::lead(&beat.texto_narracion)
+                        == ferimenty_playbook::protagonist::Lead::Silent)
+        });
+    let people = people && acted;
+    let mut template = template_for(beat.tipo);
+    // Sin señal de persona no se rellena: también el título y el cierre van sin reparto.
+    if !people && cat.template(template).cast_min > 0 {
+        template = Template::PropFocus;
+    }
     let tpl = cat.template(template);
     let lay = if layout::is_vertical(style.aspecto) {
         &tpl.v
@@ -108,23 +125,12 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         (_, Emotion::Calm) => "calm",
         _ => "neutral",
     };
-    let wanted: Vec<&String> = beat
-        .personajes_presentes
-        .iter()
-        .filter(|p| cat.cast.contains_key(*p))
-        .collect();
     let n_cast = match tpl.cast_max {
         0 => 0,
+        _ if !people => 0,
         m => wanted.len().clamp(1, m.min(2)),
     };
-    let default_ids = [
-        if template == Template::CtaEnd {
-            "sabio"
-        } else {
-            "cuerpo"
-        },
-        "defensa",
-    ];
+    let default_ids = ["cuerpo", "defensa"];
     let mut taken: Vec<String> = Vec::new();
     let prefs: [&[&str]; 2] = [
         &["center", "left", "grid-1", "below-left"],
@@ -173,6 +179,9 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
                 id: id.into(),
                 slot,
                 tint: None,
+                count: None,
+                size: None,
+                faces: None,
             })
         })
         .into_iter()
@@ -241,6 +250,39 @@ pub fn fallback_spec(beat: &Beat, style: &StyleConfig) -> SceneSpec {
         panels: Vec::new(),
         figures: None,
         resolution: None,
+        hide_labels: false,
+        peers: false,
+        settled: None,
+        then_movement: None,
+        present: Vec::new(),
+        floor_color: None,
+        sky_color: None,
         art: None,
+    }
+}
+
+#[cfg(test)]
+mod person_tests {
+    use super::*;
+    use ferimenty_domain::BeatId;
+
+    fn beat(text: &str, tipo: BeatType) -> Beat {
+        serde_json::from_value(serde_json::json!({
+            "id": BeatId::new("b01"), "texto_narracion": text, "concepto": "la toma",
+            "tipo": tipo, "emocion": "neutral", "fase": "gancho",
+            "duracion_estimada_seg": 4.0, "personajes_presentes": []
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_title_or_closing_shot_about_a_thing_has_no_cast() {
+        let style = StyleConfig::default();
+        for tipo in [BeatType::Title, BeatType::Cta, BeatType::Solo] {
+            let spec = fallback_spec(&beat("Una cometa sube sobre el puerto.", tipo), &style);
+            assert!(spec.cast.is_empty(), "{tipo:?}");
+        }
+        let spec = fallback_spec(&beat("Teresa abre el paraguas.", BeatType::Solo), &style);
+        assert_eq!(spec.cast.len(), 1);
     }
 }

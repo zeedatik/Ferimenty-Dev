@@ -135,7 +135,16 @@ fn settings_ranges() {
     let s = ProjectSettings::default();
     let r = validate_settings(&s, 60.0);
     assert!(r.ok && r.errors.is_empty(), "{r}");
-    for (dur_obj, ok) in [(29.9, false), (30.0, true), (600.0, true), (600.1, false)] {
+    // El mínimo bajó de 30 a 5 s a pedido del dueño (videos breves para cualquier usuario).
+    for (dur_obj, ok) in [
+        (4.9, false),
+        (5.0, true),
+        (8.0, true),
+        (10.0, true),
+        (30.0, true),
+        (600.0, true),
+        (601.0, false),
+    ] {
         assert_eq!(validate_settings(&s, dur_obj).ok, ok, "{dur_obj}");
     }
     let mut bad = ProjectSettings::default();

@@ -212,7 +212,7 @@ pub fn repeat_findings(
             ));
         }
         if let Some(prop) = current.props.iter().enumerate().find_map(|(i, prop)| {
-            (prop.id.starts_with("ic-")
+            (ferimenty_playbook::icons::is_library_id(&prop.id)
                 && current.hero != format!("props.{i}")
                 && last_two.iter().all(|p| p.props.contains(prop)))
             .then_some(prop)

@@ -68,6 +68,30 @@ pub struct SceneSpec {
     /// a todo el arte de la plantilla; el título y el movimiento siguen igual.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub art: Option<SceneArt>,
+    /// No rotular con nombres del catálogo («CUERPO», «TIEMPO») lo que dibuja la plantilla. Lo decide
+    /// Rust en las infografías de un relato; las specs anteriores no lo traen y conservan su hash.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_labels: bool,
+    /// Las dos figuras son dos adultos en igualdad: se dibujan del mismo tamaño. Lo pone Rust.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub peers: bool,
+    /// La toma no mueve nada: la cosa protagonista empieza donde acabó este movimiento de la
+    /// anterior. Lo pone Rust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled: Option<crate::Movement>,
+    /// Segundo verbo de la frase: se encadena tras el movimiento de la toma. Lo pone Rust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub then_movement: Option<crate::Movement>,
+    /// Props que ya estaban en la toma anterior del mismo lugar: empiezan puestos, sin entrada.
+    /// Lo pone Rust.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub present: Vec<String>,
+    /// Color del suelo que nombra la voz o la idea. Lo pone Rust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor_color: Option<String>,
+    /// Igual, para el cielo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky_color: Option<String>,
 }
 
 /// Dibujo de escena completa: `viewbox` (`0 0 ancho alto`, con la proporción del lienzo) y SVG interior.
@@ -447,6 +471,32 @@ pub struct CharacterLook {
     pub facial_hair: Option<FacialHair>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub garment: Option<Garment>,
+    /// Ausente en las personas y en las specs anteriores (conservan su `spec_hash`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub species: Option<Species>,
+    /// Edad que cambia las proporciones del cuerpo; sin ella, un adulto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub age: Option<AgeStage>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub barefoot: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgeStage {
+    Baby,
+    Child,
+    Elder,
+}
+
+/// Tipo de un actor que no es una persona. `Creature` es la figura neutra para lo que
+/// todavía no tiene dibujo propio.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Species {
+    Alien,
+    Robot,
+    Creature,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -516,6 +566,17 @@ pub struct PropRef {
     pub slot: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint: Option<String>,
+    /// Cuántos ejemplares se dibujan (2 a 5). Sin valor, uno.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u8>,
+    /// `big` o `small` cuando la historia exagera el tamaño.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<String>,
+    /// `left` o `right`: hacia dónde mira lo que avanza. `in`: dos ejemplares que van al encuentro.
+    /// `on` o `inside`: va encima o dentro del otro objeto del plano.
+    /// `bigger` o `smaller`: se ve claramente mayor o menor que ese otro.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub faces: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]

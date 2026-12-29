@@ -1,0 +1,429 @@
+{
+  "v": 3,
+  "cast": [
+    "Paz",
+    "Leo"
+  ],
+  "beats": [
+    "Paz saludó a Leo.",
+    "Leo asintió en el estudio."
+  ],
+  "design": {
+    "left": {
+      "anatomy": {
+        "kind": "human",
+        "legs": 100,
+        "torso": 100,
+        "wings": 0,
+        "tail": 0
+      },
+      "identity": "Paz, orejas doradas",
+      "head": "ball",
+      "body": "rounded",
+      "skin": "#408BE0",
+      "suit": "#DD7390",
+      "parts": [
+        {
+          "anchor": "head",
+          "art": "oreja",
+          "shape": "ball",
+          "at": [
+            26,
+            40,
+            0
+          ],
+          "size": [
+            12,
+            18,
+            9
+          ],
+          "color": "#FEB531",
+          "roll": -22,
+          "mirror": true
+        }
+      ]
+    },
+    "right": {
+      "anatomy": {
+        "kind": "biped",
+        "legs": 100,
+        "torso": 100,
+        "wings": 0,
+        "tail": 0
+      },
+      "identity": "Leo, insignia azul",
+      "head": "rounded",
+      "body": "cylinder",
+      "skin": "#FFA947",
+      "suit": "#1B9475",
+      "parts": [
+        {
+          "anchor": "body",
+          "art": "insignia",
+          "shape": "ball",
+          "at": [
+            0,
+            0,
+            30
+          ],
+          "size": [
+            9,
+            9,
+            4
+          ],
+          "color": "#3388FF",
+          "roll": 0,
+          "mirror": false
+        }
+      ]
+    },
+    "sets": [
+      {
+        "from": 0,
+        "atmosphere": "clouds",
+        "landmark": "pines",
+        "accent": "#226B72",
+        "sky": "#88C8FF",
+        "ground": "#77BA59",
+        "parts": [
+          {
+            "art": "roca",
+            "shape": "ball",
+            "at": [
+              0,
+              -92,
+              -130
+            ],
+            "size": [
+              28,
+              26,
+              28
+            ],
+            "color": "#617787",
+            "roll": 0,
+            "mirror": false
+          }
+        ]
+      },
+      {
+        "from": 1,
+        "atmosphere": "indoor",
+        "landmark": "custom",
+        "accent": "#444444",
+        "sky": "#926DB9",
+        "ground": "#EBB464",
+        "parts": [
+          {
+            "art": "lámpara",
+            "shape": "rounded",
+            "at": [
+              0,
+              45,
+              -200
+            ],
+            "size": [
+              20,
+              30,
+              20
+            ],
+            "color": "#FFF7BD",
+            "roll": 0,
+            "mirror": false
+          }
+        ]
+      }
+    ]
+  },
+  "shot": 0,
+  "lighting": "sunset",
+  "speech": {
+    "speaker": 0,
+    "curve": [
+      [
+        0,
+        0
+      ],
+      [
+        68,
+        0
+      ],
+      [
+        85,
+        3
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        94,
+        1
+      ],
+      [
+        65,
+        3
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        2
+      ],
+      [
+        82,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        55,
+        1
+      ],
+      [
+        71,
+        3
+      ],
+      [
+        78,
+        2
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        68,
+        0
+      ],
+      [
+        85,
+        3
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        94,
+        1
+      ],
+      [
+        65,
+        3
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        2
+      ],
+      [
+        82,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        55,
+        1
+      ],
+      [
+        71,
+        3
+      ],
+      [
+        78,
+        2
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        68,
+        0
+      ],
+      [
+        85,
+        3
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        94,
+        1
+      ],
+      [
+        65,
+        3
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        2
+      ],
+      [
+        82,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        55,
+        1
+      ],
+      [
+        71,
+        3
+      ],
+      [
+        78,
+        2
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        68,
+        0
+      ],
+      [
+        85,
+        3
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        94,
+        1
+      ],
+      [
+        65,
+        3
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        2
+      ],
+      [
+        82,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        55,
+        1
+      ],
+      [
+        71,
+        3
+      ],
+      [
+        78,
+        2
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        68,
+        0
+      ],
+      [
+        85,
+        3
+      ],
+      [
+        73,
+        2
+      ],
+      [
+        94,
+        1
+      ],
+      [
+        65,
+        3
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        2
+      ],
+      [
+        82,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        55,
+        1
+      ],
+      [
+        71,
+        3
+      ],
+      [
+        78,
+        2
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "actions": [
+    "Leo saluda a Paz.",
+    "Paz asiente."
+  ],
+  "voice_role": "dialogue"
+}

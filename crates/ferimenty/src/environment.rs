@@ -59,6 +59,26 @@ impl LocalEnvironment for HostEnvironment {
         Ok(hardware_report(&hw))
     }
 
+    async fn reveal_folder(&self, path: &std::path::Path) -> bool {
+        if tokio::fs::create_dir_all(path).await.is_err() {
+            return false;
+        }
+        let program = match std::env::consts::OS {
+            "macos" => "open",
+            "windows" => "explorer",
+            _ => "xdg-open",
+        };
+        tokio::process::Command::new(program)
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .await
+            // `explorer` devuelve 1 aunque abra la carpeta.
+            .is_ok_and(|s| s.success() || program == "explorer")
+    }
+
     async fn probe_servers(&self) -> Value {
         let found = ferimenty_adapter_llm_openai::probe(ferimenty_adapter_llm_openai::candidates(
             "127.0.0.1",

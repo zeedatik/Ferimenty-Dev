@@ -40,6 +40,7 @@ async fn capture(html: &str, dir: PathBuf, frames: u32) -> ferimenty_ports::Moti
     ChromiumCapturer::default()
         .capture_frames(
             MotionRequest {
+                scene_3d: None,
                 html: html.into(),
                 assets_dir: std::env::temp_dir(),
                 width: 540,
@@ -91,6 +92,7 @@ async fn html_without_the_runtime_is_rejected() {
     let err = ChromiumCapturer::default()
         .capture_frames(
             MotionRequest {
+                scene_3d: None,
                 html: "<html><body>sin runtime</body></html>".into(),
                 assets_dir: std::env::temp_dir(),
                 width: 270,
@@ -332,6 +334,7 @@ async fn render_three_shots() {
         let result = ChromiumCapturer::default()
             .capture_frames(
                 MotionRequest {
+                    scene_3d: None,
                     html,
                     assets_dir: dir.clone(),
                     width: size.0,
@@ -353,6 +356,7 @@ async fn render_three_shots() {
         assert!(result.distinct_frames > count / 2);
         let wav = dir.join(format!("{i}.wav"));
         beats.push(BeatInput {
+            tempo: 1.0,
             beat_id: format!("b{i}"),
             png: frames_dir.join("f00001.jpg"),
             png_sha256: result.first_sha256,
@@ -367,6 +371,7 @@ async fn render_three_shots() {
                 focus: (0.5, 0.5),
             },
             second: None,
+            montage: None,
             motion: Some(MotionInput { frames_dir, tag }),
         });
     }
@@ -384,6 +389,7 @@ async fn render_three_shots() {
         caption_style: CaptionStyle::default(),
         ass_path: dir.join("titles.ass"),
         fonts_dir: None,
+        soundtrack: None,
     });
     let result = FfmpegAssembler::new(FfmpegConfig::default())
         .unwrap()
@@ -518,6 +524,9 @@ async fn local_performance() {
                 id: "ic-mail".into(),
                 slot: "below-right".into(),
                 tint: Some("rojo".into()),
+                count: None,
+                size: None,
+                faces: None,
             });
         }
         if comic {
@@ -593,6 +602,9 @@ async fn voice_and_travel() {
                     id: "ic-bike".into(),
                     slot: "below-right".into(),
                     tint: None,
+                    count: None,
+                    size: None,
+                    faces: None,
                 });
             }
         }
@@ -669,6 +681,9 @@ async fn acting_and_contacts() {
                 id: "ic-gift".into(),
                 slot: "below-right".into(),
                 tint: Some("rojo".into()),
+                count: None,
+                size: None,
+                faces: None,
             });
         }
         let tokens = StyleTokens::load(&scene.style_ref, None).unwrap();
@@ -727,6 +742,9 @@ async fn light_and_cuts() {
         id: "ic-gift".into(),
         slot: "below-right".into(),
         tint: Some("rojo".into()),
+        count: None,
+        size: None,
+        faces: None,
     });
     let mut door = rest.clone();
     door.composition.as_mut().unwrap().staging = Some(Staging::OpenDoor);
@@ -958,4 +976,178 @@ async fn identity_and_camera() {
             assert!(result.distinct_frames > 60);
         }
     }
+}
+
+/// El motor de desarrollo de `FERIMENTY_3D_BIN`, como lo resolvería la composición.
+fn capturer_3d() -> ChromiumCapturer {
+    ChromiumCapturer::new(ferimenty_adapter_capture_chromium::ChromiumConfig {
+        engine_3d: std::env::var_os("FERIMENTY_3D_BIN").map(PathBuf::from),
+        auto_3d: std::env::var("FERIMENTY_3D_AUTO").is_ok_and(|v| v == "1"),
+        ..Default::default()
+    })
+}
+
+#[tokio::test]
+#[ignore = "requiere FERIMENTY_3D_BIN absoluto"]
+async fn external_3d_frames() {
+    let dir = tempfile::tempdir().unwrap();
+    let capturer = capturer_3d();
+    assert!(capturer.supports_3d());
+    let req = MotionRequest {
+        scene_3d: Some(include_str!("../../../tools/ferimenty-3d/examples/gift.json").into()),
+        html: String::new(),
+        assets_dir: dir.path().into(),
+        width: 320,
+        height: 180,
+        fps: 30,
+        frames: 3,
+        out_dir: dir.path().into(),
+    };
+    let result = capturer
+        .capture_frames(req.clone(), &Quiet, &CancelToken::new())
+        .await
+        .unwrap();
+    assert_eq!(result.distinct_frames, 3);
+    assert!(dir.path().join("f00003.jpg").is_file());
+    let again = capturer
+        .capture_frames(req, &Quiet, &CancelToken::new())
+        .await
+        .unwrap();
+    assert_eq!(result, again);
+}
+
+#[tokio::test]
+#[ignore = "requiere FERIMENTY_3D_BIN, FERIMENTY_3D_AUTO=1 y FERIMENTY_3D_AUDIO"]
+async fn narrated_script_3d() {
+    use ferimenty_adapter_ffmpeg::{FfmpegAssembler, FfmpegConfig};
+    use ferimenty_domain::{Aspect, CameraMove, FrameSize, TransitionKind};
+    use ferimenty_ports::{AssembleRequest, VideoAssembler};
+    use ferimenty_render_plan::{
+        BeatInput, CaptionStyle, ClipFx, MotionInput, PlanInput, build_plan, motion_tag,
+    };
+
+    let dir = PathBuf::from(std::env::var_os("FERIMENTY_3D_AUDIO").unwrap())
+        .canonicalize()
+        .unwrap();
+    let times: Vec<f32> =
+        serde_json::from_slice(&std::fs::read(dir.join("times.json")).unwrap()).unwrap();
+    let mut script: serde_json::Value =
+        if std::env::var("FERIMENTY_TEST_DESIGN").as_deref() == Ok("replay") {
+            serde_json::from_slice(&std::fs::read(dir.join("designed.json")).unwrap()).unwrap()
+        } else if std::env::var("FERIMENTY_TEST_DESIGN").as_deref() == Ok("1") {
+            use ferimenty_adapter_llm_ollama::{OllamaBackend, OllamaConfig};
+            use ferimenty_ports::LlmBackend;
+            let mut script: serde_json::Value = serde_json::from_str(include_str!(
+                "../../../tools/ferimenty-3d/examples/island.json"
+            ))
+            .unwrap();
+            let llm = OllamaBackend::new(OllamaConfig::fast()).unwrap();
+            let response = ferimenty_app::generate_design_3d(
+                &llm,
+                &CancelToken::new(),
+                &script,
+                [
+                    "Robot turquesa con dos antenas doradas",
+                    "Dragón violeta con cuernos de marfil y alas verdes",
+                ],
+            )
+            .await;
+            llm.unload().await.unwrap();
+            script["design"] = response.unwrap();
+            std::fs::write(
+                dir.join("designed.json"),
+                serde_json::to_vec_pretty(&script).unwrap(),
+            )
+            .unwrap();
+            script
+        } else {
+            serde_json::from_str(include_str!(
+                "../../../tools/ferimenty-3d/examples/script.json"
+            ))
+            .unwrap()
+        };
+    assert_eq!(times.len(), script["beats"].as_array().unwrap().len());
+    let cache = tempfile::tempdir().unwrap();
+    let mut beats = vec![];
+    let size = (1280, 720);
+    let capture = capturer_3d();
+    assert!(capture.auto_3d());
+    for (i, count) in ferimenty_render_plan::snap_frames(&times, 30)
+        .into_iter()
+        .enumerate()
+    {
+        script["shot"] = serde_json::json!(i);
+        let data = script.to_string();
+        let tag = motion_tag(&format!("ferimenty-3d/3-director1:{data}"), size, 30);
+        let frames_dir = cache.path().join(i.to_string());
+        let result = capture
+            .capture_frames(
+                MotionRequest {
+                    scene_3d: Some(data),
+                    html: String::new(),
+                    assets_dir: dir.clone(),
+                    width: size.0,
+                    height: size.1,
+                    fps: 30,
+                    frames: count,
+                    out_dir: frames_dir.clone(),
+                },
+                &Quiet,
+                &CancelToken::new(),
+            )
+            .await
+            .unwrap();
+        assert!(result.distinct_frames > 1);
+        let dur = times[i];
+        let wav = dir.join(format!("{i}.wav"));
+        beats.push(BeatInput {
+            tempo: 1.0,
+            beat_id: format!("b{i}"),
+            png: frames_dir.join("f00001.jpg"),
+            png_sha256: result.first_sha256,
+            wav_sha256: ferimenty_domain::logic::hash::sha256_hex(&std::fs::read(&wav).unwrap()),
+            wav,
+            audio_duration_s: dur,
+            words: vec![],
+            fx: ClipFx {
+                movement: CameraMove::None,
+                amount: 1,
+                transition: TransitionKind::Cut,
+                focus: (0.5, 0.5),
+            },
+            second: None,
+            montage: None,
+            motion: Some(MotionInput { frames_dir, tag }),
+        });
+    }
+    let built = build_plan(PlanInput {
+        aspect: Aspect::Horizontal,
+        resolution: Some(FrameSize {
+            ancho: size.0,
+            alto: size.1,
+        }),
+        fps: 30,
+        beats,
+        incluir_subtitulos: false,
+        brand_watermark: false,
+        partes_video: 1,
+        caption_style: CaptionStyle::default(),
+        ass_path: dir.join("titles.ass"),
+        fonts_dir: None,
+        soundtrack: None,
+    });
+    let result = FfmpegAssembler::new(FfmpegConfig::default())
+        .unwrap()
+        .assemble(
+            AssembleRequest {
+                plan: built.plan,
+                out_mp4: dir.join("renders/video.mp4"),
+            },
+            &Quiet,
+            &CancelToken::new(),
+        )
+        .await
+        .unwrap();
+
+    assert!((result.duration_s - times.iter().sum::<f32>()).abs() < 0.08);
 }

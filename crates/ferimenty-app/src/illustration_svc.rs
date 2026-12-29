@@ -441,6 +441,105 @@ impl App {
         })
     }
 
+    /// Personajes y frases (plan y narración) de un beat, para los avisos de su dibujo.
+    fn review_scene<'a>(
+        beat: &ferimenty_domain::Beat,
+        plan: Option<&ferimenty_domain::logic::art_plan::SceneBrief>,
+        viewbox: &'a str,
+        svg: &'a str,
+        motion: Option<&'a ferimenty_domain::ArtMotion>,
+    ) -> ferimenty_scene::ReviewScene<'a> {
+        let mut context: Vec<&str> = vec![&beat.texto_narracion];
+        let mut posed = Vec::new();
+        if let Some(plan) = plan {
+            context.extend([
+                plan.what_happens.as_str(),
+                &plan.different_from_previous,
+                &plan.mood_and_light,
+            ]);
+            context.extend(plan.metaphor.as_deref());
+            context.extend(plan.motion.iter().map(|m| m.action.as_str()));
+            posed.extend(
+                plan.characters
+                    .iter()
+                    .map(|c| format!("{}: {} {}", c.who, c.pose, c.expression)),
+            );
+        }
+        let mut context: Vec<String> = context
+            .iter()
+            .flat_map(|t| t.split(['.', ';', '\n']))
+            .filter(|s| !s.trim().is_empty())
+            .map(str::to_owned)
+            .collect();
+        context.extend(posed);
+        ferimenty_scene::ReviewScene {
+            scene_id: beat.id.scene_id().to_string(),
+            viewbox,
+            svg,
+            motion,
+            names: plan
+                .into_iter()
+                .flat_map(|b| b.characters.iter().map(|c| c.who.clone()))
+                .collect(),
+            context,
+        }
+    }
+
+    /// Añade al HTML lo que el navegador necesita para avisar de caras tapadas. Solo en escenas de `submit_scene_art`.
+    pub(crate) async fn with_face_review(
+        &self,
+        p: &ferimenty_domain::Project,
+        beat: &ferimenty_domain::Beat,
+        spec: &ferimenty_domain::SceneSpec,
+        html: String,
+    ) -> String {
+        let Some(art) = &spec.art else {
+            return html;
+        };
+        let plans = self.read_plans(&p.id).await.unwrap_or_default();
+        let scene = Self::review_scene(
+            beat,
+            plans.get(&beat.id.scene_id().to_string()),
+            &art.viewbox,
+            &art.svg,
+            art.motion.as_ref(),
+        );
+        ferimenty_scene::with_face_probes(html, &ferimenty_scene::face_probes(&scene))
+    }
+
+    /// Proporciones frente a las escenas anteriores ya dibujadas del proyecto.
+    async fn size_review(
+        &self,
+        p: &ferimenty_domain::Project,
+        beat: &BeatId,
+        viewbox: &str,
+        svg: &str,
+        motion: Option<&ferimenty_domain::ArtMotion>,
+    ) -> Result<Vec<ferimenty_domain::ValidationIssue>, FerimentyError> {
+        let plans = self.read_plans(&p.id).await?;
+        let Some(at) = p.beats.iter().position(|b| &b.id == beat) else {
+            return Ok(Vec::new());
+        };
+        let previous: Vec<_> = p.beats[..at]
+            .iter()
+            .filter_map(|b| {
+                let art = b.escena.as_ref()?.spec.art.as_ref()?;
+                let plan = plans.get(&b.id.scene_id().to_string());
+                Some(Self::review_scene(
+                    b,
+                    plan,
+                    &art.viewbox,
+                    &art.svg,
+                    art.motion.as_ref(),
+                ))
+            })
+            .collect();
+        let b = &p.beats[at];
+        let plan = plans.get(&b.id.scene_id().to_string());
+        let current = Self::review_scene(b, plan, viewbox, svg, motion);
+        Ok(ferimenty_scene::size_warnings(&previous, &current))
+    }
+
     async fn style_item(&self, id: &str) -> Result<(Vec<StyleLibraryItem>, usize), FerimentyError> {
         let items = self.read_style_index().await?;
         let at = hex32(id)
@@ -512,6 +611,49 @@ impl IllustrationService for App {
             report["visual_review_complete"] = json!(false);
         }
         Ok(report)
+    }
+
+    async fn art_warnings(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        svg: String,
+        motion: Option<ferimenty_domain::ArtMotion>,
+    ) -> Result<Vec<ferimenty_domain::ValidationIssue>, FerimentyError> {
+        let p = self.inner.load(id).await?;
+        let cine = p.ajustes.cinematic();
+        let canvas = p.ajustes.estilo.size();
+        let clean = ferimenty_scene::sanitize_art_for(&svg, canvas, cine).map_err(validation)?;
+        let expanded = ferimenty_scene::expand_assets(
+            &clean.svg,
+            &self.read_art_assets(id).await?,
+            if cine {
+                ferimenty_scene::CINE_EXPANDED_MAX_BYTES
+            } else {
+                ferimenty_scene::EXPANDED_MAX_BYTES
+            },
+        )
+        .map_err(validation)?;
+        let mut out = self
+            .size_review(&p, beat, &clean.viewbox, &expanded, motion.as_ref())
+            .await?;
+        // Sin navegador solo queda la comprobación geométrica (la misma que rechaza al guardar).
+        let actors: Vec<String> = self
+            .read_plans(id)
+            .await?
+            .get(&beat.scene_id().to_string())
+            .into_iter()
+            .flat_map(|b| b.characters.iter().map(|c| c.who.clone()))
+            .collect();
+        if let Some(message) = ferimenty_scene::covered_actor(&clean.svg, &actors, canvas) {
+            out.push(issue(
+                "art_layer_occlusion",
+                "/svg",
+                message,
+                Some("Pon el decorado antes del reparto o aparta la pieza del rostro."),
+            ));
+        }
+        Ok(out)
     }
 
     async fn preview_motion(
@@ -1044,15 +1186,88 @@ impl IllustrationService for App {
         self.inner.save(&mut p).await
     }
 
+    async fn scene3d_availability(&self) -> serde_json::Value {
+        crate::scene3d::availability(&self.inner, None).await
+    }
+
+    async fn scene3d_status(&self, id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        crate::scene3d::project_status(&self.inner, id).await
+    }
+
+    async fn submit_story_3d(
+        &self,
+        id: &ProjectId,
+        design: Option<serde_json::Value>,
+        expected_version: Option<u64>,
+        dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        crate::scene3d::submit_story(&self.inner, id, design, expected_version, dry_run).await
+    }
+
+    async fn submit_scenes_3d(
+        &self,
+        id: &ProjectId,
+        scenes: Vec<(BeatId, serde_json::Value)>,
+        expected_version: Option<u64>,
+        dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        crate::scene3d::submit_scenes(&self.inner, id, scenes, expected_version, dry_run).await
+    }
+
+    async fn design_3d(
+        &self,
+        id: &ProjectId,
+        items: Vec<serde_json::Value>,
+        remove: Vec<serde_json::Value>,
+        dry_run: bool,
+    ) -> Result<ferimenty_ports::MotionPreview, FerimentyError> {
+        crate::scene3d::design(&self.inner, id, items, remove, dry_run).await
+    }
+
+    async fn approve_scenes_3d(
+        &self,
+        id: &ProjectId,
+        approvals: Vec<(BeatId, String)>,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        crate::scene3d::approve(&self.inner, id, approvals).await
+    }
+
+    async fn submit_scene_3d(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        document: Option<serde_json::Value>,
+        expected_version: Option<u64>,
+        dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        crate::scene3d::submit_scene(&self.inner, id, beat, document, expected_version, dry_run)
+            .await
+    }
+
+    async fn preview_scene_3d(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        max_px: u32,
+    ) -> Result<ferimenty_ports::MotionPreview, FerimentyError> {
+        crate::scene3d::preview(&self.inner, id, beat, max_px).await
+    }
+
+    async fn scenes_3d(
+        &self,
+        id: &ProjectId,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>, FerimentyError> {
+        crate::scene3d::scenes(&self.inner, id).await
+    }
+
     async fn refresh_marks(&self, id: &ProjectId) -> Result<Vec<SceneMark>, FerimentyError> {
         let inner = &self.inner;
-        inner.ensure_idle(id)?;
-        let mut p = inner.load(id).await?;
-        let merged = merge_marks(&p.ajustes.ia.marks, auto_marks(&p.beats), &p.beats);
-        if merged != p.ajustes.ia.marks {
-            p.ajustes.ia.marks = merged.clone();
-            inner.save(&mut p).await?;
-        }
+        // Solo lectura: la interfaz la llama al repintar, también mientras otro proceso tiene un trabajo en
+        // marcha, y guardar aquí le hacía fallar con CONFLICT.
+        let p = inner.load(id).await?;
+        let covered = crate::scene3d::covered(inner, &p).await;
+        let mut merged = merge_marks(&p.ajustes.ia.marks, auto_marks(&p.beats), &p.beats);
+        merged.retain(|m| !m.auto || !covered.contains(&m.beat_id));
         Ok(merged)
     }
 
@@ -1204,6 +1419,9 @@ impl IllustrationService for App {
             id: DRAWN_PROP_ID.into(),
             slot: "center".into(),
             tint: None,
+            count: None,
+            size: None,
+            faces: None,
         }];
         spec.hero = "props.0".into();
         spec.fragment = Some(Fragment {
@@ -1387,12 +1605,13 @@ impl IllustrationService for App {
             .into_iter()
             .filter(|a| is_background_id(a))
             .collect();
-        let my_place = self
-            .read_plans(id)
-            .await?
-            .get(&beat.scene_id().to_string())
-            .map(|b| b.place.clone())
-            .unwrap_or_default();
+        let plans = self.read_plans(id).await?;
+        let plan = plans.get(&beat.scene_id().to_string());
+        let my_place = plan.map(|b| b.place.clone()).unwrap_or_default();
+        let actors = plan
+            .into_iter()
+            .flat_map(|b| b.characters.iter().map(|c| c.who.clone()))
+            .collect::<Vec<_>>();
         let mut backgrounds = self.read_backgrounds(id).await?;
         for bg in &bg_ids {
             let others = backgrounds.get(bg).cloned().unwrap_or_default();
@@ -1427,6 +1646,14 @@ impl IllustrationService for App {
         let problems = asset_problems(&assets.keys().collect::<Vec<_>>(), true);
         if !problems.is_empty() {
             return Ok(rejected(problems));
+        }
+        if let Some(message) = ferimenty_scene::covered_actor(&clean.svg, &actors, canvas) {
+            return Ok(rejected(vec![issue(
+                "art_layer_occlusion",
+                "/svg",
+                message,
+                Some("Pon el decorado antes del reparto o aparta la pieza del rostro."),
+            )]));
         }
         let source_len = clean.svg.len();
         clean.svg = match ferimenty_scene::expand_assets(
@@ -1590,6 +1817,9 @@ impl IllustrationService for App {
             Some(scene) => scene.spec.clone(),
             None => ferimenty_scene::fallback_spec(found, &p.ajustes.estilo),
         };
+        let size_warnings = self
+            .size_review(&p, beat, &clean.viewbox, &clean.svg, motion.as_ref())
+            .await?;
         // El dibujo completo sustituye al arte de la plantilla; el título, el movimiento y la voz no cambian.
         spec.art = Some(SceneArt {
             viewbox: clean.viewbox,
@@ -1718,7 +1948,23 @@ impl IllustrationService for App {
             let mut p = self.inner.load(id).await?;
             let before = p.ajustes.ia.marks.len();
             clear_mark(&mut p.ajustes.ia.marks, beat.as_str());
-            if p.ajustes.ia.marks.len() != before {
+            let mut changed = p.ajustes.ia.marks.len() != before;
+            // Los avisos de tamaño quedan también en el informe de la escena.
+            if !size_warnings.is_empty() {
+                report.validation.warnings.extend(size_warnings.clone());
+                if let Some(scene) = p
+                    .beats
+                    .iter_mut()
+                    .find(|b| &b.id == beat)
+                    .and_then(|b| b.escena.as_mut())
+                    && let Some(saved) = scene.informe.as_mut()
+                {
+                    saved.warnings.extend(size_warnings);
+                    scene.estado = ferimenty_domain::SceneStatus::ConAdvertencias;
+                    changed = true;
+                }
+            }
+            if changed {
                 self.inner.save(&mut p).await?;
             }
         }

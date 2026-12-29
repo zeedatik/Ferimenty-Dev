@@ -1,6 +1,22 @@
 # Fidelidad de las escenas a la narración: diagnóstico y rediseño
 
+Para escenas narrativas locales automáticas, el compilador conserva el lugar si no encuentra un cambio de escenario y consulta la identidad aprobada antes de usar un rol genérico. Hay dibujos para visitante extraterrestre, búho, nave espacial, piedra luminosa, luz azul y linterna. Un contraplano breve con elementos genéricos puede recuperar el motivo anterior. El visitante pequeño comparte suelo con el personaje. La propuesta se valida antes de sustituir la composición. Se conservan las instrucciones manuales y las puestas en escena específicas. La [prueba con 24 escenas](../../pruebas/dani-revision/local-revisado.jpg) muestra el alcance y las repeticiones que aún quedan.
+
 Estado: diseño (2026-11-23); F0 a F3 implementadas el 2026-11-24 (ver «Estado de implementación»). Datos de apoyo: [narraciones de prueba y rúbrica](../../bench/fidelidad/narraciones.json) y [verificador de cobertura](../../bench/fidelidad/cobertura.py). Parte de [Escenas en dos etapas (v7)](ESCENAS-DOS-ETAPAS.md) y de la [ronda 4](../../bench/twil/ronda4/resumen.md); el [playbook](../02-playbook-escenas-png.md) sigue siendo la referencia del compilador.
+
+## Fondo a lo largo de la secuencia
+
+Decisión del 2026-12-22. El fondo de un plano automático lo decide una sola función (`scene_backdrop::resolve`); autor, director y puesta en escena solo proponen.
+
+- El lugar de la secuencia se deriva de los planos anteriores (último fondo, o el destino de un traslado en un plano sin fondo) y, si no hay, de `setting.place`. No se guarda ningún campo nuevo.
+- Cambia un lugar confirmado un complemento de lugar («en la cocina», «dentro de su cuerpo») o un traslado con destino conocido. Una palabra suelta no sitúa. Un traslado sin destino deja el plano sin fondo y anota el motivo. Ante la duda, se conserva.
+- Después de una salida sin destino, solo la voz fija otro lugar: ni el autor ni el director lo devuelven. Volver a un sitio del propio cuadro («a la mesa») no es salir, y lo que no camina (una carta, el invierno) no se traslada.
+- `interior-cuerpo`, `bajo-agua`, `mar-abierto` y `espacio` no se establecen solo por una propuesta.
+- La edición del usuario y el arte externo no se reescriben, y su fondo pasa a la secuencia.
+- El informe y `direction.place` (solo si es automática) se ajustan al fondo final.
+- En un relato, una `title-infographic` sin lista, cifra ni dato declarado no rotula con nombres del catálogo lo que dibuja: Rust marca `hide_labels` en la spec y el compilador lo respeta. No cambia la plantilla, así que conserva personajes, objetos y título, y admite el fondo de la secuencia. El modelo no ve ni escribe ese campo; las specs anteriores no lo traen y conservan su hash; una spec entregada o editada a mano (también por una IA externa) se guarda siempre con rótulos.
+
+Límites: la detección es léxica y en español. La lista de sujetos que no caminan es corta. Las cantidades («los dos») cuentan como lista y mantienen los rótulos. La salida que la memoria de relato detecta para el reparto es independiente de la del fondo. Un recuerdo («los veranos en la montaña») puede contar como lugar, y una forma verbal no prevista deja el lugar anterior.
 
 ## Cámara según la emoción
 

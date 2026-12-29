@@ -20,6 +20,64 @@ use ferimenty_ports::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+/// `GET /api/proyectos/{id}/variantes`: el mismo video en otros idiomas y su estado.
+pub async fn get_variants(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Value>, Problem> {
+    Ok(Json(s.pipeline.language_variants(&id).await?))
+}
+
+/// `POST /api/proyectos/{id}/variantes`: pide el video en otro idioma. Con el modelo local responde enseguida
+/// (`estado: traduciendo`) y sigue en segundo plano.
+pub async fn create_variant(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(input): Payload<ferimenty_ports::LanguageVariantInput>,
+) -> Result<Json<Value>, Problem> {
+    Ok(Json(s.pipeline.create_language_variant(&id, input).await?))
+}
+
+/// `GET /api/proyectos/{id}/salidas`: video, idiomas, portada y trabajo en curso, con una `huella` que cambia cuando
+/// cambia algo aunque lo haya hecho otro proceso (una IA por MCP).
+pub async fn get_outputs(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Value>, Problem> {
+    Ok(Json(s.pipeline.outputs(&id).await?))
+}
+
+/// `GET /api/proyectos/{id}/publicacion`: límites de las redes, tamaño de la portada y la propuesta guardada.
+pub async fn get_publication(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Value>, Problem> {
+    Ok(Json(s.pipeline.publication(&id).await?))
+}
+
+/// `PUT /api/proyectos/{id}/publicacion`: guarda título, hashtags y portada (los valida igual que el MCP).
+pub async fn put_publication(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+    Payload(mut input): Payload<ferimenty_ports::PublicationInput>,
+) -> Result<Json<Value>, Problem> {
+    // Una ruta del disco solo la da quien ya está en este equipo (MCP); por HTTP abriría archivos ajenos.
+    input.cover_path = None;
+    Ok(Json(s.pipeline.submit_publication(&id, input).await?))
+}
+
+/// `POST /api/entrega/abrir`: abre en el Finder (o el explorador) la carpeta donde la app deja los videos.
+pub async fn open_delivery(State(s): State<HttpState>) -> Result<Json<Value>, Problem> {
+    let Some(folder) = s.catalog.health().await.carpeta_entrega else {
+        return Err(FerimentyError::NotFound("carpeta de entrega".into()).into());
+    };
+    let opened = s
+        .environment
+        .reveal_folder(std::path::Path::new(&folder))
+        .await;
+    Ok(Json(json!({"ruta": folder, "abierta": opened})))
+}
+
 pub async fn health(State(s): State<HttpState>) -> Json<HealthReport> {
     Json(s.catalog.health().await)
 }
@@ -177,6 +235,18 @@ pub async fn voice_preview(
 ) -> Result<Response, Problem> {
     let wav = s.catalog.voice_preview(&id).await?;
     Ok(([(header::CONTENT_TYPE, "audio/wav")], wav).into_response())
+}
+
+/// Disponibilidad del 3D y cupo del día, para elegir la animación.
+pub async fn animation_3d(State(s): State<HttpState>) -> Json<Value> {
+    Json(s.illustration.scene3d_availability().await)
+}
+
+pub async fn project_animation_3d(
+    State(s): State<HttpState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<Value>, Problem> {
+    Ok(Json(s.illustration.scene3d_status(&id).await?))
 }
 
 pub async fn list_projects(

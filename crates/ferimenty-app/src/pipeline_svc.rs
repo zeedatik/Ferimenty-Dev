@@ -31,10 +31,100 @@ fn check_version(expected: Option<u64>, actual: u64) -> Result<(), FerimentyErro
     }
 }
 
+fn check_formats(options: &ExportVideos) -> Result<(), FerimentyError> {
+    if !(1..=4).contains(&options.formatos.len()) {
+        return Err(validation(vec![issue(
+            "invalid_formats",
+            "/formatos",
+            "Elige entre uno y cuatro formatos",
+            None,
+        )]));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for (index, format) in options.formatos.iter().enumerate() {
+        if format
+            .resolucion
+            .is_some_and(|size| !size.fits(format.aspecto))
+            || !seen.insert(format.size())
+        {
+            return Err(validation(vec![issue(
+                "invalid_format",
+                &format!("/formatos/{index}"),
+                "Elige dimensiones únicas, pares y de 256 a 3840 píxeles que respeten la proporción",
+                None,
+            )]));
+        }
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl PipelineService for App {
+    async fn jobs(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Vec<ferimenty_domain::Job>, FerimentyError> {
+        self.inner.d.jobs.list_by_project(id, 100).await
+    }
+
     async fn run_stage(&self, id: &ProjectId, stage: Stage) -> Result<JobId, FerimentyError> {
         self.launch(id, Plan::Stage(stage)).await
+    }
+
+    async fn create_language_variant(
+        &self,
+        id: &ProjectId,
+        input: ferimenty_ports::LanguageVariantInput,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        self.make_language_variant(id, input).await
+    }
+
+    async fn language_variants(&self, id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        self.variants_view(id).await
+    }
+
+    async fn outputs(&self, id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        App::outputs(self, id).await
+    }
+
+    async fn import_render(
+        &self,
+        id: &ProjectId,
+        input: ferimenty_ports::ImportRender,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        self.register_render(id, input).await
+    }
+
+    async fn submit_montage(
+        &self,
+        id: &ProjectId,
+        montage: Option<serde_json::Value>,
+        expected_version: Option<u64>,
+        dry_run: bool,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        self.save_montage(id, montage, expected_version, dry_run)
+            .await
+    }
+
+    async fn montage(
+        &self,
+        id: &ProjectId,
+        preview: Vec<String>,
+        max_px: u32,
+    ) -> Result<ferimenty_ports::MotionPreview, FerimentyError> {
+        self.montage_view(id, preview, max_px).await
+    }
+
+    async fn publication(&self, id: &ProjectId) -> Result<serde_json::Value, FerimentyError> {
+        self.publication_view(id).await
+    }
+
+    async fn submit_publication(
+        &self,
+        id: &ProjectId,
+        input: ferimenty_ports::PublicationInput,
+    ) -> Result<serde_json::Value, FerimentyError> {
+        self.publish_kit(id, input).await
     }
 
     async fn run_all(&self, id: &ProjectId, force_approve: bool) -> Result<JobId, FerimentyError> {
@@ -46,30 +136,38 @@ impl PipelineService for App {
         id: &ProjectId,
         options: ExportVideos,
     ) -> Result<JobId, FerimentyError> {
-        if !(1..=4).contains(&options.formatos.len()) {
-            return Err(validation(vec![issue(
-                "invalid_formats",
-                "/formatos",
-                "Elige entre uno y cuatro formatos",
-                None,
-            )]));
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        for (index, format) in options.formatos.iter().enumerate() {
-            if format
-                .resolucion
-                .is_some_and(|size| !size.fits(format.aspecto))
-                || !seen.insert(format.size())
-            {
-                return Err(validation(vec![issue(
-                    "invalid_format",
-                    &format!("/formatos/{index}"),
-                    "Elige dimensiones únicas, pares y de 256 a 3840 píxeles que respeten la proporción",
-                    None,
-                )]));
-            }
-        }
+        check_formats(&options)?;
         self.launch(id, Plan::Export(options)).await
+    }
+
+    async fn assemble_2d(&self, id: &ProjectId) -> Result<JobId, FerimentyError> {
+        self.launch_with(id, Plan::Stage(Stage::Assemble), Some(false))
+            .await
+    }
+
+    async fn export_videos_2d(
+        &self,
+        id: &ProjectId,
+        options: ExportVideos,
+    ) -> Result<JobId, FerimentyError> {
+        check_formats(&options)?;
+        self.launch_with(id, Plan::Export(options), Some(false))
+            .await
+    }
+
+    async fn assemble_3d(&self, id: &ProjectId) -> Result<JobId, FerimentyError> {
+        self.launch_with(id, Plan::Stage(Stage::Assemble), Some(true))
+            .await
+    }
+
+    async fn export_videos_3d(
+        &self,
+        id: &ProjectId,
+        options: ExportVideos,
+    ) -> Result<JobId, FerimentyError> {
+        check_formats(&options)?;
+        self.launch_with(id, Plan::Export(options), Some(true))
+            .await
     }
 
     /// Cooperativa: el job termina en el siguiente punto de control (entre beats/etapas).
@@ -229,7 +327,13 @@ impl PipelineService for App {
         );
         let continuity: ferimenty_domain::StoryContinuity =
             serde_json::from_value(value).map_err(|e| bad(&format!("forma no válida: {e}")))?;
-        if continuity.protagonist.name.trim().is_empty() {
+        // Igual que en local: sin señal de persona en la voz no hace falta protagonista.
+        let people = p
+            .guion
+            .versiones
+            .last()
+            .is_some_and(|v| ferimenty_playbook::protagonist::has_person(&v.texto));
+        if people && continuity.protagonist.name.trim().is_empty() {
             return Err(bad("el protagonista necesita nombre"));
         }
         if continuity.characters.len() > 24 || continuity.locations.len() > 16 {
@@ -397,7 +501,8 @@ impl PipelineService for App {
             .map(|paragraph| crate::dialogue::clean_submitted_paragraph(&paragraph.text))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let est_seconds = words as f32 / WORDS_PER_SECOND;
+        // Segundos del video final, ya acelerado.
+        let est_seconds = words as f32 / WORDS_PER_SECOND / p.ajustes.video_pace();
         let target = p.duracion_objetivo_seg;
         if errors.is_empty() && (est_seconds < target * 0.6 || est_seconds > target * 1.4) {
             warnings.push(issue(
@@ -494,7 +599,7 @@ impl PipelineService for App {
             .map(|v| v.texto.clone())
             .unwrap_or_default();
         let characters = if p.personajes.is_empty() {
-            default_characters()
+            default_characters(&script)
         } else {
             p.personajes.clone()
         };

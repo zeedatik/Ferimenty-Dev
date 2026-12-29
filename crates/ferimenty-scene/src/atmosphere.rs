@@ -78,6 +78,12 @@ pub(crate) fn draw(out: &mut String, scene: &SceneSpec, w: f32, h: f32, feet: Op
                     );
                 }
             }
+            // Con el humo dibujado junto a lo que lo produce, la chimenea de ambiente sobra.
+            Smoke
+                if scene
+                    .props
+                    .iter()
+                    .any(|p| ferimenty_playbook::objects::is_emission(&p.id)) => {}
             Smoke => {
                 let x = width * 0.82;
                 let y = height * 0.41;

@@ -520,7 +520,7 @@ async function arranqueMock(req, res, m, s) {
   }
   if (s[2] === "conectar-ia" && m === "POST") {
     const c = await cuerpo(req);
-    if (!["auto", "estado", "codex", "claude-code", "claude-desktop"].includes(c.client)) throw new HttpError(422, "SCHEMA_INVALID", "cliente desconocido");
+    if (!["auto", "estado", "codex", "claude-code", "claude-desktop", "opencode", "openclaw"].includes(c.client)) throw new HttpError(422, "SCHEMA_INVALID", "cliente desconocido");
     if (c.client === "estado") return ok(res, { clientes: [
       { cliente: "Codex", estado: "distinto" }, { cliente: "Claude Code", estado: "conectado" }, { cliente: "Claude Desktop", estado: "sin_conectar" },
     ] });
@@ -630,6 +630,15 @@ async function api(req, res, url) {
   }
   if (s[1] === "arranque") return arranqueMock(req, res, m, s);
   if (s[1] === "cuenta") return cuentaMock(req, res, m, s);
+  if (s[1] === "proyectos" && s[3] === "variantes") {
+    if (m === "POST") return ok(res, { idioma: "en", estado: "traduciendo", ya_existia: false });
+    return ok(res, { idioma: "es", versiones: [], origen: null, disponibles: ["en"] });
+  }
+  if (s[1] === "proyectos" && s[3] === "publicacion" && m === "GET") {
+    const redes = [{ id: "tiktok", name: "TikTok", max_hashtags: 5 }, { id: "instagram", name: "Instagram", max_hashtags: 5 }, { id: "youtube", name: "YouTube y Shorts", max_hashtags: 15, max_title: 100 }];
+    return ok(res, { proyecto: { nombre: "Demo", idioma: "es" }, limites: { hashtags_total: 4, hashtags_del_tema: 3, gancho: 1, tope_comun_de_las_redes: 5, titulo_max: 100, redes }, portada: { ancho: 1080, alto: 1920, viewbox: "0 0 1080 1920", existe: false, archivo: null }, guardada: null, entrega: "/Users/persona/Documents/Ferimenty" });
+  }
+  if (s[1] === "entrega" && s[2] === "abrir" && m === "POST") return ok(res, { ruta: "/Users/persona/Documents/Ferimenty", abierta: true });
   if (["salud", "sistema"].includes(s[1])) return ok(res, json("salud.json"));
   if (s[1] === "equipo" && m === "GET") return ok(res, { sistema: "macos", cpu: "Apple M2", nucleos: 8, ram_gib: 8, ram_libre_gib: 2.1, gpus: [{ nombre: "Apple M2", tipo: "metal", memoria_gib: 6 }], recomendacion: { modelo: "qwen3:4b", contexto: 4096, usa_gpu: true, aviso: null } });
   if (s[1] === "conexiones" && s[2] === "sondeo" && m === "GET") return ok(res, { servidores: [{ nombre: "Ollama", url: "http://127.0.0.1:11434", modelos: ["qwen3:4b-instruct-2507-q4_K_M", "llama3.2:3b"] }] });
@@ -678,6 +687,9 @@ async function api(req, res, url) {
     return ok(res, { ok: true });
   }
   if (s[1] === "presets-estilo") return ok(res, json("presets-estilo.json"));
+  if (s[1] === "animacion-3d" || (s[1] === "proyectos" && s[3] === "animacion-3d")) {
+    return ok(res, { available: true, reason: null, engine: true, limit: 1, unlimited: false, used_today: 0, resets_at: "2030-01-01T00:00:00Z", scenes: 0, ready: false });
+  }
   if (s[1] === "tonos-guion") return ok(res, json("tonos-guion.json"));
   if (s[1] === "restricciones-guion") return ok(res, json("restricciones-guion.json"));
   if (s[1] === "voces" && s[3] === "preview" && m === "GET") {
@@ -699,7 +711,7 @@ async function api(req, res, url) {
       const c = await cuerpo(req);
       if (!c.nombre || !String(c.nombre).trim()) throw new HttpError(400, "SCHEMA_INVALID", "falta el nombre", { campo: "nombre" });
       if (!c.prompt_inicial || Array.from(String(c.prompt_inicial)).length > 12000) throw new HttpError(400, "SCHEMA_INVALID", "idea ausente o demasiado larga", { campo: "prompt_inicial" });
-      const d = Number(c.duracion_objetivo_seg); if (!(d >= 30 && d <= 600)) throw new HttpError(400, "SCHEMA_INVALID", "duración fuera de 30..600 s", { campo: "duracion_objetivo_seg" });
+      const d = Number(c.duracion_objetivo_seg); if (!(d >= 5 && d <= 600)) throw new HttpError(400, "SCHEMA_INVALID", "duración fuera de 5..600 s", { campo: "duracion_objetivo_seg" });
       const p = { id: randomUUID(), nombre: c.nombre.trim(), prompt_inicial: c.prompt_inicial, duracion_objetivo_seg: d, estado: "BORRADOR", version: 1, ajustes: { ...json("proyecto-borrador.json").ajustes, ...(c.ajustes || {}) }, guion: { versiones: [], aprobado_por_usuario: false, version_aprobada: null }, personajes: [], beats: [], siguiente_beat: 1, creado_en: ahora(), actualizado_en: ahora(), _ev: [], _seq: 0, _stale: { audio: new Set(), escena: new Set() }, _activo: null, _cancelar: false, _subs: new Set(), _renders: [] };
       proyectos.set(p.id, p); return ok(res, { id: p.id, estado: p.estado }, 201);
     }

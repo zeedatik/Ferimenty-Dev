@@ -121,9 +121,10 @@ pub(crate) async fn run(
         return Ok(Outcome::canceled());
     }
     if only.is_none() {
-        if let Some(w) =
-            duration_mismatch_warning(total_real_duration_seg(&p.beats), p.duracion_objetivo_seg)
-        {
+        if let Some(w) = duration_mismatch_warning(
+            total_real_duration_seg(&p.beats) / p.ajustes.video_pace(),
+            p.duracion_objetivo_seg,
+        ) {
             ctx.warn(Stage::Voice, "duration_mismatch", w).await;
         }
         ctx.change_state(p, PipelineState::AudioListo).await?;

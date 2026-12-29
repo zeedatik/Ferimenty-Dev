@@ -350,6 +350,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         } else {
             let configuration = WKWebViewConfiguration()
             configuration.applicationNameForUserAgent = userAgentTag
+            // Sin esto WKWebView no ofrece pantalla completa al video (ni el botón de la página ni el control).
+            configuration.preferences.isElementFullscreenEnabled = true
             let controller = configuration.userContentController
             controller.addScriptMessageHandler(self, contentWorld: .page, name: "ferimentyTheme")
             injectTheme(in: controller)
@@ -396,6 +398,23 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         guard runtime.options.checkWebView else { return }
         Task {
             do {
+                if webView.url?.path == "/proyecto.html" {
+                    let opened = try await webView.callAsyncJavaScript("""
+                        const deadline = Date.now() + 22000;
+                        while (document.querySelector('#cabecera')?.getAttribute('aria-busy') === 'true'
+                               && Date.now() < deadline) {
+                            await new Promise(resolve => setTimeout(resolve, 50));
+                        }
+                        return document.querySelectorAll('#etapas .stage').length === 5
+                            && document.querySelector('#actualizar-proyecto')?.href === location.href;
+                        """, contentWorld: .page)
+                    guard opened as? Bool == true else {
+                        throw LaunchError(message: "La ficha no cargó sus cinco etapas en WebKit.")
+                    }
+                    print("WKWebView abrió el proyecto y comprobó las cinco etapas y Actualizar.")
+                    NSApp.terminate(nil)
+                    return
+                }
                 let value = try await webView.callAsyncJavaScript("""
                     const response = await fetch('/api/sistema');
                     const report = await response.json();
@@ -453,7 +472,16 @@ final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
                     print("WKWebView leyó el tema \(before.rawValue) y guardó \(after.rawValue).")
                 }
                 print("WKWebView comprobó el panel por HTTPS y el foco de Nuevo proyecto.")
-                NSApp.terminate(nil)
+                let project = try await webView.callAsyncJavaScript("""
+                    const projects = await (await fetch('/api/proyectos')).json();
+                    return projects.length ? '/proyecto.html?id=' + encodeURIComponent(projects[0].id) : '';
+                    """, contentWorld: .page)
+                if let path = project as? String, !path.isEmpty,
+                   let url = URL(string: path, relativeTo: webView.url)?.absoluteURL {
+                    webView.load(URLRequest(url: url))
+                } else {
+                    NSApp.terminate(nil)
+                }
             } catch {
                 self.stopWithError("WebKit no pudo verificar la API HTTPS de Ferimenty.", detail: error.localizedDescription)
             }

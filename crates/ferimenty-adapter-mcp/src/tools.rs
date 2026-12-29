@@ -2,6 +2,7 @@
 
 use crate::{McpServer, failure, invalid, success};
 use base64::{Engine, engine::general_purpose::STANDARD};
+use ferimenty_domain::logic::timeline::{BRIEF_BELOW_SEG, MAX_DURATION_SEG, MIN_DURATION_SEG};
 use ferimenty_domain::*;
 use ferimenty_ports::*;
 use rmcp::model::{CallToolResult, ContentBlock};
@@ -21,6 +22,59 @@ struct McpBeat {
     phase: Phase,
     #[serde(default)]
     characters: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct McpScene3d {
+    scene_id: String,
+    document: Value,
+}
+
+#[derive(Deserialize)]
+struct McpApproval {
+    scene_id: String,
+    review_token: String,
+}
+
+/// Rejilla de tres columnas con los fotogramas JPEG de una escena.
+fn sheet_3d(frames: Vec<Vec<u8>>) -> Result<Vec<u8>, FerimentyError> {
+    const GAP: u32 = 4;
+    let bad = |e: image::ImageError| FerimentyError::Internal(format!("hoja 3D: {e}"));
+    let decoded = frames
+        .iter()
+        .map(|bytes| {
+            let mut reader =
+                image::ImageReader::with_format(Cursor::new(bytes), image::ImageFormat::Jpeg);
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(768);
+            limits.max_image_height = Some(768);
+            reader.limits(limits);
+            reader.decode().map(|i| i.to_rgb8())
+        })
+        .collect::<Result<Vec<_>, _>>();
+    // Un motor que no entrega JPEG legible se ve igualmente: el cuadro central tal cual.
+    let Ok(decoded) = decoded else {
+        return Ok(frames.into_iter().nth(1).unwrap_or_default());
+    };
+    let Some(first) = decoded.first() else {
+        return Err(FerimentyError::Internal("vista 3D sin fotogramas".into()));
+    };
+    let (w, h) = first.dimensions();
+    let rows = (decoded.len() as u32).div_ceil(3);
+    let mut sheet = image::RgbImage::from_pixel(
+        3 * w + 2 * GAP,
+        rows * h + (rows - 1) * GAP,
+        image::Rgb([16, 18, 24]),
+    );
+    for (i, frame) in decoded.iter().enumerate() {
+        let (x, y) = (i as u32 % 3 * (w + GAP), i as u32 / 3 * (h + GAP));
+        image::imageops::replace(&mut sheet, frame, i64::from(x), i64::from(y));
+    }
+    let mut out = Cursor::new(Vec::new());
+    sheet
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .map_err(bad)?;
+    Ok(out.into_inner())
 }
 
 /// La voz que quedó en el proyecto, para que quien llama sepa qué sonará (y no solo qué pidió).
@@ -93,6 +147,21 @@ fn same_language(a: &str, b: &str) -> bool {
         .is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
 }
 
+const STEP_3D: &str = concat!(
+    "Proyecto Animado 3D sin respaldo 2D. Lee ferimenty://playbook/3d. Guion, define_beats y generate_voice. ",
+    "Durante la voz diseña modelos y escenarios con design_3d. Consulta palabras y ritmo en get_illustration_tasks. ",
+    "Elige qué debe percibirse y cómo mostrarlo. Son libres el reparto, la cámara y el montaje. ",
+    "Usa reuse para continuidad, direct.actions o keys propias y direct.cuts si convienen. Planes plan_scene_* opcionales. ",
+    "Entrega v2 por lotes con submit_scene_3d (scenes), revisa warnings y preview_scene_3d (scene_ids, timeline) según el guion. ",
+    "Para ajustes puntuales usa document con base_revision y patch. approve_scenes_3d con review_token y assemble_video. Alternativa para dos personajes: submit_story_3d v3."
+);
+const NEXT_3D: &str = "3D: assemble_video ensambla si todo está listo y, si no, devuelve de una vez todo lo que falta con la llamada que lo resuelve (submit_scene_3d con scenes, preview_scene_3d con scene_ids, approve_scenes_3d). No ejecutes run_stage scenes ni dibujes respaldo 2D.";
+
+/// ¿Se ofrece elegir 3D? Hace falta motor y cupo configurado; el cupo usado hoy no lo impide.
+fn offers_3d(availability: &Value) -> bool {
+    availability["available"] == true || availability["reason"] == "cupo_agotado"
+}
+
 const REQUIRED_QUESTIONS: [&str; 8] = [
     "topic",
     "duration",
@@ -146,6 +215,14 @@ impl From<McpFormat> for ExportFormat {
             resolucion: value.resolution.map(Into::into),
         }
     }
+}
+
+fn matches_master(request: &ExportVideos, settings: &ProjectSettings) -> bool {
+    matches!(request.formatos.as_slice(), [f] if f.aspecto == settings.estilo.aspecto && f.size() == settings.estilo.size())
+        && settings.partes_video == 1
+        && request
+            .incluir_subtitulos
+            .is_none_or(|s| s == settings.incluir_subtitulos)
 }
 
 fn arg<T: DeserializeOwned>(args: &Value, key: &str) -> Result<T, FerimentyError> {
@@ -231,18 +308,18 @@ fn explicit_duration(idea: &str) -> Option<f32> {
         }
         result = Some(secs);
     }
-    result.filter(|v| (30.0..=600.0).contains(v))
+    result.filter(|v| (MIN_DURATION_SEG..=MAX_DURATION_SEG).contains(v))
 }
 
 fn stage_job(job: JobId) -> Value {
-    json!({"job_id":job, "status":"queued", "next_steps":["Consulta get_job hasta que termine."]})
+    json!({"job_id":job, "status":"queued", "next_steps":["Llama get_job con wait_seconds=50 hasta que termine."]})
 }
 
 /// Resultado común de las ediciones por escena (contrato v9).
 fn edit_view(beat: &BeatId, out: SceneEditOutcome) -> Value {
     let mut steps = Vec::new();
     if out.job_id.is_some() {
-        steps.push("Consulta get_job hasta que termine.");
+        steps.push("Llama get_job con wait_seconds=50 hasta que termine.");
     }
     if out.reensamblar {
         steps.push("Reensambla con assemble_video: solo se recalculan las escenas que cambiaron.");
@@ -327,7 +404,7 @@ pub(crate) fn status_view(status: PipelineStatus) -> Value {
     use PipelineState::*;
     let next = if let Some(job) = &status.job_activo {
         vec![format!(
-            "Consulta get_job con job_id {} y espera que termine.",
+            "Llama get_job con job_id {} y wait_seconds=50 hasta que termine.",
             job.id
         )]
     } else {
@@ -345,7 +422,7 @@ pub(crate) fn status_view(status: PipelineStatus) -> Value {
             }
             ImagenesListas => "Ejecuta assemble_video y espera el trabajo.",
             Ensamblado | Editado => {
-                "Revisa el video e invoca export_project para copiar los artefactos."
+                "Revisa el video. Si la persona lo pidió en otro idioma, crea la versión con create_language_variant (solo traduces los textos, start=true) y prepara también su publicación. Si hace falta, export_project para copiar los artefactos."
             }
         };
         vec![step.into()]
@@ -353,6 +430,37 @@ pub(crate) fn status_view(status: PipelineStatus) -> Value {
     let mut body = json!(status);
     body["next_steps"] = json!(next);
     body
+}
+
+/// Montaje entregado como archivo: los documentos 3D largos no caben cómodos en una llamada.
+async fn read_json_file(path: &str) -> Result<Value, FerimentyError> {
+    const MAX: u64 = 48 * 1024 * 1024;
+    let bad = |message: String| {
+        FerimentyError::Validation(ferimenty_domain::ValidationReport {
+            ok: false,
+            errors: vec![ferimenty_domain::ValidationIssue {
+                code: "montage_file".into(),
+                path: "/montage_file".into(),
+                message,
+                hint: Some("Ruta absoluta de un JSON de hasta 48 MB.".into()),
+                fix: None,
+            }],
+            warnings: Vec::new(),
+            metrics: Value::Null,
+            auto_fixes: Vec::new(),
+        })
+    };
+    let file = std::path::Path::new(path);
+    let meta = tokio::fs::metadata(file)
+        .await
+        .map_err(|e| bad(format!("No se puede leer el archivo: {e}")))?;
+    if !file.is_absolute() || !meta.is_file() || meta.len() > MAX {
+        return Err(bad("El archivo no sirve.".into()));
+    }
+    let bytes = tokio::fs::read(file)
+        .await
+        .map_err(|e| bad(format!("No se puede leer el archivo: {e}")))?;
+    serde_json::from_slice(&bytes).map_err(|e| bad(format!("No es JSON válido: {e}")))
 }
 
 pub(crate) fn scene_state(beat: &Beat) -> Result<&SceneState, FerimentyError> {
@@ -372,6 +480,130 @@ impl<T> McpServer<T>
 where
     T: ProjectService + PipelineService + SceneEditService + CatalogService + IllustrationService,
 {
+    async fn motion_manifest(&self, p: &Project) -> Value {
+        let states = if p.ajustes.animacion == Some(Animation::ThreeD) {
+            self.app.scenes_3d(&p.id).await.unwrap_or_default()
+        } else {
+            Default::default()
+        };
+        crate::audit::manifest(
+            p,
+            self.app.brand_watermark(),
+            self.artifacts.as_ref(),
+            &states,
+        )
+        .await
+    }
+
+    async fn preview_3d_reply(
+        &self,
+        id: &ProjectId,
+        beat: &BeatId,
+        max_px: u32,
+    ) -> Result<CallToolResult, FerimentyError> {
+        let preview = self.app.preview_scene_3d(id, beat, max_px).await?;
+        let mut reply = success(
+            preview.report,
+            "Secuencia 3D. Comprueba contacto, encuadre y consecuencia antes de aprobar.",
+        );
+        for bytes in preview.frames {
+            reply
+                .content
+                .push(ContentBlock::image(STANDARD.encode(bytes), "image/jpeg"));
+        }
+        Ok(reply)
+    }
+
+    /// Una hoja por escena con su token; los fallos de una no detienen las demás.
+    async fn preview_3d_sheets(
+        &self,
+        id: &ProjectId,
+        scenes: &[String],
+        max_px: u32,
+    ) -> Result<CallToolResult, FerimentyError> {
+        let (mut results, mut images) = (Vec::new(), Vec::new());
+        for scene in scenes {
+            let beat = beat_id(scene)?;
+            let shown = match self.app.preview_scene_3d(id, &beat, max_px.min(384)).await {
+                Ok(preview) => {
+                    let report = preview.report;
+                    let sheet = tokio::task::spawn_blocking(move || sheet_3d(preview.frames))
+                        .await
+                        .map_err(|e| FerimentyError::Internal(e.to_string()))??;
+                    images.push(sheet);
+                    let mut out = json!({"scene_id": scene, "ok": true, "image": images.len() - 1, "preview_cache_hit": report["preview_cache_hit"],
+                        "review_token": report["review_token"], "narration": report["narration"]});
+                    if let Some(rows)=report["shot_review"].as_array(){
+                        let timeline:Vec<_>=rows.iter().map(|r|{
+                            let mut cue=json!({"shot":r["shot"],"frames":r["frames"],"words":r["words"]});
+                            for key in ["purpose","focus","nodes"]{
+                                if !r[key].is_null() && !r[key].as_array().is_some_and(Vec::is_empty){cue[key]=r[key].clone();}
+                            }
+                            cue
+                        }).collect();
+                        out["timeline"]=json!(timeline);
+                    }
+                    if let Some(v)=report.get("warnings"){out["warnings"]=v.clone();}
+                    let shots: Vec<&Value> = report["shot_review"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|s| s["sampled"] == false || s["framing"]["check_framing"] == true || s["entry_warning"].is_string())
+                        .collect();
+                    if !shots.is_empty() {
+                        out["check_shots"] = json!(shots);
+                    }
+                    if let Some(hints) = report["visibility_hints"].as_array()
+                        && !hints.is_empty()
+                    {
+                        out["visibility_hints"] = json!(hints.iter().take(3).collect::<Vec<_>>());
+                    }
+                    out
+                }
+                Err(FerimentyError::Validation(r)) => {
+                    json!({"scene_id": scene, "ok": false, "errors": r.errors})
+                }
+                Err(e @ (FerimentyError::Cancelled | FerimentyError::StageRunning(_))) => {
+                    return Err(e);
+                }
+                Err(e) => json!({"scene_id": scene, "ok": false,
+                    "errors": [{"code": e.code(), "message": e.to_string()}]}),
+            };
+            results.push(shown);
+        }
+        let mut reply = success(
+            json!({"results": results,
+                "next": "Contrasta timeline.words con las imágenes indicadas en frames (1 a 9). Verifica qué se percibe y cuándo según el guion. Si hay interacción, revisa el contacto y su efecto. check_shots señala planos que conviene inspeccionar, incluidos los que quedaron entre muestras. Aprueba las correctas con approve_scenes_3d usando su review_token; corrige las demás con submit_scene_3d y vuelve a pedir su vista."}),
+            "Hojas 3D: 3x3 cuadros por escena, de izquierda a derecha y de arriba abajo.",
+        );
+        for bytes in images {
+            reply
+                .content
+                .push(ContentBlock::image(STANDARD.encode(bytes), "image/jpeg"));
+        }
+        Ok(reply)
+    }
+
+    /// Cada llamada cuenta como una vuelta de la IA sobre su proyecto, también la que falla.
+    pub(crate) async fn count_call(&self, name: &str, args: &Value, reply: Option<&Value>) {
+        if name == "delete_project" {
+            return;
+        }
+        let id = [Some(args), reply, reply.and_then(|r| r.get("job"))]
+            .into_iter()
+            .flatten()
+            .find_map(|v| v["project_id"].as_str());
+        let Some(Ok(id)) = id.map(|id| arg::<ProjectId>(&json!({"id":id}), "id")) else {
+            return;
+        };
+        // Un id inventado no debe crear carpetas.
+        if self.app.get(&id).await.is_err() {
+            return;
+        }
+        let _turn = self.counting.lock().await;
+        crate::metrics::count(self.artifacts.as_ref(), &id, name).await;
+    }
+
     pub(crate) async fn run_tool(
         &self,
         name: &str,
@@ -403,7 +635,11 @@ where
                 let id = project()?;
                 let plans: Vec<ferimenty_domain::logic::art_plan::SceneBrief> = arg(args, "plans")?;
                 let report = self.app.plan_scene_visuals(&id, plans).await?;
-                let next = if report.ready {
+                let next = if report.ready
+                    && self.app.get(&id).await?.ajustes.animacion == Some(Animation::ThreeD)
+                {
+                    "Completa plan_scene_motion. Incluye staging con focus (id de objeto obligatorio para detail), travel (ids de quienes se desplazan) y contacts (pares actor,target para contacto manual). Después usa submit_scene_3d."
+                } else if report.ready {
                     "Plan completo y con variedad. Ahora define las piezas con define_art_assets y dibuja cada escena con submit_scene_art siguiendo su plan."
                 } else if !report.rejected.is_empty() {
                     "Corrige solo las escenas rechazadas según sus motivos y vuelve a entregarlas."
@@ -422,7 +658,11 @@ where
                 let plans: Vec<ferimenty_domain::logic::motion_plan::MotionBrief> =
                     arg(args, "plans")?;
                 let report = self.app.plan_scene_motion(&id, plans).await?;
-                let next = if report.ready {
+                let next = if report.ready
+                    && self.app.get(&id).await?.ajustes.animacion == Some(Animation::ThreeD)
+                {
+                    STEP_3D
+                } else if report.ready {
                     "Plan de movimiento completo. Define las piezas con define_art_assets y dibuja cada escena con submit_scene_art: una pista de motion.tracks por pieza planeada (target = su id) con la amplitud planeada, y la cámara sobre un grupo con id camera."
                 } else if !report.rejected.is_empty() {
                     "Corrige solo las escenas rechazadas según sus motivos y vuelve a entregarlas."
@@ -545,10 +785,63 @@ where
                 })).collect();
                 (json!({"projects":projects}), "Lista de proyectos.")
             }
-            "get_project_status" => (
-                status_view(self.app.status(&project()?).await?),
-                "Estado y próximos pasos.",
-            ),
+            "get_project_status" => {
+                let status = self.app.status(&project()?).await?;
+                let segmented = status.estado == PipelineState::Segmentado;
+                let guide = status.job_activo.is_none()
+                    && !matches!(
+                        status.estado,
+                        PipelineState::Ensamblado
+                            | PipelineState::Editado
+                            | PipelineState::ImagenesListas
+                    );
+                let mut view = status_view(status);
+                let outputs = self.app.outputs(&project()?).await?;
+                if outputs["terminado"] == true && outputs["publicacion"]["completa"] != true {
+                    view["next_steps"] = json!([format!(
+                        "El video está listo pero su publicación no: falta {}. Llama get_publication_tasks y submit_publication.",
+                        outputs["publicacion"]["falta"]
+                    )]);
+                }
+                for key in ["video", "publicacion", "idiomas", "montaje", "huella"] {
+                    view["salidas"][key] = outputs[key].clone();
+                }
+                let animation = self.app.get(&project()?).await?.ajustes.animacion;
+                if let Some(animation) = animation {
+                    view["animation"] = json!(animation);
+                }
+                let three_d = self.app.scenes_3d(&project()?).await?;
+                if animation == Some(Animation::ThreeD)
+                    && matches!(
+                        view["estado"].as_str(),
+                        Some("AUDIO_LISTO" | "IMAGENES_LISTAS")
+                    )
+                    && view["job_activo"].is_null()
+                {
+                    view["next_steps"] = json!([NEXT_3D]);
+                } else if guide
+                    && animation == Some(Animation::ThreeD)
+                    && let Some(steps) = view["next_steps"].as_array_mut()
+                {
+                    steps.retain(|s| {
+                        !["submit_scene_art", "define_art_assets", "submit_scene_spec"]
+                            .iter()
+                            .any(|k| s.to_string().contains(k))
+                    });
+                    if segmented {
+                        steps.push(json!("Lanza generate_voice y llama get_job con wait_seconds=50."));
+                    }
+                    steps.push(json!(STEP_3D));
+                }
+                if !three_d.is_empty() {
+                    view["scenes_3d"] = json!(three_d);
+                }
+                let id = project()?;
+                let jobs = self.app.jobs(&id).await.unwrap_or_default();
+                view["metricas"] =
+                    crate::metrics::summary(self.artifacts.as_ref(), &id, &jobs).await;
+                (view, "Estado y próximos pasos.")
+            }
             "delete_project" => {
                 let id = project()?;
                 let mut requests = self.create_requests.lock().await;
@@ -601,7 +894,19 @@ where
                 "Pipeline encolado.",
             ),
             "get_job" => {
-                let job = self.app.get_job(&arg(args, "job_id")?).await?;
+                let id: ferimenty_domain::JobId = arg(args, "job_id")?;
+                let wait = arg::<Option<u64>>(args, "wait_seconds")?.unwrap_or(0).min(50);
+                let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(wait);
+                // Se consulta el repositorio: también vale para un trabajo lanzado por otro proceso.
+                let job = loop {
+                    let job = self.app.get_job(&id).await?;
+                    if !matches!(job.status, JobStatus::Queued | JobStatus::Running)
+                        || tokio::time::Instant::now() >= deadline
+                    {
+                        break job;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                };
                 (
                     json!({"job_id":job.id, "project_id":job.project_id, "status":job.status,
                     "progress":{"stage":job.stage,"pct":job.percent,"message":job.message},
@@ -766,6 +1071,24 @@ where
             }
             "get_illustration_tasks" => {
                 let id = project()?;
+                let p = self.app.get(&id).await?;
+                if p.ajustes.animacion == Some(Animation::ThreeD) {
+                    let normal = ferimenty_domain::logic::timeline::video_pace(Some(1.0));
+                    let seconds = p
+                        .beats
+                        .iter()
+                        .map(|b| b.audio.as_ref().map(|a| a.duracion_real_seg / normal))
+                        .sum::<Option<f32>>();
+                    let speed = seconds
+                        .filter(|_| p.duracion_objetivo_seg > 0.)
+                        .map(|s| (s / p.duracion_objetivo_seg).clamp(1., ferimenty_domain::logic::timeline::MAX_USER_SPEED));
+                    let timing = json!({"base_pace":normal,"target_seconds":p.duracion_objetivo_seg,"normal_seconds":seconds,"suggested_speed":speed,"estimated_seconds":seconds.zip(speed).map(|(s,v)|s/v),"note":"Usa suggested_speed en assemble_video. El ritmo base ya está incluido."});
+                    let shots:Vec<_>=p.beats.iter().map(|b|json!({"scene_id":b.id.scene_id(),"narration":b.texto_narracion,"words":b.audio.as_ref().map(|a|&a.palabras)})).collect();
+                    return Ok(success(
+                        json!({"direction":STEP_3D,"timing":timing,"shots":shots,"stored":self.app.scenes_3d(&id).await?}),
+                        "Dirección 3D.",
+                    ));
+                }
                 let tasks = self.app.illustration_tasks(&id).await?;
                 let mut body = json!(tasks);
                 body["interaction_guide"] = json!({
@@ -874,10 +1197,15 @@ where
                     ));
                 }
                 if args["dry_run"].as_bool().unwrap_or(false) {
-                    let report = self
+                    let mut report = self
                         .app
                         .inspect_art(&id, Some(arg(args, "svg")?), arg(args, "motion")?)
                         .await?;
+                    report["warnings"] = json!(
+                        self.app
+                            .art_warnings(&id, &beat, arg(args, "svg")?, arg(args, "motion")?)
+                            .await?
+                    );
                     return Ok(success(
                         report,
                         "Presupuesto y validación técnica. Sin guardar, verificar el plan ni renderizar.",
@@ -1018,6 +1346,13 @@ where
                 let id = project()?;
                 let beat = scene()?;
                 let max_px = arg::<Option<u32>>(args, "max_px")?.unwrap_or(768);
+                if self.app.get(&id).await?.ajustes.animacion == Some(Animation::ThreeD)
+                    && args.get("revision").is_none()
+                    && args["cut_before"] != true
+                    && args["compare_detail"] != true
+                {
+                    return self.preview_3d_reply(&id, &beat, max_px).await;
+                }
                 let revision = arg::<Option<u32>>(args, "revision")?;
                 if args["cut_before"] == true {
                     if ["revision", "times", "actors", "contacts"]
@@ -1226,20 +1561,131 @@ where
                 if args["audit"] == true {
                     let p = self.app.get(&project()?).await?;
                     return Ok(success(
-                        crate::audit::manifest(
-                            &p,
-                            self.app.brand_watermark(),
-                            self.artifacts.as_ref(),
-                        )
-                        .await,
+                        self.motion_manifest(&p).await,
                         "Manifiesto y continuidad declarada por toma.",
                     ));
                 }
-                let scenes: Vec<_> = self.app.list_scenes(&project()?).await?.into_iter().map(|s| json!({
-                    "scene_id":s.scene_id,"beat_id":s.beat_id,"status":s.estado,"stale":s.obsoleta,
-                    "spec_hash":s.spec_hash,"png_hash":s.png_hash,
-                })).collect();
+                let three_d = self.app.scenes_3d(&project()?).await?;
+                let scenes: Vec<_> = self
+                    .app
+                    .list_scenes(&project()?)
+                    .await?
+                    .into_iter()
+                    .map(|s| {
+                        let extra = three_d.get(&s.scene_id);
+                        let mut scene = json!({
+                            "scene_id":s.scene_id,"beat_id":s.beat_id,"status":s.estado,"stale":s.obsoleta,
+                            "spec_hash":s.spec_hash,"png_hash":s.png_hash,
+                        });
+                        if let Some(extra) = extra {
+                            scene["three_d"] = extra.clone();
+                        }
+                        scene
+                    })
+                    .collect();
                 (json!(scenes), "Lista de escenas.")
+            }
+            "submit_story_3d" => {
+                let id = project()?;
+                let body = self
+                    .app
+                    .submit_story_3d(
+                        &id,
+                        args.get("design").cloned(),
+                        arg(args, "expected_version")?,
+                        args["dry_run"] == true,
+                    )
+                    .await?;
+                (
+                    body,
+                    "Historia 3D procesada. Revisa warnings y usa preview_scene_3d.",
+                )
+            }
+            "submit_scene_3d" => {
+                let id = project()?;
+                if args.get("review_token").is_some() || args.get("reviewed").is_some() {
+                    let scene = args["scene_id"].as_str().unwrap_or("s01");
+                    return Err(invalid(
+                        "3d_review_format",
+                        "/review_token",
+                        "Aprobar no va por submit_scene_3d.",
+                        &format!(
+                            "Envía approve_scenes_3d(project_id=\"{id}\", approvals=[{{\"scene_id\":\"{scene}\",\"review_token\":\"<review_token de preview_scene_3d>\"}}]). No hace falta reenviar el documento."
+                        ),
+                    ));
+                }
+                if let Some(scenes) = arg::<Option<Vec<McpScene3d>>>(args, "scenes")? {
+                    let scenes = scenes
+                        .into_iter()
+                        .map(|s| Ok((beat_id(&s.scene_id)?, s.document)))
+                        .collect::<Result<Vec<_>, FerimentyError>>()?;
+                    let body = self
+                        .app
+                        .submit_scenes_3d(
+                            &id,
+                            scenes,
+                            arg(args, "expected_version")?,
+                            args["dry_run"] == true,
+                        )
+                        .await?;
+                    return Ok(success(
+                        body,
+                        "Lote 3D procesado: revisa results. Después preview_scene_3d con scene_ids y approve_scenes_3d.",
+                    ));
+                }
+                let beat = scene()?;
+                let body = self
+                    .app
+                    .submit_scene_3d(
+                        &id,
+                        &beat,
+                        args.get("document").cloned(),
+                        arg(args, "expected_version")?,
+                        args["dry_run"] == true,
+                    )
+                    .await?;
+                (
+                    body,
+                    "Escena 3D procesada. Revisa warnings y usa preview_scene_3d.",
+                )
+            }
+            "design_3d" => {
+                let list = |key: &str| args[key].as_array().cloned().unwrap_or_default();
+                let preview = self
+                    .app
+                    .design_3d(&project()?, list("items"), list("remove"), args["dry_run"] == true)
+                    .await?;
+                let mut reply = success(
+                    preview.report,
+                    "Mira cada hoja (orden = campo image), corrige y repite; después cita los nombres en las escenas.",
+                );
+                for bytes in preview.frames {
+                    reply
+                        .content
+                        .push(ContentBlock::image(STANDARD.encode(bytes), "image/jpeg"));
+                }
+                return Ok(reply);
+            }
+            "approve_scenes_3d" => {
+                let id = project()?;
+                let approvals = arg::<Vec<McpApproval>>(args, "approvals")?
+                    .into_iter()
+                    .map(|a| Ok((beat_id(&a.scene_id)?, a.review_token)))
+                    .collect::<Result<Vec<_>, FerimentyError>>()?;
+                (
+                    self.app.approve_scenes_3d(&id, approvals).await?,
+                    "Aprobaciones procesadas: revisa results y pending.",
+                )
+            }
+            "preview_scene_3d" => {
+                let id = project()?;
+                let max_px = arg::<Option<u32>>(args, "max_px")?;
+                if let Some(scenes) = arg::<Option<Vec<String>>>(args, "scene_ids")? {
+                    return self.preview_3d_sheets(&id, &scenes, max_px.unwrap_or(256)).await;
+                }
+                let beat = scene()?;
+                let max_px = max_px.unwrap_or(512);
+                return self.preview_3d_reply(&id, &beat, max_px).await;
             }
             "list_voices" => {
                 let voices: Vec<_> = self
@@ -1308,6 +1754,8 @@ where
             "assemble_video" => {
                 let id = project()?;
                 self.app.visual_sample_gate(&id).await?;
+                // Sin `use_3d` manda la animación guardada en el proyecto.
+                let use_3d = args["use_3d"].as_bool();
                 if let Some(formats) = arg::<Option<Vec<McpFormat>>>(args, "formats")? {
                     if args.get("parts").is_some() {
                         return Err(invalid(
@@ -1323,15 +1771,26 @@ where
                             .as_str()
                             .map(|value| value == "karaoke"),
                     };
-                    let job = self.app.export_videos(&id, request).await?;
-                    let mut reply = stage_job(job);
-                    reply["output_kind"] = json!("derived_formats");
-                    return Ok(success(
-                        reply,
-                        "Formatos derivados encolados. Consulta get_job para verificar cada salida.",
-                    ));
+                    // Un único formato idéntico al proyecto debe completar también la etapa de la app.
+                    let p = self.app.get(&id).await?;
+                    if !matches_master(&request, &p.ajustes) {
+                        let job = match use_3d {
+                            None => self.app.export_videos(&id, request).await?,
+                            Some(true) => self.app.export_videos_3d(&id, request).await?,
+                            Some(false) => self.app.export_videos_2d(&id, request).await?,
+                        };
+                        let mut reply = stage_job(job);
+                        reply["output_kind"] = json!("derived_formats");
+                        return Ok(success(
+                            reply,
+                            "Formatos derivados encolados. Consulta get_job para verificar cada salida.",
+                        ));
+                    }
                 }
-                if args.get("subtitles").is_some() || args.get("parts").is_some() {
+                if ["subtitles", "parts", "speed"]
+                    .iter()
+                    .any(|key| args.get(*key).is_some())
+                {
                     let p = self.app.get(&id).await?;
                     let mut settings = p.ajustes.clone();
                     if let Some(subs) = args["subtitles"].as_str() {
@@ -1340,30 +1799,127 @@ where
                     if let Some(parts) = arg(args, "parts")? {
                         settings.partes_video = parts;
                     }
+                    if let Some(speed) = arg::<Option<f32>>(args, "speed")? {
+                        settings.ritmo_video = Some(speed);
+                    }
                     if settings != p.ajustes {
                         self.save_settings(&id, settings, p.version).await?;
                     }
                 }
                 let snapshot = self.app.get(&id).await?;
-                let mut reply = stage_job(self.app.run_stage(&id, Stage::Assemble).await?);
+                let mut reply = stage_job(match use_3d {
+                    None => self.app.run_stage(&id, Stage::Assemble).await?,
+                    Some(true) => self.app.assemble_3d(&id).await?,
+                    Some(false) => self.app.assemble_2d(&id).await?,
+                });
                 reply["output_kind"] = json!("master");
-                let mut audit = crate::audit::manifest(
-                    &snapshot,
-                    self.app.brand_watermark(),
-                    self.artifacts.as_ref(),
-                )
-                .await;
+                let mut audit = self.motion_manifest(&snapshot).await;
                 for field in [
                     "continuity_warnings",
                     "asset_changes",
                     "unverified_motion",
                     "motion_warnings",
+                    "staging_hints",
                 ] {
                     reply[field] = audit[field].take();
                 }
                 (
                     reply,
                     "Montaje principal encolado. Verifica get_job y get_project_status antes de darlo por terminado.",
+                )
+            }
+            "get_language_variants" => (
+                self.app.language_variants(&project()?).await?,
+                "Versiones del video en otros idiomas.",
+            ),
+            "create_language_variant" => {
+                let input = ferimenty_ports::LanguageVariantInput {
+                    language: arg(args, "language")?,
+                    translations: arg(args, "translations")?,
+                    montage_texts: arg(args, "montage_texts")?,
+                    start: arg::<Option<bool>>(args, "start")?.unwrap_or(false),
+                    lip_sync: arg::<Option<bool>>(args, "lip_sync")?.unwrap_or(false),
+                };
+                (
+                    self.app.create_language_variant(&project()?, input).await?,
+                    "Versión en otro idioma. La app pone la voz y ensambla: no rehagas escenas. Sigue el trabajo con get_job y entrega después su publicación.",
+                )
+            }
+            "get_publication_tasks" => (
+                self.app.publication(&project()?).await?,
+                "Límites de las redes y tamaño de la portada.",
+            ),
+            "submit_publication" => {
+                let input = ferimenty_ports::PublicationInput {
+                    title: arg(args, "title")?,
+                    hashtags: arg(args, "hashtags")?,
+                    hook: arg(args, "hook")?,
+                    cover_svg: arg(args, "cover_svg")?,
+                    cover_path: arg(args, "cover_path")?,
+                    cover_has_title: arg(args, "cover_has_title")?,
+                    description: arg(args, "description")?,
+                };
+                (
+                    self.app.submit_publication(&project()?, input).await?,
+                    "Publicación guardada. Comprueba completa=true y mira la portada en portada.url.",
+                )
+            }
+            "submit_montage" => {
+                let montage = if args["remove"] == true {
+                    None
+                } else if let Some(path) = args["montage_file"].as_str() {
+                    Some(read_json_file(path).await?)
+                } else {
+                    Some(args["montage"].clone())
+                };
+                (
+                    self.app
+                        .submit_montage(
+                            &project()?,
+                            montage,
+                            arg(args, "expected_version")?,
+                            args["dry_run"] == true,
+                        )
+                        .await?,
+                    "Montaje procesado. Revisa los tiempos y pending; mira los tramos con get_montage y ensambla con assemble_video.",
+                )
+            }
+            "get_montage" => {
+                let mut view = self
+                    .app
+                    .montage(
+                        &project()?,
+                        arg::<Option<Vec<String>>>(args, "preview")?.unwrap_or_default(),
+                        arg::<Option<u32>>(args, "max_px")?.unwrap_or(320),
+                    )
+                    .await?;
+                if args["full"] != true
+                    && let Some(segments) = view.report["montage"]["segments"].as_array_mut()
+                {
+                    for s in segments {
+                        if s.get("document").is_some_and(Value::is_object) {
+                            s["document"] = json!("(omitido: pide full=true)");
+                        }
+                    }
+                }
+                let mut reply = success(view.report, "Montaje y línea de tiempo.");
+                for bytes in view.frames {
+                    reply
+                        .content
+                        .push(ContentBlock::image(STANDARD.encode(bytes), "image/jpeg"));
+                }
+                return Ok(reply);
+            }
+            "import_render" => {
+                let mut input = args.clone();
+                if let Some(map) = input.as_object_mut() {
+                    map.remove("project_id");
+                }
+                let input = serde_json::from_value(input)
+                    .map_err(|e| FerimentyError::Internal(e.to_string()))?;
+                (
+                    self.app.import_render(&project()?, input).await?,
+                    "Video registrado como versión del proyecto.",
                 )
             }
             "export_project" => {
@@ -1450,9 +2006,33 @@ where
         let (aspect, aspect_why) = aspect_arg.map_or((aspect, aspect_why), |a| {
             (a, "formato indicado por la persona")
         });
-        let band = ferimenty_domain::logic::script_checks::words_band(target_seconds);
+        let band = ferimenty_domain::logic::script_checks::paced_words_band(
+            target_seconds,
+            ferimenty_domain::logic::timeline::video_pace(Some(1.0)),
+            None,
+        );
         // Una imagen cada ~5 s mantiene el video vivo; el máximo del proyecto lo marca la app.
+        // En un video breve no se propone un número: las tomas salen de las frases.
+        let brief = target_seconds < BRIEF_BELOW_SEG;
         let recommended_scenes = ((target_seconds / 5.0).round() as u32).clamp(3, 60);
+        let scenes = if brief {
+            json!({"recommended": "auto", "auto_scenes": true, "max": 200,
+                "note": "video breve: en automático las tomas salen de las frases, sin cortar ninguna (crea el proyecto con auto_scenes=true). Manda target_beats solo si la persona pide un número (admite desde 3). Si dibujas tú, eres libre de dividir la acción en más tomas con define_beats cuando convenga, cada una de al menos 1,5 s"})
+        } else {
+            json!({"recommended": recommended_scenes, "every_seconds": 5, "max": 200,
+                "note": "una escena por momento visual de la historia, a razón de una cada 4 a 6 s; si la historia tiene más momentos, usa más (hasta el máximo) en vez de comprimirla"})
+        };
+        let scenes_question = if brief {
+            (
+                "¿Cuántas imágenes o escenas? En automático salen de las frases del guion; si prefieres un número exacto, dime cuál (desde 3)",
+                "automático, según las frases".to_string(),
+            )
+        } else {
+            (
+                "¿Cuántas imágenes o escenas? Por cantidad, una cada cierto tiempo, o que decida el guion",
+                format!("unas {recommended_scenes} (una cada ~5 s)"),
+            )
+        };
         let voices = self.app.voices().await?;
         let matching: Vec<_> = voices
             .iter()
@@ -1509,7 +2089,29 @@ where
             .into_iter()
             .map(|s| json!({"style_preset": s.id, "name": s.nombre}))
             .collect();
-        Ok(json!({
+        // Las escenas 3D son solo para la IA de pago; la guía acompaña únicamente si se pueden usar.
+        let mut three_d = self.app.scene3d_availability().await;
+        if three_d["available"] == true {
+            three_d["guide"] = json!(crate::resources::GUIDE_3D);
+        }
+        let quota_3d = if three_d["unlimited"] == true {
+            "premium: sin tope".to_string()
+        } else if three_d["reason"] == "cupo_agotado" {
+            "el video 3D gratis de hoy ya se usó; se renueva a medianoche UTC".to_string()
+        } else {
+            "gratis 1 video 3D por día; premium sin tope".to_string()
+        };
+        // Con el cupo de hoy usado el 3D se puede elegir igual: se ensambla cuando se renueve.
+        let has_3d = offers_3d(&three_d);
+        let blocks =
+            has_3d && ferimenty_scene::models_3d::requested(&idea) && !has(&["en 2d", "estilo 2d"]);
+        if has_3d {
+            three_d["models"] = json!(ferimenty_scene::models_3d::names());
+        }
+        if blocks {
+            three_d["starter"] = crate::resources::block_starter();
+        }
+        let mut reply = json!({
             "proposal": {
                 "language": language,
                 "target_seconds": target_seconds,
@@ -1524,10 +2126,10 @@ where
                     "beats_max": ferimenty_domain::logic::input::InputLimits::DEFAULT.beats_max,
                     "scenes_max": ferimenty_domain::logic::density::MAX_NODES,
                     "how_counted": "caracteres Unicode tras normalizar; el servidor informa lo medido y el máximo si algo lo excede",
-                    "duration_note": "la duración objetivo es lo que pide la persona; la estimada sale del texto a unas 2,5 palabras por segundo y puede diferir un poco de la real de la voz",
+                    "duration_note": "la duración objetivo es lo que pide la persona; la estimada es la del video final (voz ya acelerada) y puede diferir un poco de la real",
                 },
                 "script_words": {"target": band.target, "min": band.min, "max": band.max,
-                    "note": "el guion se mide a unas 2,5 palabras por segundo; si se queda corto o largo, la app lo rechaza"},
+                    "note": "ya compensa que el video final va acelerado; si el guion se queda corto o largo, la app lo rechaza"},
                 "aspect": aspect,
                 "aspect_reason": aspect_why,
                 "voice_mode": voice_mode,
@@ -1543,15 +2145,15 @@ where
                 "ai_mode_note": "No lo decidas por la persona: es la primera pregunta de la propuesta (ver ai_mode_question). Solo si dijo «decide tú» o «adelante», elige tú y cuéntaselo.",
                 "subtitles": "karaoke",
                 "render_engine": "animated_html",
-                "scenes": {"recommended": recommended_scenes, "every_seconds": 5, "max": 200,
-                    "note": "una escena por momento visual de la historia, a razón de una cada 4 a 6 s; si la historia tiene más momentos, usa más (hasta el máximo) en vez de comprimirla"},
+                "animation": "2d",
+                "scenes": scenes,
                 "style": "elígelo tú según el tono de la historia y varíalo entre videos; la persona puede pedir otro o dar una imagen de referencia",
             },
             "options": {
                 "art_generation":crate::photo::capabilities(),
                 "aspect": {"16:9": "horizontal (YouTube, presentaciones)", "9:16": "vertical (TikTok, Reels, Shorts)", "1:1": "cuadrado", "4:5": "retrato (Instagram)"},
                 "voice_mode": {"narrador": "una voz en off, como un cuentacuentos, que también cuenta lo que dicen los personajes", "personajes": "una voz distinta por personaje"},
-                "target_seconds": "cualquiera entre 30 y 600; sugeridos 45 (corto), 60, 120, 150 (cuento), 180, 300",
+                "target_seconds": format!("cualquiera entre {MIN_DURATION_SEG} y {MAX_DURATION_SEG}; sugeridos 10 (una sola acción), 45 (corto), 60, 120, 150 (cuento), 180, 300"),
                 "ai_mode": {
                     "detallado": "solo IA de pago: tú escribes el guion y haces los dibujos; el más rápido de punta a punta y el de mejor calidad, y el que más usa tu IA",
                     "optimizado": "ambas, para ahorrar: la IA local escribe el guion y tú solo haces los dibujos; ahorra uso de tu IA y es más lento porque el guion sale de un modelo pequeño",
@@ -1573,15 +2175,17 @@ where
                 {"id":"aspect","ask":"¿Para dónde es? Horizontal 16:9 (YouTube), vertical 9:16 (TikTok, Reels), cuadrado 1:1 o retrato 4:5","recommend": aspect},
                 {"id":"voice","ask":"¿Qué voz quieres? Dile cuáles hay, con su calidad, y si prefiere una sola voz o una por personaje","recommend": best.map(|v| v.nombre.clone())},
                 {"id":"style","ask":"¿Qué estilo visual? Ofrece los de options.styles y, si hay, sus estilos guardados (options.my_styles); o que describa el suyo, o que suba una imagen de referencia a este chat (tú la analizas)","recommend": "elígelo según el tono"},
-                {"id":"scenes","ask":"¿Cuántas imágenes o escenas? Por cantidad, una cada cierto tiempo, o que decida el guion","recommend": format!("unas {recommended_scenes} (una cada ~5 s)")},
+                {"id":"scenes","ask":scenes_question.0,"recommend":scenes_question.1},
                 {"id":"subtitles","ask":"¿Quieres subtítulos palabra por palabra? Los rótulos de escena y la marca se gestionan por separado.","recommend": "sí"},
                 {"id":"ai_mode","ask": "¿Quién hace el video? 1) Solo tu IA de pago, 2) Ambas para ahorrar, 3) Solo la IA local","recommend": "solo tu IA de pago, la más rápida y de mejor calidad"},
+                {"id":"also_language","only_if":"opcional: pregúntalo en la misma lista, sin insistir","ask":"¿Lo quieres también en otro idioma (español o inglés)? Sería el MISMO video con las mismas imágenes, pero con su guion adaptado, su voz y sus subtítulos en ese idioma.","recommend":"no, salvo que lo pida"},
                 {"id":"visual_tier","only_if":"modo optimizado o detallado (IA de pago dibujando)","ask":"¿Qué techo visual? 1) Estándar: formas y degradados, rápido y gasta menos de tu plan. 2) Cinematográfico: luz, brillo, profundidad de campo, grano, lluvia, reflejos y capas PNG con transparencia. Ofrece más detalle, pero tarda más y gasta más de tu plan.","recommend":"estándar; cinematográfico si pidió máximo detalle visual o una obra con atmósfera fuerte"},
                 {"id":"work_detail","only_if":"el video cuenta una obra o hecho que ya existe (película, serie, libro, juego, suceso)","ask":"¿Cuánto detalle? 1) Bajo: solo lo esencial. 2) Medio: la historia completa con sus causas. 3) Alto: a fondo, con todos los personajes y la cadena de hechos.","recommend": "medio; alto si la persona pidió detallar momentos concretos","levels": [work_detail_option(ferimenty_domain::WorkDetail::Low), work_detail_option(ferimenty_domain::WorkDetail::Medium), work_detail_option(ferimenty_domain::WorkDetail::High)]}
             ],
             "readiness": {
                 "voice_engine": engine,
                 "quota": account_quota,
+                "three_d": three_d,
                 "high_quality_voice": high_quality,
                 "local_vision": local.vision_local_disponible,
                 "local_diffusion": local.difusion_local_disponible,
@@ -1589,17 +2193,31 @@ where
             },
             "how_to_ask": [
                 "Reply to the user in the language they use in the conversation. Preserve proposal.language when calling create_project, and write and narrate the script, dialogue, captions, and visible scene labels in that video language. If the user asked for a different video language, pass it explicitly as language. Confirm it without asking again when already stated.",
-                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` salvo `work_detail`, que solo va si cuenta una obra o hecho que ya existe (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video; y visual_tier solo con modo optimizado o detallado) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo en esa lista. No decidas por ella ni presentes tu propuesta como si ya estuviera aceptada: una propuesta con una sola pregunta pendiente no cumple esto. Esa lista va en tu RESPUESTA FINAL (el mensaje con el que terminas el turno), nunca en un mensaje intermedio o de progreso, porque muchos clientes los ocultan y la persona solo vería un «quedo pendiente». Después termina el turno: su respuesta llega en su siguiente mensaje; no uses sleep ni herramientas para esperarla. Incluye en asked solo lo que de verdad contestó o confirmó.",
+                "OBLIGATORIO: hazle a la persona TODAS las preguntas de `questions` salvo `work_detail`, que solo va si cuenta una obra o hecho que ya existe (tema, duración, formato, voz, estilo, escenas, subtítulos y quién hace el video; animation («¿Animación en 2D o en 3D?») cuando aparece en `questions`; y visual_tier solo con modo optimizado o detallado) en UN solo mensaje numerado, cada una con tu recomendación ya adaptada a su idea, para que pueda contestar «todo así» o cambiar solo lo que quiera. Lo que ya dijo no se vuelve a preguntar: dalo por respondido y confírmalo en esa lista. No decidas por ella ni presentes tu propuesta como si ya estuviera aceptada: una propuesta con una sola pregunta pendiente no cumple esto. Esa lista va en tu RESPUESTA FINAL (el mensaje con el que terminas el turno), nunca en un mensaje intermedio o de progreso, porque muchos clientes los ocultan y la persona solo vería un «quedo pendiente». Después termina el turno: su respuesta llega en su siguiente mensaje; no uses sleep ni herramientas para esperarla. Incluye en asked solo lo que de verdad contestó o confirmó.",
                 "La duración propuesta (proposal.target_seconds) depende de la historia: dila en segundos y minutos y ofrece cambiarla; escribe el guion con proposal.script_words (palabras) y no lo acortes por tu cuenta. Un cuento con inicio, nudo y final no cabe bien en menos de dos minutos.",
                 "Si la idea menciona algo real (personas, películas, series, marcas, lugares, hechos), dilo en una línea («voy a verificar cómo se ve X antes de dibujarlo») y busca sus rasgos reales antes de ilustrar; arma una ficha visual y úsala en todas las escenas. Si no puedes verificarlos, pregunta.",
-                "Si eres una IA grande no leas plantillas, ejemplos ni E3: dibuja cada escena con submit_scene_art. Esas lecturas te hacen repetir el resultado del modelo pequeño.",
+                "Solo en 2D. Si eres una IA grande no leas plantillas, ejemplos ni E3: dibuja cada escena con submit_scene_art. Esas lecturas te hacen repetir el resultado del modelo pequeño.",
                 "Muestra las voces disponibles con su calidad y los estilos de options.styles cuando preguntes por voz y estilo. Para el modo de IA usa options.ai_mode_question. No lo des por hecho: nadie sabe qué uso quiere hacer de su plan hasta que se lo preguntas.",
                 "Espera su respuesta. Si dijo «decide tú» o «adelante con lo que recomiendas», crea el proyecto con decisions=delegated_by_user y cuéntale después qué elegiste. Si respondió, usa decisions=confirmed_by_user y asked con todos los ids de `questions`.",
                 "Si usas modo optimizado o detallado, di qué IA eres (tu proveedor) y pide el visto bueno para que tu proveedor procese el texto del proyecto al ilustrar. Es la única pregunta que no se puede omitir.",
                 "Si hay avisos en readiness.warnings, dilos en una frase, sin bloquear.",
             ],
-            "next": "create_project con los valores aceptados (language, voice_id, ai_mode, voice_mode, style_description, subtitles, aspect, target_seconds) y luego sigue el prompt make_story_video.",
-        }))
+            "next": "create_project con los valores aceptados (language, voice_id, ai_mode, voice_mode, style_description, subtitles, aspect, target_seconds y animation si se preguntó) y luego sigue el prompt make_story_video.",
+        });
+        if blocks {
+            reply["proposal"]["animation"] = json!("3d");
+            reply["proposal"]["style"] =
+                json!("Estilo Roblox, cuerpo classic fijo, ropa y accesorios originales");
+            reply["proposal"]["style_description"] = reply["proposal"]["style"].clone();
+        }
+        if has_3d && let Some(questions) = reply["questions"].as_array_mut() {
+            questions.push(json!({
+                "id": "animation",
+                "ask": format!("¿Animación en 2D o en 3D? El 3D lo anima tu IA de pago (no sirve con solo IA local), admite varios personajes con pistas individuales y tiene cupo: {quota_3d}."),
+                "recommend": if blocks {"3d con modelo classic"} else {"2d, salvo que la persona quiera 3D"},
+            }));
+        }
+        Ok(reply)
     }
 
     async fn create_project(&self, args: &Value) -> Result<Value, FerimentyError> {
@@ -1610,9 +2228,11 @@ where
                 .as_array()
                 .map(|a| a.iter().filter_map(Value::as_str).collect())
                 .unwrap_or_default();
+            let three_d = offers_3d(&self.app.scene3d_availability().await);
             let missing: Vec<&str> = REQUIRED_QUESTIONS
                 .iter()
                 .copied()
+                .chain(three_d.then_some("animation"))
                 .filter(|q| !asked.contains(q))
                 .collect();
             if !missing.is_empty() {
@@ -1633,6 +2253,8 @@ where
         };
         settings.detalle_obra = arg::<Option<ferimenty_domain::WorkDetail>>(args, "work_detail")?;
         settings.calidad_visual = arg::<Option<ferimenty_domain::VisualTier>>(args, "visual_tier")?;
+        settings.idiomas_extra =
+            arg::<Option<Vec<String>>>(args, "also_languages")?.unwrap_or_default();
         settings.vision_local = arg::<Option<bool>>(args, "local_vision")?.unwrap_or(false);
         settings.difusion_local = arg::<Option<bool>>(args, "local_diffusion")?.unwrap_or(false);
         if let Some(voice) = args["voice_id"].as_str() {
@@ -1678,6 +2300,8 @@ where
         }
         if let Some(target) = beats {
             settings.nodos_objetivo = target;
+            // Cantidad explícita: la app no la sustituye por la predeterminada de un video breve.
+            settings.densidad = Some(SceneDensity::Cantidad);
         }
         if auto {
             settings.densidad = Some(SceneDensity::Automatico);
@@ -1690,8 +2314,15 @@ where
         if let Some(mode) = arg::<Option<ferimenty_domain::VoiceMode>>(args, "voice_mode")? {
             settings.modo_voz = Some(mode);
         }
+        if let Some(speed) = arg::<Option<f32>>(args, "video_speed")? {
+            settings.ritmo_video = Some(speed);
+        }
         if let Some(mode) = arg::<Option<ferimenty_domain::AiMode>>(args, "ai_mode")? {
             settings.ia.mode = mode;
+        }
+        settings.animacion = arg(args, "animation")?;
+        if settings.animacion == Some(Animation::ThreeD) && args["render_engine"].is_null() {
+            settings.render_engine = RenderEngine::AnimatedHtml;
         }
         settings.ia.cast_from_project = arg(args, "cast_from_project")?;
         if let Some(description) = args["style_description"].as_str() {
@@ -1746,13 +2377,15 @@ where
             self.app.style_library_apply(&p.id, style).await?;
         }
         // Lo que quedó decidido, para que quien llama se lo cuente a la persona (sobre todo si delegó).
-        let chosen = json!({
+        let mut chosen = json!({
             "language": request.ajustes.idioma,
             "aspect": request.ajustes.estilo.aspecto,
             "voice_mode": request.ajustes.modo_voz,
             "ai_mode": request.ajustes.ia.mode,
             "subtitles": request.ajustes.incluir_subtitulos,
             "render_engine": request.ajustes.render_engine,
+            "animation": request.ajustes.animacion,
+            "video_speed": request.ajustes.ritmo_video.unwrap_or(1.0),
             "canvas": request.ajustes.estilo.size(),
             "brand_watermark": self.app.brand_watermark(),
             "editorial_titles": "scene_dependent",
@@ -1763,8 +2396,21 @@ where
             "visual_tier": request.ajustes.calidad_visual.unwrap_or(VisualTier::Standard),
             "work_detail_instructions": request.ajustes.detalle_obra.map(|l| ferimenty_domain::logic::detail::DetailPolicy::for_level(l).instructions()),
         });
+        let mut next_steps =
+            vec!["Lee ferimenty://playbook/e1 y escribe el guion con write_script."];
+        if request.ajustes.animacion == Some(Animation::ThreeD) {
+            if ferimenty_scene::models_3d::requested(&request.prompt_inicial)
+                || args["style_description"]
+                    .as_str()
+                    .is_some_and(ferimenty_scene::models_3d::style_requested)
+            {
+                chosen["starter"] = crate::resources::block_starter();
+                next_steps.push(crate::resources::BLOCK_GUIDE);
+            }
+            next_steps.push(STEP_3D);
+        }
         let response = json!({"project_id":p.id,"state":p.estado,"state_version":1,"settings":chosen,
-            "next_steps":["Lee ferimenty://playbook/e1 y escribe el guion con write_script."]});
+            "next_steps":next_steps});
         if let (Some(requests), Some(key)) = (requests.as_mut(), key) {
             requests.insert(key.into(), (request, response.clone()));
         }
@@ -2088,6 +2734,12 @@ where
         if files.is_empty() {
             return Err(FerimentyError::NotFound("artefactos para exportar".into()));
         }
+        // Con carpeta de entrega (`[delivery]`) los archivos van ahí, a la vista del usuario, y no a `Library`.
+        if let Some(delivery) = self.app.health().await.carpeta_entrega {
+            return self
+                .export_to_delivery(std::path::Path::new(&delivery), &project, files)
+                .await;
+        }
         let data_root = tokio::fs::canonicalize(&self.data_dir)
             .await
             .map_err(fs_error)?;
@@ -2112,18 +2764,64 @@ where
                 .await
                 .map_err(fs_error)?;
         }
-        let manifest = crate::audit::manifest(
-            &project,
-            self.app.brand_watermark(),
-            self.artifacts.as_ref(),
-        )
-        .await;
+        let manifest = self.motion_manifest(&project).await;
         let bytes = serde_json::to_vec_pretty(&manifest)
             .map_err(|e| FerimentyError::Internal(e.to_string()))?;
         tokio::fs::write(directory.path().join("manifest.json"), bytes)
             .await
             .map_err(fs_error)?;
         Ok(directory.keep())
+    }
+
+    /// Copia la exportación a `<entrega>/<proyecto>/`: los MP4 con nombre legible («Proyecto v1.mp4»), las capturas
+    /// con el de la escena y el `manifest.json`. Repetir la exportación sobrescribe en vez de acumular carpetas.
+    async fn export_to_delivery(
+        &self,
+        root: &std::path::Path,
+        project: &ferimenty_domain::Project,
+        files: Vec<(PathBuf, String)>,
+    ) -> Result<PathBuf, FerimentyError> {
+        use ferimenty_domain::logic::delivery;
+        let id = project.id.to_string();
+        let base = delivery::safe_name(&project.nombre, "Video");
+        let mut folder = root.join(&base);
+        if let Ok(owner) = tokio::fs::read_to_string(folder.join(".ferimenty-proyecto")).await
+            && owner.trim() != id
+        {
+            let short: String = id
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .take(6)
+                .collect();
+            folder = root.join(format!("{base} ({short})"));
+        }
+        tokio::fs::create_dir_all(&folder).await.map_err(fs_error)?;
+        tokio::fs::write(folder.join(".ferimenty-proyecto"), &id)
+            .await
+            .map_err(fs_error)?;
+        for (source, name) in files {
+            let target = if safe_filename(&name, ".mp4") {
+                delivery::friendly_file(&project.nombre, &name)
+            } else if safe_filename(&name, ".png") {
+                name
+            } else {
+                return Err(FerimentyError::PathDenied(
+                    "nombre de artefacto inválido".into(),
+                ));
+            };
+            let tmp = folder.join(format!(".{target}.part"));
+            tokio::fs::copy(&source, &tmp).await.map_err(fs_error)?;
+            tokio::fs::rename(&tmp, folder.join(&target))
+                .await
+                .map_err(fs_error)?;
+        }
+        let manifest = self.motion_manifest(project).await;
+        let bytes = serde_json::to_vec_pretty(&manifest)
+            .map_err(|e| FerimentyError::Internal(e.to_string()))?;
+        tokio::fs::write(folder.join("manifest.json"), bytes)
+            .await
+            .map_err(fs_error)?;
+        Ok(folder)
     }
 
     pub(crate) async fn latest_video(&self, id: &ProjectId) -> Result<PathBuf, FerimentyError> {
@@ -2200,6 +2898,30 @@ fn draw_number(sheet: &mut image::RgbaImage, x: u32, y: u32, n: u32) {
 mod language_tests {
     use super::{requested_language, same_language, video_language};
     use serde_json::json;
+
+    #[test]
+    fn a_single_matching_format_is_the_app_master() {
+        use super::*;
+        let mut settings = ProjectSettings::default();
+        settings.estilo.aspecto = Aspect::Horizontal;
+        settings.partes_video = 1;
+        let mut request = ExportVideos {
+            formatos: vec![ExportFormat {
+                aspecto: Aspect::Horizontal,
+                resolucion: Some(FrameSize {
+                    ancho: 1920,
+                    alto: 1080,
+                }),
+            }],
+            incluir_subtitulos: Some(settings.incluir_subtitulos),
+        };
+        assert!(matches_master(&request, &settings));
+        request.incluir_subtitulos = Some(!settings.incluir_subtitulos);
+        assert!(!matches_master(&request, &settings));
+        request.incluir_subtitulos = None;
+        request.formatos.push(request.formatos[0]);
+        assert!(!matches_master(&request, &settings));
+    }
 
     #[test]
     fn explicit_language_precedes_the_conversation_language() {

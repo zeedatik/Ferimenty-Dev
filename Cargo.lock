@@ -941,6 +941,7 @@ name = "ferimenty"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
  "chrono",
  "clap",
  "ferimenty-account",
@@ -965,10 +966,13 @@ dependencies = [
  "ferimenty-scene",
  "ferimenty-testkit",
  "ferimenty-transport-tls",
+ "image",
+ "rmcp",
  "serde_json",
  "tempfile",
  "tokio",
  "toml",
+ "tower",
  "tracing-subscriber",
  "wiremock",
 ]
@@ -1111,6 +1115,7 @@ dependencies = [
  "ferimenty-domain",
  "ferimenty-playbook",
  "ferimenty-ports",
+ "ferimenty-scene",
  "getrandom 0.4.3",
  "hex",
  "image",
@@ -2019,6 +2024,8 @@ dependencies = [
  "moxcms",
  "num-traits",
  "png",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -4858,3 +4865,18 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zune-core"
+version = "0.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a0c9618cb48dd637f299644aee840956c4e0a4c758e53740bed4f0a780c595a"
+
+[[package]]
+name = "zune-jpeg"
+version = "0.5.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e39092388c778273591853da532df6a144145767ed5e4f7ab7c909e1bd59ca15"
+dependencies = [
+ "zune-core",
+]

@@ -5,13 +5,16 @@
 
 use async_trait::async_trait;
 use ferimenty_domain::{CancelToken, FerimentyError, MediaInfo, VoiceSampleInfo};
-use ferimenty_ports::{AssembleRequest, AssembleResult, ProgressSink, VideoAssembler};
+use ferimenty_ports::{
+    AssembleRequest, AssembleResult, FrameSource, ProgressSink, RawClip, RawFrames, VideoAssembler,
+};
 use ferimenty_render_plan as rp;
 use std::env::{self, consts::EXE_SUFFIX};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::process::Command;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::{ChildStdin, Command};
 
 pub const HOMEBREW_FFMPEG: &str = "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg";
 
@@ -230,6 +233,18 @@ fn clip_cache_path(
     ))
 }
 
+/// El demuxer sale de la extensión y se fuerza: FFmpeg no adivina formatos que abran otros archivos.
+fn media_format(media: &Path) -> Result<&'static str, FerimentyError> {
+    ferimenty_domain::logic::media_kind::demuxer(media).ok_or_else(|| {
+        FerimentyError::invalid(
+            "media_format",
+            "/media",
+            format!("formato no admitido: {}", media.display()),
+            "Usa mp4, mov, m4v, webm, mkv, wav, mp3, m4a, aac, flac, ogg u opus.",
+        )
+    })
+}
+
 fn sanitize_name(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -242,11 +257,177 @@ fn sanitize_name(s: &str) -> String {
         .collect()
 }
 
-#[async_trait]
-impl VideoAssembler for FfmpegAssembler {
-    async fn assemble(
+async fn cancelled(cancel: &CancelToken) {
+    while !cancel.is_cancelled() {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Avance de un clip por tubería.
+struct RawJob<'a> {
+    beat_id: &'a str,
+    step: u32,
+    total: u32,
+    frames: u32,
+    frame_len: usize,
+}
+
+enum PumpError {
+    Source(FerimentyError),
+    /// FFmpeg dejó de leer: el motivo está en su stderr.
+    Sink,
+}
+
+/// Pasa los fotogramas de uno en uno (la escritura frena al productor) y comprueba los bytes
+/// exactos. Devuelve `true` si la toma no cambia.
+async fn pump(
+    source: &mut dyn RawFrames,
+    sink: &mut ChildStdin,
+    job: &RawJob<'_>,
+    progress: &dyn ProgressSink,
+) -> Result<bool, PumpError> {
+    let short = |done: u32| {
+        PumpError::Source(FerimentyError::External {
+            service: "ferimenty-3d".into(),
+            message: format!(
+                "salida RGB inválida en {}: {done} de {} fotogramas, o bytes de más",
+                job.beat_id, job.frames
+            ),
+            retryable: false,
+        })
+    };
+    let mut frame = vec![0u8; job.frame_len];
+    let mut first = Vec::new();
+    let (mut filled, mut done, mut still) = (0usize, 0u32, true);
+    loop {
+        let n = source
+            .read(&mut frame[filled..])
+            .await
+            .map_err(PumpError::Source)?;
+        if n == 0 {
+            break;
+        }
+        if done == job.frames {
+            return Err(short(done));
+        }
+        filled += n;
+        if filled < job.frame_len {
+            continue;
+        }
+        filled = 0;
+        if done == 0 {
+            first.clone_from(&frame);
+        } else if still {
+            still = first == frame;
+        }
+        sink.write_all(&frame).await.map_err(|_| PumpError::Sink)?;
+        done += 1;
+        if done % 15 == 0 || done == job.frames {
+            progress.emit(
+                job.step,
+                job.total,
+                &format!("escena {}: fotograma {done}/{}", job.beat_id, job.frames),
+            );
+        }
+    }
+    source.finish().await.map_err(PumpError::Source)?;
+    if done != job.frames || filled != 0 {
+        return Err(short(done));
+    }
+    sink.flush().await.map_err(|_| PumpError::Sink)?;
+    Ok(still && job.frames > 1)
+}
+
+impl FfmpegAssembler {
+    /// Codifica un clip desde la tubería. Ante cualquier fallo no quedan procesos ni `out`.
+    async fn encode_raw(
+        &self,
+        argv: &[String],
+        mut source: Box<dyn RawFrames>,
+        job: RawJob<'_>,
+        out: &Path,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<bool, FerimentyError> {
+        let spawned = Command::new(&self.ffmpeg)
+            .args(argv)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn();
+        let mut child = match spawned {
+            Ok(child) => child,
+            Err(e) => {
+                source.abort().await;
+                return Err(io_err(e));
+            }
+        };
+        let (Some(mut sink), Some(mut errors)) = (child.stdin.take(), child.stderr.take()) else {
+            source.abort().await;
+            let _ = child.kill().await;
+            return Err(ext("sin tuberías"));
+        };
+        let log = tokio::spawn(async move {
+            let (mut tail, mut chunk) = (Vec::new(), [0u8; 4096]);
+            while let Ok(n @ 1..) = errors.read(&mut chunk).await {
+                tail.extend_from_slice(&chunk[..n]);
+                tail.drain(..tail.len().saturating_sub(1500));
+            }
+            String::from_utf8_lossy(&tail).into_owned()
+        });
+        // El mismo margen por fotograma que la captura JPEG.
+        let budget = Duration::from_secs(30 + u64::from(job.frames) / 2);
+        let result = {
+            let work = async {
+                let still = pump(source.as_mut(), &mut sink, &job, progress).await;
+                // Cerrar la entrada antes de esperar: FFmpeg termina al ver el fin.
+                drop(sink);
+                match still {
+                    Ok(still) => {
+                        let status = child
+                            .wait()
+                            .await
+                            .map_err(|e| PumpError::Source(io_err(e)))?;
+                        if status.success() {
+                            Ok(still)
+                        } else {
+                            Err(PumpError::Sink)
+                        }
+                    }
+                    Err(e) => Err(e),
+                }
+            };
+            tokio::select! {
+                r = work => r,
+                () = cancelled(cancel) => Err(PumpError::Source(FerimentyError::Cancelled)),
+                () = tokio::time::sleep(budget) => {
+                    Err(PumpError::Source(ext(format!("tiempo agotado en {}", job.beat_id))))
+                }
+            }
+        };
+        match result {
+            Ok(still) => Ok(still),
+            Err(e) => {
+                source.abort().await;
+                let _ = child.kill().await;
+                let _ = tokio::fs::remove_file(out).await;
+                Err(match e {
+                    PumpError::Source(e) => e,
+                    PumpError::Sink => ext(format!(
+                        "ffmpeg no terminó el clip {}: {}",
+                        job.beat_id,
+                        log.await.unwrap_or_default()
+                    )),
+                })
+            }
+        }
+    }
+
+    async fn assemble_with(
         &self,
         req: AssembleRequest,
+        source: Option<&dyn FrameSource>,
         progress: &dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Result<AssembleResult, FerimentyError> {
@@ -256,7 +437,10 @@ impl VideoAssembler for FfmpegAssembler {
         let mut req = req;
         req.out_mp4 = abs(&req.out_mp4)?;
         for c in &mut req.plan.clips {
-            c.png = abs(&c.png)?;
+            // Un tramo 3D o de video no tiene imagen de respaldo.
+            if !c.png.as_os_str().is_empty() {
+                c.png = abs(&c.png)?;
+            }
             c.wav = abs(&c.wav)?;
             if let Some(d) = c.frames_dir.as_mut() {
                 *d = abs(d)?;
@@ -295,11 +479,38 @@ impl VideoAssembler for FfmpegAssembler {
 
         let result = self
             .assemble_inner(
-                &req, progress, cancel, fps, canvas, &cache_dir, &work, &stem,
+                &req, source, progress, cancel, fps, canvas, &cache_dir, &work, &stem,
             )
             .await;
         let _ = tokio::fs::remove_dir_all(&work).await;
         result
+    }
+}
+
+#[async_trait]
+impl VideoAssembler for FfmpegAssembler {
+    async fn assemble(
+        &self,
+        req: AssembleRequest,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<AssembleResult, FerimentyError> {
+        self.assemble_with(req, None, progress, cancel).await
+    }
+
+    fn accepts_raw_frames(&self) -> bool {
+        true
+    }
+
+    async fn assemble_raw(
+        &self,
+        req: AssembleRequest,
+        source: &dyn FrameSource,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<AssembleResult, FerimentyError> {
+        self.assemble_with(req, Some(source), progress, cancel)
+            .await
     }
 
     async fn silence(&self, out_wav: &Path, seconds: f32) -> Result<(), FerimentyError> {
@@ -315,6 +526,39 @@ impl VideoAssembler for FfmpegAssembler {
         )
         .await
         .map(|_| ())
+    }
+
+    async fn cache_raw_clip(
+        &self,
+        req: &AssembleRequest,
+        source: &dyn FrameSource,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<bool, FerimentyError> {
+        let [clip] = req.plan.clips.as_slice() else {
+            return Ok(false);
+        };
+        if clip.frames_dir.is_none() || clip.second.is_some() || cancel.is_cancelled() {
+            return Ok(false);
+        }
+        let out = abs(&req.out_mp4)?;
+        let dir = out
+            .parent()
+            .ok_or_else(|| ext("falta directorio de clips"))?
+            .join(".clips");
+        let fps = req.plan.fps.max(1);
+        let frames = rp::frames_for(clip.duration_s, fps);
+        let cached = clip_cache_path(&dir, clip, req.plan.size(), fps, frames);
+        if cached.is_file() {
+            return Ok(false);
+        }
+        tokio::fs::create_dir_all(&dir).await.map_err(io_err)?;
+        let Some(raw) = source.open(0).await? else {
+            return Ok(false);
+        };
+        self.write_clip(req, 0, Some(raw), &cached, (0, 1), progress, cancel, true)
+            .await?;
+        Ok(true)
     }
 
     async fn clip_is_cached(&self, req: &AssembleRequest, index: usize) -> bool {
@@ -337,6 +581,32 @@ impl VideoAssembler for FfmpegAssembler {
         let media = abs(media)?;
         let o = run(&self.ffprobe, &rp::ffprobe_argv(&media), None, None).await?;
         rp::parse_ffprobe(&o.stdout).map_err(ext)
+    }
+
+    async fn verify_media(
+        &self,
+        media: &Path,
+        cancel: &CancelToken,
+    ) -> Result<u64, FerimentyError> {
+        let media = abs(media)?;
+        let argv = rp::argv::verify_argv(&media, media_format(&media)?);
+        let out = run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
+        Ok(rp::argv::verified_frames(&out.stdout))
+    }
+
+    async fn decode_audio(
+        &self,
+        media: &Path,
+        from_s: f64,
+        seconds: f64,
+        tempo: f64,
+        out: &Path,
+        cancel: &CancelToken,
+    ) -> Result<(), FerimentyError> {
+        let (media, out) = (abs(media)?, abs(out)?);
+        let argv =
+            rp::argv::decode_audio_argv(&media, media_format(&media)?, from_s, seconds, tempo, &out);
+        run(&self.ffmpeg, &argv, None, Some(cancel)).await.map(|_| ())
     }
 
     async fn normalize_voice_sample(
@@ -573,10 +843,124 @@ mod voice_sample {
 }
 
 impl FfmpegAssembler {
+    /// Same encoder and settings for foreground assembly and speculative clips.
+    #[allow(clippy::too_many_arguments)]
+    async fn write_clip(
+        &self,
+        req: &AssembleRequest,
+        index: usize,
+        raw: Option<RawClip>,
+        cached: &Path,
+        (step, total): (u32, u32),
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+        background: bool,
+    ) -> Result<bool, FerimentyError> {
+        let c = &req.plan.clips[index];
+        let fps = req.plan.fps.max(1);
+        let canvas = req.plan.size();
+        let f = rp::frames_for(c.duration_s, fps);
+        let fx = rp::ClipFx::from_clip(c);
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = cached.with_extension(format!("{}-{seq}.part.mov", std::process::id()));
+        let sub_path = tmp.with_extension("ass");
+        let local = req.plan.clip_ass.get(index).filter(|t| !t.is_empty());
+        let result = async {
+            let mut stationary = false;
+            let mut raw = raw;
+            if let Some(ass) = local
+                && let Err(e) = tokio::fs::write(&sub_path, ass).await
+            {
+                if let Some(c) = &mut raw {
+                    c.stream.abort().await;
+                }
+                return Err(io_err(e));
+            }
+            let text = local.map(|_| rp::SubtitleFilter {
+                ass: sub_path.to_string_lossy().into_owned(),
+                fonts_dir: None,
+            });
+            let mut job = rp::ClipJob {
+                png: &c.png,
+                wav: &c.wav,
+                tempo: c.tempo,
+                frames: f,
+                fps,
+                canvas,
+                fx: &fx,
+                out: &tmp,
+                frames_dir: c.frames_dir.as_deref(),
+                second: c.second.as_ref().map(|shot| rp::SecondClipJob {
+                    png: &shot.png,
+                    cut_frame: shot.cut_frame,
+                    fx: rp::ClipFx::from_shot(shot),
+                }),
+                raw: None,
+                cut: c.cut.as_ref(),
+            };
+            if let Some(RawClip {
+                width,
+                height,
+                frames,
+                mut stream,
+            }) = raw
+            {
+                let frame_len = u64::from(width)
+                    .checked_mul(u64::from(height))
+                    .and_then(|n| n.checked_mul(3))
+                    .filter(|n| n.checked_mul(u64::from(f)).is_some() && *n > 0)
+                    .and_then(|n| usize::try_from(n).ok());
+                let Some(frame_len) = frame_len.filter(|_| frames == f) else {
+                    stream.abort().await;
+                    return Err(FerimentyError::Internal(format!(
+                        "{}: el productor no coincide con el plan ({width}x{height}, {frames} de {f})",
+                        c.beat_id
+                    )));
+                };
+                job.raw = Some((width, height));
+                let raw_job = RawJob {
+                    beat_id: &c.beat_id,
+                    step,
+                    total,
+                    frames,
+                    frame_len,
+                };
+                let argv = rp::argv::clip_argv_with_text(&job, text.as_ref());
+                if self
+                    .encode_raw(&argv, stream, raw_job, &tmp, progress, cancel)
+                    .await?
+                {
+                    stationary = true;
+                }
+            } else {
+                let argv = rp::argv::clip_argv_with_text(&job, text.as_ref());
+                run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
+            }
+            if cancel.is_cancelled() {
+                return Err(FerimentyError::Cancelled);
+            }
+            // Preserve the motion diagnostic when assembly reuses a pre-rendered clip.
+            if stationary && background {
+                tokio::fs::write(cached.with_extension("still"), b"1").await.map_err(io_err)?;
+            }
+            tokio::fs::rename(&tmp, cached).await.map_err(io_err)?;
+            Ok(stationary)
+        }.await;
+        if local.is_some() {
+            let _ = tokio::fs::remove_file(&sub_path).await;
+        }
+        if result.is_err() {
+            let _ = tokio::fs::remove_file(&tmp).await;
+        }
+        result
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn assemble_inner(
         &self,
         req: &AssembleRequest,
+        source: Option<&dyn FrameSource>,
         progress: &dyn ProgressSink,
         cancel: &CancelToken,
         fps: u32,
@@ -586,6 +970,10 @@ impl FfmpegAssembler {
         stem: &str,
     ) -> Result<AssembleResult, FerimentyError> {
         let plan = &req.plan;
+        let baked = !plan.clip_ass.is_empty();
+        if baked && (plan.clip_ass.len() != plan.clips.len() || plan.ass_path.is_none()) {
+            return Err(ext("plan de subtítulos por clip incompleto"));
+        }
         let parts: Vec<Vec<usize>> = if plan.parts.is_empty() {
             vec![(0..plan.clips.len()).collect()]
         } else {
@@ -598,7 +986,8 @@ impl FfmpegAssembler {
         let mut clip_paths: Vec<PathBuf> = Vec::with_capacity(plan.clips.len());
         let mut frames: Vec<u32> = Vec::with_capacity(plan.clips.len());
         let mut reused = 0usize;
-        for c in &plan.clips {
+        let mut still: Vec<&str> = Vec::new();
+        for (index, c) in plan.clips.iter().enumerate() {
             if cancel.is_cancelled() {
                 return Err(FerimentyError::Cancelled);
             }
@@ -606,34 +995,37 @@ impl FfmpegAssembler {
             frames.push(f);
             let cached = clip_cache_path(cache_dir, c, canvas, fps, f);
             if !cached.is_file() {
-                let fx = rp::ClipFx::from_clip(c);
-                let tmp = cached.with_extension("part.mov");
-                let argv = rp::clip_argv(&rp::ClipJob {
-                    png: &c.png,
-                    wav: &c.wav,
-                    frames: f,
-                    fps,
-                    canvas,
-                    fx: &fx,
-                    out: &tmp,
-                    frames_dir: c.frames_dir.as_deref(),
-                    second: c.second.as_ref().map(|shot| rp::SecondClipJob {
-                        png: &shot.png,
-                        cut_frame: shot.cut_frame,
-                        fx: rp::ClipFx::from_shot(shot),
-                    }),
-                });
-                run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
-                tokio::fs::rename(&tmp, &cached).await.map_err(io_err)?;
+                let raw = match source {
+                    Some(source) if c.frames_dir.is_some() => source.open(index).await?,
+                    _ => None,
+                };
+                if self
+                    .write_clip(
+                        req,
+                        index,
+                        raw,
+                        &cached,
+                        (step, total),
+                        progress,
+                        cancel,
+                        false,
+                    )
+                    .await?
+                {
+                    still.push(&c.beat_id);
+                }
             } else {
                 reused += 1;
+                if cached.with_extension("still").is_file() {
+                    still.push(&c.beat_id);
+                }
             }
             clip_paths.push(cached);
             step += 1;
             progress.emit(step, total, &format!("clip {}", c.beat_id));
         }
 
-        // 2) por parte: concat + subtítulos quemados en una sola pasada final
+        // 2) Concatenar por parte. Solo aplicar ASS si los clips aún no lo llevan.
         let ass_text = match &plan.ass_path {
             Some(p) => Some(
                 tokio::fs::read_to_string(p)
@@ -665,6 +1057,7 @@ impl FfmpegAssembler {
                 .map_err(io_err)?;
             let part_frames: u64 = idxs.iter().map(|&i| u64::from(frames[i])).sum();
             let subs = match &ass_text {
+                Some(_) if baked => None,
                 Some(t) => {
                     let (s, e) = (
                         offset as f64 / f64::from(fps),
@@ -687,7 +1080,14 @@ impl FfmpegAssembler {
             };
             offset += part_frames;
             let tmp = work.join(format!("out_p{}.mp4", pi + 1));
-            let argv = rp::assemble_argv(&list_path, subs.as_ref(), &tmp);
+            let mix = match &plan.soundtrack {
+                Some(_) if parts.len() > 1 => {
+                    return Err(ext("un montaje con mezcla propia sale en una sola parte"));
+                }
+                Some(path) => Some(abs(path)?),
+                None => None,
+            };
+            let argv = rp::assemble_argv_with(&list_path, subs.as_ref(), mix.as_deref(), &tmp);
             run(&self.ffmpeg, &argv, None, Some(cancel)).await?;
             tokio::fs::rename(&tmp, &out)
                 .await
@@ -734,9 +1134,11 @@ impl FfmpegAssembler {
                 "audio_present": audio_present,
                 "words_in_subtitles_pct": if plan.ass_path.is_none() { serde_json::Value::Null } else { serde_json::json!(if events > 0 { 100.0 } else { 0.0 }) },
                 "subtitle_events": events,
+                "video_stream_copy": baked || ass_text.is_none(),
                 "black_frames": black,
                 "clips_total": plan.clips.len(),
                 "clips_reused": reused,
+                "static_clips": still,
             }),
         })
     }

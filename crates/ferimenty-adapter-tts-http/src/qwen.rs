@@ -16,7 +16,7 @@ use crate::manifest::{
     Manifest, SIDECAR_PY, VOICE_QWEN_EN_AIDEN, VOICE_QWEN_EN_RYAN, VOICE_QWEN_EN_SERENA,
     VOICE_QWEN_ES_F, VOICE_QWEN_ES_M, VOICES_CATALOG,
 };
-use crate::{HttpTts, HttpTtsConfig};
+use crate::{HttpTts, HttpTtsConfig, silence, wav_info, write_atomic};
 use async_trait::async_trait;
 use ferimenty_domain::logic::tts_text::normalize_for_speech;
 use ferimenty_domain::logic::voice_sample::is_clone_id;
@@ -44,6 +44,9 @@ pub struct QwenConfig {
     pub fallback: Option<Arc<dyn SpeechSynthesizer>>,
     /// Segundos sin uso tras los que el servicio se libera solo.
     pub idle_seconds: u32,
+    /// Recorte de silencios tras sintetizar (`None` lo apaga). No entra en `version()`: el audio ya
+    /// grabado no queda obsoleto.
+    pub silence: Option<silence::Limits>,
     pub manifest: Manifest,
     /// Solo pruebas: otro intérprete y script (sin entorno de Python ni pesos).
     pub launch_override: Option<LaunchOverride>,
@@ -67,6 +70,7 @@ impl QwenConfig {
             voices_dir: data_dir.join("voces"),
             fallback: None,
             idle_seconds: 120,
+            silence: Some(silence::Limits::default()),
             manifest: Manifest::embedded(),
             launch_override: None,
             download_base_url: None,
@@ -326,6 +330,24 @@ impl QwenTts {
         }
     }
 
+    /// Acorta los silencios del WAV recién sintetizado y devuelve su duración nueva.
+    async fn trim_silence(
+        &self,
+        path: &Path,
+        text: &str,
+        mut result: SpeechResult,
+    ) -> Result<SpeechResult, FerimentyError> {
+        let Some(limits) = self.cfg().silence else {
+            return Ok(result);
+        };
+        let bytes = tokio::fs::read(path).await.map_err(io)?;
+        if let Some(trimmed) = silence::trim(&bytes, text, limits) {
+            result.duration_s = wav_info(&trimmed)?.0;
+            write_atomic(path, &trimmed)?;
+        }
+        Ok(result)
+    }
+
     fn fallback_for(&self, voice: &VoiceRef) -> Option<&Arc<dyn SpeechSynthesizer>> {
         let wants_qwen = match voice {
             VoiceRef::Builtin(id) => is_qwen_voice(id) || (id == "default" && self.is_ready()),
@@ -349,15 +371,25 @@ impl SpeechSynthesizer for QwenTts {
         if let Some(fb) = self.fallback_for(&req.voice) {
             return fb.synthesize(req, cancel).await;
         }
+        let (spoken, out_wav) = (req.text.clone(), req.out_wav.clone());
         // El motor neuronal lee mal cifras, siglas y símbolos: se expanden a palabras. El texto
         // del beat y su hash no cambian.
-        if req
+        // El idioma lo manda el texto: un guion en inglés dentro de un proyecto marcado como español no debe
+        // leerse con las reglas ni el acento del español (ni al revés).
+        req.language =
+            ferimenty_domain::logic::lang::effective(&req.language, &req.text).into_owned();
+        match req
             .language
             .split(['-', '_'])
             .next()
-            .is_some_and(|lang| lang.eq_ignore_ascii_case("es"))
+            .map(str::to_ascii_lowercase)
+            .as_deref()
         {
-            req.text = normalize_for_speech(&req.text);
+            Some("es") => req.text = normalize_for_speech(&req.text),
+            Some("en") => {
+                req.text = ferimenty_domain::logic::tts_text_en::normalize_for_speech(&req.text)
+            }
+            _ => {}
         }
         // Voz propia: el sidecar la resuelve por id dentro del almacén de voces.
         if let VoiceRef::Builtin(id) = &req.voice
@@ -369,7 +401,7 @@ impl SpeechSynthesizer for QwenTts {
             )));
         }
         let tts = self.ensure_running().await?;
-        match tts.synthesize(req.clone(), cancel).await {
+        let result = match tts.synthesize(req.clone(), cancel).await {
             // Si el servicio se cayó entre medias, se reintenta una vez con uno nuevo.
             Err(FerimentyError::External {
                 retryable: true, ..
@@ -378,7 +410,8 @@ impl SpeechSynthesizer for QwenTts {
                 self.ensure_running().await?.synthesize(req, cancel).await
             }
             other => other,
-        }
+        }?;
+        self.trim_silence(&out_wav, &spoken, result).await
     }
 
     async fn list_voices(&self) -> Result<Vec<VoiceInfo>, FerimentyError> {

@@ -23,6 +23,8 @@ adapter = "qwen"
 fallback = "say"
 voice = "default"          # qwen-es-f si el modelo está descargado; si no, la voz de `say`
 idle_seconds = 120         # el servicio libera la memoria tras este tiempo sin uso
+# trim_silence = true      # recorta silencios de la voz (inicio, final y pausas largas)
+# max_pause_ms = 300       # pausa interna máxima; en puntos suspensivos se conservan 400 ms
 
 [align]
 adapter = "proportional"
@@ -43,3 +45,8 @@ host_lock = "auto"
 [mcp]
 stdio = true
 http = false
+
+[delivery]
+# Copia de cada video terminado en una carpeta visible del usuario (Documentos/Ferimenty/<proyecto>).
+# {documents} es la carpeta Documentos de quien abre la app, así que sirve para cualquier usuario.
+dir = "{documents}/Ferimenty"

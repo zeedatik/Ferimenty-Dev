@@ -715,6 +715,9 @@ fn paired_contacts_are_aligned_in_every_format() {
                         id: "ic-mail".into(),
                         slot: "below-right".into(),
                         tint: None,
+                        count: None,
+                        size: None,
+                        faces: None,
                     });
                 }
                 let report = validate_spec(&json!(scene), &style);
@@ -768,6 +771,36 @@ fn paired_contacts_are_aligned_in_every_format() {
             scene.composition.as_mut().unwrap().staging = Some(Embrace);
             scene.cast.pop();
             assert!(!validate_spec(&json!(scene), &style).ok);
+        }
+    }
+}
+
+#[test]
+fn all_presets_end_the_arms_in_circles() {
+    let cat = AssetCatalog::embedded();
+    let mut scene: SceneSpec = serde_json::from_str(include_str!(
+        "../../../bench/fidelidad/iluminacion/P01.json"
+    ))
+    .unwrap();
+    for preset in [
+        "simple-eficaz",
+        "comic-warm",
+        "flat-night",
+        "hud-dark",
+        "pixel-retro",
+        "trazo-stickman",
+    ] {
+        let style = StyleTokens::load(preset, None).unwrap();
+        scene.style_ref = preset.into();
+        scene.bg.token = style.bgs.keys().next().unwrap().clone();
+        for pose in &cat.poses {
+            scene.cast[0].pose = pose.clone();
+            let html = compile_to_html(&scene, &style, cat).html;
+            assert_eq!(
+                html.matches(r#"data-hand="round""#).count(),
+                2,
+                "{preset} {pose}"
+            );
         }
     }
 }
@@ -905,4 +938,67 @@ fn alternate_views_retain_shaved_hair_mustache_and_accessories() {
             }
         }
     }
+}
+
+#[test]
+fn a_story_infographic_draws_its_items_without_catalog_names() {
+    use ferimenty_domain::{StyleConfig, Template};
+    let style = StyleConfig::default();
+    let beat: ferimenty_domain::Beat = serde_json::from_value(serde_json::json!({
+        "id":"b01","tipo":"title","fase":"gancho","emocion":"neutral",
+        "concepto":"noche","texto_narracion":"Esa noche no duerme.",
+        "duracion_estimada_seg":3.0,"personajes_presentes":["cuerpo"]
+    }))
+    .unwrap();
+    let mut spec = ferimenty_scene::fallback_spec(&beat, &style);
+    assert_eq!(spec.template, Template::TitleInfographic);
+    assert!(!spec.cast.is_empty() || !spec.props.is_empty());
+    let tokens = ferimenty_scene::StyleTokens::load(&style.preset, None).unwrap();
+    let cat = ferimenty_scene::AssetCatalog::embedded();
+    let html = |spec: &_| ferimenty_scene::compile_to_html(spec, &tokens, cat).html;
+    // Una spec anterior no trae el campo: mismo hash y mismos rótulos.
+    assert!(
+        !serde_json::to_string(&spec)
+            .unwrap()
+            .contains("hide_labels")
+    );
+    assert!(html(&spec).contains("data-m=\"label\""));
+    spec.hide_labels = true;
+    assert!(!html(&spec).contains("data-m=\"label\""));
+    assert!(ferimenty_scene::validate_spec(&serde_json::json!(spec), &style).ok);
+}
+
+#[test]
+fn illustrated_objects_are_counted_tinted_and_keep_their_own_ids() {
+    let style = StyleConfig::default();
+    let mut input = base();
+    input["template"] = json!("prop-focus");
+    input["cast"] = json!([]);
+    input["hero"] = json!("props.0");
+    input["props"] = json!([{"id":"fe-balloon","slot":"center"}]);
+    let plain = spec(&input);
+    assert!(!serde_json::to_string(&plain).unwrap().contains("count"));
+    let mut many = plain.clone();
+    many.props[0].count = Some(3);
+    many.props[0].tint = Some("azul".into());
+    assert_ne!(spec_hash(&plain), spec_hash(&many));
+    let tokens = StyleTokens::load(&style.preset, None).unwrap();
+    let cat = AssetCatalog::embedded();
+    let natural = compile_to_html(&plain, &tokens, cat).html;
+    let blue = compile_to_html(&many, &tokens, cat).html;
+    assert_eq!(
+        natural.matches("-p-fe-balloon\"").count(),
+        2,
+        "símbolo y un uso"
+    );
+    assert_eq!(
+        blue.matches("-p-fe-balloon\"").count(),
+        4,
+        "símbolo y tres usos"
+    );
+    assert!(blue.contains("--fe-c0:#") && !natural.contains("--fe-c0:#"));
+    assert!(
+        !natural.contains("fe-automobile"),
+        "solo viaja lo que se usa"
+    );
 }

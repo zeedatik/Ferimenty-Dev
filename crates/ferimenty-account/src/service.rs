@@ -7,6 +7,7 @@
 use crate::cloud::{CloudClient, CloudError, Verified, format_rfc3339, parse_rfc3339};
 use crate::identity::Identity;
 use crate::quota;
+use crate::state::Video3d;
 use crate::state::{Saved, Store};
 use async_trait::async_trait;
 use ed25519_dalek::VerifyingKey;
@@ -16,7 +17,7 @@ use ferimenty_licensing::license::{License, verify_license};
 use ferimenty_licensing::possession::device_id;
 use ferimenty_licensing::time::{day_index, day_string};
 use ferimenty_licensing::types::Plan;
-use ferimenty_ports::{Account, VideoQuota};
+use ferimenty_ports::{Account, Quota3d, VideoQuota};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
@@ -920,6 +921,45 @@ impl AccountService {
         });
     }
 
+    /// Transacción del cupo 3D sobre el estado en disco. `change` recibe las reservas, si hay premium y el
+    /// instante de cuota, que nunca retrocede respecto a lo ya visto (un reloj atrasado no regala videos).
+    fn with_3d<R>(
+        &self,
+        change: impl FnOnce(&mut std::collections::BTreeMap<String, Video3d>, bool, i64) -> R,
+    ) -> std::io::Result<R> {
+        let now = self.server_now();
+        // La identidad liga la licencia a esta instalación: una copiada de otro equipo no cuenta.
+        let device = self.identity().ok().map(|i| device_id(&i.verifying()));
+        let mut g = self.inner.lock().unwrap();
+        let trust = g.trust.clone();
+        let (result, videos, seen) = self.store.transaction(&g.saved, |saved| {
+            let license = saved
+                .licencia
+                .as_deref()
+                .and_then(|t| verify_license(t, &trust, now).ok())
+                .filter(|l| Some(&l.cnf) == device.as_ref());
+            let premium = quota::premium_now(license.as_ref(), now, saved.ultimo_visto);
+            let at = now.max(saved.ultimo_visto.unwrap_or(now));
+            saved.ultimo_visto = Some(at);
+            let result = change(&mut saved.tres_d, premium, at);
+            (result, saved.tres_d.clone(), saved.ultimo_visto)
+        })?;
+        g.saved.tres_d = videos;
+        g.saved.ultimo_visto = g.saved.ultimo_visto.max(seen);
+        Ok(result)
+    }
+
+    fn quota_3d_message(&self, retry_at: i64) -> String {
+        let hours = ((retry_at - self.server_now()).max(0) + 3599) / 3600;
+        format!(
+            "Hoy ya hiciste tu video 3D gratis. El cupo se renueva a medianoche UTC ({}), en unas {hours} h. \
+             Opciones: esperar; pasar a premium para hacer 3D sin tope ({}/planes/); o ensamblar este video en 2D \
+             de forma explícita (pide a tu IA assemble_video con use_3d=false; las escenas 3D se conservan).",
+            format_rfc3339(retry_at),
+            self.origin
+        )
+    }
+
     fn quota_message(&self, ent: &quota::Entitlement, retry_at: i64) -> String {
         let hours = ((retry_at - self.server_now()).max(0) + 3599) / 3600;
         let hora = format_rfc3339(retry_at);
@@ -1102,6 +1142,41 @@ impl VideoQuota for AccountHandle {
 
     async fn quota_status(&self) -> Value {
         self.0.status_json()["cuota"].clone()
+    }
+
+    async fn quota_3d(&self, project: Option<&ProjectId>) -> Quota3d {
+        let key = project.map(ToString::to_string).unwrap_or_default();
+        self.0
+            .with_3d(|videos, premium, now| {
+                let used = quota::used_3d(videos, now);
+                Quota3d {
+                    allowed: premium
+                        || used < quota::FREE_3D_PER_DAY
+                        || quota::holds_3d(videos, premium, &key, now),
+                    used,
+                    limit: (!premium).then_some(quota::FREE_3D_PER_DAY),
+                    resets_at: format_rfc3339(quota::resets_at(now)),
+                }
+            })
+            .unwrap_or_default()
+    }
+
+    async fn reserve_3d(&self, project: &ProjectId) -> Result<(), FerimentyError> {
+        let key = project.to_string();
+        self.0
+            .with_3d(|videos, premium, now| quota::reserve_3d(videos, premium, &key, now))
+            .map_err(|e| FerimentyError::Internal(format!("cuota 3D: {e}")))?
+            .map_err(|d| FerimentyError::QuotaExceeded(self.0.quota_3d_message(d.retry_at)))
+    }
+
+    async fn finish_3d(&self, project: &ProjectId, produced: bool) {
+        let key = project.to_string();
+        if let Err(e) = self
+            .0
+            .with_3d(|videos, _, now| quota::finish_3d(videos, &key, now, produced))
+        {
+            eprintln!("cuenta: no pude cerrar la cuota 3D: {e}");
+        }
     }
 }
 

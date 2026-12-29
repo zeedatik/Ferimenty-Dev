@@ -6,18 +6,28 @@
 
 mod catalog_svc;
 mod core;
+mod delivery;
+mod design_3d;
+pub use design_3d::generate_design_3d;
 mod dialogue;
 mod edit_svc;
 mod events;
 mod gate;
+mod import_svc;
 mod ids;
 mod illustration_svc;
 mod llm;
 pub mod llm_trace;
 mod memory;
+mod montage_svc;
 mod pipeline_svc;
 mod project_svc;
+mod publication_svc;
+mod variant_svc;
+pub use publication_svc::cover_html;
+mod outputs_svc;
 mod research;
+mod scene3d;
 mod script_prompts;
 mod segmenter;
 mod stages;

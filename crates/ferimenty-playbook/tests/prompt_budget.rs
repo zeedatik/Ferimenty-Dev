@@ -16,10 +16,10 @@ const BUDGETS: &[Budget] = &[
     (
         "director (compuesto)",
         &["criterio_visual", "director_escena"],
-        5100,
+        5300,
         Some(600),
     ),
-    ("director_escena", &["director_escena"], 3500, None),
+    ("director_escena", &["director_escena"], 3700, None),
     (
         "autor_escena_dos_etapas",
         &["autor_escena_dos_etapas"],
@@ -44,7 +44,7 @@ const BUDGETS: &[Budget] = &[
     (
         "director_v2_nucleo",
         &["director_v2_nucleo"],
-        800,
+        850,
         Some(600),
     ),
     (

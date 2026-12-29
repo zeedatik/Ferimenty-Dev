@@ -36,6 +36,19 @@ pub fn scene_input_hash(spec_hash: &str, s: &ProjectSettings, compiler_version: 
     hash_json(&v)
 }
 
+/// Huella de un contenido grande, por trozos.
+pub fn sha256_read(mut from: impl std::io::Read) -> std::io::Result<String> {
+    use sha2::Digest;
+    let mut hash = sha2::Sha256::new();
+    let mut buf = vec![0; 1 << 20];
+    loop {
+        match from.read(&mut buf)? {
+            0 => return Ok(hex::encode(hash.finalize())),
+            n => hash.update(&buf[..n]),
+        }
+    }
+}
+
 /// ¿El audio del beat quedó obsoleto respecto a su texto/voz/idioma/adaptador actuales?
 /// Sin audio no hay nada obsoleto (devuelve `false`).
 pub fn audio_is_stale(b: &Beat, s: &ProjectSettings, tts_version: &str) -> bool {
@@ -57,7 +70,17 @@ pub fn png_is_stale(b: &Beat, s: &ProjectSettings, compiler_version: &str) -> bo
 
 pub fn scene_png_is_stale(scene: &SceneState, s: &ProjectSettings, compiler_version: &str) -> bool {
     scene.png.as_ref().is_some_and(|png| {
+        // La v26 cambió figuras y fondos locales y la v27 los actores no humanos. El SVG
+        // completo sin fondo asistido sigue la misma ruta de captura desde la v25.
+        let same_external_renderer = compiler_version == "scene-compiler/27"
+            && scene.spec.art.is_some()
+            && scene.spec.bg.assistance.is_none()
+            && scene.spec.bg.local_png.is_none();
         png.input_hash != scene_input_hash(&scene.spec_hash, s, compiler_version)
+            && !(same_external_renderer
+                && ["scene-compiler/25", "scene-compiler/26"]
+                    .iter()
+                    .any(|old| png.input_hash == scene_input_hash(&scene.spec_hash, s, old)))
     })
 }
 

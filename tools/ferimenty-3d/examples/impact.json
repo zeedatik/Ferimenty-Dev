@@ -1,0 +1,8 @@
+{"v":2,"lighting":"studio","background":"#79bede","ground":"#948575","effects":{"floor":"wet","filmic":true,"materials":{"#FF5536":"paint","#20AFBB":"paint","#615581":"stone"}},"physics":{"seconds":3,"balls":[{"id":"red","velocity":[3.8,0,0],"bounce":0.83},{"id":"blue","velocity":[0,0,0],"bounce":0.75}],"walls":["east","west"]},"nodes":[
+{"id":"red","shape":"ball","size":[0.29,0.29,0.29],"at":[-1.65,0.48,0],"color":"#FF5536"},
+{"id":"blue","shape":"ball","size":[0.29,0.29,0.29],"at":[0.55,-0.76,0],"color":"#20AFBB"},
+{"id":"east","shape":"brick","size":[0.13,0.78,0.45],"at":[2.17,-0.27,0],"color":"#615581"},
+{"id":"west","shape":"brick","size":[0.13,0.78,0.45],"at":[-2.17,-0.27,0],"color":"#615581"},
+{"id":"wall","shape":"brick","size":[4,0.65,0.1],"at":[0,-0.4,-1.5],"color":"#615581"},
+{"id":"trim","shape":"box","size":[4,0.025,0.12],"at":[0,0.19,-1.5],"color":"#FFBC51"}],
+"shots":[{"camera_from":{"target":[0,-0.15,0],"yaw":-9},"camera":{"target":[0,-0.35,0]}},{"camera_from":{"target":[0,-0.35,0]},"camera":{"target":[0,-0.42,0],"yaw":8,"zoom":1.05}}]}

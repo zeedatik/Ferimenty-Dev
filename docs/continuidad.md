@@ -2,6 +2,531 @@
 
 Este documento resume qué quedó implementado, cómo verificarlo y qué depende de la próxima entrega. Actualízalo junto con los Markdown afectados cuando cambie el comportamiento o expire una decisión.
 
+## Idiomas, portadas, videos importados y montajes · 2026-12-29
+
+La Mac tiene instalada la compilación con la barra de formato e idioma sobre el reproductor, la traducción de proyectos 3D sin PNG, portadas PNG terminadas, `import_render` y los montajes propios. Son 62 herramientas MCP. Uso, decisiones y límites en [Idiomas, portadas, videos importados y montajes propios](integracion-variantes-portadas-y-montajes.md). Guía para las IA en [montaje-agentes.md](montaje-agentes.md).
+
+Se resuelven los pendientes que dejó «Menos yo»: traducir sin PNG por escena, importar sin tocar SQLite, reconstruir la mezcla con el botón de ensamblado y ver la portada en la app.
+
+Comprobado en macOS arm64 con **copias** de los proyectos `d70cd25d…` y `ed9b32d4…`. Los originales conservan las mismas sumas SHA-1.
+
+| Prueba | Resultado |
+| --- | --- |
+| Importar el MP4 español de 38 s | 1140 fotogramas leídos en 1,6 s, registrado como versión nueva |
+| Importar el MP4 inglés desde el proyecto español | Llegó a su versión vinculada |
+| MP4 cortado o PNG | Rechazados sin crear nada |
+| Montaje con cuatro tomas reales, voz de Mateo y la canción | 5,7 s de video en 49 s |
+| Cambiar solo la música | 1,1 s, los cuatro tramos reutilizados |
+| Cambiar un tramo | 12 s, tres de cuatro reutilizados |
+| Traducir ese montaje al inglés | Voz, labios, subtítulos y rótulo nuevos; dos de cuatro tramos reutilizados |
+| Portada inglesa por `cover_path` | Idéntica al PNG entregado |
+| Avance de una IA conectada, visto en la app abierta | Aparece en la barra de idioma |
+
+Un trabajo de MCP ya no figura como interrumpido al abrir la app: los procesos que comparten la carpeta de datos se anuncian con `en-uso.lock`. Esto vale entre procesos de esta versión o posteriores.
+
+Traducir un video 3D ya no cambia los labios: conserva los del original, salvo que la persona marque «Ajustar labios» o su IA envíe `lip_sync=true`. La IA solo entrega los textos y llama a `create_language_variant` con `start=true`; voz, subtítulos y ensamblado los hace la app. En un tramo real de 3,6 s, voz y ensamblado en inglés tardaron 23 s con la misma curva de boca.
+
+A petición del dueño se borraron las copias antiguas de `Ferimenty.app` de `releases/Mac/`, sus respaldos y `pruebas/`. También se borraron la carpeta `releases/Mac/Respaldos/` completa y los ejecutables antiguos de `pruebas/`. Las menciones a ellos más abajo son históricas. Quedan sin cambiar `RESOURCE_BUSY` entre procesos mientras se adelantan clips, los `.part.mov` huérfanos en `renders/.clips` y el ejemplo de `docs/biblioteca-3d.md` que hace fallar `examples_are_clean_and_documented_scenes_compile`.
+
+```sh
+cargo test -j4 --workspace --no-fail-fast
+cargo test -j4 -p ferimenty --test scene3d
+node front/tests/contract.mjs && node front/tests/security.mjs
+deploy/macos/smoke-app.sh releases/Mac/Ferimenty.app --render
+```
+
+## Menos yo · doblaje en inglés · 2026-12-28
+
+En macOS arm64 local se adaptó la frase a «catch feelings» con Ryan de Ferimenty. El [MP4 en inglés](../releases/Mac/Menos-yo/Except-Me.mp4) conserva el montaje a 30 fps, 1080 × 1920 y 38 s. Se actualizaron los subtítulos integrados y se verificaron los 868 fotogramas finales y la mezcla estéreo original desde 7,000 s antes de codificar. [Control](../pruebas/proyeccion/v2/en/check.log) y [muestra](../pruebas/proyeccion/v2/en/check.jpg).
+
+Para reproducir la verificación, ejecuta `cd pruebas/proyeccion/v2/en && ../../env/bin/python verify.py`. [Fuentes y montaje](../pruebas/proyeccion/v2/en/README.md). La conversión MCP devolvió `images_missing` al exigir un PNG por escena. Se importó la variante local por separado con su portada, manteniendo intacto el montaje español. `get_language_variants` confirmó el vínculo de idioma y `get_project_status` confirmó `ENSAMBLADO` sin etapas obsoletas. [Identificadores](../pruebas/proyeccion/v2/en/import.json). Queda adaptar la conversión automática a proyectos 3D sin PNG. El botón de ensamblado no reconstruye la mezcla personalizada.
+
+## Menos yo · portada de TikTok · 2026-12-28
+
+Se añadió la [variante inglesa «EXCEPT ME»](../releases/Mac/Menos-yo/Portada-TikTok-EN.png) junto al video en Documentos. Se mantuvo «MENOS YO» como portada activa del proyecto. En macOS arm64 local se verificaron el PNG de 1080 × 1920, la [legibilidad a 180 × 320](../pruebas/proyeccion/v2/miniatura-EN.png) y las sumas de ambas versiones con el comando de abajo. Sin pendientes para esta entrega.
+
+En el perfil local de Ferimenty en macOS arm64 se registró la [portada vertical](../releases/Mac/Menos-yo/Portada-TikTok.png) con el título corto integrado en la imagen, a partir del render original. Se conservó la versión sin texto. Se guardó el PNG terminado en `publicacion/portada.png` y se repitió `submit_publication` con el título y las etiquetas existentes, sin superponer otro título. `get_publication_tasks` confirmó la portada a 1080 × 1920. Las copias del proyecto y de Documentos son idénticas. [Miniatura](../pruebas/proyeccion/v2/miniatura.png). Sin cambios en los videos ni publicación en redes.
+
+La interfaz local rechazaba el tipo de medio `publicacion` que el servidor ya sirve. Se añadió a la lista de tipos admitidos del repositorio y de la app instalada en Mac. Al actualizar el proyecto se verificaron la imagen y el enlace **Descargar portada**. El [contrato del front](../pruebas/proyeccion/v2/contrato-portada.log) pasó, incluida la prueba de rechazo de tipos desconocidos. Queda distribuir el cambio en la próxima compilación.
+
+```sh
+node front/tests/contract.mjs
+cd pruebas/proyeccion/v2
+shasum -a 256 -c portada.sha256
+cmp ../../../releases/Mac/Menos-yo/Portada-TikTok.png "$HOME/Library/Application Support/Ferimenty/proyectos/d70cd25d-42ab-493b-abbe-9743f92116e0/publicacion/portada.png"
+```
+
+## Menos yo · segunda versión · 2026-12-28
+
+El proyecto local conserva ambas versiones. Se añadió el [MP4 v2](../releases/Mac/Menos-yo/Menos-yo-v2.mp4) como `renders/video_v2.mp4`, sin cambiar la base de datos ni la primera entrega. Se verificó en Ferimenty que al volver a abrir el proyecto aparece v2 seleccionada y que se puede iniciar y pausar la reproducción. El editor de la narración mantiene el texto original. Las nuevas tomas, voz de Mateo, montaje y música están en el [complemento editable](../releases/Mac/Menos-yo/Menos-yo-v2-fuentes.zip).
+
+Mac arm64, Ferimenty instalado, Python local con FFmpeg. La plaza comienza con dos personas lanzando rayos y tres reaccionando. Se revisaron dos previas a 324 × 576, los [cortes de la salida final](../pruebas/proyeccion/v2/cortes.jpg) y la mezcla. La primera versión ya tenía el final de la canción casi en silencio. Se retomó el último estribillo y se ajustaron el tiempo y la ganancia para cerrar con música. El [control](../pruebas/proyeccion/v2/control.json) verificó 38 s en ambas pistas, 1140 cuadros a 1080 × 1920 y 30 fps, 957 fotogramas idénticos desde «Menos yo» y −26,27 dBFS RMS durante el último segundo. [Comandos de montaje](../pruebas/proyeccion/v2/README.md).
+
+```sh
+cd pruebas/proyeccion/v2
+../env/bin/python verificar.py
+cmp Menos-yo-v2.mp4 "$HOME/Library/Application Support/Ferimenty/proyectos/d70cd25d-42ab-493b-abbe-9743f92116e0/renders/video_v2.mp4"
+```
+
+## Menos yo en el reproductor · 2026-12-28
+
+La entrega de Documentos no basta para el reproductor interno. En el perfil local de Ferimenty instalado en macOS arm64 se respaldó el registro de este proyecto, se verificó el MP4 maestro y se añadió una copia independiente en `renders/video_v1.mp4`. Como MCP carece de importación, se actualizó en una transacción SQLite únicamente el estado, fecha y versión de este proyecto. Se mantuvieron guion y voz, sin crear trabajos ni aprobaciones. [Registro de importación](../pruebas/proyeccion/importacion.json).
+
+Verificado en la app con Proyectos → Actualizar → Abrir → Resultado. La lista mostró «Video listo» y el reproductor de la versión 1 avanzó con imagen visible. La descarga muestra 40,2 MB. La duración de 3,3 s del resumen del guion corresponde a la narración. El MP4 contiene 34,5 s. El editor aún no reconstruye las 17 tomas y la mezcla musical. Queda pendiente una opción general para importar un montaje externo. Comprobación de la copia de este proyecto sin repetir la importación si ya está disponible.
+
+```sh
+python3 pruebas/proyeccion/vincular.py
+cmp releases/Mac/Menos-yo/Menos-yo.mp4 "$HOME/Library/Application Support/Ferimenty/proyectos/d70cd25d-42ab-493b-abbe-9743f92116e0/renders/video_v1.mp4"
+```
+
+## Menos yo · 2026-12-28
+
+Corto original para el proyecto `d70cd25d-42ab-493b-abbe-9743f92116e0`. Ferimenty generó los dos fragmentos de Mateo. El montaje musical usa el motor Rust instalado por línea de comandos, pistas de tiempo propias y composición con FFmpeg y Python. Se decidió así para respetar la pausa, el audio del meme y el final de la canción sin añadir narración artificial. La primera entrega dejó la biblioteca en AUDIO_LISTO. Después se vinculó el MP4 maestro como versión 1 y el proyecto ya figura en ENSAMBLADO. El MP4 final y el paquete fuente se entregaron por separado. Para integrar este flujo en el editor queda admitir un audio maestro con escenas cronometradas independientemente de la voz.
+
+Mac arm64, macOS 26.6.2, Ferimenty instalado, perfil local, FFmpeg 9.1. Se revisaron muestras de cada toma, dos pases animados de baja resolución y fotogramas Full HD antes de exportar. Se corrigieron el gesto de celebración, el abrazo y la transferencia del broche. [Edición y comandos](../pruebas/proyeccion/README.md) · [Montaje](../pruebas/proyeccion/montaje.json) · [Fotogramas](../pruebas/proyeccion/main.jpg) · [Control](../pruebas/proyeccion/control.json) · [Video](../releases/Mac/Menos-yo/Menos-yo.mp4).
+
+Resultado verificado. El render tardó 5 min 6 s. El archivo H.264 vertical de 1080 × 1920 contiene 1.035 fotogramas a 30 fps y audio AAC estéreo a 48 kHz. Ambas pistas duran 34,5 s. La decodificación completa pasó, los ocho cuadros casi negros pertenecen al fundido final y la correlación de la pista de audio en mono con la mezcla fue 0,99986. Se comprobó la integridad del ZIP y de la copia del MP4 en Documentos. La [portada PNG](../releases/Mac/Menos-yo/Portada.png) se entrega en la carpeta local, separada del campo SVG de la app. La sugerencia de publicación quedó guardada localmente. No se publicó en redes.
+
+```sh
+cd pruebas/proyeccion
+env/bin/python control.py ../../releases/Mac/Menos-yo/Menos-yo.mp4
+unzip -tq ../../releases/Mac/Menos-yo/Menos-yo-fuentes.zip
+```
+
+## Codificación por clip, geometría y edición parcial · 2026-12-28
+
+Decisión. Conservar clips reutilizables y aplicar el ASS local durante su primera codificación en proyectos con RGB24 y fuentes predeterminadas. Se corrigió una discrepancia entre precálculo y montaje mixto que provocaba repetir trabajo. El motor v2 prepara las transformaciones y sólidos estáticos una vez. El MCP admite correcciones del original por revisión, ruta e identificador con validación completa. [Alcance](estado-3d-y-tiempos.md#codificación-por-clip-geometría-compartida-y-edición-parcial) · [Pasos para integrar](integracion-3d-agentes.md#montaje-rgb-y-edición-parcial).
+
+Resultado en macOS arm64, Cargo test y motor dev. Pasaron 36 pruebas seleccionadas. [20 del plan](../pruebas/rgb-geometria-delta/plan.log), [7 del adaptador](../pruebas/rgb-geometria-delta/ffmpeg.log), [3 del motor](../pruebas/rgb-geometria-delta/geometry.log), [1 de edición](../pruebas/rgb-geometria-delta/patch.log) y [5 de integración con dependencias simuladas](../pruebas/rgb-geometria-delta/integration.log). Se comprobó que una edición inválida o desactualizada se rechaza y que una corrección válida requiere nueva revisión. El montaje reutilizó el clip aprobado sin volver a abrir el motor.
+
+Dos pruebas del adaptador utilizaron FFmpeg real y entrada RGB sintética de uno y dos segundos. La de 256 × 320 y 30 fps verificó audio presente, copia de video, marca, limpieza y reutilización. Al cambiar una palabra del primer clip la comparación en gris detectó diferencias en esa mitad y coincidencia exacta de los 30 cuadros de la segunda. En el motor coincidieron los bytes RGB24 de 20 cuadros de 80 × 96 en cinco ejemplos, según las huellas [antes](../pruebas/rgb-geometria-delta/before.txt) y [después](../pruebas/rgb-geometria-delta/after.txt) del cambio. La referencia anterior se tomó con el binario dev previo usando el [mismo script](../pruebas/rgb-geometria-delta/compara.py).
+
+Pendientes de empaquetado, revisión de sincronía con voz real y medición de tiempo, memoria y tamaño en un proyecto completo. No se lanzó una exportación larga ni se usaron subagentes.
+
+```sh
+D=pruebas/rgb-geometria-delta
+M=tools/ferimenty-3d/Cargo.toml
+mkdir -p "$D"
+cargo test --locked -p ferimenty-render-plan --lib -- argv::tests plan::tests >"$D/plan.log" 2>&1
+cargo test --locked -p ferimenty-adapter-ffmpeg --test raw -- --include-ignored >"$D/ffmpeg.log" 2>&1
+cargo test --locked -p ferimenty-app --lib edit_by_id_append >"$D/patch.log" 2>&1
+cargo test --locked -p ferimenty --test scene3d -- mcp_partial_edit approved_background_clip_is_reused the_guide_example_is_accepted_and_reviewable previews_reuse_only_matching_frames batches_report_every_error >"$D/integration.log" 2>&1
+cargo test --locked --manifest-path "$M" --bin ferimenty-3d -- geometry_keeps_moving_children seeking_a_split camera_move_and_linear >"$D/geometry.log" 2>&1
+cargo build --locked --manifest-path "$M" >>"$D/geometry.log" 2>&1
+target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$M" | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+python3 "$D/compara.py" "$target/debug/ferimenty-3d" >"$D/after.txt"
+diff -u "$D/before.txt" "$D/after.txt"
+```
+
+**Instalado el 2026-12-28 (noche).** Paquete de `build-app.sh` con todo lo anterior de este día. Prueba con una copia de `pruebas/3d-nube` (5 escenas, 22,9 s, 1080 × 1920), una pasada por caso y con otros procesos de macOS ocupando CPU:
+
+| Montaje | Versión previa | Instalada |
+|---|---:|---:|
+| Sin clips adelantados | 48,7 s | 40,3 s |
+| Con los 5 clips adelantados (48,9 s de fondo) | no existía | 1,8 s |
+
+Audio decodificado idéntico, PSNR media de 48 dB y archivo 14 % mayor (9,2 frente a 8,0 MB). Cuatro cuadros difieren más porque cambia el momento de un subtítulo. Pasan `scene3d`, `arch`, el motor y `smoke-app.sh --render`.
+
+Pendientes conocidos. (1) Con `host_lock = "auto"`, si un proceso adelanta clips, otro que monta recibe `RESOURCE_BUSY`; la prioridad solo funciona dentro de la misma instancia. (2) Un cierre a mitad del adelanto deja un `.part.mov` en `renders/.clips`. (3) Falla `examples_are_clean_and_documented_scenes_compile` por el bloque de acciones de `docs/biblioteca-3d.md`, que no es una escena. Respaldo de base y cuenta: `releases/Mac/Respaldos/20261228-antes-codificacion-por-clip/` (la app se borró el 2026-12-29).
+
+## Caché de vistas previas y renderizado progresivo · 2026-12-28
+
+Decisión. Conservar solo los fotogramas de previsualización en memoria acotada y recalcular las comprobaciones. Preparar en segundo plano clips ya aprobados, uno por vez, usando la misma ruta RGB24 y el mismo codificador de montaje. Se validan de nuevo las entradas y la revisión antes del trabajo. Las tareas interactivas de la misma instancia tienen prioridad. [Integración y comprobación del paquete](integracion-3d-agentes.md#caché-y-clips-en-segundo-plano).
+
+Resultado en macOS arm64, Cargo dev/test. [Comprobación de cuatro crates](../pruebas/cache-progresiva-3d/check.log) con avisos previos, [1 prueba de expulsión de caché](../pruebas/cache-progresiva-3d/lru.log), [4 de integración con motor y codificador simulados](../pruebas/cache-progresiva-3d/integration.log) y [6 del adaptador de video](../pruebas/cache-progresiva-3d/ffmpeg.log) correctas. Una prueba del adaptador usó FFmpeg real para comparar el audio y video decodificados de dos montajes de un segundo a 64 × 64 y 30 fps con fuente RGB sintética. El resultado coincidió y el montaje precalculado reutilizó el clip. Las otras cinco usaron FFmpeg simulado. Se probó la interrupción de un productor bloqueado sin clip parcial ni cargo de cupo. Sin subagentes, exportaciones largas ni cambios a los proyectos del usuario.
+
+Pendientes empaquetado, convivencia entre procesos y medición del ahorro en una historia real. [Alcance y límites](estado-3d-y-tiempos.md#vistas-previas-y-renderizado-progresivo).
+
+```sh
+D=pruebas/cache-progresiva-3d
+mkdir -p "$D"
+cargo check --locked -p ferimenty-app -p ferimenty-adapter-ffmpeg -p ferimenty-adapter-capture-chromium -p ferimenty-adapter-mcp >"$D/check.log" 2>&1
+cargo test --locked -p ferimenty-app --lib preview_lru_keeps_recent_hits >"$D/lru.log" 2>&1
+cargo test --locked -p ferimenty --test scene3d -- previews_reuse_only_matching_frames approved_background_clip_is_reused fresh_preview_preempts batches_report_every_error_keep_the_good_ones_and_preview_as_sheets >"$D/integration.log" 2>&1
+cargo test --locked -p ferimenty-adapter-ffmpeg --test raw -- --include-ignored >"$D/ffmpeg.log" 2>&1
+```
+
+## Rendimiento del editor 3D y los lotes · 2026-12-28
+
+Decisión. Renderizar el cuadro usado por el editor manteniendo el tiempo de la secuencia original. Se conservan RGB anterior y JPEG para motores sin esta opción. Compartir las huellas de modelos y fondos durante una consulta, reutilizar los comprobantes leídos y reducir las copias de documentos al entregar y validar. La dirección artística, las vistas de revisión y la codificación final se mantienen.
+
+En macOS arm64, perfil Cargo test y motor debug, pasaron [1 prueba del motor con cuatro combinaciones de fonemas y AA](../pruebas/rendimiento-editor-3d/poster.log), [4 del adaptador con motores simulados](../pruebas/rendimiento-editor-3d/adapter.log) y [8 de flujo con capturador simulado](../pruebas/rendimiento-editor-3d/flow.log). [Prueba breve con el motor real](../pruebas/rendimiento-editor-3d/compara.log) a 144 × 256 con cinco pares idénticos, mediana de 24,36 a 17,60 ms tras el calentamiento. [Alcance de la medición](estado-3d-y-tiempos.md#imagen-del-editor-y-comprobación-de-escenas-compartidas). Pendientes [empaquetado](integracion-3d-agentes.md#imagen-del-editor-y-rendimiento-por-lote) y medición de extremo a extremo en un proyecto nuevo.
+
+```sh
+D=pruebas/rendimiento-editor-3d
+mkdir -p "$D"
+M=tools/ferimenty-3d/Cargo.toml
+cargo test --locked --manifest-path "$M" --test poster -- --nocapture > "$D/poster.log" 2>&1
+cargo test --locked -p ferimenty-adapter-capture-chromium --test rgb > "$D/adapter.log" 2>&1
+cargo test --locked -p ferimenty --test scene3d -- performance_review_tracks_content_and_requires_motion expressive_actor_uses_only_its_dialogue_in_preview story_v1_and_hand_files_get_editor_images_with_or_without_rgb24 assembly_lists_everything_missing_and_approval_is_by_token batches_report_every_error_keep_the_good_ones_and_preview_as_sheets scenes_with_current_3d_show_no_2d_warnings own_models_and_sets_are_designed_cited_and_only_their_scenes_go_stale single_frame_editor_and_legacy_rgb_write_identical_pngs > "$D/flow.log" 2>&1
+target=$(cargo metadata --no-deps --format-version 1 --manifest-path "$M" | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+python3 "$D/compara.py" "$target/debug/ferimenty-3d" > "$D/compara.log"
+```
+
+## Dirección libre para agentes 3D · 2026-12-28
+
+Decisión. Las indicaciones del MCP se organizan por intención, diseño, puesta en escena, voz, ritmo y revisión. La [guía común](direccion-agentes-3d.md) viaja en el recurso v2. El agente elige si usar actores, cortes o un plano sostenido. Los ejemplos de un proyecto no definen las instrucciones del siguiente. La modalidad v3 para dos personajes mantiene su propio anexo. No se añadieron llamadas ni campos obligatorios.
+
+Resultado en macOS arm64, Cargo test local con perfil de depuración y motor de prueba en integración. [8 pruebas de auditoría](../pruebas/direccion-general/audit.log) y [5 de integración](../pruebas/direccion-general/mcp.log) pasaron. Se comprobaron el movimiento heredado del padre, la distinción entre cámara, piezas y acción explícita, la detección de repeticiones, el recurso con su ejemplo y la revisión por lotes. El recurso v2 midió 25 742 bytes. Las pruebas no evalúan la calidad artística. Pendientes [empaquetado y verificación del MCP instalado](integracion-3d-agentes.md) y medición con proyectos nuevos. Sin render largo ni agentes adicionales.
+
+```sh
+D=pruebas/direccion-general
+mkdir -p "$D"
+cargo test --locked -p ferimenty-app --lib -- scene3d::audit::tests:: scene3d::audit::direction_tests::catches_templates_and_wrong_cameras scene3d::audit::staging::tests::travel_ignores_pan_and_arm_rotation >"$D/audit.log" 2>&1
+cargo test --locked -p ferimenty --test scene3d -- the_guide_example_is_accepted_and_reviewable performance_review_tracks_content_and_requires_motion batches_report_every_error_keep_the_good_ones_and_preview_as_sheets http_and_mcp_save_the_same_choice the_2d_or_3d_question_is_required_only_when_3d_exists --nocapture >"$D/mcp.log" 2>&1
+```
+
+## Auditoría de la comida que pelea · 2026-12-28
+
+[Diagnóstico del proyecto Claude](estado-3d-y-tiempos.md) y [guía de dirección](biblioteca-3d.md#del-guion-al-plano). Proyecto y MP4 originales conservados. macOS arm64, MCP instalado para lectura y Cargo debug local para comprobaciones. La entrega por lotes recupera el detalle por plano, la auditoría separa el arte 2D y los nodos conservan sus cambios. [Prueba de continuidad](../pruebas/claude-direccion/continuity.log) y [tres pruebas MCP](../pruebas/claude-direccion/mcp2.log) correctas. El recurso principal midió 26 170 bytes y el anexo v3 separado 16 684, antes del último párrafo de documentación. Pendientes empaquetado y medición de extremo a extremo.
+
+```sh
+D=pruebas/claude-direccion
+python3 "$D/resumen.py"
+cargo test --locked -p ferimenty-scene --lib prop_continuity
+cargo test --locked -p ferimenty --test scene3d -- the_guide_example batches_report three_d_manifest_uses_real --nocapture
+E=tools/ferimenty-3d
+cargo run --locked --manifest-path "$E/Cargo.toml" -- direct < "$D/b13-inicio.json" >/dev/null
+cargo run --locked --manifest-path "$E/Cargo.toml" -- direct < "$E/examples/biblioteca/regalo-vivo.json" > "$D/ejemplo.json"
+cargo run --locked --manifest-path "$E/Cargo.toml" -- frames "$D/frames" 144 256 24 6 < "$D/ejemplo.json"
+```
+
+## Dirección de objetos y tiempos de preparación · 2026-12-28
+
+Se revisó el [informe de tiempos](estado-3d-y-tiempos.md). Se priorizaron la autoría y los avisos durante la entrega. Se cargan los diseños una vez por lote, se evitan copias de reparto y se limita la lectura de documentos de una vista previa a su escena. [Los gestos nuevos](biblioteca-3d.md#objetos-en-la-mano-y-dirección-de-la-acción) generan claves habituales de v2. El cálculo de muñeca se comparte con la auditoría de contacto. La composición da avisos orientativos de rostro, subtítulos y espacio vertical.
+
+macOS arm64 local, perfil de pruebas Cargo y motor debug, sin proveedor de voz. Pasaron 26 pruebas distintas de los filtros de [escena](../pruebas/direccion-objetos/scene.log), [encuadre](../pruebas/direccion-objetos/staging.log), [lotes](../pruebas/direccion-objetos/batch.log) y [MCP](../pruebas/direccion-objetos/mcp.log). Una prueba dependiente de un proyecto local quedó omitida. Se inspeccionaron [cinco cuadros de una entrega](../pruebas/direccion-objetos/entrega.jpg). Pendientes el empaquetado, medir tiempos reales y validar subtítulos en el MP4. El gesto pour no genera líquido.
+
+```sh
+cargo test --locked -p ferimenty-scene --lib '3d::'
+cargo test --locked -p ferimenty-app --lib 'staging::'
+cargo test --locked -p ferimenty --test scene3d -- batches_report_every_error own_models_and_sets
+cargo test --locked -p ferimenty-adapter-mcp --lib scene_3d_tools
+D=pruebas/direccion-objetos
+E=tools/ferimenty-3d
+mkdir -p "$D"
+cargo run --locked --manifest-path "$E/Cargo.toml" -- direct < "$E/examples/biblioteca/entrega.json" > "$D/entrega.json"
+cargo run --locked --manifest-path "$E/Cargo.toml" -- frames "$D/frames" 256 144 24 5 < "$D/entrega.json"
+ffmpeg -v error -y -i "$D/frames/f%05d.jpg" -vf tile=5x1 -frames:v 1 -q:v 2 "$D/entrega.jpg"
+```
+
+## Versión instalada con stride y calle detallada · 2026-12-27, 20:14
+
+Se compilaron juntos núcleo y motor y se instaló en `/Applications` (copia en `releases/Mac/Ferimenty.app`). SHA-256: `ferimenty` `28e2c6f0f0d42b8c…`, `ferimenty-3d` `6f0c860121961fa9…`.
+
+- La marca de caché 3D pasa a `3-avenue8`: el motor nuevo dibuja distinto los mismos documentos (brazos y piernas articulados) y sin el cambio se mezclaban tomas viejas y nuevas. Al reensamblar un proyecto 3D sus tomas se rehacen.
+- `ferimenty-app` ya no depende de `image` (regla de `arch`): el PNG del editor lo codifica `ferimenty_scene::image_metrics::rgb_to_png`.
+- Validado por MCP con el paquete: [criatura con stride y detail](../pruebas/3d-rgb/mcp-criatura.py) hasta el MP4 y [historia 3D, cupo y salida 2D](../pruebas/3d-rgb/mcp-real.py). Pruebas: motor 58; escena, app, testkit, captura, FFmpeg y scene3d 530; ninguna fallida. `smoke-app.sh --render` correcto. No se repitió el workspace completo.
+- Pendiente: video largo con voz e IA reales, Windows y web.
+
+## Relevo para compilar la app con stride · 2026-12-27
+
+Se consolidaron los componentes, el empaquetado y las comprobaciones en la [guía del siguiente agente](integracion-3d-agentes.md). Revisión documental local en macOS arm64 con Python 3 y Bash. Se contrastaron las rutas con los scripts de despliegue y se verificó la sintaxis del bloque Bash. Para reproducir desde la raíz usa `sed -n '/^```bash$/,/^```$/p' docs/integracion-3d-agentes.md | sed '/^```/d' | bash -n`. Se mantiene como evidencia la [prueba de suelas](../pruebas/paso-criatura/test.log). Quedan pendientes la nueva compilación y la validación de stride y street.detail desde el MCP empaquetado. Esta actualización solo modifica documentación.
+
+## Patas independientes y detalle ambiental · 2026-12-27
+
+Se reutilizó el apoyo por distancia para criaturas bípedas custom con stride. La calle admite detalle opcional. [Integración](descubrimiento-3d.md#criaturas-bípedas-y-detalle-de-calle). En macOS arm64 con motor Rust release local se renderizó [una toma](../releases/Mac/Paso-criatura.mp4) de 2 s, 576 × 384 a 24 fps. Se inspeccionaron [seis cuadros](../pruebas/paso-criatura/paso.jpg) y pasó [la prueba de suelas](../pruebas/paso-criatura/test.log) en 201 instantes. Sin agente adicional, voz ni empaquetado de la app. Pendientes las pruebas de integración MCP, desniveles y cuadrúpedos.
+
+```sh
+D="$PWD/pruebas/paso-criatura"
+cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml creature_soles
+cargo run --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml -- video "$D/paso.mp4" 576 384 24 48 < "$D/paso.json"
+```
+
+## El helado fugitivo · 2026-12-27
+
+Se decidió que el agente pudiera definir qué se descubre, quién lo mira y cuándo lo ve el espectador, además de elegir la cámara. [Guía de integración](descubrimiento-3d.md). En macOS arm64 se probó el MCP por stdio con perfil media-voz y motor release en datos aislados. El agente inventó una historia de 65 palabras, dirigió 20 planos, usó cinco casas generadas por street, revisó 36 imágenes y ajustó la persecución. Se añadió la estimación framing durante la prueba, después de iniciar el agente. [Pasos para repetir la generación](../pruebas/descubrimiento/README.md).
+
+[El MP4 de prueba](../releases/Mac/Helado-fugitivo.mp4) tardó 128,7 s desde la petición de montaje hasta la confirmación. [Decodificación](../pruebas/descubrimiento/verificacion.json) de 600 cuadros sin negros y pistas de 20 s, 720 × 1280 a 30 fps. [Los 12 cortes por palabra](../pruebas/descubrimiento/cortes.json) quedaron a 0,7 cuadros o menos de la marca del subtítulo, midiendo el mayor cambio de imagen en ±5 cuadros. [La app compilada](../pruebas/descubrimiento/release-check.json) registró un plano sin muestra de los 20. Se inspeccionó [la entrada a la casa](../pruebas/descubrimiento/puerta.jpg) con `ffmpeg -ss 8.43 -i releases/Mac/Helado-fugitivo.mp4 -vf scale=200:-2 -frames:v 1 pruebas/descubrimiento/puerta.jpg`. [Whisper](../pruebas/descubrimiento/transcripcion.txt) reconoció «asume» donde el guion dice «asomé». Queda verificar la pronunciación. Las patas del helado se desplazan juntas y conviene articularlas por separado en otra prueba.
+
+Pasaron [202 pruebas de bibliotecas](../pruebas/descubrimiento/libs2.log), [57 del motor](../pruebas/descubrimiento/engine-tests.log) y [24 de integración](../pruebas/descubrimiento/int.log), con nueve omitidas. La proyección es una aproximación geométrica y quedan pendientes evaluar oclusiones automáticas, escucha humana y compatibilidad con Windows.
+
+```sh
+D="$PWD/pruebas/descubrimiento"
+M="$PWD/releases/Mac/Helado-fugitivo.mp4"
+cargo test --locked -p ferimenty-app -p ferimenty-scene -p ferimenty-adapter-mcp --lib
+cargo test --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml
+cargo test --locked -p ferimenty --test scene3d
+bash deploy/macos/build-app.sh --out "$PWD/releases/Mac/Descubrimiento-$(date +%s)/Ferimenty.app"
+(cd "$D" && python3 verificar_direccion.py && python3 comprobar_paquete.py)
+python3 "$D/verificar.py" "$M"
+python3 "$D/cortes.py" "$M"
+bash "$D/audio.sh" "$M"
+```
+
+comprobar_paquete.py usa el paquete de Descubrimiento. Para verificar otra compilación, cambia B al directorio Contents/Resources correspondiente. audio.sh usa whisper-cli y el modelo ggml-base-q5_1.bin de pruebas/revision-t4-antiguo.
+
+## Dirección vertical y apoyo de pies · 2026-12-27
+
+Se priorizó que un agente pudiera ilustrar una frase con varias tomas. Se añadieron direct.cuts y shot_review, y el motor articula extremidades y fija el apoyo en recorridos rectos. [Guía de integración](direccion-vertical.md). Prueba autónoma en macOS arm64 con perfil media-voz, MCP por stdio y motor release. El agente inventó [Entrega exprés](../releases/Mac/Entrega-expres.mp4), preparó cuatro frases con 19 planos y revisó 36 imágenes. El informe por plano se incorporó tras ese ensayo. Se mantuvo la instalación de usuario intacta. Quedan pendientes los suelos irregulares, Windows y la evaluación auditiva.
+
+Pasaron 199 pruebas de bibliotecas, 24 de integración y 55 del motor, con nueve omitidas. El paquete arm64 (paquete ya borrado) devolvió [los 19 planos con muestras](../pruebas/direccion-vertical/release-check.json). [FFmpeg](../pruebas/direccion-vertical/verificacion.json) decodificó 600 cuadros a 30 fps, 1080 × 1920, 20 s de imagen y audio. [Los siete cortes por palabra](../pruebas/direccion-vertical/cortes.json) coinciden con un salto visual a medio cuadro o menos del subtítulo resaltado, midiendo la zona superior y buscando el pico de cambio en ±5 cuadros. No se midió la fonética. Desde assemble_video hasta la respuesta final de get_job pasaron 230 s con compilación concurrente. El jardín se insinúa con flores al pie de las ventanas. En próximos ensayos pedir una vista subjetiva del lugar que se descubre y anticipar el efecto inicial.
+
+Desde la raíz se pueden repetir las verificaciones con los siguientes comandos en macOS. Los registros están en [pruebas/direccion-vertical](../pruebas/direccion-vertical).
+
+```sh
+D="$PWD/pruebas/direccion-vertical"
+cargo test --locked -p ferimenty-app -p ferimenty-scene -p ferimenty-adapter-mcp --lib
+cargo test --locked -p ferimenty --test scene3d
+cargo test --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml
+cargo build --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml
+bash deploy/macos/build-app.sh --out "$PWD/releases/Mac/Ensayo-$(date +%s)/Ferimenty.app" --engine-3d "$D/bin/ferimenty-3d"
+(cd "$D" && python3 verificar_direccion.py && python3 comprobar_paquete.py)
+python3 "$D/verificar.py" releases/Mac/Entrega-expres.mp4
+python3 "$D/cortes.py" releases/Mac/Entrega-expres.mp4
+```
+
+Para repetir la producción en una carpeta de pruebas nueva, copia los scripts Python, los dos TXT de narración (narracion y larga) y los ejecutables en bin. Con la voz local configurada, ejecuta allí con python3 los scripts mcpclient, base, arrancar, voz, ajuste y planes en orden. Ejecuta `python3 probar.py 1 2 3 4`, inspecciona las imágenes y corrige si procede. Solo tras revisarlas ejecuta `python3 probar.py ok1 ok2 ok3 ok4` y `python3 montar.py`. La exportación consume cuota del perfil usado.
+
+## Movimiento continuo y anticipación · 2026-12-27
+
+- Se añadieron interpolación monótona, carrera y marcha con contrapeso, caída amortiguada y grupos de vegetación. Se actualizó el control de contacto y la guía MCP. [Contrato y comandos](movimiento-natural-3d.md).
+- Mac arm64, motor Rust release y FFmpeg. [Comparación](../releases/Mac/Rayo-comparativa.mp4) sobre las cuatro tomas de Rayo con dirección manual. 542 cuadros en 1080p y AAC idéntico. [Auditoría MCP con media-voz en copia aislada](../pruebas/rayo-movimiento/audit.json). Verificar con `cd pruebas/rayo-movimiento && python3 smoke.py`. Para renderizar usar `python3 pilot.py movie && bash verify.sh` en la misma carpeta.
+- Pendiente probar apoyo continuo de pies, otro guion autónomo y Windows. La aplicación de desarrollo se conserva separada de la instalación.
+
+## Puesta en escena 3D y La fuga de Rayo · 2026-12-27
+
+- Se cruzan plan visual y movimiento, se miden foco, desplazamiento y contacto, se avisa de reparto estacionario y se informa de la velocidad recomendada en MCP. [Integración y comandos](puesta-escena-3d.md).
+- Mac arm64, media-voz y motor release. El agente inventó y dirigió [La fuga de Rayo](../releases/Mac/La-fuga-de-Rayo.mp4). Se retomó el proyecto aislado tras una interrupción. Montaje de 49,45 s, salida 1080p de 18,07 s. [Resultados y límites](../pruebas/agente-escena/README.md). Las cuatro tomas superan los controles. El antiguo detalle del pastel se rechaza por falta de foco.
+- Reproducir con `python3 pruebas/agente-escena/comprobar_paquete.py` y `python3 pruebas/agente-escena/verificar.py releases/Mac/La-fuga-de-Rayo.mp4`. Pendientes de validación la escucha, las oclusiones complejas y Windows. Paquete Mac de desarrollo separado de la instalación.
+
+## La dieta del pastel · Prueba autónoma del MCP 3D · 2026-12-27
+
+- Agente externo con decisiones creativas delegadas, MCP de Direccion-Palanca por stdio, perfil media-voz en Mac arm64, datos de prueba aislados. Se conservó la primera exportación sin retoques. [Ensayo y registro](../pruebas/agente-3d/README.md) · [Video](../releases/Mac/La-dieta-del-pastel.mp4).
+- Resultado. Cuatro tomas con revisión vigente, 18,23 s, 547 cuadros, 1080p y 51 eventos de subtítulos. 236,4 s desde la primera consulta hasta el estado final. 86,3 s de ensamblado. Verificar con `cd pruebas/agente-3d && python3 verificar.py ../../releases/Mac/La-dieta-del-pastel.mp4`.
+- Pendiente. Contrastar el tamaño del sujeto contra el tipo de plano solicitado, evitar la doble aceleración y probar desplazamientos e interacción física. En este ensayo ambos personajes permanecieron junto a una mesa.
+
+## Dirección 3D y prueba aislada de la palanca · 2026-12-27
+
+- Decisión. Separar en MCP la entrega y auditoría 3D del dibujo SVG. Usar snapshots por escena, palabras del audio para el contacto, mecanismos enlazados y revisión de nueve cuadros. Generar la miniatura de editor desde el motor. [Contrato, límites y reproducción](direccion-palanca.md).
+- Resultado en Mac arm64, perfil media-voz con FFmpeg y motor release. [Regresión de planes](../pruebas/3d-palanca/reg2.log) con 25 originales rechazadas y 4 nuevas aceptadas. [MCP con dobles de prueba](../pruebas/3d-palanca/mcp-test.log) y [copia con motor real](../pruebas/3d-palanca/final-real.log) correctos. [Piloto de 25,80 s](../releases/Mac/Palanca-3D-1080p.mp4) en 1920 × 1080, 774 cuadros, AAC y subtítulos. [Antes y después](../releases/Mac/Palanca-comparativa.mp4). Montajes de 94,08 y 135,83 s con cargas distintas. El segundo coincidió con compilaciones. Sin cambios en la instalación ni en el proyecto original.
+- Reproducir en este Mac con `PALANCA_VIDEO=1 bash pruebas/3d-palanca/integration.sh` y `bash pruebas/3d-palanca/verify.sh`. Para la regresión MCP usar `cargo test --locked -p ferimenty --test scene3d three_d_manifest`. [Comprobación del paquete](../pruebas/3d-palanca/bundle-check.log) y [tomas editables](../releases/Mac/Direccion-Palanca/Tomas-editables.zip).
+- Pendiente. Probar una historia nueva con un agente autónomo, interfaz de escritorio, distribución firmada y Windows. La detección de caras es aproximada, pull está limitado al brazo derecho frontal y la aprobación por toma no certifica el montaje completo.
+
+## Diagnóstico del proyecto de la palanca · 2026-12-27
+
+- [Informe y evidencia](../pruebas/diagnostico-palanca/README.md). Mac arm64, app instalada, consulta MCP y SQLite de solo lectura. Las 25 tomas omiten la cámara planificada y en 23 aparecen cajas duplicadas. Quitar esas cajas en memoria recuperó las piernas en b01. Reproducir con `cd pruebas/diagnostico-palanca && python3 audit.py && python3 isolate.py`.
+- Pendiente separar la dirección 3D del respaldo SVG y validar contacto, cámara y continuidad en s16–s19. No se cambió el proyecto, la app ni el MP4.
+
+## Actuación reutilizable en bloques · 2026-12-27
+
+- [Guía de actuación](direccion-3d.md#actuación-de-rostro-y-diálogo-en-v2). Modelo actor, expresiones, giro de cabeza, parpadeos y articulación de un hablante v2. Reutiliza las curvas y fonemas de v3. La app deriva la voz para la vista y el ensamblado. Los bloques antiguos sin face siguen iguales. Se especializaron las distancias por geometría y se distribuyen los cuadros con una cola acotada y salida ordenada.
+- Mac arm64, Rust release y FFmpeg. [Mediciones y comandos](../pruebas/3d-actuacion/README.md). Prueba Full HD de 5,83 s. Media de 2,919 a 2,673 s por 18 cuadros en la prueba controlada con actuación. Pasaron 48 pruebas del motor y 23 de integración, con una omitida en cada grupo. Reproducir con `cargo test --locked -p ferimenty --test scene3d` y `(cd pruebas/3d-actuacion && bash video.sh)`.
+- [Motor de entrega](../releases/Mac/Actuacion-3D/ferimenty-3d). Compilar el núcleo y el motor juntos para la siguiente app. Mantener los archivos de src/performance, el ejemplo expressive.json y el catálogo compartido. Pendientes validar en paquete, otras plataformas y una producción larga. No se sustituyó la instalación.
+
+## Relevo para la próxima compilación 3D · 2026-12-26
+
+- [Guía para el agente de integración](relevo-3d-1080p.md). Se separó el empaquetado del motor ya optimizado de la futura conexión RGB24 por clip y de una posible exportación de una sola pasada.
+- Mac arm64, ejecutable release independiente. `releases/Mac/Render-1080/ferimenty-3d rgb24 - 320 568 30 3 < tools/ferimenty-3d/examples/classic.json | wc -c` devolvió [1 635 840 bytes](../pruebas/3d-relevo/bytes.txt). SHA-256 igual al motor fast del ensayo. Enlaces locales y sintaxis Bash de la guía comprobados.
+- Pendientes para el responsable de la entrega la compilación del paquete, pruebas de integración, caché, cancelación y validación de plataforma. En este paso solo se documentó y verificó el binario existente. Sin cambios a la aplicación instalada.
+
+## Gallina Full HD y salida RGB24 · 2026-12-26
+
+- [Video completo](../releases/Mac/Ferimenty-Gallina-1080p.mp4) en 408,72 s en Mac arm64, CPU, Rust release y FFmpeg. Se renderizaron las 30 tomas originales desde JSON y se compuso ASS con una sola codificación. Audio AAC v2 idéntico. Decodificación completa y muestreo visual. 5400 cuadros, 30 fps, 180 s.
+- [Pruebas y reproducción](../pruebas/gallina-1080/README.md). Ejecutar `cd pruebas/gallina-1080 && bash verify.sh && python3 compare.py`. Las mejoras posteriores de paisaje, sombras y ACES redujeron el tiempo agregado un 17 % en muestras Full HD con RGB idéntico. Motor con 46 pruebas activas aprobadas y una omitida. Clippy limpio.
+- La [salida directa](motor-3d.md#salida-directa-rgb24) está en la CLI. Pendiente evaluar su integración con caché y reanudación en la app y medir la variante optimizada en otro video completo. Sin cambios a la instalación ni al proyecto original.
+
+## Catálogo 3D y render paralelo · 2026-12-26
+
+- La app y el MCP entregan el [cuerpo clásico y variantes](direccion-3d.md) al pedir estilo Roblox. El motor reparte fotogramas por CPU y conserva el orden y la calidad. Se instaló Bases-3D (paquete ya borrado) con el instalador atómico de macOS. Las sesiones abiertas deben reiniciarse para tomar el cambio.
+- Mac arm64, release, ocho núcleos. [Evidencia y reproducción](../pruebas/3d-bases/README.md). 120 JPEG iguales en cuatro pruebas. 22,37 a 5,40 s en tres tomas v2 y 11,93 a 2,90 s en la reconstrucción v3. 247 pruebas activas aprobadas, cinco omitidas. Reproducir con `cargo test --locked -p ferimenty --test scene3d` y `bash pruebas/3d-bases/bench.sh parallel` tras preparar el ejecutable según la guía.
+- Falta medir un flujo completo con montaje y voces. La revisión del fondo y la identidad entre planos siguen a cargo del agente. No se regeneró el video entero.
+
+## Dirección 3D y gallina · 2026-12-26
+
+- [Contrato y revisión](direccion-3d.md). Se añadieron pistas de actores y objetos, anatomía de bloques y controles de movimiento y revisión vinculados al contenido. Se limita la corrección de ritmo en 3D a desviaciones pequeñas.
+- Mac arm64, CPU. Reproducir con `cargo test --locked -p ferimenty --test scene3d` y los [comandos de pruebas y render](../pruebas/3d-direccion/README-gallina.md). Pasaron 15 de integración, 140 de núcleo de aplicación y MCP y 42 del motor, con cinco omitidas en total. Clippy del motor pasó.
+- Tras los pilotos se generó el [MP4 independiente](../releases/Mac/Ferimenty-Gallina-v2.mp4) con motor release y FFmpeg, voces y subtítulos reajustados. 576 × 1024, 5400 cuadros, 180 s de audio y video. Decodificación completa y [muestreo visual](../pruebas/3d-direccion/final.jpg).
+- Pendientes la revisión continua a velocidad normal, sincronización labial del avatar de bloques, exportación a 1080 × 1920 y validación de extremo a extremo mediante MCP con planes corregidos. Proyecto e instalación originales intactos. La compilación nueva está en `releases/Mac/Direccion-3D/`.
+
+## Conectar OpenCode y OpenClaw · 2026-12-26
+
+- `ferimenty connect` y la app conectan también OpenCode y OpenClaw (`crates/ferimenty/src/connect.rs`, edición puntual en `jsonc.rs`: orden y comentarios intactos; lo que no se entiende no se toca y se muestra el bloque).
+- Las instrucciones MCP dejan lo esencial en los primeros 2000 caracteres (OpenClaw no entrega más).
+- Probado solo con carpetas HOME temporales: ni OpenCode ni OpenClaw están instalados en esta Mac.
+
+## Elegir 2D o 3D al crear el proyecto
+
+- `ProjectSettings.animacion` (`"2d"`/`"3d"`, opcional); `render_engine` sigue siendo `animated_html`. Sin el campo, todo igual que antes.
+- `2d` ensambla sin 3D ni cupo. `3d` no se ensambla sin escenas 3D (`3d_scenes_missing`); con solo algunas, avisa `3d_partial`. `use_3d` de `assemble_video` manda sobre lo guardado.
+- Se rechaza 3D con solo IA local (`3d_needs_paid_ai`) o sin `animated_html`.
+- App: opción «Animado 3D» (`front/js/nucleo/animacion.js`), cupo por `GET /api/animacion-3d`. MCP: pregunta `animation`, obligatoria solo si hay motor 3D, y `create_project.animation`.
+- Una versión en otro idioma de un proyecto 3D no arranca sola: las escenas 3D no se copian.
+- Capturas en `pruebas/3d-integracion/menu/`.
+
+## App con motor 3D instalada · 2026-12-26
+
+Mac arm64. Instalada en /Applications y copiada a releases/Mac/Ferimenty.app. SHA-256 de `ferimenty` 7f3148d558e4ed2537d07cde29816dc3d7ccac57b6c4551514128c4d7b40d9d2 y de `ferimenty-3d` 723dab47e6427e4393fe85c6b866b8094ef1a248cc0194512573db0b2375c1d4. Versión anterior y copia de la base en releases/Mac/Respaldos/20261226-antes-3d. 1230 pruebas del workspace y 42 del motor correctas, 64 ignoradas. `smoke-app.sh --render` falla solo en la duración: scripts/verify-render.py compara con el audio sin acelerar y los proyectos usan 1,1x. Regla: gratis 1 video 3D por día UTC, premium sin tope, solo IA conectada por MCP. Pendientes: probar con IA y voz reales, fijar la clave raíz de producción e impedir su cambio por configuración, llevar el contador 3D al servidor, Windows y web.
+
+## Motor 3D integrado en la app · 2026-12-26
+
+Mac arm64. El 3D se entrega desde la IA de pago por MCP (`submit_story_3d`, `submit_scene_3d`, `preview_scene_3d`, `assemble_video` con `use_3d`). El motor se configura con `[capture] engine_3d` del perfil ("auto" por omisión: `ferimenty-3d` junto al ejecutable) y `build-app.sh` lo instala junto al núcleo. La IA local sigue en 2D y `FERIMENTY_3D_AUTO` sigue apagado. Sin documentos 3D el ensamblado no cambia. Detalle en la [guía de integración](integracion-3d-agentes.md).
+
+**Cupo 3D.** Gratis, con o sin cuenta y también sin licencia: 1 video 3D por día UTC. Premium con licencia firmada vigente y ligada al equipo: sin tope. Es un cupo aparte del cupo normal de videos. Se consume una vez por proyecto al producir un video con al menos una escena 3D; validar, entregar, previsualizar y reensamblar el mismo proyecto no cuentan, y un fallo o cancelación lo devuelve. Con el cupo agotado el ensamblado se detiene antes de renderizar y ofrece esperar, premium o `use_3d=false`.
+
+**Encuadre.** En lienzos cuadrados o verticales la cámara de v3 se ajusta, por toma, a lo que ocupan el reparto, el objeto compartido y las mallas que lo tocan, fuera de la zona de subtítulos ([framing.rs](../tools/ferimenty-3d/src/script/framing.rs)). En los ejemplos 9:16 la imagen crece de media un 43 %. Horizontal no cambia (1392 fotogramas idénticos) y v2 conserva su cámara escrita. `motion_tag` pasa a `3-avenue7`.
+
+**Reparto y acciones.** Si `define_beats` dejó el reparto de relleno, mandan los nombres de la memoria aprobada que se digan en la narración. La dirección 2D de una escena solo sustituye a la frase en el motor cuando la frase no nombra a nadie y la dirección sí; antes una dirección genérica borraba saludos y entregas. Lo detectó el [cliente MCP real](../pruebas/3d-integracion/mcp-real.py) contra la app empaquetada.
+
+**Límites conocidos.**
+
+- El contador es local (`estado.json`): se puede manipular borrando los datos o adelantando el reloj, hasta que lo lleve el servidor.
+- La clave raíz de licencias todavía llega por configuración (`FERIMENTY_CLOUD_ROOT_KEY`), igual que antes de este cambio.
+- Un proyecto que ya terminó un video 3D puede reensamblarse, incluso con contenido nuevo, sin volver a contar. Un cierre brusco a mitad del ensamblado deja gastado el cupo de ese día; ese mismo proyecto puede reintentar.
+- La interfaz web no tiene la opción `use_3d=false`.
+- En vertical y cuadrado el ancho que ocupan los dos actores sigue limitando su tamaño; queda cielo y suelo libre alrededor.
+
+**Evidencia.** Prueba de punta a punta con motor y FFmpeg reales, voz y modelo simulados: [horizontal](../pruebas/3d-integracion/horizontal.mp4) y [vertical](../pruebas/3d-integracion/vertical.mp4), con sus hojas de fotogramas. Con el encuadre nuevo: [horizontal](../pruebas/3d-integracion/horizontal-2.mp4), [vertical](../pruebas/3d-integracion/vertical-2.mp4) y el [video por MCP](../pruebas/3d-integracion/mcp-real.mp4). No se probó con voz ni modelo reales, con un cliente MCP real, con una licencia emitida por el servidor, ni en Windows o web. No se actualizó la aplicación instalada.
+
+## Traspaso del motor 3D · 2026-12-26
+
+Se documentó el flujo del núcleo al motor externo y FFmpeg en la [guía para agentes](integracion-3d-agentes.md). Revisión documental del código local en Mac, sin ejecutar compilaciones, pruebas ni renders. La pausa sigue vigente. La guía incluye los comandos para la próxima sesión y el pendiente de attach_phones.
+
+## Pausa a petición del usuario · 2026-12-26
+
+Mac arm64, CPU. [Avenida y fonemas](motor-3d.md#avenida-articulaciones-y-fonemas) incorpora mallas móviles con contacto unilateral, edificios detallados y actores orgánicos. [Video guardado](../releases/Mac/Ferimenty-3D-avenida.mp4) de 202 cuadros a 720p30 con voz y contacto. [Evidencia y pendientes](../pruebas/3d-avenida/README.md). La versión previa a la última extracción del validador pasó 38 pruebas del motor. Al añadir el lector opcional assets/3d/ID.phones.json falló la compilación por serde en ferimenty-app. Se sustituyó por serde_json y se pausó sin recompilar ni verificar el último cambio. El núcleo distribuido corresponde a la compilación anterior al lector. Al reanudar ejecutar cargo test --locked -p ferimenty-app --lib y la matriz del motor, recompilar y actualizar el núcleo. No se modificó la aplicación instalada.
+
+## Mallas estáticas, paisaje y fricación · 2026-12-26
+
+Mac arm64 por CPU. Se comparte la geometría de caras indexadas entre dibujo, reflejos, sombras y contacto con esferas. El [contrato](motor-3d.md#mallas-y-exteriores) añade exteriores y la voz v3 pondera la fricación PCM conservando la actuación en narración. CLI, núcleo y ZIP de Mac actualizados sin tocar la app instalada.
+
+[Prueba de 10,47 s](../releases/Mac/Ferimenty-3D-mallas.mp4) a 960 × 540 y 30 fps, con [duraciones verificadas](../pruebas/3d-mallas/info.json), [ambiente](../pruebas/3d-mallas/ambiente.jpg) y [narración arriba y diálogo abajo](../pruebas/3d-mallas/boca.jpg). Pasaron 33 pruebas del motor, 175 de aplicación y plan con dos omitidas y una de integración externa. Se evaluaron 10 000 posiciones de esfera y 2 400 escenas de la matriz general.
+
+Desde la raíz usar `(cd tools/ferimenty-3d && cargo test --release --locked -- --include-ignored --nocapture)` y `(cd pruebas/3d-mallas && FERIMENTY_3D_AA=2 python3 demo.py && python3 compare.py)` tras [preparar los ejecutables y el audio](../pruebas/3d-mallas/README.md). Para distribuir usar `cargo build --release --locked -p ferimenty -j 3` y `python3 tools/ferimenty-3d/package-mac.py` con los ejecutables copiados en releases/Mac. Pendientes contacto entre mallas móviles, cuerpos articulados, medición con fonemas anotados y comparación vertical con la referencia. No se verificó Windows.
+
+## Narración, obstáculos rotados y luz · 2026-12-26
+
+Mac arm64 por CPU. El [contrato de voz v3](motor-3d.md#narración-y-diálogo) separa actions, voice_role y speech. El núcleo omite la curva del narrador y de hablantes ambiguos. Contactos de esferas contra ocho formas orientadas, mapa de sombras de la luz principal, lámparas con caída por distancia y adaptación temporal de visemas por energía. Se actualizaron CLI y ZIP para Mac sin cambiar la aplicación instalada.
+
+[Video a 30 fps](../releases/Mac/Ferimenty-3D-relato.mp4), [comparación](../pruebas/3d-relato/final.jpg) y [duración](../pruebas/3d-relato/info.json). La misma voz de prueba aparece en dos tomas de 112 cuadros, seguidas de 90 cuadros de física sin voz. Ejecutar `cargo build --locked -p ferimenty-render-plan --example voice_3d && cargo build --release --locked -p ferimenty -j 3` y `cd pruebas/3d-relato && python3 demo.py` con el motor y el WAV locales. La prueba reemplaza el MP4. [Núcleo](../pruebas/3d-relato/core.log) y [174 pruebas de aplicación y montaje](../pruebas/3d-relato/app.log) con `cargo test --locked -p ferimenty-app -p ferimenty-render-plan --lib`, dos históricas omitidas.
+
+[30 pruebas del motor](../pruebas/3d-relato/engine.log) con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml -- --include-ignored --nocapture`. 6912 contactos orientados, 660 casos de velocidad y rebote, 2400 secuencias reducidas y verificación de la pose narrativa frente al silencio. La matriz de miniaturas no activa el mapa de sombras, revisado en los clips grandes. [Captura](../pruebas/3d-relato/capture.log) con `FERIMENTY_3D_BIN="$PWD/releases/Mac/ferimenty-3d" cargo test --locked -p ferimenty --test motion_media external_3d_frames -- --ignored`. Quedan pendientes las mallas dinámicas libres, validar fonemas contra anotaciones y medir paridad visual con la referencia.
+
+## Detalle, contactos y ocho formas labiales · 2026-12-26
+
+Mac arm64, CPU, Rust release. Se añadió simulación v2 a 240 Hz para esferas y cajas fijas, agarre cinemático y más detalle en personajes v3, además de alineación aproximada por letras y energía a 40 Hz. [Muestra](../releases/Mac/Ferimenty-3D-contacto.mp4) de 274 cuadros a 30 fps, audio y video de 9,133 s. [Informe con comandos y límites de las doce técnicas](../pruebas/3d-contacto/README.md). El núcleo CLI y el motor Mac se actualizaron por separado sin tocar la app instalada.
+
+Pasaron [28 pruebas del motor](../pruebas/3d-contacto/engine.log) con 660 combinaciones de impactos y 2400 secuencias, [113 de aplicación y 59 de montaje](../pruebas/3d-contacto/app.log), dos históricas omitidas. Repetir con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml -- --include-ignored --nocapture`. [Captura](../pruebas/3d-contacto/capture.log) con `FERIMENTY_3D_BIN="$PWD/releases/Mac/ferimenty-3d" cargo test --locked -p ferimenty --test motion_media external_3d_frames -- --ignored`. [ZIP](../releases/Mac/ferimenty-3d-arm64.zip) regenerado con `python3 tools/ferimenty-3d/package-mac.py`. Pendientes colisiones de mallas libres, alineación contra fonemas anotados y validación perceptual de paridad con la referencia.
+
+## Materiales y actuación reutilizables · 2026-12-26
+
+Mac arm64, Rust release por CPU. [Motor y contrato](motor-3d.md#actuación-iluminación-y-materiales), [ZIP Mac](../releases/Mac/ferimenty-3d-arm64.zip) y núcleo CLI separado en releases/Mac/ferimenty-core-3d. No se reemplazó la app instalada. Se trasladaron luz, materiales y gestos al motor y la curva de voz al ensamblado automático. Se actualizaron los datos de prueba de fondo y transición de render-plan.
+
+[Reproducción y límites](../pruebas/3d-calidad/README.md). Ejecutar `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml -- --include-ignored --nocapture` y `FERIMENTY_3D_BIN="$PWD/releases/Mac/ferimenty-3d" cargo test --locked -p ferimenty --test motion_media external_3d_frames -- --ignored`. Pasaron 26 pruebas del motor, 113 de aplicación y 57 de montaje, con dos pruebas históricas omitidas. [Captura externa](../pruebas/3d-calidad/capture.log) correcta. [Núcleo](../pruebas/3d-calidad/core-final.log) compilado con tres advertencias. Para empaquetar copiar el binario release a releases/Mac/ferimenty-3d y ejecutar `python3 tools/ferimenty-3d/package-mac.py`.
+
+[Pruebas de actuación](../releases/Mac/Ferimenty-3D-pruebas.mp4) y [superficies](../releases/Mac/Ferimenty-3D-materiales.mp4) decodificadas con FFmpeg. [Matriz](../pruebas/3d-calidad/final-tests.log) de 2400 secuencias, 74400 poses y 38400 cuadros reducidos. Pendientes la validación perceptual con más guiones, alineación fonética, colisiones generales y evaluación en Windows. No se ha acreditado paridad con la muestra.
+
+## Actuación y nitidez de Nico · 2026-12-26
+
+- Mac arm64, Ferimenty 3D en Rust release y FFmpeg con libass. Añadidos `camera_from` y `linear` opcionales al [contrato v2](motor-3d.md#cámara-y-gestos-en-v2). [24 pruebas](../pruebas/futuro/hd/test.log) y [Clippy](../pruebas/futuro/hd/clippy.log) correctos. Repetir con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml` y `cargo clippy --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings`. Binario Mac reconstruido y [ZIP](../releases/Mac/ferimenty-3d-arm64.zip) empaquetado con `python3 tools/ferimenty-3d/package-mac.py` y comprobado con `unzip -t releases/Mac/ferimenty-3d-arm64.zip`.
+- Se mantuvieron el guion v3, las voces de Mateo y Lucía, la mezcla y el encuadre horizontal. [Análisis de la referencia](../pruebas/futuro/hd/analisis.md) y [comparación](../pruebas/futuro/hd/comparacion.jpg). Render a 1600 × 900 y 30 fps, reducción Lanczos a 720p, reacciones, detalles de escenario y subtítulos de hasta cuatro palabras. El montaje externo usa los JSON de pruebas/futuro/scenes y mixed.wav. Repetir desde la raíz con `OUT=otra-copia.mp4 sh pruebas/futuro/hd/producir.sh`. [Validación de escenas](../pruebas/futuro/hd/validate.log). Queda pendiente generalizar los gestos a otros repartos de la app. La boca sigue el volumen aproximado de la mezcla, los tiempos de palabra son estimados y la retención real requiere métricas de publicación.
+- [Película HD](../releases/Mac/Nico-y-el-futuro-HD.mp4), [cuadros](../pruebas/futuro/hd/final.jpg) y [verificación](../pruebas/futuro/hd/verificacion.json). 48 escenas, 53 cortes internos, 5400 fotogramas, H.264 y AAC de 180 s cada uno. Decodificación completa sin errores y cero pares consecutivos idénticos al reducir a 160 × 90. Repetir con `cd pruebas/futuro/hd && python3 verify.py ../../../releases/Mac/Nico-y-el-futuro-HD.mp4`.
+
+## En este pueblo todos ven el futuro menos yo · 2026-12-26
+
+- Aprobado el guion v3 del proyecto fd3b9373-08f5-4c7e-a73e-015877e064d4. Mac arm64, Ferimenty local, Mateo y Lucía de alta calidad. 28 bloques de audio y 487 palabras. Se regeneraron b04, b08, b20, b26 y b28 con qwen-es-f. El ensamblado se hizo externamente con FFmpeg y 48 tomas de Ferimenty 3D v2 en Rust release. Los clips originales se renderizaron a 960 × 540 y 15 fps y se adaptaron a la línea de tiempo de salida. La edición incluye pausas, ajuste de tempo de 1,0165, subtítulos con tiempos estimados y música y efectos procedurales.
+- [MP4](../releases/Mac/Nico-y-el-futuro.mp4), [cuadros](../pruebas/futuro/final.jpg), [duraciones](../pruebas/futuro/verificacion.json) y [decodificación](../pruebas/futuro/decode.log). Audio y video de 180 segundos, 5400 cuadros a 1280 × 720, H.264 y AAC. Repetir desde la raíz con `OUT=otra-copia.mp4 sh pruebas/futuro/producir.sh` conservando el proyecto local y sus voces. Comprobar con `ffprobe -v error -show_streams releases/Mac/Nico-y-el-futuro.mp4`. El proyecto en la aplicación conserva guion y audio. Para el montaje usar los archivos de pruebas/futuro.
+
+## Ajuste visual de Nico y Lía · 2026-12-26
+
+La referencia del usuario fija la geometría y las proporciones. Cada personaje conserva colores, ropa y cabello propios. Se actualizaron las fichas del proyecto fd3b9373-08f5-4c7e-a73e-015877e064d4. [Muestra vigente](../pruebas/futuro/reparto.mp4) y [control de tres cuadros](../pruebas/futuro/reparto.jpg). Mac arm64, motor release v2, 172 sólidos, 150 cuadros a 720p30. Reproducir en pruebas/futuro con `python3 reparto.py && ./motor video variante.mp4 1280 720 30 150 < reparto.json`. Sigue pendiente la aprobación del guion v3 y la producción con voces.
+
+## Nico y Lía con avatares de bloques · 2026-12-26
+
+- El usuario aportó la referencia del protagonista. Se actualizaron las fichas del proyecto Ferimenty fd3b9373-08f5-4c7e-a73e-015877e064d4 y el [motor Rust](motor-3d.md#avatares-de-bloques) con brick y barrel. Mac arm64, release. [22 pruebas](../pruebas/futuro/test.log) con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml` y [Clippy](../pruebas/futuro/clippy.log) con `cargo clippy --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings`. Se reconstruyó el ZIP Mac con `python3 tools/ferimenty-3d/package-mac.py`.
+- [Vista frontal](../pruebas/futuro/modelo/f00002.jpg) y [muestra muda de cinco segundos](../pruebas/futuro/Nico-y-Lia.mp4). En pruebas/futuro ejecutar `python3 bloques.py && ./motor video demo.mp4 1280 720 30 150 < bloques.json`. La versión 3 del [guion](../pruebas/futuro/guion.md) espera revisión del usuario antes de aprobar, segmentar, generar voces Mateo y Lucía y producir el video completo.
+
+## Perfiles compacto y director, fichas de reparto · 2026-12-26
+
+- [Configuración y comandos](motor-3d.md#perfiles-de-dirección-y-fichas-reutilizables). El perfil compact calcula localmente un recorrido desde el diseño base. El perfil director pasa ese recorrido y las fichas a SceneDirector para que pueda combinar estilos, gestos por actor y encuadres. La biblioteca opcional assets/3d/cast.json se incluye en la clave de caché y se omiten del esquema de generación los actores ya definidos. La etiqueta de captura pasa a 3-director1.
+- Mac arm64 de 8 GB, release. [Plan compacto](../pruebas/3d-direccion/compact.json) con `python3 tools/ferimenty-3d/examples/design.py --profile compact < tools/ferimenty-3d/examples/journey-base.json`. La misma orden con --profile director y Ollama local Qwen3 4B Instruct Q4_K_M, temperatura 0,35 y contexto 16384 produjo [esta dirección](../pruebas/3d-direccion/director.json) sin retoque manual del resultado. El guion y diseño base estaban preparados. Recuperó el regreso al bosque y los edificios. Eligió encuadrar a ambos en todas las tomas. El arco tapa parcialmente al reparto en algunos cuadros.
+- En el mismo equipo y perfil, `sh pruebas/3d-direccion/replay.sh worlds journey-llm` con voz Paulina es_MX y FFmpeg. [Vera y Cobre](../pruebas/3d-direccion/voz-journey-llm/renders/video.mp4) con [610 cuadros](../pruebas/3d-direccion/journey-llm-streams.json). [Nara y Orbe](../pruebas/3d-direccion/voz-worlds/renders/video.mp4) con [509 cuadros](../pruebas/3d-direccion/worlds-streams.json). Esta segunda prueba usa dos personajes originales y una dirección preparada a mano para comprobar tinta y metal, cambios de foco, ángulos y gestos simultáneos. Ambas a 1280 × 720, 30 fps, H.264 y AAC.
+- Mac arm64 release. [21 pruebas del motor](../pruebas/3d-direccion/tests.log) con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml`, [Clippy](../pruebas/3d-direccion/clippy.log) con `cargo clippy --release --locked --all-targets --manifest-path tools/ferimenty-3d/Cargo.toml -- -D warnings` y [seis pruebas de aplicación](../pruebas/3d-direccion/app.log) con `cargo test --release --locked -p ferimenty-app --lib 3d`. [ZIP Mac](../releases/Mac/ferimenty-3d-arm64.zip) con `python3 tools/ferimenty-3d/package-mac.py` y `unzip -t releases/Mac/ferimenty-3d-arm64.zip`. Se validaron [21 ejemplos extraídos](../pruebas/3d-direccion/examples.log) mediante check y la [biblioteca](../pruebas/3d-direccion/cards.json) con la orden de la guía. Pendientes Windows y proveedor de gran tamaño. Dos protagonistas, recorrido lateral y límite de 64 KiB. La aplicación instalada sigue sin reemplazarse.
+
+## Escenarios persistentes y recorrido 3D · 2026-12-26
+
+- [Uso y contrato](motor-3d.md#recorridos-y-transiciones). Se añadió una segunda petición al director de escenas con FERIMENTY_3D_CINEMA=1. La ruta conserva la posición por lugar. Rust construye caminos y arquitectura, añade acabados al reparto, calcula apoyos y compone transiciones reproducibles incluso con tomas independientes. La etiqueta de captura pasa a 3-cinema1.
+- Mac arm64 de 8 GB, perfil release, Ollama Qwen3 4B Instruct Q4_K_M, temperatura 0,35 y contexto 8192. Con FERIMENTY_3D_BIN apuntando al ejecutable Mac, reproducir con `python3 tools/ferimenty-3d/examples/design.py --cinema < tools/ferimenty-3d/examples/journey-base.json`. El [primer intento](../pruebas/3d-recorrido/qwen.json) confundió lugares. En la [variante automática](../pruebas/3d-recorrido/automatic.json) el [respaldo cronológico](../pruebas/3d-recorrido/automatic.log) perdió la vuelta al bosque. El [reintento dirigido](../pruebas/3d-recorrido/retry.json) recibió posiciones y transiciones explícitas. Para el [ejemplo final](../tools/ferimenty-3d/examples/journey-designed.json) se reutilizó el reparto anterior, se definieron dos decorados base, se corrigieron los edificios intercambiados, el cuerpo y pelaje del zorro, la cámara y la colocación del arco, y se añadieron árbol y farol.
+- Mismo Mac, release, Paulina es_MX y FFmpeg. `sh pruebas/3d-recorrido/replay.sh journey` produjo el [video narrado](../pruebas/3d-recorrido/voz-journey/renders/video.mp4) con [610 cuadros a 720p30, H.264 y AAC de 20,33 s](../pruebas/3d-recorrido/journey-streams.json). [Seis tomas](../pruebas/3d-recorrido/journey-final.jpg) y [plan](../pruebas/3d-recorrido/journey-plan.json). Al volver al bosque se retoma x=310 cm y se termina en x=120 cm.
+- Mac arm64 release. [19 pruebas](../pruebas/3d-recorrido/tests.log) con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml`, [Clippy](../pruebas/3d-recorrido/clippy.log) con `cargo clippy --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings` y [cinco pruebas de aplicación](../pruebas/3d-recorrido/app.log) con `cargo test --release --locked -p ferimenty-app --lib 3d`. [ZIP Mac](../releases/Mac/ferimenty-3d-arm64.zip) generado con `python3 tools/ferimenty-3d/package-mac.py`, verificado con `unzip -t releases/Mac/ferimenty-3d-arm64.zip` y [16 ejemplos](../pruebas/3d-recorrido/examples.log) mediante `./ferimenty-3d check` con cada JSON por stdin. Pendientes de prueba con modelos grandes y Windows. El núcleo debe recompilarse, la app instalada sigue sin cambios. El recorrido se limita a dos actores en una ruta lateral plana.
+
+## Esqueletos adaptativos en Ferimenty 3D · 2026-12-25
+
+- [Contrato, ejemplos y uso](motor-3d.md#esqueletos-adaptativos). El director elige una anatomía por actor. Rust calcula articulaciones, apoyos, alas, cola y contactos de cada toma desde el guion completo. Se conserva la animación clásica de guiones sin anatomía. La etiqueta de captura cambia a 3-rig1. El lector valida también las piezas estáticas que descarta por duplicar la anatomía animada o el objeto.
+- Mac arm64 de 8 GB, perfil release, Ollama local con Qwen3 4B Instruct Q4_K_M, contexto 8192 y temperatura 0,35. La primera prueba de [Vera y Cobre](../pruebas/3d-anatomia/trail-a.jpg) mostró un observatorio en el bosque. El [diseño inicial de Iris y Sol](../pruebas/3d-anatomia/sky.json) omitió las alas de la dragona y duplicó las del ave. Se corrigieron las instrucciones y el motor recupera las alas si un ave o dragón vuela. Para regenerar, exportar FERIMENTY_3D_BIN según la guía y ejecutar `python3 tools/ferimenty-3d/examples/design.py < tools/ferimenty-3d/examples/trail.json` o `python3 tools/ferimenty-3d/examples/design.py --single-set < tools/ferimenty-3d/examples/sky.json`. Los archivos -designed guardan resultados concretos para reproducción sin depender del muestreo.
+- En el mismo Mac con Cargo release, [16 pruebas del motor](../pruebas/3d-anatomia/test2.log) con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml`, [Clippy](../pruebas/3d-anatomia/clippy2.log) con `cargo clippy --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings` y [cuatro pruebas de la aplicación](../pruebas/3d-anatomia/app.log) con `cargo test --release --locked -p ferimenty-app --lib 3d`. Se probaron proporciones, apoyo diagonal, continuidad durante el traspaso, vuelo y lectura de diseños anteriores.
+- Con los mismos ajustes de Mac y release, `sh pruebas/3d-anatomia/replay.sh trail sky` usa diseños guardados, voz Paulina es_MX a 155 palabras por minuto, captura real y ensamble FFmpeg de Ferimenty. [Vera y Cobre](../pruebas/3d-anatomia/voz-trail/renders/video.mp4) y [sus pistas](../pruebas/3d-anatomia/trail-streams.json). [Iris y Sol](../pruebas/3d-anatomia/voz-sky/renders/video.mp4) y [sus pistas](../pruebas/3d-anatomia/sky-streams.json). El segundo video usa la corrección de color de alas y del plumaje. Con la versión final, `python3 pruebas/3d-anatomia/continuity.py` verificó [12 fotogramas centrales idénticos](../pruebas/3d-anatomia/continuity.log) al renderizar por separado y en secuencia a 320 × 180.
+- [ZIP para Mac arm64](../releases/Mac/ferimenty-3d-arm64.zip) generado con `python3 tools/ferimenty-3d/package-mac.py`, comprobado con `unzip -t releases/Mac/ferimenty-3d-arm64.zip` y [13 ejemplos verificados](../pruebas/3d-anatomia/examples.log) con `./ferimenty-3d check < examples/sky-designed.json` y el resto de JSON del ZIP. Pendientes de validación en Windows y con proveedores remotos. La aplicación instalada no se reemplazó. Se requiere recompilar el núcleo para usar el contrato nuevo y activar la captura automática. Los dos actores admiten cinco familias de esqueletos, sin colisiones generales. Las piezas y colores elegidos por el modelo todavía pueden diferir de la narración.
+
+## Diseño 3D del reparto y los escenarios desde el guion · 2026-12-25
+
+- [Decisión y comandos](motor-3d.md#diseño-del-reparto-y-de-los-lugares-con-el-modelo-configurado). Con la captura automática habilitada, el director de escenas genera un diseño por historia. El motor compila las piezas con v2 y las acopla a la animación del guion v3. La aplicación valida, reintenta ante JSON inválido y guarda diseños válidos en assets/3d/designs. Los archivos manuales por beat mantienen prioridad. La clave usa la identificación que declara el backend, que puede corresponder al escritor aunque se haya configurado otro modelo para escenas.
+- Mac arm64 de 8 GB, release, Ollama local Qwen3 4B Instruct Q4_K_M, contexto 8192, temperatura 0,35 y voz Paulina es_MX. [Guion](../tools/ferimenty-3d/examples/island.json) y dos descripciones de prueba escritas a mano. Las primeras pruebas del cliente Python mostraron [un decorado insuficiente](../pruebas/3d-diseno/a.jpg) y [torres en vez de observatorio](../pruebas/3d-diseno/b.jpg). Se precisó el contrato y se incluyeron directamente los recursos para que una compilación incremental los incorpore. La [prueba Rust con modelo y ensamblador](../pruebas/3d-diseno/media.log) produjo el [diseño guardado](../pruebas/3d-diseno/voz/designed.json) y un [primer ensamble](../pruebas/3d-diseno/voz/renders/video.mp4). El modelo cambió de palmeras al amanecer a cúpula estrellada en la cuarta frase. Se corrigió el apoyo de piezas, la superposición con la cúpula y la simetría de los cuernos. Se conservaron sin editar el JSON y los seis WAV.
+- En el mismo Mac, release, [11 pruebas de motor](../pruebas/3d-diseno/rust.log) con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml` y [tres de aplicación](../pruebas/3d-diseno/app.log) con `cargo test --release --locked -p ferimenty-app --lib 3d`. El [control de continuidad](../pruebas/3d-diseno/continuity.log) con `python3 pruebas/3d-diseno/continuity.py` comparó en 320 × 180 el JPEG central de cada toma individual contra el correspondiente de la historia completa. Los seis son idénticos. Clippy del motor con `cargo clippy --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings`. El [ZIP Mac arm64](../releases/Mac/ferimenty-3d-arm64.zip) incluye el JSON de ejemplo, esquema, prompt y cliente. Repetir con `python3 tools/ferimenty-3d/package-mac.py && unzip -t releases/Mac/ferimenty-3d-arm64.zip`. Los nueve ejemplos JSON pasaron check con el binario extraído.
+- Mac arm64 release con FERIMENTY_TEST_DESIGN=replay y el binario de releases/Mac. [Dos pruebas de medios](../pruebas/3d-diseno/replay.log), [MP4 narrado final](../pruebas/3d-diseno/final/renders/video.mp4), [fotogramas](../pruebas/3d-diseno/resumen.jpg), [sondeo](../pruebas/3d-diseno/probe.json) y [nivel de audio](../pruebas/3d-diseno/volume.log). El render de 827 cuadros H.264 1280 × 720 a 30 fps y la pista AAC duran 27,57 s. Repetir según el manual con `cargo test --release --locked -p ferimenty --test motion_media 3d -- --ignored` y comprobar los archivos locales con `bash pruebas/3d-diseno/verify.sh`. Enlaces y formato verificados con `python3 -I scripts/check-doc-links.py && git diff --check`.
+- Pendientes de prueba el recorrido completo desde el editor con persistencia en un proyecto real, proveedores remotos, Windows y Web. La prueba narrada invoca el mismo generador de diseño, el adaptador de captura y el ensamblador de medios. El editor permanece 2D y la aplicación instalada no cambió. Continúa el límite de dos actores con anatomía compartida y una utilería animada. El modelo puede colocar detalles que no correspondan al texto. Persisten advertencias previas en scenes.rs y scene_look.rs.
+
+## Guion a 3D y contacto entre personajes · 2026-12-25
+
+- [Motor v3 y reproducción](motor-3d.md#generación-automática-desde-el-guion). El modo opcional FERIMENTY_3D_AUTO=1 usa dos nombres y la narración ordenada durante el ensamble de animated_html. Se mantiene la prioridad de los archivos manuales. Se incorporaron cápsulas, aros y cajas redondeadas al modelado libre. [ZIP Mac arm64](../releases/Mac/ferimenty-3d-arm64.zip). La aplicación instalada sigue intacta.
+- Mac arm64 de 8 GB, release, adaptadores reales con FFmpeg y Paulina es_MX de macOS. [Guion original](../tools/ferimenty-3d/examples/script.json), [plan](../pruebas/3d-guion/plan.json), [video narrado](../pruebas/3d-guion/voz/renders/video.mp4), [seis fotogramas](../pruebas/3d-guion/voz.jpg) y [sondeo](../pruebas/3d-guion/probe.json). H.264 1280 × 720, 416 cuadros a 30 fps y AAC, ambos de 13,87 s. Se revisó el intercambio de la pelota en ambas direcciones y se corrigieron el apoyo de los pies y la transición al saludo. [Choque de manos nocturno](../pruebas/3d-guion/cinco.mp4) y [geometrías](../pruebas/3d-guion/formas.mp4). Para repetir, usar los comandos de la sección de comprobación narrada del manual. Para los otros ejemplos ejecutar `releases/Mac/ferimenty-3d video pruebas/3d-guion/noche.mp4 960 540 24 144 < tools/ferimenty-3d/examples/high-five.json` y `releases/Mac/ferimenty-3d video pruebas/3d-guion/piezas.mp4 720 480 24 72 < tools/ferimenty-3d/examples/shapes.json`.
+- Mac release. Pasaron [9 pruebas del motor](../pruebas/3d-guion/rust.log) con `cargo test --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml`, [una de preparación del guion](../pruebas/3d-guion/app.log), [dos de medios](../pruebas/3d-guion/media.log) y [cuatro de compatibilidad](../pruebas/3d-guion/motion.log) con `cargo test --locked --release -p ferimenty-app --test motion`. Clippy del motor, integridad ZIP, enlaces y formato correctos con los comandos del bloque v2. El núcleo mantiene advertencias en scenes.rs y scene_look.rs.
+- Alcance. El guion se escribió para la prueba. La selección de acciones es por vocabulario, sin LLM adicional. Los dos actores y un objeto mantienen identidad. Se comprobó por separado la conversión del guion y el recorrido de medios. Pendientes la prueba completa desde la interfaz, personajes personalizados en automático, más acciones, cambios de escenario, colisiones generales, Windows y Web.
+
+## Historias articuladas en Ferimenty 3D · 2026-12-25
+
+- [Contrato v2 y reproducción](motor-3d.md). El modelo puede definir personajes, pivotes, objetos y decorado en un árbol compartido. Las tomas heredan la pose final y la cámara. split prepara un JSON por beat. Se conserva v1 y no se modificó la aplicación instalada. [Paquete Mac arm64](../releases/Mac/ferimenty-3d-arm64.zip).
+- macOS arm64, release local. Diseñé [la escena del jardín](../tools/ferimenty-3d/examples/garden.json) en JSON con 88 sólidos y nueve tomas. La [primera revisión](../pruebas/3d-historia/a.jpg) reveló suelo oculto y agua sobredimensionada. Se recortó la geometría contra el suelo, se ajustó el chorro y se retiró al robot al brotar la planta. [Revisión final](../pruebas/3d-historia/jardin.jpg) y [MP4 de 8 s](../pruebas/3d-historia/jardin.mp4) de 240 cuadros a 720p y 30 fps en [4,92 s](../pruebas/3d-historia/time.log). Repetir el comando video del manual precedido de /usr/bin/time -l.
+- Mismo equipo con Ollama Qwen3 4B Instruct Q4_K_M, contexto 2048 y temperatura cero. El cliente direct.py del manual añadió exclusivamente el [gesto de cabeza](../pruebas/3d-historia/gesto.log) de 18 grados y dos ciclos. [Historia de diez segundos](../pruebas/3d-historia/jardin-local.mp4), [sondeo](../pruebas/3d-historia/local-probe.json) y [última toma aislada](../pruebas/3d-historia/saludo.mp4). La escena base fue dirigida a mano. No se ha demostrado generación autónoma de una historia inédita por un modelo externo.
+- [Cinco pruebas](../pruebas/3d-historia/test.log) de release, incluida continuidad entre tomas aisladas y rechazo de referencias inválidas. Repetir desde la raíz con `cargo test --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml` y `cargo clippy --release --locked --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings`. Pasaron también `python3 -I scripts/check-doc-links.py`, `git diff --check` y `unzip -t releases/Mac/ferimenty-3d-arm64.zip`. Pendientes edición visual, integración automática con MCP, contactos y colisiones en modelos libres, recorrido con voz desde la aplicación y pruebas Windows y Web.
+
+## Motor 3D externo · 2026-12-24
+
+- Decisión. [Ferimenty 3D v1](motor-3d.md) es un proceso Rust independiente con entrada JSON limitada, sin Sculta ni Three.js. El MP4 usa FFmpeg externo. La captura opcional en animated_html entrega JPEG al ensamblador y conserva la ruta 2D sin configuración. Entrega local [Mac arm64](../releases/Mac/ferimenty-3d-arm64.zip) con ejemplos y avisos. Reproducir la compilación y empaquetado según el manual.
+- Mac arm64, 8 GB, release, Qwen3 4B Instruct Q4_K_M en Ollama, 2048 tokens. [Respuesta original](../pruebas/3d/local.json), [MP4](../pruebas/3d/release.mp4), [tres momentos](../pruebas/3d/warm.jpg) y [sondeo](../pruebas/3d/probe.json). La entrega cambia de mano y conserva contacto. El modelo escogió celeste para verde menta. [Tiempo con el ejecutable ya iniciado anteriormente](../pruebas/3d/release.log) de 1,11 s para 90 cuadros H.264 a 1280 × 720, 30 fps. [Primer lanzamiento de esa compilación](../pruebas/3d/first.log) de 151,40 s y [otro arranque](../pruebas/3d/time.log) de 224,90 s con [muestra en dyld](../pruebas/3d/sample.log). Causa pendiente. Ejecutar check antes de integrar para detectar el riesgo de exceder el tiempo de captura. La secuencia JPEG 1920 × 1080 tardó [3,91 s](../pruebas/3d/hd.log) antes de codificar. [Prueba de ensamble manual con audio silencioso](../pruebas/3d/hd-probe.json).
+- Mac arm64, mismo modelo con contexto 4096, [escena libre](../pruebas/3d/planet3.json) siguiendo el comando del manual. El [primer intento](../pruebas/3d/planet.jpg) recortó el planeta. Con límites de encuadre [empleó cajas](../pruebas/3d/planet2.jpg). Al pedir esferas y zonas separadas [se distinguen las lunas](../pruebas/3d/planet3.jpg) pero solo gira la cámara. Son pruebas de alcance, sin garantía de continuidad narrativa.
+- Mac arm64 release. [Tres pruebas de motor](../pruebas/3d/tests.log) y [captura repetida con el adaptador real](../pruebas/3d/final-integration.log) correctas. Clippy del motor, enlaces, integridad del ZIP y diff sin errores. Repetir desde la raíz con destinos nuevos.
+
+```sh
+export FERIMENTY_3D_BIN="$PWD/releases/Mac/ferimenty-3d"
+cargo test --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml
+cargo clippy --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --release -p ferimenty --test motion_media external_3d_frames -- --ignored
+python3 tools/ferimenty-3d/examples/local.py > pruebas/3d/repeticion.json
+"$FERIMENTY_3D_BIN" check < pruebas/3d/repeticion.json
+/usr/bin/time -l "$FERIMENTY_3D_BIN" video pruebas/3d/repeticion.mp4 < pruebas/3d/repeticion.json
+/usr/bin/time -l "$FERIMENTY_3D_BIN" frames pruebas/3d/repeticion-hd 1920 1080 30 90 < pruebas/3d/repeticion.json
+ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration,r_frame_rate -of json pruebas/3d/repeticion.mp4
+unzip -t releases/Mac/ferimenty-3d-arm64.zip
+python3 -I scripts/check-doc-links.py && git diff --check
+```
+
+Pendientes de verificación el recorrido completo con voz y subtítulos desde la aplicación, otras historias, un modelo grande, Windows y Web. El motor se activa por variable y archivo por toma. El editor, MCP y el generador de escenas de la aplicación aún no producen esos archivos. Sin cambios al paquete Ferimenty.app existente.
+
+## Replanteamiento de la ilustración local · 2026-12-21
+
+Se documentó [el encargo para el siguiente agente](replanteamiento-ilustracion-local.md) con la evidencia de la generación del 19 de diciembre. Se propone comprobar primero la continuidad del fondo y la entrega de objetos en dos historias. En macOS, árbol de desarrollo, se verificaron los enlaces con `python3 -I scripts/check-doc-links.py` y el formato con `git diff --check`. Pendientes la implementación y nuevas generaciones. Esta entrega es documental.
+
+## Prueba local nueva de Dani · 2026-12-19
+
+**Resultado visual insuficiente.** La revisión anterior con escenas guardadas medía cambios del programa. Esta vez se ejecutó el paquete Mac arm64 con el perfil dev-mac, Ollama Qwen3 4B Instruct Q4_K_M, contexto 8192, flat-night 16:9, 24 escenas en dos etapas, voz configurada qwen-es-f, subtítulos y animated_html. Se reutilizaron la idea y los ajustes del caso local sin sus marcas, guion, escenas ni medios. Aprobación automática de la versión elegida dentro de una base de prueba aislada. Un intermediario en loopback guardó los intercambios de Ollama sin editar el contenido. Sin intervención de pago ni retoque manual.
+
+- [Video sin correcciones](../pruebas/dani-nueva/run-50duqiww/proyectos/9edfa491-0dd9-4b81-abfb-7df69fa30b45/renders/video_v1.mp4) de 104,23 s frente a 120 s solicitados, H.264 1920 × 1080 a 30 fps y AAC. [Fotogramas iniciales](../pruebas/dani-nueva/run-50duqiww/inicio.jpg), [centrales](../pruebas/dani-nueva/run-50duqiww/centro.jpg) y [finales](../pruebas/dani-nueva/run-50duqiww/fin.jpg) muestreados aproximadamente al 20, 50 y 85 % según la duración de cada audio. [Comparación de respuestas y escenas](../pruebas/dani-nueva/run-50duqiww/revision.html) y [recuento](../pruebas/dani-nueva/run-50duqiww/audit.log).
+- El modelo entregó 18 nodos en ambos intentos. El programa completó 24. Quedaron 23 escenas con advertencias y una de respaldo. Diez fragmentos coinciden con motivos del código, cuatro son otros fragmentos y diez escenas carecen de fragmento. En b01 el ilustrador propuso dos formas para la linterna. En b04 la dirección reprodujo «mostrar la grieta» del ejemplo sin evidencia en la narración.
+- Pendientes. Revisar la justificación del fondo por frase y la herencia del anterior en `restore_visual_context`. El interior del cuerpo de b07 perdura hasta b19, y ocho avisos que afirman haber puesto bosque contradicen la escena final. Corregir oclusión en b11, entrega sin contacto en b12–13, dos humanos en b18 y etiquetas internas en b23. El estado ensamblado acredita la producción técnica. No acredita fidelidad narrativa ni una mejora del modelo. No se modificó la aplicación durante la evaluación.
+- Para repetir desde la raíz con Ollama disponible usar `python3 -u pruebas/dani-nueva/run.py` y asignar a `r` la carpeta nueva indicada en la primera línea. Ejecutar `bash pruebas/dani-nueva/sheet.sh "$r" && python3 pruebas/dani-nueva/video.py "$r"`. Estos scripts locales usan el caso de pruebas/dani-revision, el paquete de releases/Mac y FFmpeg. La generación es estocástica.
+
+## Revisión de los dos proyectos de Dani · 2026-12-19
+
+- En macOS arm64, perfil original dev-mac, se revisaron las 24 escenas de cada proyecto y se muestrearon los MP4 cada cinco segundos. [Original local](../pruebas/dani-revision/73f.jpg), [original de pago](../pruebas/dani-revision/420.jpg) y [auditoría de referencias y archivos](../pruebas/dani-revision/audit.log). Repetir con `python3 pruebas/dani-revision/audit.py`. En el proyecto de pago nueve escenas contienen referencias al propio grupo. Las copas y la tela se pintan encima del protagonista. Dos trabajos de voz fallaron con RESOURCE_BUSY mientras el proceso local tenía el turno. El tercero terminó. La exportación de las 16:28 y el maestro de las 16:52 tienen el mismo SHA-256.
+- Decisión en `scene-compiler/26`. Las seis familias de personajes terminan los brazos en círculos. En SVG externo se valida el grupo de mano articulada y se rechazan las autorreferencias y ciertos cruces de decorado y rostro. Para el plano nocturno local cambian la figura y la iluminación del bosque. Se conserva la identidad y se usan seis motivos ilustrados con continuidad en réplicas breves. Los PNG externos de v25 sin fondo asistido conservan validez cuando coinciden el hash de la especificación y los ajustes. Los PNG locales de v25 pueden figurar como obsoletos al regenerar. Se conservaron todos los proyectos originales.
+- Perfil release en macOS arm64. [284 pruebas pasaron](../pruebas/dani-revision/rust26.log). Repetir con `export FERIMENTY_REPLAY_DIR="$PWD/pruebas/dani-revision"` y `cargo test --release --locked -p ferimenty-domain -p ferimenty-app -p ferimenty-scene -p ferimenty-adapter-mcp --lib --test composition --test hash --no-fail-fast -- --include-ignored --skip shared_background_on_disk --skip regenerate_b2a_templates --nocapture`. Se excluyeron difusión e históricos B2A. El archivo local.json es la columna doc de la copia local exportada en modo de solo lectura. `bash pruebas/dani-revision/sheet.sh` genera [la revisión estática de las 24 escenas](../pruebas/dani-revision/local-revisado.jpg) con Brave y FFmpeg. La primera pasada tapaba a Dani. Se corrigió la separación, se ajustó el margen inferior de la pareja y se verificaron los planos 11 a 14. Quedan encuadres repetidos y objetos sin contacto. Esta prueba aplica las correcciones de composición e identidad a escenas guardadas. No mide una generación nueva de Qwen ni la animación final.
+- El MCP antes trataba cualquier lista de formatos como exportación independiente. Una salida única idéntica al maestro de una parte ahora ensambla y publica la versión principal. [Prueba MCP](../pruebas/dani-revision/mcp26.log) con `node scripts/mcp-smoke.mjs --bin releases/Mac/Ferimenty.app/Contents/Resources/ferimenty`, perfil fake. Verifica maestro, estado ENSAMBLADO y exportaciones distintas. La copia antigua de pago falló en fake por la versión de voz y del compilador. En [dev-mac con el nuevo binario](../pruebas/dani-revision/status26.log), `python3 pruebas/dani-revision/status.py releases/Mac/Ferimenty.app/Contents/Resources/ferimenty` confirma los 24 audios y 24 PNG vigentes en una copia situada justo antes del ensamble. No se volvió a facturar ni a ensamblar ese proyecto.
+- La ficha dependía del idioma y tres consultas sin límite de espera. Se acotó el arranque, se recuperan errores transitorios y se concilia el estado al volver y durante el control externo. Actualizar conserva la URL incluso si falla el módulo. El foco de Resultado ya no dibuja el rectángulo. [Vista](../pruebas/dani-revision/shots/resultado-sin-recuadro.png), [pruebas generales](../pruebas/dani-revision/ui26.log) y [fallos inyectados](../pruebas/dani-revision/open26.log). Con `node front/mocks/server.mjs --port 8799 --rapido` activo, ejecutar `OUT=pruebas/dani-revision/shots node front/tests/shots.mjs` y repetir con `FERIMENTY_UI_APERTURA=1`. Brave con idioma bloqueado y primer GET de renders en 503. No se pudo determinar qué petición concreta se interrumpió en la captura original.
+- Mac arm64. [Compilación](../pruebas/dani-revision/bundle.log) con `bash deploy/macos/build-app.sh --out releases/Mac/Prueba-26/Ferimenty.app` en una salida nueva. [WebKit con copias de ambos proyectos](../pruebas/dani-revision/copies.log) mediante `python3 pruebas/dani-revision/open-copies.py "$PWD/releases/Mac/Ferimenty.app"`, perfil fake temporal. Verificó las cinco etapas y Actualizar. [Instalación](../pruebas/dani-revision/install.log) con `bash deploy/macos/install-app.sh releases/Mac/Ferimenty.app`. Respaldo en `releases/Mac/Respaldos/20261219-172927/Ferimenty-instalada.zip`. Los procesos abiertos siguen con el ejecutable anterior hasta que se reinicien.
+- [Prueba del paquete con medios reales](../pruebas/dani-revision/render26.log). Ejecutar `bash deploy/macos/smoke-app.sh "$PWD/releases/Mac/Ferimenty.app" --render`. El perfil media usa Chromium y FFmpeg con voz y guion simulados. Pasaron códec, resolución, duración con tolerancia de un fotograma, número de escenas, ausencia de fotogramas negros y subtítulos incrustados. [Enlaces verificados](../pruebas/dani-revision/links.log) con `python3 -I scripts/check-doc-links.py`.
+- Pendiente. Probar otra sesión de pago y una generación local completa. El validador no puede identificar manos en trazos libres ni garantizar la ausencia de solapamientos con cualquier transformación animada. El mensaje de recurso ocupado entre procesos sigue vigente.
+
 ## Identidad y cámara por emoción · 2026-12-19
 
 - Mejora 19. [Identidad al girar](contratos/ESTILOS-Y-ENTIDADES.md#identidad-al-girar) en `scene-compiler/25`. Se comparte la paleta entre vistas y se distinguen los cortes de pelo, el bigote y la barba. Las prendas y los accesorios visibles también se dibujan de lado y de espalda. Los planos de ventana y escalones reutilizan esa espalda.
@@ -1625,3 +2150,39 @@ Los perfiles `media` y `real` conservan sus artefactos en el directorio que impr
 - **Icono del Dock (2026-12-13).** El icono de Ferimenty llenaba todo el lienzo y se veía más grande que los de macOS. `deploy/macos/Ferimenty.icns` se rehízo con la plantilla de macOS (cuadrado redondeado de 824 px en un lienzo transparente de 1024 px, margen de alfa 0 comprobado), se reconstruyó el bundle con el mismo binario y se instaló; se reinició el Dock para que refresque su caché.
 
 - **Paquete de despliegue en servidor propio (2026-12-13, noche).** `deploy/server/` (compose, Dockerfile de Cloud, nginx, scripts `sync.sh`, `build.sh`, `up.sh`, `check.sh`, `bootstrap.sh` y README). Diseño: solo el frontend (nginx) publica `127.0.0.1:8080` para cloudflared; `backend` y `mongo` están en una red `internal: true` (sin salida ni entrada); como Cloud solo atiende en loopback y exige TLS, un contenedor `puente` comparte su espacio de red y reenvía el 8443 sin descifrar; nginx lo verifica con una CA interna que crea `bootstrap.sh`; solo se reenvía `/v1/` y no se exponen `/readyz` ni los webhooks. El repositorio es público: IP, usuario y llave van por variables de entorno. Probado en la Mac: `docker compose config` con un `.env` de prueba (un solo puerto publicado), sintaxis de los scripts y `bootstrap.sh` (certificados verificados con SAN `backend` y `127.0.0.1`, permisos 600, idempotente). **No probado:** nada contra el servidor real (la llave SSH con frase de paso no estaba cargada en el agente), ni la compilación de Cloud en Docker, ni la configuración de nginx (`nginx -t`), ni el módulo `stream` de la imagen. **Limitaciones del backend, no del despliegue:** Cloud es solo de desarrollo (correo a archivo, CAPTCHA permisivo, llaves derivadas de un secreto, sin pagos); no hay copias automáticas. **Pasos humanos pendientes:** cargar la llave, confirmar que el 8080 está libre, añadir el dominio a Cloudflare y apuntar los nameservers desde Porkbun, y crear la aplicación publicada del túnel hacia `localhost:8080`.
+
+## 2026-12-27 · Motor 3D Full HD instalado y «Actualizar» como enlace
+
+- **Hecho.** App compilada e instalada con `build-app.sh` e `install-app.sh` desde el árbol actual, según el [relevo 3D 1080p](relevo-3d-1080p.md), sección 1. En `front/proyecto.html`, «Actualizar» es un `text-link` junto a «Proyectos», alineado con él. `scripts/verify-render.py` divide el audio grabado por la velocidad del proyecto (`BASE_VIDEO_PACE` por `ritmo_video`): antes daba un fallo falso de duración con 1,1x.
+- **Probado (macOS arm64).** Bibliotecas de scene, app, MCP, render-plan y ffmpeg; `scene3d`; motor y clippy del motor; `smoke-app.sh --render` completo; `end_to_end_real_engine_horizontal_and_vertical`. El motor empaquetado produce los mismos píxeles que `releases/Mac/Render-1080/ferimenty-3d` en 6 cuadros de `classic.json` a 1080 × 1920.
+- **Pendiente.** La sección 2 del relevo (RGB24 directo a FFmpeg): la app sigue pasando JPEG. No se repitió `cargo test --workspace`, no se corrió `shots.mjs` ni se probó la lista de aceptación de la sección 3 con una IA real.
+- **Respaldo.** `releases/Mac/Respaldos/20261227-antes-1080/` (base y cuenta; la app se borró el 2026-12-29).
+
+## 2026-12-27 · RGB24 por tubería en las tomas 3D (relevo 3D, sección 2, puntos 1 a 6)
+
+- **Hecho.** Las tomas 3D van de `ferimenty-3d rgb24 -` a FFmpeg sin JPEG intermedios: puertos `FrameSource`/`RawFrames`, productor en el adaptador de captura, bombeo cuadro a cuadro en el de FFmpeg y fuente perezosa en `assemble` (el motor solo arranca si el clip no está en caché). La capacidad se prueba una vez por proceso con un cuadro de 16 × 16. `[capture] frames_3d = "jpeg"` vuelve a la ruta anterior. La clave del clip distingue `rgb24`; las claves 2D y 3D por JPEG no cambian y `COMPILER_VERSION` sigue en `scene-compiler/27`.
+- **Cambios de comportamiento.** (1) Con 3D exigida (`animation=3d`), un fallo del motor ahora hace fallar el trabajo también por JPEG; antes avisaba y ponía la imagen fija. (2) Por la tubería todo fallo del motor es error, aunque el 3D no sea exigido. (3) Exportar varios formatos a la vez sigue por JPEG.
+- **Color.** RGB se convierte a BT.601 de rango completo, como la ruta JPEG (mismas etiquetas `yuvj420p`, `pc`, `bt470bg`). La croma queda 0,5 de 255 por debajo; corregirlo con un paso de 12 bits añadía tramado, clips 50 % mayores y una pasada final más lenta, así que se descartó. No se aprecia a la vista.
+- **Probado.** `adapter-ffmpeg/tests/raw.rs` (FFmpeg falso), `adapter-capture-chromium/tests/rgb.rs` (motor falso), pruebas nuevas en `ferimenty/tests/scene3d.rs` y la de motor real, horizontal y vertical: 141 cuadros en las dos rutas, audio idéntico, PSNR entre ambas de 46 dB. Videos en `pruebas/3d-rgb/`.
+- **Medición.** M1 de 8 GB, 1080 × 1920, 8 tomas, 23,9 s de video, dos repeticiones alternadas por ruta, motor `release`:
+
+| Caso | JPEG | RGB |
+| --- | --- | --- |
+| Caché fría | 41,8 / 42,8 s | 37,8 / 37,4 s |
+| Caché caliente | 8,9 / 9,1 s | 9,1 / 8,9 s |
+| Una toma editada | 18,7 / 18,9 s | 17,5 / 17,6 s |
+| Temporal máximo, caché fría | 182 MB | 8 MB |
+| Memoria máxima del árbol de procesos | 776 a 780 MB | 787 a 795 MB |
+
+  RGB gana un 11 % en frío y un 7 % tras editar; en caliente empata. La memoria máxima la fija la pasada final con subtítulos (unos 740 MB de FFmpeg). Durante los clips RGB ocupa más (motor y FFmpeg a la vez, unos 580 MB frente a unos 435 MB con JPEG; muestreo cada 100 ms, poco estable).
+- **Pendiente.** Punto 7 (codificación única). Compilar el paquete y probarlo instalado. Windows. Disco lleno real (solo simulado). Un proyecto largo con voz real, diálogo y varias partes.
+- **Workspace.** `cargo test --workspace --locked -j4 --no-fail-fast`: 1263 pasan, 1 falla y 64 quedan ignoradas. La que falla es `arch::internal_edges_follow_table_1_1`, por `ferimenty-adapter-mcp -> ferimenty-scene`, una dependencia que ya estaba sin confirmar antes de este cambio. Queda sin tocar: hay que decidir si se autoriza en la tabla o si se mueve `models_3d`.
+- **Turno pesado (corrección de la revisión).** La vía por tubería pedía el turno en cada toma, así que otro trabajo podía tomarlo entre dos y el ensamblado fallaba con `ResourceBusy`. Ahora se toma una vez (se hereda de la captura HTML si la hubo) y lo suelta la última toma sin caché, antes de la pasada final; con todo en caché no se pide. La dependencia `ferimenty-adapter-mcp -> ferimenty-scene` ya está autorizada. Pasan `scene3d` (23), `raw`, `rgb`, `arch`, `cargo test -p ferimenty-app` y la prueba con motor real; el workspace entero y las mediciones no se repitieron.
+- **Instalado (2026-12-27).** App compilada con `build-app.sh` e instalada con `install-app.sh`. Pasan `smoke-app.sh --render` y `pruebas/3d-rgb/mcp-real.py` contra el paquete (3D completo por MCP, segundo video rechazado por cupo y salida 2D con `use_3d=false`; modelo y voz simulados). Vuelta atrás: `[capture] frames_3d = "jpeg"` en el perfil o `releases/Mac/Respaldos/20261227-antes-rgb24/`. Sin probar con IA y voz reales.
+
+## 2026-12-28 · Herramientas 3D para la IA, camino corto sin imágenes 2D y ritmo 1.15x
+
+- **Hecho.** `design_3d` (modelos y escenarios propios con hoja de revisión), entrega, vista y aprobación por lotes, sin PNG 2D de respaldo en proyectos 3D; ritmo 1.15x que nunca se frena para cuadrar la duración, recorte de silencios de la voz y teclas del reproductor. `glow` en modelos y escenarios (sol, lámparas, fuego) usa el acabado `lamp`, ahora también en mallas y sin lavarse con la distancia; el halo no desaparece cuando la fuente sale de cuadro.
+- **Prueba real.** `pruebas/3d-nube/` (5 escenas, 22,9 s de video, 1080 × 1920, voz Qwen3-TTS, MCP): 73,6 s de trabajo de la app (voz 32,3, montaje 41,3); de la primera llamada al video, 9 min 45 s con correcciones de código y tres compilaciones por medio. No se probó un video de 2 min.
+- **Probado.** Bibliotecas de scene, app y MCP; `scene3d`; `arch`; motor y su clippy; `smoke-app.sh --render`. `clippy --workspace -D warnings` falla por 5 avisos de estilo en `ferimenty-render-plan`, y quedan 9 avisos en `ferimenty-app`. No se corrió `cargo test --workspace`.
+- **Respaldo.** `releases/Mac/Respaldos/20261228-antes-herramientas-3d/` (base y cuenta; la app se borró el 2026-12-29).

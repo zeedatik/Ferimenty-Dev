@@ -1,0 +1,284 @@
+{
+  "beats": [
+    "Al amanecer, Nila, una robot turquesa con antenas doradas, caminó por la playa de la isla con su pelota roja.",
+    "Bruno, un pequeño dragón violeta con cuernos marfil y alas verdes, la saludó junto a las palmeras.",
+    "Nila le entregó la pelota a Bruno.",
+    "Al anochecer, bajo las estrellas del observatorio de la isla, Bruno saltó con la pelota.",
+    "Bruno devolvió la pelota a Nila.",
+    "Nila asintió bajo la cúpula azul."
+  ],
+  "cast": [
+    "Nila",
+    "Bruno"
+  ],
+  "design": {
+    "left": {
+      "body": "rounded",
+      "head": "ball",
+      "identity": "robot turquesa con antenas doradas",
+      "parts": [
+        {
+          "anchor": "head",
+          "art": "antena_dorada",
+          "at": [
+            19,
+            51,
+            0
+          ],
+          "color": "#FFD700",
+          "mirror": true,
+          "roll": 15,
+          "shape": "cylinder",
+          "size": [
+            3,
+            15,
+            3
+          ]
+        },
+        {
+          "anchor": "head",
+          "art": "antena_dorada_2",
+          "at": [
+            27,
+            41,
+            0
+          ],
+          "color": "#FFD700",
+          "mirror": true,
+          "roll": 25,
+          "shape": "cylinder",
+          "size": [
+            3,
+            15,
+            3
+          ]
+        },
+        {
+          "anchor": "body",
+          "art": "cinturón_turquesa",
+          "at": [
+            0,
+            0,
+            30
+          ],
+          "color": "#40E0D0",
+          "mirror": false,
+          "roll": 0,
+          "shape": "box",
+          "size": [
+            15,
+            8,
+            5
+          ]
+        }
+      ],
+      "skin": "#40E0D0",
+      "suit": "#FFD700"
+    },
+    "right": {
+      "body": "ball",
+      "head": "rounded",
+      "identity": "dragón violeta con cuernos de marfil y alas verdes",
+      "parts": [
+        {
+          "anchor": "head",
+          "art": "corno_marfil",
+          "at": [
+            27,
+            41,
+            0
+          ],
+          "color": "#D8BFD8",
+          "mirror": false,
+          "roll": 10,
+          "shape": "cylinder",
+          "size": [
+            10,
+            16,
+            8
+          ]
+        },
+        {
+          "anchor": "body",
+          "art": "alas_verdes",
+          "at": [
+            43,
+            12,
+            -17
+          ],
+          "color": "#32CD32",
+          "mirror": true,
+          "roll": 45,
+          "shape": "torus",
+          "size": [
+            23,
+            30,
+            8
+          ]
+        },
+        {
+          "anchor": "body",
+          "art": "cuerpo_violeta",
+          "at": [
+            0,
+            0,
+            30
+          ],
+          "color": "#8A2BE2",
+          "mirror": false,
+          "roll": 0,
+          "shape": "box",
+          "size": [
+            20,
+            10,
+            10
+          ]
+        }
+      ],
+      "skin": "#8A2BE2",
+      "suit": "#32CD32"
+    },
+    "sets": [
+      {
+        "accent": "#32CD32",
+        "atmosphere": "sun",
+        "from": 0,
+        "ground": "#F5F5DC",
+        "landmark": "palms",
+        "parts": [
+          {
+            "art": "palmera",
+            "at": [
+              30,
+              5,
+              -105
+            ],
+            "color": "#32CD32",
+            "mirror": false,
+            "roll": 0,
+            "shape": "cylinder",
+            "size": [
+              10,
+              30,
+              15
+            ]
+          },
+          {
+            "art": "roca_amarilla",
+            "at": [
+              10,
+              20,
+              -100
+            ],
+            "color": "#FFD700",
+            "mirror": false,
+            "roll": 5,
+            "shape": "box",
+            "size": [
+              8,
+              8,
+              12
+            ]
+          },
+          {
+            "art": "cascada_pequeña",
+            "at": [
+              40,
+              10,
+              -102
+            ],
+            "color": "#808080",
+            "mirror": false,
+            "roll": 0,
+            "shape": "cylinder",
+            "size": [
+              5,
+              20,
+              10
+            ]
+          }
+        ],
+        "sky": "#F8F8FF"
+      },
+      {
+        "accent": "#40E0D0",
+        "atmosphere": "stars",
+        "from": 3,
+        "ground": "#8B4513",
+        "landmark": "dome",
+        "parts": [
+          {
+            "art": "cúpula_azul",
+            "at": [
+              0,
+              0,
+              -220
+            ],
+            "color": "#00008B",
+            "mirror": false,
+            "roll": 0,
+            "shape": "capsule",
+            "size": [
+              100,
+              40,
+              100
+            ]
+          },
+          {
+            "art": "telescopio",
+            "at": [
+              10,
+              50,
+              -200
+            ],
+            "color": "#40E0D0",
+            "mirror": false,
+            "roll": 0,
+            "shape": "cylinder",
+            "size": [
+              10,
+              30,
+              20
+            ]
+          },
+          {
+            "art": "luz_estelar",
+            "at": [
+              0,
+              0,
+              -210
+            ],
+            "color": "#FFFFFF",
+            "mirror": false,
+            "roll": 180,
+            "shape": "ball",
+            "size": [
+              5,
+              5,
+              5
+            ]
+          },
+          {
+            "art": "barco_de_madera",
+            "at": [
+              50,
+              10,
+              -100
+            ],
+            "color": "#8B4513",
+            "mirror": false,
+            "roll": 0,
+            "shape": "box",
+            "size": [
+              12,
+              4,
+              6
+            ]
+          }
+        ],
+        "sky": "#00008B"
+      }
+    ]
+  },
+  "v": 3
+}

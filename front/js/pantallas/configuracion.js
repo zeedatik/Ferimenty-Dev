@@ -4,6 +4,7 @@ import * as api from "../nucleo/api.js";
 import { $, h, reemplazar, aviso, boton, anunciar, confirmar, dialogo } from "../nucleo/dom.js";
 import { iniciarPanelVoz } from "./voz-panel.js";
 import { mensajeError } from "../nucleo/errores.js";
+import { bloqueManual } from "../nucleo/conexion-ia.js";
 
 const ESTADOS_IA = {
   conectado: t("Conectado"),
@@ -11,7 +12,9 @@ const ESTADOS_IA = {
   distinto: t("Ya tiene otra configuración con este nombre"),
   no_instalado: t("No la encontramos en este equipo"),
   error: t("No pudimos leer su configuración"),
+  manual: t("Hay que agregarlo a mano"),
 };
+const manuales = new Map();
 const reiniciar = new Set();
 
 async function pintarIa() {
@@ -22,6 +25,7 @@ async function pintarIa() {
     const filas = clientes.map((c) => {
       const accion = c.estado === "sin_conectar" ? boton(t("Conectar"), { onclick: () => conectar(c, false) })
         : c.estado === "distinto" ? boton(t("Reemplazar la conexión anterior"), { onclick: () => conectar(c, true) })
+        : c.estado === "manual" ? boton(t("Ver cómo agregarlo"), { clase: "button--quiet", onclick: () => conectar(c, false) })
         : c.estado === "error" ? boton(t("Reintentar"), { clase: "button--quiet", onclick: () => conectar(c, false) })
         : null;
       return h("li", { class: "config-fila" },
@@ -30,9 +34,10 @@ async function pintarIa() {
     });
     reemplazar(cont,
       h("ul", { class: "config-lista", role: "list" }, ...filas),
+      ...[...manuales.values()].map(bloqueManual),
       reiniciar.size ? aviso("info", frase`Reinicia ${[...reiniciar].join(" y ")} para que reconozca la conexión.`) : null,
       clientes.every((c) => c.estado === "no_instalado")
-        ? aviso("warn", t("No encontramos Codex, Claude Code ni Claude Desktop en este equipo. Instala el que uses y vuelve aquí.")) : null);
+        ? aviso("warn", t("No encontramos Codex, Claude Code, Claude Desktop, OpenCode ni OpenClaw en este equipo. Instala el que uses y vuelve aquí.")) : null);
   } catch (e) {
     reemplazar(cont, aviso("error", mensajeError(e), boton(t("Reintentar"), { clase: "button--quiet", onclick: pintarIa })));
   } finally {
@@ -44,7 +49,10 @@ async function conectar(c, reemplazo) {
   try {
     const r = await api.arranqueConectarIa(c.id, reemplazo);
     (r.reiniciar || []).forEach((x) => reiniciar.add(x));
-    anunciar(`${c.cliente}: listo`);
+    const manual = (r.resultados || []).find((x) => x.bloque);
+    if (manual) manuales.set(c.id, manual);
+    else manuales.delete(c.id);
+    if (!manual) anunciar(`${c.cliente}: listo`);
   } catch (e) {
     reemplazar($("#ia"), aviso("error", mensajeError(e), boton(t("Reintentar"), { clase: "button--quiet", onclick: pintarIa })));
     return;

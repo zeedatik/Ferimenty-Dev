@@ -69,7 +69,7 @@ include_dir = "0.7.4"
 jsonschema = { version = "0.61.2", default-features = false }
 quick-xml = "0.42.0"
 minijinja = "3.1.0"
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 
 # -- adaptadores --
 rusqlite = { version = "0.43.0", features = ["bundled"] }

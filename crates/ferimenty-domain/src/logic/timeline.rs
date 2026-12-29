@@ -5,6 +5,28 @@ use crate::error::FerimentyError;
 use crate::model::{Beat, BeatId, Project, ValidationIssue, ValidationReport};
 use std::ops::Range;
 
+/// Rango de `duracion_objetivo_seg` de un proyecto. Única fuente para validación, MCP y CLI.
+pub const MIN_DURATION_SEG: f32 = 5.0;
+pub const MAX_DURATION_SEG: f32 = 600.0;
+/// Por debajo de esta duración el video es breve: una idea en una o dos oraciones, sin exigir
+/// planteamiento, nudo y desenlace.
+pub const BRIEF_BELOW_SEG: f32 = 30.0;
+
+/// Ritmo base del video final de los proyectos nuevos: lo que la persona ve como «Normal (1.15x)».
+/// Es la única constante que hay que cambiar (el front la repite en `densidad.js`, con una prueba).
+pub const BASE_VIDEO_PACE: f32 = 1.15;
+/// Máximo que la persona puede acelerar SOBRE el ritmo base (1,15 x 1,3 = ~1,5 real): decisión del
+/// dueño tras escuchar muestras.
+pub const MAX_USER_SPEED: f32 = 1.3;
+/// Mayor `ritmo_video` que se admite al validar: los proyectos guardados con el máximo anterior
+/// (1,35) siguen siendo válidos y se reproducen a `MAX_USER_SPEED`.
+pub const MAX_STORED_SPEED: f32 = 1.35;
+
+/// Aceleración real respecto al audio grabado. Sin elección guardada (proyectos anteriores) es 1.
+pub fn video_pace(user_speed: Option<f32>) -> f32 {
+    user_speed.map_or(1.0, |speed| BASE_VIDEO_PACE * speed.min(MAX_USER_SPEED))
+}
+
 /// Palabras habladas por segundo (docs/14 §3.1: `duracion_estimada_seg = palabras / 2.7`).
 pub const WORDS_PER_SECOND: f32 = 2.7;
 /// Desvío (en %) de la duración real frente al objetivo a partir del cual se avisa.

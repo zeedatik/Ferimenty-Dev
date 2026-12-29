@@ -1,19 +1,34 @@
-//! `ferimenty connect`: detecta las IA instaladas (Codex, Claude Code, Claude Desktop) y deja
+//! `ferimenty connect`: detecta las IA instaladas (Codex, Claude Code, Claude Desktop, OpenCode, OpenClaw) y deja
 //! registrado a Ferimenty como servidor MCP por stdio, sin que la persona edite archivos.
 //! Cada cambio hace copia de seguridad y es idempotente; con `dry_run` no escribe nada.
 
+use crate::jsonc;
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 pub const SERVER_NAME: &str = "ferimenty";
+
+/// Espera por herramienta en OpenCode y OpenClaw. La más lenta que responde en la misma llamada es
+/// `generate_art_asset` (difusión local, tope propio de 300 s), que además puede esperar turno tras otro
+/// trabajo pesado: se deja el doble. Las etapas largas devuelven `job_id` y no dependen de esto.
+pub const TOOL_TIMEOUT_MS: u64 = 600_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Client {
     Codex,
     ClaudeCode,
     ClaudeDesktop,
+    OpenCode,
+    OpenClaw,
 }
 
-pub const ALL: [Client; 3] = [Client::Codex, Client::ClaudeCode, Client::ClaudeDesktop];
+pub const ALL: [Client; 5] = [
+    Client::Codex,
+    Client::ClaudeCode,
+    Client::ClaudeDesktop,
+    Client::OpenCode,
+    Client::OpenClaw,
+];
 
 impl Client {
     pub fn label(self) -> &'static str {
@@ -21,6 +36,19 @@ impl Client {
             Client::Codex => "Codex",
             Client::ClaudeCode => "Claude Code",
             Client::ClaudeDesktop => "Claude Desktop",
+            Client::OpenCode => "OpenCode",
+            Client::OpenClaw => "OpenClaw",
+        }
+    }
+
+    /// Nombre en `--client` y en la API.
+    pub fn id(self) -> &'static str {
+        match self {
+            Client::Codex => "codex",
+            Client::ClaudeCode => "claude-code",
+            Client::ClaudeDesktop => "claude-desktop",
+            Client::OpenCode => "opencode",
+            Client::OpenClaw => "openclaw",
         }
     }
 }
@@ -38,6 +66,8 @@ pub enum Outcome {
     Unchanged,
     /// Ya había una entrada distinta y no se pidió `--force`.
     Different,
+    /// El archivo no se puede editar con seguridad: no se tocó y la persona lo agrega (`manual_block`).
+    Manual,
 }
 
 pub fn config_path(client: Client, home: &Path) -> PathBuf {
@@ -54,7 +84,26 @@ pub fn config_path(client: Client, home: &Path) -> PathBuf {
             };
             base.join("Claude").join("claude_desktop_config.json")
         }
+        Client::OpenCode => opencode_path(&home.join(".config").join("opencode")),
+        Client::OpenClaw => home.join(".openclaw").join("openclaw.json"),
     }
+}
+
+/// OpenCode lee `opencode.json` y `opencode.jsonc`: se edita el que ya tenga `mcp`, y si no, el que exista.
+fn opencode_path(dir: &Path) -> PathBuf {
+    let files = [dir.join("opencode.jsonc"), dir.join("opencode.json")];
+    let has_mcp = |p: &&PathBuf| {
+        std::fs::read_to_string(p)
+            .ok()
+            .and_then(|t| jsonc::parse(&t))
+            .is_some_and(|v| v.contains_key("mcp"))
+    };
+    files
+        .iter()
+        .find(has_mcp)
+        .or_else(|| files.iter().find(|p| p.is_file()))
+        .unwrap_or(&files[1])
+        .clone()
 }
 
 /// ¿Está esa IA instalada o usada en esta máquina?
@@ -207,6 +256,88 @@ pub fn apply_json(
     Ok(outcome)
 }
 
+/// Lo que se escribe en OpenCode. `v2`: bajo `mcp.servers`. La forma directa `mcp.<nombre>` es la que
+/// entiende OpenCode 1 y OpenCode 2 la sigue leyendo, así que es la de partida.
+fn opencode_value(entry: &Entry, v2: bool) -> Value {
+    let command: Vec<&String> = std::iter::once(&entry.command).chain(&entry.args).collect();
+    if v2 {
+        json!({"type": "local", "command": command, "timeout": {"execution": TOOL_TIMEOUT_MS}})
+    } else {
+        json!({"type": "local", "command": command, "enabled": true, "timeout": TOOL_TIMEOUT_MS})
+    }
+}
+
+fn openclaw_value(entry: &Entry) -> Value {
+    json!({"command": entry.command, "args": entry.args,
+        "requestTimeoutMs": TOOL_TIMEOUT_MS, "connectionTimeoutMs": 30_000})
+}
+
+/// Dónde va la entrada y con qué forma. `v2` solo cuenta para OpenCode.
+fn placement(client: Client, entry: &Entry, v2: bool) -> (Vec<&'static str>, Value) {
+    match client {
+        Client::OpenClaw => (vec!["mcp", "servers", SERVER_NAME], openclaw_value(entry)),
+        _ if v2 => (
+            vec!["mcp", "servers", SERVER_NAME],
+            opencode_value(entry, true),
+        ),
+        _ => (vec!["mcp", SERVER_NAME], opencode_value(entry, false)),
+    }
+}
+
+/// Archivo y bloque exacto para agregar a mano cuando no se pudo editar.
+pub fn manual_block(client: Client, entry: &Entry, home: &Path) -> (PathBuf, String) {
+    let path = config_path(client, home);
+    let v2 = std::fs::read_to_string(&path).is_ok_and(|t| t.contains("servers"));
+    let (keys, value) = placement(client, entry, v2);
+    let whole = keys.iter().rev().fold(value, |v, k| json!({ (*k): v }));
+    let block = serde_json::to_string_pretty(&whole).expect("JSON");
+    (path, block)
+}
+
+/// OpenCode y OpenClaw: añade o reemplaza la entrada sin tocar nada más del archivo.
+pub fn apply_jsonc(
+    client: Client,
+    path: &Path,
+    entry: &Entry,
+    force: bool,
+    dry_run: bool,
+) -> Result<Outcome, String> {
+    let text = if path.is_file() {
+        std::fs::read_to_string(path)
+            .map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?
+    } else {
+        String::new()
+    };
+    let Some(root) = jsonc::parse(&text) else {
+        return Ok(Outcome::Manual);
+    };
+    let mcp = root.get("mcp");
+    let servers = mcp.and_then(|m| m.get("servers"));
+    let grouped = servers.and_then(|s| s.get(SERVER_NAME));
+    let direct = mcp.and_then(|m| m.get(SERVER_NAME));
+    let v2 = grouped.is_some() || (direct.is_none() && servers.is_some());
+    let (keys, wanted) = placement(client, entry, v2);
+    let current = if keys.len() == 3 { grouped } else { direct };
+    let outcome = match current {
+        Some(v) if *v == wanted => return Ok(Outcome::Unchanged),
+        Some(_) if !force => return Ok(Outcome::Different),
+        Some(_) => Outcome::Updated,
+        None => Outcome::Added,
+    };
+    let Some(new_text) = jsonc::set(&text, &keys, &wanted) else {
+        return Ok(Outcome::Manual);
+    };
+    if !dry_run {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        backup(path).map_err(|e| format!("no se pudo hacer la copia de seguridad: {e}"))?;
+        std::fs::write(path, new_text)
+            .map_err(|e| format!("no se pudo escribir {}: {e}", path.display()))?;
+    }
+    Ok(outcome)
+}
+
 /// Registra a Ferimenty en un cliente (lo usan `ferimenty connect` y el primer arranque).
 pub fn apply_client(
     client: Client,
@@ -233,6 +364,9 @@ fn apply_registration(
     match client {
         Client::Codex => apply_codex(&config_path(client, home), entry, force, dry_run),
         Client::ClaudeDesktop => apply_json(&config_path(client, home), entry, force, dry_run),
+        Client::OpenCode | Client::OpenClaw => {
+            apply_jsonc(client, &config_path(client, home), entry, force, dry_run)
+        }
         Client::ClaudeCode => {
             let claude = claude_bin(home);
             let list = std::process::Command::new(&claude)
@@ -313,7 +447,7 @@ pub fn skills_dir(client: Client, home: &Path) -> Option<PathBuf> {
     match client {
         Client::Codex => Some(home.join(".codex").join("skills")),
         Client::ClaudeCode => Some(home.join(".claude").join("skills")),
-        Client::ClaudeDesktop => None,
+        Client::ClaudeDesktop | Client::OpenCode | Client::OpenClaw => None,
     }
 }
 
@@ -520,5 +654,117 @@ mod tests {
         let dry = tempfile::tempdir().unwrap();
         apply_client(Client::Codex, &entry, dry.path(), false, true).unwrap();
         assert!(!dry.path().join(".codex/skills").exists());
+    }
+
+    fn temp_home(client: Client, content: Option<&str>) -> (tempfile::TempDir, PathBuf) {
+        let home = tempfile::tempdir().unwrap();
+        let path = config_path(client, home.path());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        if let Some(content) = content {
+            std::fs::write(&path, content).unwrap();
+        }
+        let path = config_path(client, home.path());
+        (home, path)
+    }
+
+    fn read(path: &Path) -> Value {
+        Value::Object(jsonc::parse(&std::fs::read_to_string(path).unwrap()).unwrap())
+    }
+
+    #[test]
+    fn opencode_and_openclaw_are_added_once_and_keep_everything_else() {
+        let original = "{\n  // permisos: el orden importa\n  \"permission\": { \"*\": \"ask\", \"bash\": \"allow\" },\n  \"z\": 1\n}\n";
+        for client in [Client::OpenCode, Client::OpenClaw] {
+            let (home, path) = temp_home(client, Some(original));
+            assert!(detected(client, home.path()));
+            let run =
+                |e: &Entry, force, dry| apply_client(client, e, home.path(), force, dry).unwrap();
+            assert_eq!(run(&entry(), false, true), Outcome::Added);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), original, "dry run");
+            assert_eq!(run(&entry(), false, false), Outcome::Added);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.ends_with(&original[1..]), "{text}");
+            let backup = format!("{}.bak-ferimenty", path.file_name().unwrap().display());
+            assert_eq!(
+                std::fs::read_to_string(path.with_file_name(backup)).unwrap(),
+                original
+            );
+            assert_eq!(run(&entry(), false, false), Outcome::Unchanged);
+            let other = Entry {
+                command: "/otra".into(),
+                ..entry()
+            };
+            assert_eq!(run(&other, false, false), Outcome::Different);
+            assert_eq!(run(&other, true, false), Outcome::Updated);
+            assert_eq!(run(&other, false, false), Outcome::Unchanged);
+            assert!(
+                std::fs::read_to_string(&path)
+                    .unwrap()
+                    .contains("// permisos")
+            );
+        }
+    }
+
+    #[test]
+    fn each_client_gets_its_documented_shape() {
+        let (home, path) = temp_home(Client::OpenClaw, None);
+        apply_client(Client::OpenClaw, &entry(), home.path(), false, false).unwrap();
+        let v = read(&path);
+        assert_eq!(v["mcp"]["servers"]["ferimenty"]["args"][0], "mcp-stdio");
+        assert_eq!(
+            v["mcp"]["servers"]["ferimenty"]["requestTimeoutMs"],
+            600_000
+        );
+
+        let (home, path) = temp_home(Client::OpenCode, None);
+        assert!(path.ends_with("opencode.json"));
+        apply_client(Client::OpenCode, &entry(), home.path(), false, false).unwrap();
+        let v = read(&path);
+        assert_eq!(v["mcp"]["ferimenty"]["command"][0], "/bin/ferimenty");
+        assert_eq!(v["mcp"]["ferimenty"]["command"][1], "mcp-stdio");
+        assert_eq!(v["mcp"]["ferimenty"]["timeout"], 600_000);
+
+        // Un archivo que ya usa `mcp.servers` (OpenCode 2) se sigue en esa forma; `.jsonc` incluido.
+        let (home, _) = temp_home(Client::OpenCode, None);
+        let path = home.path().join(".config/opencode/opencode.jsonc");
+        std::fs::write(
+            &path,
+            "{\"mcp\":{\"servers\":{\"otro\":{\"type\":\"local\",\"command\":[\"x\"]}}}}",
+        )
+        .unwrap();
+        assert_eq!(config_path(Client::OpenCode, home.path()), path);
+        apply_client(Client::OpenCode, &entry(), home.path(), false, false).unwrap();
+        let v = read(&path);
+        assert_eq!(v["mcp"]["servers"]["otro"]["command"][0], "x");
+        assert_eq!(
+            v["mcp"]["servers"]["ferimenty"]["timeout"]["execution"],
+            600_000
+        );
+        assert!(v["mcp"].get("ferimenty").is_none());
+
+        // Formato 1 con otros servidores: se añade al lado, sin crear `servers`.
+        let (home, path) = temp_home(
+            Client::OpenCode,
+            Some("{\"mcp\":{\"otro\":{\"type\":\"local\",\"command\":[\"x\"]}}}"),
+        );
+        apply_client(Client::OpenCode, &entry(), home.path(), false, false).unwrap();
+        let v = read(&path);
+        assert!(v["mcp"]["ferimenty"].is_object() && v["mcp"].get("servers").is_none());
+    }
+
+    #[test]
+    fn a_file_that_is_not_understood_is_left_alone_with_the_block_to_add() {
+        for client in [Client::OpenCode, Client::OpenClaw] {
+            for original in ["{ gateway: { port: 1 } }", "{ roto", "{\"mcp\": 3}"] {
+                let (home, path) = temp_home(client, Some(original));
+                let outcome = apply_client(client, &entry(), home.path(), true, false).unwrap();
+                assert_eq!(outcome, Outcome::Manual, "{original}");
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+                let (file, block) = manual_block(client, &entry(), home.path());
+                assert_eq!(file, path);
+                let block: Value = serde_json::from_str(&block).unwrap();
+                assert!(block["mcp"].to_string().contains("mcp-stdio"));
+            }
+        }
     }
 }

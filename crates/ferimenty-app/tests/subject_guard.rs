@@ -19,7 +19,7 @@ use std::{fs, path::Path};
 #[tokio::test]
 async fn subject_guard_flag_controls_the_persisted_scene() {
     for (guard, templates) in [(false, false), (true, false), (false, true), (true, true)] {
-        check_persisted_scene(guard, templates, "pulpo").await;
+        check_persisted_scene(guard, templates, "nautilo").await;
     }
 }
 
@@ -86,7 +86,7 @@ async fn check_persisted_scene(enabled: bool, templates: bool, subject: &str) {
     } else if enabled {
         let resolution = scene.spec.resolution.as_ref().unwrap();
         assert_eq!(resolution.resolved_by, ResolvedBy::Placeholder);
-        assert_eq!(resolution.placeholder.as_ref().unwrap().subject, "pulpo");
+        assert_eq!(resolution.placeholder.as_ref().unwrap().subject, "nautilo");
         assert!(scene.spec.cast.is_empty() && scene.spec.props.is_empty());
         assert!(
             scene
@@ -98,7 +98,11 @@ async fn check_persisted_scene(enabled: bool, templates: bool, subject: &str) {
                 .any(|finding| matches!(finding.code.as_str(), "empty_frame" | "subject_missing"))
         );
     } else {
-        assert!(scene.spec.resolution.is_none());
+        // Sin guardia tampoco queda la toma vacía: la reposición puede poner la silueta de su
+        // clase, pero nunca el marcador.
+        assert!(scene.spec.resolution.as_ref().is_none_or(|r| {
+            r.resolved_by == ResolvedBy::Template && r.placeholder.is_none()
+        }));
     }
 }
 

@@ -172,6 +172,9 @@ pub struct HealthReport {
     /// El equipo tiene preparada la difusión local de fondos (`difusion_local`).
     #[serde(default)]
     pub difusion_local_disponible: bool,
+    /// Carpeta donde la app deja copia de los videos terminados; falta si la entrega está apagada.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carpeta_entrega: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -187,6 +190,90 @@ impl ExportFormat {
         self.resolucion
             .map_or_else(|| self.aspecto.size(), FrameSize::size)
     }
+}
+
+/// Traducción adaptada de una escena para la versión en otro idioma.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct BeatTranslation {
+    /// Identificador de la escena: `s01` (el de `list_scenes`) o `b01`.
+    pub id: String,
+    /// Narración en el idioma nuevo, adaptada para decirse en voz alta (no literal).
+    pub narration: String,
+    /// Texto del rótulo que se ve en pantalla, si la escena lo muestra.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Texto de la etiqueta (chip) de la escena, si la tiene.
+    #[serde(default)]
+    pub chip: Option<String>,
+}
+
+/// Pide el mismo video en otro idioma: reutiliza lo visual (imágenes 2D o escenas 3D) y el montaje, y rehace
+/// guion, voz y subtítulos.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct LanguageVariantInput {
+    /// `es` o `en`.
+    pub language: String,
+    /// Traducción hecha por quien llama (IA de pago). Sin ella la hace el modelo local.
+    #[serde(default)]
+    pub translations: Option<Vec<BeatTranslation>>,
+    /// Textos del montaje (`captions` escritos a mano) traducidos, en el mismo orden.
+    #[serde(default)]
+    pub montage_texts: Option<Vec<String>>,
+    /// Lanza enseguida voz, escenas y ensamblado de la versión nueva.
+    #[serde(default)]
+    pub start: bool,
+    /// 3D: mueve los labios con la voz nueva. Sin pedirlo se conserva el movimiento del original.
+    #[serde(default)]
+    pub lip_sync: bool,
+}
+
+/// Propuesta de publicación de un video terminado (título, hashtags y portada). Contrato en
+/// `docs/contratos/PUBLICACION.md`.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PublicationInput {
+    pub title: String,
+    /// Hashtags del tema, sin el gancho.
+    pub hashtags: Vec<String>,
+    /// Hashtag de gancho viral.
+    pub hook: String,
+    /// Ilustración de la portada: `<svg viewBox="0 0 W H">` con la proporción del video y SIN texto (el título lo
+    /// pone Ferimenty encima). Sin ella se conserva la portada anterior.
+    #[serde(default)]
+    pub cover_svg: Option<String>,
+    /// Portada terminada: ruta absoluta de un PNG o JPG de este equipo, con la proporción del video.
+    #[serde(default)]
+    pub cover_path: Option<String>,
+    /// La imagen de `cover_path` ya lleva el título (lo normal): no se le pone nada encima. `false` = Ferimenty
+    /// compone el título sobre ella.
+    #[serde(default)]
+    pub cover_has_title: Option<bool>,
+    /// Descripción para las redes, en el idioma de esta versión.
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+/// Registra como versión del proyecto un MP4 terminado con otra herramienta.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ImportRender {
+    /// Ruta absoluta del MP4.
+    pub path: String,
+    /// Idioma del video. Si no es el del proyecto, se registra en su versión vinculada.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// Traducción por escena, para crear la versión en ese idioma si aún no existe.
+    #[serde(default)]
+    pub translations: Option<Vec<BeatTranslation>>,
+    /// Archivos del montaje (guiones, mezclas, documentos) que se guardan junto a esta versión.
+    #[serde(default)]
+    pub sources: Vec<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub dry_run: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]

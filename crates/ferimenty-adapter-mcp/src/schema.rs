@@ -1,6 +1,9 @@
 //! Catálogo y validación de los argumentos de las herramientas.
 
 use ferimenty_domain::ValidationIssue;
+use ferimenty_domain::logic::timeline::{
+    BASE_VIDEO_PACE, MAX_DURATION_SEG, MAX_STORED_SPEED, MAX_USER_SPEED, MIN_DURATION_SEG,
+};
 use ferimenty_playbook::SCENE_SCHEMA;
 use rmcp::model::{Tool, ToolAnnotations};
 use serde_json::{Map, Value, json};
@@ -89,6 +92,11 @@ fn motion_brief_schema() -> Value {
         "required":["scene_id","story_context","movers","camera"],
         "properties":{
         "scene_id":{"type":"string","pattern":"^s[0-9]{1,10}$"},
+        "staging":{"type":"object","additionalProperties":false,"description":"3D v2. Usa ids exactos de performance. En detail exige focus del objeto. Declara quién se desplaza y qué mano debe alcanzar un objeto.","properties":{
+          "focus":{"type":"string","minLength":1,"maxLength":80},
+          "travel":{"type":"array","maxItems":10,"items":{"type":"string","minLength":1,"maxLength":80}},
+          "contacts":{"type":"array","maxItems":10,"items":{"type":"object","additionalProperties":false,"required":["actor","target"],"properties":{"actor":{"type":"string","minLength":1,"maxLength":80},"target":{"type":"string","minLength":1,"maxLength":80}}}}
+        }},
         "story_context":{"type":"string","maxLength":500,"description":"qué pasa en la historia en este punto (qué pasó antes, qué cambia para los personajes) y por qué la escena se mueve como se mueve: de 8 a 60 palabras, con las palabras de ESTA escena"},
         "movers":{"type":"array","minItems":2,"maxItems":10,"items":{"type":"object","additionalProperties":false,
             "required":["piece","kind","what","why","when","amplitude"],"properties":{
@@ -110,6 +118,12 @@ fn language() -> Value {
 
 fn text(max: u32) -> Value {
     json!({"type": "string", "minLength": 1, "maxLength": max})
+}
+
+/// Velocidad sobre el ritmo normal; cambiarla solo obliga a reensamblar.
+fn speed() -> Value {
+    json!({"type":"number","minimum":1,"maximum":MAX_STORED_SPEED,
+        "description":format!("Factor adicional al ritmo base de {BASE_VIDEO_PACE:.2}, hasta {MAX_USER_SPEED:.1} (un valor mayor se reproduce a ese máximo). Usa el speed sugerido en get_illustration_tasks para 3D. El valor 1 conserva el ritmo normal. Cambiarla solo requiere volver a ensamblar.")})
 }
 
 fn integer(min: u64, max: u64) -> Value {
@@ -349,6 +363,30 @@ fn build() -> Catalog {
                 {"required":["refresh_assets","expected_version"],"not":{"anyOf":[{"required":["svg"]},{"required":["motion"]}]}}
             ]);
         }
+        // O se entrega o se quita.
+        if name == "submit_story_3d" {
+            validation["oneOf"] = json!([
+                {"required":["design"],"not":{"required":["remove"]}},
+                {"required":["remove"],"properties":{"remove":{"const":true}},"not":{"required":["design"]}}
+            ]);
+        }
+        if name == "submit_scene_3d" {
+            validation["oneOf"] = json!([
+                {"required":["scene_id","document"],"not":{"anyOf":[{"required":["remove"]},{"required":["scenes"]}]}},
+                {"required":["scene_id","remove"],"properties":{"remove":{"const":true}},"not":{"anyOf":[{"required":["document"]},{"required":["scenes"]}]}},
+                {"required":["scenes"],"not":{"anyOf":[{"required":["scene_id"]},{"required":["document"]},{"required":["remove"]}]}},
+                {"required":["review_token"],"not":{"anyOf":[{"required":["document"]},{"required":["scenes"]},{"required":["remove"]}]}}
+            ]);
+        }
+        if name == "submit_montage" {
+            validation["oneOf"] = json!([
+                {"required":["montage"]},{"required":["montage_file"]},
+                {"required":["remove"],"properties":{"remove":{"const":true}}}
+            ]);
+        }
+        if name == "preview_scene_3d" {
+            validation["oneOf"] = json!([{"required":["scene_id"]},{"required":["scene_ids"]}]);
+        }
         if schema["properties"].get("spec").is_some() {
             let mut scene_schema: Value =
                 serde_json::from_str(SCENE_SCHEMA).expect("esquema de escena embebido");
@@ -391,8 +429,8 @@ fn build() -> Catalog {
             (
                 "asked",
                 json!({"type":"array","uniqueItems":true,"maxItems":12,
-                "items":{"type":"string","enum":["topic","duration","aspect","voice","style","scenes","subtitles","ai_mode","work_detail","visual_tier"]},
-                "description":"Las decisiones que confirmó la persona, incluidas las que ya había indicado (ids de get_video_options.questions). Con decisions=confirmed_by_user deben estar todas: topic, duration, aspect, voice, style, scenes, subtitles y ai_mode."}),
+                "items":{"type":"string","enum":["topic","duration","aspect","voice","style","scenes","subtitles","ai_mode","work_detail","visual_tier","also_language","animation"]},
+                "description":"Las decisiones que confirmó la persona, incluidas las que ya había indicado (ids de get_video_options.questions). Con decisions=confirmed_by_user deben estar todas: topic, duration, aspect, voice, style, scenes, subtitles y ai_mode, más animation cuando get_video_options la pregunta (hay 3D)."}),
             ),
             (
                 "voice_mode",
@@ -424,8 +462,9 @@ fn build() -> Catalog {
             ),
             (
                 "target_seconds",
-                json!({"type":"number", "minimum":30, "maximum":600}),
+                json!({"type":"number", "minimum":MIN_DURATION_SEG, "maximum":MAX_DURATION_SEG}),
             ),
+            ("video_speed", speed()),
             ("aspect", aspect()),
             ("resolution", resolution()),
             ("subtitles", choice(&["karaoke", "none"])),
@@ -439,7 +478,7 @@ fn build() -> Catalog {
             ),
             (
                 "auto_scenes",
-                json!({"type":"boolean","description":"El segmentador decide cuántas escenas hay entre un mínimo y un máximo según la riqueza visual. No se combina con target_beats ni rhythm_seconds."}),
+                json!({"type":"boolean","description":"El segmentador decide cuántas escenas hay entre un mínimo y un máximo según la riqueza visual; en videos de menos de 30 s las tomas salen de las frases del guion y es lo recomendado. No se combina con target_beats ni rhythm_seconds."}),
             ),
             (
                 "effort",
@@ -477,6 +516,11 @@ fn build() -> Catalog {
                 "description":"Genera con difusión local (Stable Diffusion, solo macOS con Apple Silicon y con el entorno preparado) el paisaje de fondo de las escenas automáticas. Es lenta. Úsalo solo si la persona lo pide y get_video_options.readiness.local_diffusion es true."}),
             ),
             (
+                "also_languages",
+                json!({"type":"array","uniqueItems":true,"maxItems":1,"items":{"type":"string","enum":["es","en"]},
+                "description":"Otro idioma en el que la persona quiere también el mismo video (distinto de language). Solo si lo pidió (options.questions[also_language]). Al terminar de ensamblar, con solo IA local la app lo crea sola; con IA de pago tú lo creas con create_language_variant."}),
+            ),
+            (
                 "script_mode",
                 json!({"type":"string","enum":["fast","thinking"],
                 "description":"Alias heredado de effort: fast = low, thinking = medium. Se ignora si se envía effort."}),
@@ -490,6 +534,11 @@ fn build() -> Catalog {
                 "render_engine",
                 json!({"type":"string","enum":["static_png","animated_html"],"default":"static_png",
                 "description":"Motor de render del video: static_png (una imagen por escena, zoom y desplazamiento con FFmpeg) o animated_html (la escena se anima con entrada, énfasis del héroe y cámara; cuesta cerca del doble de tiempo de render). Los proyectos antiguos siguen en static_png."}),
+            ),
+            (
+                "animation",
+                json!({"type":"string","enum":["2d","3d"],
+                "description":"Respuesta a «¿Animación en 2D o en 3D?». 3d solo con IA de pago (ai_mode optimizado o detallado) y render_engine=animated_html; 2d ensambla sin gastar cupo 3D."}),
             ),
             ("client_request_id", text(128)),
         ],
@@ -558,7 +607,7 @@ fn build() -> Catalog {
     for (name, description, effect) in [
         (
             "get_job",
-            "Consulta progreso, estado y resultado de un trabajo.",
+            "Consulta progreso, estado y resultado de un trabajo. Con wait_seconds (hasta 50) responde en cuanto termina o falla: úsalo en lugar de sleep.",
             Read,
         ),
         (
@@ -574,7 +623,11 @@ fn build() -> Catalog {
             false,
             false,
             &["job_id"],
-            &[("job_id", text(100))],
+            &if name == "get_job" {
+                vec![("job_id", text(100)), ("wait_seconds", integer(0, 50))]
+            } else {
+                vec![("job_id", text(100))]
+            },
         );
     }
     add(
@@ -849,7 +902,7 @@ fn build() -> Catalog {
     );
     add(
         "submit_scene_art",
-        "Para IAs grandes, entrega una escena completa o un primer plano transparente con assisted_background según get_illustration_tasks.background_guide, siguiendo su plan (REQUIERE que antes hayas planeado TODAS las escenas con plan_scene_visuals y que el plan tenga variedad: si no, devuelve plan_needs_work), a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, URL remotas ni estilos. Solo cinematic permite hasta cuatro capas PNG estáticas de 2048 × 2048 máx. con transparencia, también en define_art_assets, usando <image width=\"…\" height=\"…\" href=\"data:image/png;base64,…\"/>. Usa dry_run para medir el coste antes de guardar. Guarda en motion.rig actores, contactos y continuidad. arms resuelve el codo y la muñeca, eyes controla la mirada y el parpadeo, actors[].verify comprueba move, hold, blink o pose por parte e intervalo, poses selecciona vistas alternativas, landmarks ajusta rasgos alrededor de un pivote, parallax desplaza capas según profundidad y hide_titles oculta rótulos editoriales. Hasta 96 KB y 600 nodos; con visual_tier=cinematic, además filtros acotados, patrones y mezcla de capas, hasta 400 KB y 3000 nodos (skill ferimenty-cine). LA CALIDAD VA PRIMERO; el ahorro sale de no repetir lo que ya hiciste: define personajes (con cabeza, cuello, torso, brazos y piernas), fondos y objetos que se repiten una vez con define_art_assets y compón cada escena con <use href=\"#id\">, pero dibuja completo lo propio de la escena (fondo de ese lugar, luz, objetos y gestos de esa acción). Acierta a la primera y reenvía una escena si se ve una mano suelta, personajes encimados, una cara deforme o amontonamiento; revisa la composición con get_contact_sheet y el movimiento con get_scene_preview. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) la entrada automática afecta a los grupos principales. Con rig.arms usa tres grupos hermanos sin transform y una meta independiente. Para pistas manuales anida mano, antebrazo y brazo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos (6 en cinematic con dos PNG de 256 × 256 o más, consulta usage.minimum_nodes) y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = alterna apoyos de pies, flexiona rodillas y contrapesa los brazos. Para bailar, varía rostros y tiempos entre parejas. Verifica agarres con get_scene_preview y contacts; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. Si planeaste cámara, anima el grupo camera. Al terminar llama a get_scene_preview con times, actors y contacts para revisar la acción y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
+        "Para IAs grandes, entrega una escena completa o un primer plano transparente con assisted_background según get_illustration_tasks.background_guide, siguiendo su plan (REQUIERE que antes hayas planeado TODAS las escenas con plan_scene_visuals y que el plan tenga variedad: si no, devuelve plan_needs_work), a lienzo entero, en lugar de un símbolo de la biblioteca. No necesitas enviar antes una spec ni elegir plantilla: basta con los beats y la voz; si la escena ya tenía spec se conserva su título y movimiento, y si no se crea una mínima. El dibujo sustituye por completo al arte de la plantilla y conserva título, voz y subtítulos. Formato: <svg viewBox=\"0 0 ANCHO ALTO\"> con la proporción exacta del proyecto (16:9 → 1600 900, 9:16 → 900 1600, 1:1 → 1000 1000, 4:5 → 1000 1250). Etiquetas: g path circle ellipse rect line polyline polygon use defs linearGradient radialGradient stop clipPath mask. Colores: hex (#1e2026) o var(--tok-NOMBRE); sin texto, scripts, URL remotas ni estilos. Solo cinematic permite hasta cuatro capas PNG estáticas de 2048 × 2048 máx. con transparencia, también en define_art_assets, usando <image width=\"…\" height=\"…\" href=\"data:image/png;base64,…\"/>. Usa dry_run para medir el coste antes de guardar. Guarda en motion.rig actores, contactos y continuidad. arms resuelve el codo y la muñeca, eyes controla la mirada y el parpadeo, actors[].verify comprueba move, hold, blink o pose por parte e intervalo, poses selecciona vistas alternativas, landmarks ajusta rasgos alrededor de un pivote, parallax desplaza capas según profundidad y hide_titles oculta rótulos editoriales. Hasta 96 KB y 600 nodos; con visual_tier=cinematic, además filtros acotados, patrones y mezcla de capas, hasta 400 KB y 3000 nodos (skill ferimenty-cine). LA CALIDAD VA PRIMERO; el ahorro sale de no repetir lo que ya hiciste: define personajes (con cabeza, cuello, torso, brazos y piernas), fondos y objetos que se repiten una vez con define_art_assets y compón cada escena con <use href=\"#id\">, pero dibuja completo lo propio de la escena (fondo de ese lugar, luz, objetos y gestos de esa acción). Acierta a la primera y reenvía una escena si se ve una mano suelta, personajes encimados, una cara deforme o amontonamiento; revisa la composición con get_contact_sheet y el movimiento con get_scene_preview. ROSTROS: construye cada cara simétrica y simple (ojos iguales en la misma línea; la expresión va en cejas y boca) y NUNCA dibujes encima de un rostro luz, lluvia, grano, líneas de textura ni sombras de borde duro: esos efectos van detrás de los personajes. Revisa las caras de cerca con get_scene_preview (max_px alto) antes de seguir. COSAS REALES: si la escena muestra una persona, un personaje de una obra, una marca, un lugar o un objeto que existe, dibújalo con los rasgos que VERIFICASTE (pelo, ojos, ropa, escenario): si no los verificaste, no los dibujes de memoria; busca primero o pregunta. REGLAS DE CALIDAD: (1) compón la escena entera: fondo (rect o degradado a todo el lienzo), plano medio y primer plano, no un icono suelto; (2) el sujeto ocupa al menos el 40 % del alto y se lee de un vistazo; (3) deja libre la franja de arriba (título) y el 20 % de abajo (subtítulos); (4) la entrada automática afecta a los grupos principales. En todos los estilos usa solo una bolita al final del brazo. Con rig.arms usa tres grupos hermanos sin transform, hand con un único circle sin dedos y una meta independiente. Dibuja el fondo antes del reparto y usa ids distintos para las instancias y sus piezas. Para pistas manuales anida mano, antebrazo y brazo; pon el fondo fijo fuera de los grupos y de uno a cinco grupos de acción por escena; (5) NIVEL DE DETALLE: una escena completa tiene al menos 30 elementos (6 en cinematic con dos PNG de 256 × 256 o más, consulta usage.minimum_nodes) y suele pesar de 10 a 40 KB; fondo en 3 capas (cielo o pared, plano medio, suelo) con degradados, luz y sombras; personajes con cara y expresión, ropa con pliegues y costuras, manos, calzado y accesorios propios de la historia; objetos del lugar con detalle (no un solo icono) y texturas con trazos; (6) VARIEDAD: cada escena distinta en encuadre (plano general, medio, detalle), escala, hora del día y paleta; no repitas la misma pose ni la misma composición en escenas seguidas; personajes constantes en rasgos y ropa entre escenas; (7) contornos de grosor uniforme y colores coherentes con el tono de la historia. MOVIMIENTO REAL (lo que separa un video de una presentación): NO dejes que todo solo aparezca. Ponle `id` a cada pieza que deba moverse y descríbelo en `motion.tracks` (fotogramas clave con t de 0 a 1, x/y/r/s/o relativos a donde dibujaste la pieza). Separa en grupos con id lo que se mueve distinto: cuerpo, brazo, mano, objeto que pasa de una mano a otra, cartas, humo, nube, línea de carretera. Recetas: «el diablo entra» = pista de su grupo con x de -900 a 0 y ease back; «el mendigo recibe el pan» = pista del pan con x e y desde la mano que lo da hasta la que lo recibe, más el brazo que lo da con r desde el hombro (pivot); «reparte cartas» = una pista por carta con t escalonado y giro; «camina» = alterna apoyos de pies, flexiona rodillas y contrapesa los brazos. Para bailar, varía rostros y tiempos entre parejas. Verifica agarres con get_scene_preview y contacts; fondo vivo = nubes, humo, estrellas parpadeando u olas con repeat y ease linear; una línea o subrayado que se dibuja = key d de 0 a 1; una barra que se llena = escala en x con pivot [0,0.5]. Haz que al menos dos o tres cosas se muevan en cada escena y que el movimiento cuente lo que dice la narración, con entradas distintas (por los lados, desde arriba, con rebote), no siempre el mismo fundido. Si planeaste cámara, anima el grupo camera. Al terminar llama a get_scene_preview con times, actors y contacts para revisar la acción y corrige con otra entrega si algo se ve chico, cortado o pegado al borde.",
         Change,
         true,
         true,
@@ -1064,6 +1117,97 @@ fn build() -> Catalog {
         ],
     );
     add(
+        "submit_story_3d",
+        "Entrega la historia animada 3D de un proyecto con DOS personajes: `design` v3 (left, right, sets y cinema con una toma por frase; ver ferimenty://playbook/3d-v3). El reparto, las frases y la voz salen del proyecto. Requiere render_engine animated_html y que get_video_options.readiness.three_d lo ofrezca. Valida con el motor, no consume cupo (se consume al ensamblar) y no borra la escena 2D. dry_run solo valida; remove=true la quita.",
+        Set,
+        true,
+        false,
+        &[],
+        &[
+            ("design", json!({"type":"object"})),
+            ("remove", json!({"type":"boolean"})),
+            ("dry_run", json!({"type":"boolean"})),
+            ("expected_version", integer(1, u64::MAX)),
+        ],
+    );
+    let scene_id = || json!({"type":"string", "pattern":"^s[0-9]{1,10}$"});
+    add(
+        "submit_scene_3d",
+        "Entrega el 3D de una escena (scene_id + document) o de VARIAS a la vez: scenes=[{scene_id, document}] (preferido; devuelve el resultado de cada una con todos sus errores y guarda las correctas; reuse puede apuntar a una escena anterior del mismo lote). document: v=2 con nodes, performance y direct (cuts, camera, actions, garden) o v=1, máximo 256 KiB de autor. Para editar envía document={base_revision,patch:[{op,path,value}]} usando revision de la entrega o list_scenes. Admite add, replace y remove (sin value), con índices o @id. Ejemplo válido y orden de keys en ferimenty://playbook/3d. Las escenas con performance se aprueban después con preview_scene_3d y approve_scenes_3d, sin reenviar el documento. Manda sobre la historia; proyecto 3D no necesita respaldo 2D. dry_run solo valida; remove=true quita la escena 3D.",
+        Set,
+        true,
+        false,
+        &[],
+        &[
+            ("scene_id", scene_id()),
+            ("document", json!({"type":"object"})),
+            (
+                "scenes",
+                json!({"type":"array","minItems":1,"maxItems":60,"items":{"type":"object","additionalProperties":false,
+                    "required":["scene_id","document"],"properties":{"scene_id":scene_id(),"document":{"type":"object"}}}}),
+            ),
+            ("remove", json!({"type":"boolean"})),
+            ("dry_run", json!({"type":"boolean"})),
+            ("expected_version", integer(1, u64::MAX)),
+            // Solo para explicar cómo se aprueba a quien lo intenta por aquí.
+            ("review_token", json!({"type":"string","maxLength":128})),
+            ("reviewed", json!({})),
+        ],
+    );
+    add(
+        "preview_scene_3d",
+        "Fotogramas reales del motor 3D. Con scene_ids (hasta 12) devuelve por escena una hoja compacta (nueve cuadros en rejilla 3x3, de izquierda a derecha y de arriba abajo), su review_token, timeline con palabras y cuadros por plano cuando esté disponible y avisos para revisar antes de approve_scenes_3d. Con scene_id devuelve los cuadros sueltos y el informe completo (shot_review, staging, visibility_hints). La estimación no detecta obstáculos: mira las imágenes. No consume cupo.",
+        Read,
+        true,
+        false,
+        &[],
+        &[
+            ("scene_id", scene_id()),
+            (
+                "scene_ids",
+                json!({"type":"array","minItems":1,"maxItems":12,"uniqueItems":true,"items":scene_id()}),
+            ),
+            ("max_px", integer(64, 768)),
+        ],
+    );
+    add(
+        "approve_scenes_3d",
+        "Aprueba en lote vistas 3D que ya miraste: approvals=[{scene_id, review_token}] con el token que dio preview_scene_3d para esa escena. No reenvíes documentos. Comprueba que lo visible cumple su función en el relato. Si la voz describe una acción en pantalla, verifica su momento y resultado. Si el documento, la narración o el plan cambiaron, hay que pedir la vista otra vez. Devuelve el resultado por escena y lo que aún falta para ensamblar.",
+        Set,
+        true,
+        false,
+        &["approvals"],
+        &[(
+            "approvals",
+            json!({"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","additionalProperties":false,
+                "required":["scene_id","review_token"],"properties":{"scene_id":scene_id(),"review_token":{"type":"string","minLength":1,"maxLength":128}}}}),
+        )],
+    );
+    let design_item = |with_document: bool| {
+        let mut properties = json!({"kind":{"type":"string","enum":["model","set"]},
+            "name":{"type":"string","pattern":"^[a-zA-Z0-9_-]{1,40}$"}});
+        let mut required = vec!["kind", "name"];
+        if with_document {
+            properties["document"] = json!({"type":"object","description":"Formato en ferimenty://playbook/3d."});
+            required.push("document");
+        }
+        json!({"type":"array","maxItems":24,"items":{"type":"object","additionalProperties":false,
+            "required":required,"properties":properties}})
+    };
+    add(
+        "design_3d",
+        "Crea tus propios personajes, objetos (kind=model) y escenarios (kind=set) del proyecto 3D, varios por llamada en items=[{kind,name,document}]. Devuelve en la misma respuesta la hoja de revisión de cada uno y sus avisos: mira, corrige y repite; volver a enviar un name lo reemplaza y remove=[{kind,name}] lo quita. Las escenas los citan por nombre (performance[].model, direct.set). Puede usarse mientras se genera la voz. Sin items ni remove lista lo guardado.",
+        Set,
+        true,
+        false,
+        &[],
+        &[
+            ("items", design_item(true)),
+            ("remove", design_item(false)),
+            ("dry_run", json!({"type":"boolean"})),
+        ],
+    );
+    add(
         "list_scenes",
         "Lista las escenas. Con audit=true devuelve el manifiesto con estados de objetos, cambios entre cortes, revisiones, avisos y huellas de recursos.",
         Read,
@@ -1082,7 +1226,10 @@ fn build() -> Catalog {
         &[
             ("idea", text(2000)),
             ("language", language()),
-            ("target_seconds", integer(30, 600)),
+            (
+                "target_seconds",
+                integer(MIN_DURATION_SEG as u64, MAX_DURATION_SEG as u64),
+            ),
             ("aspect", aspect()),
         ],
     );
@@ -1106,7 +1253,7 @@ fn build() -> Catalog {
     );
     add(
         "assemble_video",
-        "Ensambla los PNG y audios vigentes. Consulta el trabajo con get_job.",
+        "Ensambla los PNG y audios vigentes. Para el video final omite formats. Un único formato idéntico a los ajustes de salida también genera el maestro de la app. Consulta el trabajo con get_job.",
         Add,
         true,
         false,
@@ -1114,6 +1261,11 @@ fn build() -> Catalog {
         &[
             ("subtitles", choice(&["karaoke", "none"])),
             ("parts", integer(1, 10)),
+            ("speed", speed()),
+            (
+                "use_3d",
+                json!({"type":"boolean","description":"Manda sobre la animación guardada en el proyecto. false ensambla en 2D sin borrar las escenas 3D ni gastar cupo 3D. Omítelo para respetar lo elegido."}),
+            ),
             (
                 "formats",
                 sequence(
@@ -1134,6 +1286,146 @@ fn build() -> Catalog {
         false,
         &["include"],
         &[("include", choice(&["png", "mp4", "all"]))],
+    );
+    add(
+        "get_language_variants",
+        "Las versiones del video en otros idiomas (cada una es un proyecto vinculado) y su estado: traduciendo, listo o error.",
+        Read,
+        true,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "create_language_variant",
+        "Crea el MISMO video en otro idioma (es o en), 2D o 3D: un proyecto vinculado que reutiliza lo visual. Tú SOLO traduces los textos y llamas UNA vez con start=true: la app pone la voz, los subtítulos y ensambla sin gastar tokens. No rehagas, revises ni reanimes escenas (salvo las de `reutilizado.por_revisar` o `faltan`). En 3D conserva modelos, escenarios, cámaras, animaciones y el montaje (música, efectos, transiciones), y hasta el movimiento de los labios, adapta los tiempos a la voz nueva y no pide imágenes 2D; `reutilizado` dice qué quedó aprobado y qué revisar. En 2D el original debe tener todas sus imágenes. La versión lleva su propia portada y publicación. Entrega tú la traducción en `translations` (una entrada por escena, en el mismo orden y con los mismos id: ADAPTA para decirse en voz alta, no traduzcas palabra por palabra, conserva el largo con ±15 % y los nombres propios, y traduce `title` y `chip` si la escena los trae); sin ella la hace el modelo local. Con start=true la versión sigue sola hasta el video. Si ya existe, devuelve la existente.",
+        Add,
+        true,
+        false,
+        &["language"],
+        &[
+            ("language", choice(&["es", "en"])),
+            (
+                "start",
+                json!({"type":"boolean","description":"Lanza enseguida voz, escenas y ensamblado de la versión nueva."}),
+            ),
+            (
+                "lip_sync",
+                json!({"type":"boolean","default":false,"description":"3D: mover los labios con la voz nueva. Solo si la persona lo pidió; sin ello se conserva el movimiento del original. En una versión que ya existe, la próxima vez que se ensamble."}),
+            ),
+            (
+                "translations",
+                json!({"type":"array","minItems":1,"maxItems":200,"items":object(&["id","narration"],&[
+                    ("id", json!({"type":"string","pattern":"^[bs][0-9]{1,10}$","description":"Id de la escena de origen: s01 (como en list_scenes) o b01; son la misma."})),
+                    ("narration", json!({"type":"string","minLength":1,"maxLength":4000})),
+                    ("title", json!({"type":"string","maxLength":64})),
+                    ("chip", json!({"type":"string","maxLength":64})),
+                ])}),
+            ),
+            (
+                "montage_texts",
+                json!({"type":"array","maxItems":200,"items":{"type":"string","minLength":1,"maxLength":300},"description":"Si hay montaje con texts: su traducción, uno por texto y en el orden de get_montage."}),
+            ),
+        ],
+    );
+    add(
+        "get_publication_tasks",
+        "Para un video ya ensamblado: los límites de las redes (cuántos hashtags caben en TODAS: se proponen 3 del tema y 1 de gancho viral), el largo máximo del título, el tamaño exacto de la portada (la misma proporción del video) y lo ya guardado: `completa`, `falta` y la portada real del proyecto (tamaño, bytes, sha256 y url). Llámala antes de submit_publication y otra vez después, para comprobarlo.",
+        Read,
+        true,
+        false,
+        &[],
+        &[],
+    );
+    add(
+        "submit_publication",
+        "Entrega la publicación del video terminado: un título atractivo y fiel al video, 3 hashtags del tema y 1 hashtag de gancho viral (los que usan los videos virales de ese tema: búscalos en la web si puedes; si no, dilo), la descripción y la portada, todo en el idioma de esta versión (cada idioma lleva la suya). Portada: cover_path con una imagen TERMINADA (también hecha con otra IA; no se le pone nada encima) o cover_svg con una ilustración sin texto. Ferimenty valida los límites de las redes, guarda todo y deja una copia en la carpeta de videos de la persona. Es una sugerencia: no prometas viralidad.",
+        Set,
+        true,
+        false,
+        &["title", "hashtags", "hook"],
+        &[
+            (
+                "title",
+                json!({"type":"string","minLength":1,"maxLength":200,"description":"Título del video para las redes, atractivo y fiel a lo que se ve y se cuenta. Máximo según get_publication_tasks.limites.titulo_max."}),
+            ),
+            (
+                "hashtags",
+                json!({"type":"array","minItems":1,"maxItems":10,"items":{"type":"string","minLength":1,"maxLength":40},"description":"Hashtags del tema, sin el gancho, tantos como indique get_publication_tasks.limites.hashtags_del_tema. Sin espacios; con o sin #."}),
+            ),
+            (
+                "hook",
+                json!({"type":"string","minLength":1,"maxLength":40,"description":"Un hashtag de gancho viral, distinto de los anteriores, de los que usan los videos virales del mismo tema."}),
+            ),
+            (
+                "cover_svg",
+                json!({"type":"string","minLength":20,"maxLength":400000,"description":"Ilustración de la portada: <svg viewBox=\"0 0 W H\"> con la proporción EXACTA de get_publication_tasks.portada.viewbox, a lienzo completo, llamativa y SIN texto: el título lo pone Ferimenty encima, en la parte de abajo (deja esa zona despejada). Mismas reglas de dibujo que submit_scene_art."}),
+            ),
+            (
+                "cover_path",
+                json!({"type":"string","minLength":2,"maxLength":4096,"description":"Portada terminada: ruta absoluta de un PNG o JPG de este equipo, con la proporción del video. No la combines con cover_svg."}),
+            ),
+            (
+                "cover_has_title",
+                json!({"type":"boolean","description":"La imagen de cover_path ya incluye el título (por defecto true: se guarda sin texto encima). false = Ferimenty compone el título sobre ella."}),
+            ),
+            (
+                "description",
+                json!({"type":"string","maxLength":1800,"description":"Descripción para las redes, sin hashtags."}),
+            ),
+        ],
+    );
+    add(
+        "submit_montage",
+        "Tu propia línea de tiempo para el video: tramos con o sin narración (escenas, documentos 3D, videos o imágenes), varias pistas de audio (música de la persona, efectos, voces) con curvas de volumen, velocidad y tono, fundidos, eco y reversa, textos, y anclas para que la animación caiga en un golpe concreto. assemble_video y el botón de la app lo usan desde entonces. Lee ferimenty://playbook/montaje. dry_run valida y devuelve los tiempos; remove=true vuelve al ensamblado normal.",
+        Set,
+        true,
+        false,
+        &[],
+        &[
+            ("montage", json!({"type":"object"})),
+            ("montage_file", json!({"type":"string","minLength":2,"maxLength":4096,"description":"Alternativa a montage: ruta absoluta de un JSON con el montaje."})),
+            ("remove", json!({"type":"boolean"})),
+            ("dry_run", json!({"type":"boolean"})),
+            ("expected_version", integer(1, u64::MAX)),
+        ],
+    );
+    add(
+        "get_montage",
+        "El montaje guardado, su línea de tiempo en segundos, lo que falta para ensamblar y, con preview=[id de tramo], fotogramas reales de esos tramos 3D. full=true incluye los documentos completos.",
+        Read,
+        true,
+        false,
+        &[],
+        &[
+            ("preview", json!({"type":"array","maxItems":6,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":40}})),
+            ("max_px", integer(64, 768)),
+            ("full", json!({"type":"boolean"})),
+        ],
+    );
+    add(
+        "import_render",
+        "Registra en el proyecto un MP4 que terminaste con otras herramientas: comprueba tamaño, duración, fotogramas y audio, lo guarda como versión NUEVA (nunca sobrescribe) y actualiza estado y reproductor. Es la única forma correcta: no copies archivos ni toques la base de datos. Con language de otro idioma lo registra en su versión vinculada; si no existe, entrega translations y la crea. sources guarda los archivos del montaje junto a la versión. No consume cupo. Repetir el mismo archivo no lo duplica.",
+        Add,
+        true,
+        false,
+        &["path"],
+        &[
+            ("path", json!({"type":"string","minLength":2,"maxLength":4096,"description":"Ruta absoluta del MP4."})),
+            ("language", choice(&["es", "en"])),
+            (
+                "translations",
+                json!({"type":"array","minItems":1,"maxItems":200,"items":object(&["id","narration"],&[
+                    ("id", json!({"type":"string","pattern":"^[bs][0-9]{1,10}$"})),
+                    ("narration", json!({"type":"string","minLength":1,"maxLength":4000})),
+                    ("title", json!({"type":"string","maxLength":64})),
+                    ("chip", json!({"type":"string","maxLength":64})),
+                ])}),
+            ),
+            ("sources", json!({"type":"array","maxItems":300,"items":{"type":"string","minLength":2,"maxLength":4096},"description":"Rutas absolutas de los archivos del montaje (guiones, mezclas, documentos)."})),
+            ("note", json!({"type":"string","maxLength":2000})),
+            ("dry_run", json!({"type":"boolean"})),
+        ],
     );
     add(
         "get_voice_engine",
@@ -1166,16 +1458,19 @@ fn build() -> Catalog {
 mod tests {
     use super::*;
 
-    const EXPECTED: [&str; 50] = [
+    const EXPECTED: [&str; 62] = [
+        "approve_scenes_3d",
         "approve_script",
         "approve_visual_sample",
         "assemble_video",
         "cancel_job",
         "capture_scene_png",
+        "create_language_variant",
         "create_project",
         "define_art_assets",
         "define_beats",
         "delete_project",
+        "design_3d",
         "edit_scene_narration",
         "edit_scene_prompt",
         "export_project",
@@ -1185,14 +1480,18 @@ mod tests {
         "get_contact_sheet",
         "get_illustration_tasks",
         "get_job",
+        "get_language_variants",
+        "get_montage",
         "get_my_style_image",
         "get_project_status",
+        "get_publication_tasks",
         "get_scene_plans",
         "get_scene_preview",
         "get_scene_prompt",
         "get_style_reference",
         "get_video_options",
         "get_voice_engine",
+        "import_render",
         "list_art_assets",
         "list_my_styles",
         "list_projects",
@@ -1202,6 +1501,7 @@ mod tests {
         "mark_scenes",
         "plan_scene_motion",
         "plan_scene_visuals",
+        "preview_scene_3d",
         "read_script",
         "redo_scene",
         "regenerate_scene",
@@ -1211,9 +1511,13 @@ mod tests {
         "run_all",
         "run_stage",
         "set_scene_voice",
+        "submit_montage",
+        "submit_publication",
+        "submit_scene_3d",
         "submit_scene_art",
         "submit_scene_illustration",
         "submit_scene_spec",
+        "submit_story_3d",
         "submit_story_memory",
         "validate_scene",
         "write_script",
@@ -1259,10 +1563,27 @@ mod tests {
     }
 
     #[test]
-    fn closed_list_of_50_tools() {
+    fn closed_list_of_62_tools() {
         let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
         assert_eq!(names, EXPECTED);
         assert!(check("shell", &json!({})).is_none());
+    }
+
+    #[test]
+    fn montage_import_and_cover_arguments() {
+        let ok = |tool: &str, v: Value| check(tool, &v).unwrap().is_ok();
+        assert!(ok("submit_montage", json!({"project_id":"p","montage":{"v":1}})));
+        assert!(ok("submit_montage", json!({"project_id":"p","remove":true})));
+        assert!(!ok("submit_montage", json!({"project_id":"p"})));
+        assert!(!ok("submit_montage", json!({"project_id":"p","montage":{},"remove":true})));
+        assert!(ok("get_montage", json!({"project_id":"p","preview":["baile"]})));
+        assert!(ok("import_render", json!({"project_id":"p","path":"/a.mp4","language":"en"})));
+        assert!(!ok("import_render", json!({"project_id":"p"})));
+        let variant = |id: &str| json!({"project_id":"p","language":"en","translations":[{"id":id,"narration":"Hi"}]});
+        assert!(ok("create_language_variant", variant("s01")));
+        assert!(ok("create_language_variant", variant("b01")));
+        assert!(!ok("create_language_variant", variant("x01")));
+        assert!(ok("submit_publication", json!({"project_id":"p","title":"t","hashtags":["a","b","c"],"hook":"d","cover_path":"/c.png","cover_has_title":false,"description":"x"})));
     }
 
     #[test]
@@ -1428,6 +1749,54 @@ mod tests {
         for name in ["get_scene_prompt", "redo_scene"] {
             assert!(!ok(name, json!({"project_id":"p1"})), "{name}");
         }
+    }
+
+    #[test]
+    fn scene_3d_tools_reject_paths_and_ambiguous_requests() {
+        let ok = |name: &str, args: Value| check(name, &args).unwrap().is_ok();
+        let scene = |extra: Value| {
+            let mut v = json!({"project_id":"p1","scene_id":"s01"});
+            v.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            v
+        };
+        assert!(ok("submit_scene_3d", scene(json!({"document":{}}))));
+        assert!(ok("submit_scene_3d", scene(json!({"remove":true}))));
+        assert!(!ok("submit_scene_3d", scene(json!({}))));
+        assert!(!ok("submit_scene_3d", scene(json!({"remove":false}))));
+        assert!(!ok(
+            "submit_scene_3d",
+            scene(json!({"document":{},"remove":true}))
+        ));
+        assert!(ok(
+            "submit_story_3d",
+            json!({"project_id":"p1","design":{}})
+        ));
+        assert!(!ok("submit_story_3d", json!({"project_id":"p1"})));
+        assert!(!ok(
+            "submit_story_3d",
+            json!({"project_id":"../p","design":{}})
+        ));
+        for id in ["../s01", "s01/..", "/etc"] {
+            let args = json!({"project_id":"p1","scene_id":id,"document":{}});
+            assert!(!ok("submit_scene_3d", args), "{id}");
+        }
+        assert!(ok("preview_scene_3d", scene(json!({"max_px":480}))));
+        let batch = json!({"project_id":"p1","scenes":[{"scene_id":"s01","document":{}}]});
+        assert!(ok("submit_scene_3d", batch));
+        assert!(!ok("submit_scene_3d", scene(json!({"scenes":[]}))));
+        assert!(ok("preview_scene_3d", json!({"project_id":"p1","scene_ids":["s01","s02"]})));
+        assert!(!ok("preview_scene_3d", json!({"project_id":"p1"})));
+        assert!(ok(
+            "approve_scenes_3d",
+            json!({"project_id":"p1","approvals":[{"scene_id":"s01","review_token":"abc"}]})
+        ));
+        assert!(!ok("preview_scene_3d", scene(json!({"max_px":4000}))));
+        assert!(ok(
+            "assemble_video",
+            json!({"project_id":"p1","use_3d":false})
+        ));
     }
 
     #[test]

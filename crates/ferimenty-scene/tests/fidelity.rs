@@ -235,7 +235,8 @@ fn backdrops_and_new_props_validate_and_compile_and_unknown_scenes_are_rejected(
         assert!(compile(&v).contains(&format!("-p-{prop}")), "{prop}");
     }
     let mut v = spec_with("front", None, "cuerpo");
-    v["bg"]["scene"] = json!("playa");
+    // «playa» ya es un fondo del catálogo.
+    v["bg"]["scene"] = json!("fondo-inexistente");
     let r = validate_spec(&v, &style());
     assert_eq!(r.errors[0].path, "/bg/scene");
     let spec: SceneSpec = serde_json::from_value(v).unwrap();

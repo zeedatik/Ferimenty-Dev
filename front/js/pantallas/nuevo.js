@@ -1,10 +1,11 @@
+import { MOTOR_3D, ajustesMotor, aplicar3d } from "../nucleo/animacion.js";
 import { idiomaApp, t, frase } from "../nucleo/idioma.js";
 // Dialogo "Nuevo proyecto": carga los catalogos y envia TODOS los campos al crear.
 import * as api from "../nucleo/api.js";
 import { $, h, reemplazar, aviso, boton, anunciar } from "../nucleo/dom.js";
 import { mensajeError } from "../nucleo/errores.js";
 import { FORMATOS, resolucionValida } from "../nucleo/formatos.js";
-import { resumenDensidad, densidadApi } from "../nucleo/densidad.js";
+import { resumenDensidad, densidadApi, nodosPredeterminados, MIN_DURACION, MAX_DURACION, VELOCIDADES, etiquetaVelocidad } from "../nucleo/densidad.js";
 import { iniciarPanelVoz, detenerAudioPanel, refrescarSelectorVoz } from "./voz-panel.js";
 
 const dlg = $("#dlg-nuevo");
@@ -123,6 +124,12 @@ async function cargarCapacidadesLocales() {
   }
 }
 
+/** El otro idioma disponible: con español, inglés; con inglés, español. */
+const otroIdioma = () => ($("#f-idioma").value === "es" ? "en" : "es");
+function pintarOtroIdioma() {
+  $("#f-tambien-texto").textContent = otroIdioma() === "en" ? t("También en inglés") : t("También en español");
+}
+
 const num = (sel) => Number($(sel).value);
 const marcados = (nombre) => Array.from(form.querySelectorAll(`input[name=${nombre}]:checked`)).map((i) => i.value);
 
@@ -141,7 +148,7 @@ function validar() {
   const idea = $("#f-prompt").value.trim();
   if (!idea) errs.push({ campo: "#f-prompt", mensaje: t("Cuenta de qué trata el video.") });
   const dur = num("#f-min") * 60 + num("#f-seg");
-  if (!(dur >= 30 && dur <= 600)) errs.push({ campo: "#f-min", mensaje: t("La duración debe estar entre 30 s y 10 min.") });
+  if (!(dur >= MIN_DURACION && dur <= MAX_DURACION)) errs.push({ campo: "#f-min", mensaje: t("La duración debe estar entre 5 s y 10 min.") });
   const modo = modoDensidad();
   const n = num("#f-nodos"); if (modo === "cantidad" && !(Number.isInteger(n) && n >= 3 && n <= 200)) errs.push({ campo: "#f-nodos", mensaje: t("Las imágenes exactas van de 3 a 200.") });
   const r = segundosRitmo(); if (modo === "ritmo" && !(r >= 1.5 && r <= 30)) errs.push({ campo: "#f-ritmo-otro", mensaje: t("El ritmo va de 1,5 a 30 segundos por imagen.") });
@@ -170,8 +177,19 @@ const AYUDA_MOTOR = {
   animated_html: t("El modo Animado añade movimiento de cámara y entradas. En Simple y eficaz y Cómic cálido sincroniza la boca con la voz y anima expresiones, recorridos, abrazos y acciones como abrir una puerta o recoger un objeto. Puedes narrar «camina de perfil bajo la lluvia» o «da media vuelta». En las reacciones individuales, la cámara se acerca con la tensión y se aleja con la calma. La luz sigue al personaje y los planos compatibles pueden continuar una acción. Tarda cerca del doble en generar el video, usa algunas decenas de MB de disco temporal por escena y requiere Chromium (o Chrome, Edge o Brave) y FFmpeg, igual que el modo estático. Las escenas con segundo plano y las de más de 30 s usan la imagen estática."),
 };
 
+/** Cupo y motor 3D según el servidor; null hasta que responde. */
+let disponibilidad3d = null;
+
+async function cargarAnimacion3d() {
+  disponibilidad3d = await api.animacion3d().catch(() => null);
+  aplicarMotor();
+}
+
 function aplicarMotor() {
+  aplicar3d($("#f-motor"), $("#f-motor-3d"), disponibilidad3d, modoIa() === "hibrido");
   const motor = $("#f-motor").value;
+  // Con 3D elegido solo vale su propia ayuda.
+  $("#f-motor-ayuda").hidden = motor === MOTOR_3D;
   const notas = [AYUDA_MOTOR[motor]];
   if (motor === "animated_html" && modoIa() !== "hibrido") notas.push(t("Tu IA de pago puede planear y animar por separado a los personajes, los objetos y la cámara."));
   $("#f-motor-ayuda").textContent = notas.join(" ");
@@ -183,12 +201,20 @@ const duracionForm = () => num("#f-min") * 60 + num("#f-seg");
 
 /** Muestra el campo del modo elegido y el resultado esperado («≈ 12 imágenes, 1 cada 5 s») con sus avisos. */
 function aplicarDensidad() {
+  // Sin elección de la persona: en un video breve las tomas salen de las frases (automático).
+  if (!form.dataset.densidadElegida && !$("#f-nodos").dataset.manual) {
+    const d = duracionForm();
+    form.querySelector(`input[name=densidad][value=${d >= MIN_DURACION && d < 30 ? "automatico" : "cantidad"}]`).checked = true;
+  }
   const modo = modoDensidad();
+  // Mientras la persona no escriba una cantidad, se ajusta a la duración.
+  const nodos = $("#f-nodos");
+  if (!nodos.dataset.manual) nodos.value = String(nodosPredeterminados(duracionForm(), Number(nodos.defaultValue)));
   $("#f-dens-cantidad").hidden = modo !== "cantidad";
   $("#f-dens-ritmo").hidden = modo !== "ritmo";
   $("#f-dens-auto").hidden = modo !== "automatico";
   $("#f-ritmo-otro").hidden = $("#f-ritmo").value !== "otro";
-  const r = resumenDensidad({ modo, nodos: num("#f-nodos"), segundos: segundosRitmo() }, duracionForm());
+  const r = resumenDensidad({ modo, nodos: num("#f-nodos"), segundos: segundosRitmo(), velocidad: num("#f-velocidad") }, duracionForm());
   reemplazar($("#f-dens-resultado"), r.texto, ...r.avisos.map((a) => h("span", { class: "field__warn", role: "status" }, " Aviso: " + a)));
 }
 
@@ -294,16 +320,18 @@ function cuerpo(guardado) {
       profundidad_historia: $("#f-profundidad").value,
       modo_guion: $("#f-esfuerzo").value === "low" ? "fast" : "thinking",
       scene_authoring: $("#f-autoria-escenas").value,
-      render_engine: $("#f-motor").value,
+      ...ajustesMotor($("#f-motor").value, null),
       tonos_guion: marcados("tono"),
       restricciones_guion_catalogo: marcados("restriccion"),
       restricciones_guion: restricciones,
       incluir_subtitulos: $("#f-subs").checked,
       partes_video: num("#f-partes"),
+      ritmo_video: num("#f-velocidad"),
       voz: { builtin: $("#f-voz").value },
       modo_voz: form.querySelector("input[name=modo-voz]:checked").value,
       ...ajustesIa(guardado),
       idioma: $("#f-idioma").value,
+      idiomas_extra: $("#f-tambien").checked ? [otroIdioma()] : [],
       modo_imagen: "spec",
       vision_local: $("#f-vision-local").checked,
       difusion_local: $("#f-difusion-local").checked,
@@ -314,14 +342,19 @@ function cuerpo(guardado) {
 export function iniciarNuevo() {
   const idioma = $("#f-idioma");
   idioma.value = idiomaApp();
-  idioma.addEventListener("change", () => refrescarSelectorVoz());
+  idioma.addEventListener("change", () => { refrescarSelectorVoz(); pintarOtroIdioma(); });
+  pintarOtroIdioma();
 
   reemplazar($("#f-aspecto"), ...Object.entries(FORMATOS).map(([aspecto, formato]) => h("option", { value: aspecto }, formato.nombre)));
   predeterminarResolucion();
+  reemplazar($("#f-velocidad"), ...VELOCIDADES.map((v) => h("option", { value: String(v) }, etiquetaVelocidad(v))));
+  $("#f-velocidad").addEventListener("change", aplicarDensidad);
   $("#f-aspecto").addEventListener("change", predeterminarResolucion);
   $("#f-esfuerzo").addEventListener("change", aplicarEsfuerzo);
   aplicarEsfuerzo();
-  form.querySelectorAll("input[name=densidad]").forEach((i) => i.addEventListener("change", aplicarDensidad));
+  form.querySelectorAll("input[name=densidad]").forEach((i) => i.addEventListener("change", () => { form.dataset.densidadElegida = "1"; aplicarDensidad(); }));
+  $("#f-nodos").addEventListener("input", () => { $("#f-nodos").dataset.manual = "1"; });
+  form.addEventListener("reset", () => { delete $("#f-nodos").dataset.manual; delete form.dataset.densidadElegida; });
   ["#f-nodos", "#f-ritmo", "#f-ritmo-otro", "#f-min", "#f-seg"].forEach((sel) => $(sel).addEventListener("input", aplicarDensidad));
   aplicarDensidad();
   form.querySelectorAll("input[name=modo-ia]").forEach((i) => i.addEventListener("change", aplicarModoIa));
@@ -356,7 +389,7 @@ export function iniciarNuevo() {
       $("#f-reparto").append(...disponibles.map((p) => h("option", { value: p.id }, p.nombre)));
       $("#f-reparto-fila").hidden = !disponibles.length;
     }).catch(() => { $("#f-reparto-fila").hidden = true; });
-    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos(), cargarEstilosGuardados(), cargarCapacidadesLocales()]); }
+    try { await Promise.all([cargarCatalogos(), cargarEsfuerzos(), cargarEstilosGuardados(), cargarCapacidadesLocales(), cargarAnimacion3d()]); }
     catch (e) { reemplazar($("#nuevo-errores"), aviso("error", mensajeError(e))); }
   });
   $("#btn-cancelar-nuevo").addEventListener("click", () => dlg.close());

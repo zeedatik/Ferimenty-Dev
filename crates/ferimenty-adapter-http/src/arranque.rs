@@ -9,7 +9,15 @@ use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-const CLIENTS: [&str; 5] = ["auto", "estado", "codex", "claude-code", "claude-desktop"];
+const CLIENTS: [&str; 7] = [
+    "auto",
+    "estado",
+    "codex",
+    "claude-code",
+    "claude-desktop",
+    "opencode",
+    "openclaw",
+];
 
 async fn snapshot(s: &HttpState) -> Value {
     let voice = s.catalog.voice_engine_status().await;
@@ -121,7 +129,7 @@ pub async fn connect_ai(
 ) -> Result<Json<Value>, Problem> {
     if !CLIENTS.contains(&body.client.as_str()) {
         return Err(Problem::bad_request(
-            "client debe ser auto, estado, codex, claude-code o claude-desktop",
+            "client debe ser auto, estado, codex, claude-code, claude-desktop, opencode u openclaw",
         ));
     }
     Ok(Json(

@@ -132,6 +132,15 @@ fn stick_figure(cx: &mut Ctx, spec: &SceneSpec, it: &Item, out: &mut String) {
         n(radius * s),
         n(0.021 * s)
     );
+    for (dx, dy) in [(-0.25, left_y), (0.25, right_y)] {
+        let _ = write!(
+            out,
+            r#"<circle data-hand="round" cx="{}" cy="{}" r="{}" fill="var(--fg)"/>"#,
+            n(dx * s),
+            n(dy * s),
+            n(0.045 * s)
+        );
+    }
     let face = radius * 2.4 * s;
     if let Some(look) = &c.look {
         let hair = crate::cast_art::hair_shape(look);
@@ -174,6 +183,11 @@ fn cast_from_behind(spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut 
         n(it.size / 100.0)
     );
     match style {
+        _ if look.is_some_and(|look| look.species.is_some()) => {
+            if let Some(look) = look {
+                crate::cast_art::from_behind(out, look, 115);
+            }
+        }
         CharacterArt::Human | CharacterArt::Comic => {
             crate::cast_art::alternate_views(
                 out,
@@ -206,13 +220,17 @@ fn cast_from_behind(spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut 
 }
 
 fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, style: CharacterArt, out: &mut String) {
-    if style == CharacterArt::Stickman {
+    // Un actor no humano tiene su propio cuerpo en todos los estilos.
+    let other = spec.cast[it.idx]
+        .look
+        .is_some_and(|look| look.species.is_some());
+    if style == CharacterArt::Stickman && !other {
         stick_figure(cx, spec, it, out);
         return;
     }
     let c = &spec.cast[it.idx];
     let s = it.size;
-    if style != CharacterArt::Legacy {
+    if style != CharacterArt::Legacy || other {
         let full = it.feet > 0.0;
         let size = if full { s } else { 0.62 * s };
         let y = if full { it.cy } else { it.cy - 0.33 * s };
@@ -271,7 +289,9 @@ fn cast_svg(cx: &mut Ctx, spec: &SceneSpec, it: &Item, style: CharacterArt, out:
         }
         let view = spec
             .viewpoint
-            .filter(|_| detailed && spec.cast.len() == 1 && stage.is_none());
+            // Las vistas alternas no dibujan la edad ni los pies descalzos.
+            .filter(|_| c.look.is_none_or(|l| l.age.is_none() && !l.barefoot))
+            .filter(|_| detailed && !other && spec.cast.len() == 1 && stage.is_none());
         if view.is_some() {
             out.push_str(r#"<g data-forward="" display="none">"#);
         }
@@ -704,6 +724,26 @@ fn info_art(
     }
 }
 
+/// A qué altura va el suelo dibujado: bajo los pies de alguien o, sin nadie, bajo lo apoyado.
+fn floor_line(spec: &SceneSpec, assets: &AssetCatalog, placed: &[Item]) -> Option<f32> {
+    let wanted = spec.composition.as_ref().is_some_and(|c| c.floor)
+        || composition::grounded_prop(spec, assets).is_some();
+    let feet = placed
+        .iter()
+        .filter(|i| i.is_cast && i.feet > 0.0)
+        .map(|i| i.cy + i.feet - 0.03 * i.size)
+        .reduce(f32::max);
+    let resting = || {
+        placed
+            .iter()
+            .filter(|i| !i.is_cast && spec.cast.is_empty())
+            .filter_map(|i| crate::object_art::shadow(spec.props.get(i.idx)?, i))
+            .map(|[ground, _]| ground)
+            .reduce(f32::max)
+    };
+    feet.filter(|_| wanted).or_else(resting)
+}
+
 /// Compila la spec a un HTML autocontenido. Nunca entra en pánico con specs no validadas: lo que
 /// no puede resolver (slot, símbolo o token desconocido) se omite.
 pub fn compile_to_html(
@@ -810,6 +850,14 @@ pub fn compile_to_html_with_title(
                 Some("bajo-agua") => "bg-pixel-bajo-agua",
                 Some("espacio") => "bg-pixel-espacio",
                 Some("vagon") => "bg-vagon",
+                // Al aire libre, sin versión propia, no cae en una habitación.
+                Some(
+                    "playa" | "desierto" | "nieve" | "selva" | "isla" | "rio" | "volcan" | "granja"
+                    | "mercado" | "carretera" | "estadio" | "castillo" | "cubierta-barco"
+                    | "puerto" | "feria" | "planeta-rojo" | "luna" | "mar-orilla"
+                    | "neutro-exterior" | "noche" | "noche-estrellada" | "amanecer" | "lluvia"
+                    | "cancha" | "patio" | "terreno-baldio",
+                ) => "bg-pixel-campo",
                 Some(_) => "bg-pixel-interior",
                 None => "bg-pixel-neutro",
             }
@@ -824,6 +872,10 @@ pub fn compile_to_html_with_title(
             }
         })
     };
+    let own_floor = backdrop
+        .as_deref()
+        .and_then(|id| assets.symbol(id))
+        .is_some_and(|svg| svg.contains("--bg-suelo"));
     let assisted = spec.art.is_some() && spec.bg.assistance.is_some();
     let hide_titles = spec
         .art
@@ -855,6 +907,12 @@ pub fn compile_to_html_with_title(
             && let Some(scene) = spec.bg.scene.as_deref()
         {
             glow = crate::lighting::ambient(&mut art, scene, style.character_art, w, h);
+            if !assisted && style.id == "flat-night" && scene == "bosque" {
+                let _ = writeln!(
+                    art,
+                    r##"<rect width="{wu}" height="{hu}" fill="#071936" opacity=".53"/>"##
+                );
+            }
             if !assisted
                 && scene == "biblioteca"
                 && glow.is_some()
@@ -1052,15 +1110,26 @@ pub fn compile_to_html_with_title(
         );
     }
     // Suelo (contrato v12): banda bajo los pies que usa el espacio inferior.
-    if composed
+    // Sin reparto ni fondo, lo apoyado tiene suelo aunque el plano no sea compuesto.
+    // El color que nombra la voz pinta el suelo, haya fondo o no.
+    if let Some(color) = spec
+        .floor_color
+        .as_deref()
+        // Un fondo con suelo propio ya lo pinta él.
+        .filter(|_| !own_floor)
+        .and_then(ferimenty_playbook::objects::color_hex)
+    {
+        let fy = floor_line(spec, assets, &placed).unwrap_or(0.78 * h);
+        let _ = writeln!(
+            art,
+            r#"<rect x="0" y="{}" width="{}" height="{}" fill="{color}" opacity=".9"/>"#,
+            n(fy),
+            n(w),
+            n((h - fy).max(0.0))
+        );
+    } else if (composed || spec.cast.is_empty() && spec.art.is_none() && !is_info)
         && environment.is_none()
-        && (spec.composition.as_ref().is_some_and(|c| c.floor)
-            || composition::grounded_prop(spec, assets).is_some())
-        && let Some(fy) = placed
-            .iter()
-            .filter(|i| i.is_cast && i.feet > 0.0)
-            .map(|i| i.cy + i.feet - 0.03 * i.size)
-            .reduce(f32::max)
+        && let Some(fy) = floor_line(spec, assets, &placed)
     {
         let _ = writeln!(
             art,
@@ -1084,6 +1153,29 @@ pub fn compile_to_html_with_title(
     let fragment_position = [fx * w, fy * h, fs * base];
     if floating_fragment && spec.template == ferimenty_domain::Template::SceneVector {
         fragment_svg(&mut cx, spec, fragment_position, &mut art);
+    }
+    let ropes = if spec.art.is_none() {
+        crate::object_art::ropes(spec, &items)
+    } else {
+        Vec::new()
+    };
+    for ([from, to], taut) in ropes {
+        let sag = if taut {
+            (from[1] + to[1]) / 2.0
+        } else {
+            (from[1].max(to[1]) + 0.02 * h).min(h)
+        };
+        let _ = writeln!(
+            art,
+            r##"<path class="rope" d="M{} {} Q{} {} {} {}" fill="none" stroke="#8a6a45" stroke-width="{}" stroke-linecap="round"/>"##,
+            n(from[0]),
+            n(from[1]),
+            n((from[0] + to[0]) / 2.0),
+            n(sag),
+            n(to[0]),
+            n(to[1]),
+            n(0.01 * w.min(h))
+        );
     }
     for it in &items {
         if it.is_cast {
@@ -1118,16 +1210,80 @@ pub fn compile_to_html_with_title(
                 }
             }
         } else if let Some(p) = spec.props.get(it.idx) {
+            // Lo que cuelga lo hace de algo: un cordel desde arriba, fuera del grupo que se balancea.
+            if spec.cast.is_empty()
+                && spec.art.is_none()
+                && ferimenty_playbook::objects::physics(&p.id)
+                    .is_some_and(|s| s.apoyo == ferimenty_playbook::objects::Support::Cuelga)
+            {
+                let _ = writeln!(
+                    art,
+                    r#"<line x1="{x}" y1="0" x2="{x}" y2="{}" stroke="var(--ink)" stroke-width="{}"/>"#,
+                    n(it.cy - it.size * 0.42),
+                    n(it.size * 0.025),
+                    x = n(it.cx)
+                );
+            }
+            // Lo que venía de la toma anterior empieza puesto.
+            let present = if spec.present.contains(&p.id) {
+                " data-present"
+            } else {
+                ""
+            };
+            // El objeto protagonista (y con quien pueda chocar) queda en un grupo animable.
+            let group = spec
+                .hero
+                .strip_prefix("props.")
+                .and_then(|i| i.parse::<usize>().ok())
+                .filter(|_| spec.art.is_none())
+                // Dos ejemplares que se encuentran reparten los dos grupos entre sí (más abajo).
+                .filter(|hero| {
+                    !spec.props.get(*hero).is_some_and(|p| {
+                        crate::object_art::repeated(p) && p.faces.as_deref() == Some("in")
+                    })
+                })
+                .and_then(|hero| {
+                    if it.idx == hero {
+                        Some("ferimenty-hero")
+                    } else {
+                        let marked = |mark: &str| {
+                            spec.props
+                                .iter()
+                                .position(|p| p.faces.as_deref() == Some(mark))
+                        };
+                        // Con contenido dentro, la pareja es el recipiente y lo que lleva.
+                        let inside = marked("inside")
+                            .map(|at| if at == hero { at.saturating_sub(1) } else { at });
+                        let other = marked("stop")
+                            .or(inside)
+                            .unwrap_or_else(|| usize::from(hero == 0));
+                        (it.idx == other).then_some("ferimenty-other")
+                    }
+                });
+            if let Some(id) = group {
+                let _ = write!(
+                    art,
+                    r#"<g id="{id}" data-box="{} {} {} {} {}"{present}>"#,
+                    n(it.cx),
+                    n(it.cy),
+                    n(it.size),
+                    n(w),
+                    n(h)
+                );
+            }
             let held = matches!(
                 staging,
                 Some(Staging::Handoff | Staging::Presenting | Staging::PickUp)
             ) && matches!(
                 style.character_art,
                 CharacterArt::Human | CharacterArt::Comic
-            );
+            ) && it.idx == composition::held_prop(spec);
             let obstacle = !held
                 && spec.cast.len() == 1
-                && matches!(spec.cast[0].pose.as_str(), "marcha" | "corre" | "entrando");
+                && matches!(spec.cast[0].pose.as_str(), "marcha" | "corre" | "entrando")
+                // Solo se salta lo que está en el suelo y es bajo: lo demás haría flotar.
+                && ferimenty_playbook::objects::sheet(&p.id)
+                    .is_none_or(|s| s.apoyo.grounded() && s.alto_m <= 1.2);
             if obstacle {
                 let _ = write!(
                     art,
@@ -1140,6 +1296,20 @@ pub fn compile_to_html_with_title(
             }
             if held {
                 art.push_str(r#"<g data-part="held">"#);
+                // Cada cosa se toma por su agarre: el punto de la ficha cae en la mano.
+                let grip = ferimenty_playbook::objects::sheet(&p.id).and_then(|s| s.agarre);
+                let (dx, dy) = grip
+                    .filter(|_| staging == Some(Staging::Presenting))
+                    .map_or((0.0, 0.0), |g| {
+                        ((0.28 - g.x) * it.size, (0.91 - g.y) * it.size)
+                    });
+                let _ = write!(art, r#"<g transform="translate({} {})">"#, n(dx), n(dy));
+            }
+            // Sin grupo propio, envuelto deja de ser una pieza que entra.
+            let settled_in =
+                !present.is_empty() && group.is_none() && !crate::object_art::repeated(p);
+            if settled_in {
+                art.push_str("<g data-present>");
             }
             let custom = format!("draw-{}", p.id);
             let symbol = if assets.symbol(&custom).is_some() {
@@ -1194,6 +1364,67 @@ pub fn compile_to_html_with_title(
                 let _ = writeln!(art, "{u}");
             } else if p.id == crate::DRAWN_PROP_ID {
                 fragment_svg(&mut cx, spec, [it.cx, it.cy, it.size], &mut art);
+            } else if ferimenty_playbook::objects::is_drawn(&p.id)
+                && assets.symbol(&symbol).is_some()
+            {
+                // Tinte solo sobre los colores que la ficha declara; sin él, el natural.
+                let tint = p
+                    .tint
+                    .as_deref()
+                    .and_then(ferimenty_playbook::objects::color_hex)
+                    .and_then(|hex| ferimenty_playbook::objects::tint_style(&p.id, hex));
+                // Los dos grupos animables son para que dos copias se encuentren; en otro
+                // movimiento el grupo entero se mueve junto.
+                let animated = spec.art.is_none()
+                    && p.faces.as_deref() == Some("in")
+                    && spec.hero == format!("props.{}", it.idx)
+                    && crate::object_art::repeated(p);
+                for (copy, x) in crate::object_art::centers(p, it).into_iter().enumerate() {
+                    let group = ["ferimenty-hero", "ferimenty-other"]
+                        .get(copy)
+                        .filter(|_| animated);
+                    if let Some(id) = group {
+                        let _ = write!(
+                            art,
+                            r#"<g id="{id}" data-box="{} {} {} {} {}"{present}>"#,
+                            n(x),
+                            n(it.cy),
+                            n(it.size),
+                            n(w),
+                            n(h)
+                        );
+                    }
+                    if let Some([ground, radius]) = crate::object_art::shadow(p, it) {
+                        let _ = writeln!(
+                            art,
+                            r#"<ellipse cx="{}" cy="{}" rx="{}" ry="{}" fill="var(--ink)" opacity=".18"/>"#,
+                            n(x),
+                            n(ground),
+                            n(radius),
+                            n(radius * 0.14)
+                        );
+                    }
+                    let mut u = cx.use_(
+                        &symbol,
+                        x - it.size / 2.0,
+                        it.cy - it.size / 2.0,
+                        it.size,
+                        it.size,
+                    );
+                    if let Some(style) = &tint {
+                        u = format!(r#"<g style="{style}">{u}</g>"#);
+                    }
+                    if crate::object_art::mirrored(p, copy) {
+                        u = format!(
+                            r#"<g transform="translate({} 0) scale(-1 1)">{u}</g>"#,
+                            n(2.0 * x)
+                        );
+                    }
+                    let _ = writeln!(art, "{u}");
+                    if group.is_some() {
+                        art.push_str("</g>");
+                    }
+                }
             } else if assets.symbol(&symbol).is_some() {
                 let u = cx.use_(
                     &symbol,
@@ -1202,16 +1433,15 @@ pub fn compile_to_html_with_title(
                     it.size,
                     it.size,
                 );
-                if let Some(tone) = p
-                    .tint
-                    .as_deref()
-                    .filter(|tone| style.colors.contains_key(*tone))
-                {
-                    let _ = writeln!(
-                        art,
-                        r#"<g style="--prop-fill:var(--tok-{})">{u}</g>"#,
-                        ident(tone)
-                    );
+                let fill = p.tint.as_deref().and_then(|tone| {
+                    if style.colors.contains_key(tone) {
+                        Some(format!("var(--tok-{})", ident(tone)))
+                    } else {
+                        ferimenty_playbook::objects::color_hex(tone).map(str::to_owned)
+                    }
+                });
+                if let Some(fill) = fill {
+                    let _ = writeln!(art, r#"<g style="--prop-fill:{fill}">{u}</g>"#);
                 } else {
                     let _ = writeln!(art, "{u}");
                 }
@@ -1227,11 +1457,21 @@ pub fn compile_to_html_with_title(
                     );
                 }
             }
+            if settled_in {
+                art.push_str("</g>");
+            }
+            // Lo que se sostiene lleva además el grupo de su agarre.
+            if held {
+                art.push_str("</g>");
+            }
             if held || obstacle {
                 art.push_str("</g>");
             }
+            if group.is_some() {
+                art.push_str("</g>");
+            }
         }
-        if tpl.has_deco("labels") {
+        if tpl.has_deco("labels") && !spec.hide_labels {
             let name = if it.is_cast {
                 spec.cast
                     .get(it.idx)
@@ -1342,9 +1582,17 @@ pub fn compile_to_html_with_title(
         .iter()
         .map(|(k, v)| format!("--tok-{k}:{v};"))
         .collect();
+    // Los fondos que lo admiten toman de aquí el cielo y el suelo que nombra la voz.
+    let surfaces: String = [("cielo", &spec.sky_color), ("suelo", &spec.floor_color)]
+        .iter()
+        .filter_map(|(name, color)| {
+            let hex = ferimenty_playbook::objects::color_hex(color.as_deref()?)?;
+            Some(format!("--bg-{name}:{hex};"))
+        })
+        .collect();
     let _ = writeln!(
         css,
-        ":root{{--ink:{};{toks}--bg:{bg};--fg:{fg};--ac:{ac};--cb:{cb};--cf:{cf}}}",
+        ":root{{--ink:{};{toks}{surfaces}--bg:{bg};--fg:{fg};--ac:{ac};--cb:{cb};--cf:{cf}}}",
         style.color("ink").unwrap_or("#1e2026")
     );
     let _ = writeln!(
@@ -1466,7 +1714,14 @@ pub fn compile_to_html_with_title(
     }
     for dom in &cx.need {
         if let Some(sym) = assets.symbol(dom) {
-            let one: String = sym.lines().map(str::trim).collect();
+            let mut one: String = sym.lines().map(str::trim).collect();
+            // Degradados y recortes internos: únicos cuando dos escenas comparten documento.
+            if let Some(object) = dom
+                .strip_prefix("p-")
+                .filter(|id| ferimenty_playbook::objects::is_drawn(id))
+            {
+                one = one.replace(&format!("{object}--"), &format!("{sid}-{object}--"));
+            }
             let _ = writeln!(
                 html,
                 "{}",

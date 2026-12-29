@@ -3,7 +3,7 @@
 
 export const ETAPAS = ["guion", "segmentar", "audio", "imagenes", "ensamblar"];
 export const REABRIR_DESDE = ["script", "segment", "voice", "scenes"];
-export const TIPOS_MEDIA = ["png", "audio", "renders"];
+export const TIPOS_MEDIA = ["png", "audio", "renders", "publicacion"];
 
 export class ApiError extends Error {
   constructor(status, code, details) {
@@ -17,8 +17,9 @@ export class ApiError extends Error {
 
 const enc = encodeURIComponent;
 
-async function req(method, path, { body, crudo, headers, query = "", imagen = false } = {}) {
+async function req(method, path, { body, crudo, headers, query = "", imagen = false, timeout = 0 } = {}) {
   const init = { method, headers: { Accept: "application/json", ...(headers || {}) } };
+  if (timeout) init.signal = AbortSignal.timeout(timeout);
   if (crudo !== undefined) {
     // Cuerpo binario (la muestra de voz): el servidor decide el tipo por el contenido.
     init.headers["Content-Type"] = "application/octet-stream";
@@ -49,11 +50,19 @@ async function req(method, path, { body, crudo, headers, query = "", imagen = fa
   return datos;
 }
 
-export const idiomaInterfaz = () => req("GET", "/api/configuracion/idioma");
+export const idiomaInterfaz = () => req("GET", "/api/configuracion/idioma", { timeout: 2500 });
 export const idiomaInterfazGuardar = (idioma) => req("PUT", "/api/configuracion/idioma", { body: { idioma } });
 
 // ---- catalogos y salud ----
+export const animacion3d = () => req("GET", "/api/animacion-3d");
+export const animacion3dProyecto = (id) => req("GET", `/api/proyectos/${encodeURIComponent(id)}/animacion-3d`);
 export const salud = () => req("GET", "/api/salud");
+export const variantes = (id) => req("GET", `/api/proyectos/${enc(id)}/variantes`);
+export const crearVariante = (id, cuerpo) => req("POST", `/api/proyectos/${enc(id)}/variantes`, { body: cuerpo });
+/** Video, idiomas, portada y trabajo en curso; `huella` cambia aunque el cambio lo haga otro proceso (IA por MCP). */
+export const salidas = (id) => req("GET", `/api/proyectos/${enc(id)}/salidas`, { timeout: 8000 });
+export const publicacion = (id) => req("GET", `/api/proyectos/${enc(id)}/publicacion`);
+export const abrirCarpetaEntrega = () => req("POST", "/api/entrega/abrir", { body: {} });
 export const sistema = () => req("GET", "/api/sistema");
 export const equipo = () => req("GET", "/api/equipo");
 export const sondeoConexiones = () => req("GET", "/api/conexiones/sondeo");
@@ -104,7 +113,7 @@ export const arranqueInstalarDifusion = () => req("POST", "/api/arranque/difusio
 export const arranqueCancelarDifusion = () => req("POST", "/api/arranque/difusion-local/cancelar", { body: {} });
 export const arranqueOmitirDifusion = () => req("POST", "/api/arranque/difusion-local/omitir", { body: {} });
 export const arranqueOmitirVision = () => req("POST", "/api/arranque/vision-local/omitir", { body: {} });
-/** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop". */
+/** `cliente`: "auto" | "codex" | "claude-code" | "claude-desktop" | "opencode" | "openclaw". */
 /** ¿Tu IA de pago está trabajando en este proyecto? Mientras sí, la interfaz no lanza etapas por su cuenta. */
 export const controlIa = (id) => req("GET", `/api/proyectos/${enc(id)}/control-ia`);
 export const retomarControlIa = (id) => req("DELETE", `/api/proyectos/${enc(id)}/control-ia`);
@@ -141,17 +150,17 @@ export const cuentaAbrirWeb = (destino) => req("POST", "/api/cuenta/abrir-web", 
 // ---- proyectos ----
 export const listarProyectos = () => req("GET", "/api/proyectos");
 export const crearProyecto = (cuerpo) => req("POST", "/api/proyectos", { body: cuerpo });
-export const obtenerProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}`);
+export const obtenerProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}`, { timeout: 8000 });
 export const actualizarProyecto = (id, parche, version) =>
   req("PATCH", `/api/proyectos/${enc(id)}`, {
     body: parche,
     headers: version == null ? {} : { "If-Match": String(version) },
   });
 export const borrarProyecto = (id) => req("DELETE", `/api/proyectos/${enc(id)}`);
-export const estadoProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}/estado`);
+export const estadoProyecto = (id) => req("GET", `/api/proyectos/${enc(id)}/estado`, { timeout: 8000 });
 export const progreso = (id, despues) =>
-  req("GET", `/api/proyectos/${enc(id)}/progreso?despues=${Number(despues) || 0}`);
-export const renders = (id) => req("GET", `/api/proyectos/${enc(id)}/renders`);
+  req("GET", `/api/proyectos/${enc(id)}/progreso?despues=${Number(despues) || 0}`, { timeout: 8000 });
+export const renders = (id) => req("GET", `/api/proyectos/${enc(id)}/renders`, { timeout: 8000 });
 export const exportarFormatos = (id, opciones) => req("POST", `/api/proyectos/${enc(id)}/exportaciones`, { body: opciones });
 
 /** URL del flujo SSE (la abre sse.js con EventSource). */

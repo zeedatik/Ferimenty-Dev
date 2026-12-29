@@ -1091,11 +1091,9 @@ fn connect_clients(host: &dyn Host, client: &str, replace: bool) -> Result<Value
         .map_err(|e| FerimentyError::Internal(format!("conectar la IA: {e}")))?;
     // «estado»: qué clientes hay y si ya están conectados, sin tocar ninguna configuración (pantalla Configuración).
     if client == "estado" {
-        let ids = ["codex", "claude-code", "claude-desktop"];
         let items: Vec<Value> = connect::ALL
             .into_iter()
-            .zip(ids)
-            .map(|(k, id)| {
+            .map(|k| {
                 let installed = connect::detected(k, &home);
                 let state = if !installed {
                     "no_instalado"
@@ -1104,19 +1102,18 @@ fn connect_clients(host: &dyn Host, client: &str, replace: bool) -> Result<Value
                         Ok(Outcome::Unchanged) => "conectado",
                         Ok(Outcome::Added) | Ok(Outcome::Updated) => "sin_conectar",
                         Ok(Outcome::Different) => "distinto",
+                        Ok(Outcome::Manual) => "manual",
                         Err(_) => "error",
                     }
                 };
-                json!({"id": id, "cliente": k.label(), "instalado": installed, "estado": state})
+                json!({"id": k.id(), "cliente": k.label(), "instalado": installed, "estado": state})
             })
             .collect();
         return Ok(json!({ "clientes": items }));
     }
-    let chosen: Vec<Client> = match client {
-        "codex" => vec![Client::Codex],
-        "claude-code" => vec![Client::ClaudeCode],
-        "claude-desktop" => vec![Client::ClaudeDesktop],
-        _ => connect::ALL
+    let chosen: Vec<Client> = match connect::ALL.into_iter().find(|k| k.id() == client) {
+        Some(k) => vec![k],
+        None => connect::ALL
             .into_iter()
             .filter(|k| connect::detected(*k, &home))
             .collect(),
@@ -1132,12 +1129,22 @@ fn connect_clients(host: &dyn Host, client: &str, replace: bool) -> Result<Value
                 "distinto",
                 "Ya hay un `ferimenty` distinto; no lo cambié.".to_owned(),
             ),
+            Ok(Outcome::Manual) => (
+                "manual",
+                "No lo cambié porque no puedo editarlo sin riesgo.".to_owned(),
+            ),
             Err(e) => ("error", e),
         };
         if matches!(resultado, "registrado" | "actualizado") {
             restart.push(k.label());
         }
-        results.push(json!({"cliente": k.label(), "resultado": resultado, "mensaje": mensaje}));
+        let mut result = json!({"cliente": k.label(), "resultado": resultado, "mensaje": mensaje});
+        if resultado == "manual" {
+            let (file, block) = connect::manual_block(k, &entry, &home);
+            result["archivo"] = json!(file);
+            result["bloque"] = json!(block);
+        }
+        results.push(result);
     }
     Ok(json!({"resultados": results, "reiniciar": restart}))
 }

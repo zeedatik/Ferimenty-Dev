@@ -94,7 +94,11 @@ ok(JSON.stringify(api.ETAPAS) === JSON.stringify(dEtapas.filter((x) => x !== "..
 const doc2 = /\{desde:"([^}]*)"\}/.exec(seccion);
 ok(!!doc2 && JSON.stringify(api.REABRIR_DESDE) === JSON.stringify(doc2[1].split(/"\|"/)), `REABRIR_DESDE = desde de /reabrir (${api.REABRIR_DESDE.join(", ")})`);
 const dMedia = enumsDoc["/media/proyectos/{id}/"] || [];
-ok(JSON.stringify(api.TIPOS_MEDIA) === JSON.stringify(dMedia), `TIPOS_MEDIA = png|audio|renders`);
+ok(JSON.stringify(api.TIPOS_MEDIA) === JSON.stringify(dMedia), "TIPOS_MEDIA coincide con la ruta de medios");
+ok(api.mediaUrl("p", "publicacion", "portada.png", "1") === "/media/proyectos/p/publicacion/portada.png?t=1", "URL de la portada del kit de publicación");
+let tipoRechazado = false;
+try { api.mediaUrl("p", "desconocido", "portada.png"); } catch (error) { tipoRechazado = /tipo de medio desconocido/.test(error.message); }
+ok(tipoRechazado, "mediaUrl rechaza tipos de medio desconocidos");
 
 // ---------- 5. higiene CSP / XSS ----------
 const htmls = readdirSync(FRONT).filter((n) => n.endsWith(".html")).map((n) => join(FRONT, n));
@@ -124,6 +128,7 @@ ok(JSON.stringify(dens.rangoAutomatico(60)) === "[8,24]" && JSON.stringify(dens.
 ok(dens.resumenDensidad({ modo: "cantidad", nodos: 12 }, 60).texto === "≈ 12 imágenes, 1 cada 5 s.", "densidad: resultado esperado «≈ 12 imágenes, 1 cada 5 s»");
 ok(dens.resumenDensidad({ modo: "cantidad", nodos: 60 }, 30).avisos.length === 1, "densidad: avisa si el ritmo no cabe en la voz");
 ok(dens.resumenDensidad({ modo: "ritmo", segundos: 30 }, 40).avisos.length >= 1, "densidad: avisa si el ritmo da menos de 3 imágenes");
+ok(JSON.stringify([5, 10].map(dens.rangoAutomatico)) === "[[1,2],[1,3]]", "densidad: un video breve va de 1 a 3 tomas");
 const api1 = dens.densidadApi({ modo: "ritmo", segundos: 6 }, 60);
 ok(api1.nodos_objetivo === 10 && api1.densidad.modo === "ritmo" && api1.densidad.segundos === 6, "densidad: el cuerpo de la API lleva modo y nodos resueltos");
 ok(dens.etiquetaDensidad({ nodos_objetivo: 20 }, 60) === "20 PNG como máximo", "densidad: un proyecto v14 sin modo conserva su etiqueta");

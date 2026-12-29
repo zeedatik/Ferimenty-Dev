@@ -1,10 +1,11 @@
 //! Resuelve una identidad ilustrada estable a partir de la memoria aprobada y del reparto del plano.
 
 use ferimenty_domain::{
-    BriefCast, CharacterLook, FacialHair, Garment, HairShape, LookColor, Presentation, Project,
-    SceneBrief, SceneDirection, SceneSpec, SkinTone, Staging,
+    AgeStage, BriefCast, CharacterLook, FacialHair, Garment, HairShape, LookColor, Presentation,
+    Project, SceneBrief, SceneDirection, SceneSpec, SkinTone, Staging,
 };
 use ferimenty_playbook::brief::{directed_symbol, fold};
+use ferimenty_playbook::species::{name_key, same_name, species_of};
 
 fn words(text: &str) -> Vec<String> {
     fold(&text.to_lowercase())
@@ -14,7 +15,83 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn presentation(label: &str, traits: &str) -> Presentation {
+/// Lo que cuenta la historia sobre quién es `label`: artículo, aposición, concordancia y, si
+/// solo hay una persona, «él», «ella» o «un niño». «Lo» y «la» sueltos pueden ser cosas y los
+/// plurales son genéricos: no cuentan. Con señales a los dos lados no se decide.
+fn told(story: &[&str], label: &str) -> Presentation {
+    use ferimenty_playbook::protagonist::{names_a_person, people_named};
+    let head = words(label)
+        .into_iter()
+        .find(|w| !matches!(w.as_str(), "el" | "la" | "un" | "una"))
+        .unwrap_or_default();
+    let male_article = |w: &str| matches!(w, "el" | "un" | "al" | "del" | "este" | "ese" | "aquel");
+    let female_article = |w: &str| matches!(w, "la" | "una" | "esta" | "esa" | "aquella");
+    // «El cartero le escribe a Rosa»: quien recibe es otra persona.
+    let recipient = story.iter().any(|text| {
+        let said = words(text);
+        said.windows(2).any(|w| w[0] == "a" && w[1] == head)
+    });
+    let alone = !recipient && people_named(story, &[], &[]).len() <= 1;
+    let (mut female, mut male) = (false, false);
+    for text in story {
+        for sentence in text.split(['.', '!', '?', ';', ':']) {
+            let raw: Vec<String> = sentence
+                .split(|c: char| !c.is_alphabetic())
+                .filter(|w| !w.is_empty())
+                .map(str::to_lowercase)
+                .collect();
+            let plain: Vec<String> = raw.iter().map(|w| fold(w)).collect();
+            let at = |i: usize| plain.get(i).map_or("", String::as_str);
+            for i in 0..plain.len() {
+                if alone {
+                    male |= raw[i] == "él";
+                    female |= raw[i] == "ella";
+                }
+                let noun = at(i);
+                let person = names_a_person(noun) && !noun.ends_with('s');
+                let before = i.checked_sub(1).map_or("", at);
+                // «el maestro», «una piloto»: el artículo de su propio nombre o del único.
+                if person && (noun == head || alone) {
+                    male |= male_article(before);
+                    female |= female_article(before);
+                }
+                if noun != head || head.is_empty() {
+                    continue;
+                }
+                // «la señora Paz» y «Ramiro, un pescador».
+                let title = i.checked_sub(2).map_or("", at);
+                if names_a_person(before) {
+                    male |= male_article(title);
+                    female |= female_article(title);
+                }
+                if names_a_person(at(i + 2)) {
+                    male |= male_article(at(i + 1));
+                    female |= female_article(at(i + 1));
+                }
+                // «Ariel está cansada».
+                if matches!(at(i + 1), "esta" | "estaba" | "sigue" | "queda" | "quedo") {
+                    let adjective = at(i + 2);
+                    male |= ["ado", "ido", "oso"].iter().any(|e| adjective.ends_with(e));
+                    female |= ["ada", "ida", "osa"].iter().any(|e| adjective.ends_with(e));
+                }
+            }
+        }
+    }
+    match (female, male) {
+        (true, false) => Presentation::Feminine,
+        (false, true) => Presentation::Masculine,
+        _ => Presentation::Unspecified,
+    }
+}
+
+/// La idea y todas las narraciones: el aspecto sale de la historia entera y no cambia de toma.
+pub(super) fn story_of(p: &Project) -> Vec<&str> {
+    std::iter::once(p.prompt_inicial.as_str())
+        .chain(p.beats.iter().map(|b| b.texto_narracion.as_str()))
+        .collect()
+}
+
+fn presentation(label: &str, traits: &str, told: Presentation) -> Presentation {
     let normalized = fold(&traits.to_lowercase());
     if normalized.contains("no binario") || normalized.contains("no binaria") {
         return Presentation::Unspecified;
@@ -60,18 +137,41 @@ fn presentation(label: &str, traits: &str) -> Presentation {
         Presentation::Feminine
     } else if includes(&description, &male) || includes(&named, &male) {
         Presentation::Masculine
+    } else if told != Presentation::Unspecified {
+        told
     } else {
-        match named.first().map(String::as_str) {
-            Some(
-                "ines" | "clara" | "marta" | "ana" | "eva" | "lucia" | "sofia" | "laura" | "lia"
-                | "elena" | "paula",
-            ) => Presentation::Feminine,
-            Some(
-                "mateo" | "juan" | "carlos" | "hugo" | "ivo" | "tomas" | "diego" | "martin"
-                | "pablo" | "andres",
-            ) => Presentation::Masculine,
-            _ => Presentation::Unspecified,
-        }
+        // Un nombre propio solo cuenta sin ninguna otra señal y si es inequívoco.
+        by_name(label)
+    }
+}
+
+/// Lo que dice un nombre propio en español: -a y -o casi siempre bastan; se apartan los que
+/// usan ambos o van al revés, y de los que acaban en otra letra solo cuentan los muy comunes.
+/// Un nombre común («la persona», «un artista») no dice nada aquí.
+fn by_name(label: &str) -> Presentation {
+    let proper = label.chars().next().is_some_and(char::is_uppercase);
+    let Some(name) = words(label).into_iter().next() else {
+        return Presentation::Unspecified;
+    };
+    if !proper || ferimenty_playbook::protagonist::names_a_person(&name) {
+        return Presentation::Unspecified;
+    }
+    match name.as_str() {
+        "andrea" | "ariel" | "alex" | "noa" | "sasha" | "luca" | "rene" | "cruz" | "trinidad"
+        | "guadalupe" | "rosario" => Presentation::Unspecified,
+        "amparo" | "consuelo" | "rocio" | "socorro" | "charo" => Presentation::Feminine,
+        "borja" | "joshua" | "bautista" => Presentation::Masculine,
+        "ines" | "isabel" | "carmen" | "pilar" | "raquel" | "beatriz" | "mercedes" | "dolores"
+        | "soledad" | "luz" | "belen" | "maribel" => Presentation::Feminine,
+        "juan" | "carlos" | "tomas" | "martin" | "andres" | "daniel" | "manuel" | "miguel"
+        | "javier" | "angel" | "rafael" | "samuel" | "gabriel" | "david" | "luis" | "jose"
+        | "jorge" | "felipe" | "enrique" | "ivan" | "victor" | "oscar" | "hector" | "raul"
+        | "ruben" | "adrian" | "julian" | "sebastian" => Presentation::Masculine,
+        // Los muy cortos («Una», «Ya») no son nombres que se puedan leer así.
+        _ if name.len() < 3 => Presentation::Unspecified,
+        _ if name.ends_with('a') => Presentation::Feminine,
+        _ if name.ends_with('o') => Presentation::Masculine,
+        _ => Presentation::Unspecified,
     }
 }
 
@@ -94,16 +194,20 @@ const GARMENTS: &[&str] = &[
 ];
 
 fn look(label: &str, traits: &str, project: &str) -> CharacterLook {
+    look_told(label, traits, project, Presentation::Unspecified)
+}
+
+fn look_told(label: &str, traits: &str, project: &str, told: Presentation) -> CharacterLook {
     use HairShape::*;
     let variant = project
         .bytes()
         .chain([0])
-        .chain(fold(&label.trim().to_lowercase()).bytes())
+        .chain(name_key(label).bytes())
         .fold(0x811c9dc5_u32, |n, byte| {
             (n ^ u32::from(byte)).wrapping_mul(0x01000193)
         });
     let appearance = format!(" {} ", words(traits).join(" "));
-    let presentation = presentation(label, traits);
+    let presentation = presentation(label, traits, told);
     let hair_described = |descriptors: &[&str]| {
         traits.split([',', '.', ';']).any(|clause| {
             let description = words(clause);
@@ -145,12 +249,15 @@ fn look(label: &str, traits: &str, project: &str) -> CharacterLook {
         let options = match presentation {
             Presentation::Feminine => [Bob, Long, Tied, Curly],
             Presentation::Masculine => [Short, Curly, Shaved, Short],
-            Presentation::Unspecified => [Short, Bob, Tied, Curly],
+            Presentation::Unspecified => [Short, Curly, Short, Curly],
         };
         options[(variant as usize) % options.len()]
     };
     let (skin, facial_hair, garment) = details(traits);
     CharacterLook {
+        age: age_of(label, traits),
+        barefoot: says_barefoot(traits),
+        species: species_of(label, traits),
         skin,
         facial_hair,
         garment,
@@ -214,12 +321,141 @@ fn details(traits: &str) -> (Option<SkinTone>, Option<FacialHair>, Option<Garmen
     (skin, facial_hair, garment)
 }
 
+/// El nombre tal como lo escribe la historia, con su mayúscula, si nunca lo usa con artículo
+/// (entonces es un nombre común). Quien llega del reparto puede venir en minúsculas.
+fn as_written(story: &[&str], name: &str) -> String {
+    let key = words(name);
+    let mut found = None;
+    for text in story {
+        let said: Vec<&str> = text
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty())
+            .collect();
+        for (i, word) in said.iter().enumerate() {
+            if words(word) != key {
+                continue;
+            }
+            let article = i.checked_sub(1).is_some_and(|j| {
+                matches!(
+                    said[j].to_lowercase().as_str(),
+                    "el" | "la" | "un" | "una" | "al" | "del" | "los" | "las"
+                )
+            });
+            if article {
+                return name.to_string();
+            }
+            if word.chars().next().is_some_and(char::is_uppercase) {
+                found = Some((*word).to_string());
+            }
+        }
+    }
+    found.unwrap_or_else(|| name.to_string())
+}
+
+/// Aspecto de alguien nombrado que no venía en ningún reparto.
+pub(super) fn stand_in(label: &str, project: &str, story: &[&str]) -> CharacterLook {
+    // Lo que la persona dijo de su pelo en la frase que lo nombra, si es el único.
+    let head = words(label).pop().unwrap_or_default();
+    let alone = ferimenty_playbook::protagonist::people_named(story, &[], &[]).len() <= 1;
+    let hair: Vec<&str> = story
+        .iter()
+        .flat_map(|t| t.split(['.', '!', '?', ';']))
+        .filter(|sentence| {
+            let said = words(sentence);
+            alone
+                && said.contains(&head)
+                && said.iter().any(|w| {
+                    matches!(
+                        w.as_str(),
+                        "pelo" | "cabello" | "melena" | "coleta" | "trenza" | "calvo" | "calva"
+                    )
+                })
+        })
+        .collect();
+    let written = as_written(story, label);
+    look_told(&written, &hair.join(". "), project, told(story, label))
+}
+
+/// El aspecto de quien la historia nombra y llegó sin figura: manda la ficha guardada, después
+/// lo que describan la memoria o el proyecto y, sin descripción, lo que dice el texto.
+pub(super) fn for_name(p: &Project, name: &str) -> CharacterLook {
+    if let Some(card) = remembered(p, name) {
+        let look = complete(card.look, &card.appearance);
+        return typed(look, &card.name, &card.appearance);
+    }
+    let key = name_key(name);
+    let mut traits: Vec<&str> = p
+        .personajes
+        .iter()
+        .filter(|c| c.nombre != c.symbol_id && name_key(&c.nombre) == key)
+        .map(|c| c.descripcion.as_str())
+        .collect();
+    if let Some(v) = p.guion.approved_version() {
+        for a in v.story_memory.iter().flat_map(|m| &m.cast) {
+            if name_key(&a.name) == key {
+                traits.push(&a.anchor);
+            }
+        }
+        if let Some(c) = &v.continuity {
+            if name_key(&c.protagonist.name) == key {
+                traits.extend([&*c.protagonist.role, &*c.protagonist.appearance]);
+            }
+            for person in c.characters.iter().filter(|c| name_key(&c.name) == key) {
+                traits.extend([&*person.role, &*person.appearance]);
+            }
+        }
+    }
+    traits.retain(|t| !t.trim().is_empty());
+    let story = story_of(p);
+    if traits.is_empty() {
+        stand_in(name, p.id.as_str(), &story)
+    } else {
+        let written = as_written(&story, name);
+        look_told(
+            &written,
+            &traits.join(", "),
+            p.id.as_str(),
+            told(&story, name),
+        )
+    }
+}
+
+/// La edad sale del nombre o de lo primero que dice la ficha.
+fn age_of(label: &str, traits: &str) -> Option<AgeStage> {
+    let first = traits.split([',', '.', ';']).next().unwrap_or_default();
+    let stage = |word: &str| match word {
+        "bebe" | "baby" => Some(AgeStage::Baby),
+        "nino" | "nina" | "niño" | "niña" | "nene" | "nena" | "chiquillo" | "chiquilla"
+        | "child" | "kid" | "boy" | "girl" => Some(AgeStage::Child),
+        "abuelo" | "abuela" | "anciano" | "anciana" | "elderly" | "grandma" | "grandpa" => {
+            Some(AgeStage::Elder)
+        }
+        _ => None,
+    };
+    words(label)
+        .iter()
+        .chain(words(first).iter())
+        .find_map(|w| stage(w))
+}
+
+pub(super) fn says_barefoot(text: &str) -> bool {
+    let tokens = words(text);
+    tokens
+        .iter()
+        .any(|w| w.starts_with("descalz") || w == "barefoot")
+        || tokens
+            .windows(2)
+            .any(|w| w[0] == "sin" && matches!(w[1].as_str(), "zapatos" | "calzado"))
+}
+
 // Las fichas previas a la versión 18 conservan la variante y los colores originales.
 fn complete(mut saved: CharacterLook, appearance: &str) -> CharacterLook {
     let (skin, facial_hair, garment) = details(appearance);
     saved.skin = saved.skin.or(skin);
     saved.facial_hair = saved.facial_hair.or(facial_hair);
     saved.garment = saved.garment.or(garment);
+    saved.age = saved.age.or_else(|| age_of("", appearance));
+    saved.barefoot |= says_barefoot(appearance);
     saved
 }
 
@@ -366,12 +602,20 @@ fn key(name: &str) -> String {
 }
 
 fn remembered<'a>(p: &'a Project, name: &str) -> Option<&'a ferimenty_domain::VisualIdentity> {
-    let name = key(name);
-    p.ajustes
-        .ia
-        .visual_cast
+    let cards = &p.ajustes.ia.visual_cast;
+    cards
         .iter()
-        .find(|c| key(&c.name) == name)
+        .find(|c| key(&c.name) == key(name))
+        .or_else(|| {
+            let mut same = cards.iter().filter(|c| same_name(&c.name, name));
+            same.next().filter(|_| same.next().is_none())
+        })
+}
+
+/// Una ficha anterior gana su especie a partir de la descripción que ya guardaba.
+fn typed(mut look: CharacterLook, name: &str, appearance: &str) -> CharacterLook {
+    look.species = look.species.or_else(|| species_of(name, appearance));
+    look
 }
 
 /// Guardar el reparto nombrado, incluso antes de que todos los planos estén ilustrados.
@@ -388,6 +632,7 @@ pub(crate) fn snapshot(
         .iter()
         .map(|c| (key(&c.name), c.clone()))
         .collect();
+    let story = story_of(p);
     let mut add = |name: &str, appearance: &str| {
         let id = key(name);
         if id.is_empty() || name.chars().count() > 100 || cast.len() >= 64 {
@@ -403,7 +648,7 @@ pub(crate) fn snapshot(
             VisualIdentity {
                 name: name.trim().to_owned(),
                 appearance: appearance.chars().take(320).collect(),
-                look: look(name, appearance, p.id.as_str()),
+                look: look_told(name, appearance, p.id.as_str(), told(&story, name)),
                 outfit: personal_outfit(&anchor).map(str::to_owned),
             }
         });
@@ -471,7 +716,11 @@ pub(crate) fn snapshot(
     }
     cast.into_values()
         .map(|mut card| {
-            card.look = complete(card.look, &card.appearance);
+            card.look = typed(
+                complete(card.look, &card.appearance),
+                &card.name,
+                &card.appearance,
+            );
             card
         })
         .collect()
@@ -496,29 +745,26 @@ pub(super) fn apply(
         .and_then(|v| v.continuity.as_ref());
     let resolve = |name: &str, anchor: Option<&str>| {
         if let Some(card) = remembered(p, name) {
-            return complete(card.look, &card.appearance);
+            let look = complete(card.look, &card.appearance);
+            return typed(look, &card.name, &card.appearance);
         }
-        let key = fold(&name.trim().to_lowercase());
+        let key = name_key(name);
         let mut traits = anchor.unwrap_or("").to_owned();
         if let Some(memory) = continuity {
-            if fold(&memory.protagonist.name.to_lowercase()) == key {
+            if name_key(&memory.protagonist.name) == key {
                 traits.push_str(&format!(
                     " {} {}",
                     memory.protagonist.role, memory.protagonist.appearance
                 ));
             }
-            if let Some(character) = memory
-                .characters
-                .iter()
-                .find(|c| fold(&c.name.to_lowercase()) == key)
-            {
+            if let Some(character) = memory.characters.iter().find(|c| name_key(&c.name) == key) {
                 traits.push_str(&format!(
                     " {} {} {}",
                     character.role, character.appearance, character.relation
                 ));
             }
         }
-        look(name, &traits, p.id.as_str())
+        look_told(name, &traits, p.id.as_str(), told(&story_of(p), name))
     };
     for member in &mut spec.cast {
         let anchor = brief.cast.iter().find(|a| a.symbol_id == member.id);
@@ -561,7 +807,16 @@ pub(super) fn apply(
             })
             .and_then(|f| f.role.as_deref());
         if (automatic || member.look.is_none())
-            && let Some(name) = anchor.map(|a| a.name.as_str()).or(role)
+            && let Some(name) = anchor
+                .map(|a| a.name.as_str())
+                .filter(|n| *n != member.id)
+                .or_else(|| {
+                    (automatic && member.id == "cuerpo")
+                        .then(|| continuity.map(|m| m.protagonist.name.as_str()))
+                        .flatten()
+                })
+                .or(role)
+                .or_else(|| anchor.map(|a| a.name.as_str()))
         {
             member.look = Some(resolve(name, anchor.map(|a| a.anchor.as_str())));
         }
@@ -657,6 +912,9 @@ mod tests {
             id: "ic-jacket".into(),
             slot: "below-right".into(),
             tint: None,
+            count: None,
+            size: None,
+            faces: None,
         };
         spec.props.push(icon.clone());
         apply(&mut spec, &project, &brief, None);
@@ -811,5 +1069,104 @@ mod tests {
         let neutral = look("Alex", "Persona no binaria con el pelo largo", "p01");
         assert_eq!(neutral.presentation, Presentation::Unspecified);
         assert_eq!(neutral.hair, HairShape::Long);
+    }
+
+    #[test]
+    fn an_unmistakable_name_counts_when_nothing_else_is_said() {
+        for name in ["Gabriela", "Yolanda", "Pilar", "Consuelo"] {
+            assert_eq!(by_name(name), Presentation::Feminine, "{name}");
+        }
+        for name in ["Rodrigo", "Ernesto", "Manuel", "Borja"] {
+            assert_eq!(by_name(name), Presentation::Masculine, "{name}");
+        }
+        for name in ["Andrea", "Ariel", "persona", "Persona", "gorila"] {
+            assert_eq!(by_name(name), Presentation::Unspecified, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_arrives_in_lowercase_is_read_as_the_story_writes_it() {
+        let story = ["Gabriela poda el rosal.", "Rodrigo barre con la escoba."];
+        let of = |name: &str| stand_in(name, "p1", &story).presentation;
+        assert_eq!(of("gabriela"), Presentation::Feminine);
+        assert_eq!(of("rodrigo"), Presentation::Masculine);
+        assert_eq!(of("escoba"), Presentation::Unspecified);
+    }
+
+    #[test]
+    fn the_card_does_not_change_with_the_article() {
+        // Antes la variante salía del nombre completo y cada forma daba otra figura.
+        let first = look("el farero", "hombre de barba", "p1");
+        for name in ["un farero", "Farero"] {
+            assert_eq!(look(name, "hombre de barba", "p1"), first, "{name}");
+        }
+        let guard = look("el guardia", "", "p1");
+        assert_ne!(look("la guardia", "", "p1").variant, guard.variant);
+    }
+}
+
+#[cfg(test)]
+mod age_tests {
+    use super::*;
+
+    #[test]
+    fn age_and_bare_feet_come_from_the_card() {
+        assert_eq!(age_of("La niña", "pelo rizado"), Some(AgeStage::Child));
+        assert_eq!(age_of("Leo", "bebé de pocos meses"), Some(AgeStage::Baby));
+        assert_eq!(age_of("Elvira", "abuela con bastón"), Some(AgeStage::Elder));
+        assert_eq!(age_of("Teresa", "adulta, recuerda cuando era niña"), None);
+        assert!(says_barefoot("Camina descalza por la arena."));
+        assert!(!says_barefoot("Lleva zapatos rojos."));
+    }
+}
+
+#[cfg(test)]
+mod agreement_tests {
+    use super::*;
+
+    #[test]
+    fn the_text_decides_when_nobody_describes_and_neutral_reads_as_neither() {
+        for (story, label, expected) in [
+            (
+                ["Ramiro empuja la carretilla.", "Él descansa."],
+                "ramiro",
+                Presentation::Masculine,
+            ),
+            (
+                ["Un maestro explica.", "Escribe despacio."],
+                "maestro",
+                Presentation::Masculine,
+            ),
+            (
+                ["Ariel está cansada.", "Mira el mar."],
+                "ariel",
+                Presentation::Feminine,
+            ),
+            (
+                ["Nadir, una piloto, despega.", "Sonríe."],
+                "nadir",
+                Presentation::Feminine,
+            ),
+            (
+                ["Evaristo carga dos maletas.", "Las lleva lejos."],
+                "evaristo",
+                Presentation::Unspecified,
+            ),
+            (
+                ["Los niños miran la caja.", "La abren."],
+                "yael",
+                Presentation::Unspecified,
+            ),
+        ] {
+            assert_eq!(told(&story, label), expected, "{story:?}");
+        }
+        for project in ["p1", "p2", "p3", "p4", "p5"] {
+            let neutral = stand_in("yael", project, &["Yael mira."]);
+            assert!(matches!(neutral.hair, HairShape::Short | HairShape::Curly));
+        }
+        assert_eq!(
+            look_told("ramiro", "hombre con coleta", "p1", Presentation::Feminine).hair,
+            HairShape::Tied
+        );
     }
 }

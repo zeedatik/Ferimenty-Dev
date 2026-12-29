@@ -140,6 +140,11 @@ pub(crate) fn check(svg: &str, rig: &Value, cine: bool) -> Vec<ValidationIssue> 
                 ));
             }
             if key == "arms" {
+                let wrist = index(&item["hand"]);
+                let end = nodes[wrist].end;
+                if wrist != 0 && (end != wrist + 2 || nodes[wrist + 1].kind != "circle") {
+                    errors.push(fail(format!("{path}/hand"),"La mano debe ser un grupo con un único circle al final del brazo, sin dedos.".into()));
+                }
                 goals.push(index(&item["goal"]));
                 let parent = nodes[index(&item["upper"])].parent;
                 if parent == 0 {
@@ -275,6 +280,22 @@ mod tests {
     use super::*;
     use serde_json::json;
     const SVG: &str = r#"<svg><g id="body"><g id="a"/><g id="b"/></g><g id="outside"/></svg>"#;
+
+    #[test]
+    fn a_rigged_hand_is_one_circle() {
+        let rig = json!({"arms":[{"upper":"a","lower":"b","hand":"palm","goal":"outside","shoulder":[0,0],"lengths":[15,14],"goal_xy":[0,0],"bend":1}]});
+        let valid = SVG.replace(
+            r#"<g id="b"/>"#,
+            r#"<g id="b"/><g id="palm"><circle r="5"/></g>"#,
+        );
+        assert!(check(&valid, &rig, true).is_empty());
+        let complex = valid.replace("<circle", "<path/><circle");
+        assert!(
+            check(&complex, &rig, true)
+                .iter()
+                .any(|e| e.path.ends_with("/hand"))
+        );
+    }
 
     #[test]
     fn pose_keys_only_select_sibling_views() {

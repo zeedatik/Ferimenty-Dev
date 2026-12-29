@@ -13,7 +13,7 @@
 //! 3. **Recuperación** (`Library::search`): léxica (palabras clave y alias, sin tildes ni plurales) y, si
 //!    el que llama aporta el vector de la consulta, por coseno con los embeddings guardados.
 
-use crate::brief::{fold, stem, words_of};
+use crate::brief::{stem, words_of};
 use crate::{ASSETS, asset_str};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
@@ -456,8 +456,13 @@ pub fn preview_svg(symbol: &str) -> String {
     for (var, hex) in PREVIEW_COLORS {
         body = body.replace(var, hex);
     }
+    let viewbox = symbol
+        .split("viewBox=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .unwrap_or("0 0 200 200");
     format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 200\" width=\"96\" height=\"96\">{body}</svg>"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{viewbox}\" width=\"96\" height=\"96\">{body}</svg>"
     )
 }
 
@@ -505,8 +510,26 @@ pub struct LibIcon {
     pub scene_height_ratio: f32,
     /// Términos normalizados: (fichas sin tilde ni plural, peso, texto original).
     terms: Vec<(Vec<String>, f32, String)>,
+    /// Emblemas y rótulos solo responden a su nombre exacto.
+    exact_only: bool,
     /// Índice de su fila en `embeddings.bin` (el orden de `iconos.json`).
     row: usize,
+}
+
+impl LibIcon {
+    /// Id con el que se usa como prop: `ic-…` (trazo) o `fe-…` (ilustrado).
+    pub fn prop_id(&self) -> String {
+        if crate::objects::is_drawn(&self.id) {
+            self.id.clone()
+        } else {
+            format!("ic-{}", self.id)
+        }
+    }
+}
+
+/// ¿El id de prop pertenece a la biblioteca (trazo o ilustrado)?
+pub fn is_library_id(id: &str) -> bool {
+    id.starts_with("ic-") || crate::objects::is_drawn(id)
 }
 
 #[derive(Debug)]
@@ -545,7 +568,7 @@ const FILLER: &[&str] = &[
 fn norm_tokens(text: &str) -> Vec<String> {
     words_of(&text.to_lowercase().replace("wi-fi", "wifi"))
         .iter()
-        .map(|w| fold(w))
+        .map(|w| crate::objects::plain_word(w))
         .filter(|w| !FILLER.contains(&w.as_str()))
         .map(|w| stem(&w))
         .collect()
@@ -571,20 +594,22 @@ impl Library {
                     .iter()
                     .any(|(term, weight, _)| *weight == 1.0 && *term == tokens)
             })
-            .map(|icon| format!("ic-{}", icon.id))
+            .map(LibIcon::prop_id)
     }
 
     pub fn embedded() -> &'static Library {
         static LIB: OnceLock<Library> = OnceLock::new();
         LIB.get_or_init(|| {
-            Self::load(
+            let mut library = Self::load(
                 asset_str("library/iconos.json")
                     .unwrap_or("{\"fuente\":\"\",\"version\":\"\",\"licencia\":\"\",\"icons\":[]}"),
                 ASSETS
                     .get_file("library/embeddings.bin")
                     .map(|f| f.contents()),
             )
-            .expect("biblioteca de símbolos inválida")
+            .expect("biblioteca de símbolos inválida");
+            library.add_objects();
+            library
         })
     }
 
@@ -624,6 +649,7 @@ impl Library {
                         es: r.es,
                         alias: r.alias,
                         terms,
+                        exact_only: false,
                         row,
                     });
                 }
@@ -647,6 +673,47 @@ impl Library {
             rejected,
             embedding,
         })
+    }
+
+    /// Los objetos ilustrados van delante: con la misma glosa ganan al icono de línea.
+    fn add_objects(&mut self) {
+        let symbols = crate::objects::symbols();
+        let objects = crate::objects::sheets().values().filter_map(|sheet| {
+            let symbol = symbols.get(&sheet.id)?.clone();
+            let terms = sheet
+                .es
+                .iter()
+                // Las piezas sueltas se piden por id: ninguna palabra las busca.
+                .filter(|_| !sheet.pieza)
+                .filter_map(|gloss| {
+                    // Una palabra ambigua se sugiere, pero no resuelve sola.
+                    let weight =
+                        if sheet.es_ambiguas.contains(gloss) && !sheet.es_defecto.contains(gloss) {
+                            0.5
+                        } else if sheet.solo_cabeza {
+                            0.9
+                        } else {
+                            1.0
+                        };
+                    let tokens = norm_tokens(gloss);
+                    (!tokens.is_empty()).then(|| (tokens, weight, gloss.clone()))
+                })
+                .collect();
+            Some(LibIcon {
+                id: sheet.id.clone(),
+                es: sheet.es.clone(),
+                alias: sheet.en.clone(),
+                scene_symbol: symbol.clone(),
+                symbol,
+                scene_height_ratio: 1.0 / sheet.ancho_sobre_alto.max(1.0),
+                terms,
+                exact_only: sheet.texto_o_emblema,
+                row: usize::MAX,
+            })
+        });
+        let mut all: Vec<_> = objects.collect();
+        all.append(&mut self.icons);
+        self.icons = all;
     }
 
     pub fn get(&self, id: &str) -> Option<&LibIcon> {
@@ -675,7 +742,7 @@ impl Library {
     }
 
     pub fn contains(&self, prop_id: &str) -> bool {
-        prop_id.starts_with("ic-") && self.get(prop_id).is_some()
+        is_library_id(prop_id) && self.get(prop_id).is_some()
     }
 
     /// Modelo y prefijo de consulta de los embeddings guardados, si los hay.
@@ -691,6 +758,12 @@ impl Library {
     fn lexical(&self, icon: &LibIcon, q: &[String]) -> (f32, String) {
         let mut best = (0.0f32, String::new());
         for (toks, w, text) in &icon.terms {
+            if icon.exact_only && toks != q {
+                continue;
+            }
+            if icon.row == usize::MAX && toks != q && !q.windows(toks.len()).any(|w| w == toks) {
+                continue;
+            }
             let s = if toks == q {
                 1.0
             } else if q.windows(toks.len()).any(|win| win == toks.as_slice()) {
@@ -730,6 +803,7 @@ impl Library {
             let mut matched = matched;
             if let (Some(v), Some((dim, _, _, data))) = (qvec, &self.embedding)
                 && v.len() == *dim
+                && icon.row != usize::MAX
             {
                 let row = &data[icon.row * dim..(icon.row + 1) * dim];
                 let dot: f32 = row
@@ -747,7 +821,7 @@ impl Library {
             }
             if score > 0.0 {
                 hits.push(Hit {
-                    id: format!("ic-{}", icon.id),
+                    id: icon.prop_id(),
                     score,
                     via,
                     matched,

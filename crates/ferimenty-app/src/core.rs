@@ -5,8 +5,8 @@ use crate::events::EventBus;
 use crate::stages;
 use ferimenty_domain::logic::state;
 use ferimenty_domain::{
-    ActiveJob, BeatId, CancelToken, Clock, EventKind, FerimentyError, IdGen, Job, JobError, JobId,
-    JobStatus, PipelineState, Project, ProjectId, Stage,
+    ActiveJob, Animation, BeatId, CancelToken, Clock, EventKind, FerimentyError, IdGen, Job,
+    JobError, JobId, JobStatus, PipelineState, Project, ProjectId, Stage,
 };
 use ferimenty_ports::{
     ArtifactStore, EventStore, GateGuard, JobRepository, LlmBackend, MotionCapturer,
@@ -59,6 +59,8 @@ pub struct AppConfig {
     pub subject_guard: bool,
     /// Cascada determinista de B5 para las escenas automáticas.
     pub class_templates: bool,
+    /// Carpeta del usuario donde se deja copia de cada video terminado (`[delivery]`). `None`: no se copia.
+    pub delivery_dir: Option<std::path::PathBuf>,
     /// Fuerza la visión local en todos los proyectos (`FERIMENTY_LOCAL_VISION=1`); sin ella decide
     /// `ProjectSettings::vision_local`.
     pub local_vision_all: bool,
@@ -96,6 +98,7 @@ impl Default for AppConfig {
                 .is_ok_and(|v| v == "1"),
             class_templates: std::env::var("FERIMENTY_SCENE_CLASS_TEMPLATES")
                 .is_ok_and(|v| v == "1"),
+            delivery_dir: None,
             local_vision_all: std::env::var("FERIMENTY_LOCAL_VISION").is_ok_and(|v| v == "1"),
             local_diffusion_all: std::env::var("FERIMENTY_LOCAL_DIFFUSION").is_ok_and(|v| v == "1"),
             subject_guard: ferimenty_scene::subject_guard::enabled(),
@@ -119,6 +122,8 @@ pub(crate) struct Running {
 }
 
 pub(crate) struct Inner {
+    pub previews: crate::scene3d::cache::Previews,
+    pub warm: crate::scene3d::progressive::Queue,
     pub d: AppDeps,
     pub cfg: AppConfig,
     pub bus: EventBus,
@@ -188,6 +193,8 @@ impl App {
         let bus = EventBus::new(deps.events.clone(), deps.clock.clone());
         Self {
             inner: Arc::new(Inner {
+                previews: Default::default(),
+                warm: Default::default(),
                 d: deps,
                 cfg,
                 bus,
@@ -235,6 +242,16 @@ impl App {
     }
 
     pub(crate) async fn launch(&self, id: &ProjectId, plan: Plan) -> Result<JobId, FerimentyError> {
+        self.launch_with(id, plan, None).await
+    }
+
+    /// `use_3d = false` es la petición explícita de ensamblar en 2D aunque haya escenas 3D guardadas.
+    pub(crate) async fn launch_with(
+        &self,
+        id: &ProjectId,
+        plan: Plan,
+        use_3d: Option<bool>,
+    ) -> Result<JobId, FerimentyError> {
         let inner = self.inner.clone();
         let run = Arc::new(Running {
             active: Mutex::new(ActiveJob {
@@ -256,7 +273,20 @@ impl App {
             inner: inner.clone(),
             id: id.clone(),
         };
-        let first = inner.precheck(id, &plan).await?;
+        // La elección guardada en el proyecto manda salvo que quien ensambla diga otra cosa. Con 3D elegido
+        // no se admite un resultado en 2D sin avisar.
+        let project = inner.load(id).await?;
+        let chosen = project.ajustes.animacion;
+        let require_3d = match use_3d {
+            Some(explicit) => explicit && chosen.is_some(),
+            None => chosen == Some(Animation::ThreeD),
+        };
+        let use_3d = use_3d.unwrap_or(chosen != Some(Animation::Flat));
+        // Un proyecto 3D se comprueba entero antes de lanzar y no pasa por el dibujo 2D.
+        let first = match inner.gate_3d(&project, &plan, use_3d, require_3d).await? {
+            Some(stage) => stage,
+            None => inner.precheck(id, &plan).await?,
+        };
         // Empieza un video nuevo: el pipeline completo o el ensamblado (el punto de entrada de MCP). La reserva
         // es idempotente por proyecto, así que repetir no gasta otra unidad.
         if matches!(plan, Plan::All { .. } | Plan::Stage(Stage::Assemble))
@@ -297,6 +327,8 @@ impl App {
             pid: id.clone(),
             job_id: job_id.clone(),
             cancel: run.cancel.clone(),
+            use_3d,
+            require_3d,
             run,
             job: Mutex::new(job),
         };
@@ -322,6 +354,10 @@ impl Drop for RunGuard {
 }
 
 impl Inner {
+    pub(crate) fn quota(&self) -> Option<&Arc<dyn ferimenty_ports::VideoQuota>> {
+        self.quota.get()
+    }
+
     /// Revisor de visión local si el equipo lo tiene y el proyecto lo pidió (o el entorno lo fuerza).
     pub(crate) fn vision_for(
         &self,
@@ -379,6 +415,11 @@ impl Inner {
     }
 
     pub async fn gate(&self, tag: &str) -> Result<GateGuard, FerimentyError> {
+        let _priority = self.warm.foreground().await;
+        self.acquire_turn(tag).await
+    }
+
+    pub(crate) async fn acquire_turn(&self, tag: &str) -> Result<GateGuard, FerimentyError> {
         let turn = self.d.gate.try_acquire(tag).await?;
         if self.d.gate.shares_host_turn() && crate::gate::uses_host_turn(tag) {
             self.d.llm.ensure_idle().await?;
@@ -389,6 +430,89 @@ impl Inner {
     /// Descarga el modelo (Ollama `keep_alive: 0`) ANTES de soltar la puerta del LLM.
     pub async fn unload_llm(&self) -> Result<(), FerimentyError> {
         self.d.llm.unload().await
+    }
+
+    /// Comprobación previa de un proyecto 3D: todo lo que falta, junto. `Some` = la etapa puede empezar
+    /// aunque no haya imágenes 2D (se toman del 3D dentro del trabajo).
+    async fn gate_3d(
+        &self,
+        p: &Project,
+        plan: &Plan,
+        use_3d: bool,
+        require_3d: bool,
+    ) -> Result<Option<Stage>, FerimentyError> {
+        let at = state::rank(p.estado);
+        let audio = state::rank(PipelineState::AudioListo);
+        // Un montaje propio trae sus fuentes: solo necesita lo que él mismo cita, en cualquier etapa.
+        if matches!(plan, Plan::Stage(Stage::Assemble) | Plan::Export(_))
+            || (matches!(plan, Plan::All { .. }) && at >= audio)
+        {
+            if matches!(plan, Plan::Export(_))
+                && crate::import_svc::as_montage(self, &p.id).await.is_some()
+            {
+                return Ok(Some(Stage::Assemble));
+            }
+            if let Some(doc) = crate::montage_svc::load(self, &p.id).await? {
+                let missing = crate::montage_svc::missing(self, p, &doc).await?;
+                if !missing.is_empty() {
+                    return Err(stages::validation(missing));
+                }
+                return Ok(Some(Stage::Assemble));
+            }
+        }
+        let assembles = match plan {
+            Plan::Stage(Stage::Assemble) | Plan::Export(_) => {
+                at >= state::rank(PipelineState::Segmentado)
+            }
+            Plan::All { .. } => at >= audio,
+            _ => false,
+        };
+        if assembles {
+            // El diseño automático local (opción de desarrollo) conserva su camino con respaldo 2D.
+            let automatic = p.ajustes.animacion == Some(Animation::ThreeD)
+                && !crate::scene3d::applies(self, p);
+            if require_3d && !automatic {
+                crate::scene3d::require_ready(self, p).await?;
+                return Ok((at >= audio && crate::scene3d::applies(self, p))
+                    .then_some(Stage::Assemble));
+            }
+            if !use_3d && p.ajustes.animacion == Some(Animation::ThreeD) && at >= audio {
+                crate::scene3d::require_flat(p)?;
+            }
+        }
+        if matches!(plan, Plan::Stage(Stage::Scenes))
+            && require_3d
+            && p.estado == PipelineState::AudioListo
+            && crate::scene3d::applies(self, p)
+        {
+            crate::scene3d::require_scenes(self, p).await?;
+            return Ok(Some(Stage::Scenes));
+        }
+        Ok(None)
+    }
+
+    /// Guarda lo que produjo un trabajo sin pisar escrituras ajenas (otro proceso de Ferimenty puede tocar el
+    /// proyecto mientras corre): ante CONFLICT recarga y vuelve a aplicar solo lo del trabajo.
+    pub async fn save_work(
+        &self,
+        p: &mut Project,
+        apply: impl Fn(&Project, &mut Project),
+    ) -> Result<(), FerimentyError> {
+        for _ in 0..4 {
+            match self.save(p).await {
+                Err(FerimentyError::Conflict { expected, actual }) => {
+                    let mut fresh = self.load(&p.id).await?;
+                    // Si cambiaron las frases mismas, los índices del trabajo ya no sirven.
+                    if !fresh.beats.iter().map(|b| &b.id).eq(p.beats.iter().map(|b| &b.id)) {
+                        return Err(FerimentyError::Conflict { expected, actual });
+                    }
+                    apply(p, &mut fresh);
+                    *p = fresh;
+                }
+                other => return other,
+            }
+        }
+        self.save(p).await
     }
 
     /// Valida que el plan puede lanzarse ahora y devuelve la primera etapa que ejecutará.
@@ -448,6 +572,9 @@ pub(crate) struct Ctx {
     pub pid: ProjectId,
     pub job_id: JobId,
     pub cancel: CancelToken,
+    pub use_3d: bool,
+    /// El proyecto pide 3D: terminar sin ninguna escena 3D es un error, no un 2D silencioso.
+    pub require_3d: bool,
     run: Arc<Running>,
     job: Mutex<Job>,
 }

@@ -540,6 +540,7 @@ impl CatalogService for Mock {
             esfuerzos_disponibles: vec![],
             vision_local_disponible: false,
             difusion_local_disponible: false,
+            carpeta_entrega: None,
         }
     }
 }
@@ -824,6 +825,21 @@ async fn every_route_answers_with_its_status() {
             Some(json!({})),
             200,
         ),
+        (Method::GET, "/api/proyectos/p1/variantes", None, 500),
+        (
+            Method::POST,
+            "/api/proyectos/p1/variantes",
+            Some(json!({"language": "en"})),
+            500,
+        ),
+        (
+            Method::POST,
+            "/api/proyectos/p1/variantes",
+            Some(json!({"idioma": "en"})),
+            422,
+        ),
+        (Method::GET, "/api/proyectos/p1/publicacion", None, 500),
+        (Method::POST, "/api/entrega/abrir", Some(json!({})), 404),
         (
             Method::POST,
             "/api/arranque/vision-local/cancelar",

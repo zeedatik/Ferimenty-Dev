@@ -5,7 +5,7 @@ use ferimenty_domain::{AlignedWord, Emotion};
 const HZ: usize = 40;
 
 // RIFF puede contener metadatos y relleno entre fmt y data.
-fn levels(bytes: &[u8], count: usize) -> Option<Vec<f32>> {
+pub(super) fn pcm16(bytes: &[u8]) -> Option<(&[u8], usize, usize)> {
     if bytes.get(..4)? != b"RIFF" || bytes.get(8..12)? != b"WAVE" {
         return None;
     }
@@ -35,7 +35,10 @@ fn levels(bytes: &[u8], count: usize) -> Option<Vec<f32>> {
     {
         return None;
     }
-    let pcm = pcm?;
+    Some((pcm?, rate, channels))
+}
+fn levels(bytes: &[u8], count: usize) -> Option<Vec<f32>> {
+    let (pcm, rate, channels) = pcm16(bytes)?;
     let mut energy = vec![0.; count];
     for (i, e) in energy.iter_mut().enumerate() {
         let start = i * rate / HZ * channels * 2;
@@ -60,75 +63,90 @@ fn levels(bytes: &[u8], count: usize) -> Option<Vec<f32>> {
     Some(energy)
 }
 
-impl MotionPlan {
-    pub fn sync_voice(&mut self, wav: &[u8], words: &[AlignedWord], emotion: Emotion) {
-        let count = (self.duration_s * HZ as f32).ceil().clamp(1., 2400.) as usize;
-        let energy = levels(wav, count);
-        if energy.is_none() && words.is_empty() {
-            self.voice = None;
-            return;
+/// PCM16 energy and estimated lip shapes at 40 Hz, with an interior turn point.
+pub fn voice_curve(
+    duration_s: f32,
+    wav: &[u8],
+    words: &[AlignedWord],
+) -> Option<(Vec<[u8; 2]>, f32)> {
+    if !duration_s.is_finite() || duration_s <= 0. {
+        return None;
+    }
+    let count = (duration_s * HZ as f32).ceil().clamp(1., 2400.) as usize;
+    let energy = levels(wav, count);
+    if energy.is_none() && words.is_empty() {
+        return None;
+    }
+    let mut shape = vec![1u8; count];
+    let mut timed = vec![0.; count];
+    let mut turn = 0.5;
+    let mut best = 0.;
+    let mut prev = 0.;
+    for w in words {
+        let start = w.inicio_seg;
+        let end = w.fin_seg;
+        if !start.is_finite() || !end.is_finite() || end <= start || start < 0. {
+            continue;
         }
-        let mut shape = vec![1u8; count];
-        let mut timed = vec![0.; count];
-        let mut turn = 0.5;
-        let mut best = 0.;
-        let mut prev = 0.;
-        for w in words {
-            let start = w.inicio_seg;
-            let end = w.fin_seg;
-            if !start.is_finite() || !end.is_finite() || end <= start || start < 0. {
+        let mid = (start + prev) * 0.5 / duration_s;
+        let score = (start - prev).min(0.6) - (mid - 0.5).abs() * 0.4;
+        if prev > 0. && (0.28..0.72).contains(&mid) && score > best {
+            best = score;
+            turn = mid;
+        }
+        prev = end;
+        let letters: Vec<_> = w
+            .texto
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphabetic())
+            .collect();
+        let from = (start * HZ as f32) as usize;
+        let to = ((end * HZ as f32).ceil() as usize).min(count);
+        for i in from..to {
+            let u = (i - from) as f32 / (to - from) as f32;
+            shape[i] = match letters.get((u * letters.len() as f32) as usize) {
+                Some('o' | 'ó' | 'u' | 'ú' | 'ü') => 2,
+                Some('m' | 'b' | 'p') => 0,
+                Some('a' | 'á') => 3,
+                _ => 1,
+            };
+            timed[i] = (u * std::f32::consts::PI).sin().sqrt();
+        }
+    }
+    // Si la alineación no marca pausas, buscar un silencio interior en la señal.
+    if best == 0.
+        && let Some(samples) = &energy
+    {
+        let mut start = 0;
+        for (i, &level) in samples.iter().enumerate() {
+            if level < 0.04 {
                 continue;
             }
-            let mid = (start + prev) * 0.5 / self.duration_s;
-            let score = (start - prev).min(0.6) - (mid - 0.5).abs() * 0.4;
-            if prev > 0. && (0.28..0.72).contains(&mid) && score > best {
-                best = score;
+            let mid = (i + start) as f32 * 0.5 / count as f32;
+            let score = (i - start) as f32 / HZ as f32 - (mid - 0.5).abs() * 0.4;
+            if start > 0 && i - start >= 3 && (0.28..0.72).contains(&mid) && score > best {
                 turn = mid;
+                best = score;
             }
-            prev = end;
-            let letters: Vec<_> = w
-                .texto
-                .to_lowercase()
-                .chars()
-                .filter(|c| c.is_alphabetic())
-                .collect();
-            let from = (start * HZ as f32) as usize;
-            let to = ((end * HZ as f32).ceil() as usize).min(count);
-            for i in from..to {
-                let u = (i - from) as f32 / (to - from) as f32;
-                shape[i] = match letters.get((u * letters.len() as f32) as usize) {
-                    Some('o' | 'ó' | 'u' | 'ú' | 'ü') => 2,
-                    Some('m' | 'b' | 'p') => 0,
-                    Some('a' | 'á') => 3,
-                    _ => 1,
-                };
-                timed[i] = (u * std::f32::consts::PI).sin().sqrt();
-            }
+            start = i + 1;
         }
-        // Si la alineación no marca pausas, buscar un silencio interior en la señal.
-        if best == 0.
-            && let Some(samples) = &energy
-        {
-            let mut start = 0;
-            for (i, &level) in samples.iter().enumerate() {
-                if level < 0.04 {
-                    continue;
-                }
-                let mid = (i + start) as f32 * 0.5 / count as f32;
-                let score = (i - start) as f32 / HZ as f32 - (mid - 0.5).abs() * 0.4;
-                if start > 0 && i - start >= 3 && (0.28..0.72).contains(&mid) && score > best {
-                    turn = mid;
-                    best = score;
-                }
-                start = i + 1;
-            }
-        }
-        let curve: Vec<[u8; 2]> = energy
-            .unwrap_or(timed)
-            .into_iter()
-            .zip(shape)
-            .map(|(amp, s)| [(amp * 100.).round() as u8, s])
-            .collect();
+    }
+    let curve: Vec<[u8; 2]> = energy
+        .unwrap_or(timed)
+        .into_iter()
+        .zip(shape)
+        .map(|(amp, s)| [(amp * 100.).round() as u8, s])
+        .collect();
+    Some((curve, turn))
+}
+
+impl MotionPlan {
+    pub fn sync_voice(&mut self, wav: &[u8], words: &[AlignedWord], emotion: Emotion) {
+        let Some((curve, turn)) = voice_curve(self.duration_s, wav, words) else {
+            self.voice = None;
+            return;
+        };
         let intensity = match emotion {
             Emotion::Calm => 0.55,
             Emotion::Neutral => 1.,

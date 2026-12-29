@@ -10,7 +10,7 @@ mkdir -p "$OUT/css" "$OUT/assets/fonts" "$OUT/assets/brand"
 cp "$KIT/css/tokens.css" "$OUT/css/tokens.css"
 cp "$KIT/css/base.css" "$OUT/css/base.css"
 cp "$KIT/fuente/inter-variable-latin.woff2" "$KIT/fuente/OFL-Inter.txt" "$OUT/assets/fonts/"
-# Logo Zeedatik para el pie (fondo claro) y recursos provisionales (Ferimenty aun no tiene logo: PENDIENTE-LOGO)
+# Logo Zeedatik para el pie (fondo claro). Los recursos de Ferimenty (favicon, og-image) no se sincronizan.
 cp "$KIT/logos/Zeedatik-logo-claro.svg" "$OUT/assets/brand/"
-cp "$KIT/favicons-og/favicon.svg" "$KIT/favicons-og/favicon-32.png" "$KIT/favicons-og/apple-touch-icon.png" "$KIT/favicons-og/og-image.png" "$OUT/assets/brand/"
+# Favicon, apple-touch-icon y og-image ya son los de Ferimenty: el kit de Zeedatik no los pisa.
 echo "OK: marca sincronizada en $OUT"

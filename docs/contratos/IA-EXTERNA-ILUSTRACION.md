@@ -1,8 +1,10 @@
 # Ilustración con una IA externa
 
+En todos los estilos las manos se representan mediante círculos. El validador exige un solo `circle` dentro del grupo `hand` de un brazo articulado. En arte libre sin articulaciones la IA recibe la instrucción, pero no se infiere anatomía a partir de trazos arbitrarios. `art_recursive_use` indica que una instancia se invoca a sí misma. Asigna al grupo otro identificador y corrige sus pistas. `art_layer_occlusion` detecta una posible cara cubierta por decorado ancho para piezas normalizadas a 100 × 100, con `translate` y `scale` y nombre del actor coincidente con el plan. Revisa la visibilidad a lo largo del movimiento.
+
 ## Cliente externo en el contrato v15
 
-El MCP expone 50 herramientas en total. La [guía de uso](../../deploy/mcp/README.md#herramientas-50) incluye un ejemplo de brazo y agarre. Las rutas de ilustración clásica continúan disponibles.
+El MCP expone 62 herramientas en total. La [guía de uso](../../deploy/mcp/README.md#herramientas-62) incluye un ejemplo de brazo y agarre. Las rutas de ilustración clásica continúan disponibles.
 
 1. Consulta `get_video_options` y conserva los valores explícitos. La marca de instalación, los subtítulos y los títulos de la escena son independientes. `motion.rig.hide_titles` solo oculta los títulos editoriales del plano.
 2. Usa `get_illustration_tasks.art_budget` y el esquema de `submit_scene_art` para planear la entrega. La prueba con `dry_run` no guarda ni certifica el cumplimiento narrativo. El nivel cinematográfico admite PNG incrustados y paralaje. `generate_art_asset` permite reutilizar grano y bronce mediante `use` con un id de biblioteca.
@@ -147,3 +149,17 @@ Las entregas nuevas que utilizan la biblioteca conservan el SVG fuente y las hue
 Cuando el punto de agarre sea distinto de la muñeca, añade a la entrada de `motion.rig.arms` un campo `grip` como `{"xy":[22,6],"angle":15,"follow_rotation":true}`. Las coordenadas son locales al grupo de la mano y el ángulo se expresa en grados. Activa el seguimiento del giro para una manivela o una llave. El motor descuenta el desplazamiento del punto de agarre antes de calcular el codo y la muñeca. La revisión mide por separado el contacto y la articulación. Sin `grip` se conserva el comportamiento anterior.
 
 Para probar un material antes de guardarlo, usa `generate_art_asset` con `preview_only=true`. La respuesta incluye un PNG y `saved=false`. Esa opción permite inspeccionar una alternativa aunque el id ya exista. Para guardarla, conserva los parámetros y la semilla y desactiva la vista previa. Comprueba la huella SHA-256 devuelta. El reemplazo de un id existente sigue requiriendo `replace=true`. La vista previa transmite la imagen al cliente MCP que la solicita.
+
+## Avisos de tamaño y caras tapadas
+
+`submit_scene_art` añade avisos para que la IA corrija. No modifican el dibujo ni bloquean el guardado. Salen en `dry_run` (`warnings`), al guardar (`validation.warnings` y el informe de la escena) y, los de caras, en `review.art_warnings`.
+
+| Código | Cuándo |
+|---|---|
+| `art_size_changed` | La proporción entre dos personajes cambia más de 1,4 veces respecto a la mediana de las escenas anteriores con los mismos dibujos, y sus pies están a la misma altura (diferencia menor del 5 % del alto). Indica la escena y la escala que lo corrige. |
+| `art_piece_deformed` | La relación ancho/alto de una figura o parte del cuerpo cambia más de 1,2 veces respecto a su mediana; sin escena anterior, supera 1,6. |
+| `art_face_covered` | Una pieza posterior, ajena al personaje y con opacidad de al menos 0,6, tapa un 25 % o más de la cara, o la boca. |
+
+Se comparan dibujos con el mismo id y la misma caja propia, sean piezas `<use>` o grupos. Son personajes los del plan (también por una palabra del nombre: «Sancho Panza» es `sancho`), los de `rig.actors` y las figuras con una parte `…-cabeza` o `…Head`. El cambio de plano no cuenta y un personaje solo no se compara. No avisa de tamaño si el plan o la narración declaran crecimiento o encogimiento, o sitúan a un personaje como gigante, diminuto o en profundidad, ni si tiene una pista de escala o una capa de paralaje. La deformación se calla si se narra un aplastamiento o estiramiento.
+
+Las caras se miden en Chromium: al guardar sobre la imagen estática y en `review_motion` o `get_scene_preview` en los instantes pedidos. Se busca la cara de `rig.actors`, una parte llamada cabeza o cara, o la mayor forma redondeada en la parte alta de la figura. Los ids deben llevar el nombre del personaje. Se respeta `rig.contacts[].occluded` y las frases del plan que tapan, vendan, abrazan, esconden o ponen de espaldas. No se evalúa la transparencia de las piezas PNG. En `dry_run` no hay navegador y solo se aplica la comprobación geométrica de decorados (`art_layer_occlusion`).

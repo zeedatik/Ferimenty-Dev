@@ -77,6 +77,8 @@ impl FakeLlm {
     /// Salida válida y estable para el rol (público para que los tests la comparen).
     pub fn valid_content(req: &ChatRequest) -> String {
         match req.role {
+            // Traducción adaptada de las escenas para una versión en otro idioma (`variant_svc`).
+            LlmRole::ScriptWriter if req.system.contains("adaptador de guiones") => translation_json(&req.user),
             LlmRole::ScriptWriter => script_text_for(&req.user),
             LlmRole::Critic => json!({
                 "score": 8.5,
@@ -121,9 +123,18 @@ fn script_text_for(user: &str) -> String {
     let Some(target) = first_number_after(user, "(objetivo ") else {
         return script_text();
     };
+    // Video breve: una sola oración recortada a la banda pedida.
+    if first_number_after(user, "duracion_objetivo:").is_some_and(|s| s < 30) {
+        let story = format!("{STORY_OPEN} {}", STORY_MIDDLE.join(" "));
+        let cut: Vec<_> = story.split_whitespace().take(target as usize).collect();
+        let text = cut.join(" ");
+        return format!("{}.", text.trim_end_matches(['.', ',', ';', ':', '?', '!']));
+    }
     let mut paragraphs = vec![STORY_OPEN.to_string()];
     let mut i = 0;
-    while words(&paragraphs.join(" ")) + words(STORY_CLOSE) < target as u32 {
+    // Basta llegar al 95 %: exigir el objetivo exacto añadía un párrafo entero por una o dos palabras
+    // y se salía de la banda.
+    while words(&paragraphs.join(" ")) + words(STORY_CLOSE) < target as u32 * 19 / 20 {
         paragraphs.push(STORY_MIDDLE[i % STORY_MIDDLE.len()].to_string());
         i += 1;
     }
@@ -471,6 +482,36 @@ impl LlmBackend for FakeLlm {
     }
 }
 
+/// Devuelve la lista de escenas del `user` con una narración en inglés por cada una (y título/chip si venían).
+fn translation_json(user: &str) -> String {
+    let doc: Value = serde_json::from_str(
+        user.split("\n\nTU RESPUESTA ANTERIOR")
+            .next()
+            .unwrap_or(user),
+    )
+    .unwrap_or(Value::Null);
+    let beats: Vec<Value> = doc["beats"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, b)| {
+            let mut out = json!({
+                "id": b["id"],
+                "narration": format!("This is the English narration of scene {} and it was adapted by the model.", i + 1),
+            });
+            if b["title"].is_string() {
+                out["title"] = json!(format!("Scene {} title", i + 1));
+            }
+            if b["chip"].is_string() {
+                out["chip"] = json!(format!("Tag {}", i + 1));
+            }
+            out
+        })
+        .collect();
+    json!({"beats": beats}).to_string()
+}
+
 #[cfg(test)]
 mod script_tests {
     use super::*;
@@ -478,7 +519,9 @@ mod script_tests {
 
     #[test]
     fn fake_story_passes_the_script_validators_for_every_duration() {
-        for seconds in [30.0_f32, 60.0, 90.0, 120.0, 240.0, 600.0] {
+        for seconds in [
+            5.0_f32, 8.0, 10.0, 20.0, 30.0, 60.0, 90.0, 120.0, 240.0, 600.0,
+        ] {
             let band = words_band(seconds);
             let user = format!(
                 "IDEA: algo\nduracion_objetivo: {seconds} s\npalabras: {}-{} (objetivo {})\n",

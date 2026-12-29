@@ -12,6 +12,7 @@ pub mod diffusion;
 pub mod installer;
 pub mod manifest;
 pub mod qwen;
+pub mod silence;
 
 pub use qwen::{LaunchOverride, QwenConfig, QwenTts};
 

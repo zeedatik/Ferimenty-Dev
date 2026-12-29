@@ -124,6 +124,28 @@ pub struct ProjectSettings {
     /// de las escenas automáticas. Falta en los proyectos anteriores: apagado.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub difusion_local: bool,
+    /// Idiomas en los que se quiere también este video (`es`, `en`). Al terminar de ensamblarlo, si el proyecto
+    /// usa solo la IA local, la app crea cada versión sola; con IA de pago la crea la IA con
+    /// `create_language_variant`. Una versión nunca pide más versiones. Falta en los proyectos anteriores.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub idiomas_extra: Vec<String>,
+    /// Velocidad elegida sobre el ritmo base (1 = «Normal»). Falta en los proyectos anteriores, que
+    /// conservan el ritmo original. Solo afecta al ensamblado.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ritmo_video: Option<f32>,
+    /// Animación elegida por la persona: 2D o 3D. Falta en los proyectos anteriores, que se ensamblan
+    /// como siempre (3D solo si hay escenas 3D entregadas). El motor de render sigue siendo `animated_html`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animacion: Option<Animation>,
+}
+
+/// Animación del video: capas planas o el motor 3D (que dirige la IA de pago).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Animation {
+    #[serde(rename = "2d")]
+    Flat,
+    #[serde(rename = "3d")]
+    ThreeD,
 }
 
 /// Cómo se decide cuántas imágenes tiene el video (contrato v15).
@@ -159,6 +181,11 @@ pub enum VisualTier {
 }
 
 impl ProjectSettings {
+    /// Aceleración real del video final respecto al audio grabado.
+    pub fn video_pace(&self) -> f32 {
+        crate::logic::timeline::video_pace(self.ritmo_video)
+    }
+
     /// ¿El proyecto tiene el nivel cinematográfico?
     pub fn cinematic(&self) -> bool {
         self.calidad_visual == Some(VisualTier::Cinematic)
@@ -209,6 +236,9 @@ impl Default for ProjectSettings {
             modo_imagen: ImageMode::Spec,
             vision_local: false,
             difusion_local: false,
+            idiomas_extra: Vec::new(),
+            ritmo_video: Some(1.0),
+            animacion: None,
         }
     }
 }

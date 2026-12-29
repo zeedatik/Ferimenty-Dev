@@ -37,6 +37,8 @@ impl App {
             .await
             .unwrap_or_default();
         let assembled = inner.last_assembled_version(id).await;
+        let imported = self.imported_render(id).await;
+        let montage = crate::montage_svc::has_montage(inner, id).await;
         let tts_v = inner.d.tts.version();
         let stale_audio = p
             .beats
@@ -97,6 +99,10 @@ impl App {
                     }
                     Some(_) => format!("{n_scene} de {} PNG", p.ajustes.nodos_objetivo),
                 }),
+                Stage::Scenes | Stage::Assemble if done && imported => {
+                    Some("video importado".into())
+                }
+                Stage::Scenes | Stage::Assemble if montage => Some("montaje propio".into()),
                 _ => None,
             };
             let progreso = if running {
@@ -115,12 +121,15 @@ impl App {
             });
         }
 
+        // Con 3D vigente mandan sus escenas: lo que diga la imagen 2D no es un aviso para la persona.
+        let covered = crate::scene3d::covered(inner, &p).await;
         let nodos = p
             .beats
             .iter()
             .map(|b| {
                 let a_stale = audio_is_stale(b, &p.ajustes, &tts_v);
                 let s_stale = png_is_stale(b, &p.ajustes, COMPILER_VERSION);
+                let three_d = covered.contains(&b.id.to_string()) && b.escena.is_some();
                 BeatStatus {
                     id: b.id.to_string(),
                     audio: match (&b.audio, a_stale) {
@@ -129,14 +138,18 @@ impl App {
                         _ => "lista",
                     }
                     .into(),
-                    escena: b
-                        .escena
-                        .as_ref()
-                        .map_or("pendiente".into(), |e| snake(json!(e.estado))),
+                    escena: b.escena.as_ref().map_or("pendiente".into(), |e| {
+                        if three_d {
+                            "capturada".into()
+                        } else {
+                            snake(json!(e.estado))
+                        }
+                    }),
                     obsoleto: a_stale || s_stale,
                     errores: b
                         .escena
                         .as_ref()
+                        .filter(|_| !three_d)
                         .and_then(|e| e.informe.as_ref())
                         .map_or(0, |r| r.errors.len() as u32),
                 }
@@ -160,6 +173,11 @@ impl App {
                 }
                 PipelineState::GuionAprobado => vec!["POST /etapas/segmentar".into()],
                 PipelineState::Segmentado => vec!["POST /etapas/audio".into()],
+                PipelineState::AudioListo
+                    if p.ajustes.animacion == Some(ferimenty_domain::Animation::ThreeD) =>
+                {
+                    vec!["Entregar y aprobar las escenas 3D (tu IA de pago); después, ensamblar".into()]
+                }
                 PipelineState::AudioListo => vec!["POST /etapas/imagenes".into()],
                 PipelineState::ImagenesListas => vec!["POST /etapas/ensamblar".into()],
                 PipelineState::Ensamblado | PipelineState::Editado => vec![

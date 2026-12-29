@@ -3,14 +3,14 @@
 
 use crate::core::{Ctx, Outcome};
 use crate::llm::{Generation, parse_segmentation, segmenter_user, system_prompt};
-use crate::segmenter::RuleSegmenter;
+use crate::segmenter::{RuleSegmenter, from_shots};
 use crate::stages::{issue, validation};
 use crate::tags;
 use ferimenty_domain::logic::density::{
-    adjust_to_target, count_feedback, segment_target, trim_splits,
+    adjust_to_target, brief_shots, count_feedback, segment_target, trim_splits,
 };
-use ferimenty_domain::logic::timeline::allocate_beat_id;
-use ferimenty_domain::{FerimentyError, PipelineState, Project, Stage};
+use ferimenty_domain::logic::timeline::{BRIEF_BELOW_SEG, allocate_beat_id};
+use ferimenty_domain::{FerimentyError, PipelineState, Project, SceneDensity, Stage};
 use ferimenty_ports::LlmRole;
 use serde_json::json;
 
@@ -71,6 +71,30 @@ pub(crate) async fn run(ctx: &Ctx, p: &mut Project) -> Result<Outcome, Ferimenty
         inner.save(p).await?;
         return Ok(Outcome::done(json!({
             "beats": p.beats.len(), "planned_images": p.planned_image_count(), "dialogue": true,
+        })));
+    }
+
+    // Video breve en automático: las tomas son las frases; no hace falta el modelo.
+    if p.ajustes.densidad == Some(SceneDensity::Automatico)
+        && p.duracion_objetivo_seg < BRIEF_BELOW_SEG
+    {
+        let cast = p
+            .guion
+            .approved_version()
+            .and_then(|v| v.story_memory.as_ref())
+            .map_or(&[][..], |memory| memory.cast.as_slice());
+        let shots = brief_shots(&script, target.max, p.ajustes.video_pace());
+        let proposal = from_shots(shots, cast);
+        p.personajes = proposal.personajes;
+        p.beats.clear();
+        for mut beat in proposal.beats {
+            beat.id = allocate_beat_id(p);
+            p.beats.push(beat);
+        }
+        ctx.change_state(p, PipelineState::Segmentado).await?;
+        inner.save(p).await?;
+        return Ok(Outcome::done(json!({
+            "beats": p.beats.len(), "planned_images": p.planned_image_count(), "by_sentences": true,
         })));
     }
 

@@ -2,7 +2,7 @@
 //! binario. Nunca se pasa por shell.
 
 use crate::fx::ClipFx;
-use ferimenty_domain::{CameraMove, TransitionKind};
+use ferimenty_domain::{CameraMove, PlanCut, TransitionKind};
 use std::path::Path;
 
 fn p(path: &Path) -> String {
@@ -17,6 +17,8 @@ fn s(x: &str) -> String {
 pub struct ClipJob<'a> {
     pub png: &'a Path,
     pub wav: &'a Path,
+    /// `atempo` de la voz (conserva el tono); `None` = sin cambio.
+    pub tempo: Option<f32>,
     pub frames: u32,
     pub fps: u32,
     pub canvas: (u32, u32),
@@ -25,6 +27,10 @@ pub struct ClipJob<'a> {
     pub second: Option<SecondClipJob<'a>>,
     /// Motor animado: directorio con `f%05d.jpg`; sustituye al PNG y a `second`.
     pub frames_dir: Option<&'a Path>,
+    /// Motor 3D: RGB24 de este tamaño por stdin; sustituye a `frames_dir`, PNG y `second`.
+    pub raw: Option<(u32, u32)>,
+    /// Tramo de montaje: video propio (sustituye a todo lo anterior) y fundidos.
+    pub cut: Option<&'a PlanCut>,
 }
 
 pub struct SecondClipJob<'a> {
@@ -111,13 +117,70 @@ zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps={fps}",
     chain.join(",")
 }
 
+/// Fundidos desde y hacia negro de un tramo de montaje. Sin subtítulos encima: esos no se apagan.
+fn fades(cut: &PlanCut, dur: f64) -> String {
+    let (a, b) = (cut.fade_in_s.clamp(0., dur), cut.fade_out_s.clamp(0., dur));
+    let mut out = String::new();
+    if a > 0. {
+        out.push_str(&format!(",fade=t=in:st=0:d={a:.3}"));
+    }
+    if b > 0. {
+        out.push_str(&format!(",fade=t=out:st={:.3}:d={b:.3}", dur - b));
+    }
+    out
+}
+
+/// RGB al mismo YUV (BT.601, rango completo) que produce la vía JPEG. Directo a 8 bits: pasar
+/// por 12 añade tramado, engorda el clip un 50 % y frena la pasada final.
+const RGB_TO_JPEG_YUV: &str = "scale=out_color_matrix=bt601:out_range=pc,format=yuv444p";
+
 /// Clip de un beat: dura exactamente `frames/fps` (audio rellenado/recortado a esa duración).
 pub fn clip_argv(job: &ClipJob) -> Vec<String> {
+    clip_argv_with_text(job, None)
+}
+
+/// Apply local captions after all camera and transition effects, including an internal cut.
+pub fn clip_argv_with_text(job: &ClipJob, text: Option<&SubtitleFilter>) -> Vec<String> {
+    let overlay = text
+        .map(|sf| format!(",{}", subtitles_filter(sf)))
+        .unwrap_or_default();
     let dur = f64::from(job.frames.max(1)) / f64::from(job.fps);
+    let fades = job.cut.map_or_else(String::new, |c| fades(c, dur));
+    let vf = || {
+        format!(
+            "{}{fades}{overlay}",
+            clip_vf(job.canvas, job.fps, job.frames, job.fx)
+        )
+    };
     let mut a: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-nostdin"]
         .map(s)
         .to_vec();
-    if let Some(dir) = job.frames_dir {
+    let video = job.cut.and_then(|c| Some((c, c.video.as_deref()?)));
+    let moving = job.raw.is_some() || job.frames_dir.is_some() || video.is_some();
+    if let Some((cut, source)) = video {
+        if !cut.format.is_empty() {
+            a.extend([s("-f"), cut.format.clone()]);
+        }
+        a.extend([s("-protocol_whitelist"), s("file,pipe")]);
+        a.extend([s("-ss"), format!("{:.6}", cut.from_s.max(0.)), s("-t"), format!("{dur:.6}")]);
+        a.extend([s("-i"), p(source), s("-i"), p(job.wav)]);
+        a.extend(["-map", "0:v:0", "-map", "1:a:0"].map(s));
+        let (w, h) = job.canvas;
+        a.extend([
+            s("-vf"),
+            format!(
+                "setpts=PTS-STARTPTS,fps={},scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,tpad=stop_mode=clone:stop_duration={dur:.6},{}",
+                job.fps,
+                vf()
+            ),
+        ]);
+    } else if let Some((w, h)) = job.raw {
+        a.extend(["-f", "rawvideo", "-pixel_format", "rgb24", "-video_size"].map(s));
+        a.extend([format!("{w}x{h}"), s("-framerate"), job.fps.to_string()]);
+        a.extend([s("-i"), s("pipe:0"), s("-i"), p(job.wav)]);
+        let vf = vf();
+        a.extend([s("-vf"), format!("{RGB_TO_JPEG_YUV},{vf}")]);
+    } else if let Some(dir) = job.frames_dir {
         a.extend(["-framerate"].map(s));
         a.push(job.fps.to_string());
         a.extend([
@@ -127,13 +190,13 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
             p(&dir.join("f%05d.jpg")),
         ]);
         a.extend([s("-i"), p(job.wav)]);
-        a.extend([s("-vf"), clip_vf(job.canvas, job.fps, job.frames, job.fx)]);
+        a.extend([s("-vf"), vf()]);
     } else {
         a.extend(["-loop", "1", "-framerate"].map(s));
         a.push(job.fps.to_string());
         a.extend([s("-i"), p(job.png)]);
     }
-    if job.frames_dir.is_some() {
+    if moving {
         // ya construido arriba
     } else if let Some(shot) = &job.second
         && shot.cut_frame > 0
@@ -152,7 +215,7 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
         let first_filter = clip_vf(job.canvas, job.fps, shot.cut_frame, job.fx);
         let second_filter = clip_vf(job.canvas, job.fps, rest, &shot.fx);
         let graph = format!(
-            "[0:v]{first_filter},trim=end_frame={},setpts=PTS-STARTPTS[a];[1:v]{second_filter},trim=end_frame={rest},setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[v]",
+            "[0:v]{first_filter},trim=end_frame={},setpts=PTS-STARTPTS[a];[1:v]{second_filter},trim=end_frame={rest},setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0{overlay}[v]",
             shot.cut_frame
         );
         a.extend([
@@ -165,12 +228,15 @@ pub fn clip_argv(job: &ClipJob) -> Vec<String> {
         ]);
     } else {
         a.extend([s("-i"), p(job.wav)]);
-        a.extend([s("-vf"), clip_vf(job.canvas, job.fps, job.frames, job.fx)]);
+        a.extend([s("-vf"), vf()]);
     }
-    a.extend(["-af", "aresample=48000,apad"].map(s));
+    let atempo = job
+        .tempo
+        .map_or_else(String::new, |t| format!("atempo={t:.4},"));
+    a.extend([s("-af"), format!("{atempo}aresample=48000,apad")]);
     a.extend([s("-t"), format!("{dur:.6}"), s("-r"), job.fps.to_string()]);
     a.extend(["-c:v", "libx264"].map(s));
-    if job.frames_dir.is_none() {
+    if !moving {
         a.extend([s("-tune"), s("stillimage")]);
     }
     a.extend(
@@ -243,6 +309,16 @@ pub fn subtitles_filter(sf: &SubtitleFilter) -> String {
 /// Une los clips (lista `concat`) y, si hay subtítulos, los quema en UNA sola pasada final
 /// (`-crf 18`, `+faststart`). Codifica la pista PCM continua una vez por archivo final.
 pub fn assemble_argv(list: &Path, subs: Option<&SubtitleFilter>, out: &Path) -> Vec<String> {
+    assemble_argv_with(list, subs, None, out)
+}
+
+/// Con `soundtrack` (WAV de la mezcla completa) el sonido de los clips no se usa.
+pub fn assemble_argv_with(
+    list: &Path,
+    subs: Option<&SubtitleFilter>,
+    soundtrack: Option<&Path>,
+    out: &Path,
+) -> Vec<String> {
     // Conserva los PTS para que FFmpeg no retrase el video por el preroll del AAC.
     let mut a: Vec<String> = [
         "-y",
@@ -259,6 +335,10 @@ pub fn assemble_argv(list: &Path, subs: Option<&SubtitleFilter>, out: &Path) -> 
     .map(s)
     .to_vec();
     a.extend([s("-i"), p(list)]);
+    if let Some(mix) = soundtrack {
+        a.extend([s("-f"), s("wav"), s("-i"), p(mix)]);
+        a.extend(["-map", "0:v:0", "-map", "1:a:0"].map(s));
+    }
     match subs {
         Some(sf) => {
             a.extend([s("-vf"), subtitles_filter(sf)]);
@@ -284,6 +364,49 @@ pub fn assemble_argv(list: &Path, subs: Option<&SubtitleFilter>, out: &Path) -> 
         ]
         .map(s),
     );
+    a.push(p(out));
+    a
+}
+
+/// Decodifica el archivo entero sin escribir nada: falla si está dañado o cortado. El progreso va a stdout.
+pub fn verify_argv(media: &Path, format: &str) -> Vec<String> {
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-xerror"]
+        .map(s)
+        .to_vec();
+    a.extend([s("-f"), s(format), s("-protocol_whitelist"), s("file,pipe")]);
+    a.extend([s("-i"), p(media)]);
+    a.extend(["-map", "0:v:0?", "-map", "0:a:0?", "-progress", "pipe:1", "-f", "null", "-"].map(s));
+    a
+}
+
+/// Fotogramas decodificados según la salida de `verify_argv`.
+pub fn verified_frames(progress: &str) -> u64 {
+    progress
+        .lines()
+        .rev()
+        .find_map(|l| l.strip_prefix("frame=")?.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// Un tramo de audio a PCM float32 estéreo de 48 kHz sin cabecera.
+pub fn decode_audio_argv(
+    media: &Path,
+    format: &str,
+    from_s: f64,
+    seconds: f64,
+    tempo: f64,
+    out: &Path,
+) -> Vec<String> {
+    let mut a: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-nostdin"]
+        .map(s)
+        .to_vec();
+    a.extend([s("-f"), s(format), s("-protocol_whitelist"), s("file,pipe")]);
+    a.extend([s("-ss"), format!("{:.6}", from_s.max(0.)), s("-t"), format!("{seconds:.6}")]);
+    a.extend([s("-i"), p(media), s("-map"), s("0:a:0"), s("-vn"), s("-sn"), s("-dn")]);
+    if (tempo - 1.).abs() > 1e-3 {
+        a.extend([s("-af"), format!("atempo={:.4}", tempo.clamp(0.5, 2.))]);
+    }
+    a.extend(["-ac", "2", "-ar", "48000", "-f", "f32le"].map(s));
     a.push(p(out));
     a
 }
@@ -337,6 +460,7 @@ mod tests {
         ClipJob {
             png,
             wav,
+            tempo: None,
             frames: 90,
             fps: 30,
             canvas: (1080, 1920),
@@ -344,11 +468,77 @@ mod tests {
             out,
             second: None,
             frames_dir: None,
+            raw: None,
+            cut: None,
         }
     }
 
     fn line(a: &[String]) -> String {
         a.join(" ")
+    }
+
+    #[test]
+    fn the_pace_speeds_the_voice_keeping_its_pitch() {
+        let (png, wav, out, fx) = (
+            PathBuf::from("a.png"),
+            PathBuf::from("a.wav"),
+            PathBuf::from("o.mov"),
+            ClipFx::default(),
+        );
+        let mut j = job(&png, &wav, &out, &fx);
+        assert!(!line(&clip_argv(&j)).contains("atempo"));
+        j.tempo = Some(1.25);
+        assert!(line(&clip_argv(&j)).contains("-af atempo=1.2500,aresample=48000,apad"));
+    }
+
+    #[test]
+    fn a_montage_cut_reads_the_video_and_fades_under_the_text() {
+        let fx = ClipFx::default();
+        let mut j = job(Path::new("a.png"), Path::new("a.wav"), Path::new("a.mov"), &fx);
+        let cut = PlanCut {
+            video: Some("toma.mp4".into()),
+            format: "mov".into(),
+            from_s: 2.5,
+            fade_in_s: 0.5,
+            fade_out_s: 1.,
+        };
+        j.cut = Some(&cut);
+        let text = SubtitleFilter {
+            ass: "l.ass".into(),
+            fonts_dir: None,
+        };
+        let l = line(&clip_argv_with_text(&j, Some(&text)));
+        assert!(l.contains("-f mov -protocol_whitelist file,pipe -ss 2.500000 -t 3.000000 -i toma.mp4 -i a.wav -map 0:v:0 -map 1:a:0"), "{l}");
+        assert!(l.contains("fade=t=in:st=0:d=0.500,fade=t=out:st=2.000:d=1.000,subtitles="), "{l}");
+        assert!(!l.contains("a.png") && !l.contains("stillimage"));
+        let l = line(&assemble_argv_with(Path::new("l.txt"), None, Some(Path::new("m.wav")), Path::new("o.mp4")));
+        assert!(l.contains("-i l.txt -f wav -i m.wav -map 0:v:0 -map 1:a:0 -c:v copy"), "{l}");
+    }
+
+    #[test]
+    fn local_text_follows_both_shots_in_a_mixed_project() {
+        let fx = ClipFx::default();
+        let mut j = job(
+            Path::new("a.png"),
+            Path::new("a.wav"),
+            Path::new("a.mov"),
+            &fx,
+        );
+        let text = SubtitleFilter {
+            ass: "local.ass".into(),
+            fonts_dir: None,
+        };
+        let filter = "subtitles=filename=local.ass";
+        assert!(line(&clip_argv_with_text(&j, Some(&text))).contains(filter));
+        j.second = Some(SecondClipJob {
+            png: Path::new("b.png"),
+            cut_frame: 30,
+            fx: ClipFx::default(),
+        });
+        let args = line(&clip_argv_with_text(&j, Some(&text)));
+        assert!(args.contains(&format!("concat=n=2:v=1:a=0,{filter}[v]")));
+        assert_eq!(args.matches(filter).count(), 1);
+        assert!(!line(&clip_argv(&j)).contains(filter));
     }
 
     #[test]
@@ -369,6 +559,26 @@ mod tests {
         assert!(l.contains("-framerate 30 -start_number 1 -i /p/frames/f%05d.jpg -i /p/a.wav"));
         assert!(!l.contains("-loop") && !l.contains("stillimage") && !l.contains("zoompan"));
         assert!(l.contains("fade=t=in") && l.contains("-t 3.000000"));
+    }
+
+    #[test]
+    fn clip_from_the_pipe_declares_raw_rgb_and_matches_the_jpeg_colour() {
+        let (png, wav, out, fx) = (
+            PathBuf::from("/p/a.png"),
+            PathBuf::from("/p/a.wav"),
+            PathBuf::from("/p/out.mov"),
+            ClipFx::default(),
+        );
+        let mut j = job(&png, &wav, &out, &fx);
+        j.raw = Some((1080, 1920));
+        j.tempo = Some(1.1);
+        let l = line(&clip_argv(&j));
+        assert!(l.contains(
+            "-f rawvideo -pixel_format rgb24 -video_size 1080x1920 -framerate 30 -i pipe:0 -i /p/a.wav"
+        ));
+        assert!(l.contains("-vf scale=out_color_matrix=bt601:out_range=pc,format=yuv444p,scale="));
+        assert!(l.contains("format=yuv420p -af atempo=1.1000,aresample=48000,apad -t 3.000000"));
+        assert!(!l.contains("-loop") && !l.contains("stillimage") && !l.contains("zoompan"));
     }
 
     #[test]

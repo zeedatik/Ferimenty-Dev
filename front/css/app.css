@@ -345,7 +345,14 @@ kbd { background: var(--fer-surface); padding: 0 var(--space-2); }
 .reference-list img { inline-size: 3.5rem; block-size: 3.5rem; object-fit: cover; border-radius: .25rem; }
 
 /* Resultado: tres tamaños de video y más aire entre secciones. */
-.result-tools { margin-bottom: var(--space-3); align-items: center; }
+.result-tools { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.result-tools > .row:not(.result-tools__group) { column-gap: var(--space-6); }
+#resultado .button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-ground); }
+.result-tools__group { align-items: center; }
+.result-langs__status { margin: 0; }
+.result-langs__lips { display: inline-flex; align-items: center; gap: .4rem; }
+.button--add { border-style: dashed; }
+.result-pub__text { white-space: pre-line; overflow-wrap: anywhere; margin: 0; }
 .result-video--grande { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .result-video--grande .viewer video { max-height: min(78vh, 48rem); width: 100%; }
 .result-video--cine { grid-template-columns: minmax(0, 1fr); }
@@ -403,3 +410,10 @@ details.advanced { margin-top: var(--space-6); }
 .config-estilo { align-items: flex-start; }
 .config-miniatura { margin: 0; display: grid; gap: var(--space-2); justify-items: start; }
 .config-miniatura img { width: 7rem; height: 7rem; object-fit: cover; background: var(--fer-surface); }
+
+/* Destino del salto a Resultado. El foco sigue en el título para lectores de pantalla. */
+#h-resultado:focus { outline: none; }
+
+/* Publicación del video terminado (título, hashtags y portada). */
+.result-pub__title { font-size: var(--text-h3, 1.25rem); font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.result-pub__cover { display: block; max-width: min(100%, 22rem); height: auto; border: 1px solid var(--color-control-border); }

@@ -65,6 +65,8 @@ Dos personajes que interactúan **se tocan** y **no son dos maniquíes de frente
 - Para que dos figuras se toquen, dibuja el brazo con la mano ya sobre el otro cuerpo (varios ángulos del brazo como piezas: `ana-brazo-ataca`, `ana-brazo-sujeta`), y superpón la mano por encima del torso del otro con el orden de las capas.
 
 ## Manos
+En cada estilo termina el brazo con una sola bolita centrada en la muñeca. Usa un único `circle`, sin dedos, pulgar ni líneas de palma. En `rig.arms` ese círculo va solo dentro del grupo `hand` que sigue al antebrazo.
+
 La mano va **dentro de la pieza del brazo** (el brazo ya trae la suya). Nunca definas una pieza «mano» suelta: flota sobre la escena y se ve mal; el servidor la rechaza. Si un personaje agarra algo, usa el brazo completo con el objeto en la mano. Para un primer plano de una mano, dibuja el brazo entrando desde el borde del cuadro.
 
 ## Reglas

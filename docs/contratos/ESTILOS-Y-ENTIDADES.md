@@ -33,6 +33,25 @@ El compilador `scene-compiler/13` conserva el color del cabello al mostrar a la 
 
 La [historia de prueba](../../bench/fidelidad/personajes-local.json) usa tres planos con Inés y Bruno. El [verificador](../../bench/fidelidad/verificar_personajes.py) comprueba el reparto, los colores, el peinado, las gafas y la presencia de PNG. La evaluación visual de las capturas es independiente.
 
+### Actores no humanos y presencia entre planos
+
+Desde `scene-compiler/27` la ficha (`cast[].look`) admite `species`: `alien`, `robot` o `creature`. Una persona no lleva la clave, así que las specs anteriores conservan su `spec_hash` y el arte externo de v25 y v26 sigue vigente. [species.rs](../../crates/ferimenty-playbook/src/species.rs) la deduce de la primera cláusula descriptiva o, sin descripción, del sustantivo que da nombre («el gato»). Ante la duda es una persona: «joven alienígena», «niño robot», «maestra amable. Mascota: un gato» y «El Zorro, justiciero de capa» son humanos, y un «robot de cocina» es un objeto.
+
+Los nombres se comparan sin tildes ni determinantes iniciales. «La Llorona» o «El Zorro» conservan el artículo, «el guardia» y «la guardia» son distintos, y «doctora Ruiz» encuentra a «Ruiz». Si dos fichas encajan, la referencia sigue siendo ambigua.
+
+El [dibujo](../../crates/ferimenty-scene/src/cast_art.rs) es un actor del reparto en todos los estilos, con las poses y expresiones comunes, piernas articuladas y brazos de dos segmentos terminados en una bolita. Visitante, robot y criatura neutra comparten cuerpo y cambian la cabeza. La criatura cubre animales y seres sin dibujo propio, y la escena lo avisa con `species_generic`. La paleta es fija por familia y un color de prenda descrito la sustituye. Las vistas de giro no existen para estas figuras.
+
+[story_state.rs](../../crates/ferimenty-app/src/stages/story_state.rs) lee las narraciones anteriores y la actual, sin guardar estado, en planos automáticos y antes de la puesta en escena. La edición manual, la dirección del usuario, el arte externo y el fondo asistido no se reescriben. Por defecto respeta el reparto propuesto y la duda conserva la figura.
+
+| Caso | Efecto |
+|---|---|
+| Sale físicamente («se fue», «se marchó», «desapareció», «partió», «volvió a su planeta», «subió a la nave») como sujeto claro | Se ve en ese plano; después se quita mientras no vuelva a actuar o a nombrarse |
+| Solo se pregunta por él o se recuerda y nunca estuvo | Se quita |
+| Cualquier mención posterior sin negación, pregunta ni recuerdo | Vuelve a estar |
+| Actor no humano nombrado como sujeto, con menos de dos figuras | Se añade |
+
+Las personas no se añaden solas, las figuras sin identidad no se quitan, el protagonista de la memoria nunca queda fuera y las piezas informativas solo añaden. Los motivos de objeto conservan las figuras, prefieren lo que se puede tener en la mano y no sustituyen un objeto del catálogo por la nave o la luz. El reconocimiento usa reglas de vocabulario en español: no detecta salidas con sujeto omitido ni trata «salió» como salida.
+
 ### Iluminación local y sombras
 
 A partir de `scene-compiler/14`, el [renderizador](../../crates/ferimenty-scene/src/lighting.rs) toma la luz de arriba a la izquierda. Usa geometría vectorial y un degradado CSS. El escenario elegido determina el tono. El bosque recibe haces entre las copas, los interiores seleccionados reciben luz cálida y el fondo submarino usa luz azul. El efecto ambiental se aplica a Simple y eficaz, Cómic cálido e Ilustración plana nocturna. En la biblioteca con personas de cuerpo entero se separan las estanterías del suelo si la composición no dibuja un piso propio.
@@ -353,13 +372,13 @@ Si una figura sola tiene expresión neutra o tranquila, el director puede interp
 
 ### Manos y articulaciones
 
-Desde `scene-compiler/19`, las figuras frontales de Simple y eficaz y Cómic cálido dibujan dos segmentos por brazo y pierna. Las posiciones de hombro, codo, muñeca, rodilla y tobillo dependen de la pose. El saludo abre la palma, señalar extiende el índice, la guardia cierra la mano y una entrega usa una palma de apoyo. Al escribir o cubrirse los oídos, las manos pasan por delante del cuerpo. La ficha de aspecto sigue definiendo la piel y las mangas.
+Desde `scene-compiler/19`, las figuras frontales de Simple y eficaz y Cómic cálido dibujan dos segmentos por brazo y pierna. Las posiciones de hombro, codo, muñeca, rodilla y tobillo dependen de la pose. Desde `scene-compiler/26`, los seis estilos terminan cada brazo en un círculo centrado en la muñeca. La posición del brazo expresa el gesto sin dibujar dedos. En Plano nocturno la cara tiene dos ojos, las mangas llegan al hombro y las piernas terminan en zapatos. Al escribir o cubrirse los oídos, las manos pasan por delante del cuerpo. La ficha de aspecto sigue definiendo la piel y las mangas.
 
 Desde `scene-compiler/20`, el SVG local conserva las coordenadas de cada articulación y agrupa cara, torso y accesorios. En [Animado](../video-exportaciones.md#movimiento-de-personajes), `motion/6` calcula cada pose desde esas coordenadas y el tiempo solicitado. El brazo interior del abrazo se muestra durante la aproximación y se pliega tras el torso.
 
 Desde `scene-compiler/21` y `motion/7`, las cejas se mueven independientemente de la nariz. La boca, la cabeza y las cejas responden a una curva numérica de voz. La figura y su sombra comparten el desplazamiento y la escala del [recorrido](ESCENAS-FIDELIDAD.md#recorridos-de-un-personaje).
 
-Las [interacciones de dos personajes](ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes) comparten un plano de suelo y una escala. En un abrazo los brazos visibles se dibujan después de los dos torsos. En una entrega las dos palmas sostienen una sola pieza.
+Las [interacciones de dos personajes](ESCENAS-FIDELIDAD.md#interacciones-de-dos-personajes) comparten un plano de suelo y una escala. En un abrazo los brazos visibles se dibujan después de los dos torsos. En una entrega las dos manos circulares sostienen una sola pieza.
 
 ### Rasgos y vestuario de los personajes
 

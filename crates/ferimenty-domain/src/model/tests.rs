@@ -562,6 +562,7 @@ fn job_and_media_roundtrip() {
         has_video: true,
         width: Some(1080),
         height: Some(1920),
+        video: None,
     });
     rt(&RenderFile {
         nombre: "video_v1.mp4".into(),
@@ -574,6 +575,7 @@ fn job_and_media_roundtrip() {
         aspect: Aspect::Vertical,
         fps: 30,
         clips: vec![PlanClip {
+            tempo: None,
             beat_id: "b01".into(),
             png: "/a/s01.png".into(),
             wav: "/a/b01.wav".into(),
@@ -585,10 +587,13 @@ fn job_and_media_roundtrip() {
             cache_key: "k".into(),
             second: None,
             frames_dir: None,
+            cut: None,
         }],
         ass_path: Some("/a/captions.ass".into()),
         fonts_dir: None,
+        clip_ass: Vec::new(),
         parts: vec![vec![0]],
+        soundtrack: None,
     });
 }
 

@@ -10,6 +10,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 ferimenty-domain.workspace = true
+ferimenty-scene.workspace = true
 ferimenty-ports.workspace = true
 ferimenty-playbook.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io", "transport-streamable-http-server"] }

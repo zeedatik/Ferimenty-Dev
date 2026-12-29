@@ -11,7 +11,8 @@
     "backdrops.svg",
     "nature.svg",
     "pixel-backdrops.svg",
-    "bodies.svg"
+    "bodies.svg",
+    "fondos.svg"
   ],
   "grounded_props": {
     "ic-car": {"symbol": "street-car-profile", "height_in_people": 0.47, "width_over_height": 2.38},
@@ -554,6 +555,42 @@
     }
   },
   "backdrops": {
+    "noche": {"label": "noche", "aliases": ["de noche", "noche", "por la noche", "anochecer"], "native_cast": []},
+    "noche-estrellada": {"label": "noche estrellada", "aliases": ["noche estrellada", "cielo estrellado", "noche de estrellas", "bajo las estrellas"], "native_cast": []},
+    "amanecer": {"label": "amanecer", "aliases": ["el amanecer", "salida del sol", "al amanecer", "atardecer", "puesta de sol"], "native_cast": []},
+    "lluvia": {"label": "día de lluvia", "aliases": ["lluvia", "bajo la lluvia", "día lluvioso", "está lloviendo", "tormenta"], "native_cast": []},
+    "cancha": {"label": "cancha", "aliases": ["cancha", "cancha de básquet", "cancha del barrio", "cancha de fútbol rápido", "la cancha"], "native_cast": []},
+    "patio": {"label": "patio de casa", "aliases": ["patio", "el patio", "patio de la casa", "traspatio", "jardín de la casa"], "native_cast": []},
+    "terreno-baldio": {"label": "terreno baldío", "aliases": ["terreno baldío", "baldío", "lote baldío", "lote vacío", "descampado", "potrero"], "native_cast": []},
+    "neutro-exterior": {"label": "exterior", "aliases": [], "native_cast": []},
+    "neutro-interior": {"label": "interior", "aliases": [], "native_cast": []},
+    "mar-orilla": {"label": "mar desde la orilla", "aliases": ["mar", "el mar", "a la orilla del mar", "rocas junto al mar", "acantilado"], "native_cast": []},
+
+    "playa": {"label": "playa", "aliases": ["la playa", "orilla del mar", "costa", "en la arena","arenal"], "native_cast": []},
+    "desierto": {"label": "desierto", "aliases": ["dunas", "el desierto"], "native_cast": []},
+    "nieve": {"label": "paisaje nevado", "aliases": ["nieve", "la nieve", "invierno", "polo"], "native_cast": []},
+    "selva": {"label": "selva", "aliases": ["jungla", "la selva"], "native_cast": []},
+    "isla": {"label": "isla", "aliases": ["isla desierta", "una isla"], "native_cast": []},
+    "rio": {"label": "río", "aliases": ["orilla del río", "riachuelo", "arroyo", "lago","laguna", "estanque"], "native_cast": []},
+    "volcan": {"label": "volcán", "aliases": ["junto al volcán", "erupción"], "native_cast": []},
+    "cueva": {"label": "interior de una cueva", "aliases": ["cueva", "dentro de la cueva", "caverna", "mina"], "native_cast": []},
+    "planeta-rojo": {"label": "superficie de Marte", "aliases": ["marte", "planeta rojo", "otro planeta", "superficie de otro planeta", "planeta marte"], "native_cast": []},
+    "luna": {"label": "superficie de la Luna", "aliases": ["la luna", "en la luna", "superficie lunar"], "native_cast": []},
+    "granja": {"label": "granja", "aliases": ["la granja", "rancho", "establo","corral"], "native_cast": []},
+    "salon-clases": {"label": "salón de clases", "aliases": ["salón", "aula", "clase", "escuela","colegio"], "native_cast": []},
+    "laboratorio": {"label": "laboratorio", "aliases": ["el laboratorio", "laboratorio de ciencias"], "native_cast": []},
+    "mercado": {"label": "mercado", "aliases": ["el mercado", "tianguis", "plaza de mercado","bazar"], "native_cast": []},
+    "carretera": {"label": "carretera", "aliases": ["autopista", "camino", "en la carretera", "por el camino"], "native_cast": []},
+    "estadio": {"label": "estadio", "aliases": ["el estadio", "campo de futbol", "campo de juego"], "native_cast": []},
+    "castillo": {"label": "castillo", "aliases": ["el castillo", "palacio", "fortaleza"], "native_cast": []},
+    "salon-trono": {"label": "salón del trono", "aliases": ["trono", "salón real", "dentro del castillo", "interior del castillo"], "native_cast": []},
+    "cubierta-barco": {"label": "cubierta de un barco", "aliases": ["barco", "a bordo", "en el barco", "cubierta", "barco pirata"], "native_cast": []},
+    "puerto": {"label": "muelle", "aliases": ["puerto", "el muelle", "embarcadero","malecón", "dársena"], "native_cast": []},
+    "bano": {"label": "baño", "aliases": ["cuarto de baño", "el baño", "regadera del baño"], "native_cast": []},
+    "sala": {"label": "sala de una casa", "aliases": ["sala", "la sala", "estancia", "living","comedor"], "native_cast": []},
+    "oficina": {"label": "oficina", "aliases": ["la oficina", "despacho", "trabajo"], "native_cast": []},
+    "tienda": {"label": "interior de una tienda", "aliases": ["tienda", "la tienda", "tiendita", "abarrotes", "supermercado"], "native_cast": []},
+    "feria": {"label": "feria", "aliases": ["la feria", "parque de diversiones", "kermés", "circo"], "native_cast": []},
     "mar-abierto": {"label":"mar abierto","aliases":["en el mar","sobre el mar","océano","alta mar","superficie del mar","costa marina"],"native_cast":[]},
     "bajo-agua": {"label":"bajo el agua","aliases":["fondo marino","fondo del mar","arrecife","profundidades del océano","bajo la superficie del mar"],"native_cast":[]},
     "bosque": {"label":"bosque","aliases":["bosques","pinar","arboleda","bosque de pinos"],"native_cast":[]},
@@ -599,12 +636,12 @@
     },
     "calle": {
       "label": "calle",
-      "aliases": ["carretera", "avenida", "calzada"],
+      "aliases": ["avenida", "calzada","cruce", "el cruce", "esquina", "acera", "vereda", "banqueta", "semáforo", "callejón", "paso de peatones"],
       "native_cast": []
     },
     "habitacion": {
       "label": "habitación",
-      "aliases": ["interior de casa", "casa", "cuarto", "dormitorio"],
+      "aliases": ["interior de casa", "casa", "cuarto", "dormitorio","alcoba", "recámara"],
       "native_cast": []
     },
     "cocina": {
@@ -633,11 +670,10 @@
         "monte",
         "cumbre",
         "colina",
-        "campo"
-      ],
+        "campo","cerro", "sierra", "ladera"],
       "native_cast": []
     },
-    "parque": {"label":"parque","aliases":["jardín","plaza arbolada"],"native_cast":[]},
+    "parque": {"label":"parque","aliases":["jardín","plaza arbolada","plaza", "jardín público"],"native_cast":[]},
     "vagon": {"label":"interior del tren","aliases":["dentro del tren","dentro del vagón","interior del vagón","ventana del tren","dentro del ferrocarril"],"native_cast":[]},
     "estacion": {"label":"estación","aliases":["andén","estación de tren","estación de metro"],"native_cast":[]},
     "cafeteria": {"label":"cafetería","aliases":["cafetería","barra del café","cafetería del barrio"],"native_cast":[]},

@@ -1,6 +1,6 @@
 //! Petición S1 de B3: un hallazgo bloqueante de la guardia del sujeto provoca UN reintento del
 //! autor con la razón exacta; si no mejora, el marcador honesto y su `resolution` quedan guardados.
-//! El LLM es el simulado: siempre propone la misma escena con una persona para el pulpo.
+//! El LLM es el simulado: siempre propone la misma escena con una persona para el nautilo.
 
 mod common;
 
@@ -10,12 +10,12 @@ use ferimenty_ports::{ChatRequest, LlmRole, ProjectRepository, ProjectService, T
 use ferimenty_testkit::{FakeLlm, Reply};
 use serde_json::Value;
 
-/// Dirección del director para b01 con el sujeto narrado («pulpo»): el fake estándar no lo nombra.
+/// Dirección del director para b01 con el sujeto narrado («nautilo»): el fake estándar no lo nombra.
 fn octopus_direction() -> String {
     let mut v: Value = serde_json::from_str(&FakeLlm::valid_content(&ChatRequest {
         role: LlmRole::SceneDirector,
         system: String::new(),
-        user: "beat_id: b01\nnarración: \"Un pulpo azul toca el piano en el teatro.\"".into(),
+        user: "beat_id: b01\nnarración: \"Un nautilo azul toca el piano en el teatro.\"".into(),
         json_schema: None,
         temperature: 0.0,
         max_tokens: 100,
@@ -23,14 +23,14 @@ fn octopus_direction() -> String {
         stream_to: None,
     }))
     .unwrap();
-    v["visual_action"]["subject"] = "pulpo".into();
-    v["visual_action"]["must_show"] = serde_json::json!(["pulpo"]);
+    v["visual_action"]["subject"] = "nautilo".into();
+    v["visual_action"]["must_show"] = serde_json::json!(["nautilo"]);
     v.to_string()
 }
 
-/// Corre las escenas de un proyecto con un pulpo en b01 y devuelve (llamadas de b01 al autor o corrector, proyecto).
+/// Corre las escenas de un proyecto con un nautilo en b01 y devuelve (llamadas de b01 al autor o corrector, proyecto).
 async fn run(guard: bool) -> (Vec<(LlmRole, String)>, ferimenty_domain::Project) {
-    // Guion, crítico, memoria y segmentador válidos; luego el director de b01 con el pulpo.
+    // Guion, crítico, memoria y segmentador válidos; luego el director de b01 con el nautilo.
     let mut replies = vec![Reply::Valid; 4];
     replies.push(Reply::Text(octopus_direction()));
     let h = harness(Opts {
@@ -43,8 +43,8 @@ async fn run(guard: bool) -> (Vec<(LlmRole, String)>, ferimenty_domain::Project)
     let id = h.app.create(request).await.unwrap().id;
     advance_to(&h.app, &id, PipelineState::AudioListo).await;
     let mut project = h.app.get(&id).await.unwrap();
-    project.beats[0].texto_narracion = "Un pulpo azul toca el piano en el teatro.".into();
-    project.beats[0].concepto = "pulpo".into();
+    project.beats[0].texto_narracion = "Un nautilo azul toca el piano en el teatro.".into();
+    project.beats[0].concepto = "nautilo".into();
     // Un plano de gancho (`title`) usa una infografía, que la guardia respeta por diseño.
     project.beats[0].tipo = BeatType::Solo;
     project.beats[0].personajes_presentes.clear();
@@ -83,7 +83,7 @@ async fn a_blocking_finding_retries_once_and_then_keeps_the_marker() {
         retry.1
     );
     assert!(
-        retry.1.contains("pulpo"),
+        retry.1.contains("nautilo"),
         "la razón nombra al sujeto: {}",
         retry.1
     );
@@ -95,7 +95,7 @@ async fn a_blocking_finding_retries_once_and_then_keeps_the_marker() {
         .as_ref()
         .expect("resolución persistida");
     assert_eq!(resolution.resolved_by, ResolvedBy::Placeholder);
-    assert_eq!(resolution.placeholder.as_ref().unwrap().subject, "pulpo");
+    assert_eq!(resolution.placeholder.as_ref().unwrap().subject, "nautilo");
     assert!(scene.spec.cast.is_empty() && scene.spec.props.is_empty());
     assert!(scene.png.is_some(), "el marcador se captura");
 }

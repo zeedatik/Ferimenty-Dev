@@ -76,7 +76,8 @@ fn the_v2_prompt_is_a_fraction_of_the_old_one_and_each_part_has_a_ceiling() {
         tokens(&plain)
     );
     assert!(
-        tokens(v2_part("nucleo")) <= 800,
+        // Creció con la regla de que la voz en off nunca es un personaje.
+        tokens(v2_part("nucleo")) <= 850,
         "núcleo {}",
         tokens(v2_part("nucleo"))
     );

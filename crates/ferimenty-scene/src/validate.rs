@@ -446,6 +446,8 @@ fn semantic(
                     matches!(spec.cast.len(), 1 | 2)
                         && spec.props.len() == 1
                         && spec.hero == "cast.0"
+                        // Lo que se sostiene es el protagonista; lo demás queda a los lados.
+                        || spec.cast.len() == 1 && spec.hero.starts_with("props.")
                 }
                 Staging::StepsIntoDepth | Staging::LookingOut => {
                     spec.cast.len() == 1 && spec.props.is_empty() && spec.hero == "cast.0"
@@ -472,6 +474,10 @@ fn semantic(
     }
     for (i, prop) in spec.props.iter().enumerate() {
         if let Some(tint) = &prop.tint
+            // Los objetos ilustrados tiñen con su propio color, no con los tonos del preset.
+            && !((ferimenty_playbook::objects::is_drawn(&prop.id)
+                || cat.symbol(&format!("draw-{}", prop.id)).is_some())
+                && ferimenty_playbook::objects::color_hex(tint).is_some())
             && (!st.colors.contains_key(tint)
                 || (cat.symbol(&format!("draw-{}", prop.id)).is_none()
                     && !ferimenty_playbook::icons::Library::embedded().contains(&prop.id)))

@@ -111,6 +111,13 @@ fn need_beats(p: &Project) -> Result<(), FerimentyError> {
 fn add_capture_diagnostics(report: &mut ValidationReport, capture: &CaptureResult) {
     report.warnings.retain(|w| !w.code.starts_with("vision_"));
     report.errors.extend(capture.issues.clone());
+    report.warnings.retain(|w| w.code != "art_face_covered");
+    if let Some(found) = capture.dom_metrics.get("art_warnings")
+        && let Ok(found) =
+            serde_json::from_value::<Vec<ferimenty_domain::ValidationIssue>>(found.clone())
+    {
+        report.warnings.extend(found);
+    }
     report.ok = report.errors.is_empty();
     report.metrics = json!({"dom":capture.dom_metrics, "pixels":capture.pixel_metrics});
 }
@@ -148,18 +155,9 @@ fn promote_complete_scenes(p: &mut Project) -> bool {
 /// Título de respaldo cuando el usuario edita una dirección sin título: las primeras palabras del
 /// concepto en mayúsculas (la etapa 2 impone el título de la dirección).
 fn fallback_title(beat: &Beat) -> String {
-    let mut title = String::new();
-    for word in beat.concepto.split_whitespace().take(7) {
-        let next = if title.is_empty() {
-            word.to_uppercase()
-        } else {
-            format!("{title} {}", word.to_uppercase())
-        };
-        if next.chars().count() > 64 {
-            break;
-        }
-        title = next;
-    }
+    let title =
+        ferimenty_domain::logic::title::close_title(&beat.concepto, 7, |t| t.chars().count() <= 64)
+            .to_uppercase();
     if title.is_empty() {
         "ESCENA".into()
     } else {
@@ -336,6 +334,9 @@ impl App {
             AssetCatalog::embedded(),
             p.ajustes.estilo.size(),
         );
+        let html = self
+            .with_face_review(p, beat, &sc.spec, compiled.html)
+            .await;
         let out_png = inner.path(&p.id, rel).await?;
         let assets_dir = inner.path(&p.id, "assets").await?;
         let _ = tokio::fs::create_dir_all(&assets_dir).await;
@@ -345,7 +346,7 @@ impl App {
             .capturer
             .capture(
                 CaptureRequest {
-                    html: compiled.html,
+                    html,
                     assets_dir,
                     width,
                     height,
@@ -437,9 +438,13 @@ impl SceneEditService for App {
             .as_ref()
             .and_then(|d| d.brief_hash.as_deref())
             .is_some_and(|hash| hash != base.hash);
+        // El hash identifica el contexto, no los avisos: es el que llevan la dirección y
+        // `check_direction`, y contra el que se mide `direction_stale`.
+        let mut brief = compose_with(&prior_findings(scene));
+        brief.hash = base.hash;
         Ok(SceneBriefView {
             scene_authoring: p.ajustes.scene_authoring,
-            brief: compose_with(&prior_findings(scene)),
+            brief,
             direction,
             direction_stale,
         })
@@ -1263,7 +1268,8 @@ impl SceneEditService for App {
                 },
             );
             if p.personajes.is_empty() {
-                p.personajes = crate::segmenter::default_characters();
+                let story: Vec<&str> = p.beats.iter().map(|b| b.texto_narracion.as_str()).collect();
+                p.personajes = crate::segmenter::default_characters(&story.join(" "));
             }
             Ok((bid, Vec::new()))
         })

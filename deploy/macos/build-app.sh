@@ -4,13 +4,25 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+# Desde Finder o un lanzador el PATH no trae cargo.
+PATH="$PATH:$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/bin"
+# Sin el entorno de la terminal se usa igualmente la carpeta compartida, si existe.
+if [ -z "${CARGO_TARGET_DIR:-}" ] && [ -d "$HOME/.cache/cargo-target" ]; then
+  export CARGO_TARGET_DIR="$HOME/.cache/cargo-target"
+fi
+target_dir() {
+  cargo metadata --no-deps --offline --format-version 1 |
+    sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p'
+}
 out="$root/target/macos/Ferimenty.app"
 bin=""
+engine=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --out) out="${2:?Falta la ruta después de --out}"; shift 2 ;;
     --bin) bin="${2:?Falta la ruta después de --bin}"; shift 2 ;;
-    --help) echo "Uso: $0 [--out RUTA.app] [--bin BINARIO_ARM64]"; exit 0 ;;
+    --engine-3d) engine="${2:?Falta la ruta después de --engine-3d}"; shift 2 ;;
+    --help) echo "Uso: $0 [--out RUTA.app] [--bin BINARIO_ARM64] [--engine-3d MOTOR_ARM64]"; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
@@ -25,7 +37,15 @@ out="$(cd "$(dirname -- "$out")" && pwd)/$(basename -- "$out")"
 
 if [ -z "$bin" ]; then
   cargo build --locked --release -p ferimenty
-  bin="${CARGO_TARGET_DIR:-$root/target}/release/ferimenty"
+  bin="$(target_dir)/release/ferimenty"
+fi
+if [ -z "$engine" ]; then
+  cargo build --locked --release --manifest-path tools/ferimenty-3d/Cargo.toml
+  engine="$(cd tools/ferimenty-3d && target_dir)/release/ferimenty-3d"
+fi
+if [ ! -x "$engine" ] || ! /usr/bin/lipo "$engine" -verify_arch arm64; then
+  echo "Se requiere el motor 3D arm64: $engine" >&2
+  exit 1
 fi
 if [ ! -x "$bin" ] || ! /usr/bin/lipo "$bin" -verify_arch arm64; then
   echo "Se requiere un binario Ferimenty arm64: $bin" >&2
@@ -53,6 +73,9 @@ xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macosx14.
   deploy/macos/Launcher.swift deploy/macos/Update.swift -o "$bundle/MacOS/Ferimenty"
 install -m 0644 deploy/macos/Ferimenty.icns "$resources/Ferimenty.icns"
 install -m 0755 "$bin" "$resources/ferimenty"
+# El motor va junto al binario: `engine_3d = "auto"` lo busca ahí.
+install -m 0755 "$engine" "$resources/ferimenty-3d"
+python3 tools/ferimenty-3d/package-mac.py --notices "$resources/licencias-3d"
 install -m 0644 deploy/profiles/dev-mac.toml "$resources/perfil-macos.toml"
 cp front/index.html front/proyecto.html front/editor.html front/arranque.html front/configuracion.html "$resources/front"
 cp -R front/assets front/css front/js front/legal "$resources/front"

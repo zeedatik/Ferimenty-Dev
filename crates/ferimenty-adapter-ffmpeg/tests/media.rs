@@ -109,6 +109,7 @@ fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: Cli
     let ws: Vec<&str> = text.split_whitespace().collect();
     let step = dur / ws.len() as f32;
     BeatInput {
+        tempo: 1.0,
         beat_id: format!("b{i}"),
         png,
         wav,
@@ -127,6 +128,7 @@ fn beat(a: &FfmpegAssembler, dir: &Path, i: usize, dur: f32, text: &str, fx: Cli
         fx,
         second: None,
         motion: None,
+        montage: None,
     }
 }
 
@@ -172,6 +174,7 @@ fn input(a: &FfmpegAssembler, dir: &Path, parts: u32, subs: bool) -> (PlanInput,
             caption_style: CaptionStyle::default(),
             ass_path: dir.join("captions.ass"),
             fonts_dir: None,
+            soundtrack: None,
         },
         durs.iter().sum(),
     )
@@ -239,6 +242,7 @@ fn second_png_changes_the_visible_frame_and_preserves_the_audio_in_all_ratios() 
                     caption_style: CaptionStyle::default(),
                     ass_path: dir.path().join("caption.ass"),
                     fonts_dir: None,
+                    soundtrack: None,
                 })
                 .plan
             };
@@ -552,6 +556,7 @@ fn motion_frames_encode_into_a_clip_that_moves_and_is_cached() {
             caption_style: CaptionStyle::default(),
             ass_path: dir.path().join("c.ass"),
             fonts_dir: None,
+            soundtrack: None,
         });
         assert_eq!(built.plan.clips[0].camera_move, "none");
         let out = dir.path().join("renders/video.mp4");

@@ -250,6 +250,54 @@ pub fn count_events(ass: &str) -> usize {
         .count()
 }
 
+/// Texto escrito a mano en un montaje, con tiempos locales al tramo.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextCue {
+    pub text: String,
+    pub start_s: f64,
+    pub end_s: f64,
+    /// `top`, `center` o `bottom`.
+    pub place: String,
+    /// Tamaño respecto al de los subtítulos.
+    pub scale: f64,
+    /// `RRGGBB`.
+    pub color: String,
+}
+
+/// Añade los textos al ASS. Van en otra capa que los subtítulos de la voz y sin resaltado por palabra.
+pub fn append_texts(ass: &mut String, (w, h): (u32, u32), texts: &[TextCue]) {
+    use std::fmt::Write;
+    let base = f64::from(w.min(h)) * 0.068;
+    for t in texts.iter().filter(|t| t.end_s > t.start_s) {
+        let (align, y) = match t.place.as_str() {
+            "top" => (8, h * 12 / 100),
+            "center" => (5, h / 2),
+            _ => (2, h * 80 / 100),
+        };
+        let text = t
+            .text
+            .lines()
+            .map(|l| escape_ass(l, false))
+            .collect::<Vec<_>>()
+            .join("\\N");
+        let color = &t.color;
+        let color = if color.len() == 6 && color.chars().all(|c| c.is_ascii_hexdigit()) {
+            color.as_str()
+        } else {
+            "FFFFFF"
+        };
+        let _ = writeln!(
+            ass,
+            "Dialogue: 2,{},{},Default,,0,0,0,,{{\\an{align}\\pos({},{y})\\q0\\fs{}\\1c&H{}&}}{text}",
+            ass_time(t.start_s),
+            ass_time(t.end_s),
+            w / 2,
+            (base * t.scale.clamp(0.4, 4.)).round(),
+            bgr(color),
+        );
+    }
+}
+
 pub(crate) fn append_brand_watermark(ass: &mut String, (w, h): (u32, u32), seconds: f64) {
     use std::fmt::Write;
     // Esquina inferior derecha, pequeña y translúcida: nunca encima de los personajes ni de los subtítulos (que van
